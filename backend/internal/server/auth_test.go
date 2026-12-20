@@ -1,0 +1,326 @@
+package server_test
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/coreos/go-oidc/v3/oidc/oidctest"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/server"
+	"github.com/falsaffa/glint/backend/internal/testdb"
+	"github.com/falsaffa/glint/backend/migrations"
+)
+
+// fakeProvider approves every sign-in as the same person, and checks the
+// client secret, code, and PKCE verifier as a real provider would.
+type fakeProvider struct {
+	url   string
+	email string
+	// deny makes it refuse access.
+	deny bool
+	// nonce replaces the requested nonce when set.
+	nonce string
+}
+
+func newFakeProvider(t *testing.T) *fakeProvider {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeProvider{email: "tess@example.com"}
+	keys := &oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: key.Public(), KeyID: "k", Algorithm: oidc.RS256}}}
+	var challenge, nonce string
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{
+			"issuer": f.url, "authorization_endpoint": f.url + "/authorize", "token_endpoint": f.url + "/token",
+			"jwks_uri": f.url + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"},
+		})
+	})
+	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		back := url.Values{"state": {q.Get("state")}}
+		if f.deny {
+			back.Set("error", "access_denied")
+		} else {
+			back.Set("code", "the-code")
+			challenge, nonce = q.Get("code_challenge"), q.Get("nonce")
+		}
+		http.Redirect(w, r, q.Get("redirect_uri")+"?"+back.Encode(), http.StatusFound)
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		id, secret, _ := r.BasicAuth()
+		sum := sha256.Sum256([]byte(r.FormValue("code_verifier")))
+		if id != "glint" || secret != "secret" || r.FormValue("code") != "the-code" ||
+			base64.RawURLEncoding.EncodeToString(sum[:]) != challenge {
+			http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+			return
+		}
+		if f.nonce != "" {
+			nonce = f.nonce
+		}
+		claims, _ := json.Marshal(map[string]any{
+			"iss": f.url, "aud": "glint", "sub": "subject-1", "exp": time.Now().Add(time.Hour).Unix(),
+			"nonce": nonce, "email": f.email, "name": "Tess Ting",
+		})
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"access_token": "a", "token_type": "Bearer", "id_token": oidctest.SignIDToken(key, "k", oidc.RS256, string(claims)),
+		})
+	})
+	mux.Handle("/", keys)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	f.url = srv.URL
+	keys.SetIssuer(srv.URL)
+	return f
+}
+
+type app struct {
+	url      string
+	pool     *pgxpool.Pool
+	provider *fakeProvider
+}
+
+func newApp(t *testing.T) *app {
+	t.Helper()
+	pool, err := database.Open(t.Context(), testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(t.Context(), pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := &url.URL{Scheme: "http", Host: listener.Addr().String()}
+	provider := newFakeProvider(t)
+	a := auth.New(auth.NewStore(pool), base, []auth.ProviderConfig{{
+		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
+	}})
+	web := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "website") })
+	mux := http.NewServeMux()
+	api := server.API(a, ok, broken)
+	mux.Handle("/auth/", api)
+	mux.Handle("/glint.v1.SessionService/", api)
+	mux.Handle("/glint.v1.StatusService/", api)
+	mux.Handle("/", web)
+	srv := server.New("", mux)
+	go srv.Serve(listener)
+	t.Cleanup(func() { srv.Close() })
+	return &app{url: base.String(), pool: pool, provider: provider}
+}
+
+// browser returns an HTTP client with its own cookies.
+func browser(t *testing.T) *http.Client {
+	t.Helper()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &http.Client{Jar: jar}
+}
+
+// signIn follows the whole redirect chain and returns the final address.
+func (a *app) signIn(t *testing.T, client *http.Client) *url.URL {
+	t.Helper()
+	res, err := client.Get(a.url + "/auth/pocketid/login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res.Request.URL
+}
+
+func (a *app) currentUser(t *testing.T, client *http.Client) (*glintv1.User, error) {
+	t.Helper()
+	res, err := glintv1connect.NewSessionServiceClient(client, a.url).
+		GetCurrentUser(t.Context(), connect.NewRequest(&glintv1.GetCurrentUserRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.User, nil
+}
+
+func (a *app) count(t *testing.T, table string) int {
+	t.Helper()
+	var n int
+	if err := a.pool.QueryRow(t.Context(), "SELECT count(*) FROM "+table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func wantCode(t *testing.T, err error, code connect.Code) {
+	t.Helper()
+	if connect.CodeOf(err) != code {
+		t.Fatalf("got error %v, want %v", err, code)
+	}
+}
+
+func TestSignInAndOut(t *testing.T) {
+	a := newApp(t)
+	client := browser(t)
+	if end := a.signIn(t, client); end.Path != "/" || end.RawQuery != "" {
+		t.Fatalf("ended at %s", end)
+	}
+	user, err := a.currentUser(t, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.Email != "tess@example.com" || user.Name != "Tess Ting" || user.Id == "" {
+		t.Fatalf("got %v", user)
+	}
+
+	// Keep the cookie, to prove that the server ended the session.
+	base, _ := url.Parse(a.url)
+	old := client.Jar.Cookies(base)
+	_, err = glintv1connect.NewSessionServiceClient(client, a.url).SignOut(t.Context(), connect.NewRequest(&glintv1.SignOutRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := client.Jar.Cookies(base); len(left) != 0 {
+		t.Fatalf("cookies left after signing out: %v", left)
+	}
+	client.Jar.SetCookies(base, old)
+	_, err = a.currentUser(t, client)
+	wantCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestSigningInAgainUpdatesTheSameUser(t *testing.T) {
+	a := newApp(t)
+	a.signIn(t, browser(t))
+	a.provider.email = "new@example.com"
+	client := browser(t)
+	a.signIn(t, client)
+	user, err := a.currentUser(t, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.Email != "new@example.com" || a.count(t, "users") != 1 || a.count(t, "sessions") != 2 {
+		t.Fatalf("email=%s users=%d sessions=%d", user.Email, a.count(t, "users"), a.count(t, "sessions"))
+	}
+}
+
+func TestExpiredSessionIsRejected(t *testing.T) {
+	a := newApp(t)
+	client := browser(t)
+	a.signIn(t, client)
+	if _, err := a.pool.Exec(t.Context(), `UPDATE sessions SET expires_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := a.currentUser(t, client)
+	wantCode(t, err, connect.CodeUnauthenticated)
+}
+
+func TestEveryMethodNeedsASession(t *testing.T) {
+	a := newApp(t)
+	for _, procedure := range []string{
+		glintv1connect.SessionServiceGetCurrentUserProcedure,
+		glintv1connect.SessionServiceSignOutProcedure,
+		glintv1connect.StatusServiceGetStatusProcedure,
+	} {
+		for _, protocol := range []string{"application/json", "application/grpc-web+proto"} {
+			res, err := http.Post(a.url+procedure, protocol, strings.NewReader("{}"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			denied := res.StatusCode == http.StatusUnauthorized || res.Header.Get("Grpc-Status") == "16" ||
+				strings.Contains(strings.ToLower(string(body)), "grpc-status: 16")
+			if !denied {
+				t.Errorf("%s over %s: got %d %v %q", procedure, protocol, res.StatusCode, res.Header, body)
+			}
+		}
+	}
+}
+
+func TestCrossOriginCallsAreRejected(t *testing.T) {
+	a := newApp(t)
+	client := browser(t)
+	a.signIn(t, client)
+	req, _ := http.NewRequest("POST", a.url+glintv1connect.SessionServiceSignOutProcedure, strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "https://evil.example")
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("got %d", res.StatusCode)
+	}
+	if _, err := a.currentUser(t, client); err != nil {
+		t.Fatalf("the session should survive: %v", err)
+	}
+}
+
+func TestFailedSignInsCreateNothing(t *testing.T) {
+	tests := map[string]struct {
+		setUp  func(*fakeProvider)
+		path   string
+		reason string
+	}{
+		"denied by provider": {func(f *fakeProvider) { f.deny = true }, "/auth/pocketid/login", "denied"},
+		"wrong nonce":        {func(f *fakeProvider) { f.nonce = "other" }, "/auth/pocketid/login", "failed"},
+		"forged callback":    {func(*fakeProvider) {}, "/auth/pocketid/callback?code=the-code&state=forged", "failed"},
+		"empty state":        {func(*fakeProvider) {}, "/auth/pocketid/callback?code=the-code&state=", "failed"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			a := newApp(t)
+			tt.setUp(a.provider)
+			res, err := browser(t).Get(a.url + tt.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res.Body.Close()
+			if got := res.Request.URL.Query().Get("sign_in_error"); got != tt.reason {
+				t.Errorf("got reason %q, want %q", got, tt.reason)
+			}
+			if a.count(t, "users") != 0 || a.count(t, "sessions") != 0 {
+				t.Error("a user or session was created")
+			}
+		})
+	}
+}
+
+func TestTokenIsNotStored(t *testing.T) {
+	a := newApp(t)
+	client := browser(t)
+	a.signIn(t, client)
+	base, _ := url.Parse(a.url)
+	token := client.Jar.Cookies(base)[0].Value
+	var stored []byte
+	if err := a.pool.QueryRow(t.Context(), `SELECT token_hash FROM sessions`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if want := sha256.Sum256([]byte(token)); string(stored) != string(want[:]) {
+		t.Fatal("expected only the token's hash to be stored")
+	}
+}

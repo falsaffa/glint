@@ -135,8 +135,8 @@ Backend criteria are covered by integration tests against a real Postgres, inclu
 
 Each step is its own branch, and is finished when its tests pass and it works in the running app.
 
-1. **Foundation:** Go server, Glint database with goose migrations, embedded NATS, ConnectRPC code generation, website shell, Docker image, and local development setup. CI comes later.
-2. **Sign-in with PocketID:** OpenID Connect flow, users, sessions, and the session check on every API method.
+1. (Done) **Foundation:** Go server, Glint database with goose migrations, embedded NATS, ConnectRPC code generation, website shell, Docker image, and local development setup. CI comes later.
+2. (Done) **Sign-in with PocketID:** OpenID Connect flow, users, sessions, and the session check on every API method.
 3. **Sign-in with Google:** second provider and the allowlist.
 4. **Connections:** password encryption, connection tests with specific errors, and the connections page.
 5. **Schema sync:** background job, catalog queries, and the schema browser.

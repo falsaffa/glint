@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// SessionService describes and ends the caller's session. Signing in happens
+// through browser redirects at /auth/{provider}/login.
+service SessionService {
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse);
+  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+}
+
+message GetCurrentUserRequest {}
+
+message GetCurrentUserResponse {
+  User user = 1;
+}
+
+message SignOutRequest {}
+
+message SignOutResponse {}

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/queue"
@@ -50,7 +51,14 @@ func run(ctx context.Context) error {
 	}
 	defer q.Close()
 
-	api := server.API(pool.Ping, func(ctx context.Context) error {
+	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, []auth.ProviderConfig{{
+		Name:         "pocketid",
+		Label:        "PocketID",
+		IssuerURL:    cfg.PocketID.IssuerURL,
+		ClientID:     cfg.PocketID.ClientID,
+		ClientSecret: cfg.PocketID.ClientSecret,
+	}})
+	api := server.API(signIn, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
 		return err
 	})

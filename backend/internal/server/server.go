@@ -9,12 +9,19 @@ import (
 	"time"
 
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
-// API serves ConnectRPC, gRPC, and gRPC-Web, plus a health check.
-func API(database, queue Check) *http.ServeMux {
+// API serves ConnectRPC, gRPC, and gRPC-Web, plus sign-in and a health check.
+func API(a *auth.Auth, database, queue Check) *http.ServeMux {
+	// Everything on rpc needs a session.
+	rpc := http.NewServeMux()
+	rpc.Handle(glintv1connect.NewSessionServiceHandler(&auth.SessionService{Auth: a}))
+	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}))
+
 	mux := http.NewServeMux()
-	mux.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}))
+	mux.Handle("/", a.Require(rpc))
+	a.Register(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if !passes(r.Context(), "database", database) || !passes(r.Context(), "queue", queue) {
 			http.Error(w, "unhealthy", http.StatusServiceUnavailable)
@@ -30,7 +37,7 @@ func API(database, queue Check) *http.ServeMux {
 func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/glint.") || r.URL.Path == "/healthz" {
+		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" {
 			api.ServeHTTP(w, r)
 			return
 		}

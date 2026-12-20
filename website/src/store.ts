@@ -1,10 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 
+import { sessionReducer } from './features/session/sessionSlice';
 import { statusReducer } from './features/status/statusSlice';
 
 export function createStore() {
-  return configureStore({ reducer: { status: statusReducer } });
+  return configureStore({ reducer: { session: sessionReducer, status: statusReducer } });
 }
 
 type Store = ReturnType<typeof createStore>;

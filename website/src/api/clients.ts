@@ -1,8 +1,31 @@
-import { createClient } from '@connectrpc/connect';
+import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
+import { SessionService } from '../gen/glint/v1/session_pb';
 import { StatusService } from '../gen/glint/v1/status_pb';
 
-const transport = createConnectTransport({ baseUrl: window.location.origin });
+let onSessionEnded = () => {};
 
+/** Sets what to do when the server says the session is missing or expired. */
+export function setSessionEndedHandler(handler: () => void) {
+  onSessionEnded = handler;
+}
+
+const watchSession: Interceptor = (next) => async (req) => {
+  try {
+    return await next(req);
+  } catch (error) {
+    if (ConnectError.from(error).code === Code.Unauthenticated) {
+      onSessionEnded();
+    }
+    throw error;
+  }
+};
+
+const transport = createConnectTransport({
+  baseUrl: window.location.origin,
+  interceptors: [watchSession],
+});
+
+export const sessionClient = createClient(SessionService, transport);
 export const statusClient = createClient(StatusService, transport);

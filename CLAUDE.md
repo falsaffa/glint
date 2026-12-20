@@ -12,7 +12,7 @@ Read before starting work:
 | Command | Does |
 |---|---|
 | `make install` | Install dependencies |
-| `make secrets` | Create the local secrets in 1Password (first time only) |
+| `make secrets` | Create any missing local secrets in 1Password, and register Glint with the local PocketID. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
 | `make test` | Run all tests (starts a throwaway Postgres on 5433) |
 | `make lint` | Formatting, types, and static checks |
@@ -28,13 +28,14 @@ Read before starting work:
 
 ## Ports
 
-1228 website (and API on the same origin), 1229 API only, 1230 reserved for MCP.
+1228 website (and API on the same origin), 1229 API only, 1230 reserved for MCP. Local development also uses 5432 (Postgres) and 1411 (PocketID).
 
 ## Rules
 
 - Database models and queries are hand-written with pgx. No ORM or model generator.
 - UI uses Mantine components only. CodeMirror, for the SQL editor, is the one exception.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
+- Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
 - Never store or log rows from a customer's database.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
 - Each build step gets its own branch. `make lint` and `make test` must pass before it's done.

@@ -4,7 +4,7 @@ install: ## Install dependencies
 	npm --prefix website ci
 	cd backend && go mod download
 
-secrets: ## Create the local development secrets in 1Password
+secrets: ## Create the local secrets in 1Password, and register Glint with PocketID
 	./scripts/setup-secrets.sh
 
 dev: ## Run Glint at http://localhost:1228

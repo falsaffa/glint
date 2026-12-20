@@ -1,10 +1,10 @@
 #!/bin/sh
-# Starts Postgres, the backend, and the website. Run it through `make dev`,
+# Starts Postgres, PocketID, the backend, and the website. Run it through `make dev`,
 # which supplies the secrets.
 set -eu
 cd "$(dirname "$0")/.."
 
-docker compose --profile dev up --detach --wait postgres
+docker compose --profile dev up --detach --wait postgres pocketid
 (cd backend && go build -o bin/glint ./cmd/glint)
 
 exec website/node_modules/.bin/concurrently --kill-others --names backend,website \

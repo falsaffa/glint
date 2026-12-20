@@ -4,11 +4,15 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '127.0.0.1',
+    // Sign-in redirects back to localhost, and cookies don't carry over from 127.0.0.1.
+    host: 'localhost',
     port: 1228,
     strictPort: true,
     // Keeps the browser on one origin, as in production.
-    proxy: { '^/glint\\.': 'http://127.0.0.1:1229' },
+    proxy: {
+      '^/glint\\.': 'http://127.0.0.1:1229',
+      '/auth/': 'http://127.0.0.1:1229',
+    },
   },
   test: {
     environment: 'jsdom',

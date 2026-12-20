@@ -1,0 +1,177 @@
+// Package auth signs users in with OpenID Connect and guards the API.
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"connectrpc.com/connect"
+	"golang.org/x/oauth2"
+)
+
+const (
+	sessionCookie = "glint_session"
+	attemptCookie = "glint_sign_in"
+)
+
+// Auth handles the sign-in redirects and checks sessions.
+type Auth struct {
+	store     *Store
+	baseURL   *url.URL
+	providers []*provider
+}
+
+// New sets up sign-in. baseURL is the address people open Glint at.
+func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
+	a := &Auth{store: store, baseURL: baseURL}
+	for _, cfg := range configs {
+		a.providers = append(a.providers, &provider{
+			ProviderConfig: cfg,
+			redirectURL:    baseURL.JoinPath("auth", cfg.Name, "callback").String(),
+		})
+	}
+	return a
+}
+
+// Register adds the endpoints that work without a session.
+func (a *Auth) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /auth/providers", a.listProviders)
+	for _, p := range a.providers {
+		mux.HandleFunc("GET /auth/"+p.Name+"/login", func(w http.ResponseWriter, r *http.Request) { a.login(w, r, p) })
+		mux.HandleFunc("GET /auth/"+p.Name+"/callback", func(w http.ResponseWriter, r *http.Request) { a.callback(w, r, p) })
+	}
+}
+
+func (a *Auth) listProviders(w http.ResponseWriter, _ *http.Request) {
+	type item struct {
+		Name  string `json:"name"`
+		Label string `json:"label"`
+	}
+	items := []item{}
+	for _, p := range a.providers {
+		items = append(items, item{Name: p.Name, Label: p.Label})
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(items)
+}
+
+func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
+	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier()}
+	target, err := p.loginURL(try)
+	if err != nil {
+		a.fail(w, r, p, "unavailable", err)
+		return
+	}
+	// None of these values contain a dot.
+	value := strings.Join([]string{try.state, try.nonce, try.verifier}, ".")
+	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/"+p.Name+"/", 10*60))
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
+func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.SetCookie(w, a.cookie(attemptCookie, "", "/auth/"+p.Name+"/", -1))
+
+	var try attempt
+	if c, err := r.Cookie(attemptCookie); err == nil {
+		if parts := strings.Split(c.Value, "."); len(parts) == 3 {
+			try = attempt{state: parts[0], nonce: parts[1], verifier: parts[2]}
+		}
+	}
+	query := r.URL.Query()
+	if try.state == "" || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(try.state)) != 1 {
+		a.fail(w, r, p, "failed", errors.New("state is missing or doesn't match"))
+		return
+	}
+	if code := query.Get("error"); code != "" {
+		reason := "failed"
+		if code == "access_denied" {
+			reason = "denied"
+		}
+		a.fail(w, r, p, reason, errors.New("provider returned an error: "+code))
+		return
+	}
+	identity, err := p.identify(r.Context(), query.Get("code"), try)
+	if err != nil {
+		a.fail(w, r, p, "failed", err)
+		return
+	}
+	token, err := a.store.SignIn(r.Context(), identity)
+	if err != nil {
+		a.fail(w, r, p, "failed", err)
+		return
+	}
+	http.SetCookie(w, a.cookie(sessionCookie, token, "/", int(SessionDuration.Seconds())))
+	http.Redirect(w, r, a.baseURL.JoinPath("/").String(), http.StatusFound)
+}
+
+// fail returns to the sign-in page, which explains the reason.
+func (a *Auth) fail(w http.ResponseWriter, r *http.Request, p *provider, reason string, err error) {
+	slog.Warn("sign-in failed", "provider", p.Name, "reason", reason, "error", err)
+	target := a.baseURL.JoinPath("/")
+	target.RawQuery = url.Values{"sign_in_error": {reason}}.Encode()
+	http.Redirect(w, r, target.String(), http.StatusFound)
+}
+
+func (a *Auth) cookie(name, value, path string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     path,
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   a.baseURL.Scheme == "https",
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
+type contextKey struct{}
+
+// CurrentUser returns the signed-in user. It is always present behind Require.
+func CurrentUser(ctx context.Context) User {
+	user, _ := ctx.Value(contextKey{}).(User)
+	return user
+}
+
+// Require rejects API calls without a valid session, and calls made by pages on
+// other origins. It wraps whole handlers rather than being a Connect
+// interceptor, so no kind of method can be left out by mistake.
+func (a *Auth) Require(next http.Handler) http.Handler {
+	errorWriter := connect.NewErrorWriter()
+	reject := func(w http.ResponseWriter, r *http.Request, code connect.Code, message string) {
+		errorWriter.Write(w, r, connect.NewError(code, errors.New(message)))
+	}
+
+	sessions := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			reject(w, r, connect.CodeUnauthenticated, "sign in to continue")
+			return
+		}
+		user, err := a.store.UserByToken(r.Context(), c.Value)
+		if errors.Is(err, ErrNoSession) {
+			reject(w, r, connect.CodeUnauthenticated, "sign in to continue")
+			return
+		}
+		if err != nil {
+			slog.Error("session check failed", "error", err)
+			reject(w, r, connect.CodeInternal, "couldn't check your session")
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, user)))
+	})
+
+	origins := http.NewCrossOriginProtection()
+	origins.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reject(w, r, connect.CodePermissionDenied, "cross-origin requests aren't allowed")
+	}))
+	return origins.Handler(sessions)
+}
