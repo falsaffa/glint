@@ -47,7 +47,9 @@ export interface Point {
 export const maxSeries = 50;
 /** How many series get their own color by default. */
 export const paletteSize = 8;
-const timeTypes = new Set(['date', 'timestamp', 'timestamptz']);
+/** Postgres types that hold dates, and those that hold numbers. */
+export const timeTypes = new Set(['date', 'timestamp', 'timestamptz']);
+export const numericTypes = new Set(['int2', 'int4', 'int8', 'float4', 'float8', 'numeric']);
 
 /** Collects problems, so that someone sees all of them at once. */
 class Unresolvable extends Error {

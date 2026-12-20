@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'vitest';
+
+import { sampleData } from '../features/playground/samples';
+import { resolveChart, type ChartData } from './resolve';
+import { suggestConfig } from './suggest';
+
+/** Describes columns as "name type", and rows as space-separated values. */
+function table(columns: string[], ...rows: string[]): ChartData {
+  return {
+    columns: columns.map((column) => {
+      const [name = '', type = ''] = column.split(' ');
+      return { name, type };
+    }),
+    rows: rows.map((row) => row.split(' ').map((value) => (value === 'null' ? null : value))),
+  };
+}
+
+function suggest(data: ChartData) {
+  const config = suggestConfig(data);
+  if (!config) {
+    return null;
+  }
+  const { type, column, splitBy } = config.series[0]!;
+  return [type, config.x.column, column, splitBy?.column, resolveChart(config, data).ok];
+}
+
+describe('suggesting a chart', () => {
+  test('draws dates as a line and text as bars', () => {
+    expect(suggest(sampleData)).toEqual(['line', 'week', 'week_of_quarter', undefined, true]);
+    expect(suggest(table(['total numeric', 'city text'], '1 Oslo', '2 Rome'))).toEqual(['bar', 'city', 'total', undefined, true]);
+  });
+
+  test('uses a number for X if there is nothing else', () => {
+    expect(suggest(table(['year int4', 'total int8'], '2025 1', '2026 2'))).toEqual(['bar', 'year', 'total', undefined, true]);
+  });
+
+  test('avoids IDs as Y values', () => {
+    const data = table(['name text', 'customer_id int4', 'paid int4'], 'Ada 7 10');
+    expect(suggest(data)?.[2]).toBe('paid');
+    expect(suggest(table(['name text', 'id int4'], 'Ada 7'))?.[2]).toBe('id');
+  });
+
+  test('splits rows that share an X value', () => {
+    const data = table(
+      ['month date', 'note text', 'region text', 'revenue numeric'],
+      '2026-01-01 a EU 1',
+      '2026-01-01 a US 2',
+      '2026-02-01 b EU 3',
+      '2026-02-01 b US null',
+    );
+    expect(suggest(data)).toEqual(['line', 'month', 'revenue', 'region', true]);
+  });
+
+  test('leaves repeats alone if no split would help', () => {
+    expect(suggest(table(['city text', 'kind text', 'total int4'], 'Oslo a 1', 'Oslo a 2'))).toEqual(['bar', 'city', 'total', undefined, false]);
+  });
+
+  test('skips columns it can’t use', () => {
+    const data = table(['a text', 'a text', 'b text', 'c float8', 'd float8'], 'x y z NaN 1');
+    expect(suggest(data)).toEqual(['bar', 'b', 'd', undefined, true]);
+    expect(suggest(table(['count int8'], '5'))).toBeNull();
+    expect(suggest(table(['name text'], 'Ada'))).toBeNull();
+  });
+});

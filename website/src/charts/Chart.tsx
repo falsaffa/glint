@@ -1,4 +1,4 @@
-import { Alert, Center, List, Loader, Stack, useComputedColorScheme } from '@mantine/core';
+import { Alert, Box, Center, List, Loader, Stack, useComputedColorScheme } from '@mantine/core';
 import { lazy, Suspense, useMemo } from 'react';
 
 import { compileChart } from './compile';
@@ -12,7 +12,8 @@ const EChart = lazy(() => import('./EChart'));
 interface Props {
   config: ChartConfig;
   data: ChartData;
-  height?: number | string;
+  /** In pixels, or "fill" to take the height of the parent, warnings included. */
+  height?: number | 'fill';
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
@@ -27,22 +28,28 @@ export function Chart({ config, data, height = 420 }: Props) {
   if (!resolved.ok || !option) {
     return <ChartProblems problems={resolved.ok ? [] : resolved.problems} />;
   }
+  const fill = height === 'fill';
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" h={fill ? '100%' : undefined}>
       {resolved.value.warnings.map((warning) => (
         <Alert key={warning} color="yellow" p="xs">
           {warning}
         </Alert>
       ))}
-      <Suspense
-        fallback={
-          <Center h={height}>
-            <Loader aria-label="Loading chart" />
-          </Center>
-        }
-      >
-        <EChart option={option} label={describe(resolved.value)} height={height} />
-      </Suspense>
+      {/* The inner box takes its size from the outer one, so the canvas never stretches it. */}
+      <Box pos="relative" h={fill ? undefined : height} flex={fill ? 1 : undefined} mih={fill ? 240 : undefined}>
+        <Box pos="absolute" inset={0}>
+          <Suspense
+            fallback={
+              <Center h="100%">
+                <Loader aria-label="Loading chart" />
+              </Center>
+            }
+          >
+            <EChart option={option} label={describe(resolved.value)} />
+          </Suspense>
+        </Box>
+      </Box>
     </Stack>
   );
 }

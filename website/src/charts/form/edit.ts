@@ -1,7 +1,7 @@
 import type { ChartConfig, SeriesConfig, YAxisConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import { parseNumber } from '../format';
-import type { ChartData } from '../resolve';
+import { numericTypes, type ChartData } from '../resolve';
 
 /*
  * Changes to a config made by the form. Each returns a new config and keeps
@@ -110,8 +110,6 @@ export function removeAxis(config: ChartConfig, index: number): ChartConfig {
   }
   return tidyAxes(next);
 }
-
-const numericTypes = new Set(['int2', 'int4', 'int8', 'float4', 'float8', 'numeric']);
 
 /** Whether a column can be drawn as Y values, judging by its type and then its first value. */
 export function isNumeric(data: ChartData, column: number): boolean {

@@ -1,6 +1,6 @@
 # 003: Query Builder
 
-Status: Layout built. The chart builder is next.
+Status: Built
 
 ## Goal
 
@@ -93,11 +93,11 @@ The bar between the two panes is always visible. It holds:
 Opening Chart suggests a config from the results, so there's something to adjust rather than an empty form:
 
 1. **X** is the first date or timestamp column. Without one, it's the first text column, and without that, the first numeric column.
-2. **Y** is the first numeric column that isn't X, skipping columns named `id` or ending in `_id` unless there's nothing else.
+2. **Y** is the first numeric column that isn't X, skipping columns that contain `NaN` or infinity, and columns named `id` or ending in `_id` unless there's nothing else.
 3. **Type** is a line if X is a date or timestamp, and bars otherwise.
 4. **Split by:** if an X value has several rows, the series is split by the first text column with 2 to 8 values that leaves one row per X value in each group.
 
-Columns that share a name with another are skipped. If rows still repeat after step 4, the form shows the usual error suggesting `GROUP BY` or a split. If no column can be Y, a message explains that a chart needs a numeric column.
+Columns that share a name with another are skipped. If rows still repeat after step 4, the form shows the usual error suggesting `GROUP BY` or a split. If no column can be Y, a message explains what a chart needs.
 
 ### When the results change
 
@@ -107,7 +107,7 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 ## Small Screens and Accessibility
 
-- On narrow screens the page scrolls normally, and the form sits below the chart.
+- On narrow screens the form sits below the chart, and the two scroll together.
 - Every control works from the keyboard, including the line between the panes. The collapse icon has a label, and tells screen readers whether the SQL is shown.
 
 ## Design
@@ -121,21 +121,21 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 - [x] The page fills the window without scrolling as a whole, and starts with the SQL and results sharing the height equally.
 - [x] The database selector shows the current database. Changing it keeps the SQL and chart settings, and clears the results.
-- [ ] Table and Chart show the same results, and switching between them sends no request.
-- [ ] In Chart view, the form takes the left third and the chart the right two thirds.
+- [x] Table and Chart show the same results, and switching between them sends no request.
+- [x] In Chart view, the form takes the left third and the chart the right two thirds.
 - [x] Collapsing the SQL gives its space to the results. Expanding it restores the size, SQL, cursor, and undo history.
 - [x] A query can be run and cancelled while the SQL is collapsed.
-- [ ] Results with a date and a numeric column draw a valid chart without changing any setting.
-- [ ] Results with one row per date and group are split by group in the suggested chart.
-- [ ] Running an edited query again keeps the user's chart settings, and names any missing column at its field.
-- [ ] A user can chart a query result using only the form, then see and edit the same chart as JSON.
-- [ ] Every state in the results pane table appears as described.
-- [ ] The playground still works signed out, makes no API requests, and uses the same chart builder.
-- [ ] People who only use the Table view don't download ECharts.
+- [x] Results with a date and a numeric column draw a valid chart without changing any setting.
+- [x] Results with one row per date and group are split by group in the suggested chart.
+- [x] Running an edited query again keeps the user's chart settings, and names any missing column at its field.
+- [x] A user can chart a query result using only the form, then see and edit the same chart as JSON.
+- [x] Every state in the results pane table appears as described.
+- [x] The playground still works signed out, makes no API requests, and uses the same chart builder.
+- [x] People who only use the Table view don't download ECharts.
 
 Suggestions and state changes are covered by unit tests. The layout is checked in a real browser, in light and dark mode.
 
 ## Build Order
 
-1. (Done) **Layout:** the two panes, database selector, results toolbar, collapsing, and the Table view. The Table | Chart switch comes with step 2.
-2. **Chart builder:** the shared component, suggested config, and the Chart view.
+1. (Done) **Layout:** the two panes, database selector, results toolbar, collapsing, and the Table view.
+2. (Done) **Chart builder:** the Table | Chart switch, the shared component, suggested config, and the Chart view.

@@ -1,0 +1,51 @@
+import type { ChartConfig, SeriesConfig } from './config';
+import { parseNumber } from './format';
+import { numericTypes, timeTypes, type ChartData } from './resolve';
+
+/** A split into more groups than this is hard to read. */
+const maxGroups = 8;
+
+/**
+ * Suggests a first chart for a query's results, or returns null if no column can
+ * be drawn as Y values.
+ */
+export function suggestConfig({ columns, rows }: ChartData): ChartConfig | null {
+  const usable = columns
+    .map((column, index) => ({ ...column, index }))
+    // A config can't tell columns with the same name apart.
+    .filter(({ name }) => columns.filter((column) => column.name === name).length === 1);
+  type Column = (typeof usable)[number];
+
+  const isTime = ({ type }: Column) => timeTypes.has(type);
+  const isNumber = ({ type }: Column) => numericTypes.has(type);
+  const isText = (column: Column) => !isTime(column) && !isNumber(column);
+
+  const x = usable.find(isTime) ?? usable.find(isText) ?? usable.find(isNumber);
+  const numbers = usable.filter(
+    (column) =>
+      column !== x &&
+      isNumber(column) &&
+      // Postgres also has NaN and Infinity, which have no place on a chart.
+      rows.every((row) => row[column.index] === null || parseNumber(row[column.index]!) !== null),
+  );
+  const y = numbers.find(({ name }) => !/(^|_)id$/i.test(name)) ?? numbers[0];
+  if (!x || !y) {
+    return null;
+  }
+
+  /** Whether there's at most one row for each X value, within each group if there are any. */
+  const isUnique = (group?: Column) =>
+    new Set(rows.map((row) => JSON.stringify([row[x.index], group && row[group.index]]))).size === rows.length;
+
+  const series: SeriesConfig = { type: isTime(x) ? 'line' : 'bar', column: y.name };
+  if (!isUnique()) {
+    const split = usable.find((column) => {
+      const groups = new Set(rows.map((row) => row[column.index]!)).size;
+      return column !== x && isText(column) && groups >= 2 && groups <= maxGroups && isUnique(column);
+    });
+    if (split) {
+      series.splitBy = { column: split.name };
+    }
+  }
+  return { version: 1, x: { column: x.name }, series: [series] };
+}

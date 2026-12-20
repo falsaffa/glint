@@ -4,7 +4,7 @@ import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { createStore } from '../../store';
@@ -25,6 +25,8 @@ vi.mock('./SqlEditor', () => ({
     <textarea aria-label="SQL" value={value} onChange={(event) => onChange(event.target.value)} />
   ),
 }));
+// ECharts needs a canvas. This shows what would be drawn instead.
+vi.mock('../../charts/EChart', () => ({ default: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
 
 const connection = {
   id: 'c1',
@@ -190,6 +192,63 @@ test('runs a query while the SQL is hidden', async () => {
   expect(await screen.findByText('found')).toBeTruthy();
   fireEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
+});
+
+const table = (columns: [name: string, type: string][], ...rows: string[][]) => ({
+  outcome: {
+    case: 'result',
+    value: {
+      columns: columns.map(([name, type]) => ({ name, type })),
+      rows: rows.map((row) => ({ values: row.map((text) => ({ text })) })),
+      truncated: false,
+      durationMs: 1n,
+    },
+  },
+});
+
+describe('the chart view', () => {
+  const cities = table([['city', 'text'], ['total', 'int8']], ['Oslo', '1'], ['Rome', '2']);
+  const months = table([['month', 'date'], ['paid', 'int8']], ['2026-01-01', '1'], ['2026-02-01', '2']);
+  const showChart = () => fireEvent.click(screen.getByRole('radio', { name: 'Chart' }));
+
+  test('suggests a chart for each result until the user changes it', async () => {
+    api.runQuery.mockResolvedValueOnce(cities);
+    renderPage();
+    await run('SELECT 1');
+    await screen.findByText('Oslo');
+    showChart();
+    expect(await screen.findByRole('img', { name: /^A bar chart of total by city/ })).toBeTruthy();
+    expect(api.runQuery).toHaveBeenCalledTimes(1);
+
+    api.runQuery.mockResolvedValueOnce(months);
+    await run('SELECT 2');
+    expect(await screen.findByRole('img', { name: /^A line chart of paid by month/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Bars' }));
+    expect(await screen.findByRole('img', { name: /^A bar chart of paid by month/ })).toBeTruthy();
+
+    // The user's chart is kept, and names the columns that are gone.
+    api.runQuery.mockResolvedValueOnce(cities);
+    await run('SELECT 3');
+    expect((await screen.findAllByText(/The result has no column named "month"/)).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    expect(await screen.findByRole('img', { name: /^A bar chart of total by city/ })).toBeTruthy();
+  });
+
+  test('explains results that can’t be charted', async () => {
+    api.runQuery.mockResolvedValueOnce(table([['name', 'text']], ['Ada']));
+    renderPage();
+    await run('SELECT 1');
+    await screen.findByText('Ada');
+    showChart();
+    expect(await screen.findByText(/A chart needs a numeric column/)).toBeTruthy();
+
+    api.runQuery.mockResolvedValueOnce(table([['city', 'text'], ['total', 'int8']]));
+    await run('SELECT 2');
+    expect(await screen.findByText(/The query returned no rows/)).toBeTruthy();
+  });
 });
 
 test('counts whole characters when locating an error', () => {

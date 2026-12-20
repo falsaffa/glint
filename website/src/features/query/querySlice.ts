@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import type { ChartDraft } from '../../charts/draft';
 
 export interface QueryResult {
   columns: { name: string; type: string }[];
@@ -24,15 +25,20 @@ type Outcome =
   | { kind: 'failure'; failure: QueryFailure }
   | { kind: 'cancelled' };
 
+export type ResultView = 'table' | 'chart';
+
 interface QueryState {
   sql: string;
   /** Identifies the current run. Null when nothing is running. */
   running: string | null;
   /** How the last finished run went. It stays while the next one is running. */
   outcome: Outcome | null;
+  view: ResultView;
+  /** The chart, once the user has changed it. Until then, each result gets a suggested one. */
+  chart: ChartDraft | null;
 }
 
-const initialState: QueryState = { sql: '', running: null, outcome: null };
+const initialState: QueryState = { sql: '', running: null, outcome: null, view: 'table', chart: null };
 
 /** Turns a position counted in characters from 1 into a line and column. */
 export function locate(sql: string, position: number) {
@@ -89,6 +95,16 @@ const querySlice = createSlice({
     sqlChanged: (state, { payload }: PayloadAction<string>) => {
       state.sql = payload;
     },
+    viewChanged: (state, { payload }: PayloadAction<ResultView>) => {
+      state.view = payload;
+    },
+    chartEdited: (state, { payload }: PayloadAction<ChartDraft>) => {
+      state.chart = payload;
+    },
+    /** Goes back to the suggested chart. */
+    chartReset: (state) => {
+      state.chart = null;
+    },
     /** Forgets the current run, so that nothing arriving later is shown. */
     runDiscarded: (state) => {
       state.running = null;
@@ -116,5 +132,5 @@ const querySlice = createSlice({
   },
 });
 
-export const { sqlChanged, runDiscarded } = querySlice.actions;
+export const { sqlChanged, viewChanged, chartEdited, chartReset, runDiscarded } = querySlice.actions;
 export const queryReducer = querySlice.reducer;

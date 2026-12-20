@@ -9,6 +9,7 @@ import {
   Code,
   Group,
   Loader,
+  SegmentedControl,
   Select,
   Splitter,
   Stack,
@@ -16,16 +17,18 @@ import {
   Tooltip,
 } from '@mantine/core';
 import type { UseSplitterReturnValue } from '@mantine/hooks';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
-import { runDiscarded, runQuery, sqlChanged, type QueryFailure } from './querySlice';
+import { runDiscarded, runQuery, sqlChanged, viewChanged, type QueryFailure, type ResultView } from './querySlice';
 import { countRows, ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
+
+const ChartPanel = lazy(() => import('./ChartPanel'));
 
 const noTables: SchemaTable[] = [];
 
@@ -56,7 +59,7 @@ export function QueryPage() {
 function Workspace({ connection, connections }: { connection: Connection; connections: Connection[] }) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { sql, running, outcome } = useAppSelector((state) => state.query);
+  const { sql, running, outcome, view } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   const splitter = useRef<UseSplitterReturnValue>(null);
@@ -149,6 +152,16 @@ function Workspace({ connection, connections }: { connection: Connection; connec
                   ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
                   : '⌘ or Ctrl + Enter also runs the query'}
               </Text>
+              <SegmentedControl
+                ml="auto"
+                aria-label="View results as"
+                data={[
+                  { value: 'table', label: 'Table' },
+                  { value: 'chart', label: 'Chart' },
+                ]}
+                value={view}
+                onChange={(value) => dispatch(viewChanged(value as ResultView))}
+              />
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               <Results />
@@ -161,21 +174,23 @@ function Workspace({ connection, connections }: { connection: Connection; connec
 }
 
 function Results() {
-  const { running, outcome } = useAppSelector((state) => state.query);
+  const { running, outcome, view } = useAppSelector((state) => state.query);
 
   if (outcome?.kind === 'result') {
     return (
       <Box h="100%" opacity={running ? 0.4 : 1} aria-busy={running !== null}>
-        <ResultsTable key={outcome.id} result={outcome.result} />
+        {view === 'table' ? (
+          <ResultsTable key={outcome.id} result={outcome.result} />
+        ) : (
+          <Suspense fallback={<Loading label="Loading the chart builder" />}>
+            <ChartPanel result={outcome.result} />
+          </Suspense>
+        )}
       </Box>
     );
   }
   if (running) {
-    return (
-      <Center h="100%">
-        <Loader aria-label="Running the query" />
-      </Center>
-    );
+    return <Loading label="Running the query" />;
   }
   if (outcome?.kind === 'failure') {
     return <Failure failure={outcome.failure} />;
@@ -183,6 +198,14 @@ function Results() {
   return (
     <Center h="100%">
       <Text c="dimmed">{outcome ? 'Query cancelled.' : 'Run a query to see its results. Queries are read-only.'}</Text>
+    </Center>
+  );
+}
+
+function Loading({ label }: { label: string }) {
+  return (
+    <Center h="100%">
+      <Loader aria-label={label} />
     </Center>
   );
 }

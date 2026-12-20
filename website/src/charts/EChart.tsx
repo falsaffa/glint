@@ -28,11 +28,10 @@ interface Props {
   option: EChartsCoreOption;
   /** Describes the chart to screen readers. */
   label: string;
-  height: number | string;
 }
 
-/** Step 4: draws ECharts options. Load it lazily, since it brings in ECharts. */
-export default function EChart({ option, label, height }: Props) {
+/** Step 4: draws ECharts options, filling its parent. Load it lazily, since it brings in ECharts. */
+export default function EChart({ option, label }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
 
@@ -54,5 +53,5 @@ export default function EChart({ option, label, height }: Props) {
     chart.current!.setOption({ ...option, animation: !still }, { notMerge: true });
   }, [option]);
 
-  return <div ref={parent} role="img" aria-label={label} style={{ width: '100%', height }} />;
+  return <div ref={parent} role="img" aria-label={label} style={{ width: '100%', height: '100%' }} />;
 }
