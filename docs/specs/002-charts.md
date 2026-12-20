@@ -1,6 +1,6 @@
 # 002: Charts
 
-Status: Draft
+Status: Config, renderer, and playground built. The Chart tab for query results is next.
 
 ## Goal
 
@@ -92,7 +92,7 @@ interface ChartConfig {
     column: string;
     type?: 'auto' | 'category' | 'time' | 'number'; // auto: from the column's type
     label?: string;
-    sort?: 'none' | 'ascending' | 'descending';     // none: the query's own order
+    sort?: 'none' | 'ascending' | 'descending';     // default: query order for categories, else ascending
     format?: Format;
     tickAngle?: number;
   };
@@ -104,7 +104,6 @@ interface ChartConfig {
   zoom?: boolean;                                   // drag and scroll along X
   colors?: string[];                                // replaces the default palette
   referenceLines?: { axis?: string; value: number; label?: string; color?: string }[];
-  overrides?: object;                               // see "Overrides"
 }
 
 interface YAxis {
@@ -140,7 +139,6 @@ interface Series {
     points?: boolean;
     area?: boolean;                                 // fill below the line
   };
-  overrides?: object;
 }
 
 type Format =
@@ -167,15 +165,7 @@ A chart has at most 50 series after splitting. Beyond that, Glint explains the p
 - Unknown fields are errors, so a typo never fails silently.
 - `version` lets us change the format later and upgrade old configs.
 - A config never contains data or SQL, only column names.
-
-### Overrides
-
-Our fields cover common needs. `overrides` covers the rest: it takes ECharts options, merged last, so anything ECharts can do is possible. On the chart it can set anything except `series` and `dataset`. On a series, it applies to every series made from that entry.
-
-This has two costs:
-
-- **It ties that chart to ECharts.** An ECharts upgrade could change how an override looks. When an override becomes common, we should add a proper field for it.
-- **It needs guarding.** ECharts tooltip templates can contain HTML. In our test, a script in one ran in the page. Once configs are shared, one user could attack another that way. Glint therefore always draws tooltips as text, and rejects overrides that contain links, HTML, or external images. These checks run after merging, so an override can't undo them.
+- There is no way to pass raw ECharts options through. Anything worth configuring gets its own field, so configs stay safe, validated, and independent of the library.
 
 ## Data
 
@@ -188,7 +178,7 @@ interface ChartData {
 }
 ```
 
-- With `x.type: auto`, dates and timestamps use a time axis. Everything else, including numbers, uses categories, because a number on X is often a year or an ID.
+- With `x.type: auto`, dates and timestamps use a time axis in charts with only lines. Everything else uses categories: bars, so that each has its own label, and numbers, because a number on X is often a year or an ID.
 - Positions on the chart use ordinary JavaScript numbers. Tooltips format the original text, so large numbers keep every digit.
 - Times are shown in the time zone Postgres returned. Glint never shifts them to the browser's time zone.
 
@@ -210,6 +200,7 @@ A wrong chart is worse than no chart, so Glint never sums, drops, or fills in ro
 
 - Charts follow Glint's light or dark mode, unless the config sets colors.
 - The default palette stays distinguishable for people with color blindness, in both modes.
+- The first 8 series get their own color. Any beyond that are gray, with a warning, unless the config sets colors.
 - The legend appears when there's more than one series.
 - Each chart has a text description for screen readers, and the data is always available as a table.
 
@@ -221,9 +212,9 @@ A page at `/playground/charts` that works without signing in.
 - **Right:** the chart, updated as you type, with the sample data in a table below.
 - While the JSON is invalid, the last valid chart stays visible but faded, next to the error.
 
-The sample data has 20 rows: 10 months for each of 2 regions, with the columns `month`, `region`, `revenue`, `cost`, `orders`, and `conversion_rate`. One value is null. It covers time, categories, both series shapes, percentages, and gaps.
+The sample data has 20 rows: 10 weeks in each of 2 quarters, with the columns `week`, `quarter`, `week_of_quarter`, `revenue`, `new_customers`, `returning_customers`, and `conversion_rate`. One value is null. Each week has one row, so simple charts work, and the quarters can be compared with `splitBy`. It covers time, categories, both series shapes, percentages, and gaps.
 
-The examples are: simple bar, simple line, grouped bars, stacked bars, horizontal bars, bars and a line on two axes, and a chart using `overrides`.
+The examples are: simple bar, simple line, grouped bars, stacked bars, horizontal bars, and bars and a line on two axes.
 
 The page runs entirely in the browser. It makes no API calls and can't reach any customer data, which is why it's safe to make public.
 
@@ -245,25 +236,25 @@ Mantine stays the only library for general UI, with two additions:
 
 ## Acceptance Criteria
 
-- [ ] `/playground/charts` works while signed out and makes no API requests.
-- [ ] Every example in the playground draws correctly, in light and dark mode.
-- [ ] Editing the JSON updates the chart without pressing a button.
-- [ ] Invalid JSON, unknown fields, and wrong values each show an error that names the field.
-- [ ] The same chart can be made from one column per measure and from `splitBy`.
-- [ ] Bars and lines can share a chart, on one or two Y axes.
-- [ ] Every problem in "Data is never changed" behaves as described.
-- [ ] Nulls are drawn as gaps by default, and never as zero unless asked.
-- [ ] A `bigint` above 2^53 is exact in the tooltip.
-- [ ] No override can run a script, open a link, or load an external image.
+- [x] `/playground/charts` works while signed out and makes no API requests.
+- [x] Every example in the playground draws correctly, in light and dark mode.
+- [x] Editing the JSON updates the chart without pressing a button.
+- [x] Invalid JSON, unknown fields, and wrong values each show an error that names the field.
+- [x] The same chart can be made from one column per measure and from `splitBy`.
+- [x] Bars and lines can share a chart, on one or two Y axes.
+- [x] Every problem in "Data is never changed" behaves as described.
+- [x] Nulls are drawn as gaps by default, and never as zero unless asked.
+- [x] A `bigint` above 2^53 is exact in the tooltip.
+- [x] Text from a config or a query result can't run a script, open a link, or load an image.
 - [ ] A user can chart a query result using only the form, then see and edit the same chart as JSON.
 - [ ] Changing a setting in the form keeps JSON settings that the form doesn't show.
-- [ ] A line chart of 10,000 rows draws in under 100 ms on a development Mac.
-- [ ] People who never open a chart don't download ECharts.
+- [x] A line chart of 10,000 rows draws in under 100 ms on a development Mac.
+- [x] People who never open a chart don't download ECharts.
 
 Validating, resolving, and compiling are covered by unit tests. The playground is checked in a real browser.
 
 ## Build Order
 
-1. **Config and renderer:** format, JSON Schema, validate, resolve, compile, and the chart component.
-2. **Playground:** the public page, examples, and sample data.
+1. (Done) **Config and renderer:** format, JSON Schema, validate, resolve, compile, and the chart component.
+2. (Done) **Playground:** the public page, examples, and sample data.
 3. **Query results:** the Chart tab, suggested config, form, and JSON switch.

@@ -24,5 +24,5 @@
 ## Website
 
 - React typescript with Vite
-- Mantine 9.9.x for UI components strictly. The one exception is CodeMirror for the SQL editor.
+- Mantine 9.9.x for UI components strictly. The exceptions are CodeMirror for code editors (SQL and JSON) and Apache ECharts for charts.
 - React redux for state management.

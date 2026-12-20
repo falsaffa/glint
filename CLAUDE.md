@@ -16,7 +16,7 @@ Read before starting work:
 | `make dev` | Run everything at http://localhost:1228 |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434) |
 | `make lint` | Formatting, types, and static checks |
-| `make generate` | Regenerate code after changing `proto/` |
+| `make generate` | Regenerate code after changing `proto/`, or the chart config |
 | `make image` | Build the Docker image |
 
 ## Layout
@@ -24,7 +24,8 @@ Read before starting work:
 - `proto/`: API definitions. Never edit the generated code in `backend/gen` or `website/src/gen`.
 - `backend/`: Go server. `cmd/glint` wires it together; packages live in `internal/`.
 - `backend/migrations/`: goose SQL files, run on startup. Never edit one that has been merged; add a new one.
-- `website/`: React app, organized by feature in `src/features/`.
+- `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
+- `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
 ## Ports
 
@@ -33,7 +34,10 @@ Read before starting work:
 ## Rules
 
 - Database models and queries are hand-written with pgx. No ORM or model generator.
-- UI uses Mantine components only. CodeMirror, for the SQL editor, is the one exception.
+- UI uses Mantine components only, except CodeMirror for code editors and ECharts for charts.
+- Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. Run `make generate` after changing the config.
+- Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
+- `/playground/charts` is public, so it must never call the API.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
 - All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.

@@ -38,11 +38,13 @@ beforeEach(() => {
   api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'pocketid', label: 'PocketID' }]);
 });
 
-function renderApp() {
+vi.mock('./features/playground/ChartPlayground', () => ({ default: () => <p>Playground</p> }));
+
+function renderApp(path = '/') {
   render(
     <Provider store={createStore()}>
       <MantineProvider env="test">
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <App />
         </MemoryRouter>
       </MantineProvider>
@@ -75,4 +77,12 @@ test('says so when the server is unreachable', async () => {
   api.getCurrentUser.mockRejectedValue(new Error('network'));
   renderApp();
   expect(await screen.findByText("Can't reach the Glint server")).toBeTruthy();
+});
+
+test('opens the playground without a session or any API call', async () => {
+  renderApp('/playground/charts');
+  expect(await screen.findByText('Playground')).toBeTruthy();
+  for (const call of Object.values(api)) {
+    expect(call).not.toHaveBeenCalled();
+  }
 });

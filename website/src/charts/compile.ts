@@ -1,0 +1,334 @@
+import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
+import type { EChartsCoreOption } from 'echarts/core';
+
+import type { YAxisConfig } from './config';
+import { numberFormatter } from './format';
+import type { Point, ResolvedChart, ResolvedSeries } from './resolve';
+import type { ChartTheme } from './theme';
+import { tooltipContent } from './tooltip';
+
+type SeriesOption = BarSeriesOption | LineSeriesOption;
+
+const fontFamily =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+/** Above this many bars, details such as gaps and round ends only get in the way. */
+const maxDetailedBars = 1000;
+
+/** The color of each series. */
+export function seriesColors(chart: ResolvedChart, theme: ChartTheme): string[] {
+  return chart.series.map(
+    (series, i) => series.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra,
+  );
+}
+
+/** Step 3: turns a resolved chart into ECharts options. */
+export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCoreOption {
+  const { config, series } = chart;
+  const horizontal = config.orientation === 'horizontal';
+  const colors = seriesColors(chart, theme);
+  const legend = compileLegend(chart, theme);
+  const x = compileX(chart, theme, horizontal);
+  const y = chart.axes.map((axis, i) => compileY(axis, i, chart, theme, horizontal));
+
+  const titleHeight = config.title ? (config.title.subtitle ? 56 : 34) : 0;
+  const side = config.legend?.position ?? 'top';
+  const legendSpace = (position: string) => (legend.show && side === position ? (position === 'top' ? 32 : 36) : 0);
+  const sideSpace = (position: string) => (legend.show && side === position ? 150 : 0);
+  // Reference lines on a horizontal chart have their labels above it.
+  const linesOnTop = horizontal && (config.referenceLines?.length ?? 0) > 0;
+
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    useUTC: true,
+    textStyle: { fontFamily },
+    title: config.title && {
+      text: config.title.text,
+      subtext: config.title.subtitle,
+      left: config.title.align ?? 'left',
+      top: 0,
+      padding: 0,
+      textStyle: { color: theme.text, fontSize: 16, fontWeight: 600 },
+      subtextStyle: { color: theme.mutedText, fontSize: 13 },
+    },
+    legend: { ...legend, ...(side === 'top' && { top: titleHeight }) },
+    grid: {
+      // Measure from the outside of the axis labels and names, not from the axes.
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+      top: titleHeight + legendSpace('top') + (linesOnTop ? 28 : 8),
+      bottom: legendSpace('bottom') + (config.zoom && !horizontal ? 40 : 8),
+      left: 8 + sideSpace('left'),
+      right: 16 + sideSpace('right') + (config.zoom && horizontal ? 40 : 0),
+    },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: config.tooltip?.shared === false ? 'item' : 'axis',
+      axisPointer: {
+        type: series.some((item) => item.config.type === 'bar') && chart.x.type === 'category' ? 'shadow' : 'line',
+        lineStyle: { color: theme.axisLine, type: 'solid' },
+      },
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => tooltipContent(chart, colors, theme, params),
+    },
+    xAxis: horizontal ? y : x,
+    yAxis: horizontal ? x : y,
+    dataZoom: config.zoom ? compileZoom(horizontal, theme, legendSpace('bottom'), sideSpace('right')) : undefined,
+    series: [
+      ...compileSeries(chart, colors, theme, horizontal),
+      ...compileReferenceLines(chart, theme, horizontal),
+    ],
+  };
+}
+
+function compileLegend(chart: ResolvedChart, theme: ChartTheme) {
+  const { show, position = 'top' } = chart.config.legend ?? {};
+  const vertical = position === 'left' || position === 'right';
+  return {
+    show: show ?? chart.series.length > 1,
+    type: 'scroll',
+    data: chart.series.map((series) => series.name),
+    orient: vertical ? 'vertical' : 'horizontal',
+    ...(vertical ? { [position]: 0, top: 'middle' } : { left: 0 }),
+    ...(position === 'bottom' && { bottom: 0 }),
+    padding: [4, 0],
+    itemWidth: 16,
+    itemHeight: 10,
+    textStyle: { color: theme.mutedText, ...(vertical && { width: 110, overflow: 'truncate' }) },
+    pageTextStyle: { color: theme.mutedText },
+    pageIconColor: theme.text,
+    pageIconInactiveColor: theme.axisLine,
+  };
+}
+
+function compileX({ config, x }: ResolvedChart, theme: ChartTheme, horizontal: boolean) {
+  const label = {
+    color: theme.mutedText,
+    rotate: config.x.tickAngle ?? 0,
+    hideOverlap: true,
+  };
+  const common = {
+    name: config.x.label,
+    nameLocation: 'middle',
+    nameTextStyle: { color: theme.mutedText },
+    axisLine: { show: true, lineStyle: { color: theme.axisLine } },
+    axisTick: { show: false },
+    splitLine: { show: false },
+  };
+  if (x.type === 'category') {
+    return {
+      ...common,
+      type: 'category',
+      data: x.labels,
+      // Without this, the first row would be at the bottom.
+      inverse: horizontal,
+      boundaryGap: config.series.some((series) => series.type === 'bar'),
+      axisLabel: { ...label, width: 180, overflow: 'truncate' },
+    };
+  }
+  return {
+    ...common,
+    type: x.type === 'time' ? 'time' : 'value',
+    scale: true,
+    // ECharts picks readable time labels by itself, so only replace them on request.
+    axisLabel: { ...label, ...((config.x.format || x.type === 'number') && { formatter: x.label }) },
+  };
+}
+
+function compileY(axis: YAxisConfig, index: number, chart: ResolvedChart, theme: ChartTheme, horizontal: boolean) {
+  const own = chart.series.filter((series) => series.axis === index);
+  const position = axis.position ?? (index === 0 ? 'left' : 'right');
+  const largest = own.reduce((max, { points }) => points.reduce((m, p) => Math.max(m, Math.abs(p.y ?? 0)), max), 0);
+  // Short tick labels. The tooltip always has the full value.
+  const tick = numberFormatter(
+    axis.format ? (axis.format.type === 'percent' ? axis.format : { compact: largest >= 10_000, ...axis.format })
+      : { type: 'number', compact: largest >= 10_000 },
+  );
+  return {
+    type: axis.scale === 'log' ? 'log' : 'value',
+    position: horizontal ? (position === 'left' ? 'bottom' : 'top') : position,
+    name: axis.label,
+    nameLocation: horizontal ? 'middle' : 'end',
+    nameTextStyle: { color: theme.mutedText, align: horizontal ? 'center' : position === 'left' ? 'left' : 'right' },
+    min: axis.min,
+    max: axis.max,
+    // Bars must start at zero, or their lengths would mislead. Lines needn't.
+    scale: !own.some((series) => series.config.type === 'bar' || series.config.line?.area),
+    axisLabel: { color: theme.mutedText, formatter: (value: number) => tick(value), hideOverlap: true },
+    axisLine: { show: false },
+    axisTick: { show: false },
+    // Two sets of grid lines rarely line up, so by default only the first axis has them.
+    splitLine: { show: axis.gridLines ?? index === 0, lineStyle: { color: theme.gridLine, type: 'solid' } },
+  };
+}
+
+function compileZoom(horizontal: boolean, theme: ChartTheme, below: number, right: number) {
+  const axis = horizontal ? { yAxisIndex: 0 } : { xAxisIndex: 0 };
+  return [
+    { type: 'inside', ...axis, filterMode: 'none' },
+    {
+      type: 'slider',
+      ...axis,
+      filterMode: 'none',
+      ...(horizontal ? { right: right + 8, width: 20 } : { bottom: below + 8, height: 20 }),
+      borderColor: theme.gridLine,
+      textStyle: { color: theme.mutedText },
+      brushSelect: false,
+      showDetail: false,
+    },
+  ];
+}
+
+function compileSeries(chart: ResolvedChart, colors: string[], theme: ChartTheme, horizontal: boolean): SeriesOption[] {
+  const slots = chart.x.type === 'category' ? chart.x.labels.length : null;
+  const ends = stackEnds(chart);
+
+  return chart.series.map((series, i): SeriesOption => {
+    const { config } = series;
+    const color = colors[i]!;
+    const pointsByIndex = slots === null ? series.points : byCategory(series, slots);
+    const labelFormat = numberFormatter(config.labels?.format ?? chart.axes[series.axis]!.format);
+    const stacked = config.stack !== undefined;
+    const common = {
+      name: series.name,
+      ...(horizontal ? { xAxisIndex: series.axis } : { yAxisIndex: series.axis }),
+      stack: config.stack,
+      label: {
+        show: config.labels?.show ?? false,
+        position: stacked && config.type === 'bar' ? ('inside' as const) : horizontal ? ('right' as const) : ('top' as const),
+        color: stacked && config.type === 'bar' ? '#ffffff' : theme.text,
+        formatter: ({ dataIndex }: { dataIndex: number }) => {
+          const text = pointsByIndex[dataIndex]?.text;
+          return text == null ? '' : labelFormat(text);
+        },
+      },
+      labelLayout: { hideOverlap: true },
+    };
+    const zero = config.missing === 'zero';
+    const values = Array.from(pointsByIndex, (point) => point?.y ?? (zero ? 0 : null));
+    const point = (y: number | null, j: number) => {
+      if (slots !== null) {
+        return y;
+      }
+      const x = series.points[j]!.x;
+      return horizontal ? [y, x] : [x, y];
+    };
+
+    if (config.type === 'bar') {
+      const detailed = values.length * chart.series.length <= maxDetailedBars;
+      const radius = detailed ? (config.bar?.radius ?? 4) : 0;
+      return {
+        ...common,
+        type: 'bar',
+        barWidth: config.bar?.width,
+        barMaxWidth: config.bar?.width === undefined ? (horizontal ? 24 : 40) : undefined,
+        barGap: '8%',
+        itemStyle: {
+          color,
+          // Leaves a thin gap between the parts of a stack.
+          ...(stacked && detailed && { borderColor: theme.surface, borderWidth: 1 }),
+        },
+        data: values.map((y, j) => {
+          const value = point(y, j);
+          const isEnd = !stacked || ends.has(`${i}:${slots === null ? series.points[j]!.x : j}:${(y ?? 0) < 0}`);
+          if (!radius || !y || !isEnd) {
+            return value as number;
+          }
+          return { value: value as number, itemStyle: { borderRadius: roundedEnd(radius, y < 0, horizontal) } };
+        }),
+      };
+    }
+
+    const { curve = 'straight', width = 2, style = 'solid', points, area } = config.line ?? {};
+    // A value with gaps on both sides has no line to it, so it needs a dot to be seen.
+    const alone = (j: number) =>
+      values[j] !== null && config.missing !== 'connect' && (values[j - 1] ?? null) === null && (values[j + 1] ?? null) === null;
+    const anyAlone = points === undefined && values.some((_, j) => alone(j));
+    return {
+      ...common,
+      type: 'line',
+      color,
+      lineStyle: { width, type: style, color, cap: 'round', join: 'round' },
+      itemStyle: { color, borderColor: theme.surface, borderWidth: 1 },
+      step: curve === 'step' ? 'end' : undefined,
+      smooth: curve === 'smooth' ? 0.4 : false,
+      // Keeps a smooth line from rising above or dipping below its values.
+      smoothMonotone: curve === 'smooth' ? (horizontal ? 'y' : 'x') : undefined,
+      symbol: 'circle',
+      showSymbol: (points ?? anyAlone) || (config.labels?.show ?? false),
+      showAllSymbol: true,
+      symbolSize: anyAlone ? (_value: unknown, params: { dataIndex: number }) => (alone(params.dataIndex) ? 8 : 0) : 8,
+      connectNulls: config.missing === 'connect',
+      areaStyle: area ? { color, opacity: stacked ? 0.35 : 0.12 } : undefined,
+      data: values.map(point) as LineSeriesOption['data'],
+    };
+  });
+}
+
+/** Arranges points by category. Those without a row in this series are undefined. */
+function byCategory(series: ResolvedSeries, slots: number): (Point | undefined)[] {
+  const points = new Array<Point | undefined>(slots).fill(undefined);
+  for (const point of series.points) {
+    points[point.x] = point;
+  }
+  return points;
+}
+
+/** Finds the outermost bar of each stack, since only that one gets round corners. */
+function stackEnds(chart: ResolvedChart): Set<string> {
+  const ends = new Map<string, string>();
+  chart.series.forEach(({ config, points }, i) => {
+    if (config.type !== 'bar' || config.stack === undefined) {
+      return;
+    }
+    for (const { x, y } of points) {
+      if (y) {
+        // Negative bars stack downwards, separately from positive ones.
+        ends.set(JSON.stringify([config.stack, x, y < 0]), `${i}:${x}:${y < 0}`);
+      }
+    }
+  });
+  return new Set(ends.values());
+}
+
+function roundedEnd(radius: number, negative: boolean, horizontal: boolean): number[] {
+  if (horizontal) {
+    return negative ? [radius, 0, 0, radius] : [0, radius, radius, 0];
+  }
+  return negative ? [0, 0, radius, radius] : [radius, radius, 0, 0];
+}
+
+/**
+ * Draws each reference line with an invisible series of its own, so that the
+ * axis makes room for it and hiding another series doesn't hide it.
+ */
+function compileReferenceLines(chart: ResolvedChart, theme: ChartTheme, horizontal: boolean): SeriesOption[] {
+  return (chart.config.referenceLines ?? []).map((line) => {
+    const axis = Math.max(0, chart.axes.findIndex((a) => a.id === line.axis));
+    const value = numberFormatter(chart.axes[axis]!.format)(line.value);
+    const first = chart.x.type === 'category' ? 0 : (chart.series.flatMap((s) => s.points)[0]?.x ?? 0);
+    return {
+      type: 'line',
+      ...(horizontal ? { xAxisIndex: axis } : { yAxisIndex: axis }),
+      data: [horizontal ? [line.value, first] : [first, line.value]],
+      silent: true,
+      symbol: 'none',
+      lineStyle: { opacity: 0 },
+      tooltip: { show: false },
+      markLine: {
+        silent: true,
+        symbol: 'none',
+        data: [horizontal ? { xAxis: line.value } : { yAxis: line.value }],
+        lineStyle: { color: line.color ?? theme.mutedText, width: 1.5, type: [6, 4] },
+        label: {
+          position: horizontal ? 'start' : 'insideEndTop',
+          color: theme.text,
+          formatter: () => (line.label ? `${line.label}: ${value}` : value),
+        },
+      },
+    };
+  });
+}

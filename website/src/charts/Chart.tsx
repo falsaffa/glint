@@ -1,0 +1,70 @@
+import { Alert, Center, List, Loader, Stack, useComputedColorScheme } from '@mantine/core';
+import { lazy, Suspense, useMemo } from 'react';
+
+import { compileChart } from './compile';
+import type { ChartConfig } from './config';
+import { resolveChart, type ChartData, type ResolvedChart } from './resolve';
+import { chartThemes } from './theme';
+import { formatPath, type Problem } from './validate';
+
+const EChart = lazy(() => import('./EChart'));
+
+interface Props {
+  config: ChartConfig;
+  data: ChartData;
+  height?: number | string;
+}
+
+/** Draws a chart from its config and data, or explains why it can't. */
+export function Chart({ config, data, height = 420 }: Props) {
+  const scheme = useComputedColorScheme('light');
+  const resolved = useMemo(() => resolveChart(config, data), [config, data]);
+  const option = useMemo(
+    () => (resolved.ok ? compileChart(resolved.value, chartThemes[scheme]) : null),
+    [resolved, scheme],
+  );
+
+  if (!resolved.ok || !option) {
+    return <ChartProblems problems={resolved.ok ? [] : resolved.problems} />;
+  }
+  return (
+    <Stack gap="xs">
+      {resolved.value.warnings.map((warning) => (
+        <Alert key={warning} color="yellow" p="xs">
+          {warning}
+        </Alert>
+      ))}
+      <Suspense
+        fallback={
+          <Center h={height}>
+            <Loader aria-label="Loading chart" />
+          </Center>
+        }
+      >
+        <EChart option={option} label={describe(resolved.value)} height={height} />
+      </Suspense>
+    </Stack>
+  );
+}
+
+export function ChartProblems({ problems }: { problems: Problem[] }) {
+  return (
+    <Alert color="red" title="This chart can't be drawn">
+      <List size="sm" listStyleType="none">
+        {problems.map(({ path, message }, i) => (
+          <List.Item key={i}>
+            {path.length > 0 && <strong>{formatPath(path)}: </strong>}
+            {message}
+          </List.Item>
+        ))}
+      </List>
+    </Alert>
+  );
+}
+
+function describe({ config, series, x }: ResolvedChart): string {
+  const types = [...new Set(config.series.map((item) => item.type))].join(' and ');
+  const names = series.map((item) => item.name).join(', ');
+  const size = x.type === 'category' ? `${x.labels.length} categories` : `values over ${x.type}`;
+  return `${config.title ? `${config.title.text}. ` : ''}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.`;
+}

@@ -1,5 +1,5 @@
 import { Alert, AppShell, Button, Center, Group, Loader, Stack, Title } from '@mantine/core';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
@@ -11,6 +11,8 @@ import { UserMenu } from './features/session/UserMenu';
 import { StatusCard } from './features/status/StatusCard';
 import { useAppDispatch, useAppSelector } from './store';
 
+const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground'));
+
 const navigation = [
   { label: 'Query', path: '/query' },
   { label: 'Connections', path: '/connections' },
@@ -18,6 +20,31 @@ const navigation = [
 ];
 
 export function App() {
+  return (
+    <Routes>
+      {/* Public: this page works without a session, so it must never call the API. */}
+      <Route
+        path="/playground/charts"
+        element={
+          <Suspense fallback={<Loading />}>
+            <ChartPlayground />
+          </Suspense>
+        }
+      />
+      <Route path="*" element={<SignedInApp />} />
+    </Routes>
+  );
+}
+
+function Loading() {
+  return (
+    <Center mih="100vh">
+      <Loader aria-label="Loading Glint" />
+    </Center>
+  );
+}
+
+function SignedInApp() {
   const dispatch = useAppDispatch();
   const { pathname } = useLocation();
   const session = useAppSelector((state) => state.session);
@@ -27,11 +54,7 @@ export function App() {
   }, [dispatch]);
 
   if (session.phase === 'loading') {
-    return (
-      <Center mih="100vh">
-        <Loader aria-label="Loading Glint" />
-      </Center>
-    );
+    return <Loading />;
   }
   if (session.phase === 'failed') {
     return (

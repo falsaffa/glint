@@ -1,0 +1,229 @@
+import { z } from 'zod';
+
+/*
+ * The chart config: one JSON object that describes a chart completely.
+ *
+ * This is the only definition of the format. The TypeScript types and the JSON
+ * Schema in schemas/ come from it. After changing it, run `make generate`.
+ *
+ * Objects are strict, so a misspelled field is an error. Text ends up on a
+ * canvas or in text nodes, never in HTML.
+ */
+
+const text = z.string().max(200);
+const columnName = z.string().min(1).describe('The name of a column in the query result.');
+const id = z.string().min(1).max(50);
+
+const color = z
+  .string()
+  .regex(/^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([\d\s.,%/]+\)|[a-z]+)$/i, {
+    error: 'Use a color such as "#257de0" or "teal".',
+  })
+  .describe('A CSS color, such as "#257de0" or "teal".');
+
+const decimals = z.int().min(0).max(10).describe('How many digits to show after the decimal point.');
+const compact = z.boolean().describe('Shorten large numbers, such as 12K.');
+
+const numberFormat = z.strictObject({
+  type: z.literal('number'),
+  decimals: decimals.optional(),
+  compact: compact.optional(),
+  prefix: text.optional(),
+  suffix: text.optional(),
+});
+const currencyFormat = z.strictObject({
+  type: z.literal('currency'),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/, { error: 'Use a three-letter currency code, such as "USD".' })
+    .describe('A three-letter currency code, such as "USD".'),
+  decimals: decimals.optional(),
+  compact: compact.optional(),
+});
+const percentFormat = z
+  .strictObject({ type: z.literal('percent'), decimals: decimals.optional() })
+  .describe('Shows 0.25 as 25%.');
+const dateFormat = z.strictObject({
+  type: z.literal('date'),
+  pattern: z.string().min(1).max(50).describe('A Day.js pattern, such as "MMM YYYY" or "[Q]Q YYYY".'),
+});
+
+const valueFormat = z.discriminatedUnion('type', [numberFormat, currencyFormat, percentFormat]);
+const format = z.discriminatedUnion('type', [numberFormat, currencyFormat, percentFormat, dateFormat]);
+
+const xAxis = z.strictObject({
+  column: columnName,
+  type: z
+    .enum(['auto', 'category', 'time', 'number'])
+    .optional()
+    .describe('How to place values. The default, auto, uses time for dates in a chart without bars, and categories otherwise.'),
+  label: text.optional(),
+  sort: z
+    .enum(['none', 'ascending', 'descending'])
+    .optional()
+    .describe("The default is the query's own order for categories, and ascending for time and numbers."),
+  format: format.optional(),
+  tickAngle: z.number().min(-90).max(90).optional().describe('Degrees to rotate the labels by.'),
+});
+
+const yAxis = z.strictObject({
+  id: id.describe('Series use this to choose their axis.'),
+  label: text.optional(),
+  position: z.enum(['left', 'right']).optional(),
+  scale: z.enum(['linear', 'log']).optional(),
+  min: z.number().optional().describe('The default is zero if the axis has bars.'),
+  max: z.number().optional(),
+  format: valueFormat.optional(),
+  gridLines: z.boolean().optional(),
+});
+
+const series = z.strictObject({
+  type: z.enum(['bar', 'line']),
+  column: columnName,
+  name: text.optional().describe("The default is the column's name."),
+  axis: id.optional().describe('The ID of a Y axis. The default is the first one.'),
+  splitBy: z
+    .strictObject({
+      column: columnName,
+      names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+      colors: z.record(z.string(), color).optional().describe('Colors for particular values.'),
+    })
+    .optional()
+    .describe('Draws one series for each distinct value in a column.'),
+  color: color.optional(),
+  stack: id.optional().describe('Series with the same value here are stacked.'),
+  missing: z
+    .enum(['gap', 'connect', 'zero'])
+    .optional()
+    .describe('How to draw missing values. The default is gap.'),
+  labels: z
+    .strictObject({ show: z.boolean().optional(), format: valueFormat.optional() })
+    .optional()
+    .describe('Values written next to the marks.'),
+  bar: z
+    .strictObject({
+      width: z.number().min(1).max(200).optional().describe('In pixels.'),
+      radius: z.number().min(0).max(50).optional().describe('How round the ends are, in pixels.'),
+    })
+    .optional(),
+  line: z
+    .strictObject({
+      curve: z.enum(['straight', 'smooth', 'step']).optional(),
+      width: z.number().min(0.5).max(20).optional().describe('In pixels.'),
+      style: z.enum(['solid', 'dashed', 'dotted']).optional(),
+      points: z.boolean().optional().describe('Draw a dot for each value.'),
+      area: z.boolean().optional().describe('Fill the space below the line.'),
+    })
+    .optional(),
+});
+
+export const chartConfigSchema = z
+  .strictObject({
+    version: z.literal(1),
+    title: z
+      .strictObject({
+        text,
+        subtitle: text.optional(),
+        align: z.enum(['left', 'center', 'right']).optional(),
+      })
+      .optional(),
+    x: xAxis,
+    y: z.array(yAxis).min(1).max(2).optional().describe('One or two Y axes. The default is one on the left.'),
+    series: z.array(series).min(1).max(50),
+    orientation: z
+      .enum(['vertical', 'horizontal'])
+      .optional()
+      .describe('Horizontal bars run from left to right.'),
+    legend: z
+      .strictObject({
+        show: z.boolean().optional().describe('The default is to show it for two or more series.'),
+        position: z.enum(['top', 'bottom', 'left', 'right']).optional(),
+      })
+      .optional(),
+    tooltip: z
+      .strictObject({
+        show: z.boolean().optional(),
+        shared: z.boolean().optional().describe('List every series at the same X. The default is true.'),
+      })
+      .optional(),
+    zoom: z.boolean().optional().describe('Allow zooming along X by dragging and scrolling.'),
+    colors: z.array(color).min(1).max(50).optional().describe('Colors for the series, in order.'),
+    referenceLines: z
+      .array(
+        z.strictObject({
+          axis: id.optional().describe('The ID of a Y axis. The default is the first one.'),
+          value: z.number(),
+          label: text.optional(),
+          color: color.optional(),
+        }),
+      )
+      .max(20)
+      .optional()
+      .describe('Lines at fixed values, such as a target.'),
+  })
+  .superRefine((config, context) => {
+    const problem = (path: (string | number)[], message: string) =>
+      context.addIssue({ code: 'custom', path, message });
+
+    const axes = config.y ?? [];
+    const axisIds = axes.map((axis) => axis.id);
+    axes.forEach((axis, i) => {
+      if (axisIds.indexOf(axis.id) !== i) {
+        problem(['y', i, 'id'], `Another axis already has the ID "${axis.id}".`);
+      }
+      if (axis.min !== undefined && axis.max !== undefined && axis.min >= axis.max) {
+        problem(['y', i, 'max'], 'The maximum must be greater than the minimum.');
+      }
+      if (axis.scale === 'log' && axis.min !== undefined && axis.min <= 0) {
+        problem(['y', i, 'min'], 'A log scale must start above zero.');
+      }
+    });
+    const checkAxis = (axis: string | undefined, path: (string | number)[]) => {
+      if (axis !== undefined && !axisIds.includes(axis)) {
+        const known = axisIds.length > 0 ? `Choose from: ${axisIds.join(', ')}.` : 'Add it under "y" first.';
+        problem(path, `There is no Y axis with the ID "${axis}". ${known}`);
+      }
+    };
+    const axisOf = (axis: string | undefined) => axes.find((a) => a.id === axis) ?? axes[0];
+
+    const stacks = new Map<string, (typeof config.series)[number]>();
+    config.series.forEach((item, i) => {
+      checkAxis(item.axis, ['series', i, 'axis']);
+      const other = item.type === 'bar' ? 'line' : 'bar';
+      if (item[other]) {
+        problem(['series', i, other], `These settings only apply to a ${other} series, and this is a ${item.type}.`);
+      }
+      if (item.color && item.splitBy) {
+        problem(['series', i, 'color'], 'A split series needs several colors. Use "splitBy.colors" or the chart\'s "colors".');
+      }
+      if (item.stack === undefined) {
+        return;
+      }
+      if (axisOf(item.axis)?.scale === 'log') {
+        problem(['series', i, 'stack'], "Stacks don't work on a log scale, because the lengths can't be added up.");
+      }
+      const first = stacks.get(item.stack);
+      if (!first) {
+        stacks.set(item.stack, item);
+      } else if (first.type !== item.type || axisOf(first.axis) !== axisOf(item.axis)) {
+        problem(['series', i, 'stack'], 'Series in one stack must have the same type and axis.');
+      }
+    });
+    config.referenceLines?.forEach((line, i) => {
+      checkAxis(line.axis, ['referenceLines', i, 'axis']);
+      if (axisOf(line.axis)?.scale === 'log' && line.value <= 0) {
+        problem(['referenceLines', i, 'value'], "A log scale can't show zero or negative values.");
+      }
+    });
+  });
+
+export type ChartConfig = z.infer<typeof chartConfigSchema>;
+export type SeriesConfig = ChartConfig['series'][number];
+export type YAxisConfig = NonNullable<ChartConfig['y']>[number];
+export type Format = z.infer<typeof format>;
+export type ValueFormat = z.infer<typeof valueFormat>;
+
+/** The format as JSON Schema, for editors, the backend, and AI. */
+export function chartJsonSchema() {
+  return { title: 'Glint chart config', ...z.toJSONSchema(chartConfigSchema) };
+}

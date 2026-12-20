@@ -13,9 +13,10 @@ dev: ## Run Glint at http://localhost:1228
 stop: ## Stop the Docker services, keeping the development data
 	docker compose --profile dev --profile test down
 
-generate: ## Regenerate Go and TypeScript code from proto/
+generate: ## Regenerate code from proto/, and the JSON Schema for chart configs
 	website/node_modules/.bin/buf lint proto
 	website/node_modules/.bin/buf generate proto --template proto/buf.gen.yaml
+	cd website && npx vitest run src/charts/schema.test.ts --update
 
 test: ## Run all tests
 	docker compose --profile test up --detach --wait postgres-test source-test

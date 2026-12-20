@@ -1,0 +1,231 @@
+import { json } from '@codemirror/lang-json';
+import { CompletionContext } from '@codemirror/autocomplete';
+import { EditorState } from '@codemirror/state';
+import { describe, expect, test } from 'vitest';
+
+import { examples, sampleData } from '../features/playground/samples';
+import { compileChart } from './compile';
+import { chartJsonSchema, type ChartConfig } from './config';
+import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
+import { completeConfig, locatePath, locateSyntaxError, type JsonSchema } from './jsonAssist';
+import { resolveChart, type ChartData } from './resolve';
+import { chartThemes } from './theme';
+import { tooltipContent } from './tooltip';
+import { formatPath, parseConfig, validateConfig } from './validate';
+
+const base: ChartConfig = { version: 1, x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
+
+function table(types: Record<string, string>, ...rows: (string | null)[][]): ChartData {
+  return { columns: Object.entries(types).map(([name, type]) => ({ name, type })), rows };
+}
+
+function problemsOf(config: unknown): string[] {
+  const checked = validateConfig(config);
+  return checked.ok ? [] : checked.problems.map(({ path, message }) => `${formatPath(path)}: ${message}`);
+}
+
+function resolveError(config: ChartConfig, data: ChartData): string {
+  const resolved = resolveChart(config, data);
+  return resolved.ok ? 'no error' : resolved.problems.map(({ path, message }) => `${formatPath(path)}: ${message}`).join('\n');
+}
+
+function resolved(config: ChartConfig, data: ChartData) {
+  const result = resolveChart(config, data);
+  if (!result.ok) {
+    throw new Error(result.problems[0]!.message);
+  }
+  return result.value;
+}
+
+describe('validating', () => {
+  test('accepts the smallest config', () => {
+    expect(problemsOf(base)).toEqual([]);
+  });
+
+  test.each([
+    ['a missing field', { ...base, x: {} }, 'x.column: "column" is required.'],
+    ['an unknown field', { ...base, titel: 'a' }, 'titel: There is no field named "titel" here.'],
+    ['a nested unknown field', { ...base, x: { column: 'x', overrides: {} } }, 'x.overrides: There is no field'],
+    ['a wrong choice', { ...base, series: [{ type: 'pie', column: 'y' }] }, 'series[0].type: Use "bar", "line".'],
+    ['a wrong version', { ...base, version: 2 }, 'version: Use 1.'],
+    ['a bad color', { ...base, colors: ['url(//x)'] }, 'colors[0]: Use a color'],
+    ['an unknown axis', { ...base, series: [{ type: 'bar', column: 'y', axis: 'b' }] }, 'series[0].axis: There is no Y axis'],
+    ['settings for another type', { ...base, series: [{ type: 'bar', column: 'y', line: {} }] }, 'series[0].line: These settings only apply to a line'],
+    ['a mixed stack', { ...base, series: [{ type: 'bar', column: 'y', stack: 's' }, { type: 'line', column: 'y', stack: 's' }] }, 'series[1].stack: Series in one stack'],
+  ])('rejects %s', (_name, config, message) => {
+    expect(problemsOf(config).join('\n')).toContain(message);
+  });
+
+  test('explains broken JSON', () => {
+    const checked = parseConfig('{"version": 1,');
+    expect(checked.ok ? '' : checked.problems[0]!.message).toContain("isn't valid JSON");
+  });
+});
+
+describe('formatting', () => {
+  test('keeps every digit of large numbers', () => {
+    expect(numberFormatter()('9007199254740993')).toBe('9,007,199,254,740,993');
+    expect(numberFormatter({ type: 'currency', currency: 'USD' })('12345678901234567.89')).toBe('$12,345,678,901,234,567.89');
+  });
+
+  test('applies each format', () => {
+    expect(numberFormatter({ type: 'percent', decimals: 1 })('0.0256')).toBe('2.6%');
+    expect(numberFormatter({ type: 'number', compact: true, suffix: ' km' })(12_345)).toBe('12.3K km');
+    expect(numberFormatter({ type: 'number', decimals: 2 })('5')).toBe('5.00');
+  });
+
+  test('reads only real numbers', () => {
+    expect(['1.50', '-2', '1e3', '', ' ', 'NaN', '0x10', '1,000'].map(parseNumber)).toEqual([1.5, -2, 1000, null, null, null, null, null]);
+  });
+
+  test('keeps the clock time that Postgres showed', () => {
+    const pattern = 'YYYY-MM-DD HH:mm';
+    expect(formatTime(parseTime('2026-12-20 23:30:00.5+03')!, pattern)).toBe('2026-12-20 23:30');
+    expect(formatTime(parseTime('2026-12-20')!, '[Q]Q YYYY')).toBe('Q4 2026');
+    expect(parseTime('infinity')).toBeNull();
+  });
+});
+
+describe('resolving', () => {
+  const long = table(
+    { month: 'date', region: 'text', revenue: 'numeric' },
+    ['2026-01-01', 'North', '10'],
+    ['2026-01-01', 'South', '20'],
+    ['2026-02-01', 'North', '30'],
+    ['2026-02-01', 'South', null],
+  );
+  const wide = table(
+    { month: 'date', North: 'numeric', South: 'numeric' },
+    ['2026-01-01', '10', '20'],
+    ['2026-02-01', '30', null],
+  );
+
+  test('makes the same chart from one column per measure and from splitBy', () => {
+    const split = resolved({ version: 1, x: { column: 'month' }, series: [{ type: 'bar', column: 'revenue', splitBy: { column: 'region' } }] }, long);
+    const columns = resolved({ version: 1, x: { column: 'month' }, series: [{ type: 'bar', column: 'North' }, { type: 'bar', column: 'South' }] }, wide);
+    const shape = (chart: typeof split) => chart.series.map(({ name, points }) => ({ name, points }));
+    expect(shape(split)).toEqual(shape(columns));
+    expect(split.x).toEqual({ type: 'category', labels: ['Jan 2026', 'Feb 2026'] });
+  });
+
+  test('uses a time axis for lines, in order of time', () => {
+    const chart = resolved(base, table({ x: 'timestamptz', y: 'int8' }, ['2026-02-01 00:00:00+03', '2'], ['2026-01-01 00:00:00+03', '1']));
+    expect(chart.x.type).toBe('time');
+    expect(chart.series[0]!.points.map((point) => point.y)).toEqual([1, 2]);
+  });
+
+  test("keeps the query's order for categories unless asked", () => {
+    const data = table({ x: 'int4', y: 'int8' }, ['10', '1'], ['9', '2'], [null, '3']);
+    const labels = (sort?: 'ascending' | 'descending') => {
+      const { x } = resolved({ ...base, x: { column: 'x', sort } }, data);
+      return x.type === 'category' && x.labels;
+    };
+    expect(labels()).toEqual(['10', '9', 'null']);
+    expect(labels('ascending')).toEqual(['9', '10', 'null']);
+  });
+
+  test('makes series names unique', () => {
+    const chart = resolved({ ...base, series: [{ type: 'bar', column: 'y' }, { type: 'line', column: 'y' }] }, table({ x: 'text', y: 'int8' }, ['a', '1']));
+    expect(chart.series.map((item) => item.name)).toEqual(['y', 'y (2)']);
+  });
+
+  test.each([
+    ['a missing column', base, table({ a: 'text', y: 'int8' }, ['a', '1']), 'x.column: The result has no column named "x". It has: a, y.'],
+    ['a duplicate column', base, { columns: [{ name: 'x', type: 'text' }, { name: 'y', type: 'int8' }, { name: 'y', type: 'int8' }], rows: [['a', '1', '2']] }, 'with AS'],
+    ['text as Y', base, table({ x: 'text', y: 'text' }, ['a', 'lots']), 'series[0].column: "y" contains "lots"'],
+    ['two rows for a category', base, table({ x: 'text', y: 'int8' }, ['a', '1'], ['a', '2']), '"y" has 2 rows for "a"'],
+    ['no rows', base, table({ x: 'text', y: 'int8' }), 'no rows'],
+    ['zero on a log scale', { ...base, y: [{ id: 'l', scale: 'log' as const }] }, table({ x: 'text', y: 'int8' }, ['a', '0']), 'log scale'],
+    ['text on a time axis', { ...base, x: { column: 'x', type: 'time' as const } }, table({ x: 'text', y: 'int8' }, ['a', '0']), "isn't a date"],
+  ])('explains %s', (_name, config, data, message) => {
+    expect(resolveError(config, data)).toContain(message);
+  });
+
+  test('refuses more series than anyone could read', () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ['a', String(i), '1']);
+    const config: ChartConfig = { ...base, series: [{ type: 'line', column: 'y', splitBy: { column: 'g' } }] };
+    expect(resolveError(config, table({ x: 'text', g: 'text', y: 'int8' }, ...rows))).toContain('more than 50 series');
+  });
+
+  test('warns about anything that is drawn but could mislead', () => {
+    const data = table({ x: 'date', y: 'int8' }, ['2026-01-01', '1'], ['2026-01-01', '2'], [null, '3']);
+    const { warnings } = resolved(base, { ...data, truncated: true });
+    expect(warnings.join('\n')).toMatch(/cut off[^]*1 row without a value[^]*several values at the same place/);
+  });
+});
+
+describe('compiling', () => {
+  type Compiled = { series: { data: unknown[]; connectNulls?: boolean }[] };
+  const compile = (config: ChartConfig, data: ChartData) => compileChart(resolved(config, data), chartThemes.light) as unknown as Compiled;
+
+  test.each(examples.map((example) => [example.name, example.config] as const))('the "%s" example works', (_name, config) => {
+    expect(problemsOf(config)).toEqual([]);
+    expect(resolved(config, sampleData).warnings).toEqual([]);
+    expect(compile(config, sampleData).series.length).toBeGreaterThan(0);
+  });
+
+  test('draws missing values as gaps unless asked', () => {
+    const data = table({ x: 'text', y: 'int8' }, ['a', '1'], ['b', null], ['c', '3']);
+    const line = (missing?: 'gap' | 'connect' | 'zero') => compile({ ...base, series: [{ type: 'line', column: 'y', missing }] }, data).series[0]!;
+    expect(line()).toMatchObject({ data: [1, null, 3], connectNulls: false });
+    expect(line('connect')).toMatchObject({ data: [1, null, 3], connectNulls: true });
+    expect(line('zero')).toMatchObject({ data: [1, 0, 3] });
+  });
+});
+
+describe('the tooltip', () => {
+  const show = (data: ChartData) => {
+    const chart = resolved(base, data);
+    return tooltipContent(chart, ['#000'], chartThemes.light, [{ seriesIndex: 0, dataIndex: 0 }, { seriesIndex: 9, dataIndex: 0 }]) as HTMLElement;
+  };
+
+  test('shows exact values', () => {
+    expect(show(table({ x: 'text', y: 'int8' }, ['a', '9007199254740993'])).textContent).toContain('9,007,199,254,740,993');
+  });
+
+  test('never turns data into HTML', () => {
+    const content = show(table({ x: 'text', y: 'int8' }, ['<img src=x onerror=alert(1)>', '1']));
+    expect(content.querySelector('img')).toBeNull();
+    expect(content.textContent).toContain('<img src=x');
+  });
+});
+
+describe('editing help', () => {
+  const schema = chartJsonSchema() as JsonSchema;
+  /** Suggestions at the | in the text. */
+  const suggest = (text: string) => {
+    const pos = text.indexOf('|');
+    const state = EditorState.create({ doc: text.replace('|', ''), extensions: [json()] });
+    const result = completeConfig(schema, ['week', 'revenue'])(new CompletionContext(state, pos, true));
+    return result?.options.map((option) => option.label) ?? [];
+  };
+
+  test('suggests fields that are not there yet', () => {
+    expect(suggest('{"version": 1, |}')).toContain('"series"');
+    expect(suggest('{"version": 1, |}')).not.toContain('"version"');
+    expect(suggest('{"x": {|}}')).toContain('"column"');
+    expect(suggest('{"series": [{"type": "line", "line": {"|"}}]}')).toContain('"curve"');
+    expect(suggest('{"y": [{"format": {|}}]}')).toContain('"currency"');
+  });
+
+  test('suggests values and columns', () => {
+    expect(suggest('{"series": [{"type": |}]}')).toEqual(['"bar"', '"line"']);
+    expect(suggest('{"series": [{"type": "|"}]}')).toEqual(['"bar"', '"line"']);
+    expect(suggest('{"x": {"column": "|"}}')).toEqual(['"week"', '"revenue"']);
+    expect(suggest('{"zoom": |}')).toEqual(['true', 'false']);
+  });
+
+  test('finds where a problem is', () => {
+    const doc = '{"x": {"column": "nope"}, "series": [{"type": "bar"}, {"typ": 1}]}';
+    const state = EditorState.create({ doc, extensions: [json()] });
+    const at = (path: (string | number)[]) => {
+      const { from, to } = locatePath(state, path);
+      return doc.slice(from, to);
+    };
+    expect(at(['x', 'column'])).toBe('"nope"');
+    expect(at(['x'])).toBe('"x"');
+    expect(at(['series', 1, 'typ'])).toBe('1');
+    expect(locateSyntaxError(state)).toBeNull();
+    expect(locateSyntaxError(EditorState.create({ doc: '{"a": }', extensions: [json()] }))).not.toBeNull();
+  });
+});

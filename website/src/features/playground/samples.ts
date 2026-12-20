@@ -1,0 +1,127 @@
+import type { ChartConfig } from '../../charts/config';
+import type { ChartData } from '../../charts/resolve';
+
+/**
+ * Made-up sales: 10 weeks in each of 2 quarters. Each week has one row, so
+ * simple charts work, and the quarters can be compared week by week.
+ */
+export const sampleData: ChartData = {
+  columns: [
+    { name: 'week', type: 'date' },
+    { name: 'quarter', type: 'text' },
+    { name: 'week_of_quarter', type: 'int4' },
+    { name: 'revenue', type: 'numeric' },
+    { name: 'new_customers', type: 'int8' },
+    { name: 'returning_customers', type: 'int8' },
+    { name: 'conversion_rate', type: 'numeric' },
+  ],
+  rows: [
+    ['2026-01-05', 'Q1', '1', '18250.00', '42', '118', '0.0210'],
+    ['2026-01-12', 'Q1', '2', '19640.50', '47', '121', '0.0224'],
+    ['2026-01-19', 'Q1', '3', '17980.25', '39', '125', '0.0198'],
+    ['2026-01-26', 'Q1', '4', '21475.00', '55', '130', '0.0241'],
+    ['2026-02-02', 'Q1', '5', '22810.75', '61', '128', '0.0256'],
+    ['2026-02-09', 'Q1', '6', '24120.00', '58', '141', null],
+    ['2026-02-16', 'Q1', '7', '23355.40', '52', '146', '0.0249'],
+    ['2026-02-23', 'Q1', '8', '25890.00', '67', '149', '0.0272'],
+    ['2026-03-02', 'Q1', '9', '27140.60', '71', '153', '0.0281'],
+    ['2026-03-09', 'Q1', '10', '26475.00', '64', '160', '0.0268'],
+    ['2026-04-06', 'Q2', '1', '24980.00', '59', '158', '0.0251'],
+    ['2026-04-13', 'Q2', '2', '27615.25', '73', '162', '0.0287'],
+    ['2026-04-20', 'Q2', '3', '29340.00', '78', '167', '0.0299'],
+    ['2026-04-27', 'Q2', '4', '28105.90', '69', '171', '0.0284'],
+    ['2026-05-04', 'Q2', '5', '31260.00', '84', '176', '0.0312'],
+    ['2026-05-11', 'Q2', '6', '33475.50', '91', '179', '0.0330'],
+    ['2026-05-18', 'Q2', '7', '32190.00', '82', '188', '0.0318'],
+    ['2026-05-25', 'Q2', '8', '35820.75', '97', '192', '0.0341'],
+    ['2026-06-01', 'Q2', '9', '37405.00', '104', '197', '0.0356'],
+    ['2026-06-08', 'Q2', '10', '36950.20', '99', '205', '0.0349'],
+  ],
+};
+
+export const examples: { name: string; config: ChartConfig }[] = [
+  {
+    name: 'Simple bar',
+    config: {
+      version: 1,
+      title: { text: 'Weekly revenue' },
+      x: { column: 'week' },
+      series: [{ type: 'bar', column: 'revenue' }],
+    },
+  },
+  {
+    name: 'Simple line',
+    config: {
+      version: 1,
+      title: { text: 'Conversion rate', subtitle: 'The gap in February is a missing value' },
+      x: { column: 'week' },
+      y: [{ id: 'rate', format: { type: 'percent', decimals: 1 } }],
+      series: [{ type: 'line', column: 'conversion_rate', line: { curve: 'smooth', points: true } }],
+    },
+  },
+  {
+    name: 'Compare two quarters',
+    config: {
+      version: 1,
+      title: { text: 'Revenue by week of the quarter' },
+      x: { column: 'week_of_quarter', label: 'Week of the quarter' },
+      y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
+      series: [
+        {
+          type: 'bar',
+          column: 'revenue',
+          splitBy: { column: 'quarter', names: { Q1: 'First quarter', Q2: 'Second quarter' } },
+        },
+      ],
+    },
+  },
+  {
+    name: 'Stacked bars',
+    config: {
+      version: 1,
+      title: { text: 'Customers', subtitle: 'New and returning, by week' },
+      x: { column: 'week', format: { type: 'date', pattern: 'MMM D' } },
+      series: [
+        { type: 'bar', column: 'returning_customers', name: 'Returning', stack: 'customers' },
+        { type: 'bar', column: 'new_customers', name: 'New', stack: 'customers' },
+      ],
+      legend: { position: 'bottom' },
+    },
+  },
+  {
+    name: 'Horizontal bars',
+    config: {
+      version: 1,
+      title: { text: 'Weekly revenue against a target' },
+      orientation: 'horizontal',
+      x: { column: 'week', sort: 'descending', format: { type: 'date', pattern: 'MMM D' } },
+      y: [{ id: 'money', format: { type: 'currency', currency: 'USD', decimals: 0 } }],
+      series: [{ type: 'bar', column: 'revenue', color: '#00a888' }],
+      referenceLines: [{ value: 30000, label: 'Target' }],
+    },
+  },
+  {
+    name: 'Bars and a line',
+    config: {
+      version: 1,
+      title: { text: 'Revenue and conversion rate' },
+      x: { column: 'week', format: { type: 'date', pattern: 'MMM D' } },
+      y: [
+        { id: 'money', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+        { id: 'rate', label: 'Conversion rate', position: 'right', min: 0, format: { type: 'percent', decimals: 1 } },
+      ],
+      series: [
+        { type: 'bar', column: 'revenue', name: 'Revenue', axis: 'money' },
+        {
+          type: 'line',
+          column: 'conversion_rate',
+          name: 'Conversion rate',
+          axis: 'rate',
+          missing: 'connect',
+          line: { width: 3 },
+        },
+      ],
+      zoom: true,
+    },
+  },
+];

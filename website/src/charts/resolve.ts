@@ -1,0 +1,286 @@
+import type { ChartConfig, SeriesConfig, YAxisConfig } from './config';
+import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
+import type { Checked, Problem } from './validate';
+
+/** The shape that queries return. */
+export interface ChartData {
+  /** Types are Postgres's own, such as "int8". */
+  columns: { name: string; type: string }[];
+  /** Values as Postgres prints them. Null means NULL. */
+  rows: (string | null)[][];
+  /** Whether the query result was cut off at a limit. */
+  truncated?: boolean;
+}
+
+/** A chart with its data in place, independent of any charting library. */
+export interface ResolvedChart {
+  config: ChartConfig;
+  x: ResolvedX;
+  axes: YAxisConfig[];
+  series: ResolvedSeries[];
+  warnings: string[];
+}
+
+export type ResolvedX =
+  | { type: 'category'; labels: string[] }
+  | { type: 'time' | 'number'; label: (value: number) => string };
+
+export interface ResolvedSeries {
+  name: string;
+  config: SeriesConfig;
+  /** An index into the chart's axes. */
+  axis: number;
+  /** A color from the config, if it has one for this series. */
+  color: string | null;
+  points: Point[];
+}
+
+export interface Point {
+  /** For categories, an index into the labels. */
+  x: number;
+  /** Null where the value is missing. */
+  y: number | null;
+  /** The value as Postgres printed it. */
+  text: string | null;
+}
+
+export const maxSeries = 50;
+/** How many series get their own color by default. */
+export const paletteSize = 8;
+const timeTypes = new Set(['date', 'timestamp', 'timestamptz']);
+
+/** Collects problems, so that someone sees all of them at once. */
+class Unresolvable extends Error {
+  problems: Problem[];
+  constructor(...problems: Problem[]) {
+    super(problems[0]?.message);
+    this.problems = problems;
+  }
+}
+
+/** Step 2: matches a config to the data. It never sums, drops, or fills in rows silently. */
+export function resolveChart(config: ChartConfig, data: ChartData): Checked<ResolvedChart> {
+  try {
+    return { ok: true, value: resolve(config, data) };
+  } catch (error) {
+    if (error instanceof Unresolvable) {
+      return { ok: false, problems: error.problems };
+    }
+    throw error;
+  }
+}
+
+function resolve(config: ChartConfig, data: ChartData): ResolvedChart {
+  const problems: Problem[] = [];
+  const find = (name: string, path: Problem['path']) => {
+    const matches = data.columns.flatMap((column, i) => (column.name === name ? [i] : []));
+    if (matches.length === 0) {
+      const available = data.columns.map((column) => column.name).join(', ');
+      problems.push({ path, message: `The result has no column named "${name}". It has: ${available}.` });
+    } else if (matches.length > 1) {
+      problems.push({
+        path,
+        message: `The result has ${matches.length} columns named "${name}". Give them different names in the SQL with AS.`,
+      });
+    }
+    return matches[0] ?? -1;
+  };
+  const xColumn = find(config.x.column, ['x', 'column']);
+  const columns = config.series.map((item, i) => ({
+    y: find(item.column, ['series', i, 'column']),
+    split: item.splitBy ? find(item.splitBy.column, ['series', i, 'splitBy', 'column']) : null,
+  }));
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+
+  const warnings: string[] = [];
+  if (data.truncated) {
+    warnings.push('The query result was cut off at a limit, so this chart is incomplete.');
+  }
+  const axes = config.y ?? [{ id: 'default' }];
+  const { x, positions } = resolveX(config, data, xColumn, warnings);
+  // Points follow the order of the X axis, or the query's order if it has none.
+  const order = data.rows.map((_, i) => i).filter((i) => positions[i] !== null);
+  if (x.type !== 'category' && config.x.sort !== 'none') {
+    const direction = config.x.sort === 'descending' ? -1 : 1;
+    order.sort((a, b) => direction * (positions[a]! - positions[b]!));
+  }
+
+  const series: ResolvedSeries[] = [];
+  const names = new Map<string, number>();
+  config.series.forEach((item, i) => {
+    const { y, split } = columns[i]!;
+    const groups = new Map<string | null, number[]>();
+    if (split === null) {
+      groups.set(null, order);
+    } else {
+      // Group in the query's order, so that colors don't depend on sorting.
+      for (const row of data.rows) {
+        groups.set(row[split]!, []);
+      }
+      for (const row of order) {
+        groups.get(data.rows[row]![split]!)!.push(row);
+      }
+    }
+    if (series.length + groups.size > maxSeries) {
+      throw new Unresolvable({
+        path: ['series', i, ...(split === null ? [] : ['splitBy', 'column'])],
+        message: `This makes more than ${maxSeries} series, which is too many to read. Split by a column with fewer values, or filter the query.`,
+      });
+    }
+    const axis = Math.max(0, axes.findIndex((a) => a.id === item.axis));
+    for (const [group, rows] of groups) {
+      const key = group ?? 'null';
+      const own = item.name ?? item.column;
+      let name = own;
+      if (split !== null) {
+        const groupName = item.splitBy?.names?.[key] ?? key;
+        name = config.series.length > 1 ? `${own} · ${groupName}` : groupName;
+      }
+      // Charting libraries tell series apart by name, so make each one unique.
+      const uses = (names.get(name) ?? 0) + 1;
+      names.set(name, uses);
+      series.push({
+        name: uses > 1 ? `${name} (${uses})` : name,
+        config: item,
+        axis,
+        color: (split === null ? item.color : item.splitBy?.colors?.[key]) ?? null,
+        points: rows.map((row) => readPoint(data.rows[row]![y]!, positions[row]!, i, item.column, axes[axis]!)),
+      });
+    }
+  });
+
+  const plain = series.filter((item, i) => i >= paletteSize && !item.color && !config.colors?.[i]).length;
+  if (plain > 0) {
+    warnings.push(
+      `${count(plain, 'series', 'series')} beyond the first ${paletteSize} ${plain === 1 ? 'is' : 'are'} gray, because more colors would be hard to tell apart. Set "colors" to choose your own.`,
+    );
+  }
+  series.forEach((item) => checkRepeats(item, x, config, warnings));
+  return { config, x, axes, series, warnings };
+}
+
+function resolveX(config: ChartConfig, data: ChartData, column: number, warnings: string[]) {
+  const { type = 'auto', sort = 'none', format } = config.x;
+  const texts = data.rows.map((row) => row[column]!);
+  const holdsTimes = timeTypes.has(data.columns[column]!.type);
+  const hasBars = config.series.some((item) => item.type === 'bar');
+  const chosen = type === 'auto' ? (holdsTimes && !hasBars ? 'time' : 'category') : type;
+
+  if (format?.type === 'date' && !holdsTimes && chosen !== 'time') {
+    throw new Unresolvable({
+      path: ['x', 'format'],
+      message: `"${config.x.column}" doesn't hold dates, so it can't have a date format.`,
+    });
+  }
+  const numbers = format && format.type !== 'date' ? numberFormatter(format) : null;
+
+  if (chosen === 'category') {
+    const times = holdsTimes ? texts.flatMap((text) => (text === null ? [] : (parseTime(text) ?? []))) : [];
+    const pattern = format?.type === 'date' ? format.pattern : timePatternFor(times);
+    const label = (text: string | null) => {
+      if (text === null) {
+        return 'null';
+      }
+      const time = holdsTimes ? parseTime(text) : null;
+      if (time !== null) {
+        return formatTime(time, pattern);
+      }
+      return numbers && parseNumber(text) !== null ? numbers(text) : text;
+    };
+    const categories = [...new Set(texts)];
+    if (sort !== 'none') {
+      categories.sort((a, b) => (sort === 'descending' ? -1 : 1) * compareText(a, b, holdsTimes));
+    }
+    const index = new Map(categories.map((text, i) => [text, i]));
+    const x: ResolvedX = { type: 'category', labels: categories.map(label) };
+    return { x, positions: texts.map((text): number | null => index.get(text)!) };
+  }
+
+  const parse = chosen === 'time' ? parseTime : parseNumber;
+  const positions = texts.map((text) => {
+    const value = text === null ? null : parse(text);
+    if (text !== null && value === null) {
+      const kind = chosen === 'time' ? 'a date' : 'a number';
+      throw new Unresolvable({
+        path: ['x', 'column'],
+        message: `"${config.x.column}" contains ${quote(text)}, which isn't ${kind}. Use the "category" type instead.`,
+      });
+    }
+    return value;
+  });
+  const missing = positions.filter((position) => position === null).length;
+  if (missing > 0) {
+    warnings.push(`${count(missing, 'row')} without a value in "${config.x.column}" can't be placed on the chart.`);
+  }
+  let label: (value: number) => string;
+  if (chosen === 'time') {
+    const known = positions.filter((position) => position !== null);
+    const pattern = format?.type === 'date' ? format.pattern : timePatternFor(known);
+    label = (value) => formatTime(value, pattern);
+  } else {
+    label = numbers ?? numberFormatter();
+  }
+  const x: ResolvedX = { type: chosen, label };
+  return { x, positions };
+}
+
+function compareText(a: string | null, b: string | null, holdsTimes: boolean): number {
+  if (a === null || b === null) {
+    return a === b ? 0 : a === null ? 1 : -1;
+  }
+  const parse = holdsTimes ? parseTime : parseNumber;
+  const [left, right] = [parse(a), parse(b)];
+  return left !== null && right !== null ? left - right : a.localeCompare(b);
+}
+
+function readPoint(text: string | null, x: number, series: number, column: string, axis: YAxisConfig): Point {
+  if (text === null) {
+    return { x, y: null, text };
+  }
+  const y = parseNumber(text);
+  if (y === null) {
+    throw new Unresolvable({
+      path: ['series', series, 'column'],
+      message: `"${column}" contains ${quote(text)}, which isn't a number.`,
+    });
+  }
+  if (axis.scale === 'log' && y <= 0) {
+    throw new Unresolvable({
+      path: ['series', series, 'column'],
+      message: `"${column}" contains ${text}, and a log scale can't show zero or negative values.`,
+    });
+  }
+  return { x, y, text };
+}
+
+/** Looks for several values at the same place in one series. */
+function checkRepeats(series: ResolvedSeries, x: ResolvedX, config: ChartConfig, warnings: string[]) {
+  const seen = new Map<number, number>();
+  for (const point of series.points) {
+    seen.set(point.x, (seen.get(point.x) ?? 0) + 1);
+  }
+  const repeated = [...seen].find(([, times]) => times > 1);
+  if (!repeated) {
+    return;
+  }
+  const [position, times] = repeated;
+  const place = x.type === 'category' ? x.labels[position]! : x.label(position);
+  if (x.type === 'category') {
+    const fix = series.config.splitBy
+      ? 'Add up the rows in the SQL with GROUP BY.'
+      : 'Add up the rows in the SQL with GROUP BY, or use "splitBy" to draw a series for each group.';
+    throw new Unresolvable({
+      path: ['x', 'column'],
+      message: `"${series.name}" has ${times} rows for ${quote(place)} in "${config.x.column}", but can only show one. ${fix}`,
+    });
+  }
+  warnings.push(`"${series.name}" has several values at the same place, such as ${times} at ${place}.`);
+}
+
+const quote = (text: string) => `"${text.length > 40 ? `${text.slice(0, 40)}…` : text}"`;
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
