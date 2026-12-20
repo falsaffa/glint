@@ -1,0 +1,133 @@
+import { Alert, Button, Card, Group, Loader, Modal, Stack, Table, Text, Title } from '@mantine/core';
+import { useState } from 'react';
+import { Link } from 'react-router';
+
+import { connectionClient, schemaClient } from '../../api/clients';
+import { errorMessage } from '../../api/errors';
+import { useAppDispatch } from '../../store';
+import { fetchConnections, type Connection } from './connectionsSlice';
+import { SyncStatus } from './SyncStatus';
+import { useConnections } from './useConnections';
+
+export function ConnectionsPage() {
+  const dispatch = useAppDispatch();
+  const { items, error } = useConnections();
+  const [deleting, setDeleting] = useState<Connection | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function act(action: () => Promise<unknown>) {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+    } catch (failure) {
+      setActionError(errorMessage(failure));
+    }
+    await dispatch(fetchConnections());
+    setBusy(false);
+  }
+
+  return (
+    <Stack maw={1000}>
+      <Group justify="space-between">
+        <Title order={2}>Connections</Title>
+        {items !== null && items.length > 0 && (
+          <Button component={Link} to="/connections/new">
+            Add connection
+          </Button>
+        )}
+      </Group>
+      {(actionError ?? error) && (
+        <Alert color="red" title="Something went wrong">
+          {actionError ?? error}
+        </Alert>
+      )}
+      {items === null && !error && <Loader aria-label="Loading connections" />}
+      {items?.length === 0 && (
+        <Card withBorder>
+          <Stack align="flex-start">
+            <Text>Connect a Postgres database to browse its schema and run SQL on it.</Text>
+            <Button component={Link} to="/connections/new">
+              Add connection
+            </Button>
+          </Stack>
+        </Card>
+      )}
+      {items !== null && items.length > 0 && (
+        <Table.ScrollContainer minWidth={700}>
+          <Table verticalSpacing="sm">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Database</Table.Th>
+                <Table.Th>Schema</Table.Th>
+                <Table.Th aria-label="Actions" />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {items.map((connection) => (
+                <Table.Tr key={connection.id}>
+                  <Table.Td>{connection.name}</Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{connection.database}</Text>
+                    <Text size="xs" c="dimmed">
+                      {connection.username} on {connection.host}:{connection.port}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <SyncStatus connection={connection} />
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap={4} justify="flex-end" wrap="nowrap">
+                      <Button size="compact-sm" variant="light" component={Link} to={`/query/${connection.id}`}>
+                        Query
+                      </Button>
+                      <Button
+                        size="compact-sm"
+                        variant="subtle"
+                        disabled={busy || connection.sync === 'syncing'}
+                        onClick={() => void act(() => schemaClient.syncSchema({ connectionId: connection.id }))}
+                      >
+                        Refresh schema
+                      </Button>
+                      <Button size="compact-sm" variant="subtle" component={Link} to={`/connections/${connection.id}`}>
+                        Edit
+                      </Button>
+                      <Button size="compact-sm" variant="subtle" color="red" onClick={() => setDeleting(connection)}>
+                        Delete
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+
+      <Modal opened={deleting !== null} onClose={() => setDeleting(null)} title={`Delete ${deleting?.name ?? ''}?`}>
+        <Stack>
+          <Text size="sm">
+            Glint will forget this connection and its schema. The database itself isn&apos;t changed.
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button
+              color="red"
+              onClick={() => {
+                const id = deleting!.id;
+                setDeleting(null);
+                void act(() => connectionClient.deleteConnection({ id }));
+              }}
+            >
+              Delete connection
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Stack>
+  );
+}

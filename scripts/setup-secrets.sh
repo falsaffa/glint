@@ -49,6 +49,7 @@ if ! op vault get "$vault" >/dev/null 2>&1; then
 fi
 
 generate_item local-postgres
+generate_item local-encryption-key
 generate_item local-pocketid-encryption-key
 generate_item local-pocketid-api-key
 

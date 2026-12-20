@@ -11,6 +11,7 @@ func env(values map[string]string) func(string) string {
 
 var valid = map[string]string{
 	"GLINT_DATABASE_URL":           "postgres://localhost/glint",
+	"GLINT_ENCRYPTION_KEY":         "0123456789abcdef0123456789abcdef",
 	"GLINT_POCKETID_URL":           "http://localhost:1411",
 	"GLINT_POCKETID_CLIENT_ID":     "glint",
 	"GLINT_POCKETID_CLIENT_SECRET": "secret",
@@ -35,8 +36,12 @@ func TestLoadDefaults(t *testing.T) {
 func TestLoadRejectsIncompleteSettings(t *testing.T) {
 	tests := map[string]map[string]string{
 		"no database":         with("GLINT_DATABASE_URL", ""),
-		"no providers":        {"GLINT_DATABASE_URL": "postgres://localhost/glint"},
+		"no providers":        {"GLINT_DATABASE_URL": "postgres://localhost/glint", "GLINT_ENCRYPTION_KEY": valid["GLINT_ENCRYPTION_KEY"]},
 		"incomplete PocketID": with("GLINT_POCKETID_CLIENT_SECRET", ""),
+		"no encryption key":   with("GLINT_ENCRYPTION_KEY", ""),
+		"short key":           with("GLINT_ENCRYPTION_KEY", "short"),
+		"bad query timeout":   with("GLINT_QUERY_TIMEOUT", "30"),
+		"bad row limit":       with("GLINT_QUERY_MAX_ROWS", "0"),
 		"bad base URL":        with("GLINT_BASE_URL", "localhost:1228"),
 	}
 	for name, values := range tests {

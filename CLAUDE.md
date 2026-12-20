@@ -14,7 +14,7 @@ Read before starting work:
 | `make install` | Install dependencies |
 | `make secrets` | Create any missing local secrets in 1Password, and register Glint with the local PocketID. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
-| `make test` | Run all tests (starts a throwaway Postgres on 5433) |
+| `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434) |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code after changing `proto/` |
 | `make image` | Build the Docker image |
@@ -36,6 +36,8 @@ Read before starting work:
 - UI uses Mantine components only. CodeMirror, for the SQL editor, is the one exception.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
+- All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
+- Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Never store or log rows from a customer's database.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
 - Each build step gets its own branch. `make lint` and `make test` must pass before it's done.

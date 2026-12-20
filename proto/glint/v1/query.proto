@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// QueryService runs SQL on a customer database on the user's behalf. Results
+// are passed through and never stored.
+service QueryService {
+  // RunQuery runs one read-only statement. Abandoning the call cancels it.
+  rpc RunQuery(RunQueryRequest) returns (RunQueryResponse);
+}
+
+message RunQueryRequest {
+  string connection_id = 1;
+  string sql = 2;
+}
+
+message RunQueryResponse {
+  oneof outcome {
+    QueryResult result = 1;
+    QueryError error = 2;
+  }
+}
+
+message QueryResult {
+  repeated ResultColumn columns = 1;
+  repeated ResultRow rows = 2;
+  // Whether rows were left out because a limit was reached.
+  bool truncated = 3;
+  int64 duration_ms = 4;
+}
+
+message ResultColumn {
+  string name = 1;
+  string type = 2;
+}
+
+message ResultRow {
+  repeated ResultValue values = 1;
+}
+
+// ResultValue holds a value as Postgres prints it, which keeps the precision of
+// large numbers. Unset text means null.
+message ResultValue {
+  optional string text = 1;
+}
+
+// QueryError explains why the database didn't complete the query.
+message QueryError {
+  string message = 1;
+  string detail = 2;
+  string hint = 3;
+  // Where the problem is, counted in characters from 1. Zero if unknown.
+  int32 position = 4;
+}

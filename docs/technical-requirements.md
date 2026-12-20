@@ -8,7 +8,7 @@
 - Local development secrets come from 1Password, using the 1Password CLI. Secrets are never written to disk or committed.
 - Auth:
   - PocketID natively supported
-  - Should support Google auth
+  - Should support Google auth (postponed; PocketID comes first)
   - Session token for client authentication, not JWT
 
 ## Backend
@@ -19,6 +19,7 @@
 - Uses [goose](https://github.com/pressly/goose) for Postgres migrations.
 - Uses NATS Jetstream for anything that requires pubsub or queues. NATS is embedded in the Go binary.
 - Models should be hand written, I don't want a DB dependency like sqlboiler.
+- All queries to a customer's database go through the Glint server, read-only. The browser never connects to it directly or receives its credentials.
 
 ## Website
 

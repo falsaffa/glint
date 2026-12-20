@@ -12,15 +12,30 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// defaultURL is the throwaway server started by `make test`.
-const defaultURL = "postgres://glint:test@localhost:5433/postgres?sslmode=disable"
+// `make test` starts these throwaway servers.
+const (
+	defaultURL       = "postgres://glint:test@localhost:5433/postgres?sslmode=disable"
+	defaultSourceURL = "postgres://glint:test@localhost:5434/postgres?sslmode=disable"
+)
 
-// New creates a database, drops it when the test ends, and returns its URL.
+// New creates a Glint database, drops it when the test ends, and returns its URL.
 func New(t *testing.T) string {
 	t.Helper()
-	serverURL := os.Getenv("GLINT_TEST_DATABASE_URL")
+	return create(t, "GLINT_TEST_DATABASE_URL", defaultURL)
+}
+
+// NewSource is like New, but stands in for a customer's database. It runs on
+// the oldest Postgres version that Glint supports.
+func NewSource(t *testing.T) string {
+	t.Helper()
+	return create(t, "GLINT_TEST_SOURCE_DATABASE_URL", defaultSourceURL)
+}
+
+func create(t *testing.T, variable, fallback string) string {
+	t.Helper()
+	serverURL := os.Getenv(variable)
 	if serverURL == "" {
-		serverURL = defaultURL
+		serverURL = fallback
 	}
 	name := "test_" + strings.ToLower(rand.Text())
 	exec(t, serverURL, "CREATE DATABASE "+name)

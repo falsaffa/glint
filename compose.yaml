@@ -44,6 +44,17 @@ services:
     tmpfs: ["/var/lib/postgresql"]
     healthcheck: *postgres-healthcheck
 
+  # Stands in for a customer's database, on the oldest supported version.
+  source-test:
+    image: postgres:14-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: glint
+      POSTGRES_PASSWORD: test
+    ports: ["127.0.0.1:5434:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck: *postgres-healthcheck
+
 volumes:
   postgres:
   pocketid:

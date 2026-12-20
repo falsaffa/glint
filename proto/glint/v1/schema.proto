@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// SchemaService serves the copy of a customer database's schema kept by Glint.
+service SchemaService {
+  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse);
+  // SyncSchema starts a sync in the background. Follow it with GetConnection.
+  rpc SyncSchema(SyncSchemaRequest) returns (SyncSchemaResponse);
+}
+
+enum TableKind {
+  TABLE_KIND_UNSPECIFIED = 0;
+  TABLE_KIND_TABLE = 1;
+  TABLE_KIND_VIEW = 2;
+  TABLE_KIND_MATERIALIZED_VIEW = 3;
+  TABLE_KIND_FOREIGN_TABLE = 4;
+}
+
+message Table {
+  string id = 1;
+  string schema = 2;
+  string name = 3;
+  TableKind kind = 4;
+  string comment = 5;
+  repeated Column columns = 6;
+  repeated ForeignKey foreign_keys = 7;
+}
+
+message Column {
+  string name = 1;
+  string type = 2;
+  bool nullable = 3;
+  bool primary_key = 4;
+  string comment = 5;
+}
+
+message ForeignKey {
+  string name = 1;
+  repeated string columns = 2;
+  string target_schema = 3;
+  string target_table = 4;
+  repeated string target_columns = 5;
+}
+
+message GetSchemaRequest {
+  string connection_id = 1;
+}
+
+message GetSchemaResponse {
+  repeated Table tables = 1;
+}
+
+message SyncSchemaRequest {
+  string connection_id = 1;
+}
+
+message SyncSchemaResponse {}

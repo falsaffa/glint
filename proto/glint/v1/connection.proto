@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// ConnectionService manages the customer databases Glint can query. Responses
+// never include a password.
+service ConnectionService {
+  // TestConnection fails with a message for the user if Glint can't connect.
+  rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse);
+  rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse);
+  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse);
+  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+}
+
+enum SslMode {
+  SSL_MODE_UNSPECIFIED = 0;
+  SSL_MODE_DISABLE = 1;
+  SSL_MODE_PREFER = 2;
+  SSL_MODE_REQUIRE = 3;
+  SSL_MODE_VERIFY_FULL = 4;
+}
+
+enum SyncState {
+  SYNC_STATE_UNSPECIFIED = 0;
+  SYNC_STATE_PENDING = 1;
+  SYNC_STATE_RUNNING = 2;
+  SYNC_STATE_SUCCEEDED = 3;
+  SYNC_STATE_FAILED = 4;
+}
+
+message Connection {
+  string id = 1;
+  string name = 2;
+  string host = 3;
+  uint32 port = 4;
+  string database = 5;
+  string username = 6;
+  SslMode ssl_mode = 7;
+  SyncState sync_state = 8;
+  // Set when sync_state is FAILED.
+  string sync_error = 9;
+  // When the schema last synced successfully. Unset if it never has.
+  google.protobuf.Timestamp synced_at = 10;
+}
+
+message ConnectionInput {
+  string name = 1;
+  string host = 2;
+  uint32 port = 3;
+  string database = 4;
+  string username = 5;
+  // When editing, leave empty to keep the stored password. That isn't allowed
+  // if the host, port, or SSL mode changes.
+  string password = 6;
+  SslMode ssl_mode = 7;
+}
+
+message TestConnectionRequest {
+  // Set when editing, so that an empty password means the stored one.
+  string id = 1;
+  ConnectionInput input = 2;
+}
+
+message TestConnectionResponse {
+  // Whether the database user is able to change data.
+  bool can_write = 1;
+}
+
+message CreateConnectionRequest {
+  ConnectionInput input = 1;
+}
+
+message CreateConnectionResponse {
+  Connection connection = 1;
+}
+
+message GetConnectionRequest {
+  string id = 1;
+}
+
+message GetConnectionResponse {
+  Connection connection = 1;
+}
+
+message ListConnectionsRequest {}
+
+message ListConnectionsResponse {
+  repeated Connection connections = 1;
+}
+
+message UpdateConnectionRequest {
+  string id = 1;
+  ConnectionInput input = 2;
+}
+
+message UpdateConnectionResponse {
+  Connection connection = 1;
+}
+
+message DeleteConnectionRequest {
+  string id = 1;
+}
+
+message DeleteConnectionResponse {}

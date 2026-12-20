@@ -1,0 +1,538 @@
+package connections_test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/queue"
+	"github.com/falsaffa/glint/backend/internal/secret"
+	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/testdb"
+	"github.com/falsaffa/glint/backend/migrations"
+)
+
+const key = "0123456789abcdef0123456789abcdef"
+
+type fixture struct {
+	*connections.Service
+	glint *pgxpool.Pool
+	// source is a direct line to the customer's database, for setting it up.
+	source *pgx.Conn
+	input  *glintv1.ConnectionInput
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	q, err := queue.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(q.Close)
+	box, err := secret.NewBox(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := connections.NewStore(pool, box)
+	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
+	if err != nil {
+		t.Fatal(err)
+	}
+	syncCtx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { syncer.Run(syncCtx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+
+	sourceURL := testdb.NewSource(t)
+	conn, err := pgx.Connect(ctx, sourceURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close(context.Background()) })
+
+	return &fixture{
+		Service: &connections.Service{
+			Store: store, Syncer: syncer,
+			Limits: source.Limits{Duration: 2 * time.Second, Rows: 100, Bytes: 100_000},
+		},
+		glint: pool, source: conn, input: inputFor(t, sourceURL),
+	}
+}
+
+func inputFor(t *testing.T, address string) *glintv1.ConnectionInput {
+	t.Helper()
+	u, err := url.Parse(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, _ := strconv.Atoi(u.Port())
+	password, _ := u.User.Password()
+	return &glintv1.ConnectionInput{
+		Name: "Shop", Host: u.Hostname(), Port: uint32(port), Database: strings.TrimPrefix(u.Path, "/"),
+		Username: u.User.Username(), Password: password, SslMode: glintv1.SslMode_SSL_MODE_DISABLE,
+	}
+}
+
+func (f *fixture) exec(t *testing.T, sql string) {
+	t.Helper()
+	if _, err := f.source.Exec(t.Context(), sql); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *fixture) create(t *testing.T) string {
+	t.Helper()
+	res, err := f.CreateConnection(t.Context(), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Connection.Id
+}
+
+// settle waits for the sync to finish and returns the connection.
+func (f *fixture) settle(t *testing.T, id string) *glintv1.Connection {
+	t.Helper()
+	for range 200 {
+		res, err := f.GetConnection(t.Context(), connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch res.Msg.Connection.SyncState {
+		case glintv1.SyncState_SYNC_STATE_SUCCEEDED, glintv1.SyncState_SYNC_STATE_FAILED:
+			return res.Msg.Connection
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("the sync didn't finish")
+	return nil
+}
+
+func (f *fixture) sync(t *testing.T, id string) *glintv1.Connection {
+	t.Helper()
+	if _, err := f.SyncSchema(t.Context(), connect.NewRequest(&glintv1.SyncSchemaRequest{ConnectionId: id})); err != nil {
+		t.Fatal(err)
+	}
+	return f.settle(t, id)
+}
+
+// schema lists the synced tables as "schema.table(column type, ...)".
+func (f *fixture) schema(t *testing.T, id string) (string, []*glintv1.Table) {
+	t.Helper()
+	res, err := f.GetSchema(t.Context(), connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tables []string
+	for _, table := range res.Msg.Tables {
+		var columns []string
+		for _, c := range table.Columns {
+			columns = append(columns, c.Name+" "+c.Type)
+		}
+		tables = append(tables, fmt.Sprintf("%s.%s(%s)", table.Schema, table.Name, strings.Join(columns, ", ")))
+	}
+	return strings.Join(tables, "\n"), res.Msg.Tables
+}
+
+func (f *fixture) query(t *testing.T, id, sql string) (*glintv1.QueryResult, *glintv1.QueryError) {
+	t.Helper()
+	res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.GetResult(), res.Msg.GetError()
+}
+
+func TestSyncFollowsTheSource(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `
+		CREATE SCHEMA sales;
+		CREATE TABLE customers (region text, id int, name varchar(20) NOT NULL, PRIMARY KEY (region, id));
+		COMMENT ON TABLE customers IS 'People who buy';
+		COMMENT ON COLUMN customers.name IS 'Full name';
+		CREATE TABLE sales.orders (id bigint PRIMARY KEY, customer_id int, customer_region text, total numeric(10,2),
+			CONSTRAINT buyer FOREIGN KEY (customer_region, customer_id) REFERENCES customers (region, id));
+		CREATE VIEW big_orders AS SELECT id FROM sales.orders;
+		CREATE TABLE events (at date) PARTITION BY RANGE (at);
+		CREATE TABLE events_2026 PARTITION OF events FOR VALUES FROM ('2026-01-01') TO ('2027-01-01');`)
+	id := f.create(t)
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED || conn.SyncedAt == nil {
+		t.Fatalf("got %v", conn)
+	}
+	got, tables := f.schema(t, id)
+	want := `public.big_orders(id bigint)
+public.customers(region text, id integer, name character varying(20))
+public.events(at date)
+sales.orders(id bigint, customer_id integer, customer_region text, total numeric(10,2))`
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+	customers, orders := tables[1], tables[3]
+	if tables[0].Kind != glintv1.TableKind_TABLE_KIND_VIEW || customers.Comment != "People who buy" ||
+		customers.Columns[2].Comment != "Full name" || customers.Columns[2].Nullable ||
+		!customers.Columns[0].PrimaryKey || customers.Columns[2].PrimaryKey {
+		t.Errorf("wrong details: %v", customers)
+	}
+	if len(orders.ForeignKeys) != 1 || strings.Join(orders.ForeignKeys[0].Columns, ",") != "customer_region,customer_id" ||
+		strings.Join(orders.ForeignKeys[0].TargetColumns, ",") != "region,id" || orders.ForeignKeys[0].TargetTable != "customers" {
+		t.Errorf("wrong foreign key: %v", orders.ForeignKeys)
+	}
+
+	// Change the source, then refresh.
+	f.exec(t, `DROP VIEW big_orders; ALTER TABLE events ADD kind text; ALTER TABLE customers DROP name`)
+	f.sync(t, id)
+	got, changed := f.schema(t, id)
+	want = `public.customers(region text, id integer)
+public.events(at date, kind text)
+sales.orders(id bigint, customer_id integer, customer_region text, total numeric(10,2))`
+	if got != want {
+		t.Fatalf("after changes, got:\n%s\nwant:\n%s", got, want)
+	}
+	if changed[0].Id != customers.Id {
+		t.Error("a table's ID changed between syncs")
+	}
+	var removed int
+	f.glint.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM source_tables WHERE removed_at IS NOT NULL)
+		+ (SELECT count(*) FROM source_columns c JOIN source_tables t ON t.id = c.table_id
+			WHERE c.removed_at IS NOT NULL AND t.removed_at IS NULL)`).Scan(&removed)
+	if removed != 2 {
+		t.Errorf("expected the dropped view and column to be kept as removed, got %d", removed)
+	}
+
+	// Something that comes back is the same table as before.
+	f.exec(t, `CREATE VIEW big_orders AS SELECT id FROM sales.orders`)
+	f.sync(t, id)
+	if _, again := f.schema(t, id); again[0].Id != tables[0].Id {
+		t.Error("a table that came back got a new ID")
+	}
+}
+
+func TestFailedSyncKeepsTheOldSchema(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `CREATE TABLE things (id int)`)
+	id := f.create(t)
+	f.settle(t, id)
+	before, _ := f.schema(t, id)
+
+	// Break the connection behind Glint's back.
+	if _, err := f.glint.Exec(t.Context(), `UPDATE connections SET database_name = 'gone'`); err != nil {
+		t.Fatal(err)
+	}
+	conn := f.sync(t, id)
+	if conn.SyncState != glintv1.SyncState_SYNC_STATE_FAILED || !strings.Contains(conn.SyncError, `"gone"`) || conn.SyncedAt == nil {
+		t.Fatalf("got %v", conn)
+	}
+	if after, _ := f.schema(t, id); after != before || after == "" {
+		t.Fatalf("schema changed from %q to %q", before, after)
+	}
+}
+
+func TestInterruptedSyncsResume(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	f.settle(t, id)
+	if _, err := f.glint.Exec(t.Context(), `UPDATE connections SET sync_state = 'running'`); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := f.Store.UnfinishedSyncs(t.Context())
+	if err != nil || len(ids) != 1 || ids[0] != id {
+		t.Fatalf("got %v, %v", ids, err)
+	}
+	if err := f.Syncer.Enqueue(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED {
+		t.Fatalf("got %v", conn)
+	}
+}
+
+func TestConnectionFailuresAreExplained(t *testing.T) {
+	f := newFixture(t)
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedPort := closed.Addr().(*net.TCPAddr).Port
+	closed.Close()
+
+	tests := map[string]struct {
+		change func(*glintv1.ConnectionInput)
+		want   string
+	}{
+		"unreachable":      {func(in *glintv1.ConnectionInput) { in.Port = uint32(closedPort) }, "Can't reach"},
+		"unknown host":     {func(in *glintv1.ConnectionInput) { in.Host = "nowhere.invalid" }, "Can't find the host"},
+		"wrong password":   {func(in *glintv1.ConnectionInput) { in.Password = "wrong" }, "username or password"},
+		"missing database": {func(in *glintv1.ConnectionInput) { in.Database = "missing" }, `no database named "missing"`},
+		"no SSL":           {func(in *glintv1.ConnectionInput) { in.SslMode = glintv1.SslMode_SSL_MODE_REQUIRE }, "doesn't support SSL"},
+		"several hosts":    {func(in *glintv1.ConnectionInput) { in.Host = "localhost,other" }, "only the host name"},
+		"no name":          {func(in *glintv1.ConnectionInput) { in.Name = " " }, "Enter a name"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			in := proto.CloneOf(f.input)
+			tt.change(in)
+			_, err := f.CreateConnection(t.Context(), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: in}))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("got %v, want %q", err, tt.want)
+			}
+		})
+	}
+	var saved int
+	f.glint.QueryRow(t.Context(), `SELECT count(*) FROM connections`).Scan(&saved)
+	if saved != 0 {
+		t.Errorf("%d failed connections were saved", saved)
+	}
+}
+
+func TestPasswordStaysSecret(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(previous)
+
+	f := newFixture(t)
+	const password = "correct-horse-battery"
+	role := fmt.Sprintf("secretive_%d", time.Now().UnixNano())
+	f.exec(t, fmt.Sprintf(`CREATE ROLE %s LOGIN PASSWORD '%s'`, role, password))
+	t.Cleanup(func() { f.source.Exec(context.Background(), `DROP ROLE `+role) })
+	f.input.Username, f.input.Password = role, password
+	id := f.create(t)
+	conn := f.settle(t, id)
+	f.query(t, id, "SELECT broken")
+
+	var stored string
+	if err := f.glint.QueryRow(t.Context(), `SELECT c::text || encode(password_encrypted, 'escape') FROM connections c`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	response, _ := protojson.Marshal(conn)
+	for where, text := range map[string]string{"database": stored, "response": string(response), "logs": logs.String()} {
+		if strings.Contains(text, password) {
+			t.Errorf("the password appears in the %s", where)
+		}
+	}
+
+	// Editing without a password keeps it, unless the target changes.
+	update := func(change func(*glintv1.ConnectionInput)) error {
+		in := &glintv1.ConnectionInput{Name: "Renamed", Host: f.input.Host, Port: f.input.Port, Database: f.input.Database, Username: role, SslMode: f.input.SslMode}
+		change(in)
+		_, err := f.UpdateConnection(t.Context(), connect.NewRequest(&glintv1.UpdateConnectionRequest{Id: id, Input: in}))
+		if err == nil {
+			return nil
+		}
+		_, testErr := f.TestConnection(t.Context(), connect.NewRequest(&glintv1.TestConnectionRequest{Id: id, Input: in}))
+		if testErr == nil {
+			t.Error("testing allowed what saving refused")
+		}
+		return err
+	}
+	if err := update(func(*glintv1.ConnectionInput) {}); err != nil {
+		t.Errorf("keeping the password: %v", err)
+	}
+	if err := update(func(in *glintv1.ConnectionInput) { in.Host = "127.0.0.1" }); err == nil || !strings.Contains(err.Error(), "password again") {
+		t.Errorf("changing the host without the password: got %v", err)
+	}
+}
+
+func TestWriteAccessIsReported(t *testing.T) {
+	f := newFixture(t)
+	role := fmt.Sprintf("reader_%d", time.Now().UnixNano())
+	f.exec(t, fmt.Sprintf(`CREATE TABLE things (id int); CREATE ROLE %s LOGIN PASSWORD 'p'; GRANT SELECT ON things TO %[1]s`, role))
+	t.Cleanup(func() { f.source.Exec(context.Background(), `DROP OWNED BY `+role+`; DROP ROLE `+role) })
+	canWrite := func() bool {
+		res, err := f.TestConnection(t.Context(), connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.CanWrite
+	}
+	if !canWrite() {
+		t.Error("a superuser should be reported as able to write")
+	}
+	f.input.Username, f.input.Password = role, "p"
+	if canWrite() {
+		t.Error("a user with only SELECT was reported as able to write")
+	}
+}
+
+func TestQueryResults(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	result, queryErr := f.query(t, id, `SELECT 9007199254740993::bigint AS big, 0.10::numeric AS num, NULL::text AS nothing, '' AS empty, true AS yes -- done`)
+	if queryErr != nil {
+		t.Fatal(queryErr)
+	}
+	var got []string
+	for i, v := range result.Rows[0].Values {
+		text := "NULL"
+		if v.Text != nil {
+			text = strconv.Quote(*v.Text)
+		}
+		got = append(got, result.Columns[i].Name+" "+result.Columns[i].Type+" "+text)
+	}
+	want := `big int8 "9007199254740993", num numeric "0.10", nothing text NULL, empty text "", yes bool "true"`
+	if strings.Join(got, ", ") != want {
+		t.Fatalf("got  %s\nwant %s", strings.Join(got, ", "), want)
+	}
+
+	if result, _ := f.query(t, id, `SELECT 1 AS n WHERE false`); len(result.Columns) != 1 || len(result.Rows) != 0 {
+		t.Errorf("empty result: %v", result)
+	}
+	_, queryErr = f.query(t, id, "SELECT *\nFROM missing")
+	if queryErr == nil || queryErr.Message != `relation "missing" does not exist` || queryErr.Position != 15 {
+		t.Errorf("got %v", queryErr)
+	}
+}
+
+func TestQueriesCannotWrite(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `CREATE TABLE things (id int); INSERT INTO things VALUES (1);
+		CREATE FUNCTION sneaky() RETURNS void LANGUAGE sql AS 'DELETE FROM things';
+		CREATE PROCEDURE sneakier() LANGUAGE plpgsql AS 'BEGIN COMMIT; DELETE FROM things; END'`)
+	id := f.create(t) // The user is a superuser, so only Glint stands in the way.
+	for _, sql := range []string{
+		`INSERT INTO things VALUES (2)`,
+		`UPDATE things SET id = 2`,
+		`DELETE FROM things`,
+		`DROP TABLE things`,
+		`CREATE TABLE more (id int)`,
+		`TRUNCATE things`,
+		`WITH gone AS (DELETE FROM things RETURNING id) SELECT * FROM gone`,
+		`EXPLAIN ANALYZE DELETE FROM things`,
+		`SELECT sneaky()`,
+		`CALL sneakier()`,
+		`DO $$ BEGIN COMMIT; DELETE FROM things; END $$`,
+		`SELECT set_config('transaction_read_only', 'off', true), sneaky()`,
+		`SELECT 1; DELETE FROM things`,
+		`COMMIT; DELETE FROM things`,
+		`ROLLBACK; BEGIN READ WRITE; DELETE FROM things; COMMIT`,
+	} {
+		if _, queryErr := f.query(t, id, sql); queryErr == nil {
+			t.Errorf("%s: expected an error", sql)
+		}
+	}
+	// These succeed on their own, but must not affect the next query.
+	for _, sql := range []string{`COMMIT`, `SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE`, `SET TRANSACTION READ WRITE`} {
+		f.query(t, id, sql)
+		if _, queryErr := f.query(t, id, `DELETE FROM things`); queryErr == nil {
+			t.Errorf("a write succeeded after %s", sql)
+		}
+	}
+	var rows, sum int
+	if err := f.source.QueryRow(t.Context(), `SELECT count(*), sum(id) FROM things`).Scan(&rows, &sum); err != nil || rows != 1 || sum != 1 {
+		t.Fatalf("the data changed: rows=%d sum=%d err=%v", rows, sum, err)
+	}
+}
+
+func TestQueryLimits(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+
+	result, queryErr := f.query(t, id, `SELECT generate_series(1, 100)`)
+	if queryErr != nil || len(result.Rows) != 100 || result.Truncated {
+		t.Errorf("exactly at the limit: rows=%d truncated=%v err=%v", len(result.GetRows()), result.GetTruncated(), queryErr)
+	}
+	start := time.Now()
+	result, queryErr = f.query(t, id, `SELECT generate_series(1, 1000000000)`)
+	if queryErr != nil || len(result.Rows) != 100 || !result.Truncated || time.Since(start) > 2*time.Second {
+		t.Errorf("too many rows: rows=%d truncated=%v err=%v after %s", len(result.GetRows()), result.GetTruncated(), queryErr, time.Since(start))
+	}
+	result, queryErr = f.query(t, id, `SELECT repeat('x', 40000) FROM generate_series(1, 50)`)
+	if queryErr != nil || len(result.Rows) != 2 || !result.Truncated {
+		t.Errorf("too many bytes: rows=%d truncated=%v err=%v", len(result.GetRows()), result.GetTruncated(), queryErr)
+	}
+	if _, queryErr = f.query(t, id, `SELECT repeat('x', 5000000)`); queryErr == nil || !strings.Contains(queryErr.Message, "single row") {
+		t.Errorf("huge row: got %v", queryErr)
+	}
+	if _, queryErr = f.query(t, id, `SELECT pg_sleep(60)`); queryErr == nil || !strings.Contains(queryErr.Message, "longer than 2s") {
+		t.Errorf("slow query: got %v", queryErr)
+	}
+	f.expectIdle(t)
+}
+
+func TestCancellingStopsTheQueryOnTheServer(t *testing.T) {
+	f := newFixture(t)
+	f.Limits.Duration = time.Minute
+	id := f.create(t)
+	f.settle(t, id)
+	ctx, cancel := context.WithCancel(t.Context())
+	failed := make(chan error)
+	go func() {
+		_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: `SELECT pg_sleep(60)`}))
+		failed <- err
+	}()
+	for f.running(t) == 0 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	if err := <-failed; connect.CodeOf(err) != connect.CodeCanceled {
+		t.Errorf("got %v", err)
+	}
+	f.expectIdle(t)
+}
+
+// running counts queries that Glint has in progress on the source.
+func (f *fixture) running(t *testing.T) int {
+	t.Helper()
+	var n int
+	err := f.source.QueryRow(t.Context(), `SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND application_name = 'glint' AND state = 'active'`).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func (f *fixture) expectIdle(t *testing.T) {
+	t.Helper()
+	for range 40 {
+		if f.running(t) == 0 {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Error("a query is still running on the source")
+}
+
+func TestDeletingRemovesTheSchema(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `CREATE TABLE things (id int)`)
+	id := f.create(t)
+	f.settle(t, id)
+	if _, err := f.DeleteConnection(t.Context(), connect.NewRequest(&glintv1.DeleteConnectionRequest{Id: id})); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	f.glint.QueryRow(t.Context(), `SELECT count(*) FROM source_tables`).Scan(&left)
+	if left != 0 {
+		t.Errorf("%d tables left", left)
+	}
+	_, err := f.GetConnection(t.Context(), connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("got %v", err)
+	}
+	f.exec(t, `SELECT id FROM things`)
+}

@@ -1,0 +1,90 @@
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+
+import { schemaClient } from '../../api/clients';
+import { errorMessage } from '../../api/errors';
+import { TableKind } from '../../gen/glint/v1/schema_pb';
+
+export interface SchemaTable {
+  id: string;
+  schema: string;
+  name: string;
+  kind: 'table' | 'view';
+  comment: string;
+  columns: SchemaColumn[];
+}
+
+export interface SchemaColumn {
+  name: string;
+  type: string;
+  primaryKey: boolean;
+  comment: string;
+  /** The column this one refers to, such as "public.customers.id". */
+  references: string | null;
+}
+
+interface SchemaState {
+  connectionId: string | null;
+  /** Null until loaded. */
+  tables: SchemaTable[] | null;
+  error: string | null;
+}
+
+const initialState: SchemaState = { connectionId: null, tables: null, error: null };
+
+export const fetchSchema = createAsyncThunk('schema/fetch', async (connectionId: string, api) => {
+  try {
+    const { tables } = await schemaClient.getSchema({ connectionId });
+    return tables.map((table): SchemaTable => {
+      const references = new Map<string, string>();
+      for (const key of table.foreignKeys) {
+        key.columns.forEach((column, i) =>
+          references.set(column, `${key.targetSchema}.${key.targetTable}.${key.targetColumns[i]}`),
+        );
+      }
+      return {
+        id: table.id,
+        schema: table.schema,
+        name: table.name,
+        kind: table.kind === TableKind.VIEW || table.kind === TableKind.MATERIALIZED_VIEW ? 'view' : 'table',
+        comment: table.comment,
+        columns: table.columns.map(({ name, type, primaryKey, comment }) => ({
+          name,
+          type,
+          primaryKey,
+          comment,
+          references: references.get(name) ?? null,
+        })),
+      };
+    });
+  } catch (error) {
+    return api.rejectWithValue(errorMessage(error));
+  }
+});
+
+const schemaSlice = createSlice({
+  name: 'schema',
+  initialState,
+  reducers: {},
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchSchema.pending, (state, { meta }) => {
+        // Keep showing the current schema while the same one reloads.
+        if (state.connectionId !== meta.arg) {
+          return { connectionId: meta.arg, tables: null, error: null };
+        }
+      })
+      .addCase(fetchSchema.fulfilled, (state, { meta, payload }) => {
+        if (state.connectionId === meta.arg) {
+          state.tables = payload;
+          state.error = null;
+        }
+      })
+      .addCase(fetchSchema.rejected, (state, { meta, payload }) => {
+        if (state.connectionId === meta.arg) {
+          state.error = payload as string;
+        }
+      });
+  },
+});
+
+export const schemaReducer = schemaSlice.reducer;

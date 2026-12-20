@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './App';
@@ -12,8 +13,15 @@ const api = vi.hoisted(() => ({
   signOut: vi.fn(),
   getStatus: vi.fn(),
   listSignInProviders: vi.fn(),
+  listConnections: vi.fn(),
 }));
-vi.mock('./api/clients', () => ({ sessionClient: api, statusClient: api }));
+vi.mock('./api/clients', () => ({
+  connectionClient: api,
+  queryClient: api,
+  schemaClient: api,
+  sessionClient: api,
+  statusClient: api,
+}));
 vi.mock('./api/signIn', async (original) => ({
   ...(await original<typeof import('./api/signIn')>()),
   listSignInProviders: api.listSignInProviders,
@@ -26,6 +34,7 @@ beforeEach(() => {
   api.getCurrentUser.mockReset().mockRejectedValue(new ConnectError('', Code.Unauthenticated));
   api.signOut.mockReset().mockResolvedValue({});
   api.getStatus.mockReset().mockResolvedValue({ databaseOk: true, queueOk: true });
+  api.listConnections.mockReset().mockResolvedValue({ connections: [] });
   api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'pocketid', label: 'PocketID' }]);
 });
 
@@ -33,7 +42,9 @@ function renderApp() {
   render(
     <Provider store={createStore()}>
       <MantineProvider env="test">
-        <App />
+        <MemoryRouter>
+          <App />
+        </MemoryRouter>
       </MantineProvider>
     </Provider>,
   );

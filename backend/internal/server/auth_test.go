@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -14,12 +15,15 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/coreos/go-oidc/v3/oidc/oidctest"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
@@ -122,14 +126,8 @@ func newApp(t *testing.T) *app {
 	a := auth.New(auth.NewStore(pool), base, []auth.ProviderConfig{{
 		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
 	}})
-	web := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "website") })
-	mux := http.NewServeMux()
-	api := server.API(a, ok, broken)
-	mux.Handle("/auth/", api)
-	mux.Handle("/glint.v1.SessionService/", api)
-	mux.Handle("/glint.v1.StatusService/", api)
-	mux.Handle("/", web)
-	srv := server.New("", mux)
+	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
+	srv := server.New("", server.WithWebsite(server.API(a, nil, ok, broken), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })
 	return &app{url: base.String(), pool: pool, provider: provider}
@@ -239,11 +237,21 @@ func TestExpiredSessionIsRejected(t *testing.T) {
 
 func TestEveryMethodNeedsASession(t *testing.T) {
 	a := newApp(t)
-	for _, procedure := range []string{
-		glintv1connect.SessionServiceGetCurrentUserProcedure,
-		glintv1connect.SessionServiceSignOutProcedure,
-		glintv1connect.StatusServiceGetStatusProcedure,
-	} {
+	// Ask the generated code for every method, so new ones are covered too.
+	var procedures []string
+	protoregistry.GlobalFiles.RangeFilesByPackage("glint.v1", func(file protoreflect.FileDescriptor) bool {
+		for i := range file.Services().Len() {
+			service := file.Services().Get(i)
+			for j := range service.Methods().Len() {
+				procedures = append(procedures, fmt.Sprintf("/%s/%s", service.FullName(), service.Methods().Get(j).Name()))
+			}
+		}
+		return true
+	})
+	if len(procedures) < 10 {
+		t.Fatalf("found only %d methods", len(procedures))
+	}
+	for _, procedure := range procedures {
 		for _, protocol := range []string{"application/json", "application/grpc-web+proto"} {
 			res, err := http.Post(a.url+procedure, protocol, strings.NewReader("{}"))
 			if err != nil {

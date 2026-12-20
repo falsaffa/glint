@@ -1,6 +1,9 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
+import { ConnectionService } from '../gen/glint/v1/connection_pb';
+import { QueryService } from '../gen/glint/v1/query_pb';
+import { SchemaService } from '../gen/glint/v1/schema_pb';
 import { SessionService } from '../gen/glint/v1/session_pb';
 import { StatusService } from '../gen/glint/v1/status_pb';
 
@@ -27,5 +30,8 @@ const transport = createConnectTransport({
   interceptors: [watchSession],
 });
 
+export const connectionClient = createClient(ConnectionService, transport);
+export const queryClient = createClient(QueryService, transport);
+export const schemaClient = createClient(SchemaService, transport);
 export const sessionClient = createClient(SessionService, transport);
 export const statusClient = createClient(StatusService, transport);

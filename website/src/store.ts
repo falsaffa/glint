@@ -1,11 +1,25 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 
+import { connectionsReducer } from './features/connections/connectionsSlice';
+import { queryReducer } from './features/query/querySlice';
+import { schemaReducer } from './features/query/schemaSlice';
 import { sessionReducer } from './features/session/sessionSlice';
 import { statusReducer } from './features/status/statusSlice';
 
 export function createStore() {
-  return configureStore({ reducer: { session: sessionReducer, status: statusReducer } });
+  return configureStore({
+    reducer: {
+      connections: connectionsReducer,
+      query: queryReducer,
+      schema: schemaReducer,
+      session: sessionReducer,
+      status: statusReducer,
+    },
+    // These development-only checks walk the whole state after every action,
+    // which is too slow with thousands of result rows in it.
+    middleware: (getDefault) => getDefault({ immutableCheck: false, serializableCheck: false }),
+  });
 }
 
 type Store = ReturnType<typeof createStore>;

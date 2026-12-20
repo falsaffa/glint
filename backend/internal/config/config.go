@@ -6,6 +6,11 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
+	"time"
+
+	"github.com/falsaffa/glint/backend/internal/secret"
+	"github.com/falsaffa/glint/backend/internal/source"
 )
 
 type Config struct {
@@ -24,6 +29,10 @@ type Config struct {
 	WebDir string
 	// BaseURL is the address people open Glint at. Sign-in redirects back to it.
 	BaseURL *url.URL
+	// EncryptionKey protects stored connection passwords.
+	EncryptionKey string
+	// QueryLimits apply to every query on a customer's database.
+	QueryLimits source.Limits
 	// PocketID is nil when it isn't configured.
 	PocketID *OIDCClient
 }
@@ -62,6 +71,24 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.BaseURL, err = url.Parse(or("GLINT_BASE_URL", "http://localhost:1228"))
 	if err != nil || cfg.BaseURL.Host == "" || (cfg.BaseURL.Scheme != "http" && cfg.BaseURL.Scheme != "https") {
 		return Config{}, errors.New("GLINT_BASE_URL must be a full http or https address")
+	}
+
+	cfg.EncryptionKey = getenv("GLINT_ENCRYPTION_KEY")
+	if len(cfg.EncryptionKey) < secret.MinKeyLength {
+		return Config{}, fmt.Errorf("GLINT_ENCRYPTION_KEY must be random text of at least %d characters", secret.MinKeyLength)
+	}
+
+	cfg.QueryLimits.Duration, err = time.ParseDuration(or("GLINT_QUERY_TIMEOUT", "30s"))
+	if err != nil || cfg.QueryLimits.Duration < time.Second {
+		return Config{}, errors.New("GLINT_QUERY_TIMEOUT must be a duration of at least 1s, such as 30s or 2m")
+	}
+	cfg.QueryLimits.Rows, err = strconv.Atoi(or("GLINT_QUERY_MAX_ROWS", "10000"))
+	if err != nil || cfg.QueryLimits.Rows < 1 {
+		return Config{}, errors.New("GLINT_QUERY_MAX_ROWS must be a positive number")
+	}
+	cfg.QueryLimits.Bytes, err = strconv.Atoi(or("GLINT_QUERY_MAX_BYTES", "10485760"))
+	if err != nil || cfg.QueryLimits.Bytes < 1024 {
+		return Config{}, errors.New("GLINT_QUERY_MAX_BYTES must be a number of at least 1024")
 	}
 
 	pocketID := OIDCClient{

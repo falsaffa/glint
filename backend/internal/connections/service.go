@@ -1,0 +1,319 @@
+// Package connections manages customers' databases: their connection details,
+// their synced schemas, and the queries Glint runs on them.
+package connections
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/source"
+)
+
+// Service implements ConnectionService, SchemaService, and QueryService.
+type Service struct {
+	Store  *Store
+	Syncer *Syncer
+	Limits source.Limits
+}
+
+var sslModes = map[glintv1.SslMode]string{
+	glintv1.SslMode_SSL_MODE_DISABLE:     "disable",
+	glintv1.SslMode_SSL_MODE_PREFER:      "prefer",
+	glintv1.SslMode_SSL_MODE_REQUIRE:     "require",
+	glintv1.SslMode_SSL_MODE_VERIFY_FULL: "verify-full",
+}
+
+var syncStates = map[SyncState]glintv1.SyncState{
+	SyncPending:   glintv1.SyncState_SYNC_STATE_PENDING,
+	SyncRunning:   glintv1.SyncState_SYNC_STATE_RUNNING,
+	SyncSucceeded: glintv1.SyncState_SYNC_STATE_SUCCEEDED,
+	SyncFailed:    glintv1.SyncState_SYNC_STATE_FAILED,
+}
+
+var tableKinds = map[string]glintv1.TableKind{
+	"table":             glintv1.TableKind_TABLE_KIND_TABLE,
+	"view":              glintv1.TableKind_TABLE_KIND_VIEW,
+	"materialized_view": glintv1.TableKind_TABLE_KIND_MATERIALIZED_VIEW,
+	"foreign_table":     glintv1.TableKind_TABLE_KIND_FOREIGN_TABLE,
+}
+
+func toProto(c Connection) *glintv1.Connection {
+	out := &glintv1.Connection{
+		Id: c.ID, Name: c.Name, Host: c.Source.Host, Port: uint32(c.Source.Port),
+		Database: c.Source.Database, Username: c.Source.Username,
+		SyncState: syncStates[c.SyncState], SyncError: c.SyncError,
+	}
+	for mode, name := range sslModes {
+		if name == c.Source.SSLMode {
+			out.SslMode = mode
+		}
+	}
+	if c.SyncedAt != nil {
+		out.SyncedAt = timestamppb.New(*c.SyncedAt)
+	}
+	return out
+}
+
+// fail turns an error into one that is safe to show. Unexpected errors are
+// logged and replaced.
+func fail(action string, err error) error {
+	var (
+		connectErr *source.ConnectError
+		already    *connect.Error
+	)
+	switch {
+	case errors.As(err, &already):
+		return already
+	case errors.As(err, &connectErr):
+		return tell(connect.CodeFailedPrecondition, connectErr.Error())
+	case errors.Is(err, ErrNotFound):
+		return tell(connect.CodeNotFound, "This connection doesn't exist any more.")
+	case errors.Is(err, ErrNameTaken):
+		return tell(connect.CodeAlreadyExists, "Another connection already has this name.")
+	case errors.Is(err, context.Canceled):
+		return tell(connect.CodeCanceled, "Cancelled.")
+	}
+	slog.Error("request failed", "action", action, "error", err)
+	return tell(connect.CodeInternal, "Something went wrong in Glint. Try again.")
+}
+
+// tell makes an error whose message is shown to the user as it is.
+func tell(code connect.Code, message string) error {
+	return connect.NewError(code, errors.New(message))
+}
+
+func invalid(message string) error {
+	return tell(connect.CodeInvalidArgument, message)
+}
+
+// get looks up a connection by an ID from a request.
+func (s *Service) get(ctx context.Context, id string) (Connection, error) {
+	if uuid.Validate(id) != nil {
+		return Connection{}, ErrNotFound
+	}
+	return s.Store.Get(ctx, id)
+}
+
+// resolve checks the input and fills in the stored password when editing.
+func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (string, source.Config, error) {
+	name := strings.TrimSpace(in.GetName())
+	cfg := source.Config{
+		Host:     strings.TrimSpace(in.GetHost()),
+		Port:     uint16(in.GetPort()),
+		Database: in.GetDatabase(),
+		Username: in.GetUsername(),
+		Password: in.GetPassword(),
+		SSLMode:  sslModes[in.GetSslMode()],
+	}
+	switch {
+	case name == "":
+		return "", cfg, invalid("Enter a name.")
+	case len(name) > 100:
+		return "", cfg, invalid("Use a shorter name.")
+	case cfg.Host == "":
+		return "", cfg, invalid("Enter a host.")
+	// A comma would mean several hosts and a slash a local socket.
+	case strings.ContainsAny(cfg.Host, ",/@?# \t\r\n"):
+		return "", cfg, invalid("Enter only the host name or IP address, without a port or path.")
+	case in.GetPort() < 1 || in.GetPort() > 65535:
+		return "", cfg, invalid("Enter a port between 1 and 65535.")
+	case cfg.Database == "":
+		return "", cfg, invalid("Enter a database.")
+	case cfg.Username == "":
+		return "", cfg, invalid("Enter a username.")
+	case cfg.SSLMode == "":
+		return "", cfg, invalid("Choose an SSL mode.")
+	}
+	if id == "" {
+		return name, cfg, nil
+	}
+
+	stored, err := s.get(ctx, id)
+	if err != nil {
+		return "", cfg, err
+	}
+	if cfg.Password == "" {
+		old := stored.Source
+		// Otherwise someone could capture the password by pointing the
+		// connection at their own server.
+		if old.Password != "" && (cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode) {
+			return "", cfg, invalid("Enter the password again, because the host, port, or SSL mode changed.")
+		}
+		cfg.Password = old.Password
+	}
+	return name, cfg, nil
+}
+
+func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glintv1.TestConnectionRequest]) (*connect.Response[glintv1.TestConnectionResponse], error) {
+	_, cfg, err := s.resolve(ctx, req.Msg.Id, req.Msg.Input)
+	if err != nil {
+		return nil, fail("test connection", err)
+	}
+	canWrite, err := source.Test(ctx, cfg)
+	if err != nil {
+		return nil, fail("test connection", err)
+	}
+	return connect.NewResponse(&glintv1.TestConnectionResponse{CanWrite: canWrite}), nil
+}
+
+// save tests the connection, stores it with write, and starts a sync.
+func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(name string, cfg source.Config) (string, error)) (*glintv1.Connection, error) {
+	name, cfg, err := s.resolve(ctx, existingID, in)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := source.Test(ctx, cfg); err != nil {
+		return nil, err
+	}
+	id, err := write(name, cfg)
+	if err != nil {
+		return nil, err
+	}
+	// The connection is saved by now, so a queueing problem isn't a reason to
+	// report failure. The sync stays pending and can be started by hand.
+	if err := s.Syncer.Enqueue(ctx, id); err != nil {
+		slog.Error("couldn't queue a schema sync", "connection", id, "error", err)
+	}
+	conn, err := s.Store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return toProto(conn), nil
+}
+
+func (s *Service) CreateConnection(ctx context.Context, req *connect.Request[glintv1.CreateConnectionRequest]) (*connect.Response[glintv1.CreateConnectionResponse], error) {
+	conn, err := s.save(ctx, "", req.Msg.Input, func(name string, cfg source.Config) (string, error) {
+		id := uuid.NewString()
+		return id, s.Store.Create(ctx, id, name, cfg)
+	})
+	if err != nil {
+		return nil, fail("create connection", err)
+	}
+	return connect.NewResponse(&glintv1.CreateConnectionResponse{Connection: conn}), nil
+}
+
+func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[glintv1.UpdateConnectionRequest]) (*connect.Response[glintv1.UpdateConnectionResponse], error) {
+	id := req.Msg.Id
+	if id == "" {
+		return nil, fail("update connection", ErrNotFound)
+	}
+	conn, err := s.save(ctx, id, req.Msg.Input, func(name string, cfg source.Config) (string, error) {
+		return id, s.Store.Update(ctx, id, name, cfg)
+	})
+	if err != nil {
+		return nil, fail("update connection", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateConnectionResponse{Connection: conn}), nil
+}
+
+func (s *Service) GetConnection(ctx context.Context, req *connect.Request[glintv1.GetConnectionRequest]) (*connect.Response[glintv1.GetConnectionResponse], error) {
+	conn, err := s.get(ctx, req.Msg.Id)
+	if err != nil {
+		return nil, fail("get connection", err)
+	}
+	return connect.NewResponse(&glintv1.GetConnectionResponse{Connection: toProto(conn)}), nil
+}
+
+func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv1.ListConnectionsRequest]) (*connect.Response[glintv1.ListConnectionsResponse], error) {
+	list, err := s.Store.List(ctx)
+	if err != nil {
+		return nil, fail("list connections", err)
+	}
+	res := &glintv1.ListConnectionsResponse{}
+	for _, c := range list {
+		res.Connections = append(res.Connections, toProto(c))
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *Service) DeleteConnection(ctx context.Context, req *connect.Request[glintv1.DeleteConnectionRequest]) (*connect.Response[glintv1.DeleteConnectionResponse], error) {
+	if uuid.Validate(req.Msg.Id) != nil {
+		return nil, fail("delete connection", ErrNotFound)
+	}
+	if err := s.Store.Delete(ctx, req.Msg.Id); err != nil {
+		return nil, fail("delete connection", err)
+	}
+	return connect.NewResponse(&glintv1.DeleteConnectionResponse{}), nil
+}
+
+func (s *Service) SyncSchema(ctx context.Context, req *connect.Request[glintv1.SyncSchemaRequest]) (*connect.Response[glintv1.SyncSchemaResponse], error) {
+	conn, err := s.get(ctx, req.Msg.ConnectionId)
+	if err != nil {
+		return nil, fail("sync schema", err)
+	}
+	if err := s.Store.RequestSync(ctx, conn.ID); err != nil {
+		return nil, fail("sync schema", err)
+	}
+	if err := s.Syncer.Enqueue(ctx, conn.ID); err != nil {
+		return nil, fail("sync schema", err)
+	}
+	return connect.NewResponse(&glintv1.SyncSchemaResponse{}), nil
+}
+
+func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.GetSchemaRequest]) (*connect.Response[glintv1.GetSchemaResponse], error) {
+	conn, err := s.get(ctx, req.Msg.ConnectionId)
+	if err != nil {
+		return nil, fail("get schema", err)
+	}
+	tables, err := s.Store.Schema(ctx, conn.ID)
+	if err != nil {
+		return nil, fail("get schema", err)
+	}
+	res := &glintv1.GetSchemaResponse{}
+	for _, t := range tables {
+		out := &glintv1.Table{Id: t.ID, Schema: t.Schema, Name: t.Name, Kind: tableKinds[t.Kind], Comment: t.Comment}
+		for _, c := range t.Columns {
+			out.Columns = append(out.Columns, &glintv1.Column{
+				Name: c.Name, Type: c.Type, Nullable: c.Nullable, PrimaryKey: c.PrimaryKeyPosition != nil, Comment: c.Comment,
+			})
+		}
+		for _, fk := range t.ForeignKeys {
+			out.ForeignKeys = append(out.ForeignKeys, &glintv1.ForeignKey{
+				Name: fk.Name, Columns: fk.Columns,
+				TargetSchema: fk.Target.Schema, TargetTable: fk.Target.Name, TargetColumns: fk.TargetColumns,
+			})
+		}
+		res.Tables = append(res.Tables, out)
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
+	conn, err := s.get(ctx, req.Msg.ConnectionId)
+	if err != nil {
+		return nil, fail("run query", err)
+	}
+	if strings.TrimSpace(req.Msg.Sql) == "" {
+		return nil, fail("run query", invalid("Enter a query."))
+	}
+	result, err := source.Query(ctx, conn.Source, req.Msg.Sql, s.Limits)
+	var queryErr *source.QueryError
+	if errors.As(err, &queryErr) {
+		return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: &glintv1.QueryError{
+			Message: queryErr.Message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position,
+		}}}), nil
+	}
+	if err != nil {
+		return nil, fail("run query", err)
+	}
+
+	out := &glintv1.QueryResult{Truncated: result.Truncated, DurationMs: result.Duration.Milliseconds()}
+	for _, c := range result.Columns {
+		out.Columns = append(out.Columns, &glintv1.ResultColumn{Name: c.Name, Type: c.Type})
+	}
+	for _, row := range result.Rows {
+		values := make([]*glintv1.ResultValue, len(row))
+		for i, text := range row {
+			values[i] = &glintv1.ResultValue{Text: text}
+		}
+		out.Rows = append(out.Rows, &glintv1.ResultRow{Values: values})
+	}
+	return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Result{Result: out}}), nil
+}

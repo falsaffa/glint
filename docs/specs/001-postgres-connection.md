@@ -1,6 +1,6 @@
 # 001: Sign-in, Postgres Connection, and Raw SQL
 
-Status: Draft
+Status: Built, except Google sign-in (postponed)
 
 ## Goal
 
@@ -10,7 +10,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 
 ## Scope
 
-1. Sign in and out with PocketID or Google.
+1. Sign in and out with PocketID.
 2. Add, test, edit, and delete a Postgres connection.
 3. Sync the source database's schema into the Glint database.
 4. Browse the synced schema.
@@ -18,6 +18,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 
 ### Not in this pass
 
+- Google sign-in and the email allowlist. They're specified below, but postponed.
 - Multiple organizations in one instance. Glint is single-tenant, so nothing in the Glint database is keyed by organization.
 - AI querying, MCP, and the context layer (glossary, metrics, segments)
 - Charts, dashboards, saved questions, and query history
@@ -47,14 +48,14 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 - Fields: name, host, port, database, username, password, SSL mode.
 - "Test connection" works before saving. Errors distinguish an unreachable host, bad credentials, a missing database, and an SSL failure.
 - Saving runs the same test, and a connection that fails it is not saved.
-- Passwords are encrypted with AES-256-GCM, using a key from the `GLINT_ENCRYPTION_KEY` environment variable. Glint refuses to start without a valid key.
+- Passwords are encrypted with AES-256-GCM, using a key derived from the `GLINT_ENCRYPTION_KEY` environment variable. Glint refuses to start unless it has at least 32 characters.
 - The API never returns a password, and passwords are never logged. Leaving the password blank when editing keeps the existing one. Changing the host, port, or SSL mode requires entering it again, so nobody can capture a stored password by pointing the connection at their own server.
 - Deleting a connection deletes its synced schema and leaves the source database untouched.
 
 ### Schema sync
 
 - Syncs schemas, tables, views, materialized views, columns (type, nullability, position), primary keys, foreign keys, and table/column comments.
-- Reads only the Postgres system catalogs, never table rows. Excludes system schemas such as `pg_catalog` and `information_schema`.
+- Reads only the Postgres system catalogs, never table rows. Excludes system schemas such as `pg_catalog` and `information_schema`, individual partitions (the parent table covers them), and anything the database user can't read.
 - Runs after a connection is created, after its connection details change, and when a user clicks "Refresh schema".
 - Runs as a background job on NATS JetStream. Only one sync runs per connection at a time.
 - The Glint database holds the sync status: pending, running, succeeded, or failed, with the last success time and any error. Syncs left pending or running by a restart are queued again on startup.
@@ -63,18 +64,20 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 
 ### Running SQL
 
+- Every query goes from the browser to the Glint server, which runs it on the source database. The browser never connects to a source database or receives its credentials.
 - One statement per run. Glint sends it to the source database and returns the results without storing or logging them.
 - Queries are read-only, with two layers of protection:
   1. Each query runs in a `READ ONLY` transaction, using the extended query protocol so that multiple statements are rejected.
   2. The connection form recommends a read-only database user and shows the SQL to create one. This layer matters because a read-only transaction does not block every side effect, such as functions that terminate other sessions.
-- Session state is reset after each query, so one query's settings can't affect the next.
+- Each query gets its own connection, so one query's settings can't affect the next.
+- "Test connection" warns when the database user can change data.
 - Default limits, configurable by environment variable:
 
 | Limit | Default | When reached |
 |---|---|---|
-| Run time | 30 seconds | Query is cancelled with a clear error |
-| Rows | 10,000 | Results are cut off and labelled as truncated |
-| Result size | 10 MB | Results are cut off and labelled as truncated |
+| Run time (`GLINT_QUERY_TIMEOUT`) | 30 seconds | Query is cancelled with a clear error |
+| Rows (`GLINT_QUERY_MAX_ROWS`) | 10,000 | Results are cut off and labelled as truncated |
+| Result size (`GLINT_QUERY_MAX_BYTES`) | 10 MB | Results are cut off and labelled as truncated |
 
 - Cancelling in the UI also cancels the query in the source database.
 - Postgres errors are shown with their message and position, when available.
@@ -114,22 +117,22 @@ The sign-in redirect and provider callback are plain HTTP endpoints, `/auth/{pro
 
 ## Acceptance Criteria
 
-- [ ] A user can sign in with PocketID and with Google, and stays signed in after a page reload.
-- [ ] A Google account outside the allowlist is denied, and no user or session is created.
-- [ ] Every API method rejects requests with a missing, expired, or signed-out session.
-- [ ] A fresh Glint database is fully migrated on startup, and restarting makes no further changes.
-- [ ] A user can add a valid connection and see its tables and columns without reloading the page.
-- [ ] Each connection failure listed above shows its own error, and nothing is saved.
-- [ ] The stored password is not readable in the Glint database and does not appear in API responses or logs.
-- [ ] After a column is added and another dropped in the source, "Refresh schema" shows the new one and hides the dropped one.
-- [ ] If a sync fails, the previous schema is still browsable and the error is shown.
-- [ ] `SELECT` returns correct results, including nulls and `bigint` values above 2^53.
-- [ ] `INSERT`, `UPDATE`, `DELETE`, DDL, and multi-statement input are rejected, even when the database user has write access.
-- [ ] `SELECT pg_sleep(60)` stops at the time limit, and cancelling it earlier ends it in the source database.
-- [ ] A query returning more than 10,000 rows is cut off and labelled as truncated.
-- [ ] No source rows are written to the Glint database, NATS, or logs.
+- [x] A user can sign in with PocketID, and stays signed in after a page reload.
+- [ ] (Postponed) A Google account outside the allowlist is denied, and no user or session is created.
+- [x] Every API method rejects requests with a missing, expired, or signed-out session.
+- [x] A fresh Glint database is fully migrated on startup, and restarting makes no further changes.
+- [x] A user can add a valid connection and see its tables and columns without reloading the page.
+- [x] Each connection failure listed above shows its own error, and nothing is saved.
+- [x] The stored password is not readable in the Glint database and does not appear in API responses or logs.
+- [x] After a column is added and another dropped in the source, "Refresh schema" shows the new one and hides the dropped one.
+- [x] If a sync fails, the previous schema is still browsable and the error is shown.
+- [x] `SELECT` returns correct results, including nulls and `bigint` values above 2^53.
+- [x] `INSERT`, `UPDATE`, `DELETE`, DDL, and multi-statement input are rejected, even when the database user has write access.
+- [x] `SELECT pg_sleep(60)` stops at the time limit, and cancelling it earlier ends it in the source database.
+- [x] A query returning more than 10,000 rows is cut off and labelled as truncated.
+- [x] No source rows are written to the Glint database, NATS, or logs.
 
-Backend criteria are covered by integration tests against a real Postgres, including version 14 as the source, and a test OpenID Connect provider. Sign-in with the real PocketID and Google is checked by hand.
+Backend criteria are covered by integration tests against a real Postgres, including version 14 as the source, and a test OpenID Connect provider. Sign-in with a real PocketID is checked by hand.
 
 ## Build Order
 
@@ -137,7 +140,7 @@ Each step is its own branch, and is finished when its tests pass and it works in
 
 1. (Done) **Foundation:** Go server, Glint database with goose migrations, embedded NATS, ConnectRPC code generation, website shell, Docker image, and local development setup. CI comes later.
 2. (Done) **Sign-in with PocketID:** OpenID Connect flow, users, sessions, and the session check on every API method.
-3. **Sign-in with Google:** second provider and the allowlist.
-4. **Connections:** password encryption, connection tests with specific errors, and the connections page.
-5. **Schema sync:** background job, catalog queries, and the schema browser.
-6. **Raw SQL:** read-only execution, limits, cancellation, the CodeMirror editor, and the results table.
+3. (Postponed) **Sign-in with Google:** second provider and the allowlist.
+4. (Done) **Connections:** password encryption, connection tests with specific errors, and the connections page.
+5. (Done) **Schema sync:** background job, catalog queries, and the schema browser.
+6. (Done) **Raw SQL:** read-only execution, limits, cancellation, the CodeMirror editor, and the results table.

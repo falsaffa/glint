@@ -18,7 +18,7 @@ generate: ## Regenerate Go and TypeScript code from proto/
 	website/node_modules/.bin/buf generate proto --template proto/buf.gen.yaml
 
 test: ## Run all tests
-	docker compose --profile test up --detach --wait postgres-test
+	docker compose --profile test up --detach --wait postgres-test source-test
 	cd backend && go test -race ./...
 	npm --prefix website test
 

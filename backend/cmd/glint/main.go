@@ -10,13 +10,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/config"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/queue"
+	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
 	"github.com/falsaffa/glint/backend/migrations"
 )
@@ -51,6 +54,25 @@ func run(ctx context.Context) error {
 	}
 	defer q.Close()
 
+	box, err := secret.NewBox(cfg.EncryptionKey)
+	if err != nil {
+		return err
+	}
+	store := connections.NewStore(pool, box)
+	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
+	if err != nil {
+		return err
+	}
+	// Wait for the syncer before the deferred calls above close what it uses.
+	var background sync.WaitGroup
+	syncCtx, stopSyncer := context.WithCancel(ctx)
+	background.Go(func() { syncer.Run(syncCtx) })
+	defer func() {
+		stopSyncer()
+		background.Wait()
+	}()
+	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
+
 	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, []auth.ProviderConfig{{
 		Name:         "pocketid",
 		Label:        "PocketID",
@@ -58,7 +80,7 @@ func run(ctx context.Context) error {
 		ClientID:     cfg.PocketID.ClientID,
 		ClientSecret: cfg.PocketID.ClientSecret,
 	}})
-	api := server.API(signIn, pool.Ping, func(ctx context.Context) error {
+	api := server.API(signIn, conns, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
 		return err
 	})

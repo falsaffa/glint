@@ -1,14 +1,25 @@
 import { Alert, AppShell, Button, Center, Group, Loader, Stack, Title } from '@mantine/core';
 import { useEffect } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
+import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
+import { ConnectionsPage } from './features/connections/ConnectionsPage';
+import { QueryPage } from './features/query/QueryPage';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { SignInPage } from './features/session/SignInPage';
 import { UserMenu } from './features/session/UserMenu';
 import { StatusCard } from './features/status/StatusCard';
 import { useAppDispatch, useAppSelector } from './store';
 
+const navigation = [
+  { label: 'Query', path: '/query' },
+  { label: 'Connections', path: '/connections' },
+  { label: 'Status', path: '/status' },
+];
+
 export function App() {
   const dispatch = useAppDispatch();
+  const { pathname } = useLocation();
   const session = useAppSelector((state) => state.session);
 
   useEffect(() => {
@@ -44,9 +55,29 @@ export function App() {
     <AppShell header={{ height: 56 }} padding="md">
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
-          <Title order={1} size="h3">
-            Glint
-          </Title>
+          <Group>
+            <Title order={1} size="h3">
+              Glint
+            </Title>
+            <Group component="nav" gap={4} aria-label="Main">
+              {navigation.map(({ label, path }) => {
+                const active = pathname.startsWith(path);
+                return (
+                  <Button
+                    key={path}
+                    component={Link}
+                    to={path}
+                    size="compact-md"
+                    variant={active ? 'light' : 'subtle'}
+                    color={active ? undefined : 'gray'}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {label}
+                  </Button>
+                );
+              })}
+            </Group>
+          </Group>
           <UserMenu user={session.user} />
         </Group>
       </AppShell.Header>
@@ -56,7 +87,14 @@ export function App() {
             Signing out didn't work. Try again.
           </Alert>
         )}
-        <StatusCard />
+        <Routes>
+          <Route path="/query/:connectionId?" element={<QueryPage />} />
+          <Route path="/connections" element={<ConnectionsPage />} />
+          <Route path="/connections/new" element={<ConnectionFormPage key="new" />} />
+          <Route path="/connections/:connectionId" element={<ConnectionFormPage key="edit" />} />
+          <Route path="/status" element={<StatusCard />} />
+          <Route path="*" element={<Navigate to="/query" replace />} />
+        </Routes>
       </AppShell.Main>
     </AppShell>
   );

@@ -1,0 +1,137 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { MantineProvider } from '@mantine/core';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { createStore } from '../../store';
+import { QueryPage } from './QueryPage';
+import { locate } from './querySlice';
+
+const api = vi.hoisted(() => ({
+  listConnections: vi.fn(),
+  getSchema: vi.fn(),
+  syncSchema: vi.fn(),
+  runQuery: vi.fn(),
+}));
+vi.mock('../../api/clients', () => ({ connectionClient: api, schemaClient: api, queryClient: api }));
+// CodeMirror needs real layout, which jsdom doesn't have.
+vi.mock('./SqlEditor', () => ({
+  SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea aria-label="SQL" value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
+
+const connection = {
+  id: 'c1',
+  name: 'Shop',
+  host: 'db',
+  port: 5432,
+  database: 'shop',
+  username: 'reader',
+  sslMode: 2,
+  syncState: SyncState.SUCCEEDED,
+  syncError: '',
+  syncedAt: timestampFromMs(0),
+};
+
+beforeEach(() => {
+  api.listConnections.mockReset().mockResolvedValue({ connections: [connection] });
+  api.getSchema.mockReset().mockResolvedValue({
+    tables: [
+      {
+        id: 't1',
+        schema: 'public',
+        name: 'customers',
+        kind: 1,
+        comment: '',
+        columns: [{ name: 'email', type: 'text', primaryKey: false, comment: '' }],
+        foreignKeys: [],
+      },
+    ],
+  });
+  api.runQuery.mockReset();
+});
+
+function renderPage() {
+  render(
+    <Provider store={createStore()}>
+      <MantineProvider env="test">
+        <MemoryRouter initialEntries={['/query']}>
+          <Routes>
+            <Route path="/query/:connectionId?" element={<QueryPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MantineProvider>
+    </Provider>,
+  );
+}
+
+async function run(sql: string) {
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: sql } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+}
+
+test('browses the schema', async () => {
+  renderPage();
+  fireEvent.click(await screen.findByText('customers'));
+  expect(await screen.findByText('email')).toBeTruthy();
+});
+
+test('tells null apart from empty text and warns about missing rows', async () => {
+  api.runQuery.mockResolvedValue({
+    outcome: {
+      case: 'result',
+      value: {
+        columns: [
+          { name: 'a', type: 'int8' },
+          { name: 'b', type: 'text' },
+        ],
+        rows: [{ values: [{ text: '9007199254740993' }, {}] }, { values: [{ text: '1' }, { text: '' }] }],
+        truncated: true,
+        durationMs: 12n,
+      },
+    },
+  });
+  renderPage();
+  await run('SELECT 1');
+  expect(await screen.findByText('9007199254740993')).toBeTruthy();
+  expect(screen.getAllByText('null')).toHaveLength(1);
+  expect(screen.getByText('Only the first 2 rows are shown')).toBeTruthy();
+  expect(api.runQuery.mock.calls[0]![0]).toEqual({ connectionId: 'c1', sql: 'SELECT 1' });
+});
+
+test('shows where a query went wrong', async () => {
+  api.runQuery.mockResolvedValue({
+    outcome: { case: 'error', value: { message: 'no such table', detail: '', hint: 'Look again', position: 15 } },
+  });
+  renderPage();
+  await run('SELECT *\nFROM missing');
+  expect(await screen.findByText('no such table')).toBeTruthy();
+  expect(screen.getByText('Line 2, column 6')).toBeTruthy();
+  expect(screen.getByText('Hint: Look again')).toBeTruthy();
+});
+
+test('cancels a running query', async () => {
+  let signal: AbortSignal | undefined;
+  api.runQuery.mockImplementation(
+    (_request: unknown, options: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        signal = options.signal;
+        signal.addEventListener('abort', () => reject(new ConnectError('', Code.Canceled)));
+      }),
+  );
+  renderPage();
+  await run('SELECT pg_sleep(60)');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByText('Query cancelled.')).toBeTruthy();
+  await waitFor(() => expect(signal?.aborted).toBe(true));
+});
+
+test('counts whole characters when locating an error', () => {
+  expect(locate("SELECT '🙂', x", 13)).toEqual({ line: 1, column: 13 });
+  expect(locate('SELECT 1', 0)).toBeNull();
+});
