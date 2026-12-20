@@ -3,21 +3,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 
-/** The parts of JSON Schema that our config uses. */
-export interface JsonSchema {
-  description?: string;
-  type?: string;
-  properties?: Record<string, JsonSchema>;
-  required?: string[];
-  items?: JsonSchema;
-  additionalProperties?: JsonSchema | boolean;
-  anyOf?: JsonSchema[];
-  oneOf?: JsonSchema[];
-  enum?: unknown[];
-  const?: unknown;
-}
-
-type Path = (string | number)[];
+import { schemasAt, type JsonSchema, type Path } from './jsonSchema';
 
 const values = new Set(['Object', 'Array', 'String', 'Number', 'True', 'False', 'Null']);
 
@@ -99,27 +85,6 @@ function pathTo(state: EditorState, node: SyntaxNode): Path {
     }
   }
   return path;
-}
-
-/** All the schemas that could describe the value at a path. */
-function schemasAt(root: JsonSchema, path: Path): JsonSchema[] {
-  const expand = (schema: JsonSchema): JsonSchema[] => [
-    schema,
-    ...(schema.anyOf ?? []).flatMap(expand),
-    ...(schema.oneOf ?? []).flatMap(expand),
-  ];
-  return path.reduce(
-    (schemas, part) =>
-      schemas.flatMap((schema) => {
-        const next =
-          typeof part === 'number'
-            ? schema.items
-            : (schema.properties?.[part] ??
-              (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined));
-        return next ? expand(next) : [];
-      }),
-    expand(root),
-  );
 }
 
 /** Suggests field names and values from the schema, and column names from the data. */

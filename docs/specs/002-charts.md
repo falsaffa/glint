@@ -1,6 +1,6 @@
 # 002: Charts
 
-Status: Config, renderer, and playground built. The Chart tab for query results is next.
+Status: Config, renderer, playground, and form built. The Chart tab for query results is next.
 
 ## Goal
 
@@ -13,7 +13,7 @@ The config is the foundation for what comes later: saved charts and dashboards w
 1. The chart config: its format, validation, and published JSON Schema.
 2. A renderer that takes a config and data and draws a bar chart, a line chart, or both combined.
 3. A public playground page for trying out configs on sample data.
-4. A Chart view for query results, with a form for common settings and a JSON editor for everything.
+4. A Chart view for query results, with a form and a JSON editor. Both cover every setting.
 
 ### Not in this pass
 
@@ -208,9 +208,10 @@ A wrong chart is worse than no chart, so Glint never sums, drops, or fills in ro
 
 A page at `/playground/charts` that works without signing in.
 
-- **Left:** a JSON editor with autocomplete and errors marked in place, and a menu of example configs.
+- **Left:** a switch between the form (see "Form") and a JSON editor with autocomplete and errors marked in place.
 - **Right:** the chart, updated as you type, with the sample data in a table below.
-- While the JSON is invalid, the last valid chart stays visible but faded, next to the error.
+- A menu of example configs is at the top.
+- While the config is invalid, the last valid chart stays visible but faded, next to the error.
 
 The sample data has 20 rows: 10 weeks in each of 2 quarters, with the columns `week`, `quarter`, `week_of_quarter`, `revenue`, `new_customers`, `returning_customers`, and `conversion_rate`. One value is null. Each week has one row, so simple charts work, and the quarters can be compared with `splitBy`. It covers time, categories, both series shapes, percentages, and gaps.
 
@@ -218,13 +219,25 @@ The examples are: simple bar, simple line, grouped bars, stacked bars, horizonta
 
 The page runs entirely in the browser. It makes no API calls and can't reach any customer data, which is why it's safe to make public.
 
+## Form
+
+The form edits the same config as the JSON editor, so the two never disagree.
+
+- It covers every setting. The choices and limits come from the JSON Schema, and column menus come from the data. Y columns offer only numeric columns.
+- It shows only what applies: a bar has no line settings, and the menu for a series' axis appears once there are two Y axes.
+- Each problem is shown at the field that caused it.
+- Choosing a default, or clearing a field, removes the setting from the config, so configs stay short.
+- Changing a setting keeps the others, except those that no longer apply. Switching from bars to a line drops the bar settings, and splitting by another column drops the names and colors of the old groups.
+- If the JSON is broken, the form says so instead of discarding what was typed.
+
+The form takes a config and data and knows nothing about the playground, so query results will use the same one.
+
 ## Charting Query Results
 
 The results area on the Query page gets two tabs, **Table** and **Chart**.
 
 - Opening Chart the first time suggests a config: the first date or text column becomes X, and the first numeric column becomes Y.
-- A form covers the common settings: chart type, X column, Y columns, split by, stacking, orientation, title, and axis labels and formats.
-- A **JSON** switch shows the same config in the editor. The form and the JSON edit one object, so they never disagree, and the form keeps settings it doesn't show.
+- The config is edited with the same form and **JSON** switch as in the playground.
 - Running the query again keeps the config. If a column it needs is gone, the chart shows the error from the table above.
 
 ## Changes to the Technical Requirements
@@ -247,7 +260,7 @@ Mantine stays the only library for general UI, with two additions:
 - [x] A `bigint` above 2^53 is exact in the tooltip.
 - [x] Text from a config or a query result can't run a script, open a link, or load an image.
 - [ ] A user can chart a query result using only the form, then see and edit the same chart as JSON.
-- [ ] Changing a setting in the form keeps JSON settings that the form doesn't show.
+- [x] The form covers every setting, and changing one keeps the others that still apply.
 - [x] A line chart of 10,000 rows draws in under 100 ms on a development Mac.
 - [x] People who never open a chart don't download ECharts.
 
@@ -257,4 +270,5 @@ Validating, resolving, and compiling are covered by unit tests. The playground i
 
 1. (Done) **Config and renderer:** format, JSON Schema, validate, resolve, compile, and the chart component.
 2. (Done) **Playground:** the public page, examples, and sample data.
-3. **Query results:** the Chart tab, suggested config, form, and JSON switch.
+3. (Done) **Form:** every setting, in the playground.
+4. **Query results:** the Chart tab and suggested config, using the same form.

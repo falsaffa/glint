@@ -5,7 +5,8 @@ import { useMemo } from 'react';
 
 import { CodeEditor } from '../components/CodeEditor';
 import { chartJsonSchema } from './config';
-import { completeConfig, locatePath, locateSyntaxError, type JsonSchema } from './jsonAssist';
+import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
+import type { JsonSchema } from './jsonSchema';
 import { resolveChart, type ChartData } from './resolve';
 import { parseConfig } from './validate';
 

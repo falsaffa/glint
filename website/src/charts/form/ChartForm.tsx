@@ -1,0 +1,347 @@
+import {
+  Accordion,
+  ActionIcon,
+  Button,
+  Card,
+  CloseIcon,
+  Collapse,
+  Group,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+} from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { useMemo, type ReactNode } from 'react';
+
+import type { ChartConfig } from '../config';
+import type { Path } from '../jsonSchema';
+import type { ChartData } from '../resolve';
+import type { Problem } from '../validate';
+import { addAxis, addItem, addSeries, removeAxis, removeItem, setValue } from './edit';
+import { Field, FormContext, useChartForm } from './Field';
+import { FormatFields } from './FormatFields';
+
+interface Props {
+  config: ChartConfig;
+  /** Used to offer columns and their values. */
+  data: ChartData;
+  /** Shown next to the fields they concern. */
+  problems: Problem[];
+  onChange: (config: ChartConfig) => void;
+}
+
+/** A form for everything a chart config can hold. */
+export function ChartForm({ config, data, problems, onChange }: Props) {
+  const state = useMemo(() => ({ config, data, problems, change: onChange }), [config, data, problems, onChange]);
+  return (
+    <FormContext value={state}>
+      <Accordion multiple defaultValue={['x', 'series']} variant="separated">
+        <Section id="x" title="X axis">
+          <XFields />
+        </Section>
+        <Section id="series" title="Series">
+          {config.series.map((_, i) => (
+            <SeriesFields key={i} index={i} />
+          ))}
+          <AddButton onClick={() => onChange(addSeries(config, data))}>Add series</AddButton>
+        </Section>
+        <Section id="y" title={config.y?.length === 2 ? 'Y axes' : 'Y axis'}>
+          <AxisFields index={0} />
+          {config.y?.length === 2 && <AxisFields index={1} />}
+          {config.y?.length !== 2 && (
+            <AddButton onClick={() => onChange(addAxis(config))}>Add a second Y axis</AddButton>
+          )}
+        </Section>
+        <Section id="title" title="Title">
+          <Field path={['title', 'text']} label="Title" />
+          <Field path={['title', 'subtitle']} label="Subtitle" />
+          {config.title && <Field path={['title', 'align']} label="Position" fallback="left" />}
+        </Section>
+        <Section id="layout" title="Layout, legend, and tooltip">
+          <Field path={['orientation']} label="Direction" fallback="vertical" />
+          <Pair>
+            <Field path={['legend', 'show']} label="Legend" kind="show" />
+            <Field path={['legend', 'position']} label="Legend position" fallback="top" />
+          </Pair>
+          <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+          {config.tooltip?.show !== false && (
+            <Field path={['tooltip', 'shared']} label="List every series at once" fallback={true} />
+          )}
+          <Field path={['zoom']} label="Allow zooming" fallback={false} />
+        </Section>
+        <Section id="lines" title="Reference lines">
+          {config.referenceLines?.map((_, i) => (
+            <ReferenceLineFields key={i} index={i} />
+          ))}
+          <AddButton onClick={() => onChange(addItem(config, 'referenceLines', { value: 0 }))}>
+            Add a reference line
+          </AddButton>
+        </Section>
+        <Section id="colors" title="Colors">
+          <Text size="sm" c="dimmed">
+            These replace the standard colors, in the order of the series.
+          </Text>
+          {config.colors?.map((_, i) => (
+            <Group key={i} align="flex-end" wrap="nowrap">
+              <Field path={['colors', i]} label={`Color ${i + 1}`} kind="color" />
+              <RemoveButton label={`Remove color ${i + 1}`} onClick={() => onChange(removeItem(config, 'colors', i))} />
+            </Group>
+          ))}
+          <AddButton onClick={() => onChange(addItem(config, 'colors', '#257de0'))}>Add a color</AddButton>
+        </Section>
+      </Accordion>
+    </FormContext>
+  );
+}
+
+function XFields() {
+  return (
+    <>
+      <Field path={['x', 'column']} label="Column" kind="column" required />
+      <Pair>
+        <Field path={['x', 'type']} label="Treat values as" fallback="auto" />
+        <Field path={['x', 'sort']} label="Sort" placeholder="Automatic" />
+      </Pair>
+      <FormatFields path={['x', 'format']} label="Format" dates />
+      <Pair>
+        <Field path={['x', 'label']} label="Axis label" />
+        <Field path={['x', 'tickAngle']} label="Tilt labels" placeholder="0°" />
+      </Pair>
+    </>
+  );
+}
+
+function SeriesFields({ index }: { index: number }) {
+  const { config, data, change } = useChartForm();
+  const [open, { toggle }] = useDisclosure(false);
+  const series = config.series[index]!;
+  const path = (...rest: Path): Path => ['series', index, ...rest];
+  const stacks = [...new Set(config.series.flatMap((item) => item.stack ?? []))];
+
+  return (
+    <ItemCard
+      title={series.name ?? series.column}
+      onRemove={config.series.length > 1 ? () => change(removeItem(config, 'series', index)) : undefined}
+      removeLabel={`Remove series ${index + 1}`}
+    >
+      <SegmentedControl
+        aria-label="Type"
+        data-path="series.*.type"
+        data={[
+          { value: 'bar', label: 'Bars' },
+          { value: 'line', label: 'Line' },
+        ]}
+        value={series.type}
+        onChange={(type) => change(setValue(config, path('type'), type))}
+      />
+      <Pair>
+        <Field path={path('column')} label="Y column" kind="number-column" required />
+        <Field path={path('splitBy', 'column')} label="Split by" kind="column" placeholder="Don't split" />
+      </Pair>
+      {config.y?.length === 2 && <AxisPicker path={path('axis')} />}
+      <Button variant="subtle" size="compact-sm" onClick={toggle} aria-expanded={open} style={{ alignSelf: 'flex-start' }}>
+        {open ? 'Fewer settings' : 'More settings'}
+      </Button>
+      <Collapse expanded={open}>
+        <Stack gap="sm">
+          <Pair>
+            <Field path={path('name')} label="Name" placeholder={series.column} />
+            <Field
+              path={path('stack')}
+              label="Stack group"
+              placeholder="Not stacked"
+              suggestions={stacks.length > 0 ? stacks : ['total']}
+            />
+          </Pair>
+          {series.splitBy ? (
+            <SplitValues column={series.splitBy.column} data={data} path={path('splitBy')} />
+          ) : (
+            <Field path={path('color')} label="Color" kind="color" />
+          )}
+          {series.type === 'bar' && (
+            <Pair>
+              <Field path={path('bar', 'width')} label="Bar width" placeholder="Automatic" />
+              <Field path={path('bar', 'radius')} label="Corner roundness" placeholder="4" />
+            </Pair>
+          )}
+          {series.type === 'line' && (
+            <>
+              <Pair>
+                <Field path={path('line', 'curve')} label="Curve" fallback="straight" />
+                <Field path={path('line', 'style')} label="Line style" fallback="solid" />
+              </Pair>
+              <Field path={path('line', 'width')} label="Line width" placeholder="2" />
+              <Field path={path('line', 'points')} label="Show points" fallback={false} />
+              <Field path={path('line', 'area')} label="Fill the area below" fallback={false} />
+            </>
+          )}
+          <Field path={path('missing')} label="Missing values" fallback="gap" />
+          <Field path={path('labels', 'show')} label="Write values on the chart" fallback={false} />
+          {series.labels?.show && <FormatFields path={path('labels', 'format')} label="Value format" />}
+        </Stack>
+      </Collapse>
+    </ItemCard>
+  );
+}
+
+/** Enough to name and color by hand. Beyond this, the JSON is the better place. */
+const maxSplitValues = 20;
+
+/** Names and colors for each value that a series is split by. */
+function SplitValues({ column, data, path }: { column: string; data: ChartData; path: Path }) {
+  const index = data.columns.findIndex((item) => item.name === column);
+  const values = useMemo(
+    () => (index < 0 ? [] : [...new Set(data.rows.map((row) => row[index] ?? 'null'))]),
+    [data, index],
+  );
+  return (
+    <>
+      {values.slice(0, maxSplitValues).map((value) => (
+        <Pair key={value}>
+          <Field path={[...path, 'names', value]} label={`Name for ${value}`} placeholder={value} />
+          <Field path={[...path, 'colors', value]} label={`Color for ${value}`} kind="color" />
+        </Pair>
+      ))}
+      {values.length > maxSplitValues && (
+        <Text size="xs" c="dimmed">
+          Showing {maxSplitValues} of {values.length} values. Use the JSON to change the others.
+        </Text>
+      )}
+    </>
+  );
+}
+
+function AxisFields({ index }: { index: number }) {
+  const { config, change } = useChartForm();
+  const path = (field: string): Path => ['y', index, field];
+  const fields = (
+    <>
+      <Pair>
+        <Field path={path('label')} label="Axis label" />
+        <Field path={path('position')} label="Position" fallback={index === 0 ? 'left' : 'right'} />
+      </Pair>
+      <FormatFields path={path('format')} label="Format" />
+      <Pair>
+        <Field path={path('min')} label="Minimum" placeholder="Automatic" />
+        <Field path={path('max')} label="Maximum" placeholder="Automatic" />
+      </Pair>
+      <Field path={path('scale')} label="Scale" fallback="linear" />
+      <Field path={path('gridLines')} label="Grid lines" fallback={index === 0} />
+    </>
+  );
+  if (config.y?.length !== 2) {
+    return fields;
+  }
+  return (
+    <ItemCard
+      title={axisName(config, index)}
+      onRemove={() => change(removeAxis(config, index))}
+      removeLabel={`Remove Y axis ${index + 1}`}
+    >
+      {fields}
+    </ItemCard>
+  );
+}
+
+function axisName(config: ChartConfig, index: number): string {
+  const axis = config.y![index]!;
+  const side = axis.position ?? (index === 0 ? 'left' : 'right');
+  return axis.label ? `${axis.label} (${side})` : `${side === 'left' ? 'Left' : 'Right'} axis`;
+}
+
+/** Chooses one of two axes. Their IDs stay out of sight. */
+function AxisPicker({ path }: { path: Path }) {
+  const { config, change } = useChartForm();
+  const item = path[0] === 'series' ? config.series[path[1] as number] : config.referenceLines?.[path[1] as number];
+  const axes = config.y!;
+  return (
+    <Select
+      label="Y axis"
+      size="sm"
+      data-path={`${path[0]}.*.axis`}
+      data={axes.map((axis, i) => ({ value: axis.id, label: axisName(config, i) }))}
+      value={item?.axis ?? axes[0]!.id}
+      onChange={(id) => change(setValue(config, path, id))}
+      allowDeselect={false}
+    />
+  );
+}
+
+function ReferenceLineFields({ index }: { index: number }) {
+  const { config, change } = useChartForm();
+  const path = (field: string): Path => ['referenceLines', index, field];
+  return (
+    <ItemCard
+      title={config.referenceLines![index]!.label ?? `Line ${index + 1}`}
+      onRemove={() => change(removeItem(config, 'referenceLines', index))}
+      removeLabel={`Remove reference line ${index + 1}`}
+    >
+      <Pair>
+        <Field path={path('value')} label="Value" />
+        <Field path={path('label')} label="Label" />
+      </Pair>
+      <Field path={path('color')} label="Color" kind="color" />
+      {config.y?.length === 2 && <AxisPicker path={path('axis')} />}
+    </ItemCard>
+  );
+}
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <Accordion.Item value={id}>
+      <Accordion.Control>{title}</Accordion.Control>
+      <Accordion.Panel>
+        <Stack gap="sm">{children}</Stack>
+      </Accordion.Panel>
+    </Accordion.Item>
+  );
+}
+
+interface ItemCardProps {
+  title: string;
+  onRemove?: () => void;
+  removeLabel: string;
+  children: ReactNode;
+}
+
+function ItemCard({ title, onRemove, removeLabel, children }: ItemCardProps) {
+  return (
+    <Card withBorder padding="sm">
+      <Stack gap="sm">
+        <Group justify="space-between" wrap="nowrap">
+          <Text fw={600} size="sm" truncate>
+            {title}
+          </Text>
+          {onRemove && <RemoveButton label={removeLabel} onClick={onRemove} />}
+        </Group>
+        {children}
+      </Stack>
+    </Card>
+  );
+}
+
+function Pair({ children }: { children: ReactNode }) {
+  return (
+    <SimpleGrid cols={2} spacing="sm">
+      {children}
+    </SimpleGrid>
+  );
+}
+
+function AddButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <Button variant="light" size="compact-sm" onClick={onClick} style={{ alignSelf: 'flex-start' }}>
+      {children}
+    </Button>
+  );
+}
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <ActionIcon variant="subtle" color="gray" aria-label={label} onClick={onClick}>
+      <CloseIcon size="16" />
+    </ActionIcon>
+  );
+}
