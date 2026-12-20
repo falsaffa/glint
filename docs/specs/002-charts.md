@@ -1,0 +1,269 @@
+# 002: Charts
+
+Status: Draft
+
+## Goal
+
+A user can turn the results of a SQL query into a bar or line chart. One JSON object, the **chart config**, describes the chart completely. Given the same config and data, Glint always draws the same chart.
+
+The config is the foundation for what comes later: saved charts and dashboards will store it, and AI will write it.
+
+## Scope
+
+1. The chart config: its format, validation, and published JSON Schema.
+2. A renderer that takes a config and data and draws a bar chart, a line chart, or both combined.
+3. A public playground page for trying out configs on sample data.
+4. A Chart view for query results, with a form for common settings and a JSON editor for everything.
+
+### Not in this pass
+
+- Saving charts, dashboards, and sharing. The config is lost when the page reloads, as the SQL is today.
+- Other chart types. The format leaves room for them.
+- Charts created by AI
+- Exporting images
+- Grouping or summing data in the chart. That belongs in the SQL; see "Data is never changed".
+
+## How It Fits Together
+
+```
+chart config (JSON) ──► 1. validate ──┐
+                                      ├──► 2. resolve ──► 3. compile ──► 4. draw
+query result ─────────────────────────┘
+```
+
+1. **Validate** checks the JSON against the config format and returns the typed config, or errors that name the exact field.
+2. **Resolve** matches the config to the data: it finds the columns, converts values, and splits rows into series. Problems such as a missing column are found here.
+3. **Compile** turns the resolved chart into the charting library's own options.
+4. **Draw** is a React component that hands those options to the library.
+
+Steps 1 to 3 are plain functions with no browser or React code, so they're easy to test. Only steps 3 and 4 know which library we use.
+
+## Charting Library: Apache ECharts
+
+| Library | Why or why not |
+|---|---|
+| **ECharts 6** | **Chosen.** Draws on canvas, is configured with plain objects, offers very deep visual control and many chart types for later, and is free (Apache 2.0) |
+| Vega-Lite | A good JSON format of its own, but less control over interaction and finish, and slower with large line charts |
+| Highcharts | Comparable, but needs a paid license for commercial use |
+| Plotly | Capable, but geared to scientific charts and a much larger download |
+| Recharts (used by Mantine Charts) | Draws with SVG elements, which slows down with thousands of points, and gives less control |
+| uPlot | Very fast, but deliberately minimal |
+
+We measured the time to first draw on a development Mac, in a Chromium browser without animation:
+
+| Chart | ECharts | Vega-Lite |
+|---|---|---|
+| Line, 10 series of 1,000 points | 4 ms | 14 ms |
+| Line, 1 series of 100,000 points | 22 ms | 88 ms |
+| Stacked bar, 5 series of 100 bars | 3 ms | 3 ms |
+| Stacked bar, 10 series of 1,000 bars | 37 ms | 18 ms |
+
+A query returns at most 10,000 rows, so both are fast enough, and ECharts has room to spare. Its advantage is control. With only the parts we need, it adds about 220 KB compressed, loaded the first time a chart is shown.
+
+## The Chart Config
+
+A small example, with one bar series and one line series:
+
+```json
+{
+  "version": 1,
+  "title": { "text": "Revenue and orders" },
+  "x": { "column": "month", "format": { "type": "date", "pattern": "MMM YYYY" } },
+  "y": [
+    { "id": "money", "label": "Revenue", "format": { "type": "currency", "currency": "USD" } },
+    { "id": "count", "label": "Orders", "position": "right" }
+  ],
+  "series": [
+    { "type": "bar", "column": "revenue", "axis": "money", "splitBy": { "column": "region" }, "stack": "region" },
+    { "type": "line", "column": "orders", "axis": "count", "splitBy": { "column": "region" }, "line": { "curve": "smooth" } }
+  ]
+}
+```
+
+The smallest valid config has only `version`, `x.column`, and one series with `type` and `column`. Everything else has a default.
+
+### Format
+
+```ts
+interface ChartConfig {
+  version: 1;
+  title?: { text: string; subtitle?: string; align?: 'left' | 'center' | 'right' };
+  x: {
+    column: string;
+    type?: 'auto' | 'category' | 'time' | 'number'; // auto: from the column's type
+    label?: string;
+    sort?: 'none' | 'ascending' | 'descending';     // none: the query's own order
+    format?: Format;
+    tickAngle?: number;
+  };
+  y?: YAxis[];                                      // default: one axis on the left
+  series: Series[];                                 // at least one
+  orientation?: 'vertical' | 'horizontal';          // horizontal bars run left to right
+  legend?: { show?: boolean; position?: 'top' | 'bottom' | 'left' | 'right' };
+  tooltip?: { show?: boolean; shared?: boolean };   // shared: every series at that X
+  zoom?: boolean;                                   // drag and scroll along X
+  colors?: string[];                                // replaces the default palette
+  referenceLines?: { axis?: string; value: number; label?: string; color?: string }[];
+  overrides?: object;                               // see "Overrides"
+}
+
+interface YAxis {
+  id: string;
+  label?: string;
+  position?: 'left' | 'right';
+  scale?: 'linear' | 'log';
+  min?: number;                                     // default: zero if the axis has bars
+  max?: number;
+  format?: Format;
+  gridLines?: boolean;
+}
+
+interface Series {
+  type: 'bar' | 'line';
+  column: string;                                   // the Y values
+  name?: string;                                    // default: the column's name
+  axis?: string;                                    // a Y axis ID; default: the first
+  splitBy?: {                                       // one series for each distinct value
+    column: string;
+    names?: Record<string, string>;
+    colors?: Record<string, string>;
+  };
+  color?: string;
+  stack?: string;                                   // series with the same value are stacked
+  missing?: 'gap' | 'connect' | 'zero';             // how to draw nulls; default: gap
+  labels?: { show?: boolean; format?: Format };
+  bar?: { width?: number; radius?: number };
+  line?: {
+    curve?: 'straight' | 'smooth' | 'step';
+    width?: number;
+    style?: 'solid' | 'dashed' | 'dotted';
+    points?: boolean;
+    area?: boolean;                                 // fill below the line
+  };
+  overrides?: object;
+}
+
+type Format =
+  | { type: 'number'; decimals?: number; compact?: boolean; prefix?: string; suffix?: string }
+  | { type: 'currency'; currency: string; decimals?: number; compact?: boolean }
+  | { type: 'percent'; decimals?: number }          // 0.25 is shown as 25%
+  | { type: 'date'; pattern: string };              // Day.js patterns, such as "MMM YYYY"
+```
+
+### Multiple series
+
+Both common shapes of query result work without rewriting the SQL:
+
+| The result has | Use |
+|---|---|
+| One column per measure: `month, revenue, cost` | Two entries in `series` |
+| One row per group: `month, region, revenue` | One entry in `series`, with `splitBy` on `region` |
+
+A chart has at most 50 series after splitting. Beyond that, Glint explains the problem instead of drawing an unreadable chart.
+
+### Rules
+
+- The format is defined once, with Zod, in the website code. The TypeScript types and a published JSON Schema (`schemas/chart-config.v1.json`) come from it. The editor uses the schema for autocomplete, and the backend and AI can use it later.
+- Unknown fields are errors, so a typo never fails silently.
+- `version` lets us change the format later and upgrade old configs.
+- A config never contains data or SQL, only column names.
+
+### Overrides
+
+Our fields cover common needs. `overrides` covers the rest: it takes ECharts options, merged last, so anything ECharts can do is possible. On the chart it can set anything except `series` and `dataset`. On a series, it applies to every series made from that entry.
+
+This has two costs:
+
+- **It ties that chart to ECharts.** An ECharts upgrade could change how an override looks. When an override becomes common, we should add a proper field for it.
+- **It needs guarding.** ECharts tooltip templates can contain HTML. In our test, a script in one ran in the page. Once configs are shared, one user could attack another that way. Glint therefore always draws tooltips as text, and rejects overrides that contain links, HTML, or external images. These checks run after merging, so an override can't undo them.
+
+## Data
+
+The renderer takes the shape that queries already return, so nothing needs converting:
+
+```ts
+interface ChartData {
+  columns: { name: string; type: string }[]; // type: the Postgres type, such as "int8"
+  rows: (string | null)[][];                 // values as Postgres prints them
+}
+```
+
+- With `x.type: auto`, dates and timestamps use a time axis. Everything else, including numbers, uses categories, because a number on X is often a year or an ID.
+- Positions on the chart use ordinary JavaScript numbers. Tooltips format the original text, so large numbers keep every digit.
+- Times are shown in the time zone Postgres returned. Glint never shifts them to the browser's time zone.
+
+### Data is never changed
+
+A wrong chart is worse than no chart, so Glint never sums, drops, or fills in rows silently.
+
+| Problem | What happens |
+|---|---|
+| A column in the config isn't in the result | Error that names the column and lists those available |
+| Two columns in the result have the same name, and the config uses it | Error that suggests an alias in the SQL |
+| A Y column contains text that isn't a number | Error that shows the first bad value |
+| A series has several rows for one category | Error that suggests `GROUP BY` or `splitBy` |
+| A series has several rows for one time or number | Drawn, with a warning |
+| A log axis contains zero or negative values | Error |
+| The query result was cut off at a limit | Drawn, with a warning that the chart is incomplete |
+
+## Look
+
+- Charts follow Glint's light or dark mode, unless the config sets colors.
+- The default palette stays distinguishable for people with color blindness, in both modes.
+- The legend appears when there's more than one series.
+- Each chart has a text description for screen readers, and the data is always available as a table.
+
+## Playground
+
+A page at `/playground/charts` that works without signing in.
+
+- **Left:** a JSON editor with autocomplete and errors marked in place, and a menu of example configs.
+- **Right:** the chart, updated as you type, with the sample data in a table below.
+- While the JSON is invalid, the last valid chart stays visible but faded, next to the error.
+
+The sample data has 20 rows: 10 months for each of 2 regions, with the columns `month`, `region`, `revenue`, `cost`, `orders`, and `conversion_rate`. One value is null. It covers time, categories, both series shapes, percentages, and gaps.
+
+The examples are: simple bar, simple line, grouped bars, stacked bars, horizontal bars, bars and a line on two axes, and a chart using `overrides`.
+
+The page runs entirely in the browser. It makes no API calls and can't reach any customer data, which is why it's safe to make public.
+
+## Charting Query Results
+
+The results area on the Query page gets two tabs, **Table** and **Chart**.
+
+- Opening Chart the first time suggests a config: the first date or text column becomes X, and the first numeric column becomes Y.
+- A form covers the common settings: chart type, X column, Y columns, split by, stacking, orientation, title, and axis labels and formats.
+- A **JSON** switch shows the same config in the editor. The form and the JSON edit one object, so they never disagree, and the form keeps settings it doesn't show.
+- Running the query again keeps the config. If a column it needs is gone, the chart shows the error from the table above.
+
+## Changes to the Technical Requirements
+
+Mantine stays the only library for general UI, with two additions:
+
+- ECharts draws charts.
+- CodeMirror, already used for SQL, is also the JSON editor.
+
+## Acceptance Criteria
+
+- [ ] `/playground/charts` works while signed out and makes no API requests.
+- [ ] Every example in the playground draws correctly, in light and dark mode.
+- [ ] Editing the JSON updates the chart without pressing a button.
+- [ ] Invalid JSON, unknown fields, and wrong values each show an error that names the field.
+- [ ] The same chart can be made from one column per measure and from `splitBy`.
+- [ ] Bars and lines can share a chart, on one or two Y axes.
+- [ ] Every problem in "Data is never changed" behaves as described.
+- [ ] Nulls are drawn as gaps by default, and never as zero unless asked.
+- [ ] A `bigint` above 2^53 is exact in the tooltip.
+- [ ] No override can run a script, open a link, or load an external image.
+- [ ] A user can chart a query result using only the form, then see and edit the same chart as JSON.
+- [ ] Changing a setting in the form keeps JSON settings that the form doesn't show.
+- [ ] A line chart of 10,000 rows draws in under 100 ms on a development Mac.
+- [ ] People who never open a chart don't download ECharts.
+
+Validating, resolving, and compiling are covered by unit tests. The playground is checked in a real browser.
+
+## Build Order
+
+1. **Config and renderer:** format, JSON Schema, validate, resolve, compile, and the chart component.
+2. **Playground:** the public page, examples, and sample data.
+3. **Query results:** the Chart tab, suggested config, form, and JSON switch.
