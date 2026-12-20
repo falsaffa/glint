@@ -18,6 +18,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 
 ### Not in this pass
 
+- Multiple organizations in one instance. Glint is single-tenant, so nothing in the Glint database is keyed by organization.
 - AI querying, MCP, and the context layer (glossary, metrics, segments)
 - Charts, dashboards, saved questions, and query history
 - Source databases other than Postgres 14 and newer
@@ -103,7 +104,7 @@ Migrations are goose SQL files embedded in the Go binary. They run on startup, u
 | `SchemaService` | `GetSchema`, `SyncSchema` |
 | `QueryService` | `RunQuery` |
 
-The sign-in redirect and provider callback are plain HTTP endpoints, `/auth/{provider}/login` and `/auth/{provider}/callback`, because they are browser redirects. They, and the list of configured providers at `/auth/providers`, are the only endpoints that work without a session.
+The sign-in redirect and provider callback are plain HTTP endpoints, `/auth/{provider}/login` and `/auth/{provider}/callback`, because they are browser redirects. They, and the list of configured providers at `/auth/providers`, are the only endpoints that work without a session, apart from the `/healthz` health check.
 
 ### Website
 
@@ -134,7 +135,7 @@ Backend criteria are covered by integration tests against a real Postgres, inclu
 
 Each step is its own branch, and is finished when its tests pass and it works in the running app.
 
-1. **Foundation:** Go server, Glint database with goose migrations, embedded NATS, ConnectRPC code generation, website shell, Docker image, local development setup, and CI.
+1. **Foundation:** Go server, Glint database with goose migrations, embedded NATS, ConnectRPC code generation, website shell, Docker image, and local development setup. CI comes later.
 2. **Sign-in with PocketID:** OpenID Connect flow, users, sessions, and the session check on every API method.
 3. **Sign-in with Google:** second provider and the allowlist.
 4. **Connections:** password encryption, connection tests with specific errors, and the connections page.

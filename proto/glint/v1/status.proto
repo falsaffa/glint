@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// StatusService reports whether Glint and the services it depends on are working.
+service StatusService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  bool database_ok = 1;
+  bool queue_ok = 2;
+}

@@ -1,0 +1,13 @@
+# Run from the repo root with `make generate`.
+version: v2
+clean: true
+plugins:
+  - local: ["go", "-C", "backend", "tool", "protoc-gen-go"]
+    out: backend/gen
+    opt: paths=source_relative
+  - local: ["go", "-C", "backend", "tool", "protoc-gen-connect-go"]
+    out: backend/gen
+    opt: paths=source_relative
+  - local: website/node_modules/.bin/protoc-gen-es
+    out: website/src/gen
+    opt: target=ts

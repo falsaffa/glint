@@ -1,0 +1,31 @@
+# Services for local development and tests. Glint itself runs outside Docker:
+# see `make dev`.
+name: glint
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    profiles: [dev]
+    environment:
+      POSTGRES_USER: glint
+      POSTGRES_PASSWORD: ${GLINT_DATABASE_PASSWORD:-}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck: &postgres-healthcheck
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "glint"]
+      interval: 1s
+      retries: 30
+
+  # Holds only throwaway test data, so its password is not a secret.
+  postgres-test:
+    image: postgres:18-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: glint
+      POSTGRES_PASSWORD: test
+    ports: ["127.0.0.1:5433:5432"]
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck: *postgres-healthcheck
+
+volumes:
+  postgres:

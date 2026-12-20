@@ -1,0 +1,91 @@
+// Command glint runs the Glint server.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/falsaffa/glint/backend/internal/config"
+	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/queue"
+	"github.com/falsaffa/glint/backend/internal/server"
+	"github.com/falsaffa/glint/backend/migrations"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx); err != nil {
+		slog.Error("glint stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+
+	pool, err := database.Open(ctx, cfg.DatabaseURL, cfg.DatabasePassword)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
+		return err
+	}
+
+	q, err := queue.Start()
+	if err != nil {
+		return err
+	}
+	defer q.Close()
+
+	api := server.API(pool.Ping, func(ctx context.Context) error {
+		_, err := q.JetStream.AccountInfo(ctx)
+		return err
+	})
+	servers := []*http.Server{server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api)}
+	if cfg.WebDir != "" {
+		site := server.WithWebsite(api, os.DirFS(cfg.WebDir))
+		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site))
+	}
+	return serve(ctx, servers)
+}
+
+// serve runs the servers until ctx ends or one fails, then lets requests that
+// are in progress finish.
+func serve(ctx context.Context, servers []*http.Server) error {
+	failed := make(chan error, len(servers))
+	for _, srv := range servers {
+		slog.Info("listening", "address", srv.Addr)
+		go func() {
+			if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+				failed <- fmt.Errorf("serve %s: %w", srv.Addr, err)
+			}
+		}()
+	}
+
+	var err error
+	select {
+	case <-ctx.Done():
+		slog.Info("shutting down")
+	case err = <-failed:
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, srv := range servers {
+		err = errors.Join(err, srv.Shutdown(shutdownCtx))
+	}
+	return err
+}

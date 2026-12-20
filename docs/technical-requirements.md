@@ -2,6 +2,7 @@
 
 ## Complete Stack
 
+- Single-tenant: each customer runs their own Glint instance with its own Glint database.
 - Should be able to merge into a single container via Docker. With ports for (1) client: 1228, (2) ConnectRPC: 1229, (3) MCP: 1230
 - API definitions live in `proto/`, and generate both the Go and TypeScript code.
 - Local development secrets come from 1Password, using the 1Password CLI. Secrets are never written to disk or committed.

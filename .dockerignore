@@ -1,0 +1,6 @@
+*
+!backend
+!website
+backend/bin
+website/node_modules
+website/dist

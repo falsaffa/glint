@@ -1,0 +1,31 @@
+.PHONY: install secrets dev stop generate test lint image
+
+install: ## Install dependencies
+	npm --prefix website ci
+	cd backend && go mod download
+
+secrets: ## Create the local development secrets in 1Password
+	./scripts/setup-secrets.sh
+
+dev: ## Run Glint at http://localhost:1228
+	op run --env-file=dev.env -- ./scripts/dev.sh
+
+stop: ## Stop the Docker services, keeping the development data
+	docker compose --profile dev --profile test down
+
+generate: ## Regenerate Go and TypeScript code from proto/
+	website/node_modules/.bin/buf lint proto
+	website/node_modules/.bin/buf generate proto --template proto/buf.gen.yaml
+
+test: ## Run all tests
+	docker compose --profile test up --detach --wait postgres-test
+	cd backend && go test -race ./...
+	npm --prefix website test
+
+lint: ## Check formatting, types, and common mistakes
+	cd backend && test -z "$$(gofmt -l .)" && go vet ./... && go tool staticcheck ./...
+	npm --prefix website run lint
+	cd website && npx tsc --noEmit
+
+image: ## Build the Docker image
+	docker build -t glint .

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts Postgres, the backend, and the website. Run it through `make dev`,
+# which supplies the secrets.
+set -eu
+cd "$(dirname "$0")/.."
+
+docker compose --profile dev up --detach --wait postgres
+(cd backend && go build -o bin/glint ./cmd/glint)
+
+exec website/node_modules/.bin/concurrently --kill-others --names backend,website \
+  "backend/bin/glint" \
+  "npm --prefix website run dev"

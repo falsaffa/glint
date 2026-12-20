@@ -1,0 +1,64 @@
+// Package server exposes Glint's API and website over HTTP.
+package server
+
+import (
+	"io/fs"
+	"net/http"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+)
+
+// API serves ConnectRPC, gRPC, and gRPC-Web, plus a health check.
+func API(database, queue Check) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}))
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if !passes(r.Context(), "database", database) || !passes(r.Context(), "queue", queue) {
+			http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte("ok"))
+	})
+	return mux
+}
+
+// WithWebsite serves the built website alongside the API, so the browser uses
+// a single origin. Unknown paths get index.html, which handles routing itself.
+func WithWebsite(api http.Handler, web fs.FS) http.Handler {
+	files := http.FileServerFS(web)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/glint.") || r.URL.Path == "/healthz" {
+			api.ServeHTTP(w, r)
+			return
+		}
+		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if strings.HasPrefix(name, "assets/") {
+			// Vite puts a content hash in these names.
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+			if info, err := fs.Stat(web, name); err != nil || info.IsDir() {
+				http.ServeFileFS(w, r, web, "index.html")
+				return
+			}
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// New returns an HTTP server that also accepts HTTP/2 without TLS, which gRPC
+// clients need.
+func New(addr string, handler http.Handler) *http.Server {
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		Protocols:         &protocols,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+}
