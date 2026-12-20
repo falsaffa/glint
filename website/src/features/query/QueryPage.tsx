@@ -1,15 +1,29 @@
-import { Alert, Button, Card, Code, Grid, Group, Loader, Select, Stack, Text } from '@mantine/core';
-import { useEffect, useRef } from 'react';
+import {
+  AccordionChevron,
+  ActionIcon,
+  Alert,
+  Box,
+  Button,
+  Card,
+  Center,
+  Code,
+  Group,
+  Loader,
+  Select,
+  Splitter,
+  Stack,
+  Text,
+  Tooltip,
+} from '@mantine/core';
+import type { UseSplitterReturnValue } from '@mantine/hooks';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { schemaClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector } from '../../store';
-import { fetchConnections, type Connection } from '../connections/connectionsSlice';
-import { SyncStatus } from '../connections/SyncStatus';
+import type { Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
-import { runDiscarded, runQuery, sqlChanged } from './querySlice';
-import { ResultsTable } from './ResultsTable';
-import { SchemaBrowser } from './SchemaBrowser';
+import { runDiscarded, runQuery, sqlChanged, type QueryFailure } from './querySlice';
+import { countRows, ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
 
@@ -35,14 +49,17 @@ export function QueryPage() {
       </Card>
     );
   }
-  return <Workspace key={connection.id} connection={connection} connections={items} />;
+  return <Workspace connection={connection} connections={items} />;
 }
 
+/** The SQL on top and its results below. Together they fill the window. */
 function Workspace({ connection, connections }: { connection: Connection; connections: Connection[] }) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { sql, running, outcome } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
+  const [sqlHidden, setSqlHidden] = useState(false);
+  const splitter = useRef<UseSplitterReturnValue>(null);
   const abort = useRef<(() => void) | null>(null);
   const tables = schema.connectionId === connection.id ? schema.tables : null;
 
@@ -50,13 +67,14 @@ function Workspace({ connection, connections }: { connection: Connection; connec
     void dispatch(fetchSchema(connection.id));
   }, [dispatch, connection.id, connection.syncedAt]);
 
-  // Leaving the page or switching database cancels the query.
+  // Leaving the page or switching database cancels the query and clears the
+  // results, so they never appear under another database's name.
   useEffect(
     () => () => {
       abort.current?.();
       dispatch(runDiscarded());
     },
-    [dispatch],
+    [dispatch, connection.id],
   );
 
   function run() {
@@ -67,75 +85,121 @@ function Workspace({ connection, connections }: { connection: Connection; connec
     abort.current = () => request.abort();
   }
 
-  async function refreshSchema() {
-    // A failure to start shows up as an unchanged status once this reloads.
-    await schemaClient.syncSchema({ connectionId: connection.id }).catch(() => {});
-    await dispatch(fetchConnections());
-  }
-
   return (
-    <Grid>
-      <Grid.Col span={{ base: 12, md: 3 }}>
-        <Stack gap="sm">
-          <Select
-            label="Database"
-            data={connections.map((c) => ({ value: c.id, label: c.name }))}
-            value={connection.id}
-            allowDeselect={false}
-            onChange={(id) => void navigate(`/query/${id}`)}
-          />
-          <SyncStatus connection={connection} />
-          <Button
-            size="compact-sm"
-            variant="default"
-            disabled={connection.sync === 'syncing'}
-            onClick={() => void refreshSchema()}
-          >
-            Refresh schema
-          </Button>
-          {schema.error && <Alert color="red">{schema.error}</Alert>}
-          {tables && connection.syncedAt !== null && <SchemaBrowser tables={tables} />}
-        </Stack>
-      </Grid.Col>
-      <Grid.Col span={{ base: 12, md: 9 }}>
-        <Stack>
+    <Stack
+      gap="sm"
+      mih={480}
+      h="calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))"
+    >
+      <Group gap="xs">
+        <Text component="label" htmlFor="database" size="sm" fw={500}>
+          Database
+        </Text>
+        <Select
+          id="database"
+          data={connections.map((c) => ({ value: c.id, label: c.name }))}
+          value={connection.id}
+          allowDeselect={false}
+          onChange={(id) => void navigate(`/query/${id}`)}
+        />
+      </Group>
+      <Splitter
+        orientation="vertical"
+        flex={1}
+        mih={0}
+        lineSize={12}
+        splitterRef={splitter}
+        onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
+        getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
+      >
+        {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
+        <Splitter.Pane id="sql" defaultSize={50} min={15} collapsible inert={sqlHidden} style={{ overflow: 'hidden' }}>
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
           />
-          <Group>
-            <Button onClick={run} loading={running !== null} disabled={!sql.trim()}>
-              Run
-            </Button>
-            {running !== null && (
-              <Button variant="default" onClick={() => abort.current?.()}>
-                Cancel
+        </Splitter.Pane>
+        <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden' }}>
+          <Stack gap="sm" h="100%">
+            <Group gap="sm">
+              <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
+                <ActionIcon
+                  variant="default"
+                  size="input-sm"
+                  aria-label="SQL editor"
+                  aria-expanded={!sqlHidden}
+                  aria-controls="sql"
+                  onClick={() => splitter.current?.toggleCollapse(0)}
+                >
+                  <AccordionChevron size={16} style={{ transform: sqlHidden ? undefined : 'rotate(180deg)' }} />
+                </ActionIcon>
+              </Tooltip>
+              <Button onClick={run} loading={running !== null} disabled={!sql.trim()}>
+                Run
               </Button>
-            )}
-            <Text size="sm" c="dimmed">
-              ⌘ or Ctrl + Enter runs the query. Queries are read-only.
-            </Text>
-          </Group>
-          {outcome?.kind === 'cancelled' && <Text c="dimmed">Query cancelled.</Text>}
-          {outcome?.kind === 'failure' && (
-            <Alert color="red" title="The query didn't run">
-              <Stack gap="xs">
-                <Code block>{outcome.failure.message}</Code>
-                {outcome.failure.at && (
-                  <Text size="sm">
-                    Line {outcome.failure.at.line}, column {outcome.failure.at.column}
-                  </Text>
-                )}
-                {outcome.failure.detail && <Text size="sm">{outcome.failure.detail}</Text>}
-                {outcome.failure.hint && <Text size="sm">Hint: {outcome.failure.hint}</Text>}
-              </Stack>
-            </Alert>
-          )}
-          {outcome?.kind === 'result' && <ResultsTable result={outcome.result} />}
-        </Stack>
-      </Grid.Col>
-    </Grid>
+              {running !== null && (
+                <Button variant="default" onClick={() => abort.current?.()}>
+                  Cancel
+                </Button>
+              )}
+              <Text size="sm" c="dimmed">
+                {outcome?.kind === 'result' && running === null
+                  ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
+                  : '⌘ or Ctrl + Enter also runs the query'}
+              </Text>
+            </Group>
+            <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
+              <Results />
+            </Box>
+          </Stack>
+        </Splitter.Pane>
+      </Splitter>
+    </Stack>
+  );
+}
+
+function Results() {
+  const { running, outcome } = useAppSelector((state) => state.query);
+
+  if (outcome?.kind === 'result') {
+    return (
+      <Box h="100%" opacity={running ? 0.4 : 1} aria-busy={running !== null}>
+        <ResultsTable key={outcome.id} result={outcome.result} />
+      </Box>
+    );
+  }
+  if (running) {
+    return (
+      <Center h="100%">
+        <Loader aria-label="Running the query" />
+      </Center>
+    );
+  }
+  if (outcome?.kind === 'failure') {
+    return <Failure failure={outcome.failure} />;
+  }
+  return (
+    <Center h="100%">
+      <Text c="dimmed">{outcome ? 'Query cancelled.' : 'Run a query to see its results. Queries are read-only.'}</Text>
+    </Center>
+  );
+}
+
+function Failure({ failure: { message, at, detail, hint } }: { failure: QueryFailure }) {
+  return (
+    <Alert color="red" title="The query didn't run">
+      <Stack gap="xs">
+        <Code block>{message}</Code>
+        {at && (
+          <Text size="sm">
+            Line {at.line}, column {at.column}
+          </Text>
+        )}
+        {detail && <Text size="sm">{detail}</Text>}
+        {hint && <Text size="sm">Hint: {hint}</Text>}
+      </Stack>
+    </Alert>
   );
 }

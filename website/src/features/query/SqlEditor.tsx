@@ -25,7 +25,7 @@ export function SqlEditor({ value, tables, onChange, onRun }: Props) {
   return (
     <CodeEditor
       label="SQL"
-      height="220px"
+      height="100%"
       value={value}
       onChange={onChange}
       onSubmit={onRun}

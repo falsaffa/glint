@@ -10,6 +10,7 @@ import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { createStore } from '../../store';
 import { QueryPage } from './QueryPage';
 import { locate } from './querySlice';
+import { SchemaBrowser } from './SchemaBrowser';
 
 const api = vi.hoisted(() => ({
   listConnections: vi.fn(),
@@ -39,20 +40,10 @@ const connection = {
 };
 
 beforeEach(() => {
-  api.listConnections.mockReset().mockResolvedValue({ connections: [connection] });
-  api.getSchema.mockReset().mockResolvedValue({
-    tables: [
-      {
-        id: 't1',
-        schema: 'public',
-        name: 'customers',
-        kind: 1,
-        comment: '',
-        columns: [{ name: 'email', type: 'text', primaryKey: false, comment: '' }],
-        foreignKeys: [],
-      },
-    ],
-  });
+  api.listConnections
+    .mockReset()
+    .mockResolvedValue({ connections: [connection, { ...connection, id: 'c2', name: 'Warehouse' }] });
+  api.getSchema.mockReset().mockResolvedValue({ tables: [] });
   api.runQuery.mockReset();
 });
 
@@ -75,8 +66,23 @@ async function run(sql: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
 }
 
-test('browses the schema', async () => {
-  renderPage();
+test('browses a schema', async () => {
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser
+        tables={[
+          {
+            id: 't1',
+            schema: 'public',
+            name: 'customers',
+            kind: 'table',
+            comment: '',
+            columns: [{ name: 'email', type: 'text', primaryKey: false, comment: '', references: null }],
+          },
+        ]}
+      />
+    </MantineProvider>,
+  );
   fireEvent.click(await screen.findByText('customers'));
   expect(await screen.findByText('email')).toBeTruthy();
 });
@@ -129,6 +135,61 @@ test('cancels a running query', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
   expect(await screen.findByText('Query cancelled.')).toBeTruthy();
   await waitFor(() => expect(signal?.aborted).toBe(true));
+});
+
+const oneRow = (text: string) => ({
+  outcome: {
+    case: 'result',
+    value: {
+      columns: [{ name: 'a', type: 'text' }],
+      rows: [{ values: [{ text }] }],
+      truncated: false,
+      durationMs: 80n,
+    },
+  },
+});
+
+test('keeps the last results until the next ones arrive', async () => {
+  api.runQuery.mockResolvedValueOnce(oneRow('old'));
+  renderPage();
+  await run('SELECT 1');
+  expect(await screen.findByText('1 row in 0.08 s')).toBeTruthy();
+
+  let finish!: (response: unknown) => void;
+  api.runQuery.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await run('SELECT 2');
+  await screen.findByRole('button', { name: 'Cancel' });
+  expect(screen.getByText('old')).toBeTruthy();
+  finish(oneRow('new'));
+  expect(await screen.findByText('new')).toBeTruthy();
+  expect(screen.queryByText('old')).toBeNull();
+});
+
+test('switching database keeps the SQL and clears the results', async () => {
+  api.runQuery.mockResolvedValue(oneRow('from the shop'));
+  renderPage();
+  await run('SELECT 1');
+  await screen.findByText('from the shop');
+  fireEvent.click(screen.getByRole('combobox', { name: 'Database' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Warehouse' }));
+  await waitFor(() => expect(screen.queryByText('from the shop')).toBeNull());
+  expect((screen.getByLabelText('SQL') as HTMLTextAreaElement).value).toBe('SELECT 1');
+  expect(api.runQuery).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await waitFor(() => expect(api.runQuery.mock.calls[1]![0]).toEqual({ connectionId: 'c2', sql: 'SELECT 1' }));
+});
+
+test('runs a query while the SQL is hidden', async () => {
+  api.runQuery.mockResolvedValue(oneRow('found'));
+  renderPage();
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 1' } });
+  const toggle = screen.getByRole('button', { name: 'SQL editor' });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  expect(await screen.findByText('found')).toBeTruthy();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
 });
 
 test('counts whole characters when locating an error', () => {

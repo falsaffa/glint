@@ -20,7 +20,7 @@ export interface QueryFailure {
 }
 
 type Outcome =
-  | { kind: 'result'; result: QueryResult }
+  | { kind: 'result'; /** Identifies the run that produced it. */ id: string; result: QueryResult }
   | { kind: 'failure'; failure: QueryFailure }
   | { kind: 'cancelled' };
 
@@ -28,6 +28,7 @@ interface QueryState {
   sql: string;
   /** Identifies the current run. Null when nothing is running. */
   running: string | null;
+  /** How the last finished run went. It stays while the next one is running. */
   outcome: Outcome | null;
 }
 
@@ -54,13 +55,14 @@ const failure = (message: string): Outcome => ({
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
-  async ({ connectionId, sql }: { connectionId: string; sql: string }, { signal }): Promise<Outcome> => {
+  async ({ connectionId, sql }: { connectionId: string; sql: string }, { signal, requestId }): Promise<Outcome> => {
     try {
       const { outcome } = await queryClient.runQuery({ connectionId, sql }, { signal });
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
           kind: 'result',
+          id: requestId,
           result: {
             columns: columns.map(({ name, type }) => ({ name, type })),
             rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
@@ -97,7 +99,6 @@ const querySlice = createSlice({
     builder
       .addCase(runQuery.pending, (state, { meta }) => {
         state.running = meta.requestId;
-        state.outcome = null;
       })
       .addCase(runQuery.fulfilled, (state, { meta, payload }) => {
         if (state.running === meta.requestId) {

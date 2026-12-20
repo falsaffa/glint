@@ -13,6 +13,7 @@ interface Props {
   onSubmit?: () => void;
   /** What the editor is for, read out by screen readers. */
   label: string;
+  /** Any CSS height, such as "100%" to fill the parent. */
   height: string;
   /** Adds a language and other features. Keep the same array between renders. */
   extensions: Extension;
@@ -54,7 +55,7 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
           basicSetup,
           compartments.extra.of([]),
           EditorView.theme({
-            '&': { height, fontSize: '14px' },
+            '&': { height: '100%', fontSize: '14px' },
             '.cm-scroller': { overflow: 'auto' },
           }),
           compartments.theme.of([]),
@@ -73,7 +74,7 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
       view.current = null;
       editor.destroy();
     };
-  }, [compartments, height, label]);
+  }, [compartments, label]);
 
   useEffect(() => {
     const editor = view.current!;
@@ -94,6 +95,7 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
   return (
     <Box
       ref={parent}
+      h={height}
       style={{
         border: '1px solid var(--mantine-color-default-border)',
         borderRadius: 'var(--mantine-radius-sm)',

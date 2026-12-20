@@ -1,33 +1,26 @@
-import { Alert, Group, Pagination, Stack, Table, Text } from '@mantine/core';
+import { Alert, Group, Pagination, ScrollArea, Stack, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 
 import type { QueryResult } from './querySlice';
 
 const pageSize = 100;
 
+/** Shows query results in pages. It fills the height of its parent. */
 export function ResultsTable({ result }: { result: QueryResult }) {
   const [page, setPage] = useState(1);
-  const { columns, rows, truncated, durationMs } = result;
+  const { columns, rows, truncated } = result;
   const first = (page - 1) * pageSize;
-  const count = `${rows.length.toLocaleString()} ${rows.length === 1 ? 'row' : 'rows'}`;
 
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" h="100%">
       {truncated && (
-        <Alert color="yellow" title={`Only the first ${count} are shown`}>
+        <Alert color="yellow" title={`Only the first ${countRows(result)} are shown`}>
           The full result is larger than Glint&apos;s limit. Add a LIMIT or WHERE, or summarize the data.
         </Alert>
       )}
-      <Group justify="space-between">
-        <Text size="sm" c="dimmed">
-          {count} in {(durationMs / 1000).toFixed(2)} s
-        </Text>
-        {rows.length > pageSize && (
-          <Pagination size="sm" total={Math.ceil(rows.length / pageSize)} value={page} onChange={setPage} />
-        )}
-      </Group>
       {columns.length > 0 && (
-        <Table.ScrollContainer minWidth={0} maxHeight={520}>
+        // The key scrolls back to the top on a new page.
+        <ScrollArea key={page} flex={1} mih={0} type="auto">
           <Table striped withTableBorder stickyHeader>
             <Table.Thead>
               <Table.Tr>
@@ -61,8 +54,17 @@ export function ResultsTable({ result }: { result: QueryResult }) {
               ))}
             </Table.Tbody>
           </Table>
-        </Table.ScrollContainer>
+        </ScrollArea>
+      )}
+      {rows.length > pageSize && (
+        <Group justify="flex-end">
+          <Pagination size="sm" total={Math.ceil(rows.length / pageSize)} value={page} onChange={setPage} />
+        </Group>
       )}
     </Stack>
   );
+}
+
+export function countRows({ rows }: QueryResult): string {
+  return `${rows.length.toLocaleString()} ${rows.length === 1 ? 'row' : 'rows'}`;
 }

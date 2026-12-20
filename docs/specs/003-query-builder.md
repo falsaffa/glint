@@ -1,6 +1,6 @@
 # 003: Query Builder
 
-Status: Ready for review
+Status: Layout built. The chart builder is next.
 
 ## Goal
 
@@ -20,6 +20,7 @@ The server and API don't change.
 
 ### Not in this pass
 
+- The schema browser. It's hidden for now and comes back later. Until then, schemas are refreshed on the Connections page, and the SQL editor still suggests tables and columns.
 - Saving queries or charts. As today, reloading the page clears them.
 - Several queries open at once, and query history
 - Building a query without SQL. "Query builder" means this page, not a visual editor for SQL.
@@ -32,11 +33,11 @@ The server and API don't change.
 │ Glint   Query  Connections  Status                      User │
 ├──────────────────────────────────────────────────────────────┤
 │ Database: [Shop ▾]                                           │
-├───────────────┬──────────────────────────────────────────────┤
-│ Tables        │ SELECT month, region, sum(total) AS revenue  │
-│  customers    │ FROM orders                                  │
-│  orders       │ GROUP BY 1, 2                                │
-├───────────────┴──────────────────────────────────────────────┤
+├──────────────────────────────────────────────────────────────┤
+│ SELECT month, region, sum(total) AS revenue                  │
+│ FROM orders                                                  │
+│ GROUP BY 1, 2                                                │
+├──────────────────────────────────────────────────────────────┤
 │ [⌃] [Run]                24 rows in 0.08 s   [Table | Chart] │
 ├────────────────────┬─────────────────────────────────────────┤
 │ [Form | JSON]      │                                         │
@@ -58,14 +59,14 @@ With the SQL collapsed, the results toolbar moves up under the database selector
 ### SQL pane
 
 - Takes the top half at first. Dragging the line between the panes changes the split.
-- The schema browser, with its sync status and **Refresh schema** button, stays to the left of the SQL. It's inside the top pane, so it collapses with the SQL and the chart builder gets the full width.
+- ⌘ or Ctrl + Enter runs the query, as well as the **Run** button below it.
 
 ### Results toolbar
 
 The bar between the two panes is always visible. It holds:
 
 - **Collapse icon:** hides the SQL pane. Clicking it again restores the pane at its previous size, with the SQL, cursor, and undo history intact.
-- **Run**, and **Cancel** while a query is running. They're here so a query can be run again while the SQL is collapsed.
+- **Run** button, and **Cancel** while a query is running. They're here so a query can be run again while the SQL is collapsed.
 - **Row count and run time.**
 - **Table | Chart:** chooses how to view the results. Table is the default. Switching doesn't run the query again, and running a query keeps the current choice.
 
@@ -106,7 +107,7 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 ## Small Screens and Accessibility
 
-- On narrow screens the page scrolls normally: the schema browser is hidden, and the form sits below the chart.
+- On narrow screens the page scrolls normally, and the form sits below the chart.
 - Every control works from the keyboard, including the line between the panes. The collapse icon has a label, and tells screen readers whether the SQL is shown.
 
 ## Design
@@ -118,12 +119,12 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 ## Acceptance Criteria
 
-- [ ] The page fills the window without scrolling as a whole, and starts with the SQL and results sharing the height equally.
-- [ ] The database selector shows the current database. Changing it keeps the SQL and chart settings, and clears the results.
+- [x] The page fills the window without scrolling as a whole, and starts with the SQL and results sharing the height equally.
+- [x] The database selector shows the current database. Changing it keeps the SQL and chart settings, and clears the results.
 - [ ] Table and Chart show the same results, and switching between them sends no request.
 - [ ] In Chart view, the form takes the left third and the chart the right two thirds.
-- [ ] Collapsing the SQL gives its space to the results. Expanding it restores the size, SQL, cursor, and undo history.
-- [ ] A query can be run and cancelled while the SQL is collapsed.
+- [x] Collapsing the SQL gives its space to the results. Expanding it restores the size, SQL, cursor, and undo history.
+- [x] A query can be run and cancelled while the SQL is collapsed.
 - [ ] Results with a date and a numeric column draw a valid chart without changing any setting.
 - [ ] Results with one row per date and group are split by group in the suggested chart.
 - [ ] Running an edited query again keeps the user's chart settings, and names any missing column at its field.
@@ -136,5 +137,5 @@ Suggestions and state changes are covered by unit tests. The layout is checked i
 
 ## Build Order
 
-1. **Layout:** the two panes, database selector, results toolbar, collapsing, and the Table view.
+1. (Done) **Layout:** the two panes, database selector, results toolbar, collapsing, and the Table view. The Table | Chart switch comes with step 2.
 2. **Chart builder:** the shared component, suggested config, and the Chart view.
