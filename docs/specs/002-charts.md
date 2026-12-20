@@ -1,6 +1,6 @@
 # 002: Charts
 
-Status: Config, renderer, playground, and form built. The Chart tab for query results is next.
+Status: Built. Charting query results is specified in [003](003-query-builder.md).
 
 ## Goal
 
@@ -13,10 +13,11 @@ The config is the foundation for what comes later: saved charts and dashboards w
 1. The chart config: its format, validation, and published JSON Schema.
 2. A renderer that takes a config and data and draws a bar chart, a line chart, or both combined.
 3. A public playground page for trying out configs on sample data.
-4. A Chart view for query results, with a form and a JSON editor. Both cover every setting.
+4. A form and a JSON editor for the config. Both cover every setting.
 
 ### Not in this pass
 
+- Charting query results. That's in [003](003-query-builder.md).
 - Saving charts, dashboards, and sharing. The config is lost when the page reloads, as the SQL is today.
 - Other chart types. The format leaves room for them.
 - Charts created by AI
@@ -232,14 +233,6 @@ The form edits the same config as the JSON editor, so the two never disagree.
 
 The form takes a config and data and knows nothing about the playground, so query results will use the same one.
 
-## Charting Query Results
-
-The results area on the Query page gets two tabs, **Table** and **Chart**.
-
-- Opening Chart the first time suggests a config: the first date or text column becomes X, and the first numeric column becomes Y.
-- The config is edited with the same form and **JSON** switch as in the playground.
-- Running the query again keeps the config. If a column it needs is gone, the chart shows the error from the table above.
-
 ## Changes to the Technical Requirements
 
 Mantine stays the only library for general UI, with two additions:
@@ -259,7 +252,6 @@ Mantine stays the only library for general UI, with two additions:
 - [x] Nulls are drawn as gaps by default, and never as zero unless asked.
 - [x] A `bigint` above 2^53 is exact in the tooltip.
 - [x] Text from a config or a query result can't run a script, open a link, or load an image.
-- [ ] A user can chart a query result using only the form, then see and edit the same chart as JSON.
 - [x] The form covers every setting, and changing one keeps the others that still apply.
 - [x] A line chart of 10,000 rows draws in under 100 ms on a development Mac.
 - [x] People who never open a chart don't download ECharts.
@@ -271,4 +263,3 @@ Validating, resolving, and compiling are covered by unit tests. The playground i
 1. (Done) **Config and renderer:** format, JSON Schema, validate, resolve, compile, and the chart component.
 2. (Done) **Playground:** the public page, examples, and sample data.
 3. (Done) **Form:** every setting, in the playground.
-4. **Query results:** the Chart tab and suggested config, using the same form.

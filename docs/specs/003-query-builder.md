@@ -1,0 +1,140 @@
+# 003: Query Builder
+
+Status: Ready for review
+
+## Goal
+
+On one page, a user writes SQL, sees the results as a table, and turns them into a chart. The page always fills the window, so the SQL and its results are visible together.
+
+This replaces the layout of the Query page from [001](001-postgres-connection.md), and adds the chart form from [002](002-charts.md) to it.
+
+## Scope
+
+1. A new layout for the Query page: the SQL on top, the results below, each scrolling on its own.
+2. A database selector above the SQL.
+3. A switch between viewing results as a table or a chart.
+4. The chart builder: the existing form beside the chart.
+5. Collapsing the SQL to make room for the results.
+
+The server and API don't change.
+
+### Not in this pass
+
+- Saving queries or charts. As today, reloading the page clears them.
+- Several queries open at once, and query history
+- Building a query without SQL. "Query builder" means this page, not a visual editor for SQL.
+- Queries written by AI
+
+## Layout
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Glint   Query  Connections  Status                      User │
+├──────────────────────────────────────────────────────────────┤
+│ Database: [Shop ▾]                                           │
+├───────────────┬──────────────────────────────────────────────┤
+│ Tables        │ SELECT month, region, sum(total) AS revenue  │
+│  customers    │ FROM orders                                  │
+│  orders       │ GROUP BY 1, 2                                │
+├───────────────┴──────────────────────────────────────────────┤
+│ [⌃] [Run]                24 rows in 0.08 s   [Table | Chart] │
+├────────────────────┬─────────────────────────────────────────┤
+│ [Form | JSON]      │                                         │
+│ X axis             │                                         │
+│ Series             │                  chart                  │
+│ Y axis             │                                         │
+│ ...                │                                         │
+└────────────────────┴─────────────────────────────────────────┘
+       1/3                              2/3
+```
+
+With the SQL collapsed, the results toolbar moves up under the database selector, and the results get the rest of the window.
+
+### Database selector
+
+- Sits at the top left, above the SQL, and always shows which database the query runs on. It lists every connection by name.
+- Changing it keeps the SQL and the chart settings, cancels a running query, and clears the results, so results are never shown under the wrong database's name. It doesn't run the query.
+
+### SQL pane
+
+- Takes the top half at first. Dragging the line between the panes changes the split.
+- The schema browser, with its sync status and **Refresh schema** button, stays to the left of the SQL. It's inside the top pane, so it collapses with the SQL and the chart builder gets the full width.
+
+### Results toolbar
+
+The bar between the two panes is always visible. It holds:
+
+- **Collapse icon:** hides the SQL pane. Clicking it again restores the pane at its previous size, with the SQL, cursor, and undo history intact.
+- **Run**, and **Cancel** while a query is running. They're here so a query can be run again while the SQL is collapsed.
+- **Row count and run time.**
+- **Table | Chart:** chooses how to view the results. Table is the default. Switching doesn't run the query again, and running a query keeps the current choice.
+
+### Results pane
+
+| State | Shows |
+|---|---|
+| Nothing has run yet | A short hint to run a query, in both views |
+| Running, with earlier results | The earlier results, faded, so the chart and form don't jump |
+| Running, without earlier results | A loading indicator |
+| Failed | The database's error and its position, in both views |
+| Cancelled | A note that the query was cancelled |
+| No rows | Table: the column names. Chart: a message that there's nothing to draw |
+| Cut off at a limit | The results, with a warning in both views |
+
+## Chart Builder
+
+- The left third is the form, with the **Form | JSON** switch from the playground. The right two thirds are the chart, which fills the height of the pane. Each side scrolls on its own, so the chart stays in view while editing the form.
+- The chart updates as the form changes. If the config has a problem, the last valid chart stays visible but faded, next to the error.
+- The playground and this page use the same chart builder component. The playground differs only in its sample data and examples.
+
+### First chart
+
+Opening Chart suggests a config from the results, so there's something to adjust rather than an empty form:
+
+1. **X** is the first date or timestamp column. Without one, it's the first text column, and without that, the first numeric column.
+2. **Y** is the first numeric column that isn't X, skipping columns named `id` or ending in `_id` unless there's nothing else.
+3. **Type** is a line if X is a date or timestamp, and bars otherwise.
+4. **Split by:** if an X value has several rows, the series is split by the first text column with 2 to 8 values that leaves one row per X value in each group.
+
+Columns that share a name with another are skipped. If rows still repeat after step 4, the form shows the usual error suggesting `GROUP BY` or a split. If no column can be Y, a message explains that a chart needs a numeric column.
+
+### When the results change
+
+- If the user hasn't changed the suggested config, new results get a new suggestion.
+- Once they've changed it, it's kept. If a column it uses is gone, the error appears at that field.
+- **Start over**, next to the Form | JSON switch, replaces the config with a new suggestion.
+
+## Small Screens and Accessibility
+
+- On narrow screens the page scrolls normally: the schema browser is hidden, and the form sits below the chart.
+- Every control works from the keyboard, including the line between the panes. The collapse icon has a label, and tells screen readers whether the SQL is shown.
+
+## Design
+
+- The panes use Mantine's `Splitter`, which supports dragging, collapsing, and the keyboard.
+- The form, JSON editor, and chart move from `ChartPlayground.tsx` into a `ChartBuilder` component in `website/src/charts/`, which takes a config and data and reports changes.
+- Suggesting a config is a plain function from results to config, also in `website/src/charts/`.
+- The SQL, results, view, and chart config are kept in the Redux store. The config never leaves the browser in this pass.
+
+## Acceptance Criteria
+
+- [ ] The page fills the window without scrolling as a whole, and starts with the SQL and results sharing the height equally.
+- [ ] The database selector shows the current database. Changing it keeps the SQL and chart settings, and clears the results.
+- [ ] Table and Chart show the same results, and switching between them sends no request.
+- [ ] In Chart view, the form takes the left third and the chart the right two thirds.
+- [ ] Collapsing the SQL gives its space to the results. Expanding it restores the size, SQL, cursor, and undo history.
+- [ ] A query can be run and cancelled while the SQL is collapsed.
+- [ ] Results with a date and a numeric column draw a valid chart without changing any setting.
+- [ ] Results with one row per date and group are split by group in the suggested chart.
+- [ ] Running an edited query again keeps the user's chart settings, and names any missing column at its field.
+- [ ] A user can chart a query result using only the form, then see and edit the same chart as JSON.
+- [ ] Every state in the results pane table appears as described.
+- [ ] The playground still works signed out, makes no API requests, and uses the same chart builder.
+- [ ] People who only use the Table view don't download ECharts.
+
+Suggestions and state changes are covered by unit tests. The layout is checked in a real browser, in light and dark mode.
+
+## Build Order
+
+1. **Layout:** the two panes, database selector, results toolbar, collapsing, and the Table view.
+2. **Chart builder:** the shared component, suggested config, and the Chart view.
