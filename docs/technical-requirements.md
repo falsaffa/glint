@@ -1,0 +1,26 @@
+# Technical Requirements
+
+## Complete Stack
+
+- Should be able to merge into a single container via Docker. With ports for (1) client: 1228, (2) ConnectRPC: 1229, (3) MCP: 1230
+- API definitions live in `proto/`, and generate both the Go and TypeScript code.
+- Local development secrets come from 1Password, using the 1Password CLI. Secrets are never written to disk or committed.
+- Auth:
+  - PocketID natively supported
+  - Should support Google auth
+  - Session token for client authentication, not JWT
+
+## Backend
+
+- Golang
+- Uses ConnectRPC to interface with frontend clients. Browsers can't call native gRPC, and ConnectRPC still serves standard gRPC clients.
+- Uses Postgres as a backing service. It runs outside the Glint container.
+- Uses [goose](https://github.com/pressly/goose) for Postgres migrations.
+- Uses NATS Jetstream for anything that requires pubsub or queues. NATS is embedded in the Go binary.
+- Models should be hand written, I don't want a DB dependency like sqlboiler.
+
+## Website
+
+- React typescript with Vite
+- Mantine 9.9.x for UI components strictly. The one exception is CodeMirror for the SQL editor.
+- React redux for state management.
