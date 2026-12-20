@@ -1,8 +1,9 @@
-import { Box, Group, ScrollArea, Select, Stack, Table, Text, Title } from '@mantine/core';
-import { useState } from 'react';
+import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { useMemo, useState } from 'react';
 
-import ChartBuilder from '../../charts/ChartBuilder';
-import { draftFromConfig } from '../../charts/draft';
+import { ChartEditor } from '../../charts/ChartEditor';
+import { ChartPreview } from '../../charts/ChartPreview';
+import { checkDraft, draftFromConfig } from '../../charts/draft';
 import { examples, sampleData } from './samples';
 
 /**
@@ -12,6 +13,7 @@ import { examples, sampleData } from './samples';
 export default function ChartPlayground() {
   const [example, setExample] = useState(examples[0]!.name);
   const [draft, setDraft] = useState(() => draftFromConfig(examples[0]!.config));
+  const checked = useMemo(() => checkDraft(draft, sampleData), [draft]);
 
   return (
     <Stack p="md" gap="md" h={{ md: '100dvh' }}>
@@ -36,11 +38,16 @@ export default function ChartPlayground() {
           }}
         />
       </Group>
-      <Box flex={1} mih={0}>
-        <ChartBuilder draft={draft} data={sampleData} onChange={setDraft}>
+      {/* On narrow screens, the editor goes below the chart. */}
+      <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" flex={1} mih={0}>
+        <Box flex="none" w={{ md: '33.333%' }}>
+          <ChartEditor draft={draft} data={sampleData} problems={checked.problems} onChange={setDraft} />
+        </Box>
+        <Stack gap="sm" flex={1} miw={0} style={{ overflowY: 'auto' }}>
+          <ChartPreview checked={checked} height={420} />
           <SampleTable />
-        </ChartBuilder>
-      </Box>
+        </Stack>
+      </Flex>
     </Stack>
   );
 }

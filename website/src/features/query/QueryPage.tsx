@@ -7,6 +7,7 @@ import {
   Card,
   Center,
   Code,
+  Flex,
   Group,
   Loader,
   SegmentedControl,
@@ -28,7 +29,8 @@ import { countRows, ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
 
-const ChartPanel = lazy(() => import('./ChartPanel'));
+const QueryChart = lazy(() => import('./ChartPanels').then((module) => ({ default: module.QueryChart })));
+const QueryChartEditor = lazy(() => import('./ChartPanels').then((module) => ({ default: module.QueryChartEditor })));
 
 const noTables: SchemaTable[] = [];
 
@@ -55,7 +57,7 @@ export function QueryPage() {
   return <Workspace connection={connection} connections={items} />;
 }
 
-/** The SQL on top and its results below. Together they fill the window. */
+/** The SQL on top and its results below, with the chart editor beside both. Together they fill the window. */
 function Workspace({ connection, connections }: { connection: Connection; connections: Connection[] }) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -92,7 +94,7 @@ function Workspace({ connection, connections }: { connection: Connection; connec
     <Stack
       gap="sm"
       mih={480}
-      h="calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))"
+      h={{ md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))' }}
     >
       <Group gap="xs">
         <Text component="label" htmlFor="database" size="sm" fw={500}>
@@ -106,69 +108,81 @@ function Workspace({ connection, connections }: { connection: Connection; connec
           onChange={(id) => void navigate(`/query/${id}`)}
         />
       </Group>
-      <Splitter
-        orientation="vertical"
-        flex={1}
-        mih={0}
-        lineSize={12}
-        splitterRef={splitter}
-        onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
-        getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
-      >
-        {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
-        <Splitter.Pane id="sql" defaultSize={50} min={15} collapsible inert={sqlHidden} style={{ overflow: 'hidden' }}>
-          <SqlEditor
-            value={sql}
-            tables={tables ?? noTables}
-            onChange={(value) => dispatch(sqlChanged(value))}
-            onRun={run}
-          />
-        </Splitter.Pane>
-        <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden' }}>
-          <Stack gap="sm" h="100%">
-            <Group gap="sm">
-              <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
-                <ActionIcon
-                  variant="default"
-                  size="input-sm"
-                  aria-label="SQL editor"
-                  aria-expanded={!sqlHidden}
-                  aria-controls="sql"
-                  onClick={() => splitter.current?.toggleCollapse(0)}
-                >
-                  <AccordionChevron size={16} style={{ transform: sqlHidden ? undefined : 'rotate(180deg)' }} />
-                </ActionIcon>
-              </Tooltip>
-              <Button onClick={run} loading={running !== null} disabled={!sql.trim()}>
-                Run
-              </Button>
-              {running !== null && (
-                <Button variant="default" onClick={() => abort.current?.()}>
-                  Cancel
+      {/* On narrow screens, the chart editor goes below the rest. */}
+      <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" flex={1} mih={0}>
+        {view === 'chart' && (
+          <Box flex="none" w={{ md: '33.333%' }}>
+            <Suspense fallback={<Loading label="Loading the chart editor" />}>
+              <QueryChartEditor />
+            </Suspense>
+          </Box>
+        )}
+        <Splitter
+          orientation="vertical"
+          flex={{ md: 1 }}
+          miw={0}
+          // A narrow page scrolls, so this can't take its height from the page.
+          h={{ base: '85dvh', md: 'auto' }}
+          lineSize={12}
+          splitterRef={splitter}
+          onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
+          getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
+        >
+          {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
+          <Splitter.Pane id="sql" defaultSize={50} min={15} collapsible inert={sqlHidden} style={{ overflow: 'hidden' }}>
+            <SqlEditor
+              value={sql}
+              tables={tables ?? noTables}
+              onChange={(value) => dispatch(sqlChanged(value))}
+              onRun={run}
+            />
+          </Splitter.Pane>
+          <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden' }}>
+            <Stack gap="sm" h="100%">
+              <Group gap="sm">
+                <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
+                  <ActionIcon
+                    variant="default"
+                    size="input-sm"
+                    aria-label="SQL editor"
+                    aria-expanded={!sqlHidden}
+                    aria-controls="sql"
+                    onClick={() => splitter.current?.toggleCollapse(0)}
+                  >
+                    <AccordionChevron size={16} style={{ transform: sqlHidden ? undefined : 'rotate(180deg)' }} />
+                  </ActionIcon>
+                </Tooltip>
+                <Button onClick={run} loading={running !== null} disabled={!sql.trim()}>
+                  Run
                 </Button>
-              )}
-              <Text size="sm" c="dimmed">
-                {outcome?.kind === 'result' && running === null
-                  ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
-                  : '⌘ or Ctrl + Enter also runs the query'}
-              </Text>
-              <SegmentedControl
-                ml="auto"
-                aria-label="View results as"
-                data={[
-                  { value: 'table', label: 'Table' },
-                  { value: 'chart', label: 'Chart' },
-                ]}
-                value={view}
-                onChange={(value) => dispatch(viewChanged(value as ResultView))}
-              />
-            </Group>
-            <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
-              <Results />
-            </Box>
-          </Stack>
-        </Splitter.Pane>
-      </Splitter>
+                {running !== null && (
+                  <Button variant="default" onClick={() => abort.current?.()}>
+                    Cancel
+                  </Button>
+                )}
+                <Text size="sm" c="dimmed">
+                  {outcome?.kind === 'result' && running === null
+                    ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
+                    : '⌘ or Ctrl + Enter also runs the query'}
+                </Text>
+                <SegmentedControl
+                  ml="auto"
+                  aria-label="View results as"
+                  data={[
+                    { value: 'table', label: 'Table' },
+                    { value: 'chart', label: 'Chart' },
+                  ]}
+                  value={view}
+                  onChange={(value) => dispatch(viewChanged(value as ResultView))}
+                />
+              </Group>
+              <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
+                <Results />
+              </Box>
+            </Stack>
+          </Splitter.Pane>
+        </Splitter>
+      </Flex>
     </Stack>
   );
 }
@@ -182,8 +196,8 @@ function Results() {
         {view === 'table' ? (
           <ResultsTable key={outcome.id} result={outcome.result} />
         ) : (
-          <Suspense fallback={<Loading label="Loading the chart builder" />}>
-            <ChartPanel result={outcome.result} />
+          <Suspense fallback={<Loading label="Loading the chart" />}>
+            <QueryChart />
           </Suspense>
         )}
       </Box>

@@ -13,7 +13,7 @@ This replaces the layout of the Query page from [001](001-postgres-connection.md
 1. A new layout for the Query page: the SQL on top, the results below, each scrolling on its own.
 2. A database selector above the SQL.
 3. A switch between viewing results as a table or a chart.
-4. The chart builder: the existing form beside the chart.
+4. The chart builder: the existing form beside the SQL and the chart.
 5. Collapsing the SQL to make room for the results.
 
 The server and API don't change.
@@ -33,23 +33,23 @@ The server and API don't change.
 │ Glint   Query  Connections  Status                      User │
 ├──────────────────────────────────────────────────────────────┤
 │ Database: [Shop ▾]                                           │
-├──────────────────────────────────────────────────────────────┤
-│ SELECT month, region, sum(total) AS revenue                  │
-│ FROM orders                                                  │
-│ GROUP BY 1, 2                                                │
-├──────────────────────────────────────────────────────────────┤
-│ [⌃] [Run]                24 rows in 0.08 s   [Table | Chart] │
 ├────────────────────┬─────────────────────────────────────────┤
-│ [Form | JSON]      │                                         │
-│ X axis             │                                         │
-│ Series             │                  chart                  │
-│ Y axis             │                                         │
+│ [Form | JSON]      │ SELECT month, region, sum(total)        │
+│ X axis             │ FROM orders                             │
+│ Series             │ GROUP BY 1, 2                           │
+│ Y axis             ├─────────────────────────────────────────┤
+│ Title              │ [⌃] [Run]  24 rows      [Table | Chart] │
+│ Colors             ├─────────────────────────────────────────┤
 │ ...                │                                         │
+│                    │                  chart                  │
+│                    │                                         │
 └────────────────────┴─────────────────────────────────────────┘
        1/3                              2/3
 ```
 
-With the SQL collapsed, the results toolbar moves up under the database selector, and the results get the rest of the window.
+This is the Chart view. In the Table view there's no chart editor, so the SQL and the table take the full width.
+
+With the SQL collapsed, the results toolbar moves up under the database selector, and the results get the rest of the height.
 
 ### Database selector
 
@@ -84,9 +84,11 @@ The bar between the two panes is always visible. It holds:
 
 ## Chart Builder
 
-- The left third is the form, with the **Form | JSON** switch from the playground. The right two thirds are the chart, which fills the height of the pane. Each side scrolls on its own, so the chart stays in view while editing the form.
+- The chart editor takes the left third, at the full height of the page. It's the form, with the **Form | JSON** switch from the playground. The SQL and the chart share the right two thirds, one above the other.
+- The editor scrolls on its own, so the chart stays in view while editing.
+- Without results, the editor's place shows a hint to run a query, so the SQL doesn't move when a query fails.
 - The chart updates as the form changes. If the config has a problem, the last valid chart stays visible but faded, next to the error.
-- The playground and this page use the same chart builder component. The playground differs only in its sample data and examples.
+- The playground and this page use the same editor and preview components. The playground differs only in its sample data and examples.
 
 ### First chart
 
@@ -107,13 +109,13 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 ## Small Screens and Accessibility
 
-- On narrow screens the form sits below the chart, and the two scroll together.
+- On narrow screens the chart editor sits below the chart, and the page scrolls.
 - Every control works from the keyboard, including the line between the panes. The collapse icon has a label, and tells screen readers whether the SQL is shown.
 
 ## Design
 
 - The panes use Mantine's `Splitter`, which supports dragging, collapsing, and the keyboard.
-- The form, JSON editor, and chart move from `ChartPlayground.tsx` into a `ChartBuilder` component in `website/src/charts/`, which takes a config and data and reports changes.
+- `ChartEditor` (form and JSON) and `ChartPreview` (the chart and its problems) are in `website/src/charts/`. They take a config and data, so each page can place them where it likes.
 - Suggesting a config is a plain function from results to config, also in `website/src/charts/`.
 - The SQL, results, view, and chart config are kept in the Redux store. The config never leaves the browser in this pass.
 
@@ -122,7 +124,7 @@ Columns that share a name with another are skipped. If rows still repeat after s
 - [x] The page fills the window without scrolling as a whole, and starts with the SQL and results sharing the height equally.
 - [x] The database selector shows the current database. Changing it keeps the SQL and chart settings, and clears the results.
 - [x] Table and Chart show the same results, and switching between them sends no request.
-- [x] In Chart view, the form takes the left third and the chart the right two thirds.
+- [x] In Chart view, the chart editor takes the left third at full height, with the SQL above the chart on the right.
 - [x] Collapsing the SQL gives its space to the results. Expanding it restores the size, SQL, cursor, and undo history.
 - [x] A query can be run and cancelled while the SQL is collapsed.
 - [x] Results with a date and a numeric column draw a valid chart without changing any setting.
@@ -130,7 +132,7 @@ Columns that share a name with another are skipped. If rows still repeat after s
 - [x] Running an edited query again keeps the user's chart settings, and names any missing column at its field.
 - [x] A user can chart a query result using only the form, then see and edit the same chart as JSON.
 - [x] Every state in the results pane table appears as described.
-- [x] The playground still works signed out, makes no API requests, and uses the same chart builder.
+- [x] The playground still works signed out, makes no API requests, and uses the same chart editor.
 - [x] People who only use the Table view don't download ECharts.
 
 Suggestions and state changes are covered by unit tests. The layout is checked in a real browser, in light and dark mode.

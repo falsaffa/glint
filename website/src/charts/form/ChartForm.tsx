@@ -1,6 +1,7 @@
 import {
   Accordion,
   ActionIcon,
+  Box,
   Button,
   Card,
   CloseIcon,
@@ -11,6 +12,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  useComputedColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
@@ -18,6 +20,7 @@ import { useMemo, type ReactNode } from 'react';
 import type { ChartConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import type { ChartData } from '../resolve';
+import { chartThemes } from '../theme';
 import type { Problem } from '../validate';
 import { addAxis, addItem, addSeries, removeAxis, removeItem, setValue } from './edit';
 import { Field, FormContext, useChartForm } from './Field';
@@ -80,19 +83,44 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
           </AddButton>
         </Section>
         <Section id="colors" title="Colors">
-          <Text size="sm" c="dimmed">
-            These replace the standard colors, in the order of the series.
-          </Text>
-          {config.colors?.map((_, i) => (
-            <Group key={i} align="flex-end" wrap="nowrap">
-              <Field path={['colors', i]} label={`Color ${i + 1}`} kind="color" />
-              <RemoveButton label={`Remove color ${i + 1}`} onClick={() => onChange(removeItem(config, 'colors', i))} />
-            </Group>
-          ))}
-          <AddButton onClick={() => onChange(addItem(config, 'colors', '#257de0'))}>Add a color</AddButton>
+          <ColorFields />
         </Section>
       </Accordion>
     </FormContext>
+  );
+}
+
+function ColorFields() {
+  const { config, change } = useChartForm();
+  const { palette } = chartThemes[useComputedColorScheme('light')];
+  return (
+    <>
+      <SegmentedControl
+        aria-label="Colors"
+        data={[
+          { value: 'default', label: 'Default' },
+          { value: 'custom', label: 'Custom' },
+        ]}
+        value={config.colors ? 'custom' : 'default'}
+        onChange={(choice) => change(setValue(config, ['colors'], choice === 'custom' ? [...palette] : undefined))}
+      />
+      <Text size="sm" c="dimmed">
+        {config.colors
+          ? 'The series take these in order. They stay the same in light and dark mode.'
+          : 'Glint’s own colors, which adapt to light and dark mode.'}
+      </Text>
+      {config.colors?.map((_, i) => (
+        <Group key={i} align="flex-end" wrap="nowrap">
+          <Box flex={1}>
+            <Field path={['colors', i]} label={`Color ${i + 1}`} kind="color" />
+          </Box>
+          <RemoveButton label={`Remove color ${i + 1}`} onClick={() => change(removeItem(config, 'colors', i))} />
+        </Group>
+      ))}
+      {config.colors && (
+        <AddButton onClick={() => change(addItem(config, 'colors', palette[0]))}>Add a color</AddButton>
+      )}
+    </>
   );
 }
 

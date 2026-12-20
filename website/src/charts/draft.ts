@@ -1,5 +1,6 @@
 import type { ChartConfig } from './config';
-import { parseConfig, validateConfig } from './validate';
+import { resolveChart, type ChartData } from './resolve';
+import { parseConfig, validateConfig, type Problem } from './validate';
 
 /**
  * A chart config while it's being edited, as a form or as JSON. The JSON is what
@@ -23,4 +24,19 @@ export function draftFromConfig(config: ChartConfig): ChartDraft {
 export function draftFromJson(json: string, previous: ChartDraft): ChartDraft {
   const parsed = parseConfig(json);
   return { json, config: parsed.ok ? parsed.value : previous.config, configIsCurrent: parsed.ok };
+}
+
+export interface CheckedDraft {
+  /** What to draw, or null if there's a problem. It includes the data that the config was checked with. */
+  drawable: { config: ChartConfig; data: ChartData } | null;
+  problems: Problem[];
+}
+
+export function checkDraft({ json }: ChartDraft, data: ChartData): CheckedDraft {
+  const parsed = parseConfig(json);
+  const checked = parsed.ok ? resolveChart(parsed.value, data) : parsed;
+  return {
+    drawable: parsed.ok && checked.ok ? { config: parsed.value, data } : null,
+    problems: checked.ok ? [] : checked.problems,
+  };
 }

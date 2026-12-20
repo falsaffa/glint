@@ -7,6 +7,7 @@ import { sampleData } from '../../features/playground/samples';
 import { chartJsonSchema, type ChartConfig } from '../config';
 import type { JsonSchema } from '../jsonSchema';
 import { resolveChart } from '../resolve';
+import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
 import { addAxis, addSeries, removeAxis, removeItem, setValue } from './edit';
@@ -168,6 +169,16 @@ describe('the form', () => {
     expect(latest.config.series[0]!.type).toBe('line');
     expect(field(container, 'series.*.line.curve')).not.toBeNull();
     expect(field(container, 'series.*.bar.width')).toBeNull();
+  });
+
+  test('starts custom colors from the default ones', () => {
+    const { latest, container } = show(base);
+    expect(field(container, 'colors.*')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Custom'));
+    expect(latest.config.colors).toEqual(chartThemes.light.palette);
+    expect(container.querySelectorAll('[data-path="colors.*"]')).toHaveLength(8);
+    fireEvent.click(screen.getByLabelText('Default'));
+    expect(latest.config).toEqual(base);
   });
 
   test('shows a problem at its field, and recovers', () => {

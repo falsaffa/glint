@@ -229,6 +229,7 @@ The form edits the same config as the JSON editor, so the two never disagree.
 - Each problem is shown at the field that caused it.
 - Choosing a default, or clearing a field, removes the setting from the config, so configs stay short.
 - Changing a setting keeps the others, except those that no longer apply. Switching from bars to a line drops the bar settings, and splitting by another column drops the names and colors of the old groups.
+- Colors are either **Default** or **Custom**. Custom starts with the 8 default colors, ready to change. Going back to Default removes them.
 - If the JSON is broken, the form says so instead of discarding what was typed.
 
 The form takes a config and data and knows nothing about the playground, so query results will use the same one.
