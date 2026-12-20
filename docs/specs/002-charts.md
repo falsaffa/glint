@@ -62,7 +62,7 @@ A query returns at most 10,000 rows, so both are fast enough, and ECharts has ro
 
 ## The Chart Config
 
-A small example, with one bar series and one line series:
+An example with stacked bars for revenue and lines for orders, both split by region:
 
 ```json
 {
