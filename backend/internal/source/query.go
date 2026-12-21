@@ -43,8 +43,13 @@ type QueryError struct {
 
 func (e *QueryError) Error() string { return e.Message }
 
+// Params supplies a statement's parameters, as text, once Postgres has said
+// what type each one is. A nil Params means the statement has none.
+type Params func(types []uint32) ([]string, error)
+
 // Query runs one read-only statement. Cancelling ctx cancels it on the server.
-func Query(ctx context.Context, cfg Config, sql string, limits Limits) (*Result, error) {
+// An error from params is returned as it is.
+func Query(ctx context.Context, cfg Config, sql string, params Params, limits Limits) (*Result, error) {
 	conn, err := connect(ctx, cfg, limits.Bytes)
 	if err != nil {
 		return nil, err
@@ -61,11 +66,29 @@ func Query(ctx context.Context, cfg Config, sql string, limits Limits) (*Result,
 		return nil, queryError(ctx, err, limits)
 	}
 
-	// ExecParams uses the extended protocol, which accepts only one statement.
-	// That is what stops a query from ending the read-only transaction and then
-	// writing. Never use Exec for a user's SQL.
+	// Prepare and ExecParams use the extended protocol, which accepts only one
+	// statement. That is what stops a query from ending the read-only
+	// transaction and then writing. Never use Exec for a user's SQL.
+	var (
+		values [][]byte
+		types  []uint32
+	)
+	if params != nil {
+		desc, err := pg.Prepare(ctx, "", sql, nil)
+		if err != nil {
+			return nil, queryError(ctx, err, limits)
+		}
+		texts, err := params(desc.ParamOIDs)
+		if err != nil {
+			return nil, err
+		}
+		types = desc.ParamOIDs
+		for _, text := range texts {
+			values = append(values, []byte(text))
+		}
+	}
 	start := time.Now()
-	reader := pg.ExecParams(ctx, sql, nil, nil, nil, nil)
+	reader := pg.ExecParams(ctx, sql, values, types, nil, nil)
 	result := &Result{}
 	size := 0
 	for reader.NextRow() {

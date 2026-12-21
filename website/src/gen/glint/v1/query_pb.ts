@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { FilterValue } from "./filter_pb";
+import { file_glint_v1_filter } from "./filter_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/query.proto.
  */
 export const file_glint_v1_query: GenFile = /*@__PURE__*/
-  fileDesc("ChRnbGludC92MS9xdWVyeS5wcm90bxIIZ2xpbnQudjEiNQoPUnVuUXVlcnlSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJIm0KEFJ1blF1ZXJ5UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHRIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lIoEBCgtRdWVyeVJlc3VsdBInCgdjb2x1bW5zGAEgAygLMhYuZ2xpbnQudjEuUmVzdWx0Q29sdW1uEiEKBHJvd3MYAiADKAsyEy5nbGludC52MS5SZXN1bHRSb3cSEQoJdHJ1bmNhdGVkGAMgASgIEhMKC2R1cmF0aW9uX21zGAQgASgDIioKDFJlc3VsdENvbHVtbhIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkiMgoJUmVzdWx0Um93EiUKBnZhbHVlcxgBIAMoCzIVLmdsaW50LnYxLlJlc3VsdFZhbHVlIikKC1Jlc3VsdFZhbHVlEhEKBHRleHQYASABKAlIAIgBAUIHCgVfdGV4dCJNCgpRdWVyeUVycm9yEg8KB21lc3NhZ2UYASABKAkSDgoGZGV0YWlsGAIgASgJEgwKBGhpbnQYAyABKAkSEAoIcG9zaXRpb24YBCABKAUyUQoMUXVlcnlTZXJ2aWNlEkEKCFJ1blF1ZXJ5EhkuZ2xpbnQudjEuUnVuUXVlcnlSZXF1ZXN0GhouZ2xpbnQudjEuUnVuUXVlcnlSZXNwb25zZUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw");
+  fileDesc("ChRnbGludC92MS9xdWVyeS5wcm90bxIIZ2xpbnQudjEiXQoPUnVuUXVlcnlSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEiYKB2ZpbHRlcnMYAyADKAsyFS5nbGludC52MS5GaWx0ZXJWYWx1ZSJtChBSdW5RdWVyeVJlc3BvbnNlEicKBnJlc3VsdBgBIAEoCzIVLmdsaW50LnYxLlF1ZXJ5UmVzdWx0SAASJQoFZXJyb3IYAiABKAsyFC5nbGludC52MS5RdWVyeUVycm9ySABCCQoHb3V0Y29tZSKBAQoLUXVlcnlSZXN1bHQSJwoHY29sdW1ucxgBIAMoCzIWLmdsaW50LnYxLlJlc3VsdENvbHVtbhIhCgRyb3dzGAIgAygLMhMuZ2xpbnQudjEuUmVzdWx0Um93EhEKCXRydW5jYXRlZBgDIAEoCBITCgtkdXJhdGlvbl9tcxgEIAEoAyIqCgxSZXN1bHRDb2x1bW4SDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJIjIKCVJlc3VsdFJvdxIlCgZ2YWx1ZXMYASADKAsyFS5nbGludC52MS5SZXN1bHRWYWx1ZSIpCgtSZXN1bHRWYWx1ZRIRCgR0ZXh0GAEgASgJSACIAQFCBwoFX3RleHQiTQoKUXVlcnlFcnJvchIPCgdtZXNzYWdlGAEgASgJEg4KBmRldGFpbBgCIAEoCRIMCgRoaW50GAMgASgJEhAKCHBvc2l0aW9uGAQgASgFMlEKDFF1ZXJ5U2VydmljZRJBCghSdW5RdWVyeRIZLmdsaW50LnYxLlJ1blF1ZXJ5UmVxdWVzdBoaLmdsaW50LnYxLlJ1blF1ZXJ5UmVzcG9uc2VCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_filter]);
 
 /**
  * @generated from message glint.v1.RunQueryRequest
@@ -25,6 +27,14 @@ export type RunQueryRequest = Message<"glint.v1.RunQueryRequest"> & {
    * @generated from field: string sql = 2;
    */
   sql: string;
+
+  /**
+   * Periods to use in place of what the SQL says. Relative ones are worked out
+   * when the query runs, in the connection's time zone.
+   *
+   * @generated from field: repeated glint.v1.FilterValue filters = 3;
+   */
+  filters: FilterValue[];
 };
 
 /**

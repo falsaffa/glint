@@ -86,9 +86,9 @@ A time filter's value is one of these:
 - **Between** two dates or times
 - **Since** a date or time
 - **Before** a date or time
-- **Last** N days, weeks, months, quarters, or years, ending now
-- **This** day, week, month, quarter, or year, so far
-- **Previous** day, week, month, quarter, or year, in full
+- **Last** N days, weeks, months, quarters, or years: from that long before now, onward, as `created_at >= now() - interval '30 days'` is
+- **This** day, week, month, quarter, or year: the whole of the current one
+- **Previous** day, week, month, quarter, or year: the whole of the one before
 
 A period always starts at its first moment and ends just before the moment after it. "Jan 1 – Jan 31" means from midnight on Jan 1 up to, but not including, midnight on Feb 1. Weeks start on Monday.
 
@@ -169,9 +169,10 @@ A target is identified by its place in the query and its column side, for exampl
 ### Glint database
 
 ```sql
--- 00006_chart_filters.sql
-ALTER TABLE charts ADD COLUMN filters jsonb NOT NULL DEFAULT '[]';
+-- 00006_connection_time_zone.sql (step 2)
 ALTER TABLE connections ADD COLUMN time_zone text NOT NULL DEFAULT 'UTC';
+-- 00007_chart_filters.sql (step 4)
+ALTER TABLE charts ADD COLUMN filters jsonb NOT NULL DEFAULT '[]';
 ```
 
 `charts.filters` holds the chart's Chart Filters: id, name, kind (`time`), and targets. It stores no values. A chart's own values are its SQL, and changed values belong to whatever runs the chart. The server checks on every save that each filter's targets are found in the SQL.

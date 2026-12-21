@@ -2,12 +2,15 @@ package connections
 
 import (
 	"context"
+	"fmt"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/filters"
+	"github.com/falsaffa/glint/backend/internal/source"
 )
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
@@ -17,17 +20,9 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 		if _, err := s.get(ctx, id); err != nil {
 			return nil, fail("find filters", err)
 		}
-		stored, err := s.Store.Schema(ctx, id)
-		if err != nil {
+		var err error
+		if tables, err = s.tables(ctx, id); err != nil {
 			return nil, fail("find filters", err)
-		}
-		tables = filters.Tables{}
-		for _, t := range stored {
-			columns := make(map[string]string, len(t.Columns))
-			for _, c := range t.Columns {
-				columns[c.Name] = c.Type
-			}
-			tables[filters.Table{Schema: t.Schema, Name: t.Name}] = columns
 		}
 	}
 
@@ -82,4 +77,112 @@ func TimeRangeToProto(r *filters.Range) *glintv1.TimeRange {
 		return &glintv1.TimeBound{Value: b.Value, Inclusive: b.Inclusive}
 	}
 	return &glintv1.TimeRange{Range: &glintv1.TimeRange_Absolute{Absolute: &glintv1.AbsoluteRange{From: bound(r.From), To: bound(r.To)}}}
+}
+
+// tables are the column types of a connection's synced schema, for filters.
+func (s *Service) tables(ctx context.Context, connectionID string) (filters.Tables, error) {
+	stored, err := s.Store.Schema(ctx, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	tables := filters.Tables{}
+	for _, t := range stored {
+		columns := make(map[string]string, len(t.Columns))
+		for _, c := range t.Columns {
+			columns[c.Name] = c.Type
+		}
+		tables[filters.Table{Schema: t.Schema, Name: t.Name}] = columns
+	}
+	return tables, nil
+}
+
+// applyFilters puts filter values into sql. Values become parameters, which
+// are written once Postgres says what type each column is.
+func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string, values []*glintv1.FilterValue) (string, source.Params, error) {
+	if len(values) == 0 {
+		return sql, nil, nil
+	}
+	loc, err := time.LoadLocation(conn.TimeZone)
+	if err != nil {
+		return "", nil, fmt.Errorf("time zone of connection %s: %w", conn.ID, err)
+	}
+	var in []filters.Value
+	for _, v := range values {
+		r, err := TimeRangeFromProto(v.GetTime())
+		if err != nil {
+			return "", nil, err
+		}
+		in = append(in, filters.Value{Targets: v.Targets, Range: r})
+	}
+	tables, err := s.tables(ctx, conn.ID)
+	if err != nil {
+		return "", nil, err
+	}
+	now := time.Now
+	if s.Now != nil {
+		now = s.Now
+	}
+	applied, err := filters.Apply(sql, tables, in, now(), loc)
+	if err != nil {
+		return "", nil, err
+	}
+	params := func(types []uint32) ([]string, error) {
+		if len(types) != len(applied.Params) {
+			return nil, fmt.Errorf("the query has %d parameters, and the filters gave %d", len(types), len(applied.Params))
+		}
+		texts := make([]string, len(types))
+		for i, p := range applied.Params {
+			text, err := p.Format(types[i], loc)
+			if err != nil {
+				return nil, err
+			}
+			texts[i] = text
+		}
+		return texts, nil
+	}
+	return applied.SQL, params, nil
+}
+
+// validTimeZone reports whether tz is an IANA time zone Glint knows.
+func validTimeZone(tz string) bool {
+	if tz == "" || tz == "Local" || len(tz) > 64 {
+		return false
+	}
+	_, err := time.LoadLocation(tz)
+	return err == nil
+}
+
+// TimeRangeFromProto reads a period from the API.
+func TimeRangeFromProto(r *glintv1.TimeRange) (filters.Range, error) {
+	invalid := &filters.Error{Message: "A filter value needs a period."}
+	switch {
+	case r.GetAllTime() != nil:
+		return filters.Range{AllTime: true}, nil
+	case r.GetAbsolute() != nil:
+		bound := func(b *glintv1.TimeBound) *filters.Bound {
+			if b == nil {
+				return nil
+			}
+			return &filters.Bound{Value: b.Value, Inclusive: b.Inclusive}
+		}
+		return filters.Range{From: bound(r.GetAbsolute().From), To: bound(r.GetAbsolute().To)}, nil
+	case r.GetRelative() != nil:
+		rel := r.GetRelative()
+		out := &filters.Relative{Count: int(rel.Count)}
+		for k, v := range kindsToProto {
+			if v == rel.Kind {
+				out.Kind = k
+			}
+		}
+		for k, v := range unitsToProto {
+			if v == rel.Unit {
+				out.Unit = k
+			}
+		}
+		if out.Kind == "" || out.Unit == "" {
+			return filters.Range{}, invalid
+		}
+		return filters.Range{Relative: out}, nil
+	}
+	return filters.Range{}, invalid
 }

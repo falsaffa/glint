@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/filter.proto.
  */
 export const file_glint_v1_filter: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9maWx0ZXIucHJvdG8SCGdsaW50LnYxIjgKEkZpbmRGaWx0ZXJzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEgsKA3NxbBgCIAEoCSJSChNGaW5kRmlsdGVyc1Jlc3BvbnNlEicKB3RhcmdldHMYASADKAsyFi5nbGludC52MS5GaWx0ZXJUYXJnZXQSEgoKdW5yZWFkYWJsZRgCIAEoCSKdAQoMRmlsdGVyVGFyZ2V0Eg4KBnRhcmdldBgBIAEoCRINCgVwbGFjZRgCIAEoCRIOCgZjb2x1bW4YAyABKAkSJAoHd3JpdHRlbhgEIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZRITCgt3cml0dGVuX3NxbBgFIAEoCRIjCgZyYW5nZXMYBiADKAsyEy5nbGludC52MS5UZXh0UmFuZ2UiJwoJVGV4dFJhbmdlEg0KBXN0YXJ0GAEgASgFEgsKA2VuZBgCIAEoBSKVAQoJVGltZVJhbmdlEiUKCGFsbF90aW1lGAEgASgLMhEuZ2xpbnQudjEuQWxsVGltZUgAEisKCGFic29sdXRlGAIgASgLMhcuZ2xpbnQudjEuQWJzb2x1dGVSYW5nZUgAEisKCHJlbGF0aXZlGAMgASgLMhcuZ2xpbnQudjEuUmVsYXRpdmVSYW5nZUgAQgcKBXJhbmdlIgkKB0FsbFRpbWUiUwoNQWJzb2x1dGVSYW5nZRIhCgRmcm9tGAEgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kEh8KAnRvGAIgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kIi0KCVRpbWVCb3VuZBINCgV2YWx1ZRgBIAEoCRIRCglpbmNsdXNpdmUYAiABKAgiZgoNUmVsYXRpdmVSYW5nZRIkCgRraW5kGAEgASgOMhYuZ2xpbnQudjEuUmVsYXRpdmVLaW5kEg0KBWNvdW50GAIgASgFEiAKBHVuaXQYAyABKA4yEi5nbGludC52MS5UaW1lVW5pdCp5CgxSZWxhdGl2ZUtpbmQSHQoZUkVMQVRJVkVfS0lORF9VTlNQRUNJRklFRBAAEhYKElJFTEFUSVZFX0tJTkRfTEFTVBABEhYKElJFTEFUSVZFX0tJTkRfVEhJUxACEhoKFlJFTEFUSVZFX0tJTkRfUFJFVklPVVMQAyqMAQoIVGltZVVuaXQSGQoVVElNRV9VTklUX1VOU1BFQ0lGSUVEEAASEQoNVElNRV9VTklUX0RBWRABEhIKDlRJTUVfVU5JVF9XRUVLEAISEwoPVElNRV9VTklUX01PTlRIEAMSFQoRVElNRV9VTklUX1FVQVJURVIQBBISCg5USU1FX1VOSVRfWUVBUhAFMlsKDUZpbHRlclNlcnZpY2USSgoLRmluZEZpbHRlcnMSHC5nbGludC52MS5GaW5kRmlsdGVyc1JlcXVlc3QaHS5nbGludC52MS5GaW5kRmlsdGVyc1Jlc3BvbnNlQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
+  fileDesc("ChVnbGludC92MS9maWx0ZXIucHJvdG8SCGdsaW50LnYxIjgKEkZpbmRGaWx0ZXJzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEgsKA3NxbBgCIAEoCSJSChNGaW5kRmlsdGVyc1Jlc3BvbnNlEicKB3RhcmdldHMYASADKAsyFi5nbGludC52MS5GaWx0ZXJUYXJnZXQSEgoKdW5yZWFkYWJsZRgCIAEoCSKdAQoMRmlsdGVyVGFyZ2V0Eg4KBnRhcmdldBgBIAEoCRINCgVwbGFjZRgCIAEoCRIOCgZjb2x1bW4YAyABKAkSJAoHd3JpdHRlbhgEIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZRITCgt3cml0dGVuX3NxbBgFIAEoCRIjCgZyYW5nZXMYBiADKAsyEy5nbGludC52MS5UZXh0UmFuZ2UiJwoJVGV4dFJhbmdlEg0KBXN0YXJ0GAEgASgFEgsKA2VuZBgCIAEoBSJMCgtGaWx0ZXJWYWx1ZRIPCgd0YXJnZXRzGAEgAygJEiMKBHRpbWUYAiABKAsyEy5nbGludC52MS5UaW1lUmFuZ2VIAEIHCgV2YWx1ZSKVAQoJVGltZVJhbmdlEiUKCGFsbF90aW1lGAEgASgLMhEuZ2xpbnQudjEuQWxsVGltZUgAEisKCGFic29sdXRlGAIgASgLMhcuZ2xpbnQudjEuQWJzb2x1dGVSYW5nZUgAEisKCHJlbGF0aXZlGAMgASgLMhcuZ2xpbnQudjEuUmVsYXRpdmVSYW5nZUgAQgcKBXJhbmdlIgkKB0FsbFRpbWUiUwoNQWJzb2x1dGVSYW5nZRIhCgRmcm9tGAEgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kEh8KAnRvGAIgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kIi0KCVRpbWVCb3VuZBINCgV2YWx1ZRgBIAEoCRIRCglpbmNsdXNpdmUYAiABKAgiZgoNUmVsYXRpdmVSYW5nZRIkCgRraW5kGAEgASgOMhYuZ2xpbnQudjEuUmVsYXRpdmVLaW5kEg0KBWNvdW50GAIgASgFEiAKBHVuaXQYAyABKA4yEi5nbGludC52MS5UaW1lVW5pdCp5CgxSZWxhdGl2ZUtpbmQSHQoZUkVMQVRJVkVfS0lORF9VTlNQRUNJRklFRBAAEhYKElJFTEFUSVZFX0tJTkRfTEFTVBABEhYKElJFTEFUSVZFX0tJTkRfVEhJUxACEhoKFlJFTEFUSVZFX0tJTkRfUFJFVklPVVMQAyqMAQoIVGltZVVuaXQSGQoVVElNRV9VTklUX1VOU1BFQ0lGSUVEEAASEQoNVElNRV9VTklUX0RBWRABEhIKDlRJTUVfVU5JVF9XRUVLEAISEwoPVElNRV9VTklUX01PTlRIEAMSFQoRVElNRV9VTklUX1FVQVJURVIQBBISCg5USU1FX1VOSVRfWUVBUhAFMlsKDUZpbHRlclNlcnZpY2USSgoLRmluZEZpbHRlcnMSHC5nbGludC52MS5GaW5kRmlsdGVyc1JlcXVlc3QaHS5nbGludC52MS5GaW5kRmlsdGVyc1Jlc3BvbnNlQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
 
 /**
  * @generated from message glint.v1.FindFiltersRequest
@@ -145,6 +145,39 @@ export const TextRangeSchema: GenMessage<TextRange> = /*@__PURE__*/
   messageDesc(file_glint_v1_filter, 3);
 
 /**
+ * FilterValue gives targets a period in place of what their SQL says, for one
+ * run.
+ *
+ * @generated from message glint.v1.FilterValue
+ */
+export type FilterValue = Message<"glint.v1.FilterValue"> & {
+  /**
+   * The targets, as FilterTarget.target gives them.
+   *
+   * @generated from field: repeated string targets = 1;
+   */
+  targets: string[];
+
+  /**
+   * @generated from oneof glint.v1.FilterValue.value
+   */
+  value: {
+    /**
+     * @generated from field: glint.v1.TimeRange time = 2;
+     */
+    value: TimeRange;
+    case: "time";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message glint.v1.FilterValue.
+ * Use `create(FilterValueSchema)` to create a new message.
+ */
+export const FilterValueSchema: GenMessage<FilterValue> = /*@__PURE__*/
+  messageDesc(file_glint_v1_filter, 4);
+
+/**
  * TimeRange is a period of time.
  *
  * @generated from message glint.v1.TimeRange
@@ -179,7 +212,7 @@ export type TimeRange = Message<"glint.v1.TimeRange"> & {
  * Use `create(TimeRangeSchema)` to create a new message.
  */
 export const TimeRangeSchema: GenMessage<TimeRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 4);
+  messageDesc(file_glint_v1_filter, 5);
 
 /**
  * AllTime is no time condition at all.
@@ -194,7 +227,7 @@ export type AllTime = Message<"glint.v1.AllTime"> & {
  * Use `create(AllTimeSchema)` to create a new message.
  */
 export const AllTimeSchema: GenMessage<AllTime> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 5);
+  messageDesc(file_glint_v1_filter, 6);
 
 /**
  * AbsoluteRange runs between fixed times. Either end can be left open, but not
@@ -219,7 +252,7 @@ export type AbsoluteRange = Message<"glint.v1.AbsoluteRange"> & {
  * Use `create(AbsoluteRangeSchema)` to create a new message.
  */
 export const AbsoluteRangeSchema: GenMessage<AbsoluteRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 6);
+  messageDesc(file_glint_v1_filter, 7);
 
 /**
  * TimeBound is one end of a period.
@@ -248,7 +281,7 @@ export type TimeBound = Message<"glint.v1.TimeBound"> & {
  * Use `create(TimeBoundSchema)` to create a new message.
  */
 export const TimeBoundSchema: GenMessage<TimeBound> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 7);
+  messageDesc(file_glint_v1_filter, 8);
 
 /**
  * RelativeRange is a period that moves with the current time.
@@ -279,7 +312,7 @@ export type RelativeRange = Message<"glint.v1.RelativeRange"> & {
  * Use `create(RelativeRangeSchema)` to create a new message.
  */
 export const RelativeRangeSchema: GenMessage<RelativeRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 8);
+  messageDesc(file_glint_v1_filter, 9);
 
 /**
  * @generated from enum glint.v1.RelativeKind

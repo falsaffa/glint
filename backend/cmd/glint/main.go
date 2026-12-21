@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	// Time zones for filters, whatever the machine has installed.
+	_ "time/tzdata"
 
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"

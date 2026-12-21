@@ -49,6 +49,16 @@ message TextRange {
   int32 end = 2;
 }
 
+// FilterValue gives targets a period in place of what their SQL says, for one
+// run.
+message FilterValue {
+  // The targets, as FilterTarget.target gives them.
+  repeated string targets = 1;
+  oneof value {
+    TimeRange time = 2;
+  }
+}
+
 // TimeRange is a period of time.
 message TimeRange {
   oneof range {

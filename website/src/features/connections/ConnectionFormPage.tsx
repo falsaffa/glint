@@ -32,6 +32,8 @@ const sslModes = [
   { value: String(SslMode.DISABLE), label: 'Disable: never use SSL' },
 ];
 
+const timeZones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
+
 const readOnlyUserSql = `CREATE ROLE glint_reader LOGIN PASSWORD 'choose-a-password';
 
 -- Repeat these for each schema Glint should see.
@@ -76,6 +78,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
       username: existing?.username ?? '',
       password: '',
       sslMode: String(existing?.sslMode ?? SslMode.PREFER),
+      timeZone: existing?.timeZone || 'UTC',
     },
     validate: {
       name: (value) => (value.trim() ? null : 'Enter a name'),
@@ -150,6 +153,14 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
             {...form.getInputProps('password')}
           />
           <Select label="SSL" data={sslModes} allowDeselect={false} {...form.getInputProps('sslMode')} />
+          <Select
+            label="Time zone"
+            description="Where the data's days start. Filters such as “This month” use it."
+            data={timeZones}
+            searchable
+            allowDeselect={false}
+            {...form.getInputProps('timeZone')}
+          />
           <Alert color="blue" title="Use a read-only database user">
             <Text size="sm">
               Glint only runs read-only queries. A read-only user adds protection on the database&apos;s side.

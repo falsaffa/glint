@@ -22,9 +22,12 @@ const (
 )
 
 type RunQueryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ConnectionId  string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql           string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	Sql          string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	// Periods to use in place of what the SQL says. Relative ones are worked out
+	// when the query runs, in the connection's time zone.
+	Filters       []*FilterValue `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -71,6 +74,13 @@ func (x *RunQueryRequest) GetSql() string {
 		return x.Sql
 	}
 	return ""
+}
+
+func (x *RunQueryRequest) GetFilters() []*FilterValue {
+	if x != nil {
+		return x.Filters
+	}
+	return nil
 }
 
 type RunQueryResponse struct {
@@ -440,10 +450,11 @@ var File_glint_v1_query_proto protoreflect.FileDescriptor
 
 const file_glint_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/query.proto\x12\bglint.v1\"H\n" +
+	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\"y\n" +
 	"\x0fRunQueryRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x02 \x01(\tR\x03sql\"|\n" +
+	"\x03sql\x18\x02 \x01(\tR\x03sql\x12/\n" +
+	"\afilters\x18\x03 \x03(\v2\x15.glint.v1.FilterValueR\afilters\"|\n" +
 	"\x10RunQueryResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
@@ -492,20 +503,22 @@ var file_glint_v1_query_proto_goTypes = []any{
 	(*ResultRow)(nil),        // 4: glint.v1.ResultRow
 	(*ResultValue)(nil),      // 5: glint.v1.ResultValue
 	(*QueryError)(nil),       // 6: glint.v1.QueryError
+	(*FilterValue)(nil),      // 7: glint.v1.FilterValue
 }
 var file_glint_v1_query_proto_depIdxs = []int32{
-	2, // 0: glint.v1.RunQueryResponse.result:type_name -> glint.v1.QueryResult
-	6, // 1: glint.v1.RunQueryResponse.error:type_name -> glint.v1.QueryError
-	3, // 2: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
-	4, // 3: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
-	5, // 4: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
-	0, // 5: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
-	1, // 6: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	7, // 0: glint.v1.RunQueryRequest.filters:type_name -> glint.v1.FilterValue
+	2, // 1: glint.v1.RunQueryResponse.result:type_name -> glint.v1.QueryResult
+	6, // 2: glint.v1.RunQueryResponse.error:type_name -> glint.v1.QueryError
+	3, // 3: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
+	4, // 4: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
+	5, // 5: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
+	0, // 6: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
+	1, // 7: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
+	7, // [7:8] is the sub-list for method output_type
+	6, // [6:7] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_query_proto_init() }
@@ -513,6 +526,7 @@ func file_glint_v1_query_proto_init() {
 	if File_glint_v1_query_proto != nil {
 		return
 	}
+	file_glint_v1_filter_proto_init()
 	file_glint_v1_query_proto_msgTypes[1].OneofWrappers = []any{
 		(*RunQueryResponse_Result)(nil),
 		(*RunQueryResponse_Error)(nil),

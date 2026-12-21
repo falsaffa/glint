@@ -145,7 +145,10 @@ type Connection struct {
 	// Set when sync_state is FAILED.
 	SyncError string `protobuf:"bytes,9,opt,name=sync_error,json=syncError,proto3" json:"sync_error,omitempty"`
 	// When the schema last synced successfully. Unset if it never has.
-	SyncedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=synced_at,json=syncedAt,proto3" json:"synced_at,omitempty"`
+	SyncedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=synced_at,json=syncedAt,proto3" json:"synced_at,omitempty"`
+	// The IANA time zone the data is in, such as America/New_York. Filters use it
+	// to work out when days, weeks, and months start.
+	TimeZone      string `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -250,6 +253,13 @@ func (x *Connection) GetSyncedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Connection) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type ConnectionInput struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -259,8 +269,10 @@ type ConnectionInput struct {
 	Username string                 `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// When editing, leave empty to keep the stored password. That isn't allowed
 	// if the host, port, or SSL mode changes.
-	Password      string  `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
-	SslMode       SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
+	Password string  `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
+	SslMode  SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
+	// An IANA time zone. Empty means UTC.
+	TimeZone      string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -342,6 +354,13 @@ func (x *ConnectionInput) GetSslMode() SslMode {
 		return x.SslMode
 	}
 	return SslMode_SSL_MODE_UNSPECIFIED
+}
+
+func (x *ConnectionInput) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
 }
 
 type TestConnectionRequest struct {
@@ -878,7 +897,7 @@ var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xca\x02\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe7\x02\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -893,7 +912,8 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"sync_error\x18\t \x01(\tR\tsyncError\x127\n" +
 	"\tsynced_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\bsyncedAt\"\xcf\x01\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\bsyncedAt\x12\x1b\n" +
+	"\ttime_zone\x18\v \x01(\tR\btimeZone\"\xec\x01\n" +
 	"\x0fConnectionInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
@@ -901,7 +921,8 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\bdatabase\x18\x04 \x01(\tR\bdatabase\x12\x1a\n" +
 	"\busername\x18\x05 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x06 \x01(\tR\bpassword\x12,\n" +
-	"\bssl_mode\x18\a \x01(\x0e2\x11.glint.v1.SslModeR\asslMode\"X\n" +
+	"\bssl_mode\x18\a \x01(\x0e2\x11.glint.v1.SslModeR\asslMode\x12\x1b\n" +
+	"\ttime_zone\x18\b \x01(\tR\btimeZone\"X\n" +
 	"\x15TestConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"5\n" +

@@ -47,6 +47,9 @@ message Connection {
   string sync_error = 9;
   // When the schema last synced successfully. Unset if it never has.
   google.protobuf.Timestamp synced_at = 10;
+  // The IANA time zone the data is in, such as America/New_York. Filters use it
+  // to work out when days, weeks, and months start.
+  string time_zone = 11;
 }
 
 message ConnectionInput {
@@ -59,6 +62,8 @@ message ConnectionInput {
   // if the host, port, or SSL mode changes.
   string password = 6;
   SslMode ssl_mode = 7;
+  // An IANA time zone. Empty means UTC.
+  string time_zone = 8;
 }
 
 message TestConnectionRequest {

@@ -13,6 +13,8 @@ export interface Connection {
   database: string;
   username: string;
   sslMode: SslMode;
+  /** The IANA time zone the data is in, which filters use for days and months. */
+  timeZone: string;
   sync: 'syncing' | 'succeeded' | 'failed';
   syncError: string;
   /** Milliseconds since 1970, or null if the schema has never synced. */
@@ -20,7 +22,7 @@ export interface Connection {
 }
 
 function toConnection(message: ConnectionMessage): Connection {
-  const { id, name, host, port, database, username, sslMode, syncState, syncError, syncedAt } = message;
+  const { id, name, host, port, database, username, sslMode, timeZone, syncState, syncError, syncedAt } = message;
   return {
     id,
     name,
@@ -29,6 +31,7 @@ function toConnection(message: ConnectionMessage): Connection {
     database,
     username,
     sslMode,
+    timeZone,
     sync:
       syncState === SyncState.SUCCEEDED
         ? 'succeeded'

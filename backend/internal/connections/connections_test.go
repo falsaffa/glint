@@ -596,3 +596,105 @@ func TestFindingFiltersUsesTheSyncedSchema(t *testing.T) {
 		t.Errorf("an unknown connection gave %v", err)
 	}
 }
+
+func TestFiltersChangeWhichRowsComeBack(t *testing.T) {
+	f := newFixture(t)
+	// Clocks in New York went forward on 2026-03-08, so that day was 23 hours
+	// long. Rows 2 and 3 are on it, there, and rows 1 and 4 are just outside.
+	f.exec(t, `
+		CREATE TABLE events (id int, on_day date, at_local timestamp, at timestamptz);
+		INSERT INTO events VALUES
+			(1, '2026-03-07', '2026-03-07 23:59', '2026-03-08 04:59+00'),
+			(2, '2026-03-08', '2026-03-08 00:00', '2026-03-08 05:00+00'),
+			(3, '2026-03-08', '2026-03-08 23:59', '2026-03-09 03:59+00'),
+			(4, '2026-03-09', '2026-03-09 00:00', '2026-03-09 04:00+00')`)
+	f.input.TimeZone = "America/New_York"
+	id := f.create(t)
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED || conn.TimeZone != "America/New_York" {
+		t.Fatalf("connection: %v", conn)
+	}
+	f.Now = func() time.Time { return time.Date(2026, 3, 9, 12, 0, 0, 0, time.UTC) }
+
+	// run returns the ids of the rows that come back, or the error.
+	run := func(sql string, value *glintv1.TimeRange) string {
+		t.Helper()
+		found, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		if err != nil || len(found.Msg.Targets) != 1 {
+			t.Fatalf("finding filters: %v %v", found, err)
+		}
+		res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{
+			ConnectionId: id, Sql: sql,
+			Filters: []*glintv1.FilterValue{{
+				Targets: []string{found.Msg.Targets[0].Target},
+				Value:   &glintv1.FilterValue_Time{Time: value},
+			}},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e := res.Msg.GetError(); e != nil {
+			return e.Message
+		}
+		var ids []string
+		for _, row := range res.Msg.GetResult().Rows {
+			ids = append(ids, *row.Values[0].Text)
+		}
+		return strings.Join(ids, ",")
+	}
+
+	theDay := &glintv1.TimeRange{Range: &glintv1.TimeRange_Absolute{Absolute: &glintv1.AbsoluteRange{
+		From: &glintv1.TimeBound{Value: "2026-03-08", Inclusive: true},
+		To:   &glintv1.TimeBound{Value: "2026-03-09"},
+	}}}
+	yesterday := &glintv1.TimeRange{Range: &glintv1.TimeRange_Relative{Relative: &glintv1.RelativeRange{
+		Kind: glintv1.RelativeKind_RELATIVE_KIND_PREVIOUS, Unit: glintv1.TimeUnit_TIME_UNIT_DAY,
+	}}}
+	for _, column := range []string{"on_day", "at_local", "at"} {
+		sql := fmt.Sprintf(`SELECT id FROM events WHERE %s >= '2026-01-01' ORDER BY id`, column)
+		if got := run(sql, theDay); got != "2,3" {
+			t.Errorf("%s on the day: got %s", column, got)
+		}
+		if got := run(sql, yesterday); got != "2,3" {
+			t.Errorf("%s yesterday: got %s", column, got)
+		}
+		if got := run(sql, &glintv1.TimeRange{Range: &glintv1.TimeRange_AllTime{AllTime: &glintv1.AllTime{}}}); got != "1,2,3,4" {
+			t.Errorf("%s for all time: got %s", column, got)
+		}
+	}
+
+	sql := `SELECT id FROM events WHERE at >= '2026-01-01' ORDER BY id`
+	sneaky := &glintv1.TimeRange{Range: &glintv1.TimeRange_Absolute{Absolute: &glintv1.AbsoluteRange{
+		From: &glintv1.TimeBound{Value: "2026-03-08'; DROP TABLE events; --", Inclusive: true},
+	}}}
+	if got := run(sql, sneaky); !strings.Contains(got, "isn't a date or time Glint can read") {
+		t.Errorf("a value with SQL in it gave %s", got)
+	}
+	if got := run(sql, nil); got != "A filter value needs a period." {
+		t.Errorf("a value without a period gave %s", got)
+	}
+
+	res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{
+		ConnectionId: id, Sql: sql,
+		Filters: []*glintv1.FilterValue{{Targets: []string{"main/where/gone"}, Value: &glintv1.FilterValue_Time{Time: theDay}}},
+	}))
+	if err != nil || !strings.HasPrefix(res.Msg.GetError().GetMessage(), "A filter's conditions aren't in the SQL any more.") {
+		t.Errorf("a missing target gave %v, %v", res.Msg, err)
+	}
+	if got, _ := f.query(t, id, `SELECT count(*) FROM events`); *got.Rows[0].Values[0].Text != "4" {
+		t.Error("the events table changed")
+	}
+}
+
+func TestTimeZonesAreChecked(t *testing.T) {
+	f := newFixture(t)
+	f.input.TimeZone = "Mars/Olympus_Mons"
+	_, err := f.CreateConnection(t.Context(), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("an unknown time zone gave %v", err)
+	}
+	f.input.TimeZone = ""
+	id := f.create(t)
+	if conn := f.settle(t, id); conn.TimeZone != "UTC" {
+		t.Errorf("no time zone gave %q", conn.TimeZone)
+	}
+}

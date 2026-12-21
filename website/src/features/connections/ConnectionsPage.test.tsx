@@ -4,9 +4,15 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
+import { ConnectionFormPage } from './ConnectionFormPage';
 import { ConnectionsPage } from './ConnectionsPage';
 
-const api = vi.hoisted(() => ({ listConnections: vi.fn(), deleteConnection: vi.fn(), countCharts: vi.fn() }));
+const api = vi.hoisted(() => ({
+  listConnections: vi.fn(),
+  deleteConnection: vi.fn(),
+  countCharts: vi.fn(),
+  updateConnection: vi.fn(),
+}));
 vi.mock('../../api/clients', () => ({ connectionClient: api, schemaClient: api, chartClient: api }));
 
 beforeEach(() => {
@@ -20,6 +26,7 @@ beforeEach(() => {
         database: 'shop',
         username: 'reader',
         sslMode: 2,
+        timeZone: 'America/New_York',
         syncState: SyncState.SUCCEEDED,
         syncError: '',
         syncedAt: timestampFromMs(0),
@@ -45,4 +52,20 @@ test('says nothing about charts when none use it', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Delete Shop?' });
   await Promise.resolve();
   expect(within(dialog).queryByText(/saved chart/)).toBeNull();
+});
+
+test('keeps and changes the time zone', async () => {
+  api.updateConnection.mockReset().mockResolvedValue({});
+  renderRoutes([{ path: '/connections/:connectionId', element: <ConnectionFormPage /> }], '/connections/c1');
+  const field = await screen.findByRole('combobox', { name: 'Time zone' });
+  expect((field as HTMLInputElement).value).toBe('America/New_York');
+
+  fireEvent.click(field);
+  fireEvent.click(await screen.findByRole('option', { name: 'Asia/Tokyo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await vi.waitFor(() =>
+    expect(api.updateConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ input: expect.objectContaining({ timeZone: 'Asia/Tokyo' }) }),
+    ),
+  );
 });

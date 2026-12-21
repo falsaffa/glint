@@ -37,6 +37,14 @@ type Connection struct {
 	SyncState SyncState
 	SyncError string
 	SyncedAt  *time.Time
+	// TimeZone is an IANA name, such as America/New_York.
+	TimeZone string
+}
+
+// Details are a connection's settings that aren't for connecting.
+type Details struct {
+	Name     string
+	TimeZone string
 }
 
 // Store keeps connections and synced schemas in the Glint database.
@@ -49,7 +57,7 @@ func NewStore(pool *pgxpool.Pool, box *secret.Box) *Store {
 	return &Store{pool: pool, box: box}
 }
 
-const connectionColumns = `id, name, host, port, database_name, username, password_encrypted, ssl_mode, sync_state, sync_error, synced_at`
+const connectionColumns = `id, name, host, port, database_name, username, password_encrypted, ssl_mode, sync_state, sync_error, synced_at, time_zone`
 
 func (s *Store) scan(row pgx.Row) (Connection, error) {
 	var (
@@ -57,7 +65,7 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 		sealed []byte
 	)
 	err := row.Scan(&c.ID, &c.Name, &c.Source.Host, &c.Source.Port, &c.Source.Database, &c.Source.Username,
-		&sealed, &c.Source.SSLMode, &c.SyncState, &c.SyncError, &c.SyncedAt)
+		&sealed, &c.Source.SSLMode, &c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
@@ -84,23 +92,23 @@ func (s *Store) List(ctx context.Context) ([]Connection, error) {
 }
 
 // Create saves a new connection, with its first sync pending.
-func (s *Store) Create(ctx context.Context, id, name string, cfg source.Config) error {
+func (s *Store) Create(ctx context.Context, id string, d Details, cfg source.Config) error {
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		id, name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode)
+		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode, time_zone)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		id, d.Name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode, d.TimeZone)
 	return nameTaken(err)
 }
 
 // Update saves new details and marks a sync as pending, even if one is running:
 // that one read the old database, and SaveSchema will discard it.
-func (s *Store) Update(ctx context.Context, id, name string, cfg source.Config) error {
+func (s *Store) Update(ctx context.Context, id string, d Details, cfg source.Config) error {
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE connections
 		SET name = $2, host = $3, port = $4, database_name = $5, username = $6, password_encrypted = $7,
-			ssl_mode = $8, sync_state = 'pending', sync_error = '', updated_at = now()
+			ssl_mode = $8, time_zone = $9, sync_state = 'pending', sync_error = '', updated_at = now()
 		WHERE id = $1`,
-		id, name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode)
+		id, d.Name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode, d.TimeZone)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}

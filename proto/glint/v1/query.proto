@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/filter.proto";
+
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // QueryService runs SQL on a customer database on the user's behalf. Results
@@ -14,6 +16,9 @@ service QueryService {
 message RunQueryRequest {
   string connection_id = 1;
   string sql = 2;
+  // Periods to use in place of what the SQL says. Relative ones are worked out
+  // when the query runs, in the connection's time zone.
+  repeated FilterValue filters = 3;
 }
 
 message RunQueryResponse {

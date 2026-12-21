@@ -3,24 +3,30 @@
 package connections
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 )
 
-// Service implements ConnectionService, SchemaService, and QueryService.
+// Service implements ConnectionService, SchemaService, QueryService, and
+// FilterService.
 type Service struct {
 	Store  *Store
 	Syncer *Syncer
 	Limits source.Limits
+	// Now is the time relative filters are worked out from. Nil means the clock.
+	Now func() time.Time
 }
 
 var sslModes = map[glintv1.SslMode]string{
@@ -48,7 +54,7 @@ func toProto(c Connection) *glintv1.Connection {
 	out := &glintv1.Connection{
 		Id: c.ID, Name: c.Name, Host: c.Source.Host, Port: uint32(c.Source.Port),
 		Database: c.Source.Database, Username: c.Source.Username,
-		SyncState: syncStates[c.SyncState], SyncError: c.SyncError,
+		SyncState: syncStates[c.SyncState], SyncError: c.SyncError, TimeZone: c.TimeZone,
 	}
 	for mode, name := range sslModes {
 		if name == c.Source.SSLMode {
@@ -102,8 +108,9 @@ func (s *Service) get(ctx context.Context, id string) (Connection, error) {
 }
 
 // resolve checks the input and fills in the stored password when editing.
-func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (string, source.Config, error) {
+func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (Details, source.Config, error) {
 	name := strings.TrimSpace(in.GetName())
+	d := Details{Name: name, TimeZone: cmp.Or(strings.TrimSpace(in.GetTimeZone()), "UTC")}
 	cfg := source.Config{
 		Host:     strings.TrimSpace(in.GetHost()),
 		Port:     uint16(in.GetPort()),
@@ -114,41 +121,43 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 	}
 	switch {
 	case name == "":
-		return "", cfg, invalid("Enter a name.")
+		return d, cfg, invalid("Enter a name.")
 	case len(name) > 100:
-		return "", cfg, invalid("Use a shorter name.")
+		return d, cfg, invalid("Use a shorter name.")
 	case cfg.Host == "":
-		return "", cfg, invalid("Enter a host.")
+		return d, cfg, invalid("Enter a host.")
 	// A comma would mean several hosts and a slash a local socket.
 	case strings.ContainsAny(cfg.Host, ",/@?# \t\r\n"):
-		return "", cfg, invalid("Enter only the host name or IP address, without a port or path.")
+		return d, cfg, invalid("Enter only the host name or IP address, without a port or path.")
 	case in.GetPort() < 1 || in.GetPort() > 65535:
-		return "", cfg, invalid("Enter a port between 1 and 65535.")
+		return d, cfg, invalid("Enter a port between 1 and 65535.")
 	case cfg.Database == "":
-		return "", cfg, invalid("Enter a database.")
+		return d, cfg, invalid("Enter a database.")
 	case cfg.Username == "":
-		return "", cfg, invalid("Enter a username.")
+		return d, cfg, invalid("Enter a username.")
 	case cfg.SSLMode == "":
-		return "", cfg, invalid("Choose an SSL mode.")
+		return d, cfg, invalid("Choose an SSL mode.")
+	case !validTimeZone(d.TimeZone):
+		return d, cfg, invalid("Choose a time zone from the list.")
 	}
 	if id == "" {
-		return name, cfg, nil
+		return d, cfg, nil
 	}
 
 	stored, err := s.get(ctx, id)
 	if err != nil {
-		return "", cfg, err
+		return d, cfg, err
 	}
 	if cfg.Password == "" {
 		old := stored.Source
 		// Otherwise someone could capture the password by pointing the
 		// connection at their own server.
 		if old.Password != "" && (cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode) {
-			return "", cfg, invalid("Enter the password again, because the host, port, or SSL mode changed.")
+			return d, cfg, invalid("Enter the password again, because the host, port, or SSL mode changed.")
 		}
 		cfg.Password = old.Password
 	}
-	return name, cfg, nil
+	return d, cfg, nil
 }
 
 func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glintv1.TestConnectionRequest]) (*connect.Response[glintv1.TestConnectionResponse], error) {
@@ -164,15 +173,15 @@ func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glint
 }
 
 // save tests the connection, stores it with write, and starts a sync.
-func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(name string, cfg source.Config) (string, error)) (*glintv1.Connection, error) {
-	name, cfg, err := s.resolve(ctx, existingID, in)
+func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(d Details, cfg source.Config) (string, error)) (*glintv1.Connection, error) {
+	d, cfg, err := s.resolve(ctx, existingID, in)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := source.Test(ctx, cfg); err != nil {
 		return nil, err
 	}
-	id, err := write(name, cfg)
+	id, err := write(d, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -189,9 +198,9 @@ func (s *Service) save(ctx context.Context, existingID string, in *glintv1.Conne
 }
 
 func (s *Service) CreateConnection(ctx context.Context, req *connect.Request[glintv1.CreateConnectionRequest]) (*connect.Response[glintv1.CreateConnectionResponse], error) {
-	conn, err := s.save(ctx, "", req.Msg.Input, func(name string, cfg source.Config) (string, error) {
+	conn, err := s.save(ctx, "", req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
 		id := uuid.NewString()
-		return id, s.Store.Create(ctx, id, name, cfg)
+		return id, s.Store.Create(ctx, id, d, cfg)
 	})
 	if err != nil {
 		return nil, fail("create connection", err)
@@ -204,8 +213,8 @@ func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[gli
 	if id == "" {
 		return nil, fail("update connection", ErrNotFound)
 	}
-	conn, err := s.save(ctx, id, req.Msg.Input, func(name string, cfg source.Config) (string, error) {
-		return id, s.Store.Update(ctx, id, name, cfg)
+	conn, err := s.save(ctx, id, req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
+		return id, s.Store.Update(ctx, id, d, cfg)
 	})
 	if err != nil {
 		return nil, fail("update connection", err)
@@ -293,9 +302,21 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 	if strings.TrimSpace(req.Msg.Sql) == "" {
 		return nil, fail("run query", invalid("Enter a query."))
 	}
-	result, err := source.Query(ctx, conn.Source, req.Msg.Sql, s.Limits)
-	var queryErr *source.QueryError
-	if errors.As(err, &queryErr) {
+	// A filter that can't be applied is explained like a query error, so the
+	// query never runs without it.
+	sql, params, err := s.applyFilters(ctx, conn, req.Msg.Sql, req.Msg.Filters)
+	var result *source.Result
+	if err == nil {
+		result, err = source.Query(ctx, conn.Source, sql, params, s.Limits)
+	}
+	var (
+		queryErr  *source.QueryError
+		filterErr *filters.Error
+	)
+	if errors.As(err, &filterErr) {
+		queryErr = &source.QueryError{Message: filterErr.Message}
+	}
+	if queryErr != nil || errors.As(err, &queryErr) {
 		return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: &glintv1.QueryError{
 			Message: queryErr.Message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position,
 		}}}), nil
