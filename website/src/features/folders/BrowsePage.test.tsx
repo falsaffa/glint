@@ -86,10 +86,35 @@ test('creates a folder in the one being shown', async () => {
   renderBrowse('/browse/f');
   fireEvent.click(await screen.findByRole('button', { name: 'New folder' }));
   fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Budgets' } });
+  expect(screen.getByRole('button', { name: 'Location: Organization › Finance' })).toBeTruthy();
   folders = [...folders, wire('b', 'Budgets', 'f')];
+  api.createFolder.mockResolvedValue({ folder: folders.at(-1) });
   fireEvent.click(screen.getByRole('button', { name: 'Create folder' }));
   await waitFor(() => expect(api.createFolder).toHaveBeenCalledWith({ parentId: 'f', name: 'Budgets' }));
-  expect(await screen.findAllByRole('link', { name: 'Budgets' })).toHaveLength(2);
+  // It opens the new folder.
+  expect(await screen.findByRole('heading', { name: 'Budgets' })).toBeTruthy();
+});
+
+test('creates a folder somewhere else', async () => {
+  renderBrowse('/browse/f');
+  fireEvent.click(await screen.findByRole('button', { name: 'New folder' }));
+  fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Scratch' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Location/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'My Folder' }));
+  expect(screen.getByRole('button', { name: 'Location: My Folder' })).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Drafts' }));
+  expect(screen.getByRole('button', { name: 'Location: My Folder › Drafts' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Create folder' }));
+  await waitFor(() => expect(api.createFolder).toHaveBeenCalledWith({ parentId: 'd', name: 'Scratch' }));
+});
+
+test('the + by Organization creates a folder at the top', async () => {
+  renderBrowse('/browse/r');
+  fireEvent.click(await screen.findByRole('button', { name: 'New organization folder' }));
+  expect(screen.getByRole('button', { name: 'Location: Organization' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Sales' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create folder' }));
+  await waitFor(() => expect(api.createFolder).toHaveBeenCalledWith({ parentId: '', name: 'Sales' }));
 });
 
 test('keeps the dialog open with the reason when the server refuses', async () => {
@@ -128,7 +153,7 @@ test('moves a folder to the top of the organization folders', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Actions for Revenue' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
   const dialog = await screen.findByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name: "Top of the organization's folders" }));
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Organization/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
   await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'r', parentId: '' }));
 });

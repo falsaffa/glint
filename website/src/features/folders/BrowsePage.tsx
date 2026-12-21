@@ -19,13 +19,14 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { folderClient } from '../../api/clients';
-import { DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
+import { CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
+import { organizationTop } from './FolderPicker';
 import type { Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
 import { childrenOf, myFolderOf, pathTo } from './tree';
 import { useFolders } from './useFolders';
 
-type Dialog = { kind: 'create' } | { kind: 'rename' | 'move' | 'delete'; folder: Folder };
+type Dialog = { kind: 'create'; location: string } | { kind: 'rename' | 'move' | 'delete'; folder: Folder };
 
 /** My Folder and the organization's folders, and what's in them. */
 export function BrowsePage() {
@@ -47,7 +48,12 @@ export function BrowsePage() {
     <Grid>
       <Grid.Col span={{ base: 12, md: 3 }}>
         <ScrollArea.Autosize mah="calc(100dvh - 120px)" type="auto">
-          <FolderTree folders={items} selected={current?.id ?? null} linkTo={(id) => `/browse/${id}`} />
+          <FolderTree
+            folders={items}
+            selected={current?.id ?? null}
+            linkTo={(id) => `/browse/${id}`}
+            onCreateInOrganization={() => setDialog({ kind: 'create', location: organizationTop })}
+          />
         </ScrollArea.Autosize>
       </Grid.Col>
       <Grid.Col span={{ base: 12, md: 9 }}>
@@ -60,14 +66,17 @@ export function BrowsePage() {
         )}
       </Grid.Col>
 
-      {dialog?.kind === 'create' && current && (
-        <NameDialog
-          title={`New folder in ${current.name}`}
-          action="Create folder"
+      {dialog?.kind === 'create' && (
+        <CreateFolderDialog
+          folders={items}
+          initialLocation={dialog.location}
           onClose={close}
-          onSubmit={async (name) => {
-            await folderClient.createFolder({ parentId: current.id, name });
+          onSubmit={async (parentId, name) => {
+            const { folder } = await folderClient.createFolder({ parentId, name });
             await done();
+            if (folder) {
+              void navigate(`/browse/${folder.id}`);
+            }
           }}
         />
       )}
@@ -148,7 +157,7 @@ function FolderView({ folder, folders, onAction }: FolderViewProps) {
             {folder.private ? 'Only you can see this folder.' : 'Everyone in your organization can see this folder.'}
           </Text>
         </div>
-        <Button onClick={() => onAction({ kind: 'create' })}>New folder</Button>
+        <Button onClick={() => onAction({ kind: 'create', location: folder.id })}>New folder</Button>
       </Group>
       {inside.length === 0 ? (
         <Card withBorder>

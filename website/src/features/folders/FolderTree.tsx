@@ -1,4 +1,4 @@
-import { AccordionChevron, Divider, NavLink, Text, type NavLinkProps } from '@mantine/core';
+import { AccordionChevron, ActionIcon, Divider, Group, NavLink, Text, Tooltip, type NavLinkProps } from '@mantine/core';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -16,12 +16,23 @@ interface Props {
   reveal?: string | null;
   /** Folders that can't be chosen, along with everything inside them. */
   disabled?: Set<string>;
-  /** Shown first, above My Folder, such as a choice for the top level. */
-  before?: ReactNode;
+  /** Makes the Organization heading a choice too, for the top of the organization's folders. */
+  topLevel?: { selected: boolean; onSelect: () => void };
+  /** Adds a + beside the Organization heading, to make a folder there. */
+  onCreateInOrganization?: () => void;
 }
 
 /** My Folder, then the organization's folders, each opening to show what's inside. */
-export function FolderTree({ folders, selected, onSelect, linkTo, reveal = null, disabled, before }: Props) {
+export function FolderTree({
+  folders,
+  selected,
+  onSelect,
+  linkTo,
+  reveal = null,
+  disabled,
+  topLevel,
+  onCreateInOrganization,
+}: Props) {
   // The selected folder and those above it are open, so it's in view, also when it's chosen elsewhere.
   const opening = () => pathTo(folders, selected ?? reveal).map((folder) => folder.id);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(opening()));
@@ -103,9 +114,35 @@ export function FolderTree({ folders, selected, onSelect, linkTo, reveal = null,
 
   return (
     <nav aria-label="Folders">
-      {before}
       {mine.map(node)}
-      <Divider my="xs" label="Organization" labelPosition="left" />
+      {topLevel ? (
+        <NavLink
+          component="button"
+          type="button"
+          mt="xs"
+          label="Organization"
+          description="Top level"
+          active={topLevel.selected}
+          onClick={topLevel.onSelect}
+        />
+      ) : (
+        <Group gap={4} wrap="nowrap" my="xs">
+          <Divider label="Organization" labelPosition="left" style={{ flex: 1 }} />
+          {onCreateInOrganization && (
+            <Tooltip label="New organization folder">
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label="New organization folder"
+                onClick={onCreateInOrganization}
+              >
+                +
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </Group>
+      )}
       {shared.length === 0 && (
         <Text size="sm" c="dimmed" px="sm">
           No folders yet.

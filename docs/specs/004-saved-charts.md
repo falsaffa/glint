@@ -110,7 +110,7 @@ At `/browse`, and `/browse/{folder id}` for a folder.
   - Its subfolders come first, then its charts.
   - Each chart shows its name, description, chart type, and who last changed it and when.
   - A path at the top, such as Finance › Revenue, links to each folder above.
-- **Buttons:** **New folder** in the selected folder. Each folder and chart also has a menu with **Rename**, **Move…**, and **Delete**.
+- **Buttons:** **New folder** asks for a name and a location. The location starts as the selected folder, and can be changed to anywhere in My Folder or the organization, including the top of the organization's folders. A subtle **+** beside the Organization divider does the same, starting at the top of the organization's folders. Each folder and chart also has a menu with **Rename**, **Move…**, and **Delete**.
 - With nothing selected, the right side shows My Folder.
 
 ## Design

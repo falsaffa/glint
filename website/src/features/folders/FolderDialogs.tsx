@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import type { Folder } from './foldersSlice';
+import { FolderPicker, organizationTop } from './FolderPicker';
 import { FolderTree } from './FolderTree';
 import { pathTo, withDescendants } from './tree';
 
@@ -69,8 +70,54 @@ export function NameDialog({ title, action, initial = '', onSubmit, onClose }: N
   );
 }
 
+interface CreateFolderDialogProps {
+  folders: Folder[];
+  /** Where it goes unless changed: a folder's id, or the top of the organization's folders. */
+  initialLocation: string;
+  onSubmit: (parentId: string, name: string) => Promise<unknown>;
+  onClose: () => void;
+}
+
+/** Asks for a new folder's name and where it goes. */
+export function CreateFolderDialog({ folders, initialLocation, onSubmit, onClose }: CreateFolderDialogProps) {
+  const [name, setName] = useState('');
+  const [location, setLocation] = useState(initialLocation);
+  const { busy, error, run } = useAction(onClose);
+  return (
+    <Modal opened onClose={onClose} title="New folder">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(() => onSubmit(location, name));
+        }}
+      >
+        <Stack>
+          <TextInput
+            label="Name"
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+            maxLength={100}
+            data-autofocus
+            required
+          />
+          <FolderPicker label="Location" folders={folders} value={location} onChange={setLocation} allowTop />
+          {error && <Alert color="red">{error}</Alert>}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy} disabled={!name.trim()}>
+              Create folder
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}
+
 /** Where a folder can move to: the top of the organization's folders, or a folder. */
-const topLevel = '';
+const topLevel = organizationTop;
 
 interface MoveDialogProps {
   folders: Folder[];
@@ -102,20 +149,7 @@ export function MoveDialog({ folders, item, allowTop, onSubmit, onClose }: MoveD
             onSelect={setTarget}
             reveal={item.parentId}
             disabled={disabled}
-            before={
-              allowTop && (
-                <Button
-                  variant={target === topLevel ? 'light' : 'subtle'}
-                  color={target === topLevel ? undefined : 'gray'}
-                  fullWidth
-                  justify="flex-start"
-                  onClick={() => setTarget(topLevel)}
-                  mb={4}
-                >
-                  Top of the organization&apos;s folders
-                </Button>
-              )
-            }
+            topLevel={allowTop ? { selected: target === topLevel, onSelect: () => setTarget(topLevel) } : undefined}
           />
         </ScrollArea.Autosize>
         {target !== null && !unchanged && item.private && !becomesPrivate && (
