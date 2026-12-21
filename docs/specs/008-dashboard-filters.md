@@ -106,7 +106,7 @@ Values are always parameters. The server asks Postgres for each parameter's type
 The filter bar works as now. Each filter's picker depends on its kind:
 
 - **Date:** as now.
-- **Text:** a list of the column's values with a box to search them, to choose one or several, and a switch for "is not one of". Values can also be typed, for a value that isn't there yet.
+- **Text:** a choice of **Is one of** or **Is not one of**, above a list of the column's values with a box to search them, to choose one or several. Values can also be typed, for a value that isn't there yet. The choice sits above the list so the list's dropdown never covers it.
 - **Number:** the ways above, with number fields.
 - **True/false:** Any, True, and False.
 

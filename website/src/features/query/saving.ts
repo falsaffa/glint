@@ -9,6 +9,7 @@ import { parseConfig, validateConfig } from '../../charts/validate';
 import type { Chart, ChartInputSchema } from '../../gen/glint/v1/chart_pb';
 import type { RootState } from '../../store';
 import { missingTargets } from '../filters/request';
+import { kindFromProto, kindToProto } from '../filters/value';
 import type { SavedChart } from './querySlice';
 
 /*
@@ -58,7 +59,12 @@ export function savedFrom(chart: Chart, draft: ChartDraft): SavedChart {
     connectionId: chart.connectionId || null,
     sql: chart.sql,
     draft,
-    filters: chart.filters.map(({ id, name, targets }) => ({ id, name, targets: [...targets] })),
+    filters: chart.filters.map(({ id, name, kind, targets }) => ({
+      id,
+      name,
+      kind: kindFromProto(kind),
+      targets: [...targets],
+    })),
   };
 }
 
@@ -118,7 +124,12 @@ export function readyToSave(state: RootState, connectionId: string | null): Save
       connectionId: connectionId ?? '',
       sql,
       config: JSON.stringify(parsed.value),
-      filters: filters.map(({ id, name, targets }) => ({ id, name: name.trim(), targets })),
+      filters: filters.map(({ id, name, kind, targets }) => ({
+        id,
+        name: name.trim(),
+        kind: kindToProto(kind),
+        targets,
+      })),
     },
   };
 }

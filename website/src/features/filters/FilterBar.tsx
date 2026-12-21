@@ -1,11 +1,13 @@
 import { AccordionChevron, Button, CloseButton, Group, Popover, Text, Tooltip } from '@mantine/core';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { shallowEqual } from 'react-redux';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { filterValueChanged, type ChartFilter } from '../query/querySlice';
+import { textOptions } from './options';
 import { missingTargets } from './request';
-import { describeTime, type TimeValue } from './time';
-import { TimePicker } from './TimePicker';
+import { describeChoice, type FilterChoice } from './value';
+import { ValuePicker } from './ValuePicker';
 
 /** The chart's filters, above its results. Changing one runs the chart again. */
 export function FilterBar({ onChange }: { onChange: () => void }) {
@@ -27,21 +29,29 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
   const [opened, setOpened] = useState(false);
   const value = useAppSelector((state) => state.query.filters.values[filter.id] ?? null);
   const missing = useAppSelector((state) => missingTargets(state, filter.targets).length > 0);
-  const target = useAppSelector((state) =>
-    state.query.filters.found?.targets.find((t) => filter.targets.includes(t.target)),
+  const targets = useAppSelector(
+    (state) => state.query.filters.found?.targets.filter((t) => filter.targets.includes(t.target)) ?? [],
+    shallowEqual,
   );
+  const target = targets[0];
+  // The database the conditions were found for.
+  const connectionId = useAppSelector((state) => state.query.filters.found?.connectionId ?? null);
+  const sql = useAppSelector((state) => state.query.filters.found?.sql ?? '');
+  const loadOptions = useCallback(() => textOptions(connectionId, sql, targets), [connectionId, sql, targets]);
   const name = filter.name.trim() || 'Untitled filter';
 
   // What the SQL says, or what replaces it for now.
   const text = value
-    ? describeTime(value)
+    ? describeChoice(value)
     : missing
       ? 'Not found in the SQL'
       : target?.written
-        ? describeTime(target.written)
+        ? describeChoice(target.written)
         : (target?.writtenSql ?? 'As written');
 
-  function choose(next: TimeValue | null) {
+  const own = filter.kind === 'date' ? 'period' : 'value';
+
+  function choose(next: FilterChoice | null) {
     dispatch(filterValueChanged({ id: filter.id, value: next }));
     setOpened(false);
     onChange();
@@ -69,12 +79,17 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
           </Button>
         </Popover.Target>
         <Popover.Dropdown>
-          <TimePicker value={value ?? target?.written ?? null} onChange={choose} />
+          <ValuePicker
+            kind={filter.kind}
+            value={value ?? target?.written ?? null}
+            loadOptions={filter.kind === 'text' ? loadOptions : undefined}
+            onChange={choose}
+          />
         </Popover.Dropdown>
       </Popover>
       {value && (
-        <Tooltip label="Use the chart’s own period">
-          <CloseButton size="sm" aria-label={`Use the chart’s own period for ${name}`} onClick={() => choose(null)} />
+        <Tooltip label={`Use the chart’s own ${own}`}>
+          <CloseButton size="sm" aria-label={`Use the chart’s own ${own} for ${name}`} onClick={() => choose(null)} />
         </Tooltip>
       )}
     </Group>

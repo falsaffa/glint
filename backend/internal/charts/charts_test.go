@@ -425,7 +425,35 @@ func TestFiltersAreSavedAndChecked(t *testing.T) {
 		t.Errorf("saving SQL Glint can't read, without filters, gave %v", err)
 	}
 
+	if fs := got.Msg.Chart.Filters; fs[0].Kind != glintv1.FilterKind_FILTER_KIND_DATE {
+		t.Errorf("a filter saved without a kind is %v", fs[0].Kind)
+	}
+
+	// A filter keeps its kind, and changes only conditions of that kind.
+	withStatus := filtered(conn, orderDate(), &glintv1.ChartFilter{
+		Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"},
+	})
+	withStatus.Sql = "SELECT count(*) AS n FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
+	current, err := f.GetChart(ctx, connect.NewRequest(&glintv1.GetChartRequest{Id: chart.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: current.Msg.Chart.Version, Input: withStatus}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chart = updated.Msg.Chart
+	if fs := chart.Filters; len(fs) != 2 || fs[1].Kind != glintv1.FilterKind_FILTER_KIND_TEXT {
+		t.Errorf("got filters %v", fs)
+	}
+	withStatus.Filters[1].Kind = glintv1.FilterKind_FILTER_KIND_NUMBER
+	_, err = f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: withStatus}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "The filter “Status” is for numbers, and the conditions on status in the main query hold text.") {
+		t.Errorf("a filter of the wrong kind gave %v", err)
+	}
+
 	bad := map[string][]*glintv1.ChartFilter{
+		"an unknown kind":  {{Id: orderDate().Id, Name: "Order date", Targets: orderDate().Targets, Kind: 99}},
 		"no name":          {{Id: orderDate().Id, Name: " ", Targets: orderDate().Targets}},
 		"no id":            {{Name: "Order date", Targets: orderDate().Targets}},
 		"no conditions":    {{Id: orderDate().Id, Name: "Order date"}},

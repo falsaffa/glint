@@ -55,8 +55,12 @@ message ChartFilter {
   // Chosen by whoever makes the filter: a UUID.
   string id = 1;
   string name = 2;
-  // The conditions it changes, as FilterTarget.target gives them.
+  // The conditions it changes, as FilterTarget.target gives them. They're all
+  // of the filter's kind.
   repeated string targets = 3;
+  // What its targets hold. Unspecified means dates, as in filters saved
+  // before there were kinds.
+  FilterKind kind = 4;
 }
 
 // What a folder shows about a chart.

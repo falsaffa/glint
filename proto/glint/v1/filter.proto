@@ -10,6 +10,27 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 service FilterService {
   // FindFilters lists the conditions in sql that can be filtered.
   rpc FindFilters(FindFiltersRequest) returns (FindFiltersResponse);
+  // ListFilterValues reads the values a text target's column holds, so a
+  // picker can offer them. It runs a read-only query on the database.
+  rpc ListFilterValues(ListFilterValuesRequest) returns (ListFilterValuesResponse);
+}
+
+message ListFilterValuesRequest {
+  string connection_id = 1;
+  string sql = 2;
+  // The target, as FilterTarget.target gives it.
+  string target = 3;
+}
+
+message ListFilterValuesResponse {
+  // The column's values, sorted, without empty ones.
+  repeated string values = 1;
+  // Whether the column has more values than these.
+  bool more = 2;
+  // Whether the values were read from the column. They can be only when the
+  // target is a plain column of a table in the synced schema; otherwise
+  // values is empty.
+  bool from_column = 3;
 }
 
 message FindFiltersRequest {

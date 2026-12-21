@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -48,6 +49,17 @@ type Filter struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
 	Targets []string `json:"targets"`
+	// Kind is what its targets hold. Empty means dates, as in filters saved
+	// before there were kinds, so a date filter is stored without one.
+	Kind filters.Kind `json:"kind,omitempty"`
+}
+
+// kind is what f's targets hold.
+func (f Filter) kind() filters.Kind {
+	if f.Kind == "" {
+		return filters.Date
+	}
+	return f.Kind
 }
 
 // Summary is what a folder shows about a chart.

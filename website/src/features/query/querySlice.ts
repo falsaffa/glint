@@ -4,8 +4,9 @@ import { chartClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
-import { FilterKind, type FilterValue } from '../../gen/glint/v1/filter_pb';
-import { columnLabel, fromProto, utf16Positions, type TimeValue } from '../filters/time';
+import type { FilterValue } from '../../gen/glint/v1/filter_pb';
+import { columnLabel, utf16Positions } from '../filters/time';
+import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 
 export interface QueryResult {
   columns: { name: string; type: string }[];
@@ -52,15 +53,17 @@ export interface SavedChart {
   filters: ChartFilter[];
 }
 
-/** A Chart Filter: a name for some time conditions in the SQL, whose period can be changed. */
+/** A Chart Filter: a name for some conditions in the SQL, whose value can be changed. */
 export interface ChartFilter {
   id: string;
   name: string;
+  /** What its conditions hold. They're all of one kind. */
+  kind: Kind;
   /** The conditions it changes, as FindFilters identifies them. */
   targets: string[];
 }
 
-/** Time conditions in the SQL that a filter can change. */
+/** Conditions on one column in the SQL that a filter can change. */
 export interface FoundTarget {
   target: string;
   /** Where they are: "main query" or "CTE recent_orders". */
@@ -68,8 +71,9 @@ export interface FoundTarget {
   /** The column side, as written. */
   column: string;
   columnName: string;
-  /** The period the SQL has now. Null if Glint can't put it into words. */
-  written: TimeValue | null;
+  kind: Kind;
+  /** The value the SQL has now. Null if Glint can't put it into words. */
+  written: FilterChoice | null;
   writtenSql: string;
   /** Where the conditions are in the SQL, in JavaScript string positions. */
   ranges: { from: number; to: number }[];
@@ -78,8 +82,8 @@ export interface FoundTarget {
 interface FiltersState {
   /** The chart's filters. */
   list: ChartFilter[];
-  /** Periods chosen for this viewing, by filter. They aren't changes to the chart. */
-  values: Record<string, TimeValue>;
+  /** Values chosen for this viewing, by filter. They aren't changes to the chart. */
+  values: Record<string, FilterChoice>;
   /** What the server found in the SQL most recently looked at. */
   found: { sql: string; connectionId: string | null; targets: FoundTarget[]; unreadable: string } | null;
   /** Identifies the current search. Null when not looking. */
@@ -151,9 +155,18 @@ function restore(state: QueryState, saved: SavedChart) {
   state.sql = saved.sql;
   state.chart = saved.draft;
   state.filters.list = saved.filters.map((f) => ({ ...f, targets: [...f.targets] }));
-  // Periods stay only for filters that are still there.
-  const ids = new Set(saved.filters.map((f) => f.id));
-  state.filters.values = Object.fromEntries(Object.entries(state.filters.values).filter(([id]) => ids.has(id)));
+  // Values stay only for filters that are still there, with the same kind.
+  state.filters.values = keepFitting(state.filters.values, saved.filters);
+}
+
+/** The values that are for one of the filters, and fit its kind. */
+function keepFitting(values: Record<string, FilterChoice>, list: ChartFilter[]): Record<string, FilterChoice> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([id, value]) => {
+      const filter = list.find((f) => f.id === id);
+      return filter && fits(value, filter.kind);
+    }),
+  );
 }
 
 /** What the editor's chart is now, to compare with what it was. */
@@ -229,19 +242,14 @@ export const runQuery = createAsyncThunk(
 /** Whether a target is in the main query itself, rather than a CTE or subquery. */
 const inMainQuery = (target: string) => target.startsWith('main/') && target.split('/').length === 3;
 
-/** Asks the server which time conditions in the SQL a filter can change. */
-/** Kinds of filters the Query page doesn't offer yet. */
-const laterKinds = new Set([FilterKind.TEXT, FilterKind.NUMBER, FilterKind.BOOLEAN]);
-
+/** Asks the server which conditions in the SQL a filter can change. */
 export const findFilters = createAsyncThunk(
   'query/findFilters',
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
     const position = utf16Positions(sql);
     try {
       const found = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
-      const { unreadable } = found;
-      // Only date filters can be changed here, until the other kinds have pickers.
-      const targets = found.targets.filter((t) => !laterKinds.has(t.kind));
+      const { unreadable, targets } = found;
       return {
         unreadable,
         targets: targets.map((t): FoundTarget => ({
@@ -249,7 +257,8 @@ export const findFilters = createAsyncThunk(
           place: t.place,
           column: t.column,
           columnName: t.columnName,
-          written: fromProto(t.written),
+          kind: kindFromProto(t.kind),
+          written: writtenChoice(t),
           writtenSql: t.writtenSql,
           ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
         })),
@@ -368,18 +377,26 @@ const querySlice = createSlice({
     filterTargetAssigned: {
       reducer: (state, { payload }: PayloadAction<{ target: string; filterId: string | null }>) => {
         const { filters } = state;
+        const into = filters.list.find((f) => f.id === payload.filterId);
+        const kind = filters.found?.targets.find((t) => t.target === payload.target)?.kind;
+        // A filter's conditions are all of one kind.
+        if (into && kind !== into.kind) {
+          return;
+        }
         release(filters, payload.target);
-        filters.list.find((f) => f.id === payload.filterId)?.targets.push(payload.target);
+        into?.targets.push(payload.target);
       },
       prepare: (target: string, filterId: string | null) => ({ payload: { target, filterId } }),
     },
     /** Makes a new filter from a target. */
     filterCreated: {
-      reducer: (state, { payload }: PayloadAction<{ target: string; id: string; name: string }>) => {
+      reducer: (state, { payload }: PayloadAction<{ target: string; id: string; name: string; kind: Kind }>) => {
         release(state.filters, payload.target);
-        state.filters.list.push({ id: payload.id, name: payload.name, targets: [payload.target] });
+        state.filters.list.push({ id: payload.id, name: payload.name, kind: payload.kind, targets: [payload.target] });
       },
-      prepare: (target: string, name: string) => ({ payload: { target, name, id: crypto.randomUUID() } }),
+      prepare: (target: string, name: string, kind: Kind) => ({
+        payload: { target, name, kind, id: crypto.randomUUID() },
+      }),
     },
     filterRenamed: (state, { payload }: PayloadAction<{ id: string; name: string }>) => {
       const filter = state.filters.list.find((f) => f.id === payload.id);
@@ -392,17 +409,16 @@ const querySlice = createSlice({
       delete state.filters.values[payload];
     },
     /** Chooses a period for this viewing, or with null, goes back to what the SQL says. */
-    filterValueChanged: (state, { payload }: PayloadAction<{ id: string; value: TimeValue | null }>) => {
+    filterValueChanged: (state, { payload }: PayloadAction<{ id: string; value: FilterChoice | null }>) => {
       if (payload.value) {
         state.filters.values[payload.id] = payload.value;
       } else {
         delete state.filters.values[payload.id];
       }
     },
-    /** Takes periods from the page's address, for the filters the chart has. */
-    filterValuesLoaded: (state, { payload }: PayloadAction<Record<string, TimeValue>>) => {
-      const ids = new Set(state.filters.list.map((f) => f.id));
-      state.filters.values = Object.fromEntries(Object.entries(payload).filter(([id]) => ids.has(id)));
+    /** Takes values from the page's address, for the filters the chart has. */
+    filterValuesLoaded: (state, { payload }: PayloadAction<Record<string, FilterChoice>>) => {
+      state.filters.values = keepFitting(payload, state.filters.list);
     },
     /** Forgets the current run, so that nothing arriving later is shown. */
     runDiscarded: (state) => {
@@ -439,7 +455,12 @@ const querySlice = createSlice({
           }
           filters.seen.push(t.target);
           if (!quiet && inMainQuery(t.target) && !assigned.has(t.target)) {
-            filters.list.push({ id: payload.ids[t.target]!, name: columnLabel(t.columnName), targets: [t.target] });
+            filters.list.push({
+              id: payload.ids[t.target]!,
+              name: columnLabel(t.columnName),
+              kind: t.kind,
+              targets: [t.target],
+            });
           }
         }
       })

@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   getSchema: vi.fn(),
   runQuery: vi.fn(),
   findFilters: vi.fn(),
+  listFilterValues: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({
   connectionClient: api,
@@ -69,6 +70,7 @@ beforeEach(() => {
     },
   });
   api.findFilters.mockReset().mockResolvedValue({ targets: [main], unreadable: '' });
+  api.listFilterValues.mockReset().mockResolvedValue({ values: [], more: false, fromColumn: false });
 });
 
 const sql = "SELECT count(*) AS n FROM orders WHERE created_at >= '2026-01-01'";
@@ -114,19 +116,113 @@ test('finds a time condition and changes its period without changing the SQL', a
   expect(await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' })).toBeTruthy();
 });
 
-test('only date conditions are offered here for now', async () => {
-  const status = {
-    ...target('main/where/status', 'main query'),
-    column: 'status',
-    columnName: 'status',
-    kind: FilterKind.TEXT,
+function ofKind(key: string, column: string, kind: FilterKind, written: object) {
+  return {
+    ...target(key, 'main query'),
+    column,
+    columnName: column,
+    kind,
+    written: undefined,
+    writtenSql: `${column} …`,
+    ...written,
   };
-  api.findFilters.mockResolvedValue({ targets: [status, main], unreadable: '' });
+}
+
+const status = ofKind('main/where/status', 'status', FilterKind.TEXT, {
+  writtenText: { values: ['paid'], negated: false },
+});
+const total = ofKind('main/where/total', 'total', FilterKind.NUMBER, {
+  writtenNumber: { from: { value: '10', inclusive: false } },
+});
+const isPaid = ofKind('main/where/is_paid', 'is_paid', FilterKind.BOOLEAN, { writtenBoolean: { value: true } });
+
+test('a text filter offers the column’s values, and takes typed ones', async () => {
+  api.findFilters.mockResolvedValue({ targets: [status], unreadable: '' });
+  api.listFilterValues.mockResolvedValue({ values: ['paid', 'refunded', 'sent'], more: true, fromColumn: true });
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
-  await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' });
-  expect(within(screen.getByRole('group', { name: 'Chart filters' })).getAllByRole('button')).toHaveLength(1);
-  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Status: paid' }));
+  await waitFor(() =>
+    expect(api.listFilterValues).toHaveBeenCalledWith({ connectionId: 'c1', sql, target: 'main/where/status' }),
+  );
+  expect(await screen.findByText('This column has more than 3 values. Type one that isn’t listed.')).toBeTruthy();
+  const input = screen.getByRole('combobox', { name: 'Values' });
+  fireEvent.focus(input);
+  fireEvent.click(input);
+  expect(await screen.findByRole('option', { name: 'refunded', hidden: true })).toBeTruthy();
+  fireEvent.change(input, { target: { value: 'on hold, maybe' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('radio', { name: 'Is not one of' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+  expect(lastRun().sql).toBe(sql);
+  expect(lastRun().filters).toEqual([
+    expect.objectContaining({
+      targets: ['main/where/status'],
+      name: 'Status',
+      value: { case: 'text', value: expect.objectContaining({ values: ['paid', 'on hold, maybe'], negated: true }) },
+    }),
+  ]);
+  expect(await screen.findByRole('button', { name: 'Status: Not paid, on hold, maybe' })).toBeTruthy();
+});
+
+test('a number filter takes a range', async () => {
+  api.findFilters.mockResolvedValue({ targets: [total], unreadable: '' });
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Total: > 10' }));
+  fireEvent.click(screen.getByRole('combobox', { name: 'Show rows where it’s' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Between' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'From' }), { target: { value: '20' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'To' }), { target: { value: '9.99' } });
+  expect(screen.getByText('At least From')).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByRole('textbox', { name: 'From' }), { target: { value: 'abc' } });
+  expect(screen.getByText('Enter a number, such as 10 or 9.99')).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox', { name: 'From' }), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+  expect(lastRun().filters?.[0]?.value).toEqual({
+    case: 'number',
+    value: expect.objectContaining({
+      from: expect.objectContaining({ value: '5', inclusive: true }),
+      to: expect.objectContaining({ value: '9.99', inclusive: true }),
+    }),
+  });
+  expect(await screen.findByRole('button', { name: 'Total: 5 to 9.99' })).toBeTruthy();
+});
+
+test('a true/false filter can be true, false, or any', async () => {
+  api.findFilters.mockResolvedValue({ targets: [isPaid], unreadable: '' });
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+
+  await choose('Is paid: True', 'False');
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+  expect(lastRun().filters?.[0]?.value).toEqual({ case: 'boolean', value: expect.objectContaining({ value: false }) });
+
+  await choose('Is paid: False', 'Any');
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
+  expect(lastRun().filters?.[0]?.value).toEqual({ case: 'any', value: expect.anything() });
+  expect(await screen.findByRole('button', { name: 'Is paid: Any' })).toBeTruthy();
+});
+
+test('a filter only changes conditions of its own kind', async () => {
+  api.findFilters.mockResolvedValue({ targets: [main, status], unreadable: '' });
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+  await screen.findByRole('button', { name: 'Status: paid' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }));
+  expect(await screen.findAllByText('Date')).toHaveLength(2);
+  const select = await screen.findByRole('combobox', { name: 'Filter for status in the main query' });
+  fireEvent.click(select);
+  expect(await screen.findByRole('option', { name: 'Status' })).toBeTruthy();
+  expect(screen.queryByRole('option', { name: 'Created at' })).toBeNull();
 });
 
 test('conditions in a CTE wait to be chosen, and one filter can change several', async () => {

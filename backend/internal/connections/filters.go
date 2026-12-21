@@ -2,11 +2,13 @@ package connections
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -36,6 +38,65 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 	return connect.NewResponse(res), nil
 }
 
+// MaxFilterValues is the most values ListFilterValues returns.
+const MaxFilterValues = 500
+
+// ListFilterValues reads the values a text target's column holds. It builds
+// its own SQL from names in the synced schema, never from the request, and
+// runs it read-only. The values go back to the person; they aren't kept.
+func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
+	conn, err := s.get(ctx, req.Msg.ConnectionId)
+	if err != nil {
+		return nil, fail("list filter values", err)
+	}
+	found, err := s.FindTargets(ctx, conn.ID, req.Msg.Sql)
+	if err != nil {
+		return nil, fail("list filter values", err)
+	}
+	var target *filters.Target
+	for i := range found.Targets {
+		if found.Targets[i].Key == req.Msg.Target {
+			target = &found.Targets[i]
+		}
+	}
+	switch {
+	case target == nil:
+		return nil, invalid("These conditions aren't in the SQL any more.")
+	case target.Kind != filters.Text:
+		return nil, invalid("Glint lists values only for text filters.")
+	case target.Source == nil:
+		return connect.NewResponse(&glintv1.ListFilterValuesResponse{}), nil
+	}
+	sql := valuesSQL(*target.Source, MaxFilterValues+1)
+	limits := source.Limits{Duration: 5 * time.Second, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
+	result, err := source.Query(ctx, conn.Source, sql, nil, limits)
+	var queryErr *source.QueryError
+	if errors.As(err, &queryErr) {
+		return nil, tell(connect.CodeFailedPrecondition, "Glint couldn't read this column's values: "+queryErr.Message)
+	}
+	if err != nil {
+		return nil, fail("list filter values", err)
+	}
+	res := &glintv1.ListFilterValuesResponse{FromColumn: true, More: result.Truncated}
+	for _, row := range result.Rows {
+		if len(res.Values) == MaxFilterValues {
+			res.More = true
+			break
+		}
+		if len(row) == 1 && row[0] != nil {
+			res.Values = append(res.Values, *row[0])
+		}
+	}
+	return connect.NewResponse(res), nil
+}
+
+// valuesSQL reads a column's distinct values, from names that are quoted.
+func valuesSQL(src filters.Source, limit int) string {
+	column := pgx.Identifier{src.Column}.Sanitize()
+	return fmt.Sprintf("SELECT DISTINCT %s::text FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d",
+		column, pgx.Identifier{src.Table.Schema, src.Table.Name}.Sanitize(), column, limit)
+}
+
 // charOffsets converts byte offsets in s into offsets in Unicode characters.
 func charOffsets(s string) func(int) int32 {
 	return func(b int) int32 { return int32(utf8.RuneCountInString(s[:b])) }
@@ -45,6 +106,21 @@ func charOffsets(s string) func(int) int32 {
 var KindToProto = map[filters.Kind]glintv1.FilterKind{
 	filters.Date: glintv1.FilterKind_FILTER_KIND_DATE, filters.Text: glintv1.FilterKind_FILTER_KIND_TEXT,
 	filters.Number: glintv1.FilterKind_FILTER_KIND_NUMBER, filters.Boolean: glintv1.FilterKind_FILTER_KIND_BOOLEAN,
+}
+
+// KindFromProto reads a filter kind from the API. Unspecified is a date, as
+// in filters saved before there were kinds. ok is false for a kind Glint
+// doesn't know.
+func KindFromProto(k glintv1.FilterKind) (kind filters.Kind, ok bool) {
+	if k == glintv1.FilterKind_FILTER_KIND_UNSPECIFIED {
+		return filters.Date, true
+	}
+	for kind, p := range KindToProto {
+		if p == k {
+			return kind, true
+		}
+	}
+	return "", false
 }
 
 // TextValuesToProto writes a list of values for the API. Nil stays nil.

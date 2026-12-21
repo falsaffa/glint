@@ -1,3 +1,4 @@
+import { FilterKind } from '../../gen/glint/v1/filter_pb';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -142,7 +143,7 @@ test('a new chart saves the filters found in its SQL', async () => {
 
   await waitFor(() => expect(api.createChart).toHaveBeenCalledTimes(1));
   expect(api.createChart.mock.calls[0]![0].input.filters).toEqual([
-    expect.objectContaining({ name: 'Created at', targets: ['main/where/created_at'] }),
+    expect.objectContaining({ name: 'Created at', kind: FilterKind.DATE, targets: ['main/where/created_at'] }),
   ]);
 });
 

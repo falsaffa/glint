@@ -113,6 +113,9 @@ type Target struct {
 	WrittenText   *TextValues
 	WrittenNumber *NumberRange
 	WrittenBool   *BoolValue
+	// Source is the synced table column the conditions are on, when the
+	// column side is just that column. It's nil otherwise, as for lower(name).
+	Source *Source
 	// WrittenSQL is the conditions as written, joined by AND.
 	WrittenSQL string
 	Conditions []Span
@@ -122,6 +125,12 @@ type Result struct {
 	Targets []Target
 	// Unreadable says why no targets could be looked for, if they couldn't.
 	Unreadable string
+}
+
+// Source is a column of a table in the synced schema.
+type Source struct {
+	Table  Table
+	Column string
 }
 
 // Table names a table in the synced schema.

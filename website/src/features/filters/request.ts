@@ -4,10 +4,10 @@ import { ChartFilterValueSchema, type ChartFilterValue } from '../../gen/glint/v
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import type { RootState } from '../../store';
 import { hasChanges } from '../query/changes';
-import { toProto } from './time';
+import { choiceToProto } from './value';
 
 /**
- * The filter periods to send with a run. A filter with a period that's no
+ * The filter values to send with a run. A filter with a value that's no
  * longer in the SQL stops the run, so it never runs without the filter.
  */
 export function filterRequest({ query }: RootState): { filters: FilterValue[]; refuse?: string } {
@@ -22,11 +22,15 @@ export function filterRequest({ query }: RootState): { filters: FilterValue[]; r
     if (current && (current.unreadable || filter.targets.some((t) => !current.targets.some((f) => f.target === t)))) {
       return {
         filters,
-        refuse: `The filter “${filter.name || 'Untitled'}” isn’t in the SQL any more. Use the chart’s own period for it, or fix it in Filters.`,
+        refuse: `The filter “${filter.name || 'Untitled'}” isn’t in the SQL any more. Use the chart’s own value for it, or fix it in Filters.`,
       };
     }
     filters.push(
-      create(FilterValueSchema, { targets: filter.targets, value: { case: 'time', value: toProto(value) } }),
+      create(FilterValueSchema, {
+        targets: filter.targets,
+        name: filter.name.trim(),
+        value: choiceToProto(value),
+      }),
     );
   }
   return { filters };
@@ -47,7 +51,7 @@ export function runRequest(state: RootState): {
     return request;
   }
   const values = Object.entries(filters.values).map(([filterId, value]) =>
-    create(ChartFilterValueSchema, { filterId, value: { case: 'time', value: toProto(value) } }),
+    create(ChartFilterValueSchema, { filterId, value: choiceToProto(value) }),
   );
   return { filters: [], chart: { id: saved.id, filters: values } };
 }

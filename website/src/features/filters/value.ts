@@ -1,0 +1,199 @@
+import { create } from '@bufbuild/protobuf';
+
+import {
+  AnyValueSchema,
+  BoolValueSchema,
+  FilterKind,
+  NumberRangeSchema,
+  TextValuesSchema,
+  type FilterTarget,
+  type FilterValue,
+} from '../../gen/glint/v1/filter_pb';
+import { decodeTime, describeTime, encodeTime, fromProto, toProto, type TimeValue } from './time';
+
+/** What a filter's conditions hold, which says what values it takes. */
+export type Kind = 'date' | 'text' | 'number' | 'boolean';
+
+export const kindNames: Record<Kind, string> = {
+  date: 'Date',
+  text: 'Text',
+  number: 'Number',
+  boolean: 'True/false',
+};
+
+/** One end of a number range: a number as written, such as 9.99. */
+export interface NumberBound {
+  value: string;
+  inclusive: boolean;
+}
+
+/**
+ * A value for a filter, in place of what its SQL says. Any means no condition
+ * at all; for dates, that's the period "All time".
+ */
+export type FilterChoice =
+  | { kind: 'date'; time: TimeValue }
+  | { kind: 'text'; values: string[]; negated: boolean }
+  | { kind: 'number'; from: NumberBound | null; to: NumberBound | null }
+  | { kind: 'boolean'; value: boolean; orEmpty?: boolean }
+  | { kind: 'any' };
+
+const kindsByProto: Record<number, Kind> = {
+  [FilterKind.UNSPECIFIED]: 'date',
+  [FilterKind.DATE]: 'date',
+  [FilterKind.TEXT]: 'text',
+  [FilterKind.NUMBER]: 'number',
+  [FilterKind.BOOLEAN]: 'boolean',
+};
+
+export function kindFromProto(kind: FilterKind): Kind {
+  return kindsByProto[kind] ?? 'date';
+}
+
+export function kindToProto(kind: Kind): FilterKind {
+  return { date: FilterKind.DATE, text: FilterKind.TEXT, number: FilterKind.NUMBER, boolean: FilterKind.BOOLEAN }[kind];
+}
+
+/** Whether a value can be a filter's of this kind. */
+export function fits(choice: FilterChoice, kind: Kind): boolean {
+  return choice.kind === kind || (choice.kind === 'any' && kind !== 'date');
+}
+
+/** The value for the API, as FilterValue and ChartFilterValue both hold it. */
+export function choiceToProto(choice: FilterChoice): FilterValue['value'] {
+  switch (choice.kind) {
+    case 'date':
+      return { case: 'time', value: toProto(choice.time) };
+    case 'text':
+      return { case: 'text', value: create(TextValuesSchema, { values: choice.values, negated: choice.negated }) };
+    case 'number':
+      return {
+        case: 'number',
+        value: create(NumberRangeSchema, { from: choice.from ?? undefined, to: choice.to ?? undefined }),
+      };
+    case 'boolean':
+      return { case: 'boolean', value: create(BoolValueSchema, { value: choice.value }) };
+    case 'any':
+      return { case: 'any', value: create(AnyValueSchema) };
+  }
+}
+
+/** What a target's SQL says now, as a value. Null if Glint can't put it into words. */
+export function writtenChoice(target: FilterTarget): FilterChoice | null {
+  switch (kindFromProto(target.kind)) {
+    case 'date': {
+      const time = fromProto(target.written);
+      return time ? { kind: 'date', time } : null;
+    }
+    case 'text':
+      return target.writtenText
+        ? { kind: 'text', values: [...target.writtenText.values], negated: target.writtenText.negated }
+        : null;
+    case 'number': {
+      const r = target.writtenNumber;
+      const bound = (b?: NumberBound) => (b ? { value: b.value, inclusive: b.inclusive } : null);
+      return r ? { kind: 'number', from: bound(r.from), to: bound(r.to) } : null;
+    }
+    case 'boolean': {
+      const b = target.writtenBoolean;
+      return b ? { kind: 'boolean', value: b.value, orEmpty: b.orEmpty } : null;
+    }
+  }
+}
+
+/** Whether a number range is a single number. */
+export function isEquals({ from, to }: { from: NumberBound | null; to: NumberBound | null }): boolean {
+  return !!from && !!to && from.inclusive && to.inclusive && from.value === to.value;
+}
+
+/** Puts a value into words, for a filter's button: "Last 30 days", "paid, sent", "≥ 10". */
+export function describeChoice(choice: FilterChoice): string {
+  switch (choice.kind) {
+    case 'date':
+      return describeTime(choice.time);
+    case 'any':
+      return 'Any';
+    case 'boolean':
+      return (choice.value ? 'True' : 'False') + (choice.orEmpty ? ' or empty' : '');
+    case 'text': {
+      const shown = choice.values.slice(0, 3).join(', ');
+      const more = choice.values.length > 3 ? ` +${choice.values.length - 3}` : '';
+      return `${choice.negated ? 'Not ' : ''}${shown}${more}`;
+    }
+    case 'number': {
+      const { from, to } = choice;
+      if (isEquals(choice)) {
+        return `= ${from!.value}`;
+      }
+      if (from && to && from.inclusive && to.inclusive) {
+        return `${from.value} to ${to.value}`;
+      }
+      const parts = [
+        from ? `${from.inclusive ? '≥' : '>'} ${from.value}` : '',
+        to ? `${to.inclusive ? '≤' : '<'} ${to.value}` : '',
+      ];
+      return parts.filter(Boolean).join(' and ');
+    }
+  }
+}
+
+/** A number as people write it: 12, -3.5, .5, or 1e6. The server reads the same. */
+export const numberPattern = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * Writes a value for the page's address. Periods are as encodeTime writes
+ * them; the rest are any, true, false, in:["a","b"], not-in:["a"], and
+ * n:[5,10] with ( or ) for an end that isn't included.
+ */
+export function encodeChoice(choice: FilterChoice): string {
+  switch (choice.kind) {
+    case 'date':
+      return encodeTime(choice.time);
+    case 'any':
+      return 'any';
+    case 'boolean':
+      return String(choice.value);
+    case 'text':
+      return `${choice.negated ? 'not-in' : 'in'}:${JSON.stringify(choice.values)}`;
+    case 'number': {
+      const { from, to } = choice;
+      return `n:${from?.inclusive ? '[' : '('}${from?.value ?? ''},${to?.value ?? ''}${to?.inclusive ? ']' : ')'}`;
+    }
+  }
+}
+
+/** Reads a value from the page's address. Null if it isn't one. */
+export function decodeChoice(text: string): FilterChoice | null {
+  if (text === 'any') {
+    return { kind: 'any' };
+  }
+  if (text === 'true' || text === 'false') {
+    return { kind: 'boolean', value: text === 'true' };
+  }
+  const list = /^(in|not-in):(.*)$/s.exec(text);
+  if (list) {
+    try {
+      const values: unknown = JSON.parse(list[2]!);
+      if (Array.isArray(values) && values.length > 0 && values.every((v) => typeof v === 'string')) {
+        return { kind: 'text', values: values as string[], negated: list[1] === 'not-in' };
+      }
+    } catch {
+      // Not a list.
+    }
+    return null;
+  }
+  const range = /^n:([[(])([^,]*),([^,]*)([\])])$/.exec(text);
+  if (range) {
+    const [, open, from, to, close] = range;
+    if ((!from && !to) || (from && !numberPattern.test(from)) || (to && !numberPattern.test(to))) {
+      return null;
+    }
+    return {
+      kind: 'number',
+      from: from ? { value: from, inclusive: open === '[' } : null,
+      to: to ? { value: to, inclusive: close === ']' } : null,
+    };
+  }
+  const time = decodeTime(text);
+  return time ? { kind: 'date', time } : null;
+}

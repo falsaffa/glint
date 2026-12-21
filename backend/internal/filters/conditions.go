@@ -26,6 +26,7 @@ type condition struct {
 	lits    []string // for text and numbers, as written
 	boolean BoolValue
 	written string
+	source  *Source
 }
 
 // clause finds the targets in a WHERE, JOIN … ON, or HAVING.
@@ -54,7 +55,7 @@ func (f *finder) clause(sc scope, name, place string, node *pg.Node) {
 			key += "#" + string(g[0].kind)
 		}
 		keys[key] = true
-		t := Target{Key: key, Place: place, Column: g[0].column, ColumnName: g[0].name, Kind: g[0].kind}
+		t := Target{Key: key, Place: place, Column: g[0].column, ColumnName: g[0].name, Kind: g[0].kind, Source: g[0].source}
 		switch t.Kind {
 		case Date:
 			t.Written = written(g)
@@ -135,9 +136,11 @@ func (f *finder) condition(sc scope, node *pg.Node) (condition, bool) {
 
 	col, ok := f.column(sc, e.Lexpr)
 	c.name = columnName(e.Lexpr)
+	c.source = f.source(sc, e.Lexpr)
 	if !ok && flipped[c.op] != "" {
 		col, ok = f.column(sc, e.Rexpr)
 		c.name = columnName(e.Rexpr)
+		c.source = f.source(sc, e.Rexpr)
 		valueNodes = []*pg.Node{e.Lexpr}
 		c.op = flipped[c.op]
 		columnTokens = f.tokensIn(int(f.tokens[operator].End), span.End)
@@ -353,7 +356,7 @@ func (f *finder) boolCondition(sc scope, node *pg.Node) (condition, bool) {
 	if len(tokens) == 0 {
 		return condition{}, false
 	}
-	c := condition{op: "is", kind: Boolean, boolean: value, name: columnName(column)}
+	c := condition{op: "is", kind: Boolean, boolean: value, name: columnName(column), source: f.source(sc, column)}
 	f.finish(&c, span, tokens)
 	return c, true
 }
@@ -549,12 +552,41 @@ func columnName(node *pg.Node) string {
 
 // columnType looks a column up in the synced schema, through the FROM clause.
 func (f *finder) columnType(sc scope, ref *pg.ColumnRef) columnKind {
+	_, _, typ, ok := f.resolve(sc, ref)
+	if !ok {
+		return unknownType
+	}
+	return kindOfType(typ)
+}
+
+// source is the synced table column that node is, if it's a plain column.
+func (f *finder) source(sc scope, node *pg.Node) *Source {
+	ref := node.GetColumnRef()
+	if ref == nil {
+		return nil
+	}
+	table, column, _, ok := f.resolve(sc, ref)
+	if !ok {
+		return nil
+	}
+	return &Source{Table: table, Column: column}
+}
+
+// resolve finds the one synced table column that ref names, and its type.
+func (f *finder) resolve(sc scope, ref *pg.ColumnRef) (Table, string, string, bool) {
 	var names []string
 	for _, field := range ref.Fields {
 		names = append(names, field.GetString_().GetSval())
 	}
+	if len(names) == 0 {
+		return Table{}, "", "", false
+	}
 	col := names[len(names)-1]
-	var found []string
+	type match struct {
+		table Table
+		typ   string
+	}
+	var found []match
 	for _, rv := range sc.tables {
 		switch len(names) {
 		case 1:
@@ -571,43 +603,47 @@ func (f *finder) columnType(sc scope, ref *pg.ColumnRef) columnKind {
 				continue
 			}
 		default:
-			return unknownType
+			return Table{}, "", "", false
 		}
-		columns, known := f.lookup(sc, rv)
+		table, columns, known := f.lookup(sc, rv)
 		if !known {
-			return unknownType
+			return Table{}, "", "", false
 		}
 		if typ, ok := columns[col]; ok {
-			found = append(found, typ)
+			found = append(found, match{table, typ})
 		}
 	}
 	if len(found) != 1 {
-		return unknownType
+		return Table{}, "", "", false
 	}
-	return kindOfType(found[0])
+	return found[0].table, col, found[0].typ, true
 }
 
-func (f *finder) lookup(sc scope, rv *pg.RangeVar) (map[string]string, bool) {
+func (f *finder) lookup(sc scope, rv *pg.RangeVar) (Table, map[string]string, bool) {
 	if rv.Schemaname == "" && sc.ctes[rv.Relname] {
-		return nil, false
+		return Table{}, nil, false
 	}
 	if rv.Schemaname != "" {
-		columns, ok := f.tables[Table{rv.Schemaname, rv.Relname}]
-		return columns, ok
+		t := Table{rv.Schemaname, rv.Relname}
+		columns, ok := f.tables[t]
+		return t, columns, ok
 	}
 	if columns, ok := f.tables[Table{"public", rv.Relname}]; ok {
-		return columns, true
+		return Table{"public", rv.Relname}, columns, true
 	}
-	var match map[string]string
+	var (
+		match   map[string]string
+		matched Table
+	)
 	for t, columns := range f.tables {
 		if t.Name == rv.Relname {
 			if match != nil {
-				return nil, false
+				return Table{}, nil, false
 			}
-			match = columns
+			match, matched = columns, t
 		}
 	}
-	return match, match != nil
+	return matched, match, match != nil
 }
 
 func isTimeType(t string) bool {

@@ -468,3 +468,29 @@ func TestOneColumnWithTwoKindsIsTwoTargets(t *testing.T) {
 		t.Errorf("got %q, want %q", keys, want)
 	}
 }
+
+func TestTargetsKnowTheirTableColumn(t *testing.T) {
+	sql := `WITH recent AS (SELECT * FROM orders WHERE region = 'north')
+SELECT * FROM recent r JOIN orders o ON o.id = r.id
+WHERE o.status = 'paid' AND lower(o.region) = 'south' AND r.kind = 'web' AND NOT o.is_paid`
+	want := map[string]string{
+		"region":          "public.orders.region",
+		"o.status":        "public.orders.status",
+		"lower(o.region)": "",
+		"r.kind":          "",
+		"o.is_paid":       "public.orders.is_paid",
+	}
+	found := Find(sql, orders)
+	if len(found.Targets) != len(want) {
+		t.Fatalf("found %+v", found.Targets)
+	}
+	for _, target := range found.Targets {
+		got := ""
+		if s := target.Source; s != nil {
+			got = s.Table.Schema + "." + s.Table.Name + "." + s.Column
+		}
+		if got != want[target.Column] {
+			t.Errorf("%s: got %q, want %q", target.Column, got, want[target.Column])
+		}
+	}
+}

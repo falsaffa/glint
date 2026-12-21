@@ -36,12 +36,18 @@ const (
 	// FilterServiceFindFiltersProcedure is the fully-qualified name of the FilterService's FindFilters
 	// RPC.
 	FilterServiceFindFiltersProcedure = "/glint.v1.FilterService/FindFilters"
+	// FilterServiceListFilterValuesProcedure is the fully-qualified name of the FilterService's
+	// ListFilterValues RPC.
+	FilterServiceListFilterValuesProcedure = "/glint.v1.FilterService/ListFilterValues"
 )
 
 // FilterServiceClient is a client for the glint.v1.FilterService service.
 type FilterServiceClient interface {
 	// FindFilters lists the conditions in sql that can be filtered.
 	FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error)
+	// ListFilterValues reads the values a text target's column holds, so a
+	// picker can offer them. It runs a read-only query on the database.
+	ListFilterValues(context.Context, *connect.Request[v1.ListFilterValuesRequest]) (*connect.Response[v1.ListFilterValuesResponse], error)
 }
 
 // NewFilterServiceClient constructs a client for the glint.v1.FilterService service. By default, it
@@ -61,12 +67,19 @@ func NewFilterServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(filterServiceMethods.ByName("FindFilters")),
 			connect.WithClientOptions(opts...),
 		),
+		listFilterValues: connect.NewClient[v1.ListFilterValuesRequest, v1.ListFilterValuesResponse](
+			httpClient,
+			baseURL+FilterServiceListFilterValuesProcedure,
+			connect.WithSchema(filterServiceMethods.ByName("ListFilterValues")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // filterServiceClient implements FilterServiceClient.
 type filterServiceClient struct {
-	findFilters *connect.Client[v1.FindFiltersRequest, v1.FindFiltersResponse]
+	findFilters      *connect.Client[v1.FindFiltersRequest, v1.FindFiltersResponse]
+	listFilterValues *connect.Client[v1.ListFilterValuesRequest, v1.ListFilterValuesResponse]
 }
 
 // FindFilters calls glint.v1.FilterService.FindFilters.
@@ -74,10 +87,18 @@ func (c *filterServiceClient) FindFilters(ctx context.Context, req *connect.Requ
 	return c.findFilters.CallUnary(ctx, req)
 }
 
+// ListFilterValues calls glint.v1.FilterService.ListFilterValues.
+func (c *filterServiceClient) ListFilterValues(ctx context.Context, req *connect.Request[v1.ListFilterValuesRequest]) (*connect.Response[v1.ListFilterValuesResponse], error) {
+	return c.listFilterValues.CallUnary(ctx, req)
+}
+
 // FilterServiceHandler is an implementation of the glint.v1.FilterService service.
 type FilterServiceHandler interface {
 	// FindFilters lists the conditions in sql that can be filtered.
 	FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error)
+	// ListFilterValues reads the values a text target's column holds, so a
+	// picker can offer them. It runs a read-only query on the database.
+	ListFilterValues(context.Context, *connect.Request[v1.ListFilterValuesRequest]) (*connect.Response[v1.ListFilterValuesResponse], error)
 }
 
 // NewFilterServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -93,10 +114,18 @@ func NewFilterServiceHandler(svc FilterServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(filterServiceMethods.ByName("FindFilters")),
 		connect.WithHandlerOptions(opts...),
 	)
+	filterServiceListFilterValuesHandler := connect.NewUnaryHandler(
+		FilterServiceListFilterValuesProcedure,
+		svc.ListFilterValues,
+		connect.WithSchema(filterServiceMethods.ByName("ListFilterValues")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.FilterService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FilterServiceFindFiltersProcedure:
 			filterServiceFindFiltersHandler.ServeHTTP(w, r)
+		case FilterServiceListFilterValuesProcedure:
+			filterServiceListFilterValuesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -108,4 +137,8 @@ type UnimplementedFilterServiceHandler struct{}
 
 func (UnimplementedFilterServiceHandler) FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FilterService.FindFilters is not implemented"))
+}
+
+func (UnimplementedFilterServiceHandler) ListFilterValues(context.Context, *connect.Request[v1.ListFilterValuesRequest]) (*connect.Response[v1.ListFilterValuesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FilterService.ListFilterValues is not implemented"))
 }

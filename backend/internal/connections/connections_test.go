@@ -787,6 +787,56 @@ func TestFiltersOfOtherKinds(t *testing.T) {
 	}
 }
 
+func TestListingATextFiltersValues(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `
+		CREATE TYPE channel AS ENUM ('web', 'store');
+		CREATE SCHEMA "Odd ""Schema""";
+		CREATE TABLE "Odd ""Schema"""."My Table" ("Region; DROP" varchar(20), via channel, n int);
+		INSERT INTO "Odd ""Schema"""."My Table" VALUES ('south', 'web', 1), ('north', 'store', 2), (NULL, 'web', 3), ('north', NULL, 4);
+		CREATE TABLE many (code text);
+		INSERT INTO many SELECT 'c' || lpad(i::text, 4, '0') FROM generate_series(1, 600) i`)
+	id := f.create(t)
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED {
+		t.Fatalf("connection: %v", conn)
+	}
+	list := func(sql string) (*glintv1.ListFilterValuesResponse, error) {
+		t.Helper()
+		found, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		if err != nil || len(found.Msg.Targets) != 1 {
+			t.Fatalf("finding filters in %s: %v %v", sql, found, err)
+		}
+		res, err := f.ListFilterValues(t.Context(), connect.NewRequest(&glintv1.ListFilterValuesRequest{
+			ConnectionId: id, Sql: sql, Target: found.Msg.Targets[0].Target,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+
+	res, err := list(`SELECT * FROM "Odd ""Schema"""."My Table" t WHERE t."Region; DROP" = 'x'`)
+	if err != nil || !res.FromColumn || res.More || strings.Join(res.Values, ",") != "north,south" {
+		t.Errorf("a varchar column gave %v, %v", res, err)
+	}
+	res, err = list(`SELECT * FROM "Odd ""Schema"""."My Table" WHERE via IN ('web')`)
+	if err != nil || strings.Join(res.Values, ",") != "store,web" {
+		t.Errorf("an enum column gave %v, %v", res, err)
+	}
+	res, err = list(`SELECT * FROM many WHERE code = 'x'`)
+	if err != nil || !res.More || len(res.Values) != 500 || res.Values[0] != "c0001" || res.Values[499] != "c0500" {
+		t.Errorf("600 values gave %d, more %v, %v", len(res.Values), res.GetMore(), err)
+	}
+	// An expression isn't a column, so its values can't be read.
+	res, err = list(`SELECT * FROM many WHERE lower(code) = 'x'`)
+	if err != nil || res.FromColumn || len(res.Values) != 0 {
+		t.Errorf("an expression gave %v, %v", res, err)
+	}
+	if _, err := list(`SELECT * FROM many WHERE length(code) > 3`); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a number target gave %v", err)
+	}
+}
+
 func TestTimeZonesAreChecked(t *testing.T) {
 	f := newFixture(t)
 	f.input.TimeZone = "Mars/Olympus_Mons"

@@ -42,7 +42,10 @@ func readFilters(in []*glintv1.ChartFilter) ([]Filter, error) {
 	)
 	for _, f := range in {
 		name := strings.TrimSpace(f.Name)
+		kind, knownKind := connections.KindFromProto(f.Kind)
 		switch {
+		case !knownKind:
+			return nil, invalid("Glint doesn't know one of the filters' kinds.")
 		case !validID(f.Id) || ids[f.Id]:
 			return nil, invalid("Each filter needs its own id.")
 		case name == "":
@@ -63,7 +66,10 @@ func readFilters(in []*glintv1.ChartFilter) ([]Filter, error) {
 			}
 			targets[t] = true
 		}
-		out = append(out, Filter{ID: f.Id, Name: name, Targets: f.Targets})
+		if kind == filters.Date {
+			kind = ""
+		}
+		out = append(out, Filter{ID: f.Id, Name: name, Targets: f.Targets, Kind: kind})
 	}
 	return out, nil
 }
@@ -87,8 +93,22 @@ func (s *Service) checkTargets(ctx context.Context, in Input) error {
 	if f, ok := missing(in.Filters, found); ok {
 		return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” isn't in the SQL any more. Fix it in Filters, or remove it.", f.Name))
 	}
+	byKey := map[string]filters.Target{}
+	for _, t := range found.Targets {
+		byKey[t.Key] = t
+	}
+	for _, f := range in.Filters {
+		for _, key := range f.Targets {
+			if t := byKey[key]; t.Kind != f.kind() {
+				return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” is for %s, and the conditions on %s in the %s hold %s. A filter's conditions are all of one kind.", f.Name, kindWords[f.kind()], t.Column, t.Place, kindWords[t.Kind]))
+			}
+		}
+	}
 	return nil
 }
+
+// kindWords says what each kind of filter holds, in a message.
+var kindWords = map[filters.Kind]string{filters.Date: "dates", filters.Text: "text", filters.Number: "numbers", filters.Boolean: "true or false"}
 
 // missing returns the first filter with a condition that isn't in found.
 func missing(list []Filter, found filters.Result) (Filter, bool) {
@@ -109,7 +129,7 @@ func missing(list []Filter, found filters.Result) (Filter, bool) {
 func filtersToProto(list []Filter) []*glintv1.ChartFilter {
 	var out []*glintv1.ChartFilter
 	for _, f := range list {
-		out = append(out, &glintv1.ChartFilter{Id: f.ID, Name: f.Name, Targets: f.Targets})
+		out = append(out, &glintv1.ChartFilter{Id: f.ID, Name: f.Name, Targets: f.Targets, Kind: connections.KindToProto[f.kind()]})
 	}
 	return out
 }

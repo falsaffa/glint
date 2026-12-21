@@ -26,12 +26,13 @@ import {
   type FoundTarget,
 } from '../query/querySlice';
 import { missingTargets } from './request';
-import { columnLabel, describeTime } from './time';
+import { columnLabel } from './time';
+import { describeChoice, kindNames, type Kind } from './value';
 
 export type Highlight = { from: number; to: number }[] | null;
 
 /**
- * Lists the time conditions found in the SQL, and makes them into the chart's
+ * Lists the conditions found in the SQL, and makes them into the chart's
  * filters. Pointing at one highlights it in the SQL.
  */
 export function FiltersButton({ onHighlight }: { onHighlight: (ranges: Highlight) => void }) {
@@ -102,7 +103,7 @@ function Panel({ onHighlight }: { onHighlight: (ranges: Highlight) => void }) {
       {list.length > 0 && (
         <Stack gap="xs">
           <Text size="sm" c="dimmed">
-            Anyone viewing the chart can change these periods, without changing the chart.
+            Anyone viewing the chart can change these, without changing the chart.
           </Text>
           {list.map((filter) => (
             <FilterCard key={filter.id} filter={filter} />
@@ -112,7 +113,7 @@ function Panel({ onHighlight }: { onHighlight: (ranges: Highlight) => void }) {
 
       <Stack gap="xs">
         <Text size="sm" fw={500}>
-          Time conditions in the SQL
+          Conditions in the SQL
         </Text>
         {current?.unreadable && (
           <Alert color="yellow" p="xs">
@@ -122,12 +123,13 @@ function Panel({ onHighlight }: { onHighlight: (ranges: Highlight) => void }) {
         {current && !current.unreadable && current.targets.length === 0 && (
           <Text size="sm" c="dimmed">
             Glint didn’t find any. Filters come from conditions such as{' '}
-            <Code>created_at &gt;= &apos;2026-01-01&apos;</Code> in a WHERE.
+            <Code>created_at &gt;= &apos;2026-01-01&apos;</Code> or <Code>status = &apos;paid&apos;</Code> in a WHERE.
           </Text>
         )}
         {!current && !finding && (
           <Text size="sm" c="dimmed">
-            Write a query with a time condition, such as <Code>created_at &gt;= &apos;2026-01-01&apos;</Code>.
+            Write a query with a condition, such as <Code>created_at &gt;= &apos;2026-01-01&apos;</Code> or{' '}
+            <Code>status = &apos;paid&apos;</Code>.
           </Text>
         )}
         {current?.targets.map((target) => (
@@ -145,6 +147,7 @@ function FilterCard({ filter }: { filter: ChartFilter }) {
   return (
     <Box p="xs" bd="1px solid var(--mantine-color-default-border)" style={{ borderRadius: 'var(--mantine-radius-sm)' }}>
       <Group gap="xs" wrap="nowrap" align="flex-end">
+        <KindBadge kind={filter.kind} mb={6} />
         <TextInput
           size="xs"
           flex={1}
@@ -203,11 +206,14 @@ function TargetRow({
       onBlur={() => onHighlight(null)}
     >
       <Stack gap={0} flex={1} miw={0}>
-        <Text size="xs" c="dimmed">
-          {target.place}
-        </Text>
+        <Group gap={6} wrap="nowrap">
+          <KindBadge kind={target.kind} />
+          <Text size="xs" c="dimmed" truncate="end">
+            {target.place}
+          </Text>
+        </Group>
         <Text size="sm" truncate="end">
-          <Code>{target.column}</Code> {target.written ? describeTime(target.written) : ''}
+          <Code>{target.column}</Code> {target.written ? describeChoice(target.written) : ''}
         </Text>
         {!target.written && (
           <Text size="xs" ff="monospace" c="dimmed" truncate="end">
@@ -222,7 +228,10 @@ function TargetRow({
         data={[
           { value: 'none', label: 'Not a filter' },
           { value: 'new', label: 'New filter' },
-          ...filters.map((f) => ({ value: f.id, label: f.name.trim() || 'Untitled filter' })),
+          // A filter's conditions are all of one kind.
+          ...filters
+            .filter((f) => f.kind === target.kind)
+            .map((f) => ({ value: f.id, label: f.name.trim() || 'Untitled filter' })),
         ]}
         value={owner?.id ?? 'none'}
         allowDeselect={false}
@@ -231,12 +240,21 @@ function TargetRow({
           if (choice === 'none') {
             dispatch(filterTargetAssigned(target.target, null));
           } else if (choice === 'new') {
-            dispatch(filterCreated(target.target, columnLabel(target.columnName)));
+            dispatch(filterCreated(target.target, columnLabel(target.columnName), target.kind));
           } else if (choice) {
             dispatch(filterTargetAssigned(target.target, choice));
           }
         }}
       />
     </Group>
+  );
+}
+
+/** Says what a filter or condition holds: Date, Text, Number, or True/false. */
+function KindBadge({ kind, mb }: { kind: Kind; mb?: number }) {
+  return (
+    <Badge size="xs" variant="light" color="gray" radius="sm" mb={mb} style={{ flexShrink: 0 }}>
+      {kindNames[kind]}
+    </Badge>
   );
 }
