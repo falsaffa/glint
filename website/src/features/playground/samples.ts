@@ -80,6 +80,21 @@ export const storeData: ChartData = {
   ],
 };
 
+/** Made-up steps from a visit to an order, for the funnel. */
+export const stepData: ChartData = {
+  columns: [
+    { name: 'step', type: 'text' },
+    { name: 'visitors', type: 'int8' },
+  ],
+  rows: [
+    ['Visited the store', '48210'],
+    ['Viewed a product', '27930'],
+    ['Added to cart', '9845'],
+    ['Started checkout', '5120'],
+    ['Placed an order', '3388'],
+  ],
+};
+
 /** Each example uses the weekly sample data, unless it names its own. */
 export const examples: { name: string; config: ChartConfig; data?: ChartData }[] = [
   {
@@ -197,6 +212,18 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       size: { column: 'customers', label: 'Customers' },
       colorBy: { column: 'region' },
       pointName: 'store',
+    },
+  },
+  {
+    name: 'Funnel',
+    data: stepData,
+    config: {
+      version: 1,
+      type: 'funnel',
+      title: { text: 'From visit to order', subtitle: 'Last 30 days' },
+      stages: { column: 'step' },
+      value: { column: 'visitors' },
+      labels: { percent: 'previous' },
     },
   },
 ];

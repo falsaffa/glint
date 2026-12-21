@@ -59,11 +59,23 @@ interface FieldProps {
   kind?: 'column' | 'number-column' | 'color' | 'show';
   /** Suggestions for a text value. */
   suggestions?: string[];
+  /** Names for this field's choices, where the usual ones don't fit. */
+  choiceLabels?: Record<string, string>;
   required?: boolean;
 }
 
 /** Edits one setting. */
-export function Field({ path, label, description, placeholder, fallback, kind, suggestions, required }: FieldProps) {
+export function Field({
+  path,
+  label,
+  description,
+  placeholder,
+  fallback,
+  kind,
+  suggestions,
+  required,
+  choiceLabels,
+}: FieldProps) {
   const { config, data, problems, change } = useChartForm();
   const schemas = schemasAt(schemaFor(config.type), path);
   const value = getAt(config, path);
@@ -141,7 +153,10 @@ export function Field({ path, label, description, placeholder, fallback, kind, s
     return (
       <Select
         {...common}
-        data={choices.map((choice) => ({ value: choice, label: choiceNames[choice] ?? capitalize(choice) }))}
+        data={choices.map((choice) => ({
+          value: choice,
+          label: choiceLabels?.[choice] ?? choiceNames[choice] ?? capitalize(choice),
+        }))}
         placeholder={placeholder}
         value={(value as string | undefined) ?? (fallback as string | undefined) ?? null}
         onChange={(next) => set(next ?? undefined)}

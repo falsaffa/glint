@@ -1,6 +1,7 @@
 import type {
   ChartConfig,
   ChartType,
+  FunnelChartConfig,
   PieChartConfig,
   ScatterChartConfig,
   SeriesChartConfig,
@@ -252,6 +253,8 @@ function rolesOf(config: ChartConfig): Roles {
       };
     case 'pie':
       return { category: config.slices.column, value: config.value.column, format: config.value.format };
+    case 'funnel':
+      return { category: config.stages.column, value: config.value.column, format: config.value.format };
     case 'scatter':
       return {
         category: config.pointName ?? config.colorBy?.column,
@@ -271,8 +274,11 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
   if (config.type === type) {
     return config;
   }
-  const { version, title, legend, colors } = config;
-  const shared = { version, ...(title && { title }), ...(legend && { legend }), ...(colors && { colors }) };
+  const { version, title } = config;
+  const shared = { version, ...(title && { title }) };
+  // A funnel has neither a legend nor a list of colors, so these wait for a type that has them.
+  const legend = 'legend' in config && config.legend ? { legend: config.legend } : {};
+  const colors = 'colors' in config && config.colors ? { colors: config.colors } : {};
   const hidden = 'tooltip' in config && config.tooltip?.show === false ? { tooltip: { show: false } } : {};
   const roles = rolesOf(config);
   const numbers = data.columns.filter((_, i) => isNumeric(data, i)).map((column) => column.name);
@@ -286,6 +292,8 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
     case 'series': {
       const series: SeriesChartConfig = {
         ...shared,
+        ...legend,
+        ...colors,
         ...hidden,
         type: 'series',
         x: { column: category },
@@ -297,6 +305,8 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
     case 'pie': {
       const pie: PieChartConfig = {
         ...shared,
+        ...legend,
+        ...colors,
         ...hidden,
         type: 'pie',
         slices: { column: category },
@@ -309,12 +319,24 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
       const across = roles.value2 ?? numbers.find((name) => name !== value) ?? value;
       const scatter: ScatterChartConfig = {
         ...shared,
+        ...legend,
+        ...colors,
         ...hidden,
         type: 'scatter',
         x: { column: across },
         y: { column: value, ...(format && { format }) },
       };
       return scatter;
+    }
+    case 'funnel': {
+      const funnel: FunnelChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'funnel',
+        stages: { column: category },
+        value: { column: value, ...(format && { format }) },
+      };
+      return funnel;
     }
   }
 }

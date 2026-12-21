@@ -1,5 +1,11 @@
 import { numberFormatter } from './format';
-import type { ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart } from './resolve';
+import {
+  stageShares,
+  type ResolvedFunnelChart,
+  type ResolvedPieChart,
+  type ResolvedScatterChart,
+  type ResolvedSeriesChart,
+} from './resolve';
 import type { ChartTheme } from './theme';
 
 interface Hovered {
@@ -61,6 +67,53 @@ export function pieTooltipContent(chart: ResolvedPieChart, colors: string[], the
     element('span', slice.name, { color: theme.mutedText }),
   );
   root.append(row, element('div', `${write(slice.text)} · ${share}`, { fontWeight: '600', marginTop: '2px' }));
+  return root;
+}
+
+/** Builds the tooltip for a stage: its value, and how it compares with the first and the one before. */
+export function funnelTooltipContent(
+  chart: ResolvedFunnelChart,
+  colors: string[],
+  theme: ChartTheme,
+  params: unknown,
+): HTMLElement | string {
+  const { dataIndex } = params as Hovered;
+  const stage = chart.stages[dataIndex];
+  if (!stage) {
+    return '';
+  }
+  const write = numberFormatter(tooltipFormat(chart.config.value.format));
+  const percent = numberFormatter({ type: 'percent', decimals: 1 });
+  const root = document.createElement('div');
+  const heading = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+  heading.append(
+    element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: colors[dataIndex]! }),
+    element('span', stage.name, { color: theme.mutedText }),
+  );
+  root.append(
+    heading,
+    element('div', stage.text === null ? 'No value' : write(stage.text), { fontWeight: '600', marginTop: '2px' }),
+  );
+  const shares = stageShares(chart, dataIndex);
+  const rows: [string, number | null][] = [
+    ['Of the first stage', dataIndex === 0 ? null : shares.first],
+    ['Of the stage before', shares.previous],
+  ];
+  for (const [label, share] of rows) {
+    if (share !== null) {
+      const row = element('div', '', {
+        display: 'flex',
+        justifyContent: 'space-between',
+        gap: '12px',
+        lineHeight: '20px',
+      });
+      row.append(
+        element('span', label, { color: theme.mutedText }),
+        element('span', percent(share), { fontWeight: '600' }),
+      );
+      root.append(row);
+    }
+  }
   return root;
 }
 

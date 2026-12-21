@@ -185,6 +185,17 @@ describe('the form', () => {
         y: { column: 'revenue' },
         color: 'red',
       },
+      ...formats.map((format): ChartConfig => ({
+        version: 1,
+        type: 'funnel',
+        title: { text: 'A' },
+        stages: { column: 'quarter', names: { Q1: 'First' }, colors: { Q1: 'red' } },
+        value: { column: 'revenue', format },
+        sort: 'descending',
+        labels: { show: true, percent: 'previous' },
+        color: 'red',
+        tooltip: { show: false },
+      })),
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -290,6 +301,15 @@ describe('the form', () => {
     expect(validateConfig(latest.config).ok).toBe(true);
     choose('Bar and line');
     expect(latest.config).toEqual({ ...base, title: { text: 'Sales' } });
+    choose('Funnel');
+    expect(latest.config).toEqual({
+      version: 1,
+      type: 'funnel',
+      title: { text: 'Sales' },
+      stages: { column: 'week' },
+      value: { column: 'revenue' },
+    });
+    expect(validateConfig(latest.config).ok).toBe(true);
     choose('Scatter');
     expect(latest.config).toEqual({
       version: 1,

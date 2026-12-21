@@ -13,12 +13,13 @@ import {
   resolveChart,
   type ChartData,
   type ResolvedChart,
+  type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
   type ResolvedSeriesChart,
 } from './resolve';
 import { chartThemes } from './theme';
-import { scatterTooltipContent, tooltipContent } from './tooltip';
+import { funnelTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
 import { formatPath, parseConfig, validateConfig } from './validate';
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
@@ -215,11 +216,96 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "scatter".',
+      'type: "type" must be one of: "series", "pie", "scatter", "funnel".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
     ]);
+  });
+});
+
+describe('funnels', () => {
+  const funnel: ChartConfig = { version: 1, type: 'funnel', stages: { column: 'step' }, value: { column: 'n' } };
+  const data = (...rows: (string | null)[][]) => table({ step: 'text', n: 'int8' }, ...rows);
+  const plot = (config: ChartConfig, rows: ChartData) => resolved(config, rows) as ResolvedFunnelChart;
+  const labels = (config: ChartConfig, rows: ChartData) => {
+    type Bars = { label: { formatter: (p: { dataIndex: number }) => string }; data: { value: number }[] };
+    const option = compileChart(plot(config, rows), chartThemes.light) as unknown as {
+      series: [{ data: number[] }, Bars];
+      xAxis: { max: number };
+      yAxis: { data: string[] };
+    };
+    const [spacer, series] = option.series;
+    return {
+      option,
+      spacer,
+      series,
+      text: series.data.map((_, i) => series.label.formatter({ dataIndex: i })),
+    };
+  };
+
+  test("keeps the query's order and each stage's own width, even when a step grows", () => {
+    const rows = data(['Visit', '100'], ['Cart', '40'], ['Return', '60']);
+    expect(plot(funnel, rows).stages.map((stage) => stage.name)).toEqual(['Visit', 'Cart', 'Return']);
+    const { option, spacer, series, text } = labels(funnel, rows);
+    expect(option.yAxis.data).toEqual(['Visit', 'Cart', 'Return']);
+    expect(series.data.map((item) => item.value)).toEqual([100, 40, 60]);
+    expect(option.xAxis.max).toBe(100);
+    // Each stage is centered by an unseen bar before it.
+    expect(spacer.data).toEqual([0, 30, 20]);
+    const percent = (n: number) => n.toLocaleString(undefined, { style: 'percent', minimumFractionDigits: 1 });
+    expect(text).toEqual([`100 (${percent(1)})`, `40 (${percent(0.4)})`, `60 (${percent(0.6)})`]);
+    expect(labels({ ...funnel, labels: { percent: 'previous' } }, rows).text).toEqual([
+      '100',
+      `40 (${percent(0.4)})`,
+      `60 (${percent(1.5)})`,
+    ]);
+    expect(labels({ ...funnel, labels: { percent: 'none' } }, rows).text[1]).toBe('40');
+  });
+
+  test('sorts by value only when asked, with empty stages last', () => {
+    const chart = plot({ ...funnel, sort: 'descending' }, data(['a', '1'], ['b', null], ['c', '3']));
+    expect(chart.stages.map((stage) => stage.name)).toEqual(['c', 'a', 'b']);
+  });
+
+  test('draws a stage without a value empty, with a warning', () => {
+    const rows = data(['a', '5'], ['b', null], ['c', '2']);
+    expect(plot(funnel, rows).warnings).toEqual(['1 stage without a value in "n" is drawn empty.']);
+    const { series, text } = labels(funnel, rows);
+    expect(series.data[1]!.value).toBe(0);
+    expect(text[1]).toBe('No value');
+  });
+
+  test('uses one color for every stage unless asked', () => {
+    const chart = plot(
+      { ...funnel, stages: { column: 'step', colors: { b: 'red' } } },
+      data(['a', '1'], ['b', '1'], ['c', '1']),
+    );
+    const colors = (
+      compileChart(chart, chartThemes.light) as unknown as { series: { data: { itemStyle: { color: string } }[] }[] }
+    ).series[1]!.data.map((item) => item.itemStyle.color);
+    const first = chartThemes.light.palette[0]!;
+    expect(colors).toEqual([first, 'red', first]);
+  });
+
+  test.each([
+    ['repeated stages', data(['a', '1'], ['a', '2']), 'GROUP BY'],
+    ['negative values', data(['a', '-1']), 'fewer than nothing'],
+    ['text values', data(['a', 'lots']), "isn't a number"],
+    ['too many stages', data(...Array.from({ length: 51 }, (_, i) => [String(i), '1'])), 'too many to follow'],
+  ])('explains %s', (_name, rows, message) => {
+    expect(resolveError(funnel, rows)).toContain(message);
+  });
+
+  test('compares each stage in the tooltip, as text', () => {
+    const chart = plot(funnel, data(['<i>Visit</i>', '200'], ['Buy', '50']));
+    const content = (i: number) =>
+      funnelTooltipContent(chart, ['#000', '#000'], chartThemes.light, { dataIndex: i }) as HTMLElement;
+    expect(content(0).querySelector('i')).toBeNull();
+    expect(content(0).textContent).toContain('<i>Visit</i>');
+    expect(content(0).textContent).not.toContain('Of the');
+    expect(content(1).textContent).toContain('Of the first stage');
+    expect(content(1).textContent).toContain('Of the stage before');
   });
 });
 

@@ -69,6 +69,15 @@ export function ScatterChartIcon(props: IconProps) {
   );
 }
 
+/** Bars that narrow from the top, for a funnel. */
+export function FunnelChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 5h18M6 10h12M9 15h6M11 20h2" />
+    </Icon>
+  );
+}
+
 /** A chart of a type this release doesn't know. */
 export function ChartIcon(props: IconProps) {
   return (

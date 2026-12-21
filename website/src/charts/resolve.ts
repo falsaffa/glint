@@ -1,5 +1,6 @@
 import type {
   ChartConfig,
+  FunnelChartConfig,
   PieChartConfig,
   ScatterChartConfig,
   SeriesChartConfig,
@@ -20,7 +21,7 @@ export interface ChartData {
 }
 
 /** A chart with its data in place, independent of any charting library. */
-export type ResolvedChart = ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart;
+export type ResolvedChart = ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart | ResolvedFunnelChart;
 
 export interface ResolvedSeriesChart {
   type: 'series';
@@ -68,6 +69,26 @@ export interface Slice {
   /** The value as Postgres printed it. */
   text: string;
   /** A color from the config, if it has one for this slice. */
+  color: string | null;
+}
+
+export interface ResolvedFunnelChart {
+  type: 'funnel';
+  config: FunnelChartConfig;
+  /** From the top, in the order they're drawn. */
+  stages: Stage[];
+  /** The largest value, which the widest stage stands for. */
+  largest: number;
+  warnings: string[];
+}
+
+export interface Stage {
+  name: string;
+  /** Null where the row has no value: the stage is drawn empty. */
+  value: number | null;
+  /** The value as Postgres printed it. */
+  text: string | null;
+  /** A color from the config, if it has one for this stage. */
   color: string | null;
 }
 
@@ -131,6 +152,8 @@ export function resolveChart(config: ChartConfig, data: ChartData): Checked<Reso
         return { ok: true, value: resolvePie(config, data) };
       case 'scatter':
         return { ok: true, value: resolveScatter(config, data) };
+      case 'funnel':
+        return { ok: true, value: resolveFunnel(config, data) };
     }
   } catch (error) {
     if (error instanceof Unresolvable) {
@@ -430,6 +453,97 @@ function resolvePie(config: PieChartConfig, data: ChartData): ResolvedPieChart {
   }
   warnAboutGray(slices, config.colors, 'slice', 'slices', warnings);
   return { type: 'pie', config, slices, total, warnings };
+}
+
+function resolveFunnel(config: FunnelChartConfig, data: ChartData): ResolvedFunnelChart {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const nameColumn = find(config.stages.column, ['stages', 'column']);
+  const valueColumn = find(config.value.column, ['value', 'column']);
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+  const warnings = initialWarnings(data);
+  if (data.rows.length > maxSeries) {
+    throw new Unresolvable({
+      path: ['stages', 'column'],
+      message: `This makes ${data.rows.length.toLocaleString()} stages, which is too many to follow. A funnel works best with a few steps, so combine some in the SQL.`,
+    });
+  }
+
+  const seen = new Set<string | null>();
+  const names = new Map<string, number>();
+  const stages: Stage[] = [];
+  let empty = 0;
+  for (const row of data.rows) {
+    const key = row[nameColumn]!;
+    if (seen.has(key)) {
+      throw new Unresolvable({
+        path: ['stages', 'column'],
+        message: `"${config.stages.column}" has several rows for ${quote(key ?? 'null')}, but each stage can only have one. Add up the rows in the SQL with GROUP BY.`,
+      });
+    }
+    seen.add(key);
+    const text = row[valueColumn]!;
+    let value: number | null = null;
+    if (text === null) {
+      empty++;
+    } else {
+      value = parseNumber(text);
+      if (value === null) {
+        throw new Unresolvable({
+          path: ['value', 'column'],
+          message: `"${config.value.column}" contains ${quote(text)}, which isn't a number.`,
+        });
+      }
+      if (value < 0) {
+        throw new Unresolvable({
+          path: ['value', 'column'],
+          message: `"${config.value.column}" contains ${text}, and a stage can't hold fewer than nothing.`,
+        });
+      }
+    }
+    const name = key ?? 'null';
+    // Charting libraries tell stages apart by name, so make each one unique.
+    const shown = config.stages.names?.[name] ?? name;
+    const uses = (names.get(shown) ?? 0) + 1;
+    names.set(shown, uses);
+    stages.push({
+      name: uses > 1 ? `${shown} (${uses})` : shown,
+      value,
+      text,
+      color: config.stages.colors?.[name] ?? null,
+    });
+  }
+  if (empty > 0) {
+    warnings.push(
+      `${count(empty, 'stage')} without a value in "${config.value.column}" ${empty === 1 ? 'is' : 'are'} drawn empty.`,
+    );
+  }
+  if (config.sort && config.sort !== 'none') {
+    const direction = config.sort === 'descending' ? -1 : 1;
+    // Stages without a value go last, whichever way.
+    stages.sort((a, b) =>
+      a.value === null || b.value === null
+        ? Number(a.value === null) - Number(b.value === null)
+        : direction * (a.value - b.value),
+    );
+  }
+  const largest = Math.max(0, ...stages.map((stage) => stage.value ?? 0));
+  return { type: 'funnel', config, stages, largest, warnings };
+}
+
+/** A stage's share of the first stage, and of the stage before. Null where there's nothing to divide by. */
+export function stageShares(
+  chart: ResolvedFunnelChart,
+  index: number,
+): { first: number | null; previous: number | null } {
+  const value = chart.stages[index]?.value ?? null;
+  const share = (base: number | null | undefined) => (value === null || !base ? null : value / base);
+  return { first: share(chart.stages[0]?.value), previous: index === 0 ? null : share(chart.stages[index - 1]?.value) };
 }
 
 function resolveScatter(config: ScatterChartConfig, data: ChartData): ResolvedScatterChart {

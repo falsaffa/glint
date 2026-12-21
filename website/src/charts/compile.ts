@@ -1,18 +1,20 @@
 import type { BarSeriesOption, LineSeriesOption, PieSeriesOption, ScatterSeriesOption } from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
-import type { ChartConfig, YAxisConfig } from './config';
+import type { SeriesChartConfig, YAxisConfig } from './config';
 import { numberFormatter } from './format';
-import type {
-  Point,
-  ResolvedChart,
-  ResolvedPieChart,
-  ResolvedScatterChart,
-  ResolvedSeries,
-  ResolvedSeriesChart,
+import {
+  stageShares,
+  type Point,
+  type ResolvedChart,
+  type ResolvedFunnelChart,
+  type ResolvedPieChart,
+  type ResolvedScatterChart,
+  type ResolvedSeries,
+  type ResolvedSeriesChart,
 } from './resolve';
-import { groupColors, seriesColors, sliceColors, type ChartTheme } from './theme';
-import { pieTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
+import { groupColors, seriesColors, sliceColors, stageColors, type ChartTheme } from './theme';
+import { funnelTooltipContent, pieTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
 
 type SeriesOption = BarSeriesOption | LineSeriesOption;
 
@@ -30,6 +32,8 @@ export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCo
       return compilePie(chart, theme);
     case 'scatter':
       return compileScatter(chart, theme);
+    case 'funnel':
+      return compileFunnel(chart, theme);
   }
 }
 
@@ -85,8 +89,11 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): ECha
   };
 }
 
+/** The settings around the plot, which some types of chart leave out. */
+type Frame = Pick<SeriesChartConfig, 'title' | 'legend'>;
+
 /** Space for the title and the legend. */
-function layout(config: ChartConfig, showLegend: boolean) {
+function layout(config: Frame, showLegend: boolean) {
   const side = config.legend?.position ?? 'top';
   return {
     titleHeight: config.title ? (config.title.subtitle ? 56 : 34) : 0,
@@ -95,7 +102,7 @@ function layout(config: ChartConfig, showLegend: boolean) {
   };
 }
 
-function compileTitle({ title }: ChartConfig, theme: ChartTheme) {
+function compileTitle({ title }: Frame, theme: ChartTheme) {
   return (
     title && {
       text: title.text,
@@ -109,7 +116,7 @@ function compileTitle({ title }: ChartConfig, theme: ChartTheme) {
   );
 }
 
-function compileLegend(config: ChartConfig, names: string[], showByDefault: boolean, theme: ChartTheme) {
+function compileLegend(config: Frame, names: string[], showByDefault: boolean, theme: ChartTheme) {
   const { show, position = 'top' } = config.legend ?? {};
   const vertical = position === 'left' || position === 'right';
   return {
@@ -429,6 +436,83 @@ function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOpti
         },
       ],
     }),
+  };
+}
+
+function compileFunnel(chart: ResolvedFunnelChart, theme: ChartTheme): EChartsCoreOption {
+  const { config, stages, largest } = chart;
+  const colors = stageColors(chart, theme);
+  const { show: showLabels = true, percent = 'first' } = config.labels ?? {};
+  const { titleHeight } = layout(config, false);
+  const value = numberFormatter(config.value.format);
+  const share = numberFormatter({ type: 'percent', decimals: 1 });
+  const label = (index: number) => {
+    const stage = stages[index]!;
+    const text = stage.text === null ? 'No value' : value(stage.text);
+    const part = percent === 'none' ? null : stageShares(chart, index)[percent];
+    return part === null ? text : `${text} (${share(part)})`;
+  };
+  const top = largest || 1;
+
+  // Each stage is a bar as wide as its own value, centered by an unseen bar
+  // before it. Glint never reorders, caps, or tapers stages to look more like
+  // a funnel, so a stage with more than the one before is wider.
+  const spacer: BarSeriesOption = {
+    type: 'bar',
+    stack: 'funnel',
+    silent: true,
+    tooltip: { show: false },
+    itemStyle: { color: 'transparent' },
+    emphasis: { disabled: true },
+    data: stages.map((stage) => (top - (stage.value ?? 0)) / 2),
+  };
+  const bars: BarSeriesOption = {
+    type: 'bar',
+    stack: 'funnel',
+    barCategoryGap: '16%',
+    itemStyle: { borderRadius: 4 },
+    label: {
+      show: showLabels,
+      position: 'right',
+      color: theme.text,
+      formatter: ({ dataIndex }: { dataIndex: number }) => label(dataIndex),
+    },
+    data: stages.map((stage, i) => ({ value: stage.value ?? 0, itemStyle: { color: colors[i] } })),
+  };
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    title: compileTitle(config, theme),
+    grid: {
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+      top: titleHeight + 8,
+      bottom: 8,
+      left: 8,
+      // Room for the label beside the widest stage.
+      right: showLabels ? 140 : 16,
+    },
+    xAxis: { type: 'value', show: false, min: 0, max: top },
+    yAxis: {
+      type: 'category',
+      // The first stage is at the top.
+      inverse: true,
+      data: stages.map((stage) => stage.name),
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: theme.text, width: 160, overflow: 'truncate' },
+    },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: 'item',
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => funnelTooltipContent(chart, colors, theme, params),
+    },
+    series: [spacer, bars],
   };
 }
 

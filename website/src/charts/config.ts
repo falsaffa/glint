@@ -127,18 +127,21 @@ const common = {
       align: z.enum(['left', 'center', 'right']).optional(),
     })
     .optional(),
-  legend: z
-    .strictObject({
-      show: z.boolean().optional().describe('The default is to show it when it tells things apart.'),
-      position: z.enum(['top', 'bottom', 'left', 'right']).optional(),
-    })
-    .optional(),
 };
+
+/** For charts whose colors stand for something that a legend can name. */
+const legend = z
+  .strictObject({
+    show: z.boolean().optional().describe('The default is to show it when it tells things apart.'),
+    position: z.enum(['top', 'bottom', 'left', 'right']).optional(),
+  })
+  .optional();
 
 /** Bars, lines, or both, along an X axis. */
 const seriesChart = z
   .strictObject({
     ...common,
+    legend,
     type: z.literal('series'),
     x: xAxis,
     y: z.array(yAxis).min(1).max(2).optional().describe('One or two Y axes. The default is one on the left.'),
@@ -227,6 +230,7 @@ const seriesChart = z
 /** Shares of a whole: one slice for each row. */
 const pieChart = z.strictObject({
   ...common,
+  legend,
   type: z.literal('pie'),
   slices: z
     .strictObject({
@@ -273,6 +277,7 @@ const scatterAxis = <F extends z.ZodType>(format: F) =>
 const scatterChart = z
   .strictObject({
     ...common,
+    legend,
     type: z.literal('scatter'),
     x: scatterAxis(format).describe('Numbers, or dates and times.'),
     y: scatterAxis(valueFormat).describe('Numbers.'),
@@ -312,12 +317,45 @@ const scatterChart = z
     }
   });
 
-export const chartConfigSchema = z.discriminatedUnion('type', [seriesChart, pieChart, scatterChart]);
+/** Steps that things go through, each as wide as how many reached it. */
+const funnelChart = z.strictObject({
+  ...common,
+  type: z.literal('funnel'),
+  stages: z
+    .strictObject({
+      column: columnName.describe('The column that names the stages.'),
+      names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+      colors: z.record(z.string(), color).optional().describe('Colors for particular stages.'),
+    })
+    .describe('One stage for each row, from the top.'),
+  value: z
+    .strictObject({ column: columnName.describe('How many reached each stage.'), format: valueFormat.optional() })
+    .describe('How wide each stage is.'),
+  sort: z
+    .enum(['none', 'descending', 'ascending'])
+    .optional()
+    .describe("The order of the stages, from the top. The default is the query's own order."),
+  labels: z
+    .strictObject({
+      show: z.boolean().optional().describe('The default is true.'),
+      percent: z
+        .enum(['first', 'previous', 'none'])
+        .optional()
+        .describe('Adds the percentage of the first stage, or of the stage before. The default is first.'),
+    })
+    .optional()
+    .describe("Each stage's value, beside it."),
+  color: color.optional().describe('The color of every stage. The default is the first chart color.'),
+  tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
+});
+
+export const chartConfigSchema = z.discriminatedUnion('type', [seriesChart, pieChart, scatterChart, funnelChart]);
 
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
 export type ChartType = ChartConfig['type'];
 export type SeriesChartConfig = z.infer<typeof seriesChart>;
 export type PieChartConfig = z.infer<typeof pieChart>;
+export type FunnelChartConfig = z.infer<typeof funnelChart>;
 export type ScatterChartConfig = z.infer<typeof scatterChart>;
 export type SeriesConfig = SeriesChartConfig['series'][number];
 export type YAxisConfig = NonNullable<SeriesChartConfig['y']>[number];

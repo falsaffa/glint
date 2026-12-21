@@ -18,7 +18,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ChartConfig, PieChartConfig, ScatterChartConfig, SeriesChartConfig } from '../config';
+import type { ChartConfig, FunnelChartConfig, PieChartConfig, ScatterChartConfig, SeriesChartConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import { resolveChart, type ChartData } from '../resolve';
 import { chartThemes, seriesColors } from '../theme';
@@ -60,6 +60,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         {config.type === 'series' && <SeriesChartSections />}
         {config.type === 'pie' && <PieChartSections />}
         {config.type === 'scatter' && <ScatterChartSections />}
+        {config.type === 'funnel' && <FunnelChartSections />}
       </Stack>
     </FormContext>
   );
@@ -168,6 +169,44 @@ function PieChartSections() {
   );
 }
 
+const percentChoices = { first: 'Of the first stage', previous: 'Of the stage before', none: 'No percentage' };
+
+function FunnelChartSections() {
+  const { config, data } = useChartForm();
+  const funnel = config as FunnelChartConfig;
+  return (
+    <Accordion defaultValue="stages" variant="separated">
+      <Section id="stages" title="Stages">
+        <Pair>
+          <Field path={['stages', 'column']} label="Stage column" kind="column" required />
+          <Field path={['value', 'column']} label="Value column" kind="number-column" required />
+        </Pair>
+        <FormatFields path={['value', 'format']} label="Value format" />
+        <Field
+          path={['sort']}
+          label="Order"
+          fallback="none"
+          description="Stages are as wide as their value, and never reordered unless you choose."
+        />
+      </Section>
+      <Section id="labels" title="Labels">
+        <Field path={['labels', 'show']} label="Write values next to the stages" fallback={true} />
+        {funnel.labels?.show !== false && (
+          <Field path={['labels', 'percent']} label="Percentage" fallback="first" choiceLabels={percentChoices} />
+        )}
+      </Section>
+      <Section id="names" title="Names and colors of stages">
+        <Field path={['color']} label="Color of every stage" kind="color" />
+        <SplitValues column={funnel.stages.column} data={data} path={['stages']} />
+      </Section>
+      <TitleSection />
+      <Section id="layout" title="Tooltip">
+        <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+      </Section>
+    </Accordion>
+  );
+}
+
 function ScatterChartSections() {
   const { config, data } = useChartForm();
   const scatter = config as ScatterChartConfig;
@@ -257,6 +296,7 @@ function ColorSection() {
 function ColorFields() {
   const { config, change } = useChartForm();
   const { palette } = chartThemes[useComputedColorScheme('light')];
+  const colors = 'colors' in config ? config.colors : undefined;
   return (
     <>
       <SegmentedControl
@@ -265,15 +305,15 @@ function ColorFields() {
           { value: 'default', label: 'Default' },
           { value: 'custom', label: 'Custom' },
         ]}
-        value={config.colors ? 'custom' : 'default'}
+        value={colors ? 'custom' : 'default'}
         onChange={(choice) => change(setValue(config, ['colors'], choice === 'custom' ? [...palette] : undefined))}
       />
       <Text size="sm" c="dimmed">
-        {config.colors
+        {colors
           ? 'Taken in order. They stay the same in light and dark mode.'
           : 'Glint’s own colors, which adapt to light and dark mode.'}
       </Text>
-      {config.colors?.map((_, i) => (
+      {colors?.map((_, i) => (
         <Group key={i} align="flex-end" wrap="nowrap">
           <Box flex={1}>
             <Field path={['colors', i]} label={`Color ${i + 1}`} kind="color" />
@@ -281,9 +321,7 @@ function ColorFields() {
           <RemoveButton label={`Remove color ${i + 1}`} onClick={() => change(removeItem(config, 'colors', i))} />
         </Group>
       ))}
-      {config.colors && (
-        <AddButton onClick={() => change(addItem(config, 'colors', palette[0]))}>Add a color</AddButton>
-      )}
+      {colors && <AddButton onClick={() => change(addItem(config, 'colors', palette[0]))}>Add a color</AddButton>}
     </>
   );
 }

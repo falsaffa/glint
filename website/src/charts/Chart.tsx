@@ -77,6 +77,10 @@ function describe(chart: ResolvedChart): string {
     const { config, slices } = chart;
     return `${title}A pie chart of ${config.value.column} by ${config.slices.column}, with ${slices.length} ${slices.length === 1 ? 'slice' : 'slices'}.`;
   }
+  if (chart.type === 'funnel') {
+    const { config, stages } = chart;
+    return `${title}A funnel of ${config.value.column} through ${stages.length} ${stages.length === 1 ? 'stage' : 'stages'} of ${config.stages.column}.`;
+  }
   if (chart.type === 'scatter') {
     const { config, groups } = chart;
     const points = groups.reduce((sum, group) => sum + group.points.length, 0);
