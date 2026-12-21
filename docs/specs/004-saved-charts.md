@@ -139,12 +139,24 @@ One new migration.
 - `ListFolders` returns every folder the user can see, in one flat list with parent IDs. The website builds the tree. An organization has hundreds of folders at most.
 - `UpdateChart` takes the version it started from, and fails if the chart has moved on.
 - Every method checks access through one function, `folders.CanAccess`, so that permissions can be added there later.
-- The server checks each chart config against the published JSON Schema (`schemas/chart-config.v1.json`) before storing it, so the database never holds a config the website can't open. This needs a Go JSON Schema library, such as `santhosh-tekuri/jsonschema`.
+- The server checks only the outline of a chart config: that it's a JSON object of at most 256 KB, with a `version` the server knows. It adds no new dependency for this. The website checks the config in full before saving, and opens a config with problems by showing them at their fields, as the JSON editor does now. A full check on the server can come when AI or other programs write configs.
+
+### Older charts
+
+Charts saved by an older release of Glint must keep working in newer ones.
+
+- **Versions:** every config has a `version`. Once charts can be saved, a released version never changes in a way that breaks configs written for it.
+  - Changes that leave old configs valid, such as a new optional setting or a new chart type, keep the version.
+  - Any other change gets the next version, with a function that upgrades a config from the version before. These live in `website/src/charts/upgrade.ts`.
+- **Opening** a chart upgrades its config one version at a time to the latest. **Saving** stores the latest version. Charts that nobody opens stay as they were, so a release never has to rewrite every chart.
+- **The server** accepts every version from 1 to the latest. It refuses a version newer than it knows, which only happens after going back to an older release, so that an older Glint never damages a newer chart.
+- **Published formats:** each version's JSON Schema stays in `schemas/`, such as `chart-config.v1.json`, even after a newer one exists.
+- **Tests:** example configs for every version are kept as test files. Each must still upgrade and pass the latest format, so a change that breaks old charts fails the tests.
 
 ### What's stored
 
-- The SQL and chart config are the user's own work, not rows from their database. A config can contain values that the user typed in, such as names for the groups in a split. That's allowed, and is the same as typing them into the SQL.
-- Results are never stored, as today.
+- The SQL and the chart config are stored. Results are never stored, as today.
+- A config can hold a few values from the user's database, but only ones the user chose to label or color. For example, renaming the group "EU" to "Europe" stores `"names": { "EU": "Europe" }`. This is the same as writing `WHERE region = 'EU'` in the SQL, which is also stored.
 
 ### Website
 
@@ -172,7 +184,8 @@ Not built now, but the design leaves room for it:
 - [ ] Leaving the page with changes asks for confirmation.
 - [ ] Folders and charts can be renamed, moved, and deleted. A folder can't move into itself, and only empty folders can be deleted.
 - [ ] Deleting a connection keeps its charts, which then ask for a database.
-- [ ] The server refuses a chart config that doesn't fit the format.
+- [ ] The server refuses a chart config that isn't an object, is too large, or has an unknown version.
+- [ ] A config saved with an older version opens, upgrades, and saves as the latest version.
 - [ ] No query results are written to the Glint database.
 - [ ] The home page exists and is where Glint opens after signing in, and the header has a Browse button.
 
