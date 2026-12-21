@@ -67,6 +67,9 @@ type Target struct {
 	Place string
 	// Column is the column side of the conditions as written: "o.created_at".
 	Column string
+	// ColumnName is the column's own name, without a table or function:
+	// "created_at".
+	ColumnName string
 	// Written is the period the SQL has now, or nil if it can't be put into words.
 	Written *Range
 	// WrittenSQL is the conditions as written, joined by AND.

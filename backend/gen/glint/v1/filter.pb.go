@@ -252,6 +252,8 @@ type FilterTarget struct {
 	Place string `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
 	// The column side of the conditions, as written: "o.created_at".
 	Column string `protobuf:"bytes,3,opt,name=column,proto3" json:"column,omitempty"`
+	// The column's own name, without a table or function: "created_at".
+	ColumnName string `protobuf:"bytes,7,opt,name=column_name,json=columnName,proto3" json:"column_name,omitempty"`
 	// The period the SQL has now. Unset when Glint can't put it into words.
 	Written *TimeRange `protobuf:"bytes,4,opt,name=written,proto3" json:"written,omitempty"`
 	// The conditions as written, joined by AND.
@@ -309,6 +311,13 @@ func (x *FilterTarget) GetPlace() string {
 func (x *FilterTarget) GetColumn() string {
 	if x != nil {
 		return x.Column
+	}
+	return ""
+}
+
+func (x *FilterTarget) GetColumnName() string {
+	if x != nil {
+		return x.ColumnName
 	}
 	return ""
 }
@@ -785,11 +794,13 @@ const file_glint_v1_filter_proto_rawDesc = "" +
 	"\atargets\x18\x01 \x03(\v2\x16.glint.v1.FilterTargetR\atargets\x12\x1e\n" +
 	"\n" +
 	"unreadable\x18\x02 \x01(\tR\n" +
-	"unreadable\"\xd1\x01\n" +
+	"unreadable\"\xf2\x01\n" +
 	"\fFilterTarget\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\tR\x05place\x12\x16\n" +
-	"\x06column\x18\x03 \x01(\tR\x06column\x12-\n" +
+	"\x06column\x18\x03 \x01(\tR\x06column\x12\x1f\n" +
+	"\vcolumn_name\x18\a \x01(\tR\n" +
+	"columnName\x12-\n" +
 	"\awritten\x18\x04 \x01(\v2\x13.glint.v1.TimeRangeR\awritten\x12\x1f\n" +
 	"\vwritten_sql\x18\x05 \x01(\tR\n" +
 	"writtenSql\x12+\n" +

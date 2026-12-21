@@ -1,7 +1,7 @@
 import { PostgreSQL, sql, type SQLNamespace } from '@codemirror/lang-sql';
 import { useMemo } from 'react';
 
-import { CodeEditor } from '../../components/CodeEditor';
+import { CodeEditor, type TextSpan } from '../../components/CodeEditor';
 import type { SchemaTable } from './schemaSlice';
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
   tables: SchemaTable[];
   onChange: (value: string) => void;
   onRun: () => void;
+  /** Parts of the SQL to point out. */
+  highlighted?: TextSpan[] | null;
 }
 
 function language(tables: SchemaTable[]) {
@@ -20,7 +22,7 @@ function language(tables: SchemaTable[]) {
 }
 
 /** A SQL editor that suggests the connection's tables and columns. */
-export function SqlEditor({ value, tables, onChange, onRun }: Props) {
+export function SqlEditor({ value, tables, onChange, onRun, highlighted }: Props) {
   const extensions = useMemo(() => language(tables), [tables]);
   return (
     <CodeEditor
@@ -30,6 +32,7 @@ export function SqlEditor({ value, tables, onChange, onRun }: Props) {
       onChange={onChange}
       onSubmit={onRun}
       extensions={extensions}
+      highlighted={highlighted}
     />
   );
 }

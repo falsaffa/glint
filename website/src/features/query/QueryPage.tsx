@@ -25,11 +25,17 @@ import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
+import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
+import { FilterBar } from '../filters/FilterBar';
+import { FiltersButton, type Highlight } from '../filters/FiltersPanel';
+import { filterRequest } from '../filters/request';
 import { ChartHeading } from './ChartHeading';
 import { LeaveGuard } from './LeaveGuard';
 import {
   chartOpened,
   connectionChanged,
+  filterValuesLoaded,
+  findFilters,
   newChartStarted,
   runDiscarded,
   runOnOpenHandled,
@@ -133,6 +139,8 @@ export function SavedChartPage() {
         const opened = openChart(chart!);
         if (opened.ok) {
           dispatch(chartOpened(opened.saved));
+          // A link can choose the filters' periods.
+          dispatch(filterValuesLoaded(valuesFromSearch(window.location.search)));
         } else {
           setFailure({ chartId, message: `This chart can’t be opened. ${opened.message}` });
         }
@@ -182,6 +190,8 @@ interface WorkspaceProps {
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
 function Workspace({ connection, connections, onConnectionChange }: WorkspaceProps) {
   const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const [highlight, setHighlight] = useState<Highlight>(null);
   const { sql, running, outcome, view, runOnOpen, saved } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
@@ -215,12 +225,51 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
   // Leaving the page cancels a running query.
   useEffect(() => () => abort.current?.(), []);
 
-  function run() {
-    if (running || !sql.trim() || !connectionId) {
+  // Looks for time conditions to filter once typing pauses.
+  useEffect(() => {
+    if (!sql.trim()) {
       return;
     }
-    const request = dispatch(runQuery({ connectionId, sql }));
+    let request: { abort: () => void } | null = null;
+    const timer = setTimeout(() => {
+      request = dispatch(findFilters({ connectionId, sql }));
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      request?.abort();
+    };
+  }, [dispatch, sql, connectionId, syncedAt]);
+
+  // A saved chart keeps the periods chosen for its filters in its address, for links.
+  const filterValues = useAppSelector((state) => state.query.filters.values);
+  const savedId = saved?.id;
+  useEffect(() => {
+    if (savedId) {
+      writeValuesToAddress(filterValues);
+    }
+  }, [filterValues, savedId]);
+
+  /** Runs the SQL as it is now, with the filters' periods. */
+  function start() {
+    const state = store.getState();
+    const current = state.query.sql;
+    if (!current.trim() || !connectionId) {
+      return;
+    }
+    const request = dispatch(runQuery({ connectionId, sql: current, ...filterRequest(state) }));
     abort.current = () => request.abort();
+  }
+
+  function run() {
+    if (!store.getState().query.running) {
+      start();
+    }
+  }
+
+  /** Runs again with new filter periods, in place of any run still going. */
+  function rerun() {
+    abort.current?.();
+    start();
   }
 
   // A chart that has just opened runs once it has a database.
@@ -268,6 +317,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
           tables={tables ?? noTables}
           onChange={(value) => dispatch(sqlChanged(value))}
           onRun={run}
+          highlighted={highlight}
         />
       </Splitter.Pane>
       <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
@@ -304,8 +354,10 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
                 ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
                 : '⌘ or Ctrl + Enter also runs the query'}
             </Text>
+            <Box ml="auto">
+              <FiltersButton onHighlight={setHighlight} />
+            </Box>
             <SegmentedControl
-              ml="auto"
               aria-label="View results as"
               data={[
                 { value: 'table', label: 'Table' },
@@ -315,6 +367,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
               onChange={(value) => dispatch(viewChanged(value as ResultView))}
             />
           </Group>
+          <FilterBar onChange={rerun} />
           <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
             {/* Until the effect above drops them. */}
             {!otherDatabase && <Results />}

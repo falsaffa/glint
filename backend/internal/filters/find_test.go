@@ -248,6 +248,9 @@ func TestTargetsKeepTheirKeys(t *testing.T) {
 	before := Find(`SELECT * FROM orders o WHERE o.created_at >= '2026-01-01'`, orders)
 	after := Find(`-- moved down a line
 		SELECT * FROM orders o WHERE status = 'paid' AND O.Created_At >= now() - interval '3 months'`, orders)
+	if name := after.Targets[0].ColumnName; name != "created_at" {
+		t.Errorf("the column's name is %q", name)
+	}
 	if before.Targets[0].Key != after.Targets[0].Key {
 		t.Errorf("the key changed from %q to %q", before.Targets[0].Key, after.Targets[0].Key)
 	}

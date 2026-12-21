@@ -34,6 +34,8 @@ message FilterTarget {
   string place = 2;
   // The column side of the conditions, as written: "o.created_at".
   string column = 3;
+  // The column's own name, without a table or function: "created_at".
+  string column_name = 7;
   // The period the SQL has now. Unset when Glint can't put it into words.
   TimeRange written = 4;
   // The conditions as written, joined by AND.

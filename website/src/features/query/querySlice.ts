@@ -1,8 +1,10 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { queryClient } from '../../api/clients';
+import { filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ChartDraft } from '../../charts/draft';
+import type { FilterValue } from '../../gen/glint/v1/filter_pb';
+import { columnLabel, fromProto, utf16Positions, type TimeValue } from '../filters/time';
 
 export interface QueryResult {
   columns: { name: string; type: string }[];
@@ -41,6 +43,46 @@ export interface SavedChart {
   draft: ChartDraft;
 }
 
+/** A Chart Filter: a name for some time conditions in the SQL, whose period can be changed. */
+export interface ChartFilter {
+  id: string;
+  name: string;
+  /** The conditions it changes, as FindFilters identifies them. */
+  targets: string[];
+}
+
+/** Time conditions in the SQL that a filter can change. */
+export interface FoundTarget {
+  target: string;
+  /** Where they are: "main query" or "CTE recent_orders". */
+  place: string;
+  /** The column side, as written. */
+  column: string;
+  columnName: string;
+  /** The period the SQL has now. Null if Glint can't put it into words. */
+  written: TimeValue | null;
+  writtenSql: string;
+  /** Where the conditions are in the SQL, in JavaScript string positions. */
+  ranges: { from: number; to: number }[];
+}
+
+interface FiltersState {
+  /** The chart's filters. */
+  list: ChartFilter[];
+  /** Periods chosen for this viewing, by filter. They aren't changes to the chart. */
+  values: Record<string, TimeValue>;
+  /** What the server found in the SQL most recently looked at. */
+  found: { sql: string; connectionId: string | null; targets: FoundTarget[]; unreadable: string } | null;
+  /** Identifies the current search. Null when not looking. */
+  finding: string | null;
+  /** Targets found so far, so that one turned off stays off. */
+  seen: string[];
+  /** Whether targets found from now on are new. The first search on a saved chart finds what it already had. */
+  seeded: boolean;
+}
+
+const noFilters: FiltersState = { list: [], values: {}, found: null, finding: null, seen: [], seeded: false };
+
 interface QueryState {
   /** Empty until the chart has a name. */
   name: string;
@@ -61,6 +103,7 @@ interface QueryState {
   view: ResultView;
   /** The chart, once the user has changed it. Until then, each result gets a suggested one. */
   chart: ChartDraft | null;
+  filters: FiltersState;
 }
 
 const initialState: QueryState = {
@@ -75,6 +118,7 @@ const initialState: QueryState = {
   outcome: null,
   view: 'table',
   chart: null,
+  filters: noFilters,
 };
 
 /** Puts a saved chart back as it was saved. */
@@ -105,12 +149,24 @@ const failure = (message: string): Outcome => ({
   failure: { message, detail: '', hint: '', at: null },
 });
 
+interface RunArgs {
+  connectionId: string;
+  sql: string;
+  filters?: FilterValue[];
+  /** Why the query can't run, such as a filter that's no longer in the SQL. */
+  refuse?: string;
+}
+
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
-  async ({ connectionId, sql }: { connectionId: string; sql: string }, { signal, requestId }): Promise<Outcome> => {
+  async ({ connectionId, sql, filters, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
+    if (refuse) {
+      return failure(refuse);
+    }
     try {
-      const { outcome } = await queryClient.runQuery({ connectionId, sql }, { signal });
+      const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
+      const { outcome } = await queryClient.runQuery(request, { signal });
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
@@ -134,6 +190,52 @@ export const runQuery = createAsyncThunk(
     }
   },
 );
+
+/** Whether a target is in the main query itself, rather than a CTE or subquery. */
+const inMainQuery = (target: string) => target.startsWith('main/') && target.split('/').length === 3;
+
+/** Asks the server which time conditions in the SQL a filter can change. */
+export const findFilters = createAsyncThunk(
+  'query/findFilters',
+  async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
+    const position = utf16Positions(sql);
+    try {
+      const { targets, unreadable } = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
+      return {
+        unreadable,
+        targets: targets.map(
+          (t): FoundTarget => ({
+            target: t.target,
+            place: t.place,
+            column: t.column,
+            columnName: t.columnName,
+            written: fromProto(t.written),
+            writtenSql: t.writtenSql,
+            ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
+          }),
+        ),
+        // Ids for any filters made from these targets.
+        ids: Object.fromEntries(targets.map((t) => [t.target, crypto.randomUUID()])),
+      };
+    } catch (error) {
+      if (signal.aborted) {
+        throw error;
+      }
+      return { unreadable: `Glint couldn’t look for filters: ${errorMessage(error)}`, targets: [], ids: {} };
+    }
+  },
+);
+
+/** Takes a target out of whichever filter has it, and drops filters left with none. */
+function release(filters: FiltersState, target: string) {
+  for (const filter of filters.list) {
+    filter.targets = filter.targets.filter((t) => t !== target);
+  }
+  for (const filter of filters.list.filter((f) => f.targets.length === 0)) {
+    delete filters.values[filter.id];
+  }
+  filters.list = filters.list.filter((f) => f.targets.length > 0);
+}
 
 const querySlice = createSlice({
   name: 'query',
@@ -166,6 +268,7 @@ const querySlice = createSlice({
       state.outcome = null;
       state.view = 'chart';
       state.runOnOpen = true;
+      state.filters = noFilters;
     },
     /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
     runRequested: (state) => {
@@ -185,6 +288,46 @@ const querySlice = createSlice({
     },
     /** Starts over with a new, empty chart. */
     newChartStarted: () => initialState,
+    /** Moves a target into an existing filter, or with null, out of any. */
+    filterTargetAssigned: {
+      reducer: (state, { payload }: PayloadAction<{ target: string; filterId: string | null }>) => {
+        const { filters } = state;
+        release(filters, payload.target);
+        filters.list.find((f) => f.id === payload.filterId)?.targets.push(payload.target);
+      },
+      prepare: (target: string, filterId: string | null) => ({ payload: { target, filterId } }),
+    },
+    /** Makes a new filter from a target. */
+    filterCreated: {
+      reducer: (state, { payload }: PayloadAction<{ target: string; id: string; name: string }>) => {
+        release(state.filters, payload.target);
+        state.filters.list.push({ id: payload.id, name: payload.name, targets: [payload.target] });
+      },
+      prepare: (target: string, name: string) => ({ payload: { target, name, id: crypto.randomUUID() } }),
+    },
+    filterRenamed: (state, { payload }: PayloadAction<{ id: string; name: string }>) => {
+      const filter = state.filters.list.find((f) => f.id === payload.id);
+      if (filter) {
+        filter.name = payload.name;
+      }
+    },
+    filterRemoved: (state, { payload }: PayloadAction<string>) => {
+      state.filters.list = state.filters.list.filter((f) => f.id !== payload);
+      delete state.filters.values[payload];
+    },
+    /** Chooses a period for this viewing, or with null, goes back to what the SQL says. */
+    filterValueChanged: (state, { payload }: PayloadAction<{ id: string; value: TimeValue | null }>) => {
+      if (payload.value) {
+        state.filters.values[payload.id] = payload.value;
+      } else {
+        delete state.filters.values[payload.id];
+      }
+    },
+    /** Takes periods from the page's address, for the filters the chart has. */
+    filterValuesLoaded: (state, { payload }: PayloadAction<Record<string, TimeValue>>) => {
+      const ids = new Set(state.filters.list.map((f) => f.id));
+      state.filters.values = Object.fromEntries(Object.entries(payload).filter(([id]) => ids.has(id)));
+    },
     /** Forgets the current run, so that nothing arriving later is shown. */
     runDiscarded: (state) => {
       state.running = null;
@@ -194,6 +337,36 @@ const querySlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(findFilters.pending, (state, { meta }) => {
+        state.filters.finding = meta.requestId;
+      })
+      .addCase(findFilters.rejected, (state, { meta }) => {
+        if (state.filters.finding === meta.requestId) {
+          state.filters.finding = null;
+        }
+      })
+      .addCase(findFilters.fulfilled, (state, { meta, payload }) => {
+        const { filters } = state;
+        if (filters.finding !== meta.requestId) {
+          return;
+        }
+        filters.finding = null;
+        filters.found = { ...meta.arg, targets: payload.targets, unreadable: payload.unreadable };
+        // A new chart's conditions in the main query start as filters. Those in
+        // CTEs and subqueries often shouldn't change, so they wait to be chosen.
+        const quiet = state.saved !== null && !filters.seeded;
+        filters.seeded = true;
+        const assigned = new Set(filters.list.flatMap((f) => f.targets));
+        for (const t of payload.targets) {
+          if (filters.seen.includes(t.target)) {
+            continue;
+          }
+          filters.seen.push(t.target);
+          if (!quiet && inMainQuery(t.target) && !assigned.has(t.target)) {
+            filters.list.push({ id: payload.ids[t.target]!, name: columnLabel(t.columnName), targets: [t.target] });
+          }
+        }
+      })
       .addCase(runQuery.pending, (state, { meta }) => {
         state.running = meta.requestId;
         state.ranOn = meta.arg.connectionId;
@@ -228,5 +401,11 @@ export const {
   chartSaved,
   changesDiscarded,
   newChartStarted,
+  filterTargetAssigned,
+  filterCreated,
+  filterRenamed,
+  filterRemoved,
+  filterValueChanged,
+  filterValuesLoaded,
 } = querySlice.actions;
 export const queryReducer = querySlice.reducer;

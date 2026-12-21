@@ -1,10 +1,36 @@
 import { closeCompletion } from '@codemirror/autocomplete';
-import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { EditorView, keymap } from '@codemirror/view';
+import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/view';
 import { Box, useComputedColorScheme } from '@mantine/core';
 import { basicSetup } from 'codemirror';
 import { useEffect, useMemo, useRef } from 'react';
+
+/** A part of the text to point out, in JavaScript string positions. */
+export interface TextSpan {
+  from: number;
+  to: number;
+}
+
+const setHighlights = StateEffect.define<TextSpan[]>();
+const highlightMark = Decoration.mark({ class: 'cm-pointed-out' });
+const highlights = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    marks = marks.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (effect.is(setHighlights)) {
+        const length = tr.state.doc.length;
+        marks = Decoration.set(
+          effect.value.filter((s) => s.from < s.to && s.to <= length).map((s) => highlightMark.range(s.from, s.to)),
+          true,
+        );
+      }
+    }
+    return marks;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 interface Props {
   value: string;
@@ -17,10 +43,12 @@ interface Props {
   height: string;
   /** Adds a language and other features. Keep the same array between renders. */
   extensions: Extension;
+  /** Parts of the text to point out, such as the conditions a filter changes. */
+  highlighted?: TextSpan[] | null;
 }
 
 /** A code editor that matches the app's theme. */
-export function CodeEditor({ value, onChange, onSubmit, label, height, extensions }: Props) {
+export function CodeEditor({ value, onChange, onSubmit, label, height, extensions, highlighted }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const handlers = useRef({ onChange, onSubmit });
@@ -54,9 +82,14 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
           ),
           basicSetup,
           compartments.extra.of([]),
+          highlights,
           EditorView.theme({
             '&': { height: '100%', fontSize: '14px' },
             '.cm-scroller': { overflow: 'auto' },
+            '.cm-pointed-out': {
+              backgroundColor: 'color-mix(in srgb, var(--mantine-color-yellow-5) 40%, transparent)',
+              borderRadius: '2px',
+            },
           }),
           compartments.theme.of([]),
           EditorView.lineWrapping,
@@ -83,6 +116,18 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
       editor.dispatch({ changes: { from: 0, to: current.length, insert: value } });
     }
   }, [value]);
+
+  useEffect(() => {
+    const editor = view.current!;
+    const spans = highlighted ?? [];
+    const first = spans.find((s) => s.to <= editor.state.doc.length);
+    editor.dispatch({
+      effects: [
+        setHighlights.of(spans),
+        ...(first ? [EditorView.scrollIntoView(first.from, { y: 'nearest' })] : []),
+      ],
+    });
+  }, [highlighted]);
 
   useEffect(() => {
     view.current!.dispatch({ effects: compartments.extra.reconfigure(extensions) });

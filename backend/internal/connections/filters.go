@@ -32,7 +32,7 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 	chars := charOffsets(sql)
 	for _, t := range found.Targets {
 		out := &glintv1.FilterTarget{
-			Target: t.Key, Place: t.Place, Column: t.Column, Written: TimeRangeToProto(t.Written), WrittenSql: t.WrittenSQL,
+			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, Written: TimeRangeToProto(t.Written), WrittenSql: t.WrittenSQL,
 		}
 		for _, c := range t.Conditions {
 			out.Ranges = append(out.Ranges, &glintv1.TextRange{Start: chars(c.Start), End: chars(c.End)})

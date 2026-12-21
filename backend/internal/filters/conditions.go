@@ -16,6 +16,7 @@ import (
 type condition struct {
 	span    Span
 	column  string // as written
+	name    string // the column's own name
 	key     string // the column side, normalized
 	op      string // =, <, <=, >, >=, or between, with the column on the left
 	values  []value
@@ -41,7 +42,10 @@ func (f *finder) clause(sc scope, name, place string, node *pg.Node) {
 		}
 	}
 	for _, g := range groups {
-		t := Target{Key: sc.key + "/" + name + "/" + g[0].key, Place: place, Column: g[0].column, Written: written(g)}
+		t := Target{
+			Key: sc.key + "/" + name + "/" + g[0].key, Place: place, Column: g[0].column, ColumnName: g[0].name,
+			Written: written(g),
+		}
 		var texts []string
 		for _, c := range g {
 			t.Conditions = append(t.Conditions, c.span)
@@ -101,8 +105,10 @@ func (f *finder) condition(sc scope, node *pg.Node) (condition, bool) {
 	columnTokens := f.tokensIn(span.Start, int(f.tokens[operator].Start))
 
 	col, ok := f.column(sc, e.Lexpr)
+	c.name = columnName(e.Lexpr)
 	if !ok && c.op != "between" {
 		col, ok = f.column(sc, e.Rexpr)
+		c.name = columnName(e.Rexpr)
 		valueNodes = []*pg.Node{e.Lexpr}
 		c.op = flipped[c.op]
 		columnTokens = f.tokensIn(int(f.tokens[operator].End), span.End)
@@ -279,6 +285,19 @@ func (f *finder) column(sc scope, node *pg.Node) (columnKind, bool) {
 		return kind, true
 	}
 	return 0, false
+}
+
+// columnName is the name of the column in a column side, such as created_at in
+// date_trunc('day', o.created_at).
+func columnName(node *pg.Node) string {
+	name := ""
+	walk(node.ProtoReflect(), func(m message) bool {
+		if ref, ok := m.Interface().(*pg.ColumnRef); ok && name == "" {
+			name = ref.Fields[len(ref.Fields)-1].GetString_().GetSval()
+		}
+		return name == ""
+	})
+	return name
 }
 
 // columnType looks a column up in the synced schema, through the FROM clause.

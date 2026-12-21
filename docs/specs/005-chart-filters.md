@@ -133,7 +133,7 @@ A row above the results shows the chart's filters, in both Table and Visualize v
 ```
 
 - Each filter shows its name and its value, written out in words.
-- Clicking a filter opens a picker with common periods (All time, Last 7 days, Last 30 days, This month, Previous month, This quarter, This year), plus custom Between, Since, Before, and Last N. Choosing a value runs the chart again.
+- Clicking a filter opens a picker with common periods (All time, Today, Yesterday, Last 7 days, Last 30 days, and this and the previous week, month, quarter, and year), plus custom Between, Since, Before, and Last N. Choosing a value runs the chart again, cancelling a run still going. Dates are chosen with the browser's own date field, so the picker needs no date library.
 - A filter with a changed value is marked, and ✕ puts back the written value.
 - Changed values are not changes to the chart. They don't enable Save, and leaving the page doesn't ask for confirmation. They are kept in the page's address, so a link to the page opens the chart with the same values.
 
@@ -144,6 +144,7 @@ The **Filters** button opens a panel that lists every target found in the SQL, b
 - A new target in the main query starts turned on. Targets anywhere else start off, because changing a CTE's period is often not what the owner wants.
 - The default name comes from the column: `created_at` becomes "Created at".
 - Glint looks for targets again as the SQL changes, after a short pause in typing. The panel shows when it's working.
+- Pointing at a target highlights its conditions in the SQL. The panel opens below its button, over the results, so the SQL stays in view.
 - Turning filters on or off and naming them are changes to the chart, and Save saves them.
 
 ### When the SQL changes
@@ -272,4 +273,4 @@ Finding and rewriting are covered by fixture tests: SQL files with the targets e
 - **The server finds filters and the browser asks it.** You asked for both. This gives the browser the same answer with one parser, at the cost of a round trip after typing. A browser parser can be added later if it's needed.
 - **Main-query targets start turned on, and others start off.** Alternatively, everything could start off, or the owner could be asked each time.
 - **The time zone belongs to each connection.** Alternatively, it could be one setting for the whole organization, or follow the viewer's browser, though alerts can't do that.
-- **The picker uses `@mantine/dates`,** which brings in `dayjs`. It's Mantine's own package, but it's a new dependency.
+- **The picker uses the browser's date field** (Mantine's `TextInput` with `type="date"`), not `@mantine/dates`, so there's no new dependency.
