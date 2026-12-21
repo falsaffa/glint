@@ -1,5 +1,5 @@
-import { Alert, Box, Group, ScrollArea, SegmentedControl, Stack } from '@mantine/core';
-import { useCallback, useState, type ReactNode } from 'react';
+import { Alert, Box, ScrollArea, SegmentedControl, Stack } from '@mantine/core';
+import { useCallback, useState } from 'react';
 
 import type { ChartConfig } from './config';
 import { ConfigEditor } from './ConfigEditor';
@@ -14,13 +14,15 @@ interface Props {
   /** From checkDraft. */
   problems: Problem[];
   onChange: (draft: ChartDraft) => void;
-  /** Buttons next to the switch between form and JSON. */
-  actions?: ReactNode;
+  /** Whether it can switch to editing the JSON. Without it, the JSON shows only when it has a mistake to fix. */
+  withJson?: boolean;
 }
 
 /** Edits a chart as a form or as JSON. It fills the height of its parent. */
-export function ChartEditor({ draft, data, problems, onChange, actions }: Props) {
-  const [view, setView] = useState('form');
+export function ChartEditor({ draft, data, problems, onChange, withJson = true }: Props) {
+  const [chosen, setView] = useState('form');
+  // A config that doesn't fit the format can only be fixed as JSON.
+  const view = withJson ? chosen : draft.configIsCurrent ? 'form' : 'json';
 
   const editForm = useCallback((config: ChartConfig) => onChange(draftFromConfig(config)), [onChange]);
   const editJson = (json: string) => {
@@ -32,9 +34,8 @@ export function ChartEditor({ draft, data, problems, onChange, actions }: Props)
 
   return (
     <Stack gap="sm" h="100%">
-      <Group gap="xs" wrap="nowrap">
+      {withJson && (
         <SegmentedControl
-          flex={1}
           size="xs"
           aria-label="Edit with"
           data={[
@@ -44,8 +45,12 @@ export function ChartEditor({ draft, data, problems, onChange, actions }: Props)
           value={view}
           onChange={setView}
         />
-        {actions}
-      </Group>
+      )}
+      {!withJson && view === 'json' && (
+        <Alert color="yellow" title="This chart’s config has a mistake in it">
+          Fix it here to go on using the form.
+        </Alert>
+      )}
       {view === 'json' && (
         <Box flex={1} mih={0}>
           <ConfigEditor value={draft.json} onChange={editJson} data={data} height="100%" />

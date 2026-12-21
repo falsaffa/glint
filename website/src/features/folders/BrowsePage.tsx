@@ -1,4 +1,5 @@
 import {
+  AccordionChevron,
   ActionIcon,
   Alert,
   Anchor,
@@ -14,6 +15,7 @@ import {
   Table,
   Text,
   Title,
+  UnstyledButton,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -269,8 +271,9 @@ interface FolderViewProps {
 
 function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
   const path = pathTo(folders, folder.id);
-  const inside = childrenOf(folders, folder.id);
-  const chartRows = charts.charts ?? [];
+  const [sort, setSort] = useState<Sort>({ by: 'name', descending: false });
+  const inside = sortFolders(childrenOf(folders, folder.id), sort);
+  const chartRows = sortCharts(charts.charts ?? [], sort);
   const source = useDragSource();
   const target = useDropTarget();
   return (
@@ -309,9 +312,15 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
         <Table verticalSpacing="sm" highlightOnHover>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Name</Table.Th>
-              <Table.Th>Kind</Table.Th>
-              <Table.Th>Last saved</Table.Th>
+              <SortHeader by="name" sort={sort} onSort={setSort}>
+                Name
+              </SortHeader>
+              <SortHeader by="kind" sort={sort} onSort={setSort}>
+                Kind
+              </SortHeader>
+              <SortHeader by="saved" sort={sort} onSort={setSort}>
+                Last saved
+              </SortHeader>
               <Table.Th aria-label="Actions" />
             </Table.Tr>
           </Table.Thead>
@@ -372,6 +381,65 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
         </Table>
       )}
     </Stack>
+  );
+}
+
+type SortBy = 'name' | 'kind' | 'saved';
+interface Sort {
+  by: SortBy;
+  descending: boolean;
+}
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+
+/** Folders stay above charts, whatever the order. Only sorting by name reverses them. */
+function sortFolders(list: Folder[], { by, descending }: Sort): Folder[] {
+  return by === 'name' && descending ? [...list].reverse() : list;
+}
+
+function sortCharts(list: ChartRow[], { by, descending }: Sort): ChartRow[] {
+  const compare = {
+    name: byName,
+    kind: (a: ChartRow, b: ChartRow) => chartKind(a.type).localeCompare(chartKind(b.type)) || byName(a, b),
+    saved: (a: ChartRow, b: ChartRow) => (a.updatedAt?.getTime() ?? 0) - (b.updatedAt?.getTime() ?? 0) || byName(a, b),
+  }[by];
+  return [...list].sort((a, b) => (descending ? compare(b, a) : compare(a, b)));
+}
+
+interface SortHeaderProps {
+  by: SortBy;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
+  children: ReactNode;
+}
+
+/** A column heading that sorts by its column, and reverses the order when clicked again. */
+function SortHeader({ by, sort, onSort, children }: SortHeaderProps) {
+  const active = sort.by === by;
+  return (
+    <Table.Th aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : undefined}>
+      <UnstyledButton
+        fw={700}
+        fz="sm"
+        onClick={() =>
+          // Newest first is the likelier wish for dates.
+          onSort(active ? { by, descending: !sort.descending } : { by, descending: by === 'saved' })
+        }
+      >
+        <Group gap={4} wrap="nowrap">
+          {children}
+          <AccordionChevron
+            size={12}
+            aria-hidden
+            style={{
+              opacity: active ? 1 : 0.3,
+              transform: active && !sort.descending ? 'rotate(180deg)' : undefined,
+            }}
+          />
+        </Group>
+      </UnstyledButton>
+    </Table.Th>
   );
 }
 

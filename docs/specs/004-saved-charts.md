@@ -84,7 +84,7 @@ The button sits at the top right of the Query page.
 
 ### Opening a chart
 
-- A saved chart opens at `/charts/{id}`, on the Query page, and runs its query straight away. Queries are read-only, so this is safe.
+- A saved chart opens at `/charts/{id}`, on the Query page, and runs its query straight away, every time it's opened, even if it's still loaded from an earlier visit. Queries are read-only, so this is safe. Only the page that saving lands on doesn't run again, since its results are fresh.
 - If its database connection was deleted, the chart opens without one. It asks for a database before it can run.
 - `/query` starts a new, unsaved chart, as now.
 
@@ -112,6 +112,7 @@ At `/browse`, and `/browse/{folder id}` for a folder.
   - A path at the top, such as Finance › Revenue, links to each folder above.
 - **Buttons:** **New folder** asks for a name and a location. The location starts as the selected folder, and can be changed to anywhere in My Folder or the organization, including the top of the organization's folders. A subtle **+** beside the Organization divider does the same, starting at the top of the organization's folders. Each folder and chart also has a menu with **Rename**, **Move…**, and **Delete**.
 - **Dragging:** folders and charts can be dragged onto a folder, in the list, the tree, or the path at the top. Folders can also go on the Organization divider, for the top level. A move that changes who can see something asks first, as Move… does. My Folder can't be dragged, and a folder can't be dropped into itself.
+- **Sorting:** clicking Name, Kind, or Last saved sorts by it, and clicking again reverses it. Folders stay above charts. Last saved starts with the newest.
 - **Icons:** each row shows what it is: a folder, a bar and line chart, or a pie chart.
 - With nothing selected, the right side shows My Folder.
 

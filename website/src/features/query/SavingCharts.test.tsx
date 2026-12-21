@@ -251,3 +251,15 @@ test('refuses a chart from a newer release', async () => {
   renderPage('/charts/k1');
   expect(await screen.findByText(/saved by a newer release of Glint/)).toBeTruthy();
 });
+
+test('runs again each time the chart opens, also when it’s still loaded', async () => {
+  const { router } = renderPage('/charts/k1');
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+  await screen.findByRole('button', { name: 'Saved' });
+  await act(() => router.navigate('/browse'));
+  await screen.findByText('Elsewhere');
+  await act(() => router.navigate('/charts/k1'));
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
+  // It was still loaded, so it isn't fetched again.
+  expect(api.getChart).toHaveBeenCalledTimes(1);
+});

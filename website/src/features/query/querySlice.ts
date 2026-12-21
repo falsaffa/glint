@@ -148,10 +148,6 @@ const querySlice = createSlice({
     chartEdited: (state, { payload }: PayloadAction<ChartDraft>) => {
       state.chart = payload;
     },
-    /** Goes back to the suggested chart. */
-    chartReset: (state) => {
-      state.chart = null;
-    },
     nameChanged: (state, { payload }: PayloadAction<string>) => {
       state.name = payload;
     },
@@ -169,6 +165,10 @@ const querySlice = createSlice({
       state.ranOn = null;
       state.outcome = null;
       state.view = 'chart';
+      state.runOnOpen = true;
+    },
+    /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
+    runRequested: (state) => {
       state.runOnOpen = true;
     },
     runOnOpenHandled: (state) => {
@@ -218,13 +218,13 @@ export const {
   sqlChanged,
   viewChanged,
   chartEdited,
-  chartReset,
   runDiscarded,
   nameChanged,
   descriptionChanged,
   connectionChanged,
   chartOpened,
   runOnOpenHandled,
+  runRequested,
   chartSaved,
   changesDiscarded,
   newChartStarted,

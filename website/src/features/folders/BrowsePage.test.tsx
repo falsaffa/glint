@@ -281,3 +281,30 @@ test('can’t drop a folder into itself or where it already is', async () => {
   // My Folder itself can't be dragged.
   expect(inTree('My Folder').getAttribute('draggable')).toBeNull();
 });
+
+test('sorts by a column when its heading is clicked, keeping folders first', async () => {
+  charts.f = [
+    chart('k1', 'Bravo', 'f', { type: 'pie', updatedAt: timestampFromMs(Date.UTC(2026, 0, 3)) }),
+    chart('k2', 'alpha', 'f', { type: 'series', updatedAt: timestampFromMs(Date.UTC(2026, 0, 1)) }),
+    chart('k3', 'Charlie', 'f', { type: 'series', updatedAt: timestampFromMs(Date.UTC(2026, 0, 2)) }),
+  ];
+  renderBrowse('/browse/f');
+  const table = await screen.findByRole('table');
+  await within(table).findByRole('link', { name: 'Bravo' });
+  const order = () => within(table).getAllByRole('link').map((link) => link.textContent);
+  const heading = (name: string) => within(table).getByRole('columnheader', { name });
+
+  expect(order()).toEqual(['Revenue', 'alpha', 'Bravo', 'Charlie']);
+  expect(heading('Name').getAttribute('aria-sort')).toBe('ascending');
+  fireEvent.click(within(heading('Name')).getByRole('button'));
+  expect(order()).toEqual(['Revenue', 'Charlie', 'Bravo', 'alpha']);
+  expect(heading('Name').getAttribute('aria-sort')).toBe('descending');
+
+  // Newest first.
+  fireEvent.click(within(heading('Last saved')).getByRole('button'));
+  expect(order()).toEqual(['Revenue', 'Bravo', 'Charlie', 'alpha']);
+  expect(heading('Name').hasAttribute('aria-sort')).toBe(false);
+
+  fireEvent.click(within(heading('Kind')).getByRole('button'));
+  expect(order()).toEqual(['Revenue', 'alpha', 'Charlie', 'Bravo']);
+});

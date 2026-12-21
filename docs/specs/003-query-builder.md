@@ -34,7 +34,7 @@ The server and API don't change.
 ├──────────────────────────────────────────────────────────────┤
 │ Database: [Shop ▾]                                           │
 ├────────────────────┬─────────────────────────────────────────┤
-│ [Form | JSON]      │ SELECT month, region, sum(total)        │
+│ Chart type         │ SELECT month, region, sum(total)        │
 │ X axis             │ FROM orders                             │
 │ Series             │ GROUP BY 1, 2                           │
 │ Y axis             ├─────────────────────────────────────────┤
@@ -84,7 +84,7 @@ The bar between the two panes is always visible. It holds:
 
 ## Chart Builder
 
-- The chart editor takes the left third at first, at the full height of the page. It's the form, with the **Form | JSON** switch from the playground. The SQL and the results share the rest, one above the other.
+- The chart editor takes the left third at first, at the full height of the page. It's the form, without the playground's **Form | JSON** switch. The JSON shows only when a config has a mistake to fix, such as a saved one that no longer fits the format. The SQL and the results share the rest, one above the other.
 - The editor scrolls on its own, so the chart stays in view while editing.
 - Without results, the editor's place shows a hint to run a query, so the SQL doesn't move when a query fails.
 - The chart updates as the form changes. If the config has a problem, the last valid chart stays visible but faded, next to the error.
@@ -105,7 +105,6 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 - If the user hasn't changed the suggested config, new results get a new suggestion.
 - Once they've changed it, it's kept. If a column it uses is gone, the error appears at that field.
-- **Start over**, next to the Form | JSON switch, replaces the config with a new suggestion.
 
 ## Small Screens and Accessibility
 

@@ -187,7 +187,7 @@ function SaveDialog({ copy, connectionId, onClose }: SaveDialogProps) {
       const { chart } = await chartClient.createChart({ folderId, input: { ...ready.input, name, description } });
       dispatch(chartSaved(savedFrom(chart!, ready.draft)));
       onClose();
-      void navigate(`/charts/${chart!.id}`);
+      void navigate(`/charts/${chart!.id}`, { state: { justSaved: true } });
     } catch (failure) {
       setError(errorMessage(failure));
       setBusy(false);

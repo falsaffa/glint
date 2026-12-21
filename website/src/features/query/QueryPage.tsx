@@ -18,7 +18,7 @@ import {
 } from '@mantine/core';
 import { useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
@@ -34,6 +34,7 @@ import {
   runDiscarded,
   runOnOpenHandled,
   runQuery,
+  runRequested,
   sqlChanged,
   viewChanged,
   type QueryFailure,
@@ -105,9 +106,17 @@ export function SavedChartPage() {
   const { items, error } = useConnections();
   const [failure, setFailure] = useState<{ chartId: string; message: string } | null>(null);
 
-  // Opens the chart, unless it's already open, as it is just after saving it.
+  const location = useLocation();
+  // Saving lands here with fresh results, which needn't run again.
+  const justSaved = (location.state as { justSaved?: boolean } | null)?.justSaved === true;
+
+  // Each time the chart opens, it runs its query. A chart that's still loaded,
+  // say after a visit to Browse, keeps any changes and runs again.
   useEffect(() => {
     if (store.getState().query.saved?.id === chartId) {
+      if (!justSaved) {
+        dispatch(runRequested());
+      }
       return;
     }
     let cancelled = false;
@@ -136,7 +145,8 @@ export function SavedChartPage() {
     return () => {
       cancelled = true;
     };
-  }, [chartId, store, dispatch]);
+    // A new visit to the same chart, such as from Browse, has a new key.
+  }, [chartId, location.key, justSaved, store, dispatch]);
 
   if (failure?.chartId === chartId) {
     return (

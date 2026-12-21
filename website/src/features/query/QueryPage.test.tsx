@@ -218,20 +218,19 @@ describe('the chart view', () => {
     api.runQuery.mockResolvedValueOnce(months);
     await run('SELECT 2');
     expect(await screen.findByRole('img', { name: /^A line chart of paid by month/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
 
     // One section is open at a time, and X axis is first.
     fireEvent.click(screen.getByRole('button', { name: 'Series' }));
     fireEvent.click(await screen.findByRole('radio', { name: 'Bars' }));
     expect(await screen.findByRole('img', { name: /^A bar chart of paid by month/ })).toBeTruthy();
 
+    // There's no switch to JSON on this page.
+    expect(screen.queryByRole('radio', { name: 'JSON' })).toBeNull();
+
     // The user's chart is kept, and names the columns that are gone.
     api.runQuery.mockResolvedValueOnce(cities);
     await run('SELECT 3');
     expect((await screen.findAllByText(/The result has no column named "month"/)).length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
-    expect(await screen.findByRole('img', { name: /^A bar chart of total by city/ })).toBeTruthy();
   });
 
   test('explains results that can’t be charted', async () => {

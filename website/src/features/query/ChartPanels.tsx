@@ -1,4 +1,4 @@
-import { Button, Center, Text } from '@mantine/core';
+import { Center, Text } from '@mantine/core';
 import { createSelector } from '@reduxjs/toolkit';
 import { useCallback, type ReactNode } from 'react';
 
@@ -7,7 +7,7 @@ import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
 import { suggestConfig } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
-import { chartEdited, chartReset } from './querySlice';
+import { chartEdited } from './querySlice';
 
 /*
  * The two halves of the chart view: the editor beside the SQL, and the chart
@@ -26,8 +26,7 @@ const selectChart = createSelector(
     }
     const suggested = suggestConfig(data);
     const draft = edited ?? (suggested && draftFromConfig(suggested));
-    const canReset = edited !== null && suggested !== null;
-    return { data, chart: draft && { draft, canReset, checked: checkDraft(draft, data) } };
+    return { data, chart: draft && { draft, checked: checkDraft(draft, data) } };
   },
 );
 
@@ -45,13 +44,7 @@ export function QueryChartEditor() {
       data={data}
       problems={chart.checked.problems}
       onChange={change}
-      actions={
-        chart.canReset && (
-          <Button size="xs" variant="default" onClick={() => dispatch(chartReset())}>
-            Start over
-          </Button>
-        )
-      }
+      withJson={false}
     />
   );
 }
