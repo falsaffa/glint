@@ -225,6 +225,20 @@ test('Cancel in the editor goes back without changing the chart', async () => {
   expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
 });
 
+test('the editor says which dashboard the chart is on, and its back arrow cancels', async () => {
+  const { router } = await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'New chart' }));
+  expect(await screen.findByText('Editing dashboard: Sales')).toBeTruthy();
+  fireEvent.change(await screen.findByLabelText('Chart name'), { target: { value: 'New one' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the dashboard' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1'));
+  await screen.findByRole('region', { name: 'Revenue' });
+  // Nothing was added.
+  expect(screen.queryByRole('region', { name: 'New one' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+});
+
 test('a saved chart is copied in, without its filters, and runs', async () => {
   await startEditing();
   fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));

@@ -191,10 +191,12 @@ interface WorkspaceProps {
    * filters yet, and the dashboard asks before leaving.
    */
   dashboardControls?: ReactNode;
+  /** Shown above the chart's title, such as which dashboard the chart belongs to. */
+  above?: ReactNode;
 }
 
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
-export function Workspace({ connection, connections, onConnectionChange, dashboardControls }: WorkspaceProps) {
+export function Workspace({ connection, connections, onConnectionChange, dashboardControls, above }: WorkspaceProps) {
   const withFilters = !dashboardControls;
   const dispatch = useAppDispatch();
   const store = useAppStore();
@@ -391,6 +393,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       }}
     >
       {withFilters && <LeaveGuard />}
+      {above}
       <Group gap="md" align="flex-start" wrap="nowrap">
         <ChartHeading />
         <Group gap="xs" mt={6} wrap="nowrap">

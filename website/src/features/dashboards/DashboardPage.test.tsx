@@ -235,6 +235,34 @@ test('edit mode moves and resizes charts with the keyboard, and Save saves the l
   expect(api.runDashboardChart).toHaveBeenCalledTimes(2);
 });
 
+test('E starts editing and S saves, but not while typing in a field', async () => {
+  saveEchoes();
+  renderPage();
+  await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
+  // Outside edit mode, the grid's cells have no outlines.
+  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+
+  fireEvent.keyDown(document.body, { key: 'e' });
+  await screen.findByRole('button', { name: 'Move Revenue' });
+  // Every cell is outlined, down to six empty rows below the charts, which use twelve.
+  expect(screen.getAllByTestId('grid-cell')).toHaveLength(16 * (12 + 6));
+
+  // Nothing changed, so S has nothing to save.
+  fireEvent.keyDown(document.body, { key: 's' });
+  const name = screen.getByRole('textbox', { name: 'Dashboard name' });
+  fireEvent.change(name, { target: { value: 'Sales 2026' } });
+  // An S typed into the name is just a letter.
+  fireEvent.keyDown(name, { key: 's' });
+  fireEvent.keyDown(document.body, { key: 's', metaKey: true });
+  expect(api.updateDashboard).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(document.body, { key: 's' });
+  await screen.findByRole('button', { name: 'Edit' });
+  expect(api.updateDashboard).toHaveBeenCalledTimes(1);
+  expect(api.updateDashboard.mock.lastCall![0].input.name).toBe('Sales 2026');
+  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+});
+
 test('dragging a chart shows where it will land, and drops it there', async () => {
   saveEchoes();
   await startEditing();

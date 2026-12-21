@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -157,6 +157,18 @@ export function DashboardChartPage() {
         connection={items.find((c) => c.id === connectionId) ?? null}
         connections={items}
         onConnectionChange={(id) => dispatch(connectionChanged(id))}
+        above={
+          <Group gap={6} wrap="nowrap" mb={-6}>
+            <Tooltip label="Back to the dashboard">
+              <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Back to the dashboard" onClick={back}>
+                <span aria-hidden>←</span>
+              </ActionIcon>
+            </Tooltip>
+            <Text size="sm" c="dimmed" truncate>
+              Editing dashboard: {draft.name.trim() || 'Untitled dashboard'}
+            </Text>
+          </Group>
+        }
         dashboardControls={
           <Group gap="xs" wrap="nowrap">
             <Button variant="default" onClick={back}>

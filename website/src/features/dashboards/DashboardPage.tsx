@@ -13,7 +13,7 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
@@ -91,21 +91,8 @@ export function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashboardId, location.key, dispatch]);
 
-  const saved = state.id === dashboardId ? state.saved : null;
-  if (state.id === dashboardId && state.error) {
-    return (
-      <Alert color="red" title="This dashboard can’t be opened">
-        {state.error}
-      </Alert>
-    );
-  }
-  if (!saved) {
-    return <Loader aria-label="Loading dashboard" />;
-  }
-  const draft = state.draft;
-  const dashboard = draft ?? saved;
-
   const save = async () => {
+    const { draft } = store.getState().dashboard;
     if (!draft) {
       return;
     }
@@ -121,6 +108,43 @@ export function DashboardPage() {
       }
     }
   };
+
+  // E edits and S saves, as the buttons do. Mantine ignores keys typed into a field.
+  useHotkeys([
+    [
+      'e',
+      () => {
+        const { id, saved, draft } = store.getState().dashboard;
+        if (id === dashboardId && saved && !draft && !narrow && !dialog) {
+          dispatch(editStarted());
+        }
+      },
+    ],
+    [
+      's',
+      () => {
+        const { dashboard } = store.getState();
+        if (dashboard.draft?.name.trim() && hasDashboardChanges(dashboard) && !saving && !dialog) {
+          void save();
+        }
+      },
+    ],
+  ]);
+
+  const saved = state.id === dashboardId ? state.saved : null;
+  if (state.id === dashboardId && state.error) {
+    return (
+      <Alert color="red" title="This dashboard can’t be opened">
+        {state.error}
+      </Alert>
+    );
+  }
+  if (!saved) {
+    return <Loader aria-label="Loading dashboard" />;
+  }
+  const draft = state.draft;
+  const dashboard = draft ?? saved;
+
   const cancel = () => {
     setSaveError(null);
     if (changed) {
@@ -183,7 +207,13 @@ export function DashboardPage() {
             <Button variant="default" onClick={cancel} disabled={saving}>
               Cancel
             </Button>
-            <Button onClick={() => void save()} loading={saving} disabled={!changed || !draft.name.trim()}>
+            <Button
+              onClick={() => void save()}
+              loading={saving}
+              disabled={!changed || !draft.name.trim()}
+              title="Save (S)"
+              aria-keyshortcuts="S"
+            >
               Save
             </Button>
           </Group>
@@ -197,6 +227,8 @@ export function DashboardPage() {
                 onClick={() => !narrow && dispatch(editStarted())}
                 data-disabled={narrow || undefined}
                 aria-disabled={narrow}
+                title={narrow ? undefined : 'Edit (E)'}
+                aria-keyshortcuts={narrow ? undefined : 'E'}
               >
                 Edit
               </Button>
