@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// FilterService finds the conditions in a query's SQL that a Chart Filter can
+// change. It reads the SQL with the PostgreSQL parser and doesn't run it.
+service FilterService {
+  // FindFilters lists the time conditions in sql that can be filtered.
+  rpc FindFilters(FindFiltersRequest) returns (FindFiltersResponse);
+}
+
+message FindFiltersRequest {
+  // The database the SQL is for. Its synced schema tells which columns hold
+  // times. Optional.
+  string connection_id = 1;
+  string sql = 2;
+}
+
+message FindFiltersResponse {
+  repeated FilterTarget targets = 1;
+  // Why the SQL couldn't be read, if it couldn't. Empty otherwise.
+  string unreadable = 2;
+}
+
+// FilterTarget is the time conditions on one column in one WHERE, JOIN … ON,
+// or HAVING.
+message FilterTarget {
+  // Identifies the target while its conditions stay on the same column in the
+  // same place, even if the SQL around them changes. Treat it only as a key.
+  string target = 1;
+  // Where the conditions are, for people: "main query" or "CTE recent_orders".
+  string place = 2;
+  // The column side of the conditions, as written: "o.created_at".
+  string column = 3;
+  // The period the SQL has now. Unset when Glint can't put it into words.
+  TimeRange written = 4;
+  // The conditions as written, joined by AND.
+  string written_sql = 5;
+  // Where the conditions are in the SQL.
+  repeated TextRange ranges = 6;
+}
+
+// TextRange is a part of some text, counted in Unicode characters from 0. It
+// includes start and ends before end.
+message TextRange {
+  int32 start = 1;
+  int32 end = 2;
+}
+
+// TimeRange is a period of time.
+message TimeRange {
+  oneof range {
+    AllTime all_time = 1;
+    AbsoluteRange absolute = 2;
+    RelativeRange relative = 3;
+  }
+}
+
+// AllTime is no time condition at all.
+message AllTime {}
+
+// AbsoluteRange runs between fixed times. Either end can be left open, but not
+// both.
+message AbsoluteRange {
+  TimeBound from = 1;
+  TimeBound to = 2;
+}
+
+// TimeBound is one end of a period.
+message TimeBound {
+  // A date such as 2026-01-01, or a time such as 2026-01-01T09:00:00, with an
+  // offset such as +02:00 or Z if it has one.
+  string value = 1;
+  // Whether the period includes the bound itself.
+  bool inclusive = 2;
+}
+
+// RelativeRange is a period that moves with the current time.
+message RelativeRange {
+  RelativeKind kind = 1;
+  // How many units, for RELATIVE_KIND_LAST.
+  int32 count = 2;
+  TimeUnit unit = 3;
+}
+
+enum RelativeKind {
+  RELATIVE_KIND_UNSPECIFIED = 0;
+  // The count units up to now.
+  RELATIVE_KIND_LAST = 1;
+  // The current unit, such as this month.
+  RELATIVE_KIND_THIS = 2;
+  // The whole unit before the current one, such as last month.
+  RELATIVE_KIND_PREVIOUS = 3;
+}
+
+enum TimeUnit {
+  TIME_UNIT_UNSPECIFIED = 0;
+  TIME_UNIT_DAY = 1;
+  TIME_UNIT_WEEK = 2;
+  TIME_UNIT_MONTH = 3;
+  TIME_UNIT_QUARTER = 4;
+  TIME_UNIT_YEAR = 5;
+}

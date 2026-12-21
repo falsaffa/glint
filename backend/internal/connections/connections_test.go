@@ -555,3 +555,44 @@ func TestDeletingRemovesTheSchema(t *testing.T) {
 	}
 	f.exec(t, `SELECT id FROM things`)
 }
+
+func TestFindingFiltersUsesTheSyncedSchema(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `CREATE TABLE orders (id int, created timestamptz, note text)`)
+	id := f.create(t)
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED {
+		t.Fatalf("sync: %s", conn.SyncError)
+	}
+
+	// Only the schema says that created holds times and note doesn't.
+	sql := `SELECT 'café' AS x FROM orders WHERE created > 'yesterday' AND note >= '2026-01-01'`
+	find := func(connectionID string) *glintv1.FindFiltersResponse {
+		t.Helper()
+		res, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: connectionID, Sql: sql}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+
+	found := find(id)
+	if len(found.Targets) != 1 || found.Targets[0].Column != "created" || found.Targets[0].Written != nil {
+		t.Fatalf("got %v", found.Targets)
+	}
+	// Ranges count characters, so the é before the condition counts once.
+	r := found.Targets[0].Ranges[0]
+	if got := string([]rune(sql)[r.Start:r.End]); got != "created > 'yesterday'" {
+		t.Errorf("the range covers %q", got)
+	}
+
+	// Without it, Glint goes by the values: 'yesterday' isn't a time, and
+	// '2026-01-01' is.
+	if without := find(""); len(without.Targets) != 1 || without.Targets[0].Column != "note" {
+		t.Errorf("without a schema, got %v", without.Targets)
+	}
+
+	_, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: "00000000-0000-0000-0000-000000000000", Sql: sql}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("an unknown connection gave %v", err)
+	}
+}

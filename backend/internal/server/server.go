@@ -37,6 +37,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 	rpc.Handle(glintv1connect.NewConnectionServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewSchemaServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewQueryServiceHandler(conns, limit))
+	rpc.Handle(glintv1connect.NewFilterServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))

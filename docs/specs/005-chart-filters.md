@@ -50,7 +50,7 @@ A condition is offered as a time filter when all of these are true:
 
 A plain string such as `'2026-01-01'` counts as a time value only when it reads as a date or a time, or when the column is a `date`, `timestamp`, or `timestamptz` column in the synced schema. Glint resolves table aliases against the `FROM` clause to find the column's type. When it can't, it relies on the literal alone.
 
-Not offered in this pass: `IN` lists of dates, `extract(year from created_at) = 2026`, numbers holding Unix times, and comparisons with a subquery or another column.
+Not offered in this pass: `IN` lists of dates, values with a subquery in them, `extract(year from created_at) = 2026`, numbers holding Unix times, and comparisons with a subquery or another column.
 
 ### Where it is
 
@@ -70,7 +70,7 @@ Glint reads each target's written value into a time period:
 | `created_at >= date_trunc('month', current_date)` | This month |
 | `created_at = '2026-01-01'` | On Jan 1, 2026 |
 
-When a written value is something Glint can't put into words, such as `now() - (select max(lag) from settings)`, the target is still offered and shows the SQL as written. The filter can still be given a new value.
+When a written value is something Glint can't put into words, such as `current_date - extract(dow from current_date)::int`, the target is still offered and shows the SQL as written. The filter can still be given a new value.
 
 ### When the SQL can't be read
 
@@ -160,7 +160,7 @@ The Go binding is **`github.com/wasilibs/go-pgquery`**. It runs libpg_query as W
 
 The website doesn't parse SQL. It asks the server, which keeps the browser from building SQL and keeps one answer for both. libpg_query also has a WebAssembly build for browsers, about 1.8 MB, if the website ever needs to find filters with no server.
 
-Parsing lives in a new package, `backend/internal/filters`. It's pure functions with no database: `Find(sql, schema) []Target` and `Apply(sql, values) (sql string, params []Param)`. Positions in the parser are byte offsets. The API returns them as characters, counted from 1, as `QueryError.position` already does.
+Parsing lives in a new package, `backend/internal/filters`. It's pure functions with no database: `Find(sql, schema) []Target` and `Apply(sql, values) (sql string, params []Param)`. Positions in the parser are byte offsets. The API returns them in Unicode characters, counted from 0, which the website converts for CodeMirror.
 
 ### Filter targets
 
@@ -208,10 +208,8 @@ message FilterTarget {
 message TimeRange {
   oneof range {
     AllTime all_time = 1;
-    Between between = 2;   // from inclusive, to exclusive
-    Since since = 3;
-    Before before = 4;
-    Relative relative = 5; // last, this, or previous; count; unit
+    AbsoluteRange absolute = 2; // from, to, or both; each says whether it's included
+    RelativeRange relative = 3; // last, this, or previous; count; unit
   }
 }
 

@@ -19,6 +19,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -69,6 +70,8 @@ func run(ctx context.Context) error {
 	var background sync.WaitGroup
 	syncCtx, stopSyncer := context.WithCancel(ctx)
 	background.Go(func() { syncer.Run(syncCtx) })
+	// The SQL parser takes a moment to load, so load it before anyone needs it.
+	go filters.Warm()
 	defer func() {
 		stopSyncer()
 		background.Wait()
