@@ -20,6 +20,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -91,6 +92,7 @@ func run(ctx context.Context) error {
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
+		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
 	}
 	api := server.API(signIn, services, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

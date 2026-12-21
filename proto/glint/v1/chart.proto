@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
@@ -12,7 +13,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // config. Query results are never saved.
 service ChartService {
   rpc GetChart(GetChartRequest) returns (GetChartResponse);
-  // ListCharts returns the charts directly inside a folder.
+  // ListCharts returns the charts and dashboards directly inside a folder.
   rpc ListCharts(ListChartsRequest) returns (ListChartsResponse);
   rpc CreateChart(CreateChartRequest) returns (CreateChartResponse);
   // UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
@@ -21,7 +22,8 @@ service ChartService {
   rpc RenameChart(RenameChartRequest) returns (RenameChartResponse);
   rpc MoveChart(MoveChartRequest) returns (MoveChartResponse);
   rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
-  // CountCharts counts the charts that use a connection, everyone's included.
+  // CountCharts counts the charts that use a connection, everyone's and those
+  // on dashboards included.
   rpc CountCharts(CountChartsRequest) returns (CountChartsResponse);
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
   // what the SQL says. Abandoning the call cancels it.
@@ -96,6 +98,7 @@ message ListChartsRequest {
 
 message ListChartsResponse {
   repeated ChartSummary charts = 1;
+  repeated DashboardSummary dashboards = 2;
 }
 
 message CreateChartRequest {

@@ -14,6 +14,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -22,6 +23,7 @@ type Services struct {
 	Connections *connections.Service
 	Folders     *folders.Service
 	Charts      *charts.Service
+	Dashboards  *dashboards.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -40,6 +42,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 	rpc.Handle(glintv1connect.NewFilterServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
+	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 
 	mux := http.NewServeMux()

@@ -64,7 +64,7 @@ func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.L
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("list charts", folders.ErrNotFound)
 	}
-	list, err := s.Store.List(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId)
+	list, dashboards, err := s.Store.List(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId)
 	if err != nil {
 		return nil, fail("list charts", err)
 	}
@@ -73,6 +73,12 @@ func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.L
 		res.Charts = append(res.Charts, &glintv1.ChartSummary{
 			Id: c.ID, FolderId: c.FolderID, Name: c.Name, Description: c.Description, Type: c.Type,
 			UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
+		})
+	}
+	for _, d := range dashboards {
+		res.Dashboards = append(res.Dashboards, &glintv1.DashboardSummary{
+			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount,
+			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 		})
 	}
 	return connect.NewResponse(res), nil
@@ -177,23 +183,17 @@ func checkInput(in *glintv1.ChartInput) (Input, error) {
 	if err != nil {
 		return Input{}, err
 	}
-	description := strings.TrimSpace(in.Description)
-	switch {
-	case utf8.RuneCountInString(description) > MaxDescriptionLength:
-		return Input{}, invalid("Use a description of at most 1,000 characters.")
-	case strings.ContainsFunc(description, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }):
-		return Input{}, invalid("Use a description without control characters.")
+	description, err := CleanDescription(in.Description)
+	if err != nil {
+		return Input{}, err
 	}
 	if in.ConnectionId != "" && !validID(in.ConnectionId) {
 		return Input{}, fail("save chart", ErrNoConnection)
 	}
-	switch {
-	case strings.TrimSpace(in.Sql) == "":
-		return Input{}, invalid("Write the chart's SQL before saving it.")
-	case len(in.Sql) > MaxSQLSize:
-		return Input{}, invalid("Use SQL of at most 100 KB.")
+	if err := CheckSQL(in.Sql); err != nil {
+		return Input{}, err
 	}
-	if err := checkConfig(in.Config); err != nil {
+	if err := CheckConfig(in.Config); err != nil {
 		return Input{}, err
 	}
 	filters, err := readFilters(in.Filters)
@@ -206,9 +206,32 @@ func checkInput(in *glintv1.ChartInput) (Input, error) {
 	}, nil
 }
 
-// checkConfig checks only the outline of a chart config: a JSON object, not
+// CleanDescription tidies and checks a description.
+func CleanDescription(description string) (string, error) {
+	description = strings.TrimSpace(description)
+	switch {
+	case utf8.RuneCountInString(description) > MaxDescriptionLength:
+		return "", invalid("Use a description of at most 1,000 characters.")
+	case strings.ContainsFunc(description, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }):
+		return "", invalid("Use a description without control characters.")
+	}
+	return description, nil
+}
+
+// CheckSQL checks that a chart has SQL, and not too much of it.
+func CheckSQL(sql string) error {
+	switch {
+	case strings.TrimSpace(sql) == "":
+		return invalid("Write the chart's SQL before saving it.")
+	case len(sql) > MaxSQLSize:
+		return invalid("Use SQL of at most 100 KB.")
+	}
+	return nil
+}
+
+// CheckConfig checks only the outline of a chart config: a JSON object, not
 // too large, with a version this release knows. The website checks the rest.
-func checkConfig(config string) error {
+func CheckConfig(config string) error {
 	if len(config) > MaxConfigSize {
 		return invalid("This chart's settings are too large to save. They can take at most 256 KB.")
 	}

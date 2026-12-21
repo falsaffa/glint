@@ -61,7 +61,7 @@ const (
 // ChartServiceClient is a client for the glint.v1.ChartService service.
 type ChartServiceClient interface {
 	GetChart(context.Context, *connect.Request[v1.GetChartRequest]) (*connect.Response[v1.GetChartResponse], error)
-	// ListCharts returns the charts directly inside a folder.
+	// ListCharts returns the charts and dashboards directly inside a folder.
 	ListCharts(context.Context, *connect.Request[v1.ListChartsRequest]) (*connect.Response[v1.ListChartsResponse], error)
 	CreateChart(context.Context, *connect.Request[v1.CreateChartRequest]) (*connect.Response[v1.CreateChartResponse], error)
 	// UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
@@ -70,7 +70,8 @@ type ChartServiceClient interface {
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
-	// CountCharts counts the charts that use a connection, everyone's included.
+	// CountCharts counts the charts that use a connection, everyone's and those
+	// on dashboards included.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
 	// what the SQL says. Abandoning the call cancels it.
@@ -206,7 +207,7 @@ func (c *chartServiceClient) RunChart(ctx context.Context, req *connect.Request[
 // ChartServiceHandler is an implementation of the glint.v1.ChartService service.
 type ChartServiceHandler interface {
 	GetChart(context.Context, *connect.Request[v1.GetChartRequest]) (*connect.Response[v1.GetChartResponse], error)
-	// ListCharts returns the charts directly inside a folder.
+	// ListCharts returns the charts and dashboards directly inside a folder.
 	ListCharts(context.Context, *connect.Request[v1.ListChartsRequest]) (*connect.Response[v1.ListChartsResponse], error)
 	CreateChart(context.Context, *connect.Request[v1.CreateChartRequest]) (*connect.Response[v1.CreateChartResponse], error)
 	// UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
@@ -215,7 +216,8 @@ type ChartServiceHandler interface {
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
-	// CountCharts counts the charts that use a connection, everyone's included.
+	// CountCharts counts the charts that use a connection, everyone's and those
+	// on dashboards included.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
 	// what the SQL says. Abandoning the call cancels it.

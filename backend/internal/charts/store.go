@@ -61,6 +61,17 @@ type Summary struct {
 	UpdatedAt   time.Time
 }
 
+// DashboardSummary is what a folder shows about a dashboard.
+type DashboardSummary struct {
+	ID          string
+	FolderID    string
+	Name        string
+	Description string
+	ChartCount  int32
+	UpdatedBy   string
+	UpdatedAt   time.Time
+}
+
 // Input is what a chart holds, as the user saves it.
 type Input struct {
 	Name         string
@@ -146,9 +157,12 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 	return chart, err
 }
 
-// List returns the charts directly inside a folder, by name.
-func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, error) {
-	var list []Summary
+// List returns the charts and the dashboards directly inside a folder, by name.
+func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, []DashboardSummary, error) {
+	var (
+		list       []Summary
+		dashboards []DashboardSummary
+	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
 			return err
@@ -166,9 +180,26 @@ func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, e
 			err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
 			return c, err
 		})
+		if err != nil {
+			return err
+		}
+		rows, err = tx.Query(ctx, `
+			SELECT d.id, d.folder_id, d.name, d.description,
+				(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
+			FROM dashboards d LEFT JOIN users u ON u.id = d.updated_by
+			WHERE d.folder_id = $1
+			ORDER BY lower(d.name), d.created_at`, folderID)
+		if err != nil {
+			return err
+		}
+		dashboards, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
+			var d DashboardSummary
+			err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
+			return d, err
+		})
 		return err
 	})
-	return list, err
+	return list, dashboards, err
 }
 
 func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Chart, error) {
@@ -254,11 +285,13 @@ func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	})
 }
 
-// Count counts the charts that use a connection, in every folder, since
-// deleting the connection affects them all.
+// Count counts the charts that use a connection, in every folder and on every
+// dashboard, since deleting the connection affects them all.
 func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 	var n int64
-	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM charts WHERE connection_id = $1`, connectionID).Scan(&n)
+	err := s.pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM charts WHERE connection_id = $1)
+			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
 	return n, err
 }
 

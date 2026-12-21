@@ -1,0 +1,302 @@
+package dashboards
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/folders"
+)
+
+const (
+	// Columns is the grid's width, in grid boxes.
+	Columns = 16
+	// MaxCharts is the most charts a dashboard can hold.
+	MaxCharts = 50
+	// MaxRow is the lowest row a chart can start on, far below any real dashboard.
+	MaxRow = 10_000
+	// MinWidth and MinHeight keep a chart big enough to read.
+	MinWidth, MinHeight = 2, 2
+	// MaxHeight keeps a chart from being taller than a screen.
+	MaxHeight = 24
+)
+
+// Runner runs SQL on a chart's database. connections.Service is one.
+type Runner interface {
+	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
+}
+
+// Service implements DashboardService.
+type Service struct {
+	Store  *Store
+	Runner Runner
+}
+
+func toProto(d Dashboard) *glintv1.Dashboard {
+	out := &glintv1.Dashboard{
+		Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, Version: d.Version,
+		CreatedBy: d.CreatedBy, CreatedAt: timestamppb.New(d.CreatedAt),
+		UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
+	}
+	for _, c := range d.Charts {
+		out.Charts = append(out.Charts, &glintv1.DashboardChart{
+			Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Sql: c.SQL, Config: c.Config,
+			Place: &glintv1.GridPlace{Column: c.Place.Column, Row: c.Place.Row, Width: c.Place.Width, Height: c.Place.Height},
+		})
+	}
+	return out
+}
+
+func (s *Service) GetDashboard(ctx context.Context, req *connect.Request[glintv1.GetDashboardRequest]) (*connect.Response[glintv1.GetDashboardResponse], error) {
+	if !validID(req.Msg.Id) {
+		return nil, fail("get dashboard", ErrNotFound)
+	}
+	d, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id)
+	if err != nil {
+		return nil, fail("get dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.GetDashboardResponse{Dashboard: toProto(d)}), nil
+}
+
+func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glintv1.CreateDashboardRequest]) (*connect.Response[glintv1.CreateDashboardResponse], error) {
+	in, err := checkInput(req.Msg.Input)
+	if err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.FolderId) {
+		return nil, fail("create dashboard", folders.ErrNotFound)
+	}
+	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
+	if err != nil {
+		return nil, fail("create dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.CreateDashboardResponse{Dashboard: toProto(d)}), nil
+}
+
+func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glintv1.UpdateDashboardRequest]) (*connect.Response[glintv1.UpdateDashboardResponse], error) {
+	in, err := checkInput(req.Msg.Input)
+	if err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.Id) {
+		return nil, fail("update dashboard", ErrNotFound)
+	}
+	d, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, in)
+	if err != nil {
+		return nil, fail("update dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateDashboardResponse{Dashboard: toProto(d)}), nil
+}
+
+func (s *Service) RenameDashboard(ctx context.Context, req *connect.Request[glintv1.RenameDashboardRequest]) (*connect.Response[glintv1.RenameDashboardResponse], error) {
+	name, err := folders.CleanName(req.Msg.Name)
+	if err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.Id) {
+		return nil, fail("rename dashboard", ErrNotFound)
+	}
+	d, err := s.Store.Rename(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, name)
+	if err != nil {
+		return nil, fail("rename dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.RenameDashboardResponse{Dashboard: toProto(d)}), nil
+}
+
+func (s *Service) MoveDashboard(ctx context.Context, req *connect.Request[glintv1.MoveDashboardRequest]) (*connect.Response[glintv1.MoveDashboardResponse], error) {
+	if !validID(req.Msg.Id) {
+		return nil, fail("move dashboard", ErrNotFound)
+	}
+	if !validID(req.Msg.FolderId) {
+		return nil, fail("move dashboard", folders.ErrNotFound)
+	}
+	d, err := s.Store.Move(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.FolderId)
+	if err != nil {
+		return nil, fail("move dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.MoveDashboardResponse{Dashboard: toProto(d)}), nil
+}
+
+func (s *Service) DeleteDashboard(ctx context.Context, req *connect.Request[glintv1.DeleteDashboardRequest]) (*connect.Response[glintv1.DeleteDashboardResponse], error) {
+	if !validID(req.Msg.Id) {
+		return nil, fail("delete dashboard", ErrNotFound)
+	}
+	if err := s.Store.Delete(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id); err != nil {
+		return nil, fail("delete dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.DeleteDashboardResponse{}), nil
+}
+
+func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[glintv1.RunDashboardChartRequest]) (*connect.Response[glintv1.RunDashboardChartResponse], error) {
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail("run dashboard chart", ErrNotFound)
+	}
+	if !validID(req.Msg.ChartId) {
+		return nil, fail("run dashboard chart", ErrChartNotFound)
+	}
+	c, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
+	if err != nil {
+		return nil, fail("run dashboard chart", err)
+	}
+	if c.ConnectionID == "" {
+		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
+	}
+	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, nil)
+	switch {
+	case err != nil:
+		return nil, fail("run dashboard chart", err)
+	case queryErr != nil:
+		return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Error{Error: queryErr}}), nil
+	}
+	return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Result{Result: result}}), nil
+}
+
+func validID(id string) bool {
+	return uuid.Validate(id) == nil
+}
+
+// checkInput tidies and checks what a user wants to save.
+func checkInput(in *glintv1.DashboardInput) (Input, error) {
+	if in == nil {
+		return Input{}, invalid("Send the dashboard to save.")
+	}
+	name, err := folders.CleanName(in.Name)
+	if err != nil {
+		return Input{}, err
+	}
+	description, err := charts.CleanDescription(in.Description)
+	if err != nil {
+		return Input{}, err
+	}
+	if len(in.Charts) > MaxCharts {
+		return Input{}, invalid(fmt.Sprintf("A dashboard can hold at most %d charts.", MaxCharts))
+	}
+	out := Input{Name: name, Description: description}
+	ids := map[string]bool{}
+	for _, c := range in.Charts {
+		chart, err := checkChart(c)
+		if err != nil {
+			return Input{}, err
+		}
+		if chart.ID != "" {
+			if ids[chart.ID] {
+				return Input{}, invalid("Two charts on the dashboard have the same id. Give a copy no id.")
+			}
+			ids[chart.ID] = true
+		}
+		for _, other := range out.Charts {
+			if overlap(chart.Place, other.Place) {
+				return Input{}, invalid(fmt.Sprintf("The charts “%s” and “%s” overlap on the grid. Move one of them.", other.Title, chart.Title))
+			}
+		}
+		out.Charts = append(out.Charts, chart)
+	}
+	return out, nil
+}
+
+func checkChart(c *glintv1.DashboardChart) (Chart, error) {
+	if c == nil {
+		return Chart{}, invalid("Send each of the dashboard's charts.")
+	}
+	title, err := folders.CleanName(c.Title)
+	if err != nil {
+		return Chart{}, about("A chart", err)
+	}
+	inChart := func(err error) error { return about(fmt.Sprintf("The chart “%s”", title), err) }
+	if c.Id != "" && !validID(c.Id) {
+		return Chart{}, inChart(invalid("Its id isn't one Glint made. Give a new chart no id."))
+	}
+	description, err := charts.CleanDescription(c.Description)
+	if err != nil {
+		return Chart{}, inChart(err)
+	}
+	if c.ConnectionId != "" && !validID(c.ConnectionId) {
+		return Chart{}, fail("save dashboard", ErrNoConnection)
+	}
+	if err := charts.CheckSQL(c.Sql); err != nil {
+		return Chart{}, inChart(err)
+	}
+	if err := charts.CheckConfig(c.Config); err != nil {
+		return Chart{}, inChart(err)
+	}
+	place, err := checkPlace(c.Place)
+	if err != nil {
+		return Chart{}, inChart(err)
+	}
+	return Chart{
+		ID: c.Id, Title: title, Description: description, ConnectionID: c.ConnectionId, SQL: c.Sql, Config: c.Config,
+		Place: place,
+	}, nil
+}
+
+func checkPlace(p *glintv1.GridPlace) (Place, error) {
+	switch {
+	case p == nil:
+		return Place{}, invalid("Give it a place on the grid.")
+	case p.Width < MinWidth || p.Width > Columns:
+		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes wide.", MinWidth, Columns))
+	case p.Height < MinHeight || p.Height > MaxHeight:
+		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes high.", MinHeight, MaxHeight))
+	case p.Column < 0 || p.Column+p.Width > Columns:
+		return Place{}, invalid("Keep it inside the grid's 16 columns.")
+	case p.Row < 0 || p.Row > MaxRow:
+		return Place{}, invalid("Move it higher on the dashboard.")
+	}
+	return Place{Column: p.Column, Row: p.Row, Width: p.Width, Height: p.Height}, nil
+}
+
+func overlap(a, b Place) bool {
+	return a.Column < b.Column+b.Width && b.Column < a.Column+a.Width &&
+		a.Row < b.Row+b.Height && b.Row < a.Row+a.Height
+}
+
+// about says which chart a problem is with, keeping the problem's code.
+func about(what string, err error) error {
+	var problem *connect.Error
+	if !errors.As(err, &problem) {
+		return err
+	}
+	return tell(problem.Code(), what+": "+problem.Message())
+}
+
+// fail turns an error into one that is safe to show. Unexpected errors are
+// logged and replaced.
+func fail(action string, err error) error {
+	var already *connect.Error
+	switch {
+	case errors.As(err, &already):
+		return already
+	case errors.Is(err, ErrNotFound):
+		return tell(connect.CodeNotFound, "This dashboard doesn't exist any more.")
+	case errors.Is(err, ErrChartNotFound):
+		return tell(connect.CodeNotFound, "This chart isn't on the dashboard any more. Open the dashboard again.")
+	case errors.Is(err, folders.ErrNotFound):
+		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, ErrConflict):
+		return tell(connect.CodeAborted, "Someone else saved this dashboard since you opened it.")
+	case errors.Is(err, ErrNoConnection):
+		return tell(connect.CodeFailedPrecondition, "A chart's database connection doesn't exist any more. Choose another.")
+	case errors.Is(err, ErrUnstorable):
+		return invalid("Remove the null characters from the dashboard. Glint can't store them.")
+	case errors.Is(err, context.Canceled):
+		return tell(connect.CodeCanceled, "Cancelled.")
+	}
+	slog.Error("request failed", "action", action, "error", err)
+	return tell(connect.CodeInternal, "Something went wrong in Glint. Try again.")
+}
+
+func tell(code connect.Code, message string) error {
+	return connect.NewError(code, errors.New(message))
+}
+
+func invalid(message string) error {
+	return tell(connect.CodeInvalidArgument, message)
+}

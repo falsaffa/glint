@@ -104,7 +104,7 @@ One new migration.
 
 - `dashboards.folder_id` refuses to delete a folder that isn't empty, as charts do.
 - `dashboard_charts.dashboard_id` cascades, so deleting a dashboard deletes its charts. `connection_id` is set to null when a connection is deleted.
-- Check constraints keep places on the grid: column 0 to 15, width 2 to 16, column plus width at most 16, height 2 to 24.
+- Check constraints keep places on the grid: column 0 to 15, width 2 to 16, column plus width at most 16, height 2 to 24, and the top row at most 10,000. The server also refuses charts that overlap.
 - The connection warning before deleting a connection counts dashboard charts too.
 
 ### API (ConnectRPC)
@@ -113,7 +113,7 @@ One new migration.
 |---|---|
 | `DashboardService` | `GetDashboard`, `CreateDashboard`, `UpdateDashboard`, `RenameDashboard`, `MoveDashboard`, `DeleteDashboard`, `RunDashboardChart` |
 
-- `ListCharts` becomes the folder's contents: it returns dashboards beside charts, each with its kind, so Browse makes one request per folder.
+- `ListCharts` becomes the folder's contents: it returns the folder's dashboards beside its charts, each with how many charts it holds, so Browse makes one request per folder.
 - `GetDashboard` returns the dashboard with all of its charts.
 - `UpdateDashboard` takes the version it started from and the whole dashboard, with every chart and its place, and replaces it in one transaction. Charts keep their ids, so the website can tell them apart. A chart without an id is new. The server checks each config's outline, as for saved charts, and each place against the grid.
 - `CreateDashboard` takes the same shape, which is also what Save as… sends.

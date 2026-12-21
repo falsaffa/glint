@@ -1,0 +1,355 @@
+package dashboards_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
+	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/testdb"
+	"github.com/falsaffa/glint/backend/migrations"
+)
+
+type fixture struct {
+	*dashboards.Service
+	charts  *charts.Service
+	folders *folders.Service
+	pool    *pgxpool.Pool
+	runner  *fakeRunner
+}
+
+// fakeRunner records what it's asked to run. The real one is tested with the connections.
+type fakeRunner struct{ runs []run }
+
+type run struct{ connectionID, sql string }
+
+func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, _ []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	r.runs = append(r.runs, run{connectionID, sql})
+	return &glintv1.QueryResult{}, nil, nil
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{}
+	return &fixture{
+		Service: &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner},
+		charts:  &charts.Service{Store: charts.NewStore(pool)},
+		folders: &folders.Service{Store: folders.NewStore(pool)},
+		pool:    pool,
+		runner:  runner,
+	}
+}
+
+func (f *fixture) signIn(t *testing.T, subject string) context.Context {
+	t.Helper()
+	store := auth.NewStore(f.pool)
+	token, err := store.SignIn(t.Context(), auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := store.UserByToken(t.Context(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return auth.WithUser(t.Context(), user)
+}
+
+func (f *fixture) myFolder(t *testing.T, ctx context.Context) string {
+	t.Helper()
+	res, err := f.folders.ListFolders(ctx, connect.NewRequest(&glintv1.ListFoldersRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range res.Msg.Folders {
+		if folder.MyFolder {
+			return folder.Id
+		}
+	}
+	t.Fatal("no My Folder")
+	return ""
+}
+
+func (f *fixture) folder(t *testing.T, ctx context.Context, name string) string {
+	t.Helper()
+	res, err := f.folders.CreateFolder(ctx, connect.NewRequest(&glintv1.CreateFolderRequest{Name: name}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Folder.Id
+}
+
+// connection adds a connection row directly. Dashboards only refer to it.
+func (f *fixture) connection(t *testing.T, name string) string {
+	t.Helper()
+	var id string
+	err := f.pool.QueryRow(t.Context(), `
+		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode)
+		VALUES (gen_random_uuid(), $1, 'db', 5432, 'shop', 'reader', '\x00', 'disable') RETURNING id`, name).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+const config = `{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}`
+
+func chart(title, connectionID string, column, row, width, height int32) *glintv1.DashboardChart {
+	return &glintv1.DashboardChart{
+		Title: title, ConnectionId: connectionID, Sql: "SELECT '" + title + "'", Config: config,
+		Place: &glintv1.GridPlace{Column: column, Row: row, Width: width, Height: height},
+	}
+}
+
+func (f *fixture) create(t *testing.T, ctx context.Context, folderID string, in *glintv1.DashboardInput) *glintv1.Dashboard {
+	t.Helper()
+	res, err := f.CreateDashboard(ctx, connect.NewRequest(&glintv1.CreateDashboardRequest{FolderId: folderID, Input: in}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Dashboard
+}
+
+func code(err error) connect.Code {
+	var e *connect.Error
+	if errors.As(err, &e) {
+		return e.Code()
+	}
+	return connect.CodeUnknown
+}
+
+func TestDashboardsAreSavedWithTheirCharts(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	shop := f.connection(t, "Shop")
+	d := f.create(t, ctx, f.myFolder(t, ctx), &glintv1.DashboardInput{
+		Name: " Sales ", Description: "Weekly",
+		Charts: []*glintv1.DashboardChart{chart("Revenue", shop, 0, 0, 8, 6), chart("Orders", shop, 8, 0, 8, 6)},
+	})
+	if d.Name != "Sales" || d.Version != 1 || len(d.Charts) != 2 || d.CreatedBy != "ada" {
+		t.Fatalf("created %+v", d)
+	}
+	if d.Charts[0].Title != "Revenue" || d.Charts[1].Place.Column != 8 || d.Charts[0].Id == "" {
+		t.Fatalf("charts %+v", d.Charts)
+	}
+
+	// Update replaces the charts. Ones it keeps keep their ids, and new ones get theirs.
+	kept := d.Charts[1]
+	kept.Title = "All orders"
+	kept.Place = &glintv1.GridPlace{Column: 0, Row: 0, Width: 16, Height: 4}
+	updated, err := f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
+		Id: d.Id, Version: 1,
+		Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{kept, chart("Refunds", shop, 0, 4, 4, 2)}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := updated.Msg.Dashboard
+	if got.Version != 2 || len(got.Charts) != 2 || got.Charts[0].Id != kept.Id || got.Charts[0].Title != "All orders" {
+		t.Fatalf("updated %+v", got)
+	}
+	if got.Charts[1].Id == "" || got.Charts[1].Id == d.Charts[0].Id {
+		t.Fatalf("new chart id %q", got.Charts[1].Id)
+	}
+
+	// Saving from an older version is refused.
+	_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
+		Id: d.Id, Version: 1, Input: &glintv1.DashboardInput{Name: "Mine"},
+	}))
+	if code(err) != connect.CodeAborted {
+		t.Fatalf("stale save: %v", err)
+	}
+
+	// Renaming counts as a save. Moving doesn't.
+	renamed, err := f.RenameDashboard(ctx, connect.NewRequest(&glintv1.RenameDashboardRequest{Id: d.Id, Name: "Sales 2026"}))
+	if err != nil || renamed.Msg.Dashboard.Version != 3 {
+		t.Fatalf("rename: %v %+v", err, renamed)
+	}
+	finance := f.folder(t, ctx, "Finance")
+	moved, err := f.MoveDashboard(ctx, connect.NewRequest(&glintv1.MoveDashboardRequest{Id: d.Id, FolderId: finance}))
+	if err != nil || moved.Msg.Dashboard.Version != 3 || moved.Msg.Dashboard.FolderId != finance {
+		t.Fatalf("move: %v %+v", err, moved)
+	}
+
+	// Folders list dashboards beside charts, and a folder holding one can't be deleted.
+	list, err := f.charts.ListCharts(ctx, connect.NewRequest(&glintv1.ListChartsRequest{FolderId: finance}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Msg.Dashboards) != 1 || list.Msg.Dashboards[0].Name != "Sales 2026" || list.Msg.Dashboards[0].ChartCount != 2 {
+		t.Fatalf("listed %+v", list.Msg.Dashboards)
+	}
+	if _, err := f.folders.DeleteFolder(ctx, connect.NewRequest(&glintv1.DeleteFolderRequest{Id: finance})); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("deleting a folder with a dashboard: %v", err)
+	}
+
+	// Deleting a dashboard deletes its charts.
+	if _, err := f.DeleteDashboard(ctx, connect.NewRequest(&glintv1.DeleteDashboardRequest{Id: d.Id})); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM dashboard_charts`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("charts left: %d %v", left, err)
+	}
+	if _, err := f.GetDashboard(ctx, connect.NewRequest(&glintv1.GetDashboardRequest{Id: d.Id})); code(err) != connect.CodeNotFound {
+		t.Fatalf("deleted dashboard: %v", err)
+	}
+}
+
+func TestCopiesNeverShareCharts(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	folder := f.myFolder(t, ctx)
+	first := f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "First", Charts: []*glintv1.DashboardChart{chart("A", "", 0, 0, 4, 4)}})
+
+	// Save as… sends the charts with their ids, and the copy gets new ones.
+	copied := f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "Copy", Charts: first.Charts})
+	if copied.Charts[0].Id == first.Charts[0].Id {
+		t.Fatal("the copy shares a chart id")
+	}
+	// So does a chart from another dashboard sent in an update.
+	second := f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "Second"})
+	res, err := f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
+		Id: second.Id, Version: 1, Input: &glintv1.DashboardInput{Name: "Second", Charts: first.Charts},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.Dashboard.Charts[0].Id == first.Charts[0].Id {
+		t.Fatal("an update took another dashboard's chart id")
+	}
+	// The original is untouched.
+	again, err := f.GetDashboard(ctx, connect.NewRequest(&glintv1.GetDashboardRequest{Id: first.Id}))
+	if err != nil || len(again.Msg.Dashboard.Charts) != 1 || again.Msg.Dashboard.Charts[0].Id != first.Charts[0].Id {
+		t.Fatalf("original: %v %+v", err, again)
+	}
+}
+
+func TestOnlyTheOwnerSeesADashboardInMyFolder(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	bob := f.signIn(t, "bob")
+	d := f.create(t, ada, f.myFolder(t, ada), &glintv1.DashboardInput{Name: "Private", Charts: []*glintv1.DashboardChart{chart("A", f.connection(t, "Shop"), 0, 0, 4, 4)}})
+
+	if _, err := f.GetDashboard(bob, connect.NewRequest(&glintv1.GetDashboardRequest{Id: d.Id})); code(err) != connect.CodeNotFound {
+		t.Fatalf("get: %v", err)
+	}
+	if _, err := f.RunDashboardChart(bob, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[0].Id})); code(err) != connect.CodeNotFound {
+		t.Fatalf("run: %v", err)
+	}
+	if _, err := f.UpdateDashboard(bob, connect.NewRequest(&glintv1.UpdateDashboardRequest{Id: d.Id, Version: 1, Input: &glintv1.DashboardInput{Name: "Mine"}})); code(err) != connect.CodeNotFound {
+		t.Fatalf("update: %v", err)
+	}
+	if _, err := f.DeleteDashboard(bob, connect.NewRequest(&glintv1.DeleteDashboardRequest{Id: d.Id})); code(err) != connect.CodeNotFound {
+		t.Fatalf("delete: %v", err)
+	}
+	if _, err := f.CreateDashboard(bob, connect.NewRequest(&glintv1.CreateDashboardRequest{FolderId: f.myFolder(t, ada), Input: &glintv1.DashboardInput{Name: "In"}})); code(err) != connect.CodeNotFound {
+		t.Fatalf("create in someone's My Folder: %v", err)
+	}
+	if len(f.runner.runs) != 0 {
+		t.Fatalf("ran %+v", f.runner.runs)
+	}
+}
+
+func TestRunningAChartUsesTheStoredSQL(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	shop := f.connection(t, "Shop")
+	folder := f.myFolder(t, ctx)
+	d := f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "D", Charts: []*glintv1.DashboardChart{
+		chart("Revenue", shop, 0, 0, 4, 4), chart("Orders", shop, 4, 0, 4, 4),
+	}})
+	other := f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "Other", Charts: []*glintv1.DashboardChart{chart("Elsewhere", shop, 0, 0, 4, 4)}})
+
+	res, err := f.RunDashboardChart(ctx, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[1].Id}))
+	if err != nil || res.Msg.GetResult() == nil {
+		t.Fatalf("run: %v %+v", err, res)
+	}
+	if len(f.runner.runs) != 1 || f.runner.runs[0] != (run{shop, "SELECT 'Orders'"}) {
+		t.Fatalf("ran %+v", f.runner.runs)
+	}
+
+	// A chart from another dashboard isn't this one's.
+	_, err = f.RunDashboardChart(ctx, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: other.Charts[0].Id}))
+	if code(err) != connect.CodeNotFound {
+		t.Fatalf("another dashboard's chart: %v", err)
+	}
+
+	// Deleting the connection keeps the charts, which then ask for a database.
+	count, err := f.charts.CountCharts(ctx, connect.NewRequest(&glintv1.CountChartsRequest{ConnectionId: shop}))
+	if err != nil || count.Msg.Count != 3 {
+		t.Fatalf("count: %v %+v", err, count)
+	}
+	if _, err := f.pool.Exec(ctx, `DELETE FROM connections WHERE id = $1`, shop); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.RunDashboardChart(ctx, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[0].Id}))
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "connection was deleted") {
+		t.Fatalf("no connection: %v", err)
+	}
+	if len(f.runner.runs) != 1 {
+		t.Fatalf("ran %+v", f.runner.runs)
+	}
+}
+
+func TestDashboardsAreChecked(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	folder := f.myFolder(t, ctx)
+	many := make([]*glintv1.DashboardChart, dashboards.MaxCharts+1)
+	for i := range many {
+		many[i] = chart("C", "", 0, int32(i)*2, 2, 2)
+	}
+	cases := []struct {
+		name   string
+		charts []*glintv1.DashboardChart
+		want   string
+	}{
+		{"too many", many, "at most 50 charts"},
+		{"overlapping", []*glintv1.DashboardChart{chart("A", "", 0, 0, 8, 4), chart("B", "", 7, 3, 4, 4)}, "“A” and “B” overlap"},
+		{"too wide", []*glintv1.DashboardChart{chart("A", "", 10, 0, 8, 4)}, "The chart “A”: Keep it inside"},
+		{"too narrow", []*glintv1.DashboardChart{chart("A", "", 0, 0, 1, 4)}, "2 to 16 boxes wide"},
+		{"too tall", []*glintv1.DashboardChart{chart("A", "", 0, 0, 4, 25)}, "2 to 24 boxes high"},
+		{"no place", []*glintv1.DashboardChart{{Title: "A", Sql: "SELECT 1", Config: config}}, "place on the grid"},
+		{"no title", []*glintv1.DashboardChart{chart(" ", "", 0, 0, 4, 4)}, "A chart: Enter a name."},
+		{"no SQL", []*glintv1.DashboardChart{{Title: "A", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "Write the chart's SQL"},
+		{"newer config", []*glintv1.DashboardChart{{Title: "A", Sql: "SELECT 1", Config: `{"version": 99}`, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "newer release"},
+		{"bad id", []*glintv1.DashboardChart{{Id: "x", Title: "A", Sql: "SELECT 1", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "id isn't one Glint made"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := f.CreateDashboard(ctx, connect.NewRequest(&glintv1.CreateDashboardRequest{
+				FolderId: folder, Input: &glintv1.DashboardInput{Name: "D", Charts: c.charts},
+			}))
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+
+	// Touching edges isn't overlapping, and nothing above was stored.
+	f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "Fits", Charts: []*glintv1.DashboardChart{
+		chart("A", "", 0, 0, 8, 4), chart("B", "", 8, 0, 8, 4), chart("C", "", 0, 4, 16, 2),
+	}})
+	var n int
+	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM dashboards`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("dashboards stored: %d %v", n, err)
+	}
+}

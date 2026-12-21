@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/query.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// DashboardService keeps dashboards: charts of their own, placed on a grid.
+// A dashboard's charts are copies, never links to saved charts. Query results
+// are never saved.
+service DashboardService {
+  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse);
+  rpc CreateDashboard(CreateDashboardRequest) returns (CreateDashboardResponse);
+  // UpdateDashboard replaces a dashboard and all of its charts. It fails with
+  // ABORTED if the dashboard was saved since the given version.
+  rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse);
+  rpc RenameDashboard(RenameDashboardRequest) returns (RenameDashboardResponse);
+  rpc MoveDashboard(MoveDashboardRequest) returns (MoveDashboardResponse);
+  // DeleteDashboard deletes a dashboard and its charts.
+  rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse);
+  // RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
+  // server has. Abandoning the call cancels it.
+  rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse);
+}
+
+// The grid is 16 columns wide, with no limit on rows.
+message GridPlace {
+  int32 column = 1; // 0 to 15
+  int32 row = 2;    // from 0
+  int32 width = 3;  // 2 to 16, and column + width is at most 16
+  int32 height = 4; // 2 to 24
+}
+
+message DashboardChart {
+  // Empty for a chart being added. Ids that aren't the dashboard's own are
+  // replaced, so a copy never shares one.
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  // Empty if its connection was deleted.
+  string connection_id = 4;
+  string sql = 5;
+  // The chart config as JSON, in any version from 1 to the latest.
+  string config = 6;
+  GridPlace place = 7;
+}
+
+message Dashboard {
+  string id = 1;
+  string folder_id = 2;
+  string name = 3;
+  string description = 4;
+  // In reading order.
+  repeated DashboardChart charts = 5;
+  // Goes up by one with each save.
+  int64 version = 6;
+  string created_by = 7;
+  google.protobuf.Timestamp created_at = 8;
+  string updated_by = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+// What a folder shows about a dashboard.
+message DashboardSummary {
+  string id = 1;
+  string folder_id = 2;
+  string name = 3;
+  string description = 4;
+  int32 chart_count = 5;
+  // The name of whoever saved it last, or empty if they're gone.
+  string updated_by = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// What a dashboard holds, as saved by CreateDashboard and UpdateDashboard.
+message DashboardInput {
+  string name = 1;
+  string description = 2;
+  // At most 50. No two may overlap on the grid.
+  repeated DashboardChart charts = 3;
+}
+
+message GetDashboardRequest {
+  string id = 1;
+}
+
+message GetDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message CreateDashboardRequest {
+  string folder_id = 1;
+  DashboardInput input = 2;
+}
+
+message CreateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardRequest {
+  string id = 1;
+  // The version this change started from.
+  int64 version = 2;
+  DashboardInput input = 3;
+}
+
+message UpdateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message RenameDashboardRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenameDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message MoveDashboardRequest {
+  string id = 1;
+  string folder_id = 2;
+}
+
+message MoveDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message DeleteDashboardRequest {
+  string id = 1;
+}
+
+message DeleteDashboardResponse {}
+
+message RunDashboardChartRequest {
+  string dashboard_id = 1;
+  string chart_id = 2;
+}
+
+message RunDashboardChartResponse {
+  oneof outcome {
+    QueryResult result = 1;
+    QueryError error = 2;
+  }
+}
