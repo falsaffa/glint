@@ -4,6 +4,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
 import { ConnectionsPage } from './features/connections/ConnectionsPage';
+import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
 import { QueryPage, SavedChartPage } from './features/query/QueryPage';
@@ -89,8 +90,11 @@ function SignedInApp() {
             </Anchor>
             <Group component="nav" gap={4} aria-label="Main">
               {navigation.map(({ label, path }) => {
-                // A saved chart opens on the Query page.
-                const active = pathname.startsWith(path) || (path === '/query' && pathname.startsWith('/charts/'));
+                // A saved chart opens on the Query page. Dashboards are found in Browse.
+                const active =
+                  pathname.startsWith(path) ||
+                  (path === '/query' && pathname.startsWith('/charts/')) ||
+                  (path === '/browse' && pathname.startsWith('/dashboards/'));
                 return (
                   <Button
                     key={path}
@@ -121,6 +125,7 @@ function SignedInApp() {
           <Route path="/browse/:folderId?" element={<BrowsePage />} />
           <Route path="/query/:connectionId?" element={<QueryPage />} />
           <Route path="/charts/:chartId" element={<SavedChartPage />} />
+          <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/connections/new" element={<ConnectionFormPage key="new" />} />
           <Route path="/connections/:connectionId" element={<ConnectionFormPage key="edit" />} />

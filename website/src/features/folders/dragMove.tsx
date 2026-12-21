@@ -13,7 +13,7 @@ import { withDescendants } from './tree';
 
 /** Something being dragged. */
 export interface Dragged {
-  kind: 'folder' | 'chart';
+  kind: 'folder' | 'chart' | 'dashboard';
   id: string;
   name: string;
   /** Where it is now: a folder's id, or `organizationTop`. */
@@ -51,8 +51,8 @@ export function DragMoveProvider({ folders, onMove, children }: ProviderProps) {
     if (!item || target === item.from) {
       return false;
     }
-    if (item.kind === 'chart') {
-      // A chart goes in a folder.
+    if (item.kind !== 'folder') {
+      // A chart or dashboard goes in a folder.
       return target !== organizationTop;
     }
     // A folder can't go inside itself.

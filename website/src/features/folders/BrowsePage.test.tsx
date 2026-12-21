@@ -16,8 +16,12 @@ const api = vi.hoisted(() => ({
   renameChart: vi.fn(),
   moveChart: vi.fn(),
   deleteChart: vi.fn(),
+  createDashboard: vi.fn(),
+  renameDashboard: vi.fn(),
+  moveDashboard: vi.fn(),
+  deleteDashboard: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ folderClient: api, chartClient: api }));
+vi.mock('../../api/clients', () => ({ folderClient: api, chartClient: api, dashboardClient: api }));
 
 const wire = (id: string, name: string, parentId = '', extra = {}) => ({
   id,
@@ -29,6 +33,7 @@ const wire = (id: string, name: string, parentId = '', extra = {}) => ({
 });
 let folders: ReturnType<typeof wire>[];
 let charts: Record<string, object[]>;
+let dashboards: Record<string, object[]>;
 const chart = (id: string, name: string, folderId: string, extra = {}) => ({
   id,
   name,
@@ -49,7 +54,12 @@ beforeEach(() => {
   ];
   api.listFolders.mockReset().mockImplementation(() => Promise.resolve({ folders }));
   charts = {};
-  api.listCharts.mockReset().mockImplementation(({ folderId }) => Promise.resolve({ charts: charts[folderId] ?? [] }));
+  dashboards = {};
+  api.listCharts
+    .mockReset()
+    .mockImplementation(({ folderId }) =>
+      Promise.resolve({ charts: charts[folderId] ?? [], dashboards: dashboards[folderId] ?? [] }),
+    );
   for (const method of [
     api.createFolder,
     api.renameFolder,
@@ -58,6 +68,10 @@ beforeEach(() => {
     api.renameChart,
     api.moveChart,
     api.deleteChart,
+    api.createDashboard,
+    api.renameDashboard,
+    api.moveDashboard,
+    api.deleteDashboard,
   ]) {
     method.mockReset().mockResolvedValue({});
   }
@@ -307,4 +321,81 @@ test('sorts by a column when its heading is clicked, keeping folders first', asy
 
   fireEvent.click(within(heading('Kind')).getByRole('button'));
   expect(order()).toEqual(['Revenue', 'alpha', 'Charlie', 'Bravo']);
+});
+
+const dashboard = (id: string, name: string, folderId: string, chartCount = 3) => ({
+  id,
+  name,
+  folderId,
+  description: 'Every week',
+  chartCount,
+  updatedBy: 'Ada',
+  updatedAt: timestampFromMs(Date.UTC(2026, 11, 2)),
+});
+
+test('lists dashboards with the charts, sorted by name among them', async () => {
+  charts.f = [chart('k1', 'Shares', 'f'), chart('k2', 'Accounts', 'f')];
+  dashboards.f = [dashboard('b1', 'Overview', 'f')];
+  renderBrowse('/browse/f');
+  const table = await screen.findByRole('table');
+  await within(table).findByRole('link', { name: 'Overview' });
+  const names = within(table)
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+  expect(names).toEqual(['Revenue', 'Accounts', 'Overview', 'Shares']);
+  expect(within(table).getByRole('link', { name: 'Overview' }).getAttribute('href')).toBe('/dashboards/b1');
+  expect(within(row('Overview')).getByText('Dashboard')).toBeTruthy();
+  expect(within(row('Overview')).getByText('Every week')).toBeTruthy();
+});
+
+test('creates a dashboard in the folder being shown, and opens it', async () => {
+  api.createDashboard.mockResolvedValue({ dashboard: { id: 'b9' } });
+  const { router } = renderRoutes(
+    [
+      { path: '/browse/:folderId?', element: <BrowsePage /> },
+      { path: '/dashboards/:id', element: <p>Dashboard page</p> },
+    ],
+    '/browse/r',
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'New dashboard' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New dashboard' });
+  expect(within(dialog).getByRole('button', { name: 'Location: Organization › Finance › Revenue' })).toBeTruthy();
+  fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'Overview' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create dashboard' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b9'));
+  expect(api.createDashboard).toHaveBeenCalledWith({
+    folderId: 'r',
+    input: { name: 'Overview', description: '', charts: [] },
+  });
+});
+
+test('renames, moves, drags, and deletes a dashboard', async () => {
+  dashboards.f = [dashboard('b1', 'Overview', 'f')];
+  renderBrowse('/browse/f');
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Overview' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Summary' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  await waitFor(() => expect(api.renameDashboard).toHaveBeenCalledWith({ id: 'b1', name: 'Summary' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Overview' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'My Folder' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
+  await waitFor(() => expect(api.moveDashboard).toHaveBeenCalledWith({ id: 'b1', folderId: 'm' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  drag(row('Overview'), row('Revenue'));
+  await waitFor(() => expect(api.moveDashboard).toHaveBeenCalledWith({ id: 'b1', folderId: 'r' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Overview' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+  const confirm = await screen.findByRole('dialog');
+  expect(within(confirm).getByText(/deletes its 3 charts too/)).toBeTruthy();
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(api.deleteDashboard).toHaveBeenCalledWith({ id: 'b1' }));
+  expect(api.renameChart).not.toHaveBeenCalled();
+  expect(api.moveChart).not.toHaveBeenCalled();
+  expect(api.deleteChart).not.toHaveBeenCalled();
 });

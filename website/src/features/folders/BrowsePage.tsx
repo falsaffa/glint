@@ -20,23 +20,23 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { chartClient, folderClient } from '../../api/clients';
+import { chartClient, dashboardClient, folderClient } from '../../api/clients';
 import { useAppDispatch, useAppStore } from '../../store';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
-import { BarLineChartIcon, ChartIcon, FolderIcon, PieChartIcon } from '../../components/icons';
+import { BarLineChartIcon, ChartIcon, DashboardIcon, FolderIcon, PieChartIcon } from '../../components/icons';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
 import { locationLabel, organizationTop } from './FolderPicker';
 import type { Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
 import { childrenOf, myFolderOf, pathTo } from './tree';
-import { chartKind, useCharts, type ChartRow } from './useCharts';
+import { itemKind, useCharts, type ChartRow } from './useCharts';
 import { useFolders } from './useFolders';
 
 type Dialog =
-  | { kind: 'create'; location: string }
+  | { kind: 'create' | 'create-dashboard'; location: string }
   | { kind: 'rename' | 'move' | 'delete'; folder: Folder }
   | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string };
@@ -75,8 +75,29 @@ export function BrowsePage() {
   const move = async ({ kind, id }: Dragged, target: string) => {
     if (kind === 'folder') {
       await folderClient.moveFolder({ id, parentId: target });
+    } else if (kind === 'dashboard') {
+      await dashboardClient.moveDashboard({ id, folderId: target });
     } else {
       await chartClient.moveChart({ id, folderId: target });
+      forget(id);
+    }
+    await done();
+  };
+  // Charts and dashboards share Rename, Move…, and Delete.
+  const renameItem = async ({ kind, id }: ChartRow, name: string) => {
+    if (kind === 'dashboard') {
+      await dashboardClient.renameDashboard({ id, name });
+    } else {
+      await chartClient.renameChart({ id, name });
+      forget(id);
+    }
+    await done();
+  };
+  const deleteItem = async ({ kind, id }: ChartRow) => {
+    if (kind === 'dashboard') {
+      await dashboardClient.deleteDashboard({ id });
+    } else {
+      await chartClient.deleteChart({ id });
       forget(id);
     }
     await done();
@@ -134,6 +155,25 @@ export function BrowsePage() {
             }}
           />
         )}
+        {dialog?.kind === 'create-dashboard' && (
+          <CreateFolderDialog
+            title="New dashboard"
+            action="Create dashboard"
+            allowTop={false}
+            folders={items}
+            initialLocation={dialog.location}
+            onClose={close}
+            onSubmit={async (folderId, name) => {
+              const { dashboard } = await dashboardClient.createDashboard({
+                folderId,
+                input: { name, description: '', charts: [] },
+              });
+              if (dashboard) {
+                void navigate(`/dashboards/${dashboard.id}`);
+              }
+            }}
+          />
+        )}
         {dialog?.kind === 'rename' && (
           <NameDialog
             title={`Rename ${dialog.folder.name}`}
@@ -183,11 +223,7 @@ export function BrowsePage() {
             action="Rename"
             initial={dialog.chart.name}
             onClose={close}
-            onSubmit={async (name) => {
-              await chartClient.renameChart({ id: dialog.chart.id, name });
-              forget(dialog.chart.id);
-              await done();
-            }}
+            onSubmit={(name) => renameItem(dialog.chart, name)}
           />
         )}
         {dialog?.kind === 'move-chart' && current && (
@@ -196,23 +232,21 @@ export function BrowsePage() {
             item={{ name: dialog.chart.name, parentId: dialog.chart.folderId, private: current.private }}
             allowTop={false}
             onClose={close}
-            onSubmit={async (folderId) => {
-              await chartClient.moveChart({ id: dialog.chart.id, folderId });
-              forget(dialog.chart.id);
-              await done();
-            }}
+            onSubmit={(folderId) => move(draggedItem(dialog.chart, current.private), folderId)}
           />
         )}
         {dialog?.kind === 'delete-chart' && (
           <DeleteDialog
             title={`Delete ${dialog.chart.name}?`}
-            message="Deleting a chart can’t be undone. Its database isn’t changed."
+            message={
+              dialog.chart.kind === 'dashboard'
+                ? dialog.chart.chartCount === 0
+                  ? 'Deleting a dashboard can’t be undone.'
+                  : `Deleting a dashboard deletes its ${dialog.chart.chartCount === 1 ? 'chart' : `${dialog.chart.chartCount} charts`} too, and can’t be undone. Saved charts copied into it aren’t changed.`
+                : 'Deleting a chart can’t be undone. Its database isn’t changed.'
+            }
             onClose={close}
-            onSubmit={async () => {
-              await chartClient.deleteChart({ id: dialog.chart.id });
-              forget(dialog.chart.id);
-              await done();
-            }}
+            onSubmit={() => deleteItem(dialog.chart)}
           />
         )}
         {dialog?.kind === 'confirm-move' && (
@@ -262,6 +296,14 @@ const draggedFolder = (folder: Folder): Dragged => ({
   private: folder.private,
 });
 
+const draggedItem = (row: ChartRow, inPrivate: boolean): Dragged => ({
+  kind: row.kind,
+  id: row.id,
+  name: row.name,
+  from: row.folderId,
+  private: inPrivate,
+});
+
 interface FolderViewProps {
   folder: Folder;
   folders: Folder[];
@@ -297,7 +339,12 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
             {folder.private ? 'Only you can see this folder.' : 'Everyone in your organization can see this folder.'}
           </Text>
         </div>
-        <Button onClick={() => onAction({ kind: 'create', location: folder.id })}>New folder</Button>
+        <Group gap="xs">
+          <Button variant="default" onClick={() => onAction({ kind: 'create-dashboard', location: folder.id })}>
+            New dashboard
+          </Button>
+          <Button onClick={() => onAction({ kind: 'create', location: folder.id })}>New folder</Button>
+        </Group>
       </Group>
       {charts.error && <Alert color="red">{charts.error}</Alert>}
       {charts.charts === null && !charts.error ? (
@@ -344,19 +391,16 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
               <Row
                 key={chart.id}
                 icon={(() => {
-                  const Icon = chartIcons[chart.type] ?? ChartIcon;
+                  const Icon = chart.kind === 'dashboard' ? DashboardIcon : (chartIcons[chart.type] ?? ChartIcon);
                   return <Icon />;
                 })()}
-                rowProps={source({
-                  kind: 'chart',
-                  id: chart.id,
-                  name: chart.name,
-                  from: chart.folderId,
-                  private: folder.private,
-                })}
+                rowProps={source(draggedItem(chart, folder.private))}
                 name={
                   <div>
-                    <Anchor component={Link} to={`/charts/${chart.id}`}>
+                    <Anchor
+                      component={Link}
+                      to={`/${chart.kind === 'dashboard' ? 'dashboards' : 'charts'}/${chart.id}`}
+                    >
                       {chart.name}
                     </Anchor>
                     {chart.description && (
@@ -366,7 +410,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                     )}
                   </div>
                 }
-                kind={chartKind(chart.type)}
+                kind={itemKind(chart)}
                 saved={[chart.updatedBy, chart.updatedAt && when.format(chart.updatedAt)].filter(Boolean).join(', ')}
               >
                 <ItemMenu
@@ -401,7 +445,7 @@ function sortFolders(list: Folder[], { by, descending }: Sort): Folder[] {
 function sortCharts(list: ChartRow[], { by, descending }: Sort): ChartRow[] {
   const compare = {
     name: byName,
-    kind: (a: ChartRow, b: ChartRow) => chartKind(a.type).localeCompare(chartKind(b.type)) || byName(a, b),
+    kind: (a: ChartRow, b: ChartRow) => itemKind(a).localeCompare(itemKind(b)) || byName(a, b),
     saved: (a: ChartRow, b: ChartRow) => (a.updatedAt?.getTime() ?? 0) - (b.updatedAt?.getTime() ?? 0) || byName(a, b),
   }[by];
   return [...list].sort((a, b) => (descending ? compare(b, a) : compare(a, b)));

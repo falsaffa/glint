@@ -65,3 +65,15 @@ export function ChartIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Boxes of different sizes, for a dashboard. */
+export function DashboardIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="3" width="10" height="8" rx="1" />
+      <rect x="15" y="3" width="6" height="8" rx="1" />
+      <rect x="3" y="13" width="6" height="8" rx="1" />
+      <rect x="11" y="13" width="10" height="8" rx="1" />
+    </Icon>
+  );
+}

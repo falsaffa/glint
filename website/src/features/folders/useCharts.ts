@@ -4,13 +4,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 
+/** A chart or a dashboard, as a folder lists it. */
 export interface ChartRow {
+  kind: 'chart' | 'dashboard';
   id: string;
   folderId: string;
   name: string;
   description: string;
-  /** The config's type, such as "series". */
+  /** A chart config's type, such as "series". Empty for a dashboard. */
   type: string;
+  /** How many charts a dashboard holds. */
+  chartCount: number;
   /** Who saved it last, or empty if they're gone. */
   updatedBy: string;
   updatedAt: Date | null;
@@ -22,7 +26,7 @@ interface Loaded {
   error: string | null;
 }
 
-/** Loads the charts directly inside a folder. Call `reload` after changing one. */
+/** Loads the charts and dashboards directly inside a folder. Call `reload` after changing one. */
 export function useCharts(folderId: string | undefined) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Only the latest folder's answer counts, if an older one arrives late.
@@ -37,19 +41,34 @@ export function useCharts(folderId: string | undefined) {
     }
     let next: Loaded;
     try {
-      const { charts } = await chartClient.listCharts({ folderId });
+      const { charts, dashboards } = await chartClient.listCharts({ folderId });
       next = {
         folderId,
         error: null,
-        charts: charts.map((chart) => ({
-          id: chart.id,
-          folderId: chart.folderId,
-          name: chart.name,
-          description: chart.description,
-          type: chart.type,
-          updatedBy: chart.updatedBy,
-          updatedAt: chart.updatedAt ? timestampDate(chart.updatedAt) : null,
-        })),
+        charts: [
+          ...charts.map((chart) => ({
+            kind: 'chart' as const,
+            id: chart.id,
+            folderId: chart.folderId,
+            name: chart.name,
+            description: chart.description,
+            type: chart.type,
+            chartCount: 0,
+            updatedBy: chart.updatedBy,
+            updatedAt: chart.updatedAt ? timestampDate(chart.updatedAt) : null,
+          })),
+          ...dashboards.map((dashboard) => ({
+            kind: 'dashboard' as const,
+            id: dashboard.id,
+            folderId: dashboard.folderId,
+            name: dashboard.name,
+            description: dashboard.description,
+            type: '',
+            chartCount: dashboard.chartCount,
+            updatedBy: dashboard.updatedBy,
+            updatedAt: dashboard.updatedAt ? timestampDate(dashboard.updatedAt) : null,
+          })),
+        ],
       };
     } catch (error) {
       next = { folderId, charts: null, error: errorMessage(error) };
@@ -70,3 +89,6 @@ export function useCharts(folderId: string | undefined) {
 const kinds: Record<string, string> = { series: 'Bar and line chart', pie: 'Pie chart' };
 
 export const chartKind = (type: string) => kinds[type] ?? 'Chart';
+
+/** What a folder's row says it is, such as "Pie chart" or "Dashboard". */
+export const itemKind = (row: ChartRow) => (row.kind === 'dashboard' ? 'Dashboard' : chartKind(row.type));

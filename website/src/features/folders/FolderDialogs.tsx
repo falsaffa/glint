@@ -76,15 +76,27 @@ interface CreateFolderDialogProps {
   initialLocation: string;
   onSubmit: (parentId: string, name: string) => Promise<unknown>;
   onClose: () => void;
+  /** For making something else, such as a dashboard, which goes in a folder. */
+  title?: string;
+  action?: string;
+  allowTop?: boolean;
 }
 
-/** Asks for a new folder's name and where it goes. */
-export function CreateFolderDialog({ folders, initialLocation, onSubmit, onClose }: CreateFolderDialogProps) {
+/** Asks for a new folder's name and where it goes, or another new item's. */
+export function CreateFolderDialog({
+  folders,
+  initialLocation,
+  onSubmit,
+  onClose,
+  title = 'New folder',
+  action = 'Create folder',
+  allowTop = true,
+}: CreateFolderDialogProps) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState(initialLocation);
   const { busy, error, run } = useAction(onClose);
   return (
-    <Modal opened onClose={onClose} title="New folder">
+    <Modal opened onClose={onClose} title={title}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -100,14 +112,20 @@ export function CreateFolderDialog({ folders, initialLocation, onSubmit, onClose
             data-autofocus
             required
           />
-          <FolderPicker label="Location" folders={folders} value={location} onChange={setLocation} allowTop />
+          <FolderPicker
+            label="Location"
+            folders={folders}
+            value={location}
+            onChange={setLocation}
+            allowTop={allowTop}
+          />
           {error && <Alert color="red">{error}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={busy} disabled={!name.trim()}>
-              Create folder
+              {action}
             </Button>
           </Group>
         </Stack>

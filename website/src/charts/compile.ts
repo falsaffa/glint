@@ -391,6 +391,10 @@ function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOpti
       show: showLabels,
       color: theme.text,
       formatter: ({ dataIndex }: { dataIndex: number }) => label(dataIndex),
+      // Labels line up at the sides, and are shortened to the room there, so a
+      // small chart never cuts them off. The tooltip has the full text.
+      alignTo: 'edge',
+      edgeDistance: 8,
       width: 160,
       overflow: 'truncate',
     },
@@ -414,5 +418,14 @@ function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOpti
       formatter: (params: unknown) => pieTooltipContent(chart, colors, theme, params),
     },
     series: [pie],
+    // A narrow chart has a smaller pie, which leaves its labels room at the sides.
+    ...(showLabels && {
+      media: [
+        {
+          query: { maxWidth: 480 },
+          option: { series: [{ radius: config.donut ? ['30%', '50%'] : [0, '50%'] }] },
+        },
+      ],
+    }),
   };
 }

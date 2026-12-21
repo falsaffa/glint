@@ -14,10 +14,12 @@ interface Props {
   data: ChartData;
   /** In pixels, or "fill" to take the height of the parent, warnings included. */
   height?: number | 'fill';
+  /** The least height to fill, in pixels. */
+  minHeight?: number;
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
-export function Chart({ config, data, height = 420 }: Props) {
+export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
   const scheme = useComputedColorScheme('light');
   const resolved = useMemo(() => resolveChart(config, data), [config, data]);
   const option = useMemo(
@@ -37,7 +39,7 @@ export function Chart({ config, data, height = 420 }: Props) {
         </Alert>
       ))}
       {/* The inner box takes its size from the outer one, so the canvas never stretches it. */}
-      <Box pos="relative" h={fill ? undefined : height} flex={fill ? 1 : undefined} mih={fill ? 240 : undefined}>
+      <Box pos="relative" h={fill ? undefined : height} flex={fill ? 1 : undefined} mih={fill ? minHeight : undefined}>
         <Box pos="absolute" inset={0}>
           <Suspense
             fallback={
