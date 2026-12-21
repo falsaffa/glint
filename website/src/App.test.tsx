@@ -70,6 +70,20 @@ test('signs out', async () => {
   expect(api.signOut).toHaveBeenCalledOnce();
 });
 
+test('the account menu switches between light, dark, and the system theme', async () => {
+  api.getCurrentUser.mockResolvedValue({ user });
+  renderApp();
+  fireEvent.click(await screen.findByRole('button', { name: 'Tess Ting' }));
+  const theme = await screen.findByRole('radiogroup', { name: 'Theme' });
+  fireEvent.click(within(theme).getByRole('radio', { name: 'Dark' }));
+  await waitFor(() => expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('dark'));
+  expect(localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
+  fireEvent.click(within(theme).getByRole('radio', { name: 'Light' }));
+  await waitFor(() => expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('light'));
+  fireEvent.click(within(theme).getByRole('radio', { name: 'System' }));
+  expect(localStorage.getItem('mantine-color-scheme-value')).toBe('auto');
+});
+
 test('says so when the server is unreachable', async () => {
   api.getCurrentUser.mockRejectedValue(new Error('network'));
   renderApp();
