@@ -45,7 +45,7 @@ func toProto(c Chart) *glintv1.Chart {
 		Sql: c.SQL, Config: c.Config, Version: c.Version,
 		CreatedBy: c.CreatedBy, CreatedAt: timestamppb.New(c.CreatedAt),
 		UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
-		Filters: filtersToProto(c.Filters),
+		Filters: FiltersToProto(c.Filters),
 	}
 }
 
@@ -196,7 +196,7 @@ func checkInput(in *glintv1.ChartInput) (Input, error) {
 	if err := CheckConfig(in.Config); err != nil {
 		return Input{}, err
 	}
-	filters, err := readFilters(in.Filters)
+	filters, err := ReadFilters(in.Filters)
 	if err != nil {
 		return Input{}, err
 	}

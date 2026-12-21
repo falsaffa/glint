@@ -5,6 +5,7 @@ package dashboards
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -43,6 +45,7 @@ type Chart struct {
 	SQL          string
 	Config       string // JSON
 	Place        Place
+	Filters      []charts.Filter
 }
 
 type Dashboard struct {
@@ -92,18 +95,30 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
 		return Dashboard{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, title, description, coalesce(connection_id::text, ''), sql, config::text, grid_column, grid_row, width, height
+		SELECT `+chartColumns+`
 		FROM dashboard_charts WHERE dashboard_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Dashboard{}, err
 	}
-	d.Charts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Chart, error) {
-		var c Chart
-		err := row.Scan(&c.ID, &c.Title, &c.Description, &c.ConnectionID, &c.SQL, &c.Config,
-			&c.Place.Column, &c.Place.Row, &c.Place.Width, &c.Place.Height)
-		return c, err
-	})
+	d.Charts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Chart, error) { return scanChart(row) })
 	return d, err
+}
+
+// chartColumns are what scanChart reads.
+const chartColumns = `id, title, description, coalesce(connection_id::text, ''), sql, config::text,
+	grid_column, grid_row, width, height, filters`
+
+func scanChart(row pgx.Row) (Chart, error) {
+	var (
+		c       Chart
+		filters []byte
+	)
+	err := row.Scan(&c.ID, &c.Title, &c.Description, &c.ConnectionID, &c.SQL, &c.Config,
+		&c.Place.Column, &c.Place.Row, &c.Place.Width, &c.Place.Height, &filters)
+	if err != nil {
+		return Chart{}, err
+	}
+	return c, json.Unmarshal(filters, &c.Filters)
 }
 
 // open locks a dashboard for the rest of the transaction, and checks that the
@@ -147,11 +162,10 @@ func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) 
 		if _, err := open(ctx, tx, userID, dashboardID, " FOR SHARE"); err != nil {
 			return err
 		}
-		err := tx.QueryRow(ctx, `
-			SELECT id, title, description, coalesce(connection_id::text, ''), sql, config::text, grid_column, grid_row, width, height
-			FROM dashboard_charts WHERE dashboard_id = $1 AND id = $2`, dashboardID, chartID).Scan(
-			&c.ID, &c.Title, &c.Description, &c.ConnectionID, &c.SQL, &c.Config,
-			&c.Place.Column, &c.Place.Row, &c.Place.Width, &c.Place.Height)
+		var err error
+		c, err = scanChart(tx.QueryRow(ctx, `
+			SELECT `+chartColumns+`
+			FROM dashboard_charts WHERE dashboard_id = $1 AND id = $2`, dashboardID, chartID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrChartNotFound
 		}
@@ -217,19 +231,27 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 // writeCharts adds a dashboard's charts in order. A chart keeps its id if it
 // was already the dashboard's, and gets a new one otherwise, so that two
 // dashboards never share a chart.
-func writeCharts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[string]bool, charts []Chart) error {
+func writeCharts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[string]bool, list []Chart) error {
 	batch := &pgx.Batch{}
-	for i, c := range charts {
+	for i, c := range list {
 		id := c.ID
 		if !own[id] {
 			id = uuid.NewString()
 		}
+		filters := c.Filters
+		if filters == nil {
+			filters = []charts.Filter{}
+		}
+		filtersJSON, err := json.Marshal(filters)
+		if err != nil {
+			return err
+		}
 		batch.Queue(`
 			INSERT INTO dashboard_charts (id, dashboard_id, position, title, description, connection_id, sql, config,
-				grid_column, grid_row, width, height)
-			VALUES ($1, $2, $3, $4, $5, nullif($6, '')::uuid, $7, $8::jsonb, $9, $10, $11, $12)`,
+				grid_column, grid_row, width, height, filters)
+			VALUES ($1, $2, $3, $4, $5, nullif($6, '')::uuid, $7, $8::jsonb, $9, $10, $11, $12, $13::jsonb)`,
 			id, dashboardID, i, c.Title, c.Description, c.ConnectionID, c.SQL, c.Config,
-			c.Place.Column, c.Place.Row, c.Place.Width, c.Place.Height)
+			c.Place.Column, c.Place.Row, c.Place.Width, c.Place.Height, string(filtersJSON))
 	}
 	return tx.SendBatch(ctx, batch).Close()
 }

@@ -54,8 +54,8 @@ type Filter struct {
 	Kind filters.Kind `json:"kind,omitempty"`
 }
 
-// kind is what f's targets hold.
-func (f Filter) kind() filters.Kind {
+// KindOrDate is what f's targets hold.
+func (f Filter) KindOrDate() filters.Kind {
 	if f.Kind == "" {
 		return filters.Date
 	}

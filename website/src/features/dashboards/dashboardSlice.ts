@@ -5,7 +5,8 @@ import { chartClient, dashboardClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { Dashboard as DashboardMessage, RunDashboardChartResponse } from '../../gen/glint/v1/dashboard_pb';
 import type { RunQueryResponse } from '../../gen/glint/v1/query_pb';
-import type { QueryResult } from '../query/querySlice';
+import { kindFromProto, kindToProto } from '../filters/value';
+import type { ChartFilter, QueryResult } from '../query/querySlice';
 import { arrange, floatUp, placeAtBottom, type Place } from './layout';
 
 export interface DashboardChart {
@@ -18,6 +19,8 @@ export interface DashboardChart {
   /** The chart config as JSON, as saved. */
   config: string;
   place: Place;
+  /** Its own filters, as a saved chart has. */
+  filters: ChartFilter[];
 }
 
 export interface Dashboard {
@@ -62,7 +65,7 @@ export function toInput({ name, description, charts }: Dashboard) {
   return {
     name,
     description,
-    charts: charts.map(({ id, title, description, connectionId, sql, config, place }) => ({
+    charts: charts.map(({ id, title, description, connectionId, sql, config, place, filters }) => ({
       id: id.startsWith(localPrefix) ? '' : id,
       title,
       description,
@@ -70,6 +73,7 @@ export function toInput({ name, description, charts }: Dashboard) {
       sql,
       config,
       place,
+      filters: filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
     })),
   };
 }
@@ -124,6 +128,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
         width: c.place?.width ?? 2,
         height: c.place?.height ?? 2,
       },
+      filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
     })),
   };
 }
@@ -167,14 +172,14 @@ export type ChartFields = Omit<DashboardChart, 'id' | 'place'>;
 
 /**
  * Copies a saved chart into the draft, and runs it. It's the dashboard's own
- * from then on: changing either never changes the other. Its filters stay
- * with the saved chart.
+ * from then on: changing either never changes the other. It keeps a copy of
+ * the saved chart's filters.
  */
 export const copySavedChart = createAsyncThunk<
   void,
   string,
   { state: { dashboard: DashboardState }; rejectValue: string }
->('dashboard/copySavedChart', async (chartId, { dispatch, getState, rejectWithValue }) => {
+>('dashboard/copySavedChart', async (chartId, { dispatch, rejectWithValue }) => {
   let fields: ChartFields;
   try {
     const { chart } = await chartClient.getChart({ id: chartId });
@@ -184,26 +189,41 @@ export const copySavedChart = createAsyncThunk<
       connectionId: chart!.connectionId || null,
       sql: chart!.sql,
       config: chart!.config,
+      filters: chart!.filters.map((f) => ({
+        id: f.id,
+        name: f.name,
+        kind: kindFromProto(f.kind),
+        targets: [...f.targets],
+      })),
     };
   } catch (error) {
     return rejectWithValue(errorMessage(error));
   }
   const added = dispatch(chartAdded(fields));
-  const dashboardId = getState().dashboard.id;
-  if (!fields.connectionId || !dashboardId) {
-    return;
-  }
-  dispatch(chartRunStarted({ dashboardId, chartId: added.payload.id }));
-  let run: ChartRun;
-  try {
-    // It isn't saved yet, so its SQL goes with the request.
-    const { outcome } = await queryClient.runQuery({ connectionId: fields.connectionId, sql: fields.sql });
-    run = toRun(outcome);
-  } catch (error) {
-    run = { kind: 'failure', message: errorMessage(error) };
-  }
-  dispatch(chartRunFinished({ dashboardId, chartId: added.payload.id, run }));
+  await dispatch(runUnsavedChart(added.payload.id));
 });
+
+/** Runs a chart in the draft as it is now, with its SQL as written. */
+export const runUnsavedChart = createAsyncThunk<void, string, { state: { dashboard: DashboardState } }>(
+  'dashboard/runUnsavedChart',
+  async (chartId, { dispatch, getState }) => {
+    const { id: dashboardId, draft } = getState().dashboard;
+    const chart = draft?.charts.find((c) => c.id === chartId);
+    if (!chart?.connectionId || !dashboardId) {
+      return;
+    }
+    dispatch(chartRunStarted({ dashboardId, chartId }));
+    let run: ChartRun;
+    try {
+      // It isn't saved yet, so its SQL goes with the request.
+      const { outcome } = await queryClient.runQuery({ connectionId: chart.connectionId, sql: chart.sql });
+      run = toRun(outcome);
+    } catch (error) {
+      run = { kind: 'failure', message: errorMessage(error) };
+    }
+    dispatch(chartRunFinished({ dashboardId, chartId, run }));
+  },
+);
 
 /**
  * Runs the saved dashboard's charts through the server, a few at a time. The

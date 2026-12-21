@@ -46,6 +46,20 @@ message FindFiltersResponse {
   string unreadable = 2;
 }
 
+// ChartFilter names some conditions in a chart's SQL, so that their value
+// can be changed without changing the chart.
+message ChartFilter {
+  // Chosen by whoever makes the filter: a UUID.
+  string id = 1;
+  string name = 2;
+  // The conditions it changes, as FilterTarget.target gives them. They're all
+  // of the filter's kind.
+  repeated string targets = 3;
+  // What its targets hold. Unspecified means dates, as in filters saved
+  // before there were kinds.
+  FilterKind kind = 4;
+}
+
 // FilterKind is what a target's column holds, which says what values a
 // filter on it takes.
 enum FilterKind {

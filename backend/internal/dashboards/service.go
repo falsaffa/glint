@@ -29,8 +29,9 @@ const (
 	MaxHeight = 48
 )
 
-// Runner runs SQL on a chart's database. connections.Service is one.
+// Runner reads and runs SQL on a chart's database. connections.Service is one.
 type Runner interface {
+	charts.TargetFinder
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
 }
 
@@ -49,7 +50,8 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 	for _, c := range d.Charts {
 		out.Charts = append(out.Charts, &glintv1.DashboardChart{
 			Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Sql: c.SQL, Config: c.Config,
-			Place: &glintv1.GridPlace{Column: c.Place.Column, Row: c.Place.Row, Width: c.Place.Width, Height: c.Place.Height},
+			Place:   &glintv1.GridPlace{Column: c.Place.Column, Row: c.Place.Row, Width: c.Place.Width, Height: c.Place.Height},
+			Filters: charts.FiltersToProto(c.Filters),
 		})
 	}
 	return out
@@ -71,6 +73,9 @@ func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glin
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkTargets(ctx, in); err != nil {
+		return nil, fail("create dashboard", err)
+	}
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("create dashboard", folders.ErrNotFound)
 	}
@@ -85,6 +90,9 @@ func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glin
 	in, err := checkInput(req.Msg.Input)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.checkTargets(ctx, in); err != nil {
+		return nil, fail("update dashboard", err)
 	}
 	if !validID(req.Msg.Id) {
 		return nil, fail("update dashboard", ErrNotFound)
@@ -231,10 +239,29 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	if err != nil {
 		return Chart{}, inChart(err)
 	}
+	filters, err := charts.ReadFilters(c.Filters)
+	if err != nil {
+		return Chart{}, inChart(err)
+	}
 	return Chart{
 		ID: c.Id, Title: title, Description: description, ConnectionID: c.ConnectionId, SQL: c.Sql, Config: c.Config,
-		Place: place,
+		Place: place, Filters: filters,
 	}, nil
+}
+
+// checkTargets refuses charts whose filters aren't in their SQL, as saving a
+// chart does.
+func (s *Service) checkTargets(ctx context.Context, in Input) error {
+	for _, c := range in.Charts {
+		err := charts.CheckTargets(ctx, s.Runner, c.ConnectionID, c.SQL, c.Filters)
+		if errors.Is(err, charts.ErrNoConnection) {
+			return ErrNoConnection
+		}
+		if err != nil {
+			return about(fmt.Sprintf("The chart “%s”", c.Title), err)
+		}
+	}
+	return nil
 }
 
 func checkPlace(p *glintv1.GridPlace) (Place, error) {

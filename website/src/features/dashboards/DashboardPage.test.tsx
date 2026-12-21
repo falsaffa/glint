@@ -28,6 +28,7 @@ const chart = (id: string, title: string, column: number, row: number, extra = {
   sql: `SELECT '${title}'`,
   config,
   place: { column, row, width: 16, height: 12 },
+  filters: [],
   ...extra,
 });
 

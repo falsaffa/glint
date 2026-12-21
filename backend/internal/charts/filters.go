@@ -31,7 +31,7 @@ type Runner interface {
 
 // readFilters tidies and checks the filters a user wants to save, apart from
 // whether they're in the SQL.
-func readFilters(in []*glintv1.ChartFilter) ([]Filter, error) {
+func ReadFilters(in []*glintv1.ChartFilter) ([]Filter, error) {
 	if len(in) > MaxFilters {
 		return nil, invalid(fmt.Sprintf("A chart can have at most %d filters.", MaxFilters))
 	}
@@ -77,10 +77,22 @@ func readFilters(in []*glintv1.ChartFilter) ([]Filter, error) {
 // checkTargets refuses filters whose conditions aren't in the SQL, so that a
 // saved filter never quietly changes nothing.
 func (s *Service) checkTargets(ctx context.Context, in Input) error {
-	if len(in.Filters) == 0 {
+	return CheckTargets(ctx, s.Runner, in.ConnectionID, in.SQL, in.Filters)
+}
+
+// TargetFinder reads SQL for the conditions filters can change.
+type TargetFinder interface {
+	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
+}
+
+// CheckTargets refuses filters whose conditions aren't in sql, or are of
+// another kind. Its errors are ready to return from the API, apart from
+// ErrNoConnection.
+func CheckTargets(ctx context.Context, finder TargetFinder, connectionID, sql string, list []Filter) error {
+	if len(list) == 0 {
 		return nil
 	}
-	found, err := s.Runner.FindTargets(ctx, in.ConnectionID, in.SQL)
+	found, err := finder.FindTargets(ctx, connectionID, sql)
 	if errors.Is(err, connections.ErrNotFound) {
 		return ErrNoConnection
 	}
@@ -90,17 +102,17 @@ func (s *Service) checkTargets(ctx context.Context, in Input) error {
 	if found.Unreadable != "" {
 		return tell(connect.CodeFailedPrecondition, "Glint can't keep this chart's filters, because it can't read the SQL. "+found.Unreadable)
 	}
-	if f, ok := missing(in.Filters, found); ok {
+	if f, ok := missing(list, found); ok {
 		return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” isn't in the SQL any more. Fix it in Filters, or remove it.", f.Name))
 	}
 	byKey := map[string]filters.Target{}
 	for _, t := range found.Targets {
 		byKey[t.Key] = t
 	}
-	for _, f := range in.Filters {
+	for _, f := range list {
 		for _, key := range f.Targets {
-			if t := byKey[key]; t.Kind != f.kind() {
-				return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” is for %s, and the conditions on %s in the %s hold %s. A filter's conditions are all of one kind.", f.Name, kindWords[f.kind()], t.Column, t.Place, kindWords[t.Kind]))
+			if t := byKey[key]; t.Kind != f.KindOrDate() {
+				return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” is for %s, and the conditions on %s in the %s hold %s. A filter's conditions are all of one kind.", f.Name, kindWords[f.KindOrDate()], t.Column, t.Place, kindWords[t.Kind]))
 			}
 		}
 	}
@@ -126,10 +138,11 @@ func missing(list []Filter, found filters.Result) (Filter, bool) {
 	return Filter{}, false
 }
 
-func filtersToProto(list []Filter) []*glintv1.ChartFilter {
+// FiltersToProto writes filters for the API.
+func FiltersToProto(list []Filter) []*glintv1.ChartFilter {
 	var out []*glintv1.ChartFilter
 	for _, f := range list {
-		out = append(out, &glintv1.ChartFilter{Id: f.ID, Name: f.Name, Targets: f.Targets, Kind: connections.KindToProto[f.kind()]})
+		out = append(out, &glintv1.ChartFilter{Id: f.ID, Name: f.Name, Targets: f.Targets, Kind: connections.KindToProto[f.KindOrDate()]})
 	}
 	return out
 }

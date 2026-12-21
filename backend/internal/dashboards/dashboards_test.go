@@ -14,6 +14,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -35,6 +36,10 @@ type run struct{ connectionID, sql string }
 func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, _ []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
 	r.runs = append(r.runs, run{connectionID, sql})
 	return &glintv1.QueryResult{}, nil, nil
+}
+
+func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
+	return filters.Find(sql, nil), nil
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -353,5 +358,54 @@ func TestDashboardsAreChecked(t *testing.T) {
 	var n int
 	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM dashboards`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("dashboards stored: %d %v", n, err)
+	}
+}
+
+func TestDashboardChartsKeepTheirFilters(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	conn := f.connection(t, "Shop")
+	c := chart("Orders", conn, 0, 0, 8, 8)
+	c.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
+	c.Filters = []*glintv1.ChartFilter{
+		{Id: "6f1f3c1e-5f6b-4f7e-9a59-0d7b0a1d2c3e", Name: " Order date ", Targets: []string{"main/where/created_at"}},
+		{Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
+	}
+	d := f.create(t, ctx, f.myFolder(t, ctx), &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{c}})
+	got, err := f.GetDashboard(ctx, connect.NewRequest(&glintv1.GetDashboardRequest{Id: d.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := got.Msg.Dashboard.Charts[0].Filters
+	if len(fs) != 2 || fs[0].Name != "Order date" || fs[0].Kind != glintv1.FilterKind_FILTER_KIND_DATE ||
+		fs[1].Kind != glintv1.FilterKind_FILTER_KIND_TEXT || fs[1].Targets[0] != "main/where/status" {
+		t.Fatalf("got filters %v", fs)
+	}
+
+	// They're checked against the chart's SQL, as a saved chart's are.
+	gone := got.Msg.Dashboard.Charts[0]
+	gone.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01'"
+	_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
+		Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{gone}},
+	}))
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "The chart “Orders”: The filter “Status” isn't in the SQL any more.") {
+		t.Errorf("a filter without its conditions gave %v", err)
+	}
+	wrongKind := chart("Orders", conn, 0, 0, 8, 8)
+	wrongKind.Sql = c.Sql
+	wrongKind.Filters = []*glintv1.ChartFilter{{Id: c.Filters[1].Id, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_BOOLEAN, Targets: []string{"main/where/status"}}}
+	_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
+		Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{wrongKind}},
+	}))
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "is for true or false") {
+		t.Errorf("a filter of the wrong kind gave %v", err)
+	}
+	noName := chart("Orders", conn, 0, 0, 8, 8)
+	noName.Filters = []*glintv1.ChartFilter{{Id: c.Filters[1].Id, Name: " ", Targets: []string{"main/where/status"}}}
+	_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
+		Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{noName}},
+	}))
+	if code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "The chart “Orders”: Name each filter.") {
+		t.Errorf("a filter without a name gave %v", err)
 	}
 }

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/filter.proto.
  */
 export const file_glint_v1_filter: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9maWx0ZXIucHJvdG8SCGdsaW50LnYxIk0KF0xpc3RGaWx0ZXJWYWx1ZXNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEg4KBnRhcmdldBgDIAEoCSJNChhMaXN0RmlsdGVyVmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJEgwKBG1vcmUYAiABKAgSEwoLZnJvbV9jb2x1bW4YAyABKAgiOAoSRmluZEZpbHRlcnNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJIlIKE0ZpbmRGaWx0ZXJzUmVzcG9uc2USJwoHdGFyZ2V0cxgBIAMoCzIWLmdsaW50LnYxLkZpbHRlclRhcmdldBISCgp1bnJlYWRhYmxlGAIgASgJIt8CCgxGaWx0ZXJUYXJnZXQSDgoGdGFyZ2V0GAEgASgJEg0KBXBsYWNlGAIgASgJEg4KBmNvbHVtbhgDIAEoCRITCgtjb2x1bW5fbmFtZRgHIAEoCRIiCgRraW5kGAggASgOMhQuZ2xpbnQudjEuRmlsdGVyS2luZBIkCgd3cml0dGVuGAQgASgLMhMuZ2xpbnQudjEuVGltZVJhbmdlEioKDHdyaXR0ZW5fdGV4dBgJIAEoCzIULmdsaW50LnYxLlRleHRWYWx1ZXMSLQoOd3JpdHRlbl9udW1iZXIYCiABKAsyFS5nbGludC52MS5OdW1iZXJSYW5nZRIsCg93cml0dGVuX2Jvb2xlYW4YCyABKAsyEy5nbGludC52MS5Cb29sVmFsdWUSEwoLd3JpdHRlbl9zcWwYBSABKAkSIwoGcmFuZ2VzGAYgAygLMhMuZ2xpbnQudjEuVGV4dFJhbmdlIicKCVRleHRSYW5nZRINCgVzdGFydBgBIAEoBRILCgNlbmQYAiABKAUi9AEKC0ZpbHRlclZhbHVlEg8KB3RhcmdldHMYASADKAkSIwoEdGltZRgCIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZUgAEiQKBHRleHQYAyABKAsyFC5nbGludC52MS5UZXh0VmFsdWVzSAASJwoGbnVtYmVyGAQgASgLMhUuZ2xpbnQudjEuTnVtYmVyUmFuZ2VIABImCgdib29sZWFuGAUgASgLMhMuZ2xpbnQudjEuQm9vbFZhbHVlSAASIQoDYW55GAYgASgLMhIuZ2xpbnQudjEuQW55VmFsdWVIABIMCgRuYW1lGAcgASgJQgcKBXZhbHVlIgoKCEFueVZhbHVlIi0KClRleHRWYWx1ZXMSDgoGdmFsdWVzGAEgAygJEg8KB25lZ2F0ZWQYAiABKAgiVQoLTnVtYmVyUmFuZ2USIwoEZnJvbRgBIAEoCzIVLmdsaW50LnYxLk51bWJlckJvdW5kEiEKAnRvGAIgASgLMhUuZ2xpbnQudjEuTnVtYmVyQm91bmQiLwoLTnVtYmVyQm91bmQSDQoFdmFsdWUYASABKAkSEQoJaW5jbHVzaXZlGAIgASgIIiwKCUJvb2xWYWx1ZRINCgV2YWx1ZRgBIAEoCBIQCghvcl9lbXB0eRgCIAEoCCKVAQoJVGltZVJhbmdlEiUKCGFsbF90aW1lGAEgASgLMhEuZ2xpbnQudjEuQWxsVGltZUgAEisKCGFic29sdXRlGAIgASgLMhcuZ2xpbnQudjEuQWJzb2x1dGVSYW5nZUgAEisKCHJlbGF0aXZlGAMgASgLMhcuZ2xpbnQudjEuUmVsYXRpdmVSYW5nZUgAQgcKBXJhbmdlIgkKB0FsbFRpbWUiUwoNQWJzb2x1dGVSYW5nZRIhCgRmcm9tGAEgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kEh8KAnRvGAIgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kIi0KCVRpbWVCb3VuZBINCgV2YWx1ZRgBIAEoCRIRCglpbmNsdXNpdmUYAiABKAgiZgoNUmVsYXRpdmVSYW5nZRIkCgRraW5kGAEgASgOMhYuZ2xpbnQudjEuUmVsYXRpdmVLaW5kEg0KBWNvdW50GAIgASgFEiAKBHVuaXQYAyABKA4yEi5nbGludC52MS5UaW1lVW5pdCqGAQoKRmlsdGVyS2luZBIbChdGSUxURVJfS0lORF9VTlNQRUNJRklFRBAAEhQKEEZJTFRFUl9LSU5EX0RBVEUQARIUChBGSUxURVJfS0lORF9URVhUEAISFgoSRklMVEVSX0tJTkRfTlVNQkVSEAMSFwoTRklMVEVSX0tJTkRfQk9PTEVBThAEKnkKDFJlbGF0aXZlS2luZBIdChlSRUxBVElWRV9LSU5EX1VOU1BFQ0lGSUVEEAASFgoSUkVMQVRJVkVfS0lORF9MQVNUEAESFgoSUkVMQVRJVkVfS0lORF9USElTEAISGgoWUkVMQVRJVkVfS0lORF9QUkVWSU9VUxADKowBCghUaW1lVW5pdBIZChVUSU1FX1VOSVRfVU5TUEVDSUZJRUQQABIRCg1USU1FX1VOSVRfREFZEAESEgoOVElNRV9VTklUX1dFRUsQAhITCg9USU1FX1VOSVRfTU9OVEgQAxIVChFUSU1FX1VOSVRfUVVBUlRFUhAEEhIKDlRJTUVfVU5JVF9ZRUFSEAUytgEKDUZpbHRlclNlcnZpY2USSgoLRmluZEZpbHRlcnMSHC5nbGludC52MS5GaW5kRmlsdGVyc1JlcXVlc3QaHS5nbGludC52MS5GaW5kRmlsdGVyc1Jlc3BvbnNlElkKEExpc3RGaWx0ZXJWYWx1ZXMSIS5nbGludC52MS5MaXN0RmlsdGVyVmFsdWVzUmVxdWVzdBoiLmdsaW50LnYxLkxpc3RGaWx0ZXJWYWx1ZXNSZXNwb25zZUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw");
+  fileDesc("ChVnbGludC92MS9maWx0ZXIucHJvdG8SCGdsaW50LnYxIk0KF0xpc3RGaWx0ZXJWYWx1ZXNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEg4KBnRhcmdldBgDIAEoCSJNChhMaXN0RmlsdGVyVmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJEgwKBG1vcmUYAiABKAgSEwoLZnJvbV9jb2x1bW4YAyABKAgiOAoSRmluZEZpbHRlcnNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJIlIKE0ZpbmRGaWx0ZXJzUmVzcG9uc2USJwoHdGFyZ2V0cxgBIAMoCzIWLmdsaW50LnYxLkZpbHRlclRhcmdldBISCgp1bnJlYWRhYmxlGAIgASgJIlwKC0NoYXJ0RmlsdGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHdGFyZ2V0cxgDIAMoCRIiCgRraW5kGAQgASgOMhQuZ2xpbnQudjEuRmlsdGVyS2luZCLfAgoMRmlsdGVyVGFyZ2V0Eg4KBnRhcmdldBgBIAEoCRINCgVwbGFjZRgCIAEoCRIOCgZjb2x1bW4YAyABKAkSEwoLY29sdW1uX25hbWUYByABKAkSIgoEa2luZBgIIAEoDjIULmdsaW50LnYxLkZpbHRlcktpbmQSJAoHd3JpdHRlbhgEIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZRIqCgx3cml0dGVuX3RleHQYCSABKAsyFC5nbGludC52MS5UZXh0VmFsdWVzEi0KDndyaXR0ZW5fbnVtYmVyGAogASgLMhUuZ2xpbnQudjEuTnVtYmVyUmFuZ2USLAoPd3JpdHRlbl9ib29sZWFuGAsgASgLMhMuZ2xpbnQudjEuQm9vbFZhbHVlEhMKC3dyaXR0ZW5fc3FsGAUgASgJEiMKBnJhbmdlcxgGIAMoCzITLmdsaW50LnYxLlRleHRSYW5nZSInCglUZXh0UmFuZ2USDQoFc3RhcnQYASABKAUSCwoDZW5kGAIgASgFIvQBCgtGaWx0ZXJWYWx1ZRIPCgd0YXJnZXRzGAEgAygJEiMKBHRpbWUYAiABKAsyEy5nbGludC52MS5UaW1lUmFuZ2VIABIkCgR0ZXh0GAMgASgLMhQuZ2xpbnQudjEuVGV4dFZhbHVlc0gAEicKBm51bWJlchgEIAEoCzIVLmdsaW50LnYxLk51bWJlclJhbmdlSAASJgoHYm9vbGVhbhgFIAEoCzITLmdsaW50LnYxLkJvb2xWYWx1ZUgAEiEKA2FueRgGIAEoCzISLmdsaW50LnYxLkFueVZhbHVlSAASDAoEbmFtZRgHIAEoCUIHCgV2YWx1ZSIKCghBbnlWYWx1ZSItCgpUZXh0VmFsdWVzEg4KBnZhbHVlcxgBIAMoCRIPCgduZWdhdGVkGAIgASgIIlUKC051bWJlclJhbmdlEiMKBGZyb20YASABKAsyFS5nbGludC52MS5OdW1iZXJCb3VuZBIhCgJ0bxgCIAEoCzIVLmdsaW50LnYxLk51bWJlckJvdW5kIi8KC051bWJlckJvdW5kEg0KBXZhbHVlGAEgASgJEhEKCWluY2x1c2l2ZRgCIAEoCCIsCglCb29sVmFsdWUSDQoFdmFsdWUYASABKAgSEAoIb3JfZW1wdHkYAiABKAgilQEKCVRpbWVSYW5nZRIlCghhbGxfdGltZRgBIAEoCzIRLmdsaW50LnYxLkFsbFRpbWVIABIrCghhYnNvbHV0ZRgCIAEoCzIXLmdsaW50LnYxLkFic29sdXRlUmFuZ2VIABIrCghyZWxhdGl2ZRgDIAEoCzIXLmdsaW50LnYxLlJlbGF0aXZlUmFuZ2VIAEIHCgVyYW5nZSIJCgdBbGxUaW1lIlMKDUFic29sdXRlUmFuZ2USIQoEZnJvbRgBIAEoCzITLmdsaW50LnYxLlRpbWVCb3VuZBIfCgJ0bxgCIAEoCzITLmdsaW50LnYxLlRpbWVCb3VuZCItCglUaW1lQm91bmQSDQoFdmFsdWUYASABKAkSEQoJaW5jbHVzaXZlGAIgASgIImYKDVJlbGF0aXZlUmFuZ2USJAoEa2luZBgBIAEoDjIWLmdsaW50LnYxLlJlbGF0aXZlS2luZBINCgVjb3VudBgCIAEoBRIgCgR1bml0GAMgASgOMhIuZ2xpbnQudjEuVGltZVVuaXQqhgEKCkZpbHRlcktpbmQSGwoXRklMVEVSX0tJTkRfVU5TUEVDSUZJRUQQABIUChBGSUxURVJfS0lORF9EQVRFEAESFAoQRklMVEVSX0tJTkRfVEVYVBACEhYKEkZJTFRFUl9LSU5EX05VTUJFUhADEhcKE0ZJTFRFUl9LSU5EX0JPT0xFQU4QBCp5CgxSZWxhdGl2ZUtpbmQSHQoZUkVMQVRJVkVfS0lORF9VTlNQRUNJRklFRBAAEhYKElJFTEFUSVZFX0tJTkRfTEFTVBABEhYKElJFTEFUSVZFX0tJTkRfVEhJUxACEhoKFlJFTEFUSVZFX0tJTkRfUFJFVklPVVMQAyqMAQoIVGltZVVuaXQSGQoVVElNRV9VTklUX1VOU1BFQ0lGSUVEEAASEQoNVElNRV9VTklUX0RBWRABEhIKDlRJTUVfVU5JVF9XRUVLEAISEwoPVElNRV9VTklUX01PTlRIEAMSFQoRVElNRV9VTklUX1FVQVJURVIQBBISCg5USU1FX1VOSVRfWUVBUhAFMrYBCg1GaWx0ZXJTZXJ2aWNlEkoKC0ZpbmRGaWx0ZXJzEhwuZ2xpbnQudjEuRmluZEZpbHRlcnNSZXF1ZXN0Gh0uZ2xpbnQudjEuRmluZEZpbHRlcnNSZXNwb25zZRJZChBMaXN0RmlsdGVyVmFsdWVzEiEuZ2xpbnQudjEuTGlzdEZpbHRlclZhbHVlc1JlcXVlc3QaIi5nbGludC52MS5MaXN0RmlsdGVyVmFsdWVzUmVzcG9uc2VCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM");
 
 /**
  * @generated from message glint.v1.ListFilterValuesRequest
@@ -126,6 +126,49 @@ export const FindFiltersResponseSchema: GenMessage<FindFiltersResponse> = /*@__P
   messageDesc(file_glint_v1_filter, 3);
 
 /**
+ * ChartFilter names some conditions in a chart's SQL, so that their value
+ * can be changed without changing the chart.
+ *
+ * @generated from message glint.v1.ChartFilter
+ */
+export type ChartFilter = Message<"glint.v1.ChartFilter"> & {
+  /**
+   * Chosen by whoever makes the filter: a UUID.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The conditions it changes, as FilterTarget.target gives them. They're all
+   * of the filter's kind.
+   *
+   * @generated from field: repeated string targets = 3;
+   */
+  targets: string[];
+
+  /**
+   * What its targets hold. Unspecified means dates, as in filters saved
+   * before there were kinds.
+   *
+   * @generated from field: glint.v1.FilterKind kind = 4;
+   */
+  kind: FilterKind;
+};
+
+/**
+ * Describes the message glint.v1.ChartFilter.
+ * Use `create(ChartFilterSchema)` to create a new message.
+ */
+export const ChartFilterSchema: GenMessage<ChartFilter> = /*@__PURE__*/
+  messageDesc(file_glint_v1_filter, 4);
+
+/**
  * FilterTarget is the conditions of one kind on one column in one WHERE,
  * JOIN … ON, or HAVING.
  *
@@ -209,7 +252,7 @@ export type FilterTarget = Message<"glint.v1.FilterTarget"> & {
  * Use `create(FilterTargetSchema)` to create a new message.
  */
 export const FilterTargetSchema: GenMessage<FilterTarget> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 4);
+  messageDesc(file_glint_v1_filter, 5);
 
 /**
  * TextRange is a part of some text, counted in Unicode characters from 0. It
@@ -234,7 +277,7 @@ export type TextRange = Message<"glint.v1.TextRange"> & {
  * Use `create(TextRangeSchema)` to create a new message.
  */
 export const TextRangeSchema: GenMessage<TextRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 5);
+  messageDesc(file_glint_v1_filter, 6);
 
 /**
  * FilterValue gives targets a value in place of what their SQL says, for one
@@ -298,7 +341,7 @@ export type FilterValue = Message<"glint.v1.FilterValue"> & {
  * Use `create(FilterValueSchema)` to create a new message.
  */
 export const FilterValueSchema: GenMessage<FilterValue> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 6);
+  messageDesc(file_glint_v1_filter, 7);
 
 /**
  * AnyValue means no condition at all: every row passes.
@@ -313,7 +356,7 @@ export type AnyValue = Message<"glint.v1.AnyValue"> & {
  * Use `create(AnyValueSchema)` to create a new message.
  */
 export const AnyValueSchema: GenMessage<AnyValue> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 7);
+  messageDesc(file_glint_v1_filter, 8);
 
 /**
  * TextValues is a list of values, or every value but them when negated.
@@ -337,7 +380,7 @@ export type TextValues = Message<"glint.v1.TextValues"> & {
  * Use `create(TextValuesSchema)` to create a new message.
  */
 export const TextValuesSchema: GenMessage<TextValues> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 8);
+  messageDesc(file_glint_v1_filter, 9);
 
 /**
  * NumberRange is the numbers between from and to. Either end can be left
@@ -362,7 +405,7 @@ export type NumberRange = Message<"glint.v1.NumberRange"> & {
  * Use `create(NumberRangeSchema)` to create a new message.
  */
 export const NumberRangeSchema: GenMessage<NumberRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 9);
+  messageDesc(file_glint_v1_filter, 10);
 
 /**
  * NumberBound is one end of a NumberRange.
@@ -388,7 +431,7 @@ export type NumberBound = Message<"glint.v1.NumberBound"> & {
  * Use `create(NumberBoundSchema)` to create a new message.
  */
 export const NumberBoundSchema: GenMessage<NumberBound> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 10);
+  messageDesc(file_glint_v1_filter, 11);
 
 /**
  * BoolValue is true or false.
@@ -414,7 +457,7 @@ export type BoolValue = Message<"glint.v1.BoolValue"> & {
  * Use `create(BoolValueSchema)` to create a new message.
  */
 export const BoolValueSchema: GenMessage<BoolValue> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 11);
+  messageDesc(file_glint_v1_filter, 12);
 
 /**
  * TimeRange is a period of time.
@@ -451,7 +494,7 @@ export type TimeRange = Message<"glint.v1.TimeRange"> & {
  * Use `create(TimeRangeSchema)` to create a new message.
  */
 export const TimeRangeSchema: GenMessage<TimeRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 12);
+  messageDesc(file_glint_v1_filter, 13);
 
 /**
  * AllTime is no time condition at all.
@@ -466,7 +509,7 @@ export type AllTime = Message<"glint.v1.AllTime"> & {
  * Use `create(AllTimeSchema)` to create a new message.
  */
 export const AllTimeSchema: GenMessage<AllTime> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 13);
+  messageDesc(file_glint_v1_filter, 14);
 
 /**
  * AbsoluteRange runs between fixed times. Either end can be left open, but not
@@ -491,7 +534,7 @@ export type AbsoluteRange = Message<"glint.v1.AbsoluteRange"> & {
  * Use `create(AbsoluteRangeSchema)` to create a new message.
  */
 export const AbsoluteRangeSchema: GenMessage<AbsoluteRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 14);
+  messageDesc(file_glint_v1_filter, 15);
 
 /**
  * TimeBound is one end of a period.
@@ -520,7 +563,7 @@ export type TimeBound = Message<"glint.v1.TimeBound"> & {
  * Use `create(TimeBoundSchema)` to create a new message.
  */
 export const TimeBoundSchema: GenMessage<TimeBound> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 15);
+  messageDesc(file_glint_v1_filter, 16);
 
 /**
  * RelativeRange is a period that moves with the current time.
@@ -551,7 +594,7 @@ export type RelativeRange = Message<"glint.v1.RelativeRange"> & {
  * Use `create(RelativeRangeSchema)` to create a new message.
  */
 export const RelativeRangeSchema: GenMessage<RelativeRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 16);
+  messageDesc(file_glint_v1_filter, 17);
 
 /**
  * FilterKind is what a target's column holds, which says what values a

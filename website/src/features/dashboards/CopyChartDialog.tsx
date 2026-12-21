@@ -38,8 +38,7 @@ export function CopyChartDialog({ onClose }: { onClose: () => void }) {
     <Modal opened onClose={onClose} title="Copy a saved chart" size="xl">
       <Stack>
         <Text size="sm" c="dimmed">
-          The dashboard gets its own copy. Changing it won’t change the saved chart, and the saved chart’s filters stay
-          with it.
+          The dashboard gets its own copy, with its filters. Changing it won’t change the saved chart.
         </Text>
         {failure && <Alert color="red">{failure}</Alert>}
         {items === null ? (

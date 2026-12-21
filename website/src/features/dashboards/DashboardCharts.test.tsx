@@ -1,3 +1,4 @@
+import { FilterKind } from '../../gen/glint/v1/filter_pb';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -85,6 +86,7 @@ beforeEach(() => {
           sql: 'SELECT city, total FROM t',
           config,
           place: { column: 0, row: 0, width: 16, height: 12 },
+          filters: [],
         },
       ],
     },
@@ -143,7 +145,13 @@ async function startEditing() {
 
 const done = () => screen.getByRole('button', { name: 'Done' });
 const sentCharts = () =>
-  api.updateDashboard.mock.lastCall![0].input.charts as { id: string; title: string; sql: string; place: object }[];
+  api.updateDashboard.mock.lastCall![0].input.charts as {
+    id: string;
+    title: string;
+    sql: string;
+    place: object;
+    filters: object[];
+  }[];
 
 async function save() {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -158,9 +166,9 @@ test('a chart is changed in the chart editor, and saved with the dashboard', asy
   const sql = (await screen.findByLabelText('SQL')) as HTMLTextAreaElement;
   expect(sql.value).toBe('SELECT city, total FROM t');
   expect((screen.getByLabelText('Chart name') as HTMLInputElement).value).toBe('Revenue');
-  // It has the dashboard's results, so it needn't run, and has no filters.
+  // It has the dashboard's results, so it needn't run. Its filters can be changed here.
   expect(await screen.findByRole('img')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
+  expect(screen.getByRole('button', { name: /^Filters/ })).toBeTruthy();
   expect(done().getAttribute('aria-disabled')).toBe('false');
 
   // Results from other SQL can't go back to the dashboard.
@@ -185,8 +193,43 @@ test('a chart is changed in the chart editor, and saved with the dashboard', asy
   expect(sentCharts().map(({ id, title, sql: s }) => [id, title, s])).toEqual([
     ['a', 'Revenue, again', 'SELECT city, total FROM t2'],
   ]);
-  expect(api.findFilters).not.toHaveBeenCalled();
   expect(api.runChart).not.toHaveBeenCalled();
+});
+
+test('a dashboard chart’s filters are made in its editor, and saved with the dashboard', async () => {
+  api.findFilters.mockResolvedValue({
+    targets: [
+      {
+        target: 'main/where/created_at',
+        place: 'main query',
+        column: 'created_at',
+        columnName: 'created_at',
+        kind: FilterKind.DATE,
+        writtenSql: "created_at >= '2026-01-01'",
+        ranges: [],
+      },
+    ],
+    unreadable: '',
+  });
+  const { router } = await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Revenue' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1/charts/a'));
+  await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
+
+  // A chart already on the dashboard doesn't get filters by itself.
+  fireEvent.click(await screen.findByRole('button', { name: 'Filters' }));
+  const select = await screen.findByRole('combobox', { name: 'Filter for created_at in the main query' });
+  expect((select as HTMLInputElement).value).toBe('Not a filter');
+  fireEvent.click(select);
+  fireEvent.click(await screen.findByRole('option', { name: 'New filter' }));
+  await screen.findByRole('button', { name: 'Filters (1)' });
+
+  fireEvent.click(done());
+  expect(await screen.findByRole('region', { name: 'Revenue' })).toBeTruthy();
+  await save();
+  expect(sentCharts()[0]!.filters).toEqual([
+    { id: expect.any(String), name: 'Created at', kind: FilterKind.DATE, targets: ['main/where/created_at'] },
+  ]);
 });
 
 test('a new chart is written in the editor, and goes at the bottom', async () => {
@@ -237,7 +280,7 @@ test('the editor says which dashboard the chart is on, and its back arrow cancel
   expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
 });
 
-test('a saved chart is copied in, without its filters, and runs', async () => {
+test('a saved chart is copied in, with its filters, and runs', async () => {
   await startEditing();
   fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy a saved chart…' }));
@@ -258,7 +301,9 @@ test('a saved chart is copied in, without its filters, and runs', async () => {
     ['a', 'Revenue', 'SELECT city, total FROM t'],
     ['', 'Refunds', 'SELECT city, total FROM refunds'],
   ]);
-  expect(sent[1]).not.toHaveProperty('filters');
+  expect(sent[1]!.filters).toEqual([
+    { id: 'x', name: 'Created at', kind: FilterKind.DATE, targets: ['main/where/created_at'] },
+  ]);
 });
 
 test('the editor needs the dashboard to be in edit mode', async () => {

@@ -187,8 +187,8 @@ interface WorkspaceProps {
   connections: Connection[];
   onConnectionChange: (id: string) => void;
   /**
-   * For a dashboard's chart: what goes where Save does. Its charts have no
-   * filters yet, and the dashboard asks before leaving.
+   * For a dashboard's chart: what goes where Save does. The dashboard asks
+   * before leaving.
    */
   dashboardControls?: ReactNode;
   /** Shown above the chart's title, such as which dashboard the chart belongs to. */
@@ -197,7 +197,6 @@ interface WorkspaceProps {
 
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
 export function Workspace({ connection, connections, onConnectionChange, dashboardControls, above }: WorkspaceProps) {
-  const withFilters = !dashboardControls;
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
@@ -234,9 +233,9 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   // Leaving the page cancels a running query.
   useEffect(() => () => abort.current?.(), []);
 
-  // Looks for time conditions to filter once typing pauses.
+  // Looks for conditions to filter once typing pauses.
   useEffect(() => {
-    if (!sql.trim() || !withFilters) {
+    if (!sql.trim()) {
       return;
     }
     let request: { abort: () => void } | null = null;
@@ -247,7 +246,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       clearTimeout(timer);
       request?.abort();
     };
-  }, [dispatch, sql, connectionId, syncedAt, withFilters]);
+  }, [dispatch, sql, connectionId, syncedAt]);
 
   // A saved chart keeps the periods chosen for its filters in its address, for links.
   const filterValues = useAppSelector((state) => state.query.filters.values);
@@ -363,7 +362,9 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
                 ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
                 : '⌘ or Ctrl + Enter also runs the query'}
             </Text>
-            <Box ml="auto">{withFilters && <FiltersButton onHighlight={setHighlight} />}</Box>
+            <Box ml="auto">
+              <FiltersButton onHighlight={setHighlight} />
+            </Box>
             <SegmentedControl
               aria-label="View results as"
               data={[
@@ -374,7 +375,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
               onChange={(value) => dispatch(viewChanged(value as ResultView))}
             />
           </Group>
-          {withFilters && <FilterBar onChange={rerun} />}
+          <FilterBar onChange={rerun} />
           <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
             {/* Until the effect above drops them. */}
             {!otherDatabase && <Results />}
@@ -392,7 +393,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
       }}
     >
-      {withFilters && <LeaveGuard />}
+      {!dashboardControls && <LeaveGuard />}
       {above}
       <Group gap="md" align="flex-start" wrap="nowrap">
         <ChartHeading />

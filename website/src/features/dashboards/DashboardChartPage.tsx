@@ -7,7 +7,7 @@ import { useConnections } from '../connections/useConnections';
 import { Workspace } from '../query/QueryPage';
 import { connectionChanged, dashboardChartOpened, editorSnapshot, newChartStarted } from '../query/querySlice';
 import { draftFromStored, readyToSave } from '../query/saving';
-import { chartChangedInEditor } from './dashboardSlice';
+import { chartChangedInEditor, runUnsavedChart } from './dashboardSlice';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 
 /** Why Done can't take the chart back to the dashboard yet, if it can't. */
@@ -76,6 +76,7 @@ export function DashboardChartPage() {
         sql: chart?.sql ?? '',
         draft: problem?.ok ? problem.draft : null,
         result: run?.kind === 'result' ? run.result : null,
+        filters: chart?.filters ?? [],
       }),
     );
   }, [open, draft, items, isNew, chart, problem, chartId, dashboardId, store, dispatch]);
@@ -91,7 +92,9 @@ export function DashboardChartPage() {
     if (doneBlocked(state) || !ready.ok || query.outcome?.kind !== 'result') {
       return;
     }
-    dispatch(
+    // A result with values chosen for its filters isn't the chart as the dashboard shows it, so it runs again.
+    const filtered = Object.keys(query.filters.values).length > 0;
+    const changed = dispatch(
       chartChangedInEditor(
         isNew ? null : chartId,
         {
@@ -100,10 +103,14 @@ export function DashboardChartPage() {
           connectionId: query.connectionId,
           sql: query.sql,
           config: ready.input.config ?? '',
+          filters: query.filters.list.map((f) => ({ ...f, name: f.name.trim() })),
         },
-        query.outcome.result,
+        filtered ? null : query.outcome.result,
       ),
     );
+    if (filtered) {
+      void dispatch(runUnsavedChart(changed.payload.id));
+    }
     back();
   };
 

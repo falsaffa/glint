@@ -170,8 +170,8 @@ function keepFitting(values: Record<string, FilterChoice>, list: ChartFilter[]):
 }
 
 /** What the editor's chart is now, to compare with what it was. */
-export function editorSnapshot({ name, description, connectionId, sql, chart }: QueryState): string {
-  return JSON.stringify([name, description, connectionId, sql, chart?.json ?? null]);
+export function editorSnapshot({ name, description, connectionId, sql, chart, filters }: QueryState): string {
+  return JSON.stringify([name, description, connectionId, sql, chart?.json ?? null, filters.list]);
 }
 
 /** Turns a position counted in characters from 1 into a line and column. */
@@ -335,9 +335,10 @@ const querySlice = createSlice({
         sql: string;
         draft: ChartDraft | null;
         result: QueryResult | null;
+        filters: ChartFilter[];
       }>,
     ) => {
-      const { dashboardId, chartId, name, description, connectionId, sql, draft, result } = payload;
+      const { dashboardId, chartId, name, description, connectionId, sql, draft, result, filters } = payload;
       const state: QueryState = {
         ...initialState,
         name,
@@ -347,6 +348,7 @@ const querySlice = createSlice({
         chart: draft,
         view: draft ? 'chart' : 'table',
         editing: null,
+        filters: { ...noFilters, list: filters.map((f) => ({ ...f, targets: [...f.targets] })) },
       };
       if (result && connectionId) {
         state.outcome = { kind: 'result', id: 'dashboard', sql, result };
@@ -446,7 +448,9 @@ const querySlice = createSlice({
         filters.found = { ...meta.arg, targets: payload.targets, unreadable: payload.unreadable };
         // A new chart's conditions in the main query start as filters. Those in
         // CTEs and subqueries often shouldn't change, so they wait to be chosen.
-        const quiet = state.saved !== null && !filters.seeded;
+        // So do a dashboard's charts: those saved before charts kept filters have none until someone adds them.
+        const existing = state.saved !== null || (state.editing !== null && state.editing.chartId !== null);
+        const quiet = existing && !filters.seeded;
         filters.seeded = true;
         const assigned = new Set(filters.list.flatMap((f) => f.targets));
         for (const t of payload.targets) {
