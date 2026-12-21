@@ -1,0 +1,67 @@
+import type { ReactNode, SVGProps } from 'react';
+
+/*
+ * A few small icons, drawn here rather than taken from an icon library. They
+ * take the text color, and are hidden from screen readers, since the text
+ * beside them says the same.
+ */
+
+type IconProps = Omit<SVGProps<SVGSVGElement>, 'children'> & { size?: number };
+
+function Icon({ size = 16, children, ...props }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable={false}
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function FolderIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </Icon>
+  );
+}
+
+/** Bars with a line across them, for a bar and line chart. */
+export function BarLineChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20h16" />
+      <path d="M7 20v-6M12 20v-9M17 20v-4" />
+      <path d="M5 11l5-4 4 3 5-5" />
+    </Icon>
+  );
+}
+
+export function PieChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3a9 9 0 1 0 9 9h-9z" />
+      <path d="M15 3.5A9 9 0 0 1 20.5 9H15z" />
+    </Icon>
+  );
+}
+
+/** A chart of a type this release doesn't know. */
+export function ChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 15l3-3 3 2 4-5" />
+    </Icon>
+  );
+}

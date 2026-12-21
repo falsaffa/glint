@@ -78,7 +78,7 @@ The button sits at the top right of the Query page.
 
 ### Changes
 
-- A chart has changes when its name, description, database, SQL, or chart config differs from the saved version. Running the query or switching between Table and Chart isn't a change.
+- A chart has changes when its name, description, database, SQL, or chart config differs from the saved version. Running the query or switching between Table and Visualize isn't a change.
 - Leaving the page or reloading it with changes asks for confirmation first.
 - **Someone else saved first:** if another user saved the chart since you opened it, Save is refused, and Glint offers Save as… so that nothing is lost. Each save increments a version number, which Glint checks.
 
@@ -111,6 +111,8 @@ At `/browse`, and `/browse/{folder id}` for a folder.
   - Each chart shows its name, description, chart type, and who last changed it and when.
   - A path at the top, such as Finance › Revenue, links to each folder above.
 - **Buttons:** **New folder** asks for a name and a location. The location starts as the selected folder, and can be changed to anywhere in My Folder or the organization, including the top of the organization's folders. A subtle **+** beside the Organization divider does the same, starting at the top of the organization's folders. Each folder and chart also has a menu with **Rename**, **Move…**, and **Delete**.
+- **Dragging:** folders and charts can be dragged onto a folder, in the list, the tree, or the path at the top. Folders can also go on the Organization divider, for the top level. A move that changes who can see something asks first, as Move… does. My Folder can't be dragged, and a folder can't be dropped into itself.
+- **Icons:** each row shows what it is: a folder, a bar and line chart, or a pie chart.
 - With nothing selected, the right side shows My Folder.
 
 ## Design

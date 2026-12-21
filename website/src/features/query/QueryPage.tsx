@@ -236,7 +236,8 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
       orientation="vertical"
       // A narrow page scrolls, so this can't take its height from the page.
       h={wide ? '100%' : '85dvh'}
-      lineSize={12}
+      // Room on both sides of the handle, so the panes don't crowd it.
+      lineSize={24}
       splitterRef={splitter}
       onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
       onResizeStart={() => setResizing(true)}
@@ -298,7 +299,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
               aria-label="View results as"
               data={[
                 { value: 'table', label: 'Table' },
-                { value: 'chart', label: 'Chart' },
+                { value: 'chart', label: 'Visualize' },
               ]}
               value={view}
               onChange={(value) => dispatch(viewChanged(value as ResultView))}
@@ -348,7 +349,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
         </Alert>
       )}
       {wide ? (
-        <Splitter flex={1} mih={0} lineSize={12} getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}>
+        <Splitter flex={1} mih={0} lineSize={24} getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}>
           <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
             {chartEditor}
           </Splitter.Pane>
@@ -376,9 +377,11 @@ function Results() {
         {view === 'table' ? (
           <ResultsTable key={outcome.id} result={outcome.result} />
         ) : (
-          <Suspense fallback={<Loading label="Loading the chart" />}>
-            <QueryChart />
-          </Suspense>
+          <Card withBorder padding="md" h="100%">
+            <Suspense fallback={<Loading label="Loading the chart" />}>
+              <QueryChart />
+            </Suspense>
+          </Card>
         )}
       </Box>
     );

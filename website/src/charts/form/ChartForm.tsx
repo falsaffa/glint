@@ -1,5 +1,6 @@
 import {
   Accordion,
+  AccordionChevron,
   ActionIcon,
   Box,
   Button,
@@ -70,7 +71,8 @@ function useSeriesChart() {
 function SeriesChartSections() {
   const { config, data, change } = useSeriesChart();
   return (
-    <Accordion multiple defaultValue={['x', 'series']} variant="separated">
+    // One section open at a time, so the form stays short.
+    <Accordion defaultValue="x" variant="separated">
       <Section id="x" title="X axis">
         <XFields />
       </Section>
@@ -112,7 +114,7 @@ function PieChartSections() {
   const { config, data } = useChartForm();
   const pie = config as PieChartConfig;
   return (
-    <Accordion multiple defaultValue={['slices', 'labels']} variant="separated">
+    <Accordion defaultValue="slices" variant="separated">
       <Section id="slices" title="Slices">
         <Pair>
           <Field path={['slices', 'column']} label="Name column" kind="column" required />
@@ -126,7 +128,9 @@ function PieChartSections() {
       </Section>
       <Section id="labels" title="Labels">
         <Field path={['labels', 'show']} label="Write labels next to the slices" fallback={true} />
-        {pie.labels?.show !== false && <Field path={['labels', 'content']} label="Labels show" fallback="name-percent" />}
+        {pie.labels?.show !== false && (
+          <Field path={['labels', 'content']} label="Labels show" fallback="name-percent" />
+        )}
       </Section>
       <Section id="names" title="Names and colors of slices">
         <SplitValues column={pie.slices.column} data={data} path={['slices']} />
@@ -243,25 +247,36 @@ function SeriesFields({ index }: { index: number }) {
         value={series.type}
         onChange={(type) => change(setValue(config, path('type'), type))}
       />
+      <Field path={path('name')} label="Name" placeholder={series.column} />
       <Pair>
         <Field path={path('column')} label="Y column" kind="number-column" required />
         <Field path={path('splitBy', 'column')} label="Split by" kind="column" placeholder="Don't split" />
       </Pair>
       {config.y?.length === 2 && <AxisPicker path={path('axis')} />}
-      <Button variant="subtle" size="compact-sm" onClick={toggle} aria-expanded={open} style={{ alignSelf: 'flex-start' }}>
+      <Button
+        variant="light"
+        color="gray"
+        size="compact-sm"
+        onClick={toggle}
+        aria-expanded={open}
+        rightSection={
+          <AccordionChevron
+            size={14}
+            style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform 150ms ease' }}
+          />
+        }
+        style={{ alignSelf: 'flex-start' }}
+      >
         {open ? 'Fewer settings' : 'More settings'}
       </Button>
       <Collapse expanded={open}>
         <Stack gap="sm">
-          <Pair>
-            <Field path={path('name')} label="Name" placeholder={series.column} />
-            <Field
-              path={path('stack')}
-              label="Stack group"
-              placeholder="Not stacked"
-              suggestions={stacks.length > 0 ? stacks : ['total']}
-            />
-          </Pair>
+          <Field
+            path={path('stack')}
+            label="Stack group"
+            placeholder="Not stacked"
+            suggestions={stacks.length > 0 ? stacks : ['total']}
+          />
           {series.splitBy ? (
             <SplitValues column={series.splitBy.column} data={data} path={path('splitBy')} />
           ) : (

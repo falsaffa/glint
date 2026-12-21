@@ -3,6 +3,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import type { Folder } from './foldersSlice';
+import { FolderIcon } from '../../components/icons';
 import { childrenOf, pathTo } from './tree';
 
 interface Props {
@@ -20,6 +21,10 @@ interface Props {
   topLevel?: { selected: boolean; onSelect: () => void };
   /** Adds a + beside the Organization heading, to make a folder there. */
   onCreateInOrganization?: () => void;
+  /** More props for each folder's row, such as for dragging it. */
+  itemProps?: (folder: Folder) => Record<string, unknown>;
+  /** More props for the Organization heading, such as for dropping on it. */
+  organizationProps?: Record<string, unknown>;
 }
 
 /** My Folder, then the organization's folders, each opening to show what's inside. */
@@ -32,6 +37,8 @@ export function FolderTree({
   disabled,
   topLevel,
   onCreateInOrganization,
+  itemProps,
+  organizationProps,
 }: Props) {
   // The selected folder and those above it are open, so it's in view, also when it's chosen elsewhere.
   const opening = () => pathTo(folders, selected ?? reveal).map((folder) => folder.id);
@@ -61,6 +68,7 @@ export function FolderTree({
     const off = disabled?.has(folder.id) ?? false;
     const props = {
       label: folder.name,
+      leftSection: <FolderIcon size={16} />,
       active: folder.id === selected,
       // Mantine only styles a disabled NavLink, so this says so and ignores the click.
       disabled: off,
@@ -106,9 +114,9 @@ export function FolderTree({
       children: inside.length > 0 ? inside.map(node) : null,
     } satisfies NavLinkProps & { onClick: (event: MouseEvent) => void; 'aria-disabled'?: boolean };
     return linkTo ? (
-      <NavLink key={folder.id} component={Link} to={linkTo(folder.id)} {...props} />
+      <NavLink key={folder.id} component={Link} to={linkTo(folder.id)} {...props} {...itemProps?.(folder)} />
     ) : (
-      <NavLink key={folder.id} component="button" type="button" {...props} />
+      <NavLink key={folder.id} component="button" type="button" {...props} {...itemProps?.(folder)} />
     );
   };
 
@@ -126,7 +134,15 @@ export function FolderTree({
           onClick={topLevel.onSelect}
         />
       ) : (
-        <Group gap={4} wrap="nowrap" my="xs">
+        <Group
+          role="group"
+          aria-label="Organization"
+          gap={4}
+          wrap="nowrap"
+          my="xs"
+          style={{ borderRadius: 'var(--mantine-radius-sm)' }}
+          {...organizationProps}
+        >
           <Divider label="Organization" labelPosition="left" style={{ flex: 1 }} />
           {onCreateInOrganization && (
             <Tooltip label="New organization folder">

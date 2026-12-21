@@ -226,3 +226,58 @@ test('renames, moves, and deletes a chart', async () => {
   await waitFor(() => expect(api.deleteChart).toHaveBeenCalledWith({ id: 'k1' }));
   await waitFor(() => expect(screen.queryByRole('link', { name: 'Shares' })).toBeNull());
 });
+
+const dataTransfer = () => ({ setData: () => undefined, effectAllowed: '', dropEffect: '' });
+function drag(item: HTMLElement, onto: HTMLElement) {
+  fireEvent.dragStart(item, { dataTransfer: dataTransfer() });
+  fireEvent.dragOver(onto, { dataTransfer: dataTransfer() });
+  fireEvent.drop(onto, { dataTransfer: dataTransfer() });
+  fireEvent.dragEnd(item, { dataTransfer: dataTransfer() });
+}
+const row = (name: string) => within(screen.getByRole('table')).getByRole('link', { name }).closest('tr')!;
+const inTree = (name: string) =>
+  within(screen.getByRole('navigation', { name: 'Folders' })).getByRole('link', { name });
+
+test('drags a chart onto a folder in the list', async () => {
+  charts.f = [chart('k1', 'Shares', 'f')];
+  renderBrowse('/browse/f');
+  await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
+  drag(row('Shares'), row('Revenue'));
+  // Both are shared, so it moves without asking.
+  await waitFor(() => expect(api.moveChart).toHaveBeenCalledWith({ id: 'k1', folderId: 'r' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('asks before a drag makes a folder private', async () => {
+  renderBrowse('/browse/f');
+  await screen.findByRole('table');
+  drag(row('Revenue'), inTree('My Folder'));
+  const dialog = await screen.findByRole('dialog', { name: 'Move Revenue to My Folder?' });
+  expect(within(dialog).getByText('Only you will be able to see Revenue and everything in it.')).toBeTruthy();
+  expect(api.moveFolder).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+  await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'r', parentId: 'm' }));
+});
+
+test('drags a folder to the top of the organization folders', async () => {
+  renderBrowse('/browse/f');
+  await screen.findByRole('table');
+  drag(row('Revenue'), screen.getByRole('group', { name: 'Organization' }));
+  await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'r', parentId: '' }));
+});
+
+test('can’t drop a folder into itself or where it already is', async () => {
+  renderBrowse('/browse/f');
+  await screen.findByRole('table');
+  const revenue = row('Revenue');
+  fireEvent.dragStart(revenue, { dataTransfer: dataTransfer() });
+  fireEvent.dragOver(inTree('Revenue'), { dataTransfer: dataTransfer() });
+  expect(inTree('Revenue').hasAttribute('data-drop-target')).toBe(false);
+  fireEvent.drop(inTree('Finance'), { dataTransfer: dataTransfer() });
+  fireEvent.dragOver(inTree('My Folder'), { dataTransfer: dataTransfer() });
+  expect(inTree('My Folder').getAttribute('data-drop-target')).toBe('true');
+  fireEvent.dragEnd(revenue, { dataTransfer: dataTransfer() });
+  expect(api.moveFolder).not.toHaveBeenCalled();
+  // My Folder itself can't be dragged.
+  expect(inTree('My Folder').getAttribute('draggable')).toBeNull();
+});

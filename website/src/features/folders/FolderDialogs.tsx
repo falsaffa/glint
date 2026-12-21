@@ -215,3 +215,48 @@ export function folderLabel(folders: Folder[], id: string): string {
     .map((folder) => folder.name)
     .join(' › ');
 }
+
+interface ConfirmMoveDialogProps {
+  name: string;
+  /** Where it goes, as a sentence would say it. */
+  to: string;
+  /** Whether it becomes private, or else shared with everyone. */
+  becomesPrivate: boolean;
+  /** For a folder, whose contents move with it. */
+  withContents: boolean;
+  onSubmit: () => Promise<unknown>;
+  onClose: () => void;
+}
+
+/** Asks before a move that changes who can see something. */
+export function ConfirmMoveDialog({
+  name,
+  to,
+  becomesPrivate,
+  withContents,
+  onSubmit,
+  onClose,
+}: ConfirmMoveDialogProps) {
+  const { busy, error, run } = useAction(onClose);
+  const what = withContents ? `${name} and everything in it` : name;
+  return (
+    <Modal opened onClose={onClose} title={`Move ${name} to ${to}?`}>
+      <Stack>
+        <Alert color="yellow">
+          {becomesPrivate
+            ? `Only you will be able to see ${what}.`
+            : `Everyone in your organization will be able to see ${what}.`}
+        </Alert>
+        {error && <Alert color="red">{error}</Alert>}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={() => void run(onSubmit)} data-autofocus>
+            Move
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

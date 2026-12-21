@@ -22,8 +22,11 @@ import { chartClient, folderClient } from '../../api/clients';
 import { useAppDispatch, useAppStore } from '../../store';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
-import { CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
-import { organizationTop } from './FolderPicker';
+import { errorMessage } from '../../api/errors';
+import { BarLineChartIcon, ChartIcon, FolderIcon, PieChartIcon } from '../../components/icons';
+import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
+import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
+import { locationLabel, organizationTop } from './FolderPicker';
 import type { Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
 import { childrenOf, myFolderOf, pathTo } from './tree';
@@ -33,7 +36,10 @@ import { useFolders } from './useFolders';
 type Dialog =
   | { kind: 'create'; location: string }
   | { kind: 'rename' | 'move' | 'delete'; folder: Folder }
-  | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow };
+  | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
+  | { kind: 'confirm-move'; item: Dragged; target: string };
+
+const chartIcons: Record<string, typeof ChartIcon> = { series: BarLineChartIcon, pie: PieChartIcon };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -43,6 +49,7 @@ export function BrowsePage() {
   const navigate = useNavigate();
   const { items, error, reload } = useFolders();
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
   const charts = useCharts(folderId ?? (items ? myFolderOf(items)?.id : undefined));
   const dispatch = useAppDispatch();
   const store = useAppStore();
@@ -63,126 +70,195 @@ export function BrowsePage() {
     }
   };
 
-  return (
-    <Grid>
-      <Grid.Col span={{ base: 12, md: 3 }}>
-        <ScrollArea.Autosize mah="calc(100dvh - 120px)" type="auto">
-          <FolderTree
-            folders={items}
-            selected={current?.id ?? null}
-            linkTo={(id) => `/browse/${id}`}
-            onCreateInOrganization={() => setDialog({ kind: 'create', location: organizationTop })}
-          />
-        </ScrollArea.Autosize>
-      </Grid.Col>
-      <Grid.Col span={{ base: 12, md: 9 }}>
-        {current ? (
-          <FolderView folder={current} folders={items} charts={charts} onAction={setDialog} />
-        ) : (
-          <Alert color="yellow" title="This folder isn't here">
-            It may have been deleted or moved somewhere you can&apos;t see. Choose another folder.
-          </Alert>
-        )}
-      </Grid.Col>
+  const move = async ({ kind, id }: Dragged, target: string) => {
+    if (kind === 'folder') {
+      await folderClient.moveFolder({ id, parentId: target });
+    } else {
+      await chartClient.moveChart({ id, folderId: target });
+      forget(id);
+    }
+    await done();
+  };
+  // A dropped item moves at once, unless that changes who can see it.
+  const dropped = (item: Dragged, target: string) => {
+    const becomesPrivate =
+      target !== organizationTop && (items.find((folder) => folder.id === target)?.private ?? false);
+    if (becomesPrivate !== item.private) {
+      setDialog({ kind: 'confirm-move', item, target });
+      return;
+    }
+    setMoveError(null);
+    move(item, target).catch((failure: unknown) => setMoveError(errorMessage(failure)));
+  };
 
-      {dialog?.kind === 'create' && (
-        <CreateFolderDialog
-          folders={items}
-          initialLocation={dialog.location}
-          onClose={close}
-          onSubmit={async (parentId, name) => {
-            const { folder } = await folderClient.createFolder({ parentId, name });
-            await done();
-            if (folder) {
-              void navigate(`/browse/${folder.id}`);
-            }
-          }}
-        />
-      )}
-      {dialog?.kind === 'rename' && (
-        <NameDialog
-          title={`Rename ${dialog.folder.name}`}
-          action="Rename"
-          initial={dialog.folder.name}
-          onClose={close}
-          onSubmit={async (name) => {
-            await folderClient.renameFolder({ id: dialog.folder.id, name });
-            await done();
-          }}
-        />
-      )}
-      {dialog?.kind === 'move' && (
-        <MoveDialog
-          folders={items}
-          item={{
-            name: dialog.folder.name,
-            folderId: dialog.folder.id,
-            parentId: dialog.folder.parentId,
-            private: dialog.folder.private,
-          }}
-          allowTop
-          onClose={close}
-          onSubmit={async (parentId) => {
-            await folderClient.moveFolder({ id: dialog.folder.id, parentId });
-            await done();
-          }}
-        />
-      )}
-      {dialog?.kind === 'delete' && (
-        <DeleteDialog
-          title={`Delete ${dialog.folder.name}?`}
-          message="Only empty folders can be deleted."
-          onClose={close}
-          onSubmit={async () => {
-            await folderClient.deleteFolder({ id: dialog.folder.id });
-            await done();
-            if (dialog.folder.id === current?.id) {
-              void navigate(dialog.folder.parentId ? `/browse/${dialog.folder.parentId}` : '/browse');
-            }
-          }}
-        />
-      )}
-      {dialog?.kind === 'rename-chart' && (
-        <NameDialog
-          title={`Rename ${dialog.chart.name}`}
-          action="Rename"
-          initial={dialog.chart.name}
-          onClose={close}
-          onSubmit={async (name) => {
-            await chartClient.renameChart({ id: dialog.chart.id, name });
-            forget(dialog.chart.id);
-            await done();
-          }}
-        />
-      )}
-      {dialog?.kind === 'move-chart' && current && (
-        <MoveDialog
-          folders={items}
-          item={{ name: dialog.chart.name, parentId: dialog.chart.folderId, private: current.private }}
-          allowTop={false}
-          onClose={close}
-          onSubmit={async (folderId) => {
-            await chartClient.moveChart({ id: dialog.chart.id, folderId });
-            forget(dialog.chart.id);
-            await done();
-          }}
-        />
-      )}
-      {dialog?.kind === 'delete-chart' && (
-        <DeleteDialog
-          title={`Delete ${dialog.chart.name}?`}
-          message="Deleting a chart can’t be undone. Its database isn’t changed."
-          onClose={close}
-          onSubmit={async () => {
-            await chartClient.deleteChart({ id: dialog.chart.id });
-            forget(dialog.chart.id);
-            await done();
-          }}
-        />
-      )}
-    </Grid>
+  return (
+    <DragMoveProvider folders={items} onMove={dropped}>
+      <Grid>
+        <Grid.Col span={{ base: 12, md: 3 }}>
+          <ScrollArea.Autosize mah="calc(100dvh - 120px)" type="auto">
+            <BrowseTree
+              folders={items}
+              selected={current?.id ?? null}
+              onCreateInOrganization={() => setDialog({ kind: 'create', location: organizationTop })}
+            />
+          </ScrollArea.Autosize>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 9 }}>
+          {moveError && (
+            <Alert color="red" mb="md" withCloseButton onClose={() => setMoveError(null)} title="That didn’t move">
+              {moveError}
+            </Alert>
+          )}
+          {current ? (
+            <FolderView folder={current} folders={items} charts={charts} onAction={setDialog} />
+          ) : (
+            <Alert color="yellow" title="This folder isn't here">
+              It may have been deleted or moved somewhere you can&apos;t see. Choose another folder.
+            </Alert>
+          )}
+        </Grid.Col>
+
+        {dialog?.kind === 'create' && (
+          <CreateFolderDialog
+            folders={items}
+            initialLocation={dialog.location}
+            onClose={close}
+            onSubmit={async (parentId, name) => {
+              const { folder } = await folderClient.createFolder({ parentId, name });
+              await done();
+              if (folder) {
+                void navigate(`/browse/${folder.id}`);
+              }
+            }}
+          />
+        )}
+        {dialog?.kind === 'rename' && (
+          <NameDialog
+            title={`Rename ${dialog.folder.name}`}
+            action="Rename"
+            initial={dialog.folder.name}
+            onClose={close}
+            onSubmit={async (name) => {
+              await folderClient.renameFolder({ id: dialog.folder.id, name });
+              await done();
+            }}
+          />
+        )}
+        {dialog?.kind === 'move' && (
+          <MoveDialog
+            folders={items}
+            item={{
+              name: dialog.folder.name,
+              folderId: dialog.folder.id,
+              parentId: dialog.folder.parentId,
+              private: dialog.folder.private,
+            }}
+            allowTop
+            onClose={close}
+            onSubmit={async (parentId) => {
+              await folderClient.moveFolder({ id: dialog.folder.id, parentId });
+              await done();
+            }}
+          />
+        )}
+        {dialog?.kind === 'delete' && (
+          <DeleteDialog
+            title={`Delete ${dialog.folder.name}?`}
+            message="Only empty folders can be deleted."
+            onClose={close}
+            onSubmit={async () => {
+              await folderClient.deleteFolder({ id: dialog.folder.id });
+              await done();
+              if (dialog.folder.id === current?.id) {
+                void navigate(dialog.folder.parentId ? `/browse/${dialog.folder.parentId}` : '/browse');
+              }
+            }}
+          />
+        )}
+        {dialog?.kind === 'rename-chart' && (
+          <NameDialog
+            title={`Rename ${dialog.chart.name}`}
+            action="Rename"
+            initial={dialog.chart.name}
+            onClose={close}
+            onSubmit={async (name) => {
+              await chartClient.renameChart({ id: dialog.chart.id, name });
+              forget(dialog.chart.id);
+              await done();
+            }}
+          />
+        )}
+        {dialog?.kind === 'move-chart' && current && (
+          <MoveDialog
+            folders={items}
+            item={{ name: dialog.chart.name, parentId: dialog.chart.folderId, private: current.private }}
+            allowTop={false}
+            onClose={close}
+            onSubmit={async (folderId) => {
+              await chartClient.moveChart({ id: dialog.chart.id, folderId });
+              forget(dialog.chart.id);
+              await done();
+            }}
+          />
+        )}
+        {dialog?.kind === 'delete-chart' && (
+          <DeleteDialog
+            title={`Delete ${dialog.chart.name}?`}
+            message="Deleting a chart can’t be undone. Its database isn’t changed."
+            onClose={close}
+            onSubmit={async () => {
+              await chartClient.deleteChart({ id: dialog.chart.id });
+              forget(dialog.chart.id);
+              await done();
+            }}
+          />
+        )}
+        {dialog?.kind === 'confirm-move' && (
+          <ConfirmMoveDialog
+            name={dialog.item.name}
+            to={locationLabel(items, dialog.target)}
+            becomesPrivate={!dialog.item.private}
+            withContents={dialog.item.kind === 'folder'}
+            onClose={close}
+            onSubmit={() => move(dialog.item, dialog.target)}
+          />
+        )}
+      </Grid>
+    </DragMoveProvider>
   );
 }
+
+interface BrowseTreeProps {
+  folders: Folder[];
+  selected: string | null;
+  onCreateInOrganization: () => void;
+}
+
+/** The folder tree, whose folders can be dragged, and dropped on. */
+function BrowseTree({ folders, selected, onCreateInOrganization }: BrowseTreeProps) {
+  const source = useDragSource();
+  const target = useDropTarget();
+  return (
+    <FolderTree
+      folders={folders}
+      selected={selected}
+      linkTo={(id) => `/browse/${id}`}
+      onCreateInOrganization={onCreateInOrganization}
+      itemProps={(folder) =>
+        folder.myFolder ? target(folder.id) : mergeDragProps(source(draggedFolder(folder)), target(folder.id))
+      }
+      organizationProps={target(organizationTop)}
+    />
+  );
+}
+
+const draggedFolder = (folder: Folder): Dragged => ({
+  kind: 'folder',
+  id: folder.id,
+  name: folder.name,
+  from: folder.parentId ?? organizationTop,
+  private: folder.private,
+});
 
 interface FolderViewProps {
   folder: Folder;
@@ -195,12 +271,14 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
   const path = pathTo(folders, folder.id);
   const inside = childrenOf(folders, folder.id);
   const chartRows = charts.charts ?? [];
+  const source = useDragSource();
+  const target = useDropTarget();
   return (
     <Stack>
       {path.length > 1 && (
         <Breadcrumbs separator="›">
           {path.slice(0, -1).map((item) => (
-            <Anchor key={item.id} component={Link} to={`/browse/${item.id}`} size="sm">
+            <Anchor key={item.id} component={Link} to={`/browse/${item.id}`} size="sm" px={4} {...target(item.id)}>
               {item.name}
             </Anchor>
           ))}
@@ -241,12 +319,14 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
             {inside.map((child) => (
               <Row
                 key={child.id}
+                icon={<FolderIcon />}
                 name={
                   <Anchor component={Link} to={`/browse/${child.id}`}>
                     {child.name}
                   </Anchor>
                 }
                 kind="Folder"
+                rowProps={mergeDragProps(source(draggedFolder(child)), target(child.id))}
               >
                 <FolderMenu folder={child} onAction={onAction} />
               </Row>
@@ -254,6 +334,17 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
             {chartRows.map((chart) => (
               <Row
                 key={chart.id}
+                icon={(() => {
+                  const Icon = chartIcons[chart.type] ?? ChartIcon;
+                  return <Icon />;
+                })()}
+                rowProps={source({
+                  kind: 'chart',
+                  id: chart.id,
+                  name: chart.name,
+                  from: chart.folderId,
+                  private: folder.private,
+                })}
                 name={
                   <div>
                     <Anchor component={Link} to={`/charts/${chart.id}`}>
@@ -285,16 +376,26 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
 }
 
 interface RowProps {
+  icon: ReactNode;
   name: ReactNode;
   kind: string;
   saved?: string;
+  /** For dragging the row, and dropping on it. */
+  rowProps?: Record<string, unknown>;
   children: ReactNode;
 }
 
-function Row({ name, kind, saved, children }: RowProps) {
+function Row({ icon, name, kind, saved, rowProps, children }: RowProps) {
   return (
-    <Table.Tr>
-      <Table.Td>{name}</Table.Td>
+    <Table.Tr {...rowProps}>
+      <Table.Td>
+        <Group gap="sm" wrap="nowrap" align="flex-start">
+          <Text component="span" c="dimmed" mt={3} style={{ display: 'flex' }}>
+            {icon}
+          </Text>
+          {name}
+        </Group>
+      </Table.Td>
       <Table.Td>
         <Text size="sm" c="dimmed">
           {kind}

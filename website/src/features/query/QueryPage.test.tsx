@@ -204,7 +204,7 @@ const table = (columns: [name: string, type: string][], ...rows: string[][]) => 
 describe('the chart view', () => {
   const cities = table([['city', 'text'], ['total', 'int8']], ['Oslo', '1'], ['Rome', '2']);
   const months = table([['month', 'date'], ['paid', 'int8']], ['2026-01-01', '1'], ['2026-02-01', '2']);
-  const showChart = () => fireEvent.click(screen.getByRole('radio', { name: 'Chart' }));
+  const showChart = () => fireEvent.click(screen.getByRole('radio', { name: 'Visualize' }));
 
   test('suggests a chart for each result until the user changes it', async () => {
     api.runQuery.mockResolvedValueOnce(cities);
@@ -220,7 +220,9 @@ describe('the chart view', () => {
     expect(await screen.findByRole('img', { name: /^A line chart of paid by month/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Bars' }));
+    // One section is open at a time, and X axis is first.
+    fireEvent.click(screen.getByRole('button', { name: 'Series' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Bars' }));
     expect(await screen.findByRole('img', { name: /^A bar chart of paid by month/ })).toBeTruthy();
 
     // The user's chart is kept, and names the columns that are gone.

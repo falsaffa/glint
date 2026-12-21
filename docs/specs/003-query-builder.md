@@ -38,7 +38,7 @@ The server and API don't change.
 │ X axis             │ FROM orders                             │
 │ Series             │ GROUP BY 1, 2                           │
 │ Y axis             ├─────────────────────────────────────────┤
-│ Title              │ [⌃] [Run]  24 rows      [Table | Chart] │
+│ Title              │ [⌃] [Run]  24 rows      [Table | Visualize] │
 │ Colors             ├─────────────────────────────────────────┤
 │ ...                │                                         │
 │                    │                  chart                  │
@@ -68,7 +68,7 @@ The bar between the two panes is always visible. It holds:
 - **Collapse icon:** slides the SQL pane up out of sight. Clicking it again slides it back at its previous size, with the SQL, cursor, and undo history intact. With reduced motion turned on, it closes without sliding.
 - **Run** button, and **Cancel** while a query is running. They're here so a query can be run again while the SQL is collapsed.
 - **Row count and run time.**
-- **Table | Chart:** chooses how to view the results. Table is the default. Switching doesn't run the query again, and running a query keeps the current choice.
+- **Table | Visualize:** chooses how to view the results. Table is the default. Visualize shows the chart, in a card. Switching doesn't run the query again, and running a query keeps the current choice.
 
 ### Results pane
 
