@@ -1,0 +1,261 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { renderRoutes } from '../../test-utils';
+import { DashboardChartPage } from './DashboardChartPage';
+import { DashboardPage } from './DashboardPage';
+
+const api = vi.hoisted(() => ({
+  getDashboard: vi.fn(),
+  runDashboardChart: vi.fn(),
+  updateDashboard: vi.fn(),
+  listFolders: vi.fn(),
+  listCharts: vi.fn(),
+  getChart: vi.fn(),
+  runChart: vi.fn(),
+  runQuery: vi.fn(),
+  listConnections: vi.fn(),
+  getSchema: vi.fn(),
+  findFilters: vi.fn(),
+}));
+vi.mock('../../api/clients', () => ({
+  dashboardClient: api,
+  folderClient: api,
+  chartClient: api,
+  queryClient: api,
+  connectionClient: api,
+  schemaClient: api,
+  filterClient: api,
+}));
+vi.mock('../query/SqlEditor', () => ({
+  SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea aria-label="SQL" value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
+vi.mock('../../charts/EChart', () => ({
+  default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
+}));
+
+const config = '{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}';
+const connection = {
+  id: 'c1',
+  name: 'Shop',
+  host: 'db',
+  port: 5432,
+  database: 'shop',
+  username: 'reader',
+  sslMode: 2,
+  timeZone: 'UTC',
+  syncState: SyncState.SUCCEEDED,
+  syncError: '',
+  syncedAt: timestampFromMs(0),
+};
+
+const result = {
+  outcome: {
+    case: 'result',
+    value: {
+      columns: [
+        { name: 'city', type: 'text' },
+        { name: 'total', type: 'int8' },
+      ],
+      rows: [{ values: [{ text: 'Oslo' }, { text: '1' }] }],
+      truncated: false,
+      durationMs: 1n,
+    },
+  },
+};
+
+beforeEach(() => {
+  api.getDashboard.mockReset().mockResolvedValue({
+    dashboard: {
+      id: 'b1',
+      folderId: 'f',
+      name: 'Sales',
+      description: '',
+      version: 2n,
+      charts: [
+        {
+          id: 'a',
+          title: 'Revenue',
+          description: 'By city',
+          connectionId: 'c1',
+          sql: 'SELECT city, total FROM t',
+          config,
+          place: { column: 0, row: 0, width: 8, height: 6 },
+        },
+      ],
+    },
+  });
+  api.runDashboardChart.mockReset().mockResolvedValue(result);
+  api.updateDashboard
+    .mockReset()
+    .mockImplementation(({ id, version, input }) =>
+      Promise.resolve({ dashboard: { id, folderId: 'f', version: version + 1n, ...input } }),
+    );
+  api.listFolders.mockReset().mockResolvedValue({
+    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true }],
+  });
+  api.listCharts.mockReset().mockResolvedValue({
+    charts: [{ id: 'k1', folderId: 'm', name: 'Refunds', description: '', type: 'pie' }],
+    dashboards: [{ id: 'b9', folderId: 'm', name: 'Not a chart', description: '', chartCount: 1 }],
+  });
+  api.getChart.mockReset().mockResolvedValue({
+    chart: {
+      id: 'k1',
+      folderId: 'm',
+      name: 'Refunds',
+      description: 'Money back',
+      connectionId: 'c1',
+      sql: 'SELECT city, total FROM refunds',
+      config,
+      version: 1n,
+      filters: [{ id: 'x', name: 'Created at', targets: ['main/where/created_at'] }],
+    },
+  });
+  api.runChart.mockReset();
+  api.runQuery.mockReset().mockResolvedValue(result);
+  api.listConnections.mockReset().mockResolvedValue({ connections: [connection] });
+  api.getSchema.mockReset().mockResolvedValue({ tables: [] });
+  api.findFilters.mockReset().mockResolvedValue({ targets: [], unreadable: '' });
+});
+
+function renderDashboard() {
+  return renderRoutes(
+    [
+      { path: '/dashboards/:dashboardId', element: <DashboardPage /> },
+      { path: '/dashboards/:dashboardId/charts/:chartId', element: <DashboardChartPage /> },
+      { path: '*', element: <p>Elsewhere</p> },
+    ],
+    '/dashboards/b1',
+  );
+}
+
+async function startEditing() {
+  const view = renderDashboard();
+  await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await screen.findByRole('button', { name: 'Add chart' });
+  return view;
+}
+
+const done = () => screen.getByRole('button', { name: 'Done' });
+const sentCharts = () =>
+  api.updateDashboard.mock.lastCall![0].input.charts as { id: string; title: string; sql: string; place: object }[];
+
+async function save() {
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('button', { name: 'Edit' });
+}
+
+test('a chart is changed in the chart editor, and saved with the dashboard', async () => {
+  const { router } = await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit chart' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1/charts/a'));
+
+  const sql = (await screen.findByLabelText('SQL')) as HTMLTextAreaElement;
+  expect(sql.value).toBe('SELECT city, total FROM t');
+  expect((screen.getByLabelText('Chart name') as HTMLInputElement).value).toBe('Revenue');
+  // It has the dashboard's results, so it needn't run, and has no filters.
+  expect(await screen.findByRole('img')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
+  expect(done().getAttribute('aria-disabled')).toBe('false');
+
+  // Results from other SQL can't go back to the dashboard.
+  fireEvent.change(sql, { target: { value: 'SELECT city, total FROM t2' } });
+  await waitFor(() => expect(done().getAttribute('aria-disabled')).toBe('true'));
+  fireEvent.click(done());
+  expect(router.state.location.pathname).toBe('/dashboards/b1/charts/a');
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await waitFor(() => expect(done().getAttribute('aria-disabled')).toBe('false'));
+  expect(api.runQuery).toHaveBeenCalledWith(
+    { connectionId: 'c1', sql: 'SELECT city, total FROM t2' },
+    expect.anything(),
+  );
+  fireEvent.change(screen.getByLabelText('Chart name'), { target: { value: 'Revenue, again' } });
+  fireEvent.click(done());
+
+  // Back on the dashboard, still editing, with the change in the draft.
+  expect(await screen.findByRole('region', { name: 'Revenue, again' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  expect(api.getDashboard).toHaveBeenCalledTimes(1);
+  await save();
+  expect(sentCharts().map(({ id, title, sql: s }) => [id, title, s])).toEqual([
+    ['a', 'Revenue, again', 'SELECT city, total FROM t2'],
+  ]);
+  expect(api.findFilters).not.toHaveBeenCalled();
+  expect(api.runChart).not.toHaveBeenCalled();
+});
+
+test('a new chart is written in the editor, and goes at the bottom', async () => {
+  const { router } = await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'New chart' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1/charts/new'));
+
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT city, total FROM orders' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await screen.findByText('Oslo');
+  // A title is needed.
+  await waitFor(() => expect(done().getAttribute('aria-disabled')).toBe('true'));
+  fireEvent.change(screen.getByLabelText('Chart name'), { target: { value: 'Orders' } });
+  await waitFor(() => expect(done().getAttribute('aria-disabled')).toBe('false'));
+  fireEvent.click(done());
+
+  expect(await screen.findByRole('region', { name: 'Orders' })).toBeTruthy();
+  await save();
+  expect(sentCharts().map(({ id, title, place }) => [id, title, place])).toEqual([
+    ['a', 'Revenue', { column: 0, row: 0, width: 8, height: 6 }],
+    ['', 'Orders', { column: 0, row: 6, width: 8, height: 6 }],
+  ]);
+});
+
+test('Cancel in the editor goes back without changing the chart', async () => {
+  const { router } = await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit chart' }));
+  fireEvent.change(await screen.findByLabelText('Chart name'), { target: { value: 'Changed' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1'));
+  expect(await screen.findByRole('region', { name: 'Revenue' })).toBeTruthy();
+  // Nothing changed, so there's nothing to save.
+  expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+});
+
+test('a saved chart is copied in, without its filters, and runs', async () => {
+  await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy a saved chart…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Copy a saved chart' });
+  const list = await within(dialog).findByRole('group', { name: 'Charts' });
+  // Dashboards can't be copied in.
+  expect(within(list).queryByText('Not a chart')).toBeNull();
+  fireEvent.click(within(list).getByRole('button', { name: /Refunds/ }));
+
+  const copy = await screen.findByRole('region', { name: 'Refunds' });
+  expect(await within(copy).findByRole('img')).toBeTruthy();
+  expect(api.getChart).toHaveBeenCalledWith({ id: 'k1' });
+  // It isn't saved yet, so its SQL goes with the run.
+  expect(api.runQuery).toHaveBeenCalledWith({ connectionId: 'c1', sql: 'SELECT city, total FROM refunds' });
+  await save();
+  const sent = sentCharts();
+  expect(sent.map(({ id, title, sql }) => [id, title, sql])).toEqual([
+    ['a', 'Revenue', 'SELECT city, total FROM t'],
+    ['', 'Refunds', 'SELECT city, total FROM refunds'],
+  ]);
+  expect(sent[1]).not.toHaveProperty('filters');
+});
+
+test('the editor needs the dashboard to be in edit mode', async () => {
+  renderRoutes(
+    [
+      { path: '/dashboards/:dashboardId/charts/:chartId', element: <DashboardChartPage /> },
+      { path: '/dashboards/:dashboardId', element: <p>Dashboard</p> },
+    ],
+    '/dashboards/b1/charts/a',
+  );
+  expect(await screen.findByText('Open the dashboard and choose Edit to change its charts.')).toBeTruthy();
+});

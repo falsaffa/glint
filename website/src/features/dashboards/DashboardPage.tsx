@@ -4,6 +4,7 @@ import {
   Card,
   Group,
   Loader,
+  Menu,
   Modal,
   Stack,
   Text,
@@ -19,6 +20,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
+import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { DashboardBox } from './DashboardBox';
 import { DashboardGrid } from './DashboardGrid';
@@ -40,13 +42,14 @@ import {
 } from './dashboardSlice';
 import { stackBelow } from './layout';
 
-type Dialog = 'discard' | 'conflict' | 'copy' | null;
+type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | null;
 
 /** A dashboard: its charts on the grid, each run afresh every time it opens, and changed in edit mode. */
 export function DashboardPage() {
   const { dashboardId = '' } = useParams();
   const location = useLocation();
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const store = useAppStore();
   const state = useAppSelector((s) => s.dashboard);
   const changed = useAppSelector((s) => hasDashboardChanges(s.dashboard));
@@ -65,6 +68,10 @@ export function DashboardPage() {
   // Each visit, such as from Browse, has a new key, and runs the charts again.
   const openInEdit = (location.state as { edit?: boolean } | null)?.edit === true;
   useEffect(() => {
+    // Back from the chart editor, the dashboard is still being edited, and its draft stays.
+    if (store.getState().dashboard.draft?.id === dashboardId) {
+      return;
+    }
     const opening = dispatch(openDashboard(dashboardId));
     void opening.then((action) => {
       if (openDashboard.fulfilled.match(action)) {
@@ -162,6 +169,17 @@ export function DashboardPage() {
         )}
         {draft ? (
           <Group gap="xs" wrap="nowrap">
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
+                  Add chart
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={() => void navigate(`/dashboards/${dashboardId}/charts/new`)}>New chart</Menu.Item>
+                <Menu.Item onClick={() => setDialog('pick')}>Copy a saved chart…</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
             <Button variant="default" onClick={cancel} disabled={saving}>
               Cancel
             </Button>
@@ -194,7 +212,7 @@ export function DashboardPage() {
       {dashboard.charts.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
-            This dashboard has no charts yet.
+            {draft ? 'This dashboard has no charts yet. Add one with Add chart.' : 'This dashboard has no charts yet.'}
           </Text>
         </Card>
       ) : (
@@ -210,6 +228,7 @@ export function DashboardPage() {
                 draft
                   ? {
                       handles,
+                      onEdit: () => void navigate(`/dashboards/${dashboardId}/charts/${chart.id}`),
                       onDuplicate: () => dispatch(chartDuplicated(chart.id)),
                       onRemove: () => dispatch(chartRemoved(chart.id)),
                     }
@@ -259,6 +278,7 @@ export function DashboardPage() {
         </Modal>
       )}
       {dialog === 'copy' && draft && <SaveAsDialog draft={draft} onClose={close} />}
+      {dialog === 'pick' && <CopyChartDialog onClose={close} />}
     </Stack>
   );
 }

@@ -24,7 +24,14 @@ export interface QueryFailure {
 }
 
 type Outcome =
-  | { kind: 'result'; /** Identifies the run that produced it. */ id: string; result: QueryResult }
+  | {
+      kind: 'result';
+      /** Identifies the run that produced it. */
+      id: string;
+      /** The SQL that produced it, which may have changed since. */
+      sql: string;
+      result: QueryResult;
+    }
   | { kind: 'failure'; failure: QueryFailure }
   | { kind: 'cancelled' };
 
@@ -85,7 +92,18 @@ interface FiltersState {
 
 const noFilters: FiltersState = { list: [], values: {}, found: null, finding: null, seen: [], seeded: false };
 
+/** A chart on a dashboard, being changed in the editor. It's saved with the dashboard, not on its own. */
+export interface DashboardChartEditing {
+  dashboardId: string;
+  /** Null for a chart being added. */
+  chartId: string | null;
+  /** What it was when the editor opened, to tell whether it has changed. */
+  original: string;
+}
+
 interface QueryState {
+  /** Set while the editor is changing a dashboard's chart. */
+  editing: DashboardChartEditing | null;
   /** Empty until the chart has a name. */
   name: string;
   description: string;
@@ -109,6 +127,7 @@ interface QueryState {
 }
 
 const initialState: QueryState = {
+  editing: null,
   name: '',
   description: '',
   connectionId: null,
@@ -135,6 +154,11 @@ function restore(state: QueryState, saved: SavedChart) {
   // Periods stay only for filters that are still there.
   const ids = new Set(saved.filters.map((f) => f.id));
   state.filters.values = Object.fromEntries(Object.entries(state.filters.values).filter(([id]) => ids.has(id)));
+}
+
+/** What the editor's chart is now, to compare with what it was. */
+export function editorSnapshot({ name, description, connectionId, sql, chart }: QueryState): string {
+  return JSON.stringify([name, description, connectionId, sql, chart?.json ?? null]);
 }
 
 /** Turns a position counted in characters from 1 into a line and column. */
@@ -182,6 +206,7 @@ export const runQuery = createAsyncThunk(
         return {
           kind: 'result',
           id: requestId,
+          sql,
           result: {
             columns: columns.map(({ name, type }) => ({ name, type })),
             rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
@@ -210,20 +235,21 @@ export const findFilters = createAsyncThunk(
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
     const position = utf16Positions(sql);
     try {
-      const { targets, unreadable } = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
+      const { targets, unreadable } = await filterClient.findFilters(
+        { connectionId: connectionId ?? '', sql },
+        { signal },
+      );
       return {
         unreadable,
-        targets: targets.map(
-          (t): FoundTarget => ({
-            target: t.target,
-            place: t.place,
-            column: t.column,
-            columnName: t.columnName,
-            written: fromProto(t.written),
-            writtenSql: t.writtenSql,
-            ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
-          }),
-        ),
+        targets: targets.map((t): FoundTarget => ({
+          target: t.target,
+          place: t.place,
+          column: t.column,
+          columnName: t.columnName,
+          written: fromProto(t.written),
+          writtenSql: t.writtenSql,
+          ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
+        })),
         // Ids for any filters made from these targets.
         ids: Object.fromEntries(targets.map((t) => [t.target, crypto.randomUUID()])),
       };
@@ -279,6 +305,43 @@ const querySlice = createSlice({
       state.outcome = null;
       state.view = 'chart';
       state.runOnOpen = true;
+    },
+    /**
+     * Shows one of a dashboard's charts in the editor. Its results from the
+     * dashboard come too, so it needn't run again.
+     */
+    dashboardChartOpened: (
+      _state,
+      {
+        payload,
+      }: PayloadAction<{
+        dashboardId: string;
+        chartId: string | null;
+        name: string;
+        description: string;
+        connectionId: string | null;
+        sql: string;
+        draft: ChartDraft | null;
+        result: QueryResult | null;
+      }>,
+    ) => {
+      const { dashboardId, chartId, name, description, connectionId, sql, draft, result } = payload;
+      const state: QueryState = {
+        ...initialState,
+        name,
+        description,
+        connectionId,
+        sql,
+        chart: draft,
+        view: draft ? 'chart' : 'table',
+        editing: null,
+      };
+      if (result && connectionId) {
+        state.outcome = { kind: 'result', id: 'dashboard', sql, result };
+        state.ranOn = connectionId;
+      }
+      state.editing = { dashboardId, chartId, original: editorSnapshot(state) };
+      return state;
     },
     /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
     runRequested: (state) => {
@@ -406,6 +469,7 @@ export const {
   descriptionChanged,
   connectionChanged,
   chartOpened,
+  dashboardChartOpened,
   runOnOpenHandled,
   runRequested,
   chartSaved,

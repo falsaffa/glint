@@ -122,10 +122,7 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
     const spans = highlighted ?? [];
     const first = spans.find((s) => s.to <= editor.state.doc.length);
     editor.dispatch({
-      effects: [
-        setHighlights.of(spans),
-        ...(first ? [EditorView.scrollIntoView(first.from, { y: 'nearest' })] : []),
-      ],
+      effects: [setHighlights.of(spans), ...(first ? [EditorView.scrollIntoView(first.from, { y: 'nearest' })] : [])],
     });
   }, [highlighted]);
 

@@ -2,7 +2,8 @@ import { Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router';
 
-import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
+import { newChartStarted } from '../query/querySlice';
 import { editCancelled, hasDashboardChanges } from './dashboardSlice';
 
 /**
@@ -10,14 +11,20 @@ import { editCancelled, hasDashboardChanges } from './dashboardSlice';
  * or by reloading. The dashboard's own pages, such as its chart editor, keep
  * the draft, so going to them isn't leaving.
  */
-export function DashboardLeaveGuard({ dashboardId }: { dashboardId: string }) {
+export function DashboardLeaveGuard({
+  dashboardId,
+  alsoChanged = () => false,
+}: {
+  dashboardId: string;
+  /** Other unsaved changes on the page, such as a chart in the editor. */
+  alsoChanged?: (state: RootState) => boolean;
+}) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
-  const changed = useAppSelector((s) => hasDashboardChanges(s.dashboard));
+  const unsaved = (state: RootState) => hasDashboardChanges(state.dashboard) || alsoChanged(state);
+  const changed = useAppSelector(unsaved);
   const blocker = useBlocker(
-    ({ nextLocation }) =>
-      !nextLocation.pathname.startsWith(`/dashboards/${dashboardId}`) &&
-      hasDashboardChanges(store.getState().dashboard),
+    ({ nextLocation }) => !nextLocation.pathname.startsWith(`/dashboards/${dashboardId}`) && unsaved(store.getState()),
   );
 
   useEffect(() => {
@@ -41,6 +48,9 @@ export function DashboardLeaveGuard({ dashboardId }: { dashboardId: string }) {
             color="red"
             onClick={() => {
               dispatch(editCancelled());
+              if (store.getState().query.editing) {
+                dispatch(newChartStarted());
+              }
               blocker.proceed?.();
             }}
           >

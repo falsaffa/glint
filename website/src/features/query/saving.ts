@@ -21,9 +21,18 @@ const standIn: ChartConfig = { version: 1, type: 'pie', slices: { column: '?' },
 
 /** Turns a chart from the server into one the page can show, upgrading its config to the latest version. */
 export function openChart(chart: Chart): { ok: true; saved: SavedChart } | { ok: false; message: string } {
+  const opened = draftFromStored(chart.config);
+  return opened.ok ? { ok: true, saved: savedFrom(chart, opened.draft) } : opened;
+}
+
+/**
+ * Turns a stored config into one to edit, upgraded to the latest version. One
+ * that no longer fits the format opens with its problems shown in the JSON.
+ */
+export function draftFromStored(config: string): { ok: true; draft: ChartDraft } | { ok: false; message: string } {
   let stored: unknown;
   try {
-    stored = JSON.parse(chart.config);
+    stored = JSON.parse(config);
   } catch {
     return { ok: false, message: 'The chart config isn’t JSON.' };
   }
@@ -35,7 +44,7 @@ export function openChart(chart: Chart): { ok: true; saved: SavedChart } | { ok:
   const draft: ChartDraft = valid.ok
     ? draftFromConfig(valid.value)
     : { json: JSON.stringify(upgraded.value, null, 2), config: standIn, configIsCurrent: false };
-  return { ok: true, saved: savedFrom(chart, draft) };
+  return { ok: true, draft };
 }
 
 /** A chart as the server saved it, with the draft that the page saved. */
@@ -95,7 +104,10 @@ export function readyToSave(state: RootState, connectionId: string | null): Save
   }
   const lost = filters.find((f) => missingTargets(state, f.targets).length > 0);
   if (lost) {
-    return { ok: false, reason: `The filter “${lost.name.trim()}” isn’t in the SQL any more. Fix it in Filters first.` };
+    return {
+      ok: false,
+      reason: `The filter “${lost.name.trim()}” isn’t in the SQL any more. Fix it in Filters first.`,
+    };
   }
   return {
     ok: true,

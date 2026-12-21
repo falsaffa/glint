@@ -17,7 +17,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { chartClient } from '../../api/clients';
@@ -70,10 +70,11 @@ export function QueryPage() {
   const saved = useAppSelector((state) => state.query.saved);
   const { items, error } = useConnections();
 
-  // Coming here from a saved chart starts a new one. Only on arrival: saving
-  // here makes a saved chart, and then opens it.
+  // Coming here from a saved chart, or a dashboard's, starts a new one. Only on
+  // arrival: saving here makes a saved chart, and then opens it.
   useEffect(() => {
-    if (store.getState().query.saved) {
+    const { saved, editing } = store.getState().query;
+    if (saved || editing) {
       dispatch(newChartStarted());
     }
   }, [store, dispatch]);
@@ -185,10 +186,16 @@ interface WorkspaceProps {
   connection: Connection | null;
   connections: Connection[];
   onConnectionChange: (id: string) => void;
+  /**
+   * For a dashboard's chart: what goes where Save does. Its charts have no
+   * filters yet, and the dashboard asks before leaving.
+   */
+  dashboardControls?: ReactNode;
 }
 
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
-function Workspace({ connection, connections, onConnectionChange }: WorkspaceProps) {
+export function Workspace({ connection, connections, onConnectionChange, dashboardControls }: WorkspaceProps) {
+  const withFilters = !dashboardControls;
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
@@ -227,7 +234,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
 
   // Looks for time conditions to filter once typing pauses.
   useEffect(() => {
-    if (!sql.trim()) {
+    if (!sql.trim() || !withFilters) {
       return;
     }
     let request: { abort: () => void } | null = null;
@@ -238,7 +245,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
       clearTimeout(timer);
       request?.abort();
     };
-  }, [dispatch, sql, connectionId, syncedAt]);
+  }, [dispatch, sql, connectionId, syncedAt, withFilters]);
 
   // A saved chart keeps the periods chosen for its filters in its address, for links.
   const filterValues = useAppSelector((state) => state.query.filters.values);
@@ -354,9 +361,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
                 ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
                 : '⌘ or Ctrl + Enter also runs the query'}
             </Text>
-            <Box ml="auto">
-              <FiltersButton onHighlight={setHighlight} />
-            </Box>
+            <Box ml="auto">{withFilters && <FiltersButton onHighlight={setHighlight} />}</Box>
             <SegmentedControl
               aria-label="View results as"
               data={[
@@ -367,7 +372,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
               onChange={(value) => dispatch(viewChanged(value as ResultView))}
             />
           </Group>
-          <FilterBar onChange={rerun} />
+          {withFilters && <FilterBar onChange={rerun} />}
           <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
             {/* Until the effect above drops them. */}
             {!otherDatabase && <Results />}
@@ -385,7 +390,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
         md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
       }}
     >
-      <LeaveGuard />
+      {withFilters && <LeaveGuard />}
       <Group gap="md" align="flex-start" wrap="nowrap">
         <ChartHeading />
         <Group gap="xs" mt={6} wrap="nowrap">
@@ -401,12 +406,14 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
             allowDeselect={false}
             onChange={(id) => id && onConnectionChange(id)}
           />
-          <Suspense fallback={<Button disabled>Save</Button>}>
-            <SaveControls connectionId={connectionId} />
-          </Suspense>
+          {dashboardControls ?? (
+            <Suspense fallback={<Button disabled>Save</Button>}>
+              <SaveControls connectionId={connectionId} />
+            </Suspense>
+          )}
         </Group>
       </Group>
-      {saved && !connection && (
+      {(saved || dashboardControls) && !connection && (
         <Alert color="yellow" py="xs">
           This chart’s database connection was deleted. Choose a database to run it.
         </Alert>

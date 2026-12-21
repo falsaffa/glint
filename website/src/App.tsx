@@ -4,6 +4,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
 import { ConnectionsPage } from './features/connections/ConnectionsPage';
+import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
@@ -126,6 +127,7 @@ function SignedInApp() {
           <Route path="/query/:connectionId?" element={<QueryPage />} />
           <Route path="/charts/:chartId" element={<SavedChartPage />} />
           <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
+          <Route path="/dashboards/:dashboardId/charts/:chartId" element={<DashboardChartPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/connections/new" element={<ConnectionFormPage key="new" />} />
           <Route path="/connections/:connectionId" element={<ConnectionFormPage key="edit" />} />

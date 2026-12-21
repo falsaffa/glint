@@ -1,6 +1,6 @@
 # 006: Dashboards
 
-Status: Draft
+Status: Built
 
 ## Goal
 
@@ -48,6 +48,7 @@ At `/dashboards/{id}`.
 - Each chart is a box with its title, its description below in smaller text, and the chart. A long description is cut to two lines, and shows in full on hover.
 - Each chart runs its query when the dashboard opens, every time, as saved charts do. Up to 4 run at once and the rest wait their turn, so a large dashboard doesn't flood the database.
 - Each box shows its own state: loading, the chart, the error from its query, or "This chart's database connection was deleted." One chart failing doesn't stop the others.
+- Pie charts in small boxes get a smaller pie, and their labels line up at the sides and are shortened to fit, so no label is cut off at the edge. The tooltip has the full text.
 - A chart that comes back with no rows says so in its box.
 - Nothing can be moved, resized, or changed. A **Refresh** button runs every chart again.
 
@@ -60,6 +61,8 @@ At `/dashboards/{id}`.
 - Each box has a drag handle in its header, to move it, and a handle in its bottom-right corner, to resize it. While dragging, a shadow shows where it will land, snapped to the grid.
 - With the keyboard, a focused handle moves or resizes a box one grid box at a time with the arrow keys.
 - Each box has a menu with **Edit chart**, **Duplicate**, and **Remove**. Remove takes effect at once, and Cancel brings it back.
+- The chart being moved or resized takes the place it's dropped on. Charts it would cover move down, even ones above where it started, and then everything floats up.
+- A duplicate goes at the bottom with "(copy)" after its title, and shows the original's results until the dashboard is opened again.
 
 ### Adding charts
 
@@ -75,7 +78,8 @@ At `/dashboards/{id}`.
 - Instead of Save, the editor has **Done** and **Cancel**. Done puts the changes into the dashboard's draft and returns to it, still in edit mode. Nothing is saved until the dashboard is saved.
 - The title is required, and starts as "Untitled chart". The description is optional.
 - The Query page's filter bar and Filters panel don't show here.
-- Done is disabled for the same reasons Save is on a saved chart, such as a mistake in the chart config, or a chart that hasn't run yet.
+- Done is disabled for the same reasons Save is on a saved chart, such as a mistake in the chart config, or a chart that hasn't run yet. It also waits until the query has run with the SQL and database as they are now, so the dashboard never shows results from older SQL.
+- A chart opens in the editor with the results the dashboard already has, so it doesn't run again until Run.
 
 ### Saving
 
@@ -133,20 +137,20 @@ The same as saved charts: SQL, chart configs, names, and places. Query results a
 
 ## Acceptance Criteria
 
-- [ ] Dashboards can be created, opened, renamed, moved, and deleted from Browse, and sort with charts.
-- [ ] A dashboard shows its charts on a 16-column grid that fills the page width and grows downward, each with its title, description, and drawn chart.
-- [ ] Rows keep charts in shape as the window changes size, and charts float up with no empty rows above them.
-- [ ] Each chart runs its query when the dashboard opens, through the server, with at most 4 at once, and one failing chart doesn't stop the others.
-- [ ] Outside edit mode nothing can be moved, resized, or changed.
-- [ ] In edit mode, charts can be moved and resized with the mouse and the keyboard, and snap to the grid. Moving one onto another pushes it down.
-- [ ] A new chart can be written in the chart editor and added to a dashboard.
-- [ ] A saved chart can be copied into a dashboard. Changing the copy doesn't change the saved chart, and changing the saved chart doesn't change the copy.
-- [ ] Save saves the whole dashboard. Cancel drops the changes. Saving over someone else's newer save is refused, and Save as… is offered.
-- [ ] Leaving with unsaved changes asks first, and the draft survives the chart editor.
-- [ ] Viewing a dashboard sends no SQL. `RunDashboardChart` runs the stored chart, and refuses a chart from another dashboard.
-- [ ] The server refuses places off the grid, more than 50 charts, and chart configs that fail the outline check.
-- [ ] Deleting a dashboard deletes its charts. Deleting a connection keeps them, and they ask for a database.
-- [ ] No query results are written to the Glint database.
+- [x] Dashboards can be created, opened, renamed, moved, and deleted from Browse, and sort with charts.
+- [x] A dashboard shows its charts on a 16-column grid that fills the page width and grows downward, each with its title, description, and drawn chart.
+- [x] Rows keep charts in shape as the window changes size, and charts float up with no empty rows above them.
+- [x] Each chart runs its query when the dashboard opens, through the server, with at most 4 at once, and one failing chart doesn't stop the others.
+- [x] Outside edit mode nothing can be moved, resized, or changed.
+- [x] In edit mode, charts can be moved and resized with the mouse and the keyboard, and snap to the grid. Moving one onto another pushes it down.
+- [x] A new chart can be written in the chart editor and added to a dashboard.
+- [x] A saved chart can be copied into a dashboard. Changing the copy doesn't change the saved chart, and changing the saved chart doesn't change the copy.
+- [x] Save saves the whole dashboard. Cancel drops the changes. Saving over someone else's newer save is refused, and Save as… is offered.
+- [x] Leaving with unsaved changes asks first, and the draft survives the chart editor.
+- [x] Viewing a dashboard sends no SQL. `RunDashboardChart` runs the stored chart, and refuses a chart from another dashboard.
+- [x] The server refuses places off the grid, more than 50 charts, and chart configs that fail the outline check.
+- [x] Deleting a dashboard deletes its charts. Deleting a connection keeps them, and they ask for a database.
+- [x] No query results are written to the Glint database.
 
 Access, saving, versions, and place checks are covered by integration tests against a real Postgres. The layout rules have unit tests. The pages are checked in a real browser.
 

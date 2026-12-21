@@ -1,9 +1,10 @@
 import { createAsyncThunk, createSlice, nanoid, type PayloadAction } from '@reduxjs/toolkit';
 import { Code, ConnectError } from '@connectrpc/connect';
 
-import { dashboardClient } from '../../api/clients';
+import { chartClient, dashboardClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import type { Dashboard as DashboardMessage } from '../../gen/glint/v1/dashboard_pb';
+import type { Dashboard as DashboardMessage, RunDashboardChartResponse } from '../../gen/glint/v1/dashboard_pb';
+import type { RunQueryResponse } from '../../gen/glint/v1/query_pb';
 import type { QueryResult } from '../query/querySlice';
 import { arrange, floatUp, placeAtBottom, type Place } from './layout';
 
@@ -136,6 +137,71 @@ export const openDashboard = createAsyncThunk<Dashboard, string, { rejectValue: 
   },
 );
 
+type Answer = RunDashboardChartResponse['outcome'] | RunQueryResponse['outcome'];
+
+/** What a chart shows for the server's answer to its query. */
+function toRun(outcome: Answer): ChartRun {
+  if (outcome.case === 'result') {
+    const { columns, rows, truncated, durationMs } = outcome.value;
+    return {
+      kind: 'result',
+      result: {
+        columns: columns.map(({ name, type }) => ({ name, type })),
+        rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
+        truncated,
+        durationMs: Number(durationMs),
+      },
+    };
+  }
+  if (outcome.case === 'error') {
+    return { kind: 'failure', message: outcome.value.message };
+  }
+  return { kind: 'failure', message: 'Glint sent an empty answer. Try again.' };
+}
+
+/** A chart's fields, as the editor or a saved chart gives them. */
+export type ChartFields = Omit<DashboardChart, 'id' | 'place'>;
+
+/**
+ * Copies a saved chart into the draft, and runs it. It's the dashboard's own
+ * from then on: changing either never changes the other. Its filters stay
+ * with the saved chart.
+ */
+export const copySavedChart = createAsyncThunk<
+  void,
+  string,
+  { state: { dashboard: DashboardState }; rejectValue: string }
+>('dashboard/copySavedChart', async (chartId, { dispatch, getState, rejectWithValue }) => {
+  let fields: ChartFields;
+  try {
+    const { chart } = await chartClient.getChart({ id: chartId });
+    fields = {
+      title: chart!.name,
+      description: chart!.description,
+      connectionId: chart!.connectionId || null,
+      sql: chart!.sql,
+      config: chart!.config,
+    };
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+  const added = dispatch(chartAdded(fields));
+  const dashboardId = getState().dashboard.id;
+  if (!fields.connectionId || !dashboardId) {
+    return;
+  }
+  dispatch(chartRunStarted({ dashboardId, chartId: added.payload.id }));
+  let run: ChartRun;
+  try {
+    // It isn't saved yet, so its SQL goes with the request.
+    const { outcome } = await queryClient.runQuery({ connectionId: fields.connectionId, sql: fields.sql });
+    run = toRun(outcome);
+  } catch (error) {
+    run = { kind: 'failure', message: errorMessage(error) };
+  }
+  dispatch(chartRunFinished({ dashboardId, chartId: added.payload.id, run }));
+});
+
 /**
  * Runs the saved dashboard's charts through the server, a few at a time. The
  * server reads each chart's SQL itself. Aborting the returned promise cancels
@@ -148,22 +214,7 @@ export const runCharts = createAsyncThunk('dashboard/runCharts', async (dashboar
     let run: ChartRun;
     try {
       const { outcome } = await dashboardClient.runDashboardChart({ dashboardId: dashboard.id, chartId }, { signal });
-      if (outcome.case === 'result') {
-        const { columns, rows, truncated, durationMs } = outcome.value;
-        run = {
-          kind: 'result',
-          result: {
-            columns: columns.map(({ name, type }) => ({ name, type })),
-            rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
-            truncated,
-            durationMs: Number(durationMs),
-          },
-        };
-      } else if (outcome.case === 'error') {
-        run = { kind: 'failure', message: outcome.value.message };
-      } else {
-        run = { kind: 'failure', message: 'Glint sent an empty answer. Try again.' };
-      }
+      run = toRun(outcome);
     } catch (error) {
       run = { kind: 'failure', message: errorMessage(error) };
     }
@@ -206,6 +257,44 @@ const dashboardSlice = createSlice({
       if (state.draft) {
         state.draft.charts = arrange(state.draft.charts, payload.id, payload.place);
       }
+    },
+    /** Adds a chart at the bottom, at the left. */
+    chartAdded: {
+      reducer(state, { payload }: PayloadAction<ChartFields & { id: string }>) {
+        const draft = state.draft;
+        if (draft) {
+          draft.charts.push({ ...payload, place: placeAtBottom(draft.charts, 8, 6) });
+        }
+      },
+      prepare: (fields: ChartFields) => ({ payload: { ...fields, id: localPrefix + nanoid() } }),
+    },
+    /** Takes a chart back from the editor, new or changed, with the results it ran with there. */
+    chartChangedInEditor: {
+      reducer(
+        state,
+        { payload }: PayloadAction<{ id: string; isNew: boolean; fields: ChartFields; result: QueryResult | null }>,
+      ) {
+        const draft = state.draft;
+        if (!draft) {
+          return;
+        }
+        const existing = draft.charts.find((chart) => chart.id === payload.id);
+        if (existing) {
+          Object.assign(existing, payload.fields);
+        } else if (payload.isNew) {
+          draft.charts.push({ ...payload.fields, id: payload.id, place: placeAtBottom(draft.charts, 8, 6) });
+        } else {
+          return;
+        }
+        if (payload.result) {
+          state.runs[payload.id] = { kind: 'result', result: payload.result };
+        } else {
+          delete state.runs[payload.id];
+        }
+      },
+      prepare: (chartId: string | null, fields: ChartFields, result: QueryResult | null) => ({
+        payload: { id: chartId ?? localPrefix + nanoid(), isNew: chartId === null, fields, result },
+      }),
     },
     chartRemoved(state, { payload }: PayloadAction<string>) {
       if (state.draft) {
@@ -304,5 +393,7 @@ export const {
   chartPlaced,
   chartRemoved,
   chartDuplicated,
+  chartAdded,
+  chartChangedInEditor,
 } = dashboardSlice.actions;
 export const dashboardReducer = dashboardSlice.reducer;

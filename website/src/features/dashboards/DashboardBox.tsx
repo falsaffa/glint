@@ -28,6 +28,7 @@ interface Props {
   /** In edit mode: the handles that move and resize it, and what its menu does. */
   editing?: {
     handles: Handles | null;
+    onEdit: () => void;
     onDuplicate: () => void;
     onRemove: () => void;
   };
@@ -77,6 +78,7 @@ export function DashboardBox({ chart, run, editing }: Props) {
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              <Menu.Item onClick={editing.onEdit}>Edit chart</Menu.Item>
               <Menu.Item onClick={editing.onDuplicate}>Duplicate</Menu.Item>
               <Menu.Item color="red" onClick={editing.onRemove}>
                 Remove
