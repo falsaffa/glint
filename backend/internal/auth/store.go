@@ -66,6 +66,13 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 		if err != nil {
 			return err
 		}
+		// Everyone has a private folder of their own.
+		_, err = tx.Exec(ctx, `
+			INSERT INTO folders (name, owner_id, my_folder, created_by) VALUES ('My Folder', $1, true, $1)
+			ON CONFLICT (owner_id) WHERE my_folder DO NOTHING`, userID)
+		if err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO sessions (token_hash, user_id, expires_at)
 			VALUES ($1, $2, $3)`,

@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { connectionsReducer } from './features/connections/connectionsSlice';
+import { foldersReducer } from './features/folders/foldersSlice';
 import { queryReducer } from './features/query/querySlice';
 import { schemaReducer } from './features/query/schemaSlice';
 import { sessionReducer } from './features/session/sessionSlice';
@@ -11,6 +12,7 @@ export function createStore() {
   return configureStore({
     reducer: {
       connections: connectionsReducer,
+      folders: foldersReducer,
       query: queryReducer,
       schema: schemaReducer,
       session: sessionReducer,

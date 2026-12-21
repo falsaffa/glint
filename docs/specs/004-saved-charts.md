@@ -1,6 +1,6 @@
 # 004: Folders and Saved Charts
 
-Status: Ready for review
+Status: Building. Step 1 (folders) is built; step 2 (saving charts) is next.
 
 ## Goal
 
@@ -173,21 +173,21 @@ Not built now, but the design leaves room for it:
 
 ## Acceptance Criteria
 
-- [ ] A user's My Folder exists after their first sign-in, and no other user can see it or anything in it, through the website or the API.
-- [ ] Organization folders can be created at the top level and nested to any depth. Sibling names can't repeat, ignoring case.
-- [ ] Browse shows My Folder first, then the organization's folders, with their nested folders.
+- [x] A user's My Folder exists after their first sign-in, and no other user can see it or anything in it, through the website or the API.
+- [x] Organization folders can be created at the top level and nested to any depth. Sibling names can't repeat, ignoring case.
+- [x] Browse shows My Folder first, then the organization's folders, with their nested folders.
 - [ ] A new chart has a Save button that asks for a name, an optional description, and a folder.
 - [ ] A saved chart with no changes shows Saved. After a change, Save replaces it, Discard changes restores it, and Save as… makes a new chart and leaves the original unchanged.
 - [ ] The name and description are visible and editable on the Query page.
 - [ ] Opening a saved chart runs its query and draws the chart as it was saved.
 - [ ] Saving over a chart that someone else saved since it was opened is refused, and Save as… is offered.
 - [ ] Leaving the page with changes asks for confirmation.
-- [ ] Folders and charts can be renamed, moved, and deleted. A folder can't move into itself, and only empty folders can be deleted.
+- [ ] Folders and charts can be renamed, moved, and deleted. A folder can't move into itself, and only empty folders can be deleted. (Built for folders; charts come in step 2.)
 - [ ] Deleting a connection keeps its charts, which then ask for a database.
 - [ ] The server refuses a chart config that isn't an object, is too large, or has an unknown version.
 - [ ] A config saved with an older version opens, upgrades, and saves as the latest version.
 - [ ] No query results are written to the Glint database.
-- [ ] The home page exists and is where Glint opens after signing in, and the header has a Browse button.
+- [x] The home page exists and is where Glint opens after signing in, and the header has a Browse button.
 
 Folder access, moves, versions, and config checks are covered by integration tests against a real Postgres. The pages are checked in a real browser.
 

@@ -1,9 +1,11 @@
-import { Alert, AppShell, Button, Center, Group, Loader, Stack, Title } from '@mantine/core';
+import { Alert, Anchor, AppShell, Button, Center, Group, Loader, Stack, Title } from '@mantine/core';
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
 import { ConnectionsPage } from './features/connections/ConnectionsPage';
+import { BrowsePage } from './features/folders/BrowsePage';
+import { HomePage } from './features/home/HomePage';
 import { QueryPage } from './features/query/QueryPage';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { SignInPage } from './features/session/SignInPage';
@@ -14,6 +16,7 @@ import { useAppDispatch, useAppSelector } from './store';
 const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground'));
 
 const navigation = [
+  { label: 'Browse', path: '/browse' },
   { label: 'Query', path: '/query' },
   { label: 'Connections', path: '/connections' },
   { label: 'Status', path: '/status' },
@@ -79,9 +82,11 @@ function SignedInApp() {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
           <Group>
-            <Title order={1} size="h3">
-              Glint
-            </Title>
+            <Anchor component={Link} to="/" underline="never" c="inherit">
+              <Title order={1} size="h3">
+                Glint
+              </Title>
+            </Anchor>
             <Group component="nav" gap={4} aria-label="Main">
               {navigation.map(({ label, path }) => {
                 const active = pathname.startsWith(path);
@@ -111,12 +116,14 @@ function SignedInApp() {
           </Alert>
         )}
         <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/browse/:folderId?" element={<BrowsePage />} />
           <Route path="/query/:connectionId?" element={<QueryPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/connections/new" element={<ConnectionFormPage key="new" />} />
           <Route path="/connections/:connectionId" element={<ConnectionFormPage key="edit" />} />
           <Route path="/status" element={<StatusCard />} />
-          <Route path="*" element={<Navigate to="/query" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell.Main>
     </AppShell>

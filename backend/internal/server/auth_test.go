@@ -127,7 +127,7 @@ func newApp(t *testing.T) *app {
 		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
 	}})
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
-	srv := server.New("", server.WithWebsite(server.API(a, nil, ok, broken), web))
+	srv := server.New("", server.WithWebsite(server.API(a, server.Services{}, ok, broken), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })
 	return &app{url: base.String(), pool: pool, provider: provider}

@@ -2,6 +2,7 @@ import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/
 import { createConnectTransport } from '@connectrpc/connect-web';
 
 import { ConnectionService } from '../gen/glint/v1/connection_pb';
+import { FolderService } from '../gen/glint/v1/folder_pb';
 import { QueryService } from '../gen/glint/v1/query_pb';
 import { SchemaService } from '../gen/glint/v1/schema_pb';
 import { SessionService } from '../gen/glint/v1/session_pb';
@@ -31,6 +32,7 @@ const transport = createConnectTransport({
 });
 
 export const connectionClient = createClient(ConnectionService, transport);
+export const folderClient = createClient(FolderService, transport);
 export const queryClient = createClient(QueryService, transport);
 export const schemaClient = createClient(SchemaService, transport);
 export const sessionClient = createClient(SessionService, transport);

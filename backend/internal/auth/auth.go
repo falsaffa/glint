@@ -135,6 +135,12 @@ func (a *Auth) cookie(name, value, path string, maxAge int) *http.Cookie {
 
 type contextKey struct{}
 
+// WithUser returns a context for a request by the user. Require does this for
+// each request, and tests can do it directly.
+func WithUser(ctx context.Context, user User) context.Context {
+	return context.WithValue(ctx, contextKey{}, user)
+}
+
 // CurrentUser returns the signed-in user. It is always present behind Require.
 func CurrentUser(ctx context.Context) User {
 	user, _ := ctx.Value(contextKey{}).(User)
@@ -166,7 +172,7 @@ func (a *Auth) Require(next http.Handler) http.Handler {
 			reject(w, r, connect.CodeInternal, "couldn't check your session")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, user)))
+		next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), user)))
 	})
 
 	origins := http.NewCrossOriginProtection()

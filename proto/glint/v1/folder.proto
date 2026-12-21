@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// FolderService organizes saved work. Each user has a private My Folder, and
+// every other folder is shared by the organization.
+service FolderService {
+  // ListFolders returns every folder the caller can see, in no particular order.
+  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse);
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
+  // MoveFolder moves a folder and everything in it. Moving it out of My Folder
+  // shares it with everyone, and moving it in makes it private.
+  rpc MoveFolder(MoveFolderRequest) returns (MoveFolderResponse);
+  // DeleteFolder deletes an empty folder.
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+}
+
+message Folder {
+  string id = 1;
+  string name = 2;
+  // Empty for a folder at the top.
+  string parent_id = 3;
+  // Whether it is in the caller's My Folder, so only the caller can see it.
+  bool private = 4;
+  // Whether it is the caller's My Folder itself.
+  bool my_folder = 5;
+}
+
+message ListFoldersRequest {}
+
+message ListFoldersResponse {
+  repeated Folder folders = 1;
+}
+
+message CreateFolderRequest {
+  // Empty to create a folder at the top of the organization's folders.
+  string parent_id = 1;
+  string name = 2;
+}
+
+message CreateFolderResponse {
+  Folder folder = 1;
+}
+
+message RenameFolderRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenameFolderResponse {
+  Folder folder = 1;
+}
+
+message MoveFolderRequest {
+  string id = 1;
+  // Empty to move it to the top of the organization's folders.
+  string parent_id = 2;
+}
+
+message MoveFolderResponse {
+  Folder folder = 1;
+}
+
+message DeleteFolderRequest {
+  string id = 1;
+}
+
+message DeleteFolderResponse {}

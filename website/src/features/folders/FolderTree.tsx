@@ -1,0 +1,117 @@
+import { AccordionChevron, Divider, NavLink, Text, type NavLinkProps } from '@mantine/core';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
+
+import type { Folder } from './foldersSlice';
+import { childrenOf, pathTo } from './tree';
+
+interface Props {
+  folders: Folder[];
+  selected: string | null;
+  /** Called when a folder is chosen. With `linkTo`, folders are links instead. */
+  onSelect?: (id: string) => void;
+  /** Where each folder links to, for a tree that navigates. */
+  linkTo?: (id: string) => string;
+  /** A folder to show open before anything is selected, such as where the item being moved is now. */
+  reveal?: string | null;
+  /** Folders that can't be chosen, along with everything inside them. */
+  disabled?: Set<string>;
+  /** Shown first, above My Folder, such as a choice for the top level. */
+  before?: ReactNode;
+}
+
+/** My Folder, then the organization's folders, each opening to show what's inside. */
+export function FolderTree({ folders, selected, onSelect, linkTo, reveal = null, disabled, before }: Props) {
+  // The selected folder and those above it are open, so it's in view, also when it's chosen elsewhere.
+  const opening = () => pathTo(folders, selected ?? reveal).map((folder) => folder.id);
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(opening()));
+  const [shown, setShown] = useState(selected);
+  if (shown !== selected) {
+    setShown(selected);
+    setOpen(new Set([...open, ...opening()]));
+  }
+  const navigate = useNavigate();
+  const top = childrenOf(folders, null);
+  const mine = top.filter((folder) => folder.myFolder);
+  const shared = top.filter((folder) => !folder.myFolder);
+
+  function toggle(id: string, opened: boolean) {
+    const next = new Set(open);
+    if (opened) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+    setOpen(next);
+  }
+
+  const node = (folder: Folder): ReactNode => {
+    const inside = childrenOf(folders, folder.id);
+    const off = disabled?.has(folder.id) ?? false;
+    const props = {
+      label: folder.name,
+      active: folder.id === selected,
+      // Mantine only styles a disabled NavLink, so this says so and ignores the click.
+      disabled: off,
+      'aria-disabled': off || undefined,
+      opened: open.has(folder.id),
+      childrenOffset: 'sm',
+      disableRightSectionRotation: true,
+      // Choosing a folder opens it, and choosing it again closes it.
+      onClick: (event: MouseEvent) => {
+        if (off) {
+          event.preventDefault();
+          return;
+        }
+        toggle(folder.id, folder.id !== selected || !open.has(folder.id));
+        onSelect?.(folder.id);
+        // NavLink stops a link with folders inside from going anywhere, so this goes instead.
+        if (linkTo && !event.defaultPrevented) {
+          event.preventDefault();
+          void navigate(linkTo(folder.id));
+        }
+      },
+      rightSection:
+        inside.length > 0 ? (
+          <Text
+            component="span"
+            // A shortcut for the mouse, to open or close without choosing. The keyboard chooses twice instead.
+            aria-hidden
+            size="sm"
+            c="dimmed"
+            px={4}
+            onClick={(event) => {
+              event.stopPropagation();
+              event.preventDefault();
+              toggle(folder.id, !open.has(folder.id));
+            }}
+          >
+            <AccordionChevron
+              size={14}
+              style={{ display: 'block', transform: open.has(folder.id) ? undefined : 'rotate(-90deg)' }}
+            />
+          </Text>
+        ) : null,
+      children: inside.length > 0 ? inside.map(node) : null,
+    } satisfies NavLinkProps & { onClick: (event: MouseEvent) => void; 'aria-disabled'?: boolean };
+    return linkTo ? (
+      <NavLink key={folder.id} component={Link} to={linkTo(folder.id)} {...props} />
+    ) : (
+      <NavLink key={folder.id} component="button" type="button" {...props} />
+    );
+  };
+
+  return (
+    <nav aria-label="Folders">
+      {before}
+      {mine.map(node)}
+      <Divider my="xs" label="Organization" labelPosition="left" />
+      {shared.length === 0 && (
+        <Text size="sm" c="dimmed" px="sm">
+          No folders yet.
+        </Text>
+      )}
+      {shared.map(node)}
+    </nav>
+  );
+}

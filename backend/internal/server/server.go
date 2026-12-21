@@ -13,20 +13,29 @@ import (
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/folders"
 )
+
+// Services implement the API. Tests can leave out those they don't use.
+type Services struct {
+	Connections *connections.Service
+	Folders     *folders.Service
+}
 
 // maxRequestBytes is far more than any real query needs.
 const maxRequestBytes = 1 << 20
 
 // API serves ConnectRPC, gRPC, and gRPC-Web, plus sign-in and a health check.
-func API(a *auth.Auth, conns *connections.Service, database, queue Check) *http.ServeMux {
+func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux {
 	// Everything on rpc needs a session.
 	rpc := http.NewServeMux()
 	limit := connect.WithReadMaxBytes(maxRequestBytes)
 	rpc.Handle(glintv1connect.NewSessionServiceHandler(&auth.SessionService{Auth: a}, limit))
+	conns := services.Connections
 	rpc.Handle(glintv1connect.NewConnectionServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewSchemaServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewQueryServiceHandler(conns, limit))
+	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 
 	mux := http.NewServeMux()

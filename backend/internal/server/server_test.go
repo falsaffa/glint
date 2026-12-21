@@ -77,16 +77,16 @@ func TestGetStatusOverConnectAndGRPC(t *testing.T) {
 }
 
 func TestHealthz(t *testing.T) {
-	if code, _ := get(t, serve(t, server.API(noAuth, nil, ok, ok))+"/healthz"); code != http.StatusOK {
+	if code, _ := get(t, serve(t, server.API(noAuth, server.Services{}, ok, ok))+"/healthz"); code != http.StatusOK {
 		t.Fatalf("healthy: got %d", code)
 	}
-	if code, _ := get(t, serve(t, server.API(noAuth, nil, broken, ok))+"/healthz"); code != http.StatusServiceUnavailable {
+	if code, _ := get(t, serve(t, server.API(noAuth, server.Services{}, broken, ok))+"/healthz"); code != http.StatusServiceUnavailable {
 		t.Fatalf("unhealthy: got %d", code)
 	}
 }
 
 func TestWebsite(t *testing.T) {
-	url := serve(t, server.WithWebsite(server.API(noAuth, nil, ok, ok), fstest.MapFS{
+	url := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), fstest.MapFS{
 		"index.html":    {Data: []byte("index")},
 		"assets/app.js": {Data: []byte("script")},
 	}))

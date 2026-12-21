@@ -18,6 +18,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
@@ -80,7 +81,11 @@ func run(ctx context.Context) error {
 		ClientID:     cfg.PocketID.ClientID,
 		ClientSecret: cfg.PocketID.ClientSecret,
 	}})
-	api := server.API(signIn, conns, pool.Ping, func(ctx context.Context) error {
+	services := server.Services{
+		Connections: conns,
+		Folders:     &folders.Service{Store: folders.NewStore(pool)},
+	}
+	api := server.API(signIn, services, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
 		return err
 	})
