@@ -10,6 +10,7 @@ import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
 import { QueryPage, SavedChartPage } from './features/query/QueryPage';
 import { fetchCurrentUser } from './features/session/sessionSlice';
+import { NewMenu } from './features/shell/NewMenu';
 import { SignInPage } from './features/session/SignInPage';
 import { UserMenu } from './features/session/UserMenu';
 import { StatusCard } from './features/status/StatusCard';
@@ -19,7 +20,6 @@ const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground
 
 const navigation = [
   { label: 'Browse', path: '/browse' },
-  { label: 'Query', path: '/query' },
   { label: 'Connections', path: '/connections' },
   { label: 'Status', path: '/status' },
 ];
@@ -91,11 +91,10 @@ function SignedInApp() {
             </Anchor>
             <Group component="nav" gap={4} aria-label="Main">
               {navigation.map(({ label, path }) => {
-                // A saved chart opens on the Query page. Dashboards are found in Browse.
+                // Saved charts and dashboards are found in Browse.
                 const active =
                   pathname.startsWith(path) ||
-                  (path === '/query' && pathname.startsWith('/charts/')) ||
-                  (path === '/browse' && pathname.startsWith('/dashboards/'));
+                  (path === '/browse' && (pathname.startsWith('/charts/') || pathname.startsWith('/dashboards/')));
                 return (
                   <Button
                     key={path}
@@ -112,7 +111,10 @@ function SignedInApp() {
               })}
             </Group>
           </Group>
-          <UserMenu user={session.user} />
+          <Group gap="sm" wrap="nowrap">
+            <NewMenu />
+            <UserMenu user={session.user} />
+          </Group>
         </Group>
       </AppShell.Header>
       <AppShell.Main>

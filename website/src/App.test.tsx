@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './App';
@@ -11,9 +11,14 @@ const api = vi.hoisted(() => ({
   getStatus: vi.fn(),
   listSignInProviders: vi.fn(),
   listConnections: vi.fn(),
+  listFolders: vi.fn(),
+  createDashboard: vi.fn(),
+  getDashboard: vi.fn(),
 }));
 vi.mock('./api/clients', () => ({
   connectionClient: api,
+  dashboardClient: api,
+  folderClient: api,
   queryClient: api,
   schemaClient: api,
   sessionClient: api,
@@ -56,7 +61,10 @@ test('explains a denied sign-in', async () => {
 test('signs out', async () => {
   api.getCurrentUser.mockResolvedValue({ user });
   renderApp();
-  fireEvent.click(await screen.findByRole('button', { name: 'Tess Ting' }));
+  // The user's initials stand for them.
+  const account = await screen.findByRole('button', { name: 'Tess Ting' });
+  expect(account.textContent).toBe('TT');
+  fireEvent.click(account);
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
   expect(await screen.findByText('Sign in to continue')).toBeTruthy();
   expect(api.signOut).toHaveBeenCalledOnce();
@@ -74,4 +82,36 @@ test('opens the playground without a session or any API call', async () => {
   for (const call of Object.values(api)) {
     expect(call).not.toHaveBeenCalled();
   }
+});
+
+test('the header has Browse but no Query tab, and New makes a chart or a dashboard', async () => {
+  api.getCurrentUser.mockResolvedValue({ user });
+  api.listFolders.mockResolvedValue({
+    folders: [
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+    ],
+  });
+  api.createDashboard.mockResolvedValue({ dashboard: { id: 'd1' } });
+  api.getDashboard.mockReturnValue(new Promise(() => {}));
+  const { router } = renderApp('/status');
+  const nav = await screen.findByRole('navigation', { name: 'Main' });
+  expect(within(nav).queryByRole('link', { name: 'Query' })).toBeNull();
+  expect(within(nav).getByRole('link', { name: 'Browse' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'New' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Chart' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/query'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'New' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Dashboard' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New dashboard' });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Sales' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create dashboard' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/d1'));
+  // Away from a folder, it goes in My Folder.
+  expect(api.createDashboard).toHaveBeenCalledWith({
+    folderId: 'm',
+    input: { name: 'Sales', description: '', charts: [] },
+  });
 });

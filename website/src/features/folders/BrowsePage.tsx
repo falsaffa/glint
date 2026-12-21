@@ -26,6 +26,7 @@ import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
 import { BarLineChartIcon, ChartIcon, DashboardIcon, FolderIcon, PieChartIcon } from '../../components/icons';
+import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
 import { locationLabel, organizationTop } from './FolderPicker';
@@ -155,25 +156,7 @@ export function BrowsePage() {
             }}
           />
         )}
-        {dialog?.kind === 'create-dashboard' && (
-          <CreateFolderDialog
-            title="New dashboard"
-            action="Create dashboard"
-            allowTop={false}
-            folders={items}
-            initialLocation={dialog.location}
-            onClose={close}
-            onSubmit={async (folderId, name) => {
-              const { dashboard } = await dashboardClient.createDashboard({
-                folderId,
-                input: { name, description: '', charts: [] },
-              });
-              if (dashboard) {
-                void navigate(`/dashboards/${dashboard.id}`, { state: { edit: true } });
-              }
-            }}
-          />
-        )}
+        {dialog?.kind === 'create-dashboard' && <NewDashboardDialog folderId={dialog.location} onClose={close} />}
         {dialog?.kind === 'rename' && (
           <NameDialog
             title={`Rename ${dialog.folder.name}`}
