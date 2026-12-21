@@ -1,6 +1,7 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
+import { ChartService } from '../gen/glint/v1/chart_pb';
 import { ConnectionService } from '../gen/glint/v1/connection_pb';
 import { FolderService } from '../gen/glint/v1/folder_pb';
 import { QueryService } from '../gen/glint/v1/query_pb';
@@ -31,6 +32,7 @@ const transport = createConnectTransport({
   interceptors: [watchSession],
 });
 
+export const chartClient = createClient(ChartService, transport);
 export const connectionClient = createClient(ConnectionService, transport);
 export const folderClient = createClient(FolderService, transport);
 export const queryClient = createClient(QueryService, transport);

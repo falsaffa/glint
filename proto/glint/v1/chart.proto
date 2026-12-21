@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// ChartService keeps saved charts: a database connection, SQL, and a chart
+// config. Query results are never saved.
+service ChartService {
+  rpc GetChart(GetChartRequest) returns (GetChartResponse);
+  // ListCharts returns the charts directly inside a folder.
+  rpc ListCharts(ListChartsRequest) returns (ListChartsResponse);
+  rpc CreateChart(CreateChartRequest) returns (CreateChartResponse);
+  // UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
+  // since the given version.
+  rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
+  rpc RenameChart(RenameChartRequest) returns (RenameChartResponse);
+  rpc MoveChart(MoveChartRequest) returns (MoveChartResponse);
+  rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
+  // CountCharts counts the charts that use a connection, everyone's included.
+  rpc CountCharts(CountChartsRequest) returns (CountChartsResponse);
+}
+
+message Chart {
+  string id = 1;
+  string folder_id = 2;
+  string name = 3;
+  string description = 4;
+  // Empty if its connection was deleted.
+  string connection_id = 5;
+  string sql = 6;
+  // The chart config as JSON, in any version from 1 to the latest.
+  string config = 7;
+  // Goes up by one with each save.
+  int64 version = 8;
+  string created_by = 9;
+  google.protobuf.Timestamp created_at = 10;
+  string updated_by = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// What a folder shows about a chart.
+message ChartSummary {
+  string id = 1;
+  string folder_id = 2;
+  string name = 3;
+  string description = 4;
+  // The config's type, such as "series" or "pie".
+  string type = 5;
+  // The name of whoever saved it last, or empty if they're gone.
+  string updated_by = 6;
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// What a chart holds, as saved by CreateChart and UpdateChart.
+message ChartInput {
+  string name = 1;
+  string description = 2;
+  // May be empty, for a chart that has no database yet.
+  string connection_id = 3;
+  string sql = 4;
+  string config = 5;
+}
+
+message GetChartRequest {
+  string id = 1;
+}
+
+message GetChartResponse {
+  Chart chart = 1;
+}
+
+message ListChartsRequest {
+  string folder_id = 1;
+}
+
+message ListChartsResponse {
+  repeated ChartSummary charts = 1;
+}
+
+message CreateChartRequest {
+  string folder_id = 1;
+  ChartInput input = 2;
+}
+
+message CreateChartResponse {
+  Chart chart = 1;
+}
+
+message UpdateChartRequest {
+  string id = 1;
+  // The version this change started from.
+  int64 version = 2;
+  ChartInput input = 3;
+}
+
+message UpdateChartResponse {
+  Chart chart = 1;
+}
+
+message RenameChartRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenameChartResponse {
+  Chart chart = 1;
+}
+
+message MoveChartRequest {
+  string id = 1;
+  string folder_id = 2;
+}
+
+message MoveChartResponse {
+  Chart chart = 1;
+}
+
+message DeleteChartRequest {
+  string id = 1;
+}
+
+message DeleteChartResponse {}
+
+message CountChartsRequest {
+  string connection_id = 1;
+}
+
+message CountChartsResponse {
+  int64 count = 1;
+}

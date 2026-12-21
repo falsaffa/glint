@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 
 import { connectionsReducer } from './features/connections/connectionsSlice';
 import { foldersReducer } from './features/folders/foldersSlice';
@@ -29,3 +29,5 @@ export type RootState = ReturnType<Store['getState']>;
 
 export const useAppDispatch = useDispatch.withTypes<Store['dispatch']>();
 export const useAppSelector = useSelector.withTypes<RootState>();
+/** For reading the state when something happens, rather than on every change. */
+export const useAppStore = useStore.withTypes<Store>();

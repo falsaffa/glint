@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "pie",
+  "title": { "text": "Revenue by channel" },
+  "legend": { "position": "right" },
+  "slices": { "column": "channel", "names": { "web": "Online store" }, "colors": { "web": "#257de0" } },
+  "value": { "column": "revenue", "format": { "type": "currency", "currency": "EUR" } },
+  "sort": "descending",
+  "donut": true,
+  "labels": { "show": true, "content": "name-value" },
+  "tooltip": { "show": false },
+  "colors": ["teal", "#ff922b"]
+}

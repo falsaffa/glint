@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "type": "series",
+  "title": { "text": "Revenue and orders", "subtitle": "By month", "align": "center" },
+  "legend": { "show": true, "position": "bottom" },
+  "x": {
+    "column": "month",
+    "type": "time",
+    "label": "Month",
+    "sort": "ascending",
+    "format": { "type": "date", "pattern": "MMM YYYY" },
+    "tickAngle": -45
+  },
+  "y": [
+    {
+      "id": "money",
+      "label": "Revenue",
+      "position": "left",
+      "scale": "linear",
+      "min": 0,
+      "max": 1000000,
+      "format": { "type": "currency", "currency": "USD", "decimals": 0, "compact": true },
+      "gridLines": true
+    },
+    {
+      "id": "count",
+      "label": "Orders",
+      "position": "right",
+      "scale": "log",
+      "format": { "type": "number", "suffix": " orders" }
+    }
+  ],
+  "series": [
+    {
+      "type": "bar",
+      "column": "revenue",
+      "name": "Revenue",
+      "axis": "money",
+      "splitBy": { "column": "region", "names": { "EU": "Europe" }, "colors": { "EU": "#257de0" } },
+      "stack": "total",
+      "missing": "zero",
+      "labels": { "show": true, "format": { "type": "percent", "decimals": 1 } },
+      "bar": { "width": 24, "radius": 4 }
+    },
+    {
+      "type": "line",
+      "column": "orders",
+      "axis": "count",
+      "color": "teal",
+      "missing": "gap",
+      "line": { "curve": "smooth", "width": 2, "style": "dashed", "points": true, "area": false }
+    }
+  ],
+  "orientation": "vertical",
+  "tooltip": { "show": true, "shared": false },
+  "zoom": true,
+  "colors": ["#257de0", "rgb(10, 20, 30)", "hsl(200 50% 40%)"],
+  "referenceLines": [{ "axis": "money", "value": 500000, "label": "Target", "color": "#e03131" }]
+}

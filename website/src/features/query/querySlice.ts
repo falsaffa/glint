@@ -27,10 +27,35 @@ type Outcome =
 
 export type ResultView = 'table' | 'chart';
 
+/** A chart as it was last saved, to tell what has changed and to go back to. */
+export interface SavedChart {
+  id: string;
+  folderId: string;
+  /** Goes up with each save. Saving sends it, so that nobody else's save is lost. */
+  version: number;
+  name: string;
+  description: string;
+  /** Null if its connection was deleted. */
+  connectionId: string | null;
+  sql: string;
+  draft: ChartDraft;
+}
+
 interface QueryState {
+  /** Empty until the chart has a name. */
+  name: string;
+  description: string;
+  /** The database of a saved chart. A new chart takes it from the page's address instead. */
+  connectionId: string | null;
+  /** Null for a new chart. */
+  saved: SavedChart | null;
+  /** Whether to run the query as soon as there's a database, for a chart that has just been opened. */
+  runOnOpen: boolean;
   sql: string;
   /** Identifies the current run. Null when nothing is running. */
   running: string | null;
+  /** The database of the latest run, so its results never show under another one. */
+  ranOn: string | null;
   /** How the last finished run went. It stays while the next one is running. */
   outcome: Outcome | null;
   view: ResultView;
@@ -38,7 +63,29 @@ interface QueryState {
   chart: ChartDraft | null;
 }
 
-const initialState: QueryState = { sql: '', running: null, outcome: null, view: 'table', chart: null };
+const initialState: QueryState = {
+  name: '',
+  description: '',
+  connectionId: null,
+  saved: null,
+  runOnOpen: false,
+  sql: '',
+  ranOn: null,
+  running: null,
+  outcome: null,
+  view: 'table',
+  chart: null,
+};
+
+/** Puts a saved chart back as it was saved. */
+function restore(state: QueryState, saved: SavedChart) {
+  state.saved = saved;
+  state.name = saved.name;
+  state.description = saved.description;
+  state.connectionId = saved.connectionId;
+  state.sql = saved.sql;
+  state.chart = saved.draft;
+}
 
 /** Turns a position counted in characters from 1 into a line and column. */
 export function locate(sql: string, position: number) {
@@ -105,9 +152,43 @@ const querySlice = createSlice({
     chartReset: (state) => {
       state.chart = null;
     },
+    nameChanged: (state, { payload }: PayloadAction<string>) => {
+      state.name = payload;
+    },
+    descriptionChanged: (state, { payload }: PayloadAction<string>) => {
+      state.description = payload;
+    },
+    /** Chooses the database of a saved chart. */
+    connectionChanged: (state, { payload }: PayloadAction<string>) => {
+      state.connectionId = payload;
+    },
+    /** Shows a saved chart, and runs its query once there's a database. */
+    chartOpened: (state, { payload }: PayloadAction<SavedChart>) => {
+      restore(state, payload);
+      state.running = null;
+      state.ranOn = null;
+      state.outcome = null;
+      state.view = 'chart';
+      state.runOnOpen = true;
+    },
+    runOnOpenHandled: (state) => {
+      state.runOnOpen = false;
+    },
+    /** After saving, what's on the page is the saved chart. The results stay. */
+    chartSaved: (state, { payload }: PayloadAction<SavedChart>) => {
+      restore(state, payload);
+    },
+    changesDiscarded: (state) => {
+      if (state.saved) {
+        restore(state, state.saved);
+      }
+    },
+    /** Starts over with a new, empty chart. */
+    newChartStarted: () => initialState,
     /** Forgets the current run, so that nothing arriving later is shown. */
     runDiscarded: (state) => {
       state.running = null;
+      state.ranOn = null;
       state.outcome = null;
     },
   },
@@ -115,6 +196,7 @@ const querySlice = createSlice({
     builder
       .addCase(runQuery.pending, (state, { meta }) => {
         state.running = meta.requestId;
+        state.ranOn = meta.arg.connectionId;
       })
       .addCase(runQuery.fulfilled, (state, { meta, payload }) => {
         if (state.running === meta.requestId) {
@@ -132,5 +214,19 @@ const querySlice = createSlice({
   },
 });
 
-export const { sqlChanged, viewChanged, chartEdited, chartReset, runDiscarded } = querySlice.actions;
+export const {
+  sqlChanged,
+  viewChanged,
+  chartEdited,
+  chartReset,
+  runDiscarded,
+  nameChanged,
+  descriptionChanged,
+  connectionChanged,
+  chartOpened,
+  runOnOpenHandled,
+  chartSaved,
+  changesDiscarded,
+  newChartStarted,
+} = querySlice.actions;
 export const queryReducer = querySlice.reducer;

@@ -1,6 +1,6 @@
 # 004: Folders and Saved Charts
 
-Status: Building. Step 1 (folders) is built; step 2 (saving charts) is next.
+Status: Built
 
 ## Goal
 
@@ -134,10 +134,11 @@ One new migration.
 | Service | Methods |
 |---|---|
 | `FolderService` | `ListFolders`, `CreateFolder`, `RenameFolder`, `MoveFolder`, `DeleteFolder` |
-| `ChartService` | `GetChart`, `ListCharts` (in a folder), `CreateChart`, `UpdateChart`, `MoveChart`, `DeleteChart` |
+| `ChartService` | `GetChart`, `ListCharts` (in a folder), `CreateChart`, `UpdateChart`, `RenameChart`, `MoveChart`, `DeleteChart`, `CountCharts` (for a connection) |
 
 - `ListFolders` returns every folder the user can see, in one flat list with parent IDs. The website builds the tree. An organization has hundreds of folders at most.
-- `UpdateChart` takes the version it started from, and fails if the chart has moved on.
+- `UpdateChart` takes the version it started from, and fails if the chart has moved on. `RenameChart` also counts as a save, so it moves the version on too. `MoveChart` doesn't change what's in the chart, so it doesn't.
+- `CountCharts` counts every chart that uses a connection, private ones included, for the warning before deleting it. It returns only a number.
 - Every method checks access through one function, `folders.CanAccess`, so that permissions can be added there later.
 - The server checks only the outline of a chart config: that it's a JSON object of at most 256 KB, with a `version` the server knows. It adds no new dependency for this. The website checks the config in full before saving, and opens a config with problems by showing them at their fields, as the JSON editor does now. A full check on the server can come when AI or other programs write configs.
 
@@ -162,6 +163,8 @@ Charts saved by an older release of Glint must keep working in newer ones.
 
 - A `folders` feature with the Browse page and a folder picker, which the Save dialog reuses.
 - The Query page gets the name, description, and Save button. The saved version is kept in the store beside the edited one, so changes and Discard need no request.
+- The website uses a data router, which warning before leaving needs.
+- Results remember which database they came from. Results from another database are dropped, rather than results being cleared on leaving the page, so saving a new chart keeps them.
 
 ## Later: permissions
 
@@ -176,17 +179,17 @@ Not built now, but the design leaves room for it:
 - [x] A user's My Folder exists after their first sign-in, and no other user can see it or anything in it, through the website or the API.
 - [x] Organization folders can be created at the top level and nested to any depth. Sibling names can't repeat, ignoring case.
 - [x] Browse shows My Folder first, then the organization's folders, with their nested folders.
-- [ ] A new chart has a Save button that asks for a name, an optional description, and a folder.
-- [ ] A saved chart with no changes shows Saved. After a change, Save replaces it, Discard changes restores it, and Save as… makes a new chart and leaves the original unchanged.
-- [ ] The name and description are visible and editable on the Query page.
-- [ ] Opening a saved chart runs its query and draws the chart as it was saved.
-- [ ] Saving over a chart that someone else saved since it was opened is refused, and Save as… is offered.
-- [ ] Leaving the page with changes asks for confirmation.
-- [ ] Folders and charts can be renamed, moved, and deleted. A folder can't move into itself, and only empty folders can be deleted. (Built for folders; charts come in step 2.)
-- [ ] Deleting a connection keeps its charts, which then ask for a database.
-- [ ] The server refuses a chart config that isn't an object, is too large, or has an unknown version.
-- [ ] A config saved with an older version opens, upgrades, and saves as the latest version.
-- [ ] No query results are written to the Glint database.
+- [x] A new chart has a Save button that asks for a name, an optional description, and a folder.
+- [x] A saved chart with no changes shows Saved. After a change, Save replaces it, Discard changes restores it, and Save as… makes a new chart and leaves the original unchanged.
+- [x] The name and description are visible and editable on the Query page.
+- [x] Opening a saved chart runs its query and draws the chart as it was saved.
+- [x] Saving over a chart that someone else saved since it was opened is refused, and Save as… is offered.
+- [x] Leaving the page with changes asks for confirmation.
+- [x] Folders and charts can be renamed, moved, and deleted. A folder can't move into itself, and only empty folders can be deleted.
+- [x] Deleting a connection keeps its charts, which then ask for a database.
+- [x] The server refuses a chart config that isn't an object, is too large, or has an unknown version.
+- [x] A config saved with an older version opens, upgrades, and saves as the latest version. (Version 1 is the only one so far. The upgrade path and its version 1 fixtures are in place for the first change.)
+- [x] No query results are written to the Glint database.
 - [x] The home page exists and is where Glint opens after signing in, and the header has a Browse button.
 
 Folder access, moves, versions, and config checks are covered by integration tests against a real Postgres. The pages are checked in a real browser.

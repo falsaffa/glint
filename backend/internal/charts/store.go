@@ -1,0 +1,254 @@
+// Package charts keeps saved charts: a database connection, SQL, and a chart
+// config, in a folder. Query results are never saved.
+package charts
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/falsaffa/glint/backend/internal/folders"
+)
+
+var (
+	// ErrNotFound means the chart doesn't exist, or the user can't see it.
+	ErrNotFound = errors.New("no such chart")
+	// ErrConflict means the chart was saved since the version the change started from.
+	ErrConflict = errors.New("chart was saved since")
+	// ErrNoConnection means the chart's connection doesn't exist.
+	ErrNoConnection = errors.New("no such connection")
+	// ErrUnstorable means the text holds a character Postgres can't store, such as a null.
+	ErrUnstorable = errors.New("text can't be stored")
+)
+
+type Chart struct {
+	ID           string
+	FolderID     string
+	Name         string
+	Description  string
+	ConnectionID string // empty if it was deleted
+	SQL          string
+	Config       string // JSON
+	Version      int64
+	CreatedBy    string // a name, or empty if they're gone
+	CreatedAt    time.Time
+	UpdatedBy    string
+	UpdatedAt    time.Time
+}
+
+// Summary is what a folder shows about a chart.
+type Summary struct {
+	ID          string
+	FolderID    string
+	Name        string
+	Description string
+	Type        string
+	UpdatedBy   string
+	UpdatedAt   time.Time
+}
+
+// Input is what a chart holds, as the user saves it.
+type Input struct {
+	Name         string
+	Description  string
+	ConnectionID string // may be empty
+	SQL          string
+	Config       string
+}
+
+// Store keeps charts in the Glint database. It checks access to a chart
+// through its folder, with folders.CanAccess.
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool}
+}
+
+const selectChart = `
+	SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.connection_id::text, ''), c.sql, c.config::text,
+		c.version, coalesce(cu.name, ''), c.created_at, coalesce(uu.name, ''), c.updated_at
+	FROM charts c
+	LEFT JOIN users cu ON cu.id = c.created_by
+	LEFT JOIN users uu ON uu.id = c.updated_by`
+
+func read(ctx context.Context, q folders.Querier, id string) (Chart, error) {
+	var c Chart
+	err := q.QueryRow(ctx, selectChart+` WHERE c.id = $1`, id).Scan(
+		&c.ID, &c.FolderID, &c.Name, &c.Description, &c.ConnectionID, &c.SQL, &c.Config,
+		&c.Version, &c.CreatedBy, &c.CreatedAt, &c.UpdatedBy, &c.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Chart{}, ErrNotFound
+	}
+	return c, err
+}
+
+// open locks a chart for the rest of the transaction, and checks that the user
+// can see its folder. It returns the chart's folder and version.
+func open(ctx context.Context, tx pgx.Tx, userID, id, lock string) (folderID string, version int64, err error) {
+	err = tx.QueryRow(ctx, `SELECT folder_id, version FROM charts WHERE id = $1`+lock, id).Scan(&folderID, &version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	// A chart in a folder the user can't see doesn't exist, as far as they know.
+	if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
+		return "", 0, ErrNotFound
+	} else if err != nil {
+		return "", 0, err
+	}
+	return folderID, version, nil
+}
+
+func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
+	var chart Chart
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// The lock keeps the chart from moving between the check and the read.
+		if _, _, err := open(ctx, tx, userID, id, " FOR SHARE"); err != nil {
+			return err
+		}
+		var err error
+		chart, err = read(ctx, tx, id)
+		return err
+	})
+	return chart, err
+}
+
+// List returns the charts directly inside a folder, by name.
+func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, error) {
+	var list []Summary
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `
+			SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.config->>'type', ''), coalesce(u.name, ''), c.updated_at
+			FROM charts c LEFT JOIN users u ON u.id = c.updated_by
+			WHERE c.folder_id = $1
+			ORDER BY lower(c.name), c.created_at`, folderID)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
+			var c Summary
+			err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
+			return c, err
+		})
+		return err
+	})
+	return list, err
+}
+
+func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Chart, error) {
+	var chart Chart
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// The lock keeps the folder from going away meanwhile.
+		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+			return err
+		}
+		var id string
+		err := tx.QueryRow(ctx, `
+			INSERT INTO charts (folder_id, name, description, connection_id, sql, config, created_by, updated_by)
+			VALUES ($1, $2, $3, nullif($4, '')::uuid, $5, $6::jsonb, $7, $7)
+			RETURNING id`, folderID, in.Name, in.Description, in.ConnectionID, in.SQL, in.Config, userID).Scan(&id)
+		if err != nil {
+			return err
+		}
+		chart, err = read(ctx, tx, id)
+		return err
+	})
+	return chart, constraint(err)
+}
+
+// Update replaces what a chart holds, if it's still at the given version.
+func (s *Store) Update(ctx context.Context, userID, id string, version int64, in Input) (Chart, error) {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, current int64) error {
+		if current != version {
+			return ErrConflict
+		}
+		_, err := tx.Exec(ctx, `
+			UPDATE charts SET name = $2, description = $3, connection_id = nullif($4, '')::uuid, sql = $5, config = $6::jsonb,
+				version = version + 1, updated_by = $7, updated_at = now()
+			WHERE id = $1`, id, in.Name, in.Description, in.ConnectionID, in.SQL, in.Config, userID)
+		return err
+	})
+}
+
+// Rename changes a chart's name. It counts as a save, so anyone editing the
+// chart meanwhile is told before they replace it.
+func (s *Store) Rename(ctx context.Context, userID, id, name string) (Chart, error) {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE charts SET name = $2, version = version + 1, updated_by = $3, updated_at = now() WHERE id = $1`,
+			id, name, userID)
+		return err
+	})
+}
+
+// Move puts a chart in another folder. Its contents stay as they are, so its version does too.
+func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, error) {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
+		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE charts SET folder_id = $2 WHERE id = $1`, id, folderID)
+		return err
+	})
+}
+
+func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, version int64) error) (Chart, error) {
+	var chart Chart
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		_, version, err := open(ctx, tx, userID, id, " FOR UPDATE")
+		if err != nil {
+			return err
+		}
+		if err := apply(tx, version); err != nil {
+			return err
+		}
+		chart, err = read(ctx, tx, id)
+		return err
+	})
+	return chart, constraint(err)
+}
+
+func (s *Store) Delete(ctx context.Context, userID, id string) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, _, err := open(ctx, tx, userID, id, " FOR UPDATE"); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM charts WHERE id = $1`, id)
+		return err
+	})
+}
+
+// Count counts the charts that use a connection, in every folder, since
+// deleting the connection affects them all.
+func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
+	var n int64
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM charts WHERE connection_id = $1`, connectionID).Scan(&n)
+	return n, err
+}
+
+// constraint turns a broken database constraint into an error that says why.
+func constraint(err error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	switch {
+	case pgErr.Code == "23503" && pgErr.ConstraintName == "charts_connection_id_fkey":
+		return ErrNoConnection
+	// A null character, which text and jsonb can't hold.
+	case pgErr.Code == "22021" || pgErr.Code == "22P05":
+		return ErrUnstorable
+	}
+	return err
+}

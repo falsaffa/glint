@@ -4,7 +4,7 @@ import { MantineProvider } from '@mantine/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
-import { BrowserRouter } from 'react-router';
+import { createBrowserRouter, RouterProvider } from 'react-router';
 
 import { setSessionEndedHandler } from './api/clients';
 import { App } from './App';
@@ -12,15 +12,15 @@ import { sessionEnded } from './features/session/sessionSlice';
 import { createStore } from './store';
 
 const store = createStore();
+// A data router, which warning before leaving unsaved changes needs. App has the routes.
+const router = createBrowserRouter([{ path: '*', element: <App /> }]);
 setSessionEndedHandler(() => store.dispatch(sessionEnded()));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
       <MantineProvider defaultColorScheme="auto">
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <RouterProvider router={router} />
       </MantineProvider>
     </Provider>
   </StrictMode>,

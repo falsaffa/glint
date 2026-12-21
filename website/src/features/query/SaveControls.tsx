@@ -1,0 +1,244 @@
+import { Code as ErrorCode, ConnectError } from '@connectrpc/connect';
+import { Alert, Button, Group, Loader, Menu, Modal, Stack, Text, Textarea, TextInput, Tooltip } from '@mantine/core';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { chartClient } from '../../api/clients';
+import { errorMessage } from '../../api/errors';
+import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { FolderPicker } from '../folders/FolderPicker';
+import { myFolderOf } from '../folders/tree';
+import { useFolders } from '../folders/useFolders';
+import { hasChanges } from './changes';
+import { changesDiscarded, chartSaved } from './querySlice';
+import { readyToSave, savedFrom } from './saving';
+
+type Dialog = 'new' | 'copy' | 'discard' | 'conflict' | { error: string } | null;
+
+/** Save, Saved, or Save with Discard changes and Save as…, depending on the chart. */
+export default function SaveControls({ connectionId }: { connectionId: string | null }) {
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const saved = useAppSelector((state) => state.query.saved);
+  const changed = useAppSelector(hasChanges);
+  const blocked = useAppSelector((state) => {
+    const ready = readyToSave(state, connectionId);
+    return ready.ok ? null : ready.reason;
+  });
+  const nameless = useAppSelector((state) => !state.query.name.trim());
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const ready = readyToSave(store.getState(), connectionId);
+    if (!ready.ok || !saved) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const { chart } = await chartClient.updateChart({
+        id: saved.id,
+        version: BigInt(saved.version),
+        input: ready.input,
+      });
+      dispatch(chartSaved(savedFrom(chart!, ready.draft)));
+    } catch (error) {
+      setDialog(ConnectError.from(error).code === ErrorCode.Aborted ? 'conflict' : { error: errorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const reason = blocked ?? (saved && nameless ? 'Give the chart a name first.' : null);
+  let controls;
+  if (!saved) {
+    controls = (
+      <Tooltip label={reason} disabled={!reason}>
+        {/* Disabled buttons don't show tooltips, so the wrapper does. */}
+        <span>
+          <Button disabled={reason !== null} onClick={() => setDialog('new')}>
+            Save
+          </Button>
+        </span>
+      </Tooltip>
+    );
+  } else if (!changed) {
+    controls = (
+      <Button variant="default" disabled>
+        Saved
+      </Button>
+    );
+  } else {
+    controls = (
+      <Button.Group>
+        <Tooltip label={reason} disabled={!reason}>
+          <Button loading={busy} disabled={reason !== null} onClick={() => void save()}>
+            Save
+          </Button>
+        </Tooltip>
+        <Menu position="bottom-end">
+          <Menu.Target>
+            <Button px={8} aria-label="More ways to save" disabled={busy}>
+              ▾
+            </Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item onClick={() => setDialog('discard')}>Discard changes</Menu.Item>
+            <Menu.Item disabled={blocked !== null} onClick={() => setDialog('copy')}>
+              Save as…
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      </Button.Group>
+    );
+  }
+
+  const close = () => setDialog(null);
+  return (
+    <>
+      {controls}
+      {(dialog === 'new' || dialog === 'copy') && (
+        <SaveDialog copy={dialog === 'copy'} connectionId={connectionId} onClose={close} />
+      )}
+      {dialog === 'discard' && (
+        <Modal opened onClose={close} title="Discard changes?">
+          <Stack>
+            <Text size="sm">The chart goes back to how it was last saved.</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                color="red"
+                onClick={() => {
+                  dispatch(changesDiscarded());
+                  close();
+                }}
+              >
+                Discard changes
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
+      {dialog === 'conflict' && (
+        <Modal opened onClose={close} title="Someone else saved this chart">
+          <Stack>
+            <Text size="sm">
+              It was saved since you opened it, so saving now would replace their changes. Save yours as a new chart, so
+              that nothing is lost.
+            </Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={close}>
+                Cancel
+              </Button>
+              <Button onClick={() => setDialog('copy')}>Save as…</Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
+      {dialog !== null && typeof dialog === 'object' && (
+        <Modal opened onClose={close} title="The chart wasn’t saved">
+          <Stack>
+            <Alert color="red">{dialog.error}</Alert>
+            <Group justify="flex-end">
+              <Button onClick={close}>OK</Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+interface SaveDialogProps {
+  /** Save as…, which makes a new chart and leaves the saved one as it was. */
+  copy: boolean;
+  connectionId: string | null;
+  onClose: () => void;
+}
+
+/** Asks for a name, a description, and a folder, then saves a new chart and opens it. */
+function SaveDialog({ copy, connectionId, onClose }: SaveDialogProps) {
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const navigate = useNavigate();
+  const { items: folders, error: foldersError } = useFolders();
+  const query = useAppSelector((state) => state.query);
+  const [name, setName] = useState(() =>
+    copy && query.saved ? `${query.name || query.saved.name} (copy)` : query.name,
+  );
+  const [description, setDescription] = useState(query.description);
+  // Until chosen, Save as… keeps the original's folder, and a new chart goes in My Folder.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const folderId = chosen ?? (copy ? query.saved?.folderId : undefined) ?? (folders && myFolderOf(folders)?.id) ?? '';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit() {
+    const ready = readyToSave(store.getState(), connectionId);
+    if (!ready.ok) {
+      setError(ready.reason);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const { chart } = await chartClient.createChart({ folderId, input: { ...ready.input, name, description } });
+      dispatch(chartSaved(savedFrom(chart!, ready.draft)));
+      onClose();
+      void navigate(`/charts/${chart!.id}`);
+    } catch (failure) {
+      setError(errorMessage(failure));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal opened onClose={onClose} title={copy ? 'Save as a new chart' : 'Save chart'}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <Stack>
+          <TextInput
+            label="Name"
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+            maxLength={100}
+            data-autofocus
+            required
+          />
+          <Textarea
+            label="Description"
+            description="Optional"
+            value={description}
+            onChange={(event) => setDescription(event.currentTarget.value)}
+            maxLength={1000}
+            autosize
+            minRows={2}
+            maxRows={6}
+          />
+          {folders ? (
+            <FolderPicker label="Folder" folders={folders} value={folderId} onChange={setChosen} />
+          ) : foldersError ? (
+            <Alert color="red">{foldersError}</Alert>
+          ) : (
+            <Loader size="sm" aria-label="Loading folders" />
+          )}
+          {error && <Alert color="red">{error}</Alert>}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy} disabled={!name.trim() || !folderId}>
+              Save
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  );
+}

@@ -6,7 +6,7 @@ import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
 import { ConnectionsPage } from './features/connections/ConnectionsPage';
 import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
-import { QueryPage } from './features/query/QueryPage';
+import { QueryPage, SavedChartPage } from './features/query/QueryPage';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { SignInPage } from './features/session/SignInPage';
 import { UserMenu } from './features/session/UserMenu';
@@ -89,7 +89,8 @@ function SignedInApp() {
             </Anchor>
             <Group component="nav" gap={4} aria-label="Main">
               {navigation.map(({ label, path }) => {
-                const active = pathname.startsWith(path);
+                // A saved chart opens on the Query page.
+                const active = pathname.startsWith(path) || (path === '/query' && pathname.startsWith('/charts/'));
                 return (
                   <Button
                     key={path}
@@ -119,6 +120,7 @@ function SignedInApp() {
           <Route path="/" element={<HomePage />} />
           <Route path="/browse/:folderId?" element={<BrowsePage />} />
           <Route path="/query/:connectionId?" element={<QueryPage />} />
+          <Route path="/charts/:chartId" element={<SavedChartPage />} />
           <Route path="/connections" element={<ConnectionsPage />} />
           <Route path="/connections/new" element={<ConnectionFormPage key="new" />} />
           <Route path="/connections/:connectionId" element={<ConnectionFormPage key="edit" />} />

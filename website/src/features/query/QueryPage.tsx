@@ -17,13 +17,28 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { useAppDispatch, useAppSelector } from '../../store';
+import { chartClient } from '../../api/clients';
+import { errorMessage } from '../../api/errors';
+import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
-import { runDiscarded, runQuery, sqlChanged, viewChanged, type QueryFailure, type ResultView } from './querySlice';
+import { ChartHeading } from './ChartHeading';
+import { LeaveGuard } from './LeaveGuard';
+import {
+  chartOpened,
+  connectionChanged,
+  newChartStarted,
+  runDiscarded,
+  runOnOpenHandled,
+  runQuery,
+  sqlChanged,
+  viewChanged,
+  type QueryFailure,
+  type ResultView,
+} from './querySlice';
 import { countRows, ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
@@ -35,12 +50,30 @@ const QueryChartEditor = lazy(() =>
   })),
 );
 
+const SaveControls = lazy(() => import('./SaveControls'));
+
 const noTables: SchemaTable[] = [];
 
+/** A new chart, at /query, with the database in the address. */
 export function QueryPage() {
   const { connectionId } = useParams();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const store = useAppStore();
+  const saved = useAppSelector((state) => state.query.saved);
   const { items, error } = useConnections();
 
+  // Coming here from a saved chart starts a new one. Only on arrival: saving
+  // here makes a saved chart, and then opens it.
+  useEffect(() => {
+    if (store.getState().query.saved) {
+      dispatch(newChartStarted());
+    }
+  }, [store, dispatch]);
+
+  if (saved) {
+    return null;
+  }
   if (items === null) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading connections" />;
   }
@@ -57,14 +90,89 @@ export function QueryPage() {
       </Card>
     );
   }
-  return <Workspace connection={connection} connections={items} />;
+  return (
+    <Workspace connection={connection} connections={items} onConnectionChange={(id) => void navigate(`/query/${id}`)} />
+  );
+}
+
+/** A saved chart, at /charts/{id}. It runs its query as soon as it opens. */
+export function SavedChartPage() {
+  const { chartId = '' } = useParams();
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const saved = useAppSelector((state) => state.query.saved);
+  const connectionId = useAppSelector((state) => state.query.connectionId);
+  const { items, error } = useConnections();
+  const [failure, setFailure] = useState<{ chartId: string; message: string } | null>(null);
+
+  // Opens the chart, unless it's already open, as it is just after saving it.
+  useEffect(() => {
+    if (store.getState().query.saved?.id === chartId) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        // The chart code checks and upgrades the config.
+        const [{ chart }, { openChart }] = await Promise.all([
+          chartClient.getChart({ id: chartId }),
+          import('./saving'),
+        ]);
+        if (cancelled) {
+          return;
+        }
+        const opened = openChart(chart!);
+        if (opened.ok) {
+          dispatch(chartOpened(opened.saved));
+        } else {
+          setFailure({ chartId, message: `This chart can’t be opened. ${opened.message}` });
+        }
+      } catch (problem) {
+        if (!cancelled) {
+          setFailure({ chartId, message: errorMessage(problem) });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [chartId, store, dispatch]);
+
+  if (failure?.chartId === chartId) {
+    return (
+      <Alert color="red" title="The chart didn’t open" maw={560}>
+        <Stack align="flex-start" gap="sm">
+          <Text size="sm">{failure.message}</Text>
+          <Button component={Link} to="/browse" variant="default" size="xs">
+            Browse charts
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  }
+  if (items === null || saved?.id !== chartId) {
+    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
+  }
+  return (
+    <Workspace
+      connection={items.find((c) => c.id === connectionId) ?? null}
+      connections={items}
+      onConnectionChange={(id) => dispatch(connectionChanged(id))}
+    />
+  );
+}
+
+interface WorkspaceProps {
+  /** Null for a saved chart whose connection was deleted. */
+  connection: Connection | null;
+  connections: Connection[];
+  onConnectionChange: (id: string) => void;
 }
 
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
-function Workspace({ connection, connections }: { connection: Connection; connections: Connection[] }) {
+function Workspace({ connection, connections, onConnectionChange }: WorkspaceProps) {
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
-  const { sql, running, outcome, view } = useAppSelector((state) => state.query);
+  const { sql, running, outcome, view, runOnOpen, saved } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   const [resizing, setResizing] = useState(false);
@@ -74,29 +182,47 @@ function Workspace({ connection, connections }: { connection: Connection; connec
   });
   const splitter = useRef<UseSplitterReturnValue>(null);
   const abort = useRef<(() => void) | null>(null);
-  const tables = schema.connectionId === connection.id ? schema.tables : null;
+  const tables = connection && schema.connectionId === connection.id ? schema.tables : null;
+  const connectionId = connection?.id ?? null;
 
+  const syncedAt = connection?.syncedAt;
   useEffect(() => {
-    void dispatch(fetchSchema(connection.id));
-  }, [dispatch, connection.id, connection.syncedAt]);
+    if (connectionId) {
+      void dispatch(fetchSchema(connectionId));
+    }
+  }, [dispatch, connectionId, syncedAt]);
 
-  // Leaving the page or switching database cancels the query and clears the
-  // results, so they never appear under another database's name.
-  useEffect(
-    () => () => {
+  // Results from another database are dropped, so they never appear under
+  // this one's name. Saving a new chart keeps them, since its database is the same.
+  const ranOn = useAppSelector((state) => state.query.ranOn);
+  const otherDatabase = ranOn !== null && ranOn !== connectionId;
+  useEffect(() => {
+    if (otherDatabase) {
       abort.current?.();
       dispatch(runDiscarded());
-    },
-    [dispatch, connection.id],
-  );
+    }
+  }, [dispatch, otherDatabase]);
+  // Leaving the page cancels a running query.
+  useEffect(() => () => abort.current?.(), []);
 
   function run() {
-    if (running || !sql.trim()) {
+    if (running || !sql.trim() || !connectionId) {
       return;
     }
-    const request = dispatch(runQuery({ connectionId: connection.id, sql }));
+    const request = dispatch(runQuery({ connectionId, sql }));
     abort.current = () => request.abort();
   }
+
+  // A chart that has just opened runs once it has a database.
+  const runOpened = useEffectEvent(() => {
+    dispatch(runOnOpenHandled());
+    run();
+  });
+  useEffect(() => {
+    if (runOnOpen && connectionId) {
+      runOpened();
+    }
+  }, [runOnOpen, connectionId]);
 
   // The SQL slides away, except while someone drags it or prefers less motion.
   const slide = resizing || reduceMotion ? undefined : 'flex-basis 250ms ease';
@@ -154,7 +280,7 @@ function Workspace({ connection, connections }: { connection: Connection; connec
                 />
               </ActionIcon>
             </Tooltip>
-            <Button onClick={run} loading={running !== null} disabled={!sql.trim()}>
+            <Button onClick={run} loading={running !== null} disabled={!sql.trim() || !connection}>
               Run
             </Button>
             {running !== null && (
@@ -179,7 +305,8 @@ function Workspace({ connection, connections }: { connection: Connection; connec
             />
           </Group>
           <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
-            <Results />
+            {/* Until the effect above drops them. */}
+            {!otherDatabase && <Results />}
           </Box>
         </Stack>
       </Splitter.Pane>
@@ -194,18 +321,32 @@ function Workspace({ connection, connections }: { connection: Connection; connec
         md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
       }}
     >
-      <Group gap="xs">
-        <Text component="label" htmlFor="database" size="sm" fw={500}>
-          Database
-        </Text>
-        <Select
-          id="database"
-          data={connections.map((c) => ({ value: c.id, label: c.name }))}
-          value={connection.id}
-          allowDeselect={false}
-          onChange={(id) => void navigate(`/query/${id}`)}
-        />
+      <LeaveGuard />
+      <Group gap="md" align="flex-start" wrap="nowrap">
+        <ChartHeading />
+        <Group gap="xs" mt={6} wrap="nowrap">
+          <Text component="label" htmlFor="database" size="sm" fw={500}>
+            Database
+          </Text>
+          <Select
+            id="database"
+            data={connections.map((c) => ({ value: c.id, label: c.name }))}
+            value={connectionId}
+            placeholder="Choose a database"
+            error={!connection}
+            allowDeselect={false}
+            onChange={(id) => id && onConnectionChange(id)}
+          />
+          <Suspense fallback={<Button disabled>Save</Button>}>
+            <SaveControls connectionId={connectionId} />
+          </Suspense>
+        </Group>
       </Group>
+      {saved && !connection && (
+        <Alert color="yellow" py="xs">
+          This chart’s database connection was deleted. Choose a database to run it.
+        </Alert>
+      )}
       {wide ? (
         <Splitter flex={1} mih={0} lineSize={12} getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}>
           <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>

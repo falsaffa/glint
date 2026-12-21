@@ -1,12 +1,9 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router';
+import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './App';
-import { createStore } from './store';
+import { renderRoutes } from './test-utils';
 
 const api = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -41,15 +38,7 @@ beforeEach(() => {
 vi.mock('./features/playground/ChartPlayground', () => ({ default: () => <p>Playground</p> }));
 
 function renderApp(path = '/') {
-  render(
-    <Provider store={createStore()}>
-      <MantineProvider env="test">
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
-      </MantineProvider>
-    </Provider>,
-  );
+  return renderRoutes([{ path: '*', element: <App /> }], path);
 }
 
 test('offers the configured providers when signed out', async () => {

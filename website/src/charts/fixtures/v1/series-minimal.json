@@ -1,0 +1,1 @@
+{ "version": 1, "type": "series", "x": { "column": "month" }, "series": [{ "type": "bar", "column": "revenue" }] }

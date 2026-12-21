@@ -1,0 +1,244 @@
+package charts
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/folders"
+)
+
+const (
+	// LatestConfigVersion is the newest chart config version this release
+	// knows. It must match the website's, in website/src/charts/upgrade.ts.
+	LatestConfigVersion = 1
+	// MaxConfigSize is the most a chart config can take, in bytes of JSON.
+	MaxConfigSize = 256 << 10
+	// MaxSQLSize is the longest SQL a chart can have, in bytes.
+	MaxSQLSize = 100_000
+	// MaxDescriptionLength is the most characters a description can have.
+	MaxDescriptionLength = 1000
+)
+
+// Service implements ChartService.
+type Service struct {
+	Store *Store
+}
+
+func toProto(c Chart) *glintv1.Chart {
+	return &glintv1.Chart{
+		Id: c.ID, FolderId: c.FolderID, Name: c.Name, Description: c.Description, ConnectionId: c.ConnectionID,
+		Sql: c.SQL, Config: c.Config, Version: c.Version,
+		CreatedBy: c.CreatedBy, CreatedAt: timestamppb.New(c.CreatedAt),
+		UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
+	}
+}
+
+func (s *Service) GetChart(ctx context.Context, req *connect.Request[glintv1.GetChartRequest]) (*connect.Response[glintv1.GetChartResponse], error) {
+	if !validID(req.Msg.Id) {
+		return nil, fail("get chart", ErrNotFound)
+	}
+	c, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id)
+	if err != nil {
+		return nil, fail("get chart", err)
+	}
+	return connect.NewResponse(&glintv1.GetChartResponse{Chart: toProto(c)}), nil
+}
+
+func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.ListChartsRequest]) (*connect.Response[glintv1.ListChartsResponse], error) {
+	if !validID(req.Msg.FolderId) {
+		return nil, fail("list charts", folders.ErrNotFound)
+	}
+	list, err := s.Store.List(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId)
+	if err != nil {
+		return nil, fail("list charts", err)
+	}
+	res := &glintv1.ListChartsResponse{}
+	for _, c := range list {
+		res.Charts = append(res.Charts, &glintv1.ChartSummary{
+			Id: c.ID, FolderId: c.FolderID, Name: c.Name, Description: c.Description, Type: c.Type,
+			UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
+		})
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *Service) CreateChart(ctx context.Context, req *connect.Request[glintv1.CreateChartRequest]) (*connect.Response[glintv1.CreateChartResponse], error) {
+	in, err := checkInput(req.Msg.Input)
+	if err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.FolderId) {
+		return nil, fail("create chart", folders.ErrNotFound)
+	}
+	c, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
+	if err != nil {
+		return nil, fail("create chart", err)
+	}
+	return connect.NewResponse(&glintv1.CreateChartResponse{Chart: toProto(c)}), nil
+}
+
+func (s *Service) UpdateChart(ctx context.Context, req *connect.Request[glintv1.UpdateChartRequest]) (*connect.Response[glintv1.UpdateChartResponse], error) {
+	in, err := checkInput(req.Msg.Input)
+	if err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.Id) {
+		return nil, fail("update chart", ErrNotFound)
+	}
+	c, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, in)
+	if err != nil {
+		return nil, fail("update chart", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateChartResponse{Chart: toProto(c)}), nil
+}
+
+func (s *Service) RenameChart(ctx context.Context, req *connect.Request[glintv1.RenameChartRequest]) (*connect.Response[glintv1.RenameChartResponse], error) {
+	name, err := folders.CleanName(req.Msg.Name)
+	if err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.Id) {
+		return nil, fail("rename chart", ErrNotFound)
+	}
+	c, err := s.Store.Rename(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, name)
+	if err != nil {
+		return nil, fail("rename chart", err)
+	}
+	return connect.NewResponse(&glintv1.RenameChartResponse{Chart: toProto(c)}), nil
+}
+
+func (s *Service) MoveChart(ctx context.Context, req *connect.Request[glintv1.MoveChartRequest]) (*connect.Response[glintv1.MoveChartResponse], error) {
+	if !validID(req.Msg.Id) {
+		return nil, fail("move chart", ErrNotFound)
+	}
+	if !validID(req.Msg.FolderId) {
+		return nil, fail("move chart", folders.ErrNotFound)
+	}
+	c, err := s.Store.Move(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.FolderId)
+	if err != nil {
+		return nil, fail("move chart", err)
+	}
+	return connect.NewResponse(&glintv1.MoveChartResponse{Chart: toProto(c)}), nil
+}
+
+func (s *Service) DeleteChart(ctx context.Context, req *connect.Request[glintv1.DeleteChartRequest]) (*connect.Response[glintv1.DeleteChartResponse], error) {
+	if !validID(req.Msg.Id) {
+		return nil, fail("delete chart", ErrNotFound)
+	}
+	if err := s.Store.Delete(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id); err != nil {
+		return nil, fail("delete chart", err)
+	}
+	return connect.NewResponse(&glintv1.DeleteChartResponse{}), nil
+}
+
+func (s *Service) CountCharts(ctx context.Context, req *connect.Request[glintv1.CountChartsRequest]) (*connect.Response[glintv1.CountChartsResponse], error) {
+	if !validID(req.Msg.ConnectionId) {
+		return connect.NewResponse(&glintv1.CountChartsResponse{}), nil
+	}
+	n, err := s.Store.Count(ctx, req.Msg.ConnectionId)
+	if err != nil {
+		return nil, fail("count charts", err)
+	}
+	return connect.NewResponse(&glintv1.CountChartsResponse{Count: n}), nil
+}
+
+func validID(id string) bool {
+	return uuid.Validate(id) == nil
+}
+
+// checkInput tidies and checks what a user wants to save.
+func checkInput(in *glintv1.ChartInput) (Input, error) {
+	if in == nil {
+		return Input{}, invalid("Send the chart to save.")
+	}
+	name, err := folders.CleanName(in.Name)
+	if err != nil {
+		return Input{}, err
+	}
+	description := strings.TrimSpace(in.Description)
+	switch {
+	case utf8.RuneCountInString(description) > MaxDescriptionLength:
+		return Input{}, invalid("Use a description of at most 1,000 characters.")
+	case strings.ContainsFunc(description, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }):
+		return Input{}, invalid("Use a description without control characters.")
+	}
+	if in.ConnectionId != "" && !validID(in.ConnectionId) {
+		return Input{}, fail("save chart", ErrNoConnection)
+	}
+	switch {
+	case strings.TrimSpace(in.Sql) == "":
+		return Input{}, invalid("Write the chart's SQL before saving it.")
+	case len(in.Sql) > MaxSQLSize:
+		return Input{}, invalid("Use SQL of at most 100 KB.")
+	}
+	if err := checkConfig(in.Config); err != nil {
+		return Input{}, err
+	}
+	return Input{Name: name, Description: description, ConnectionID: in.ConnectionId, SQL: in.Sql, Config: in.Config}, nil
+}
+
+// checkConfig checks only the outline of a chart config: a JSON object, not
+// too large, with a version this release knows. The website checks the rest.
+func checkConfig(config string) error {
+	if len(config) > MaxConfigSize {
+		return invalid("This chart's settings are too large to save. They can take at most 256 KB.")
+	}
+	var outline map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(config), &outline); err != nil || outline == nil {
+		return invalid("The chart config must be a JSON object.")
+	}
+	version, err := strconv.Atoi(string(outline["version"]))
+	switch {
+	case err != nil || version < 1:
+		return invalid("The chart config needs a version, such as \"version\": 1.")
+	case version > LatestConfigVersion:
+		// Only happens after going back to an older release, which mustn't
+		// damage a chart that a newer one saved.
+		return tell(connect.CodeFailedPrecondition, "This chart was made with a newer release of Glint, so this one can't save it.")
+	}
+	return nil
+}
+
+// fail turns an error into one that is safe to show. Unexpected errors are
+// logged and replaced.
+func fail(action string, err error) error {
+	var already *connect.Error
+	switch {
+	case errors.As(err, &already):
+		return already
+	case errors.Is(err, ErrNotFound):
+		return tell(connect.CodeNotFound, "This chart doesn't exist any more.")
+	case errors.Is(err, folders.ErrNotFound):
+		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, ErrConflict):
+		return tell(connect.CodeAborted, "Someone else saved this chart since you opened it.")
+	case errors.Is(err, ErrNoConnection):
+		return tell(connect.CodeFailedPrecondition, "This database connection doesn't exist any more. Choose another.")
+	case errors.Is(err, ErrUnstorable):
+		return invalid("Remove the null characters from the chart. Glint can't store them.")
+	case errors.Is(err, context.Canceled):
+		return tell(connect.CodeCanceled, "Cancelled.")
+	}
+	slog.Error("request failed", "action", action, "error", err)
+	return tell(connect.CodeInternal, "Something went wrong in Glint. Try again.")
+}
+
+func tell(code connect.Code, message string) error {
+	return connect.NewError(code, errors.New(message))
+}
+
+func invalid(message string) error {
+	return tell(connect.CodeInvalidArgument, message)
+}

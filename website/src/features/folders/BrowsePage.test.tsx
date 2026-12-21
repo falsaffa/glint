@@ -1,12 +1,10 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { createStore } from '../../store';
 import { BrowsePage } from './BrowsePage';
+import { renderRoutes } from '../../test-utils';
 
 const api = vi.hoisted(() => ({
   listFolders: vi.fn(),
@@ -14,8 +12,12 @@ const api = vi.hoisted(() => ({
   renameFolder: vi.fn(),
   moveFolder: vi.fn(),
   deleteFolder: vi.fn(),
+  listCharts: vi.fn(),
+  renameChart: vi.fn(),
+  moveChart: vi.fn(),
+  deleteChart: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ folderClient: api }));
+vi.mock('../../api/clients', () => ({ folderClient: api, chartClient: api }));
 
 const wire = (id: string, name: string, parentId = '', extra = {}) => ({
   id,
@@ -26,6 +28,17 @@ const wire = (id: string, name: string, parentId = '', extra = {}) => ({
   ...extra,
 });
 let folders: ReturnType<typeof wire>[];
+let charts: Record<string, object[]>;
+const chart = (id: string, name: string, folderId: string, extra = {}) => ({
+  id,
+  name,
+  folderId,
+  description: '',
+  type: 'series',
+  updatedBy: 'Ada',
+  updatedAt: timestampFromMs(Date.UTC(2026, 11, 1)),
+  ...extra,
+});
 
 beforeEach(() => {
   folders = [
@@ -35,23 +48,23 @@ beforeEach(() => {
     wire('r', 'Revenue', 'f'),
   ];
   api.listFolders.mockReset().mockImplementation(() => Promise.resolve({ folders }));
-  for (const method of [api.createFolder, api.renameFolder, api.moveFolder, api.deleteFolder]) {
+  charts = {};
+  api.listCharts.mockReset().mockImplementation(({ folderId }) => Promise.resolve({ charts: charts[folderId] ?? [] }));
+  for (const method of [
+    api.createFolder,
+    api.renameFolder,
+    api.moveFolder,
+    api.deleteFolder,
+    api.renameChart,
+    api.moveChart,
+    api.deleteChart,
+  ]) {
     method.mockReset().mockResolvedValue({});
   }
 });
 
 function renderBrowse(path = '/browse') {
-  render(
-    <Provider store={createStore()}>
-      <MantineProvider env="test">
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/browse/:folderId?" element={<BrowsePage />} />
-          </Routes>
-        </MemoryRouter>
-      </MantineProvider>
-    </Provider>,
-  );
+  return renderRoutes([{ path: '/browse/:folderId?', element: <BrowsePage /> }], path);
 }
 
 test('opens on My Folder, with the organization folders below it', async () => {
@@ -166,4 +179,50 @@ test('deletes a folder', async () => {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(api.deleteFolder).toHaveBeenCalledWith({ id: 'r' }));
   expect(await screen.findByText('This folder is empty.')).toBeTruthy();
+});
+
+test('lists the charts in a folder after its folders', async () => {
+  charts.f = [
+    chart('k2', 'Revenue by month', 'f', { description: 'For the board' }),
+    chart('k1', 'Shares', 'f', { type: 'pie' }),
+  ];
+  renderBrowse('/browse/f');
+  const table = await screen.findByRole('table');
+  await within(table).findByRole('link', { name: 'Shares' });
+  expect(
+    within(table)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Revenue', 'Revenue by month', 'Shares']);
+  expect(within(table).getByRole('link', { name: 'Shares' }).getAttribute('href')).toBe('/charts/k1');
+  expect(within(table).getByText('For the board')).toBeTruthy();
+  expect(within(table).getByText('Pie chart')).toBeTruthy();
+  expect(within(table).getAllByText(/^Ada, /)).toHaveLength(2);
+});
+
+test('renames, moves, and deletes a chart', async () => {
+  charts.f = [chart('k1', 'Shares', 'f')];
+  renderBrowse('/browse/f');
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Shares' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Slices' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  await waitFor(() => expect(api.renameChart).toHaveBeenCalledWith({ id: 'k1', name: 'Slices' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Shares' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
+  const dialog = await screen.findByRole('dialog');
+  // A chart goes in a folder, not at the top.
+  expect(within(dialog).queryByRole('button', { name: /^Organization/ })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'My Folder' }));
+  expect(within(dialog).getByText(/Only you will be able to see Shares\./)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
+  await waitFor(() => expect(api.moveChart).toHaveBeenCalledWith({ id: 'k1', folderId: 'm' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Shares' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+  charts.f = [];
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(api.deleteChart).toHaveBeenCalledWith({ id: 'k1' }));
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Shares' })).toBeNull());
 });

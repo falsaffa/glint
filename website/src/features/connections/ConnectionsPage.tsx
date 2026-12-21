@@ -2,7 +2,7 @@ import { Alert, Button, Card, Group, Loader, Modal, Stack, Table, Text, Title } 
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { connectionClient, schemaClient } from '../../api/clients';
+import { chartClient, connectionClient, schemaClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch } from '../../store';
 import { fetchConnections, type Connection } from './connectionsSlice';
@@ -13,8 +13,21 @@ export function ConnectionsPage() {
   const dispatch = useAppDispatch();
   const { items, error } = useConnections();
   const [deleting, setDeleting] = useState<Connection | null>(null);
+  // How many saved charts use the connection being deleted, once known.
+  const [charts, setCharts] = useState<{ connectionId: string; count: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  function confirmDelete(connection: Connection) {
+    setDeleting(connection);
+    void chartClient.countCharts({ connectionId: connection.id }).then(
+      ({ count }) => setCharts({ connectionId: connection.id, count: Number(count) }),
+      // Without the count, the warning is only less specific.
+      () => undefined,
+    );
+  }
+
+  const chartCount = charts && deleting && charts.connectionId === deleting.id ? charts.count : null;
 
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
@@ -94,7 +107,7 @@ export function ConnectionsPage() {
                       <Button size="compact-sm" variant="subtle" component={Link} to={`/connections/${connection.id}`}>
                         Edit
                       </Button>
-                      <Button size="compact-sm" variant="subtle" color="red" onClick={() => setDeleting(connection)}>
+                      <Button size="compact-sm" variant="subtle" color="red" onClick={() => confirmDelete(connection)}>
                         Delete
                       </Button>
                     </Group>
@@ -111,6 +124,13 @@ export function ConnectionsPage() {
           <Text size="sm">
             Glint will forget this connection and its schema. The database itself isn&apos;t changed.
           </Text>
+          {chartCount !== null && chartCount > 0 && (
+            <Alert color="yellow">
+              {chartCount === 1 ? '1 saved chart uses' : `${chartCount} saved charts use`} this connection, counting
+              everyone&apos;s. {chartCount === 1 ? 'It keeps its' : 'They keep their'} SQL and settings, and will ask for
+              another database.
+            </Alert>
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setDeleting(null)}>
               Cancel

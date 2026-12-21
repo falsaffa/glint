@@ -72,18 +72,29 @@ func (s *Store) List(ctx context.Context, userID string) ([]Folder, error) {
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Folder, error) { return scan(row) })
 }
 
-// Get returns a folder if the user can see it. Every access to a folder or to
-// what's in it goes through here, so that permissions can be added in one place.
+// Get returns a folder if the user can see it.
 func (s *Store) Get(ctx context.Context, userID, id string) (Folder, error) {
-	return get(ctx, s.pool, userID, id, "")
+	return CanAccess(ctx, s.pool, userID, id, NoLock)
 }
 
-type querier interface {
+// Querier is a pool or a transaction.
+type Querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func get(ctx context.Context, q querier, userID, id, lock string) (Folder, error) {
-	return scan(q.QueryRow(ctx, `SELECT `+columns+` FROM folders WHERE id = $2 AND `+visible+lock, userID, id))
+// Locks for CanAccess, to keep the folder as it is until the transaction ends.
+const (
+	NoLock    = ""
+	LockShare = " FOR SHARE"
+	// LockUpdate is for changing the folder itself.
+	LockUpdate = " FOR UPDATE"
+)
+
+// CanAccess returns a folder if the user can see it, and ErrNotFound if not.
+// Every access to a folder or to what's in it goes through here, so that
+// permissions can be added in one place.
+func CanAccess(ctx context.Context, q Querier, userID, folderID, lock string) (Folder, error) {
+	return scan(q.QueryRow(ctx, `SELECT `+columns+` FROM folders WHERE id = $2 AND `+visible+lock, userID, folderID))
 }
 
 // Create adds a folder inside parentID, or at the top of the organization's
@@ -94,7 +105,7 @@ func (s *Store) Create(ctx context.Context, userID, parentID, name string) (Fold
 		owner := ""
 		if parentID != "" {
 			// The lock keeps the parent from moving or going away meanwhile.
-			parent, err := get(ctx, tx, userID, parentID, " FOR SHARE")
+			parent, err := CanAccess(ctx, tx, userID, parentID, LockShare)
 			if err != nil {
 				return err
 			}
@@ -113,7 +124,7 @@ func (s *Store) Create(ctx context.Context, userID, parentID, name string) (Fold
 func (s *Store) Rename(ctx context.Context, userID, id, name string) (Folder, error) {
 	var renamed Folder
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		folder, err := get(ctx, tx, userID, id, " FOR UPDATE")
+		folder, err := CanAccess(ctx, tx, userID, id, LockUpdate)
 		if err != nil {
 			return err
 		}
@@ -137,7 +148,7 @@ func (s *Store) Move(ctx context.Context, userID, id, parentID string) (Folder, 
 		if _, err := tx.Exec(ctx, `LOCK TABLE folders IN SHARE ROW EXCLUSIVE MODE`); err != nil {
 			return err
 		}
-		folder, err := get(ctx, tx, userID, id, "")
+		folder, err := CanAccess(ctx, tx, userID, id, NoLock)
 		if err != nil {
 			return err
 		}
@@ -146,7 +157,7 @@ func (s *Store) Move(ctx context.Context, userID, id, parentID string) (Folder, 
 		}
 		owner := ""
 		if parentID != "" {
-			parent, err := get(ctx, tx, userID, parentID, "")
+			parent, err := CanAccess(ctx, tx, userID, parentID, NoLock)
 			if err != nil {
 				return err
 			}
@@ -182,7 +193,7 @@ func (s *Store) Move(ctx context.Context, userID, id, parentID string) (Folder, 
 		if err != nil {
 			return err
 		}
-		moved, err = get(ctx, tx, userID, id, "")
+		moved, err = CanAccess(ctx, tx, userID, id, NoLock)
 		return err
 	})
 	return moved, constraint(err)
@@ -191,7 +202,7 @@ func (s *Store) Move(ctx context.Context, userID, id, parentID string) (Folder, 
 // Delete removes an empty folder.
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		folder, err := get(ctx, tx, userID, id, " FOR UPDATE")
+		folder, err := CanAccess(ctx, tx, userID, id, LockUpdate)
 		if err != nil {
 			return err
 		}

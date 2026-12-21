@@ -2,13 +2,11 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { SyncState } from '../../gen/glint/v1/connection_pb';
-import { createStore } from '../../store';
-import { QueryPage } from './QueryPage';
+import { renderRoutes } from '../../test-utils';
+import { QueryPage, SavedChartPage } from './QueryPage';
 import { locate } from './querySlice';
 import { SchemaBrowser } from './SchemaBrowser';
 
@@ -49,17 +47,14 @@ beforeEach(() => {
   api.runQuery.mockReset();
 });
 
-function renderPage() {
-  render(
-    <Provider store={createStore()}>
-      <MantineProvider env="test">
-        <MemoryRouter initialEntries={['/query']}>
-          <Routes>
-            <Route path="/query/:connectionId?" element={<QueryPage />} />
-          </Routes>
-        </MemoryRouter>
-      </MantineProvider>
-    </Provider>,
+function renderPage(path = '/query') {
+  return renderRoutes(
+    [
+      { path: '/query/:connectionId?', element: <QueryPage /> },
+      { path: '/charts/:chartId', element: <SavedChartPage /> },
+      { path: '*', element: <p>Elsewhere</p> },
+    ],
+    path,
   );
 }
 

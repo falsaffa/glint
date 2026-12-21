@@ -1,0 +1,253 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { renderRoutes } from '../../test-utils';
+import { QueryPage, SavedChartPage } from './QueryPage';
+
+const api = vi.hoisted(() => ({
+  listConnections: vi.fn(),
+  getSchema: vi.fn(),
+  runQuery: vi.fn(),
+  listFolders: vi.fn(),
+  getChart: vi.fn(),
+  createChart: vi.fn(),
+  updateChart: vi.fn(),
+}));
+vi.mock('../../api/clients', () => ({
+  connectionClient: api,
+  schemaClient: api,
+  queryClient: api,
+  folderClient: api,
+  chartClient: api,
+}));
+vi.mock('./SqlEditor', () => ({
+  SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <textarea aria-label="SQL" value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
+vi.mock('../../charts/EChart', () => ({
+  default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
+}));
+
+const connection = {
+  id: 'c1',
+  name: 'Shop',
+  host: 'db',
+  port: 5432,
+  database: 'shop',
+  username: 'reader',
+  sslMode: 2,
+  syncState: SyncState.SUCCEEDED,
+  syncError: '',
+  syncedAt: timestampFromMs(0),
+};
+
+const result = {
+  outcome: {
+    case: 'result',
+    value: {
+      columns: [
+        { name: 'city', type: 'text' },
+        { name: 'total', type: 'int8' },
+      ],
+      rows: [{ values: [{ text: 'Oslo' }, { text: '1' }] }, { values: [{ text: 'Rome' }, { text: '2' }] }],
+      truncated: false,
+      durationMs: 1n,
+    },
+  },
+};
+
+const config = { version: 1, type: 'pie', slices: { column: 'city' }, value: { column: 'total' } };
+const stored = (changes = {}) => ({
+  id: 'k1',
+  folderId: 'f',
+  name: 'Totals',
+  description: 'By city',
+  connectionId: 'c1',
+  sql: 'SELECT city, total FROM t',
+  // As Postgres returns jsonb: its own spacing and key order.
+  config: '{"type": "pie", "value": {"column": "total"}, "slices": {"column": "city"}, "version": 1}',
+  version: 3n,
+  ...changes,
+});
+
+beforeEach(() => {
+  api.listConnections
+    .mockReset()
+    .mockResolvedValue({ connections: [connection, { ...connection, id: 'c2', name: 'Warehouse' }] });
+  api.getSchema.mockReset().mockResolvedValue({ tables: [] });
+  api.runQuery.mockReset().mockResolvedValue(result);
+  api.listFolders.mockReset().mockResolvedValue({
+    folders: [
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+    ],
+  });
+  api.getChart.mockReset().mockResolvedValue({ chart: stored() });
+  api.createChart.mockReset();
+  api.updateChart.mockReset();
+});
+
+function renderPage(path: string) {
+  return renderRoutes(
+    [
+      { path: '/query/:connectionId?', element: <QueryPage /> },
+      { path: '/charts/:chartId', element: <SavedChartPage /> },
+      { path: '*', element: <p>Elsewhere</p> },
+    ],
+    path,
+  );
+}
+
+const saveButton = () => screen.findByRole('button', { name: 'Save' });
+
+test('saves a new chart in My Folder, and then shows it as saved', async () => {
+  api.createChart.mockImplementation(({ folderId, input }) =>
+    Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n } }),
+  );
+  const { router } = renderPage('/query');
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT city, total FROM t' } });
+  // There's no chart to save until the query has run.
+  expect((await saveButton()).hasAttribute('disabled')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await screen.findByText('Oslo');
+  await waitFor(async () => expect((await saveButton()).hasAttribute('disabled')).toBe(false));
+  fireEvent.change(screen.getByLabelText('Chart name'), { target: { value: 'Totals' } });
+
+  fireEvent.click(await saveButton());
+  const dialog = await screen.findByRole('dialog', { name: 'Save chart' });
+  expect((within(dialog).getByLabelText(/Name/) as HTMLInputElement).value).toBe('Totals');
+  expect(await within(dialog).findByRole('button', { name: 'Folder: My Folder' })).toBeTruthy();
+  fireEvent.change(within(dialog).getByLabelText(/Description/), { target: { value: 'By city' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => expect(router.state.location.pathname).toBe('/charts/new'));
+  const { folderId, input } = api.createChart.mock.calls[0]![0];
+  expect(folderId).toBe('m');
+  expect(input).toMatchObject({
+    name: 'Totals',
+    description: 'By city',
+    connectionId: 'c1',
+    sql: 'SELECT city, total FROM t',
+  });
+  // The suggested chart, as the format describes it.
+  expect(JSON.parse(input.config)).toMatchObject({ version: 1, type: 'series', x: { column: 'city' } });
+  expect(await screen.findByRole('button', { name: 'Saved' })).toBeTruthy();
+  // The results stay. It's already open, so it isn't fetched or run again.
+  expect(screen.getByText('Oslo')).toBeTruthy();
+  expect(api.getChart).not.toHaveBeenCalled();
+  expect(api.runQuery).toHaveBeenCalledTimes(1);
+});
+
+test('opens a saved chart and runs its query', async () => {
+  renderPage('/charts/k1');
+  expect(await screen.findByDisplayValue('Totals')).toBeTruthy();
+  expect(screen.getByDisplayValue('By city')).toBeTruthy();
+  expect((screen.getByLabelText('SQL') as HTMLTextAreaElement).value).toBe('SELECT city, total FROM t');
+  await waitFor(() =>
+    expect(api.runQuery).toHaveBeenCalledWith(
+      { connectionId: 'c1', sql: 'SELECT city, total FROM t' },
+      expect.anything(),
+    ),
+  );
+  // It opens on the chart, as saved, and spacing or key order isn't a change.
+  expect(await screen.findByRole('img')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Saved' }).hasAttribute('disabled')).toBe(true);
+});
+
+test('saves changes over the saved chart, and discards them', async () => {
+  api.updateChart.mockImplementation(({ id, input }) =>
+    Promise.resolve({ chart: { ...stored(), ...input, id, version: 4n } }),
+  );
+  renderPage('/charts/k1');
+  const sql = await screen.findByLabelText('SQL');
+  await screen.findByRole('button', { name: 'Saved' });
+
+  fireEvent.change(sql, { target: { value: 'SELECT city, total FROM t2' } });
+  fireEvent.click(await saveButton());
+  await screen.findByRole('button', { name: 'Saved' });
+  expect(api.updateChart).toHaveBeenCalledTimes(1);
+  const { id, version, input } = api.updateChart.mock.calls[0]![0];
+  expect([id, version, input.sql, input.name]).toEqual(['k1', 3n, 'SELECT city, total FROM t2', 'Totals']);
+  expect(JSON.parse(input.config)).toEqual(config);
+
+  // The next save starts from the version just saved.
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Changed' } });
+  fireEvent.click(screen.getByRole('button', { name: 'More ways to save' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Discard changes' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard changes' }));
+  expect(await screen.findByDisplayValue('By city')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
+});
+
+test('offers Save as when someone else saved first', async () => {
+  api.updateChart.mockRejectedValue(
+    new ConnectError('Someone else saved this chart since you opened it.', Code.Aborted),
+  );
+  api.createChart.mockImplementation(({ folderId, input }) =>
+    Promise.resolve({ chart: { ...stored(), ...input, id: 'copy', folderId, version: 1n } }),
+  );
+  const { router } = renderPage('/charts/k1');
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 2' } });
+  fireEvent.click(await saveButton());
+  const conflict = await screen.findByRole('dialog', { name: 'Someone else saved this chart' });
+  fireEvent.click(within(conflict).getByRole('button', { name: 'Save as…' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Save as a new chart' });
+  expect((within(dialog).getByLabelText(/Name/) as HTMLInputElement).value).toBe('Totals (copy)');
+  // It stays beside the original.
+  expect(await within(dialog).findByRole('button', { name: 'Folder: Organization › Finance' })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/charts/copy'));
+  expect(api.createChart.mock.calls[0]![0]).toMatchObject({
+    folderId: 'f',
+    input: { name: 'Totals (copy)', sql: 'SELECT 2' },
+  });
+});
+
+test('asks for a database when the chart’s connection was deleted', async () => {
+  api.getChart.mockResolvedValue({ chart: stored({ connectionId: '' }) });
+  renderPage('/charts/k1');
+  expect(await screen.findByText(/database connection was deleted/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Run' }).hasAttribute('disabled')).toBe(true);
+  expect(api.runQuery).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('combobox', { name: 'Database' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Warehouse' }));
+  // Choosing one runs the query, and is a change to save.
+  await waitFor(() =>
+    expect(api.runQuery).toHaveBeenCalledWith({ connectionId: 'c2', sql: stored().sql }, expect.anything()),
+  );
+  expect(await saveButton()).toBeTruthy();
+});
+
+test('asks before leaving with changes', async () => {
+  const { router } = renderPage('/charts/k1');
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 2' } });
+  await act(() => router.navigate('/browse'));
+  const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(router.state.location.pathname).toBe('/charts/k1');
+
+  await act(() => router.navigate('/browse'));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave' }));
+  expect(await screen.findByText('Elsewhere')).toBeTruthy();
+});
+
+test('a new chart switches database without asking', async () => {
+  const { router } = renderPage('/query/c1');
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 1' } });
+  await act(() => router.navigate('/query/c2'));
+  expect(router.state.location.pathname).toBe('/query/c2');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('refuses a chart from a newer release', async () => {
+  api.getChart.mockResolvedValue({ chart: stored({ config: '{"version": 99}' }) });
+  renderPage('/charts/k1');
+  expect(await screen.findByText(/saved by a newer release of Glint/)).toBeTruthy();
+});
