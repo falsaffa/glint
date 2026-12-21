@@ -348,7 +348,7 @@ test('lists dashboards with the charts, sorted by name among them', async () => 
   expect(within(row('Overview')).getByText('Every week')).toBeTruthy();
 });
 
-test('creates a dashboard in the folder being shown, and opens it', async () => {
+test('creates a dashboard in the folder being shown, and opens it to edit', async () => {
   api.createDashboard.mockResolvedValue({ dashboard: { id: 'b9' } });
   const { router } = renderRoutes(
     [
@@ -363,6 +363,7 @@ test('creates a dashboard in the folder being shown, and opens it', async () => 
   fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'Overview' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create dashboard' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b9'));
+  expect(router.state.location.state).toEqual({ edit: true });
   expect(api.createDashboard).toHaveBeenCalledWith({
     folderId: 'r',
     input: { name: 'Overview', description: '', charts: [] },

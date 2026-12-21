@@ -9,8 +9,11 @@ import { openDashboard } from './dashboardSlice';
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
   runDashboardChart: vi.fn(),
+  updateDashboard: vi.fn(),
+  createDashboard: vi.fn(),
+  listFolders: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ dashboardClient: api }));
+vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api }));
 vi.mock('../../charts/EChart', () => ({
   default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
 }));
@@ -48,6 +51,14 @@ const sales = (charts: object[]) => ({
 });
 
 beforeEach(() => {
+  api.updateDashboard.mockReset();
+  api.createDashboard.mockReset();
+  api.listFolders.mockReset().mockResolvedValue({
+    folders: [
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+    ],
+  });
   api.getDashboard
     .mockReset()
     .mockResolvedValue(
@@ -165,4 +176,167 @@ test('says why a dashboard can’t be opened', async () => {
   api.getDashboard.mockRejectedValue(new ConnectError('This dashboard doesn’t exist any more.', Code.NotFound));
   renderPage();
   expect(await screen.findByText('This dashboard doesn’t exist any more.')).toBeTruthy();
+});
+
+// Saving echoes the dashboard back, a version on, with ids for new charts.
+function saveEchoes() {
+  api.updateDashboard.mockImplementation(({ id, version, input }) =>
+    Promise.resolve({
+      dashboard: {
+        id,
+        folderId: 'f',
+        version: version + 1n,
+        ...input,
+        charts: input.charts.map((c: { id: string }, i: number) => ({ ...c, id: c.id || `saved-${i}` })),
+      },
+    }),
+  );
+}
+
+async function startEditing() {
+  const view = renderPage();
+  await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await screen.findByRole('button', { name: 'Move Revenue' });
+  return view;
+}
+
+const places = () =>
+  (api.updateDashboard.mock.lastCall![0].input.charts as { title: string; place: object }[]).map(({ title, place }) => [
+    title,
+    place,
+  ]);
+
+test('edit mode moves and resizes charts with the keyboard, and Save saves the layout', async () => {
+  saveEchoes();
+  await startEditing();
+  // Outside edit mode there were no handles; now each chart has them.
+  expect(screen.getByRole('button', { name: 'Resize Orders' })).toBeTruthy();
+  const save = screen.getByRole('button', { name: 'Save' });
+  expect(save.hasAttribute('disabled')).toBe(true);
+
+  // Orders moves left onto Revenue, which it pushes down, and Refunds with it.
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Orders' }), { key: 'ArrowLeft' });
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Resize Revenue' }), { key: 'ArrowDown' });
+  await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Dashboard name' }), { target: { value: 'Sales 2026' } });
+  fireEvent.click(save);
+
+  await screen.findByRole('button', { name: 'Edit' });
+  const sent = api.updateDashboard.mock.lastCall![0];
+  expect([sent.id, sent.version, sent.input.name]).toEqual(['b1', 2n, 'Sales 2026']);
+  expect(places()).toEqual([
+    ['Revenue', { column: 0, row: 6, width: 8, height: 7 }],
+    ['Orders', { column: 7, row: 0, width: 8, height: 6 }],
+    ['Refunds', { column: 0, row: 13, width: 8, height: 6 }],
+  ]);
+  expect(screen.getByRole('heading', { name: 'Sales 2026' })).toBeTruthy();
+  // Saving doesn't run the charts again.
+  expect(api.runDashboardChart).toHaveBeenCalledTimes(2);
+});
+
+test('dragging a chart shows where it will land, and drops it there', async () => {
+  saveEchoes();
+  await startEditing();
+  const handle = screen.getByRole('button', { name: 'Move Orders' });
+  // Before the page has a width, a column and a row are each 66 pixels, gap included.
+  fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500, clientY: 100 });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 500 - 66 * 8, clientY: 100 + 66 * 7 });
+  const shadow = await screen.findByTestId('landing-shadow');
+  // Dropped onto Refunds, below Revenue, it floats up to just under Revenue, and pushes Refunds down.
+  expect(shadow.style.gridColumn).toBe('1 / span 8');
+  expect(shadow.style.gridRow).toBe('7 / span 6');
+  expect(box('Refunds').parentElement!.style.gridRow).toBe('13 / span 6');
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 500 - 66 * 8, clientY: 100 + 66 * 7 });
+  expect(screen.queryByTestId('landing-shadow')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('button', { name: 'Edit' });
+  expect(places()).toEqual([
+    ['Revenue', { column: 0, row: 0, width: 8, height: 6 }],
+    ['Orders', { column: 0, row: 6, width: 8, height: 6 }],
+    ['Refunds', { column: 0, row: 12, width: 8, height: 6 }],
+  ]);
+});
+
+test('duplicates and removes charts, and a copy gets its id from the server', async () => {
+  saveEchoes();
+  await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+  // The copy shows the original's results straight away.
+  expect(await within(await screen.findByRole('region', { name: 'Revenue (copy)' })).findByRole('img')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Orders' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Orders' })).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('button', { name: 'Edit' });
+  const charts = api.updateDashboard.mock.lastCall![0].input.charts as { id: string; title: string; sql: string }[];
+  expect(charts.map(({ id, title }) => [id, title])).toEqual([
+    ['a', 'Revenue'],
+    ['c', 'Refunds'],
+    ['', 'Revenue (copy)'],
+  ]);
+  expect(charts[2]!.sql).toBe(charts[0]!.sql);
+  // The saved copy keeps its results under its new id.
+  expect(within(box('Revenue (copy)')).getByRole('img')).toBeTruthy();
+});
+
+test('Cancel asks before dropping changes', async () => {
+  await startEditing();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  // With no changes, it just stops editing.
+  await screen.findByRole('button', { name: 'Edit' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Move Orders' }), { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+  await screen.findByRole('button', { name: 'Edit' });
+  expect(box('Orders').parentElement!.style.gridRow).toBe('1 / span 6');
+  expect(api.updateDashboard).not.toHaveBeenCalled();
+});
+
+test('offers Save as… when someone else saved first', async () => {
+  const { ConnectError, Code } = await import('@connectrpc/connect');
+  api.updateDashboard.mockRejectedValue(new ConnectError('Someone else saved this dashboard.', Code.Aborted));
+  api.createDashboard.mockResolvedValue({ dashboard: { id: 'b2' } });
+  const { router } = await startEditing();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Orders' }), { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const conflict = await screen.findByRole('dialog', { name: 'Someone else saved this dashboard' });
+  fireEvent.click(within(conflict).getByRole('button', { name: 'Save as…' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Save as a new dashboard' });
+  expect((within(dialog).getByLabelText(/Name/) as HTMLInputElement).value).toBe('Sales (copy)');
+  expect(await within(dialog).findByRole('button', { name: 'Location: Organization › Finance' })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b2'));
+  const { folderId, input } = api.createDashboard.mock.lastCall![0];
+  expect([folderId, input.name, input.charts.length]).toEqual(['f', 'Sales (copy)', 3]);
+});
+
+test('asks before leaving with unsaved changes', async () => {
+  const { router } = await startEditing();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Orders' }), { key: 'ArrowDown' });
+  await act(() => router.navigate('/browse'));
+  const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(router.state.location.pathname).toBe('/dashboards/b1');
+
+  await act(() => router.navigate('/browse'));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave' }));
+  expect(await screen.findByText('Elsewhere')).toBeTruthy();
+});
+
+test('a new dashboard opens in edit mode', async () => {
+  api.getDashboard.mockResolvedValue(sales([]));
+  renderRoutes([{ path: '/dashboards/:dashboardId', element: <DashboardPage /> }], {
+    pathname: '/dashboards/b1',
+    state: { edit: true },
+  });
+  expect(await screen.findByRole('textbox', { name: 'Dashboard name' })).toBeTruthy();
 });

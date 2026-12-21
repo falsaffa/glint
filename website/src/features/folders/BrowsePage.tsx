@@ -169,7 +169,7 @@ export function BrowsePage() {
                 input: { name, description: '', charts: [] },
               });
               if (dashboard) {
-                void navigate(`/dashboards/${dashboard.id}`);
+                void navigate(`/dashboards/${dashboard.id}`, { state: { edit: true } });
               }
             }}
           />

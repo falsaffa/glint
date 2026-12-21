@@ -5,8 +5,12 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-rout
 
 import { createStore } from './store';
 
-/** Renders routes in a data router, as the app has, starting at a path. */
-export function renderRoutes(routes: RouteObject[], path: string, store = createStore()) {
+/** Renders routes in a data router, as the app has, starting at a path, with any state it has. */
+export function renderRoutes(
+  routes: RouteObject[],
+  path: string | { pathname: string; state?: unknown },
+  store = createStore(),
+) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <Provider store={store}>

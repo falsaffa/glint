@@ -1,4 +1,4 @@
-import { Alert, Box, Center, Loader, Paper, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Box, Center, Group, Loader, Menu, Paper, Text, Tooltip } from '@mantine/core';
 import { useMemo } from 'react';
 
 import { Chart, ChartProblems } from '../../charts/Chart';
@@ -6,6 +6,7 @@ import type { ChartConfig } from '../../charts/config';
 import { upgradeConfig } from '../../charts/upgrade';
 import { validateConfig, type Checked } from '../../charts/validate';
 import type { ChartRun, DashboardChart } from './dashboardSlice';
+import type { Handles } from './DashboardGrid';
 
 /** A saved config, upgraded to the latest version and checked, ready to draw. */
 export function openConfig(json: string): Checked<ChartConfig> {
@@ -24,10 +25,17 @@ export function openConfig(json: string): Checked<ChartConfig> {
 interface Props {
   chart: DashboardChart;
   run: ChartRun | undefined;
+  /** In edit mode: the handles that move and resize it, and what its menu does. */
+  editing?: {
+    handles: Handles | null;
+    onDuplicate: () => void;
+    onRemove: () => void;
+  };
 }
 
 /** One chart on a dashboard: its title, its description, and the chart, or why it isn't there. */
-export function DashboardBox({ chart, run }: Props) {
+export function DashboardBox({ chart, run, editing }: Props) {
+  const handles = editing?.handles;
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   return (
     <Paper
@@ -36,11 +44,47 @@ export function DashboardBox({ chart, run }: Props) {
       withBorder
       p="sm"
       h="100%"
-      style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      shadow={handles?.dragging ? 'md' : undefined}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        position: 'relative',
+        ...(editing && { borderStyle: 'dashed' }),
+      }}
     >
-      <Text fw={600} size="sm" truncate="end" title={chart.title}>
-        {chart.title}
-      </Text>
+      <Group gap={4} wrap="nowrap">
+        {handles && (
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="sm"
+            aria-label={`Move ${chart.title}`}
+            title="Drag to move, or use the arrow keys"
+            {...handles.move}
+          >
+            ⠿
+          </ActionIcon>
+        )}
+        <Text fw={600} size="sm" truncate="end" title={chart.title} flex={1}>
+          {chart.title}
+        </Text>
+        {editing && (
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`Actions for ${chart.title}`}>
+                ⋯
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={editing.onDuplicate}>Duplicate</Menu.Item>
+              <Menu.Item color="red" onClick={editing.onRemove}>
+                Remove
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        )}
+      </Group>
       {chart.description && (
         <Tooltip label={chart.description} multiline maw={360} openDelay={300} withinPortal>
           <Text size="xs" c="dimmed" lineClamp={2}>
@@ -54,6 +98,21 @@ export function DashboardBox({ chart, run }: Props) {
           <Body title={chart.title} config={config} run={run} hasDatabase={chart.connectionId !== null} />
         </Box>
       </Box>
+      {handles && (
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          size="sm"
+          aria-label={`Resize ${chart.title}`}
+          title="Drag to resize, or use the arrow keys"
+          pos="absolute"
+          right={2}
+          bottom={2}
+          {...handles.resize}
+        >
+          ◢
+        </ActionIcon>
+      )}
     </Paper>
   );
 }

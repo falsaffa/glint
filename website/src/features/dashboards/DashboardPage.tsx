@@ -1,20 +1,60 @@
-import { Alert, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
-import { useEffect, useRef } from 'react';
-import { useLocation, useParams } from 'react-router';
+import {
+  Alert,
+  Button,
+  Card,
+  Group,
+  Loader,
+  Modal,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+  Tooltip,
+} from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
+import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { CreateFolderDialog } from '../folders/FolderDialogs';
+import { useFolders } from '../folders/useFolders';
 import { DashboardBox } from './DashboardBox';
 import { DashboardGrid } from './DashboardGrid';
-import { openDashboard, runCharts } from './dashboardSlice';
+import { DashboardLeaveGuard } from './DashboardLeaveGuard';
+import {
+  chartDuplicated,
+  chartPlaced,
+  chartRemoved,
+  dashboardDescribed,
+  dashboardNamed,
+  editCancelled,
+  editStarted,
+  hasDashboardChanges,
+  openDashboard,
+  runCharts,
+  saveDashboard,
+  toInput,
+  type Dashboard,
+} from './dashboardSlice';
+import { stackBelow } from './layout';
 
-/** A dashboard: its charts on the grid, each run afresh every time it opens. */
+type Dialog = 'discard' | 'conflict' | 'copy' | null;
+
+/** A dashboard: its charts on the grid, each run afresh every time it opens, and changed in edit mode. */
 export function DashboardPage() {
   const { dashboardId = '' } = useParams();
   const location = useLocation();
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const state = useAppSelector((s) => s.dashboard);
+  const changed = useAppSelector((s) => hasDashboardChanges(s.dashboard));
+  const narrow = useMediaQuery(`(max-width: ${stackBelow - 1}px)`);
   const running = useRef<{ abort: () => void } | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const run = () => {
     const saved = store.getState().dashboard.saved;
@@ -23,10 +63,15 @@ export function DashboardPage() {
   };
 
   // Each visit, such as from Browse, has a new key, and runs the charts again.
+  const openInEdit = (location.state as { edit?: boolean } | null)?.edit === true;
   useEffect(() => {
     const opening = dispatch(openDashboard(dashboardId));
     void opening.then((action) => {
       if (openDashboard.fulfilled.match(action)) {
+        // A new dashboard opens ready to edit.
+        if (openInEdit) {
+          dispatch(editStarted());
+        }
         run();
       }
     });
@@ -39,7 +84,7 @@ export function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashboardId, location.key, dispatch]);
 
-  const dashboard = state.id === dashboardId ? state.saved : null;
+  const saved = state.id === dashboardId ? state.saved : null;
   if (state.id === dashboardId && state.error) {
     return (
       <Alert color="red" title="This dashboard can’t be opened">
@@ -47,24 +92,105 @@ export function DashboardPage() {
       </Alert>
     );
   }
-  if (!dashboard) {
+  if (!saved) {
     return <Loader aria-label="Loading dashboard" />;
   }
+  const draft = state.draft;
+  const dashboard = draft ?? saved;
+
+  const save = async () => {
+    if (!draft) {
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    const action = await dispatch(saveDashboard(draft));
+    setSaving(false);
+    if (saveDashboard.rejected.match(action) && action.payload) {
+      if (action.payload.conflict) {
+        setDialog('conflict');
+      } else {
+        setSaveError(action.payload.message);
+      }
+    }
+  };
+  const cancel = () => {
+    setSaveError(null);
+    if (changed) {
+      setDialog('discard');
+    } else {
+      dispatch(editCancelled());
+    }
+  };
+  const close = () => setDialog(null);
+
   return (
     <Stack>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <div>
-          <Title order={2}>{dashboard.name}</Title>
-          {dashboard.description && (
-            <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
-              {dashboard.description}
-            </Text>
-          )}
-        </div>
-        <Button variant="default" onClick={run} disabled={dashboard.charts.length === 0}>
-          Refresh
-        </Button>
+        {draft ? (
+          <Stack gap="xs" flex={1} maw={640}>
+            <TextInput
+              aria-label="Dashboard name"
+              value={draft.name}
+              onChange={(event) => dispatch(dashboardNamed(event.currentTarget.value))}
+              maxLength={100}
+              size="md"
+              fw={700}
+              error={!draft.name.trim() && 'Give the dashboard a name.'}
+            />
+            <Textarea
+              aria-label="Description"
+              placeholder="Description"
+              value={draft.description}
+              onChange={(event) => dispatch(dashboardDescribed(event.currentTarget.value))}
+              maxLength={1000}
+              autosize
+              minRows={1}
+              maxRows={4}
+              size="sm"
+            />
+          </Stack>
+        ) : (
+          <div>
+            <Title order={2}>{saved.name}</Title>
+            {saved.description && (
+              <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+                {saved.description}
+              </Text>
+            )}
+          </div>
+        )}
+        {draft ? (
+          <Group gap="xs" wrap="nowrap">
+            <Button variant="default" onClick={cancel} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} loading={saving} disabled={!changed || !draft.name.trim()}>
+              Save
+            </Button>
+          </Group>
+        ) : (
+          <Group gap="xs" wrap="nowrap">
+            <Button variant="default" onClick={run} disabled={saved.charts.length === 0}>
+              Refresh
+            </Button>
+            <Tooltip label="Widen the window to edit the dashboard." disabled={!narrow}>
+              <Button
+                onClick={() => !narrow && dispatch(editStarted())}
+                data-disabled={narrow || undefined}
+                aria-disabled={narrow}
+              >
+                Edit
+              </Button>
+            </Tooltip>
+          </Group>
+        )}
       </Group>
+      {saveError && (
+        <Alert color="red" title="The dashboard wasn’t saved" withCloseButton onClose={() => setSaveError(null)}>
+          {saveError}
+        </Alert>
+      )}
       {dashboard.charts.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
@@ -72,10 +198,96 @@ export function DashboardPage() {
           </Text>
         </Card>
       ) : (
-        <DashboardGrid items={dashboard.charts}>
-          {(chart) => <DashboardBox chart={chart} run={state.runs[chart.id]} />}
+        <DashboardGrid
+          items={dashboard.charts}
+          onPlace={draft ? (id, place) => dispatch(chartPlaced({ id, place })) : undefined}
+        >
+          {(chart, handles) => (
+            <DashboardBox
+              chart={chart}
+              run={state.runs[chart.id]}
+              editing={
+                draft
+                  ? {
+                      handles,
+                      onDuplicate: () => dispatch(chartDuplicated(chart.id)),
+                      onRemove: () => dispatch(chartRemoved(chart.id)),
+                    }
+                  : undefined
+              }
+            />
+          )}
         </DashboardGrid>
       )}
+
+      <DashboardLeaveGuard dashboardId={dashboardId} />
+      {dialog === 'discard' && (
+        <Modal opened onClose={close} title="Discard changes?">
+          <Stack>
+            <Text size="sm">The dashboard goes back to how it was last saved.</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={close}>
+                Keep editing
+              </Button>
+              <Button
+                color="red"
+                onClick={() => {
+                  dispatch(editCancelled());
+                  close();
+                }}
+              >
+                Discard changes
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
+      {dialog === 'conflict' && (
+        <Modal opened onClose={close} title="Someone else saved this dashboard">
+          <Stack>
+            <Text size="sm">
+              It was saved since you opened it, so saving now would replace their changes. Save yours as a new dashboard
+              instead, so nothing is lost.
+            </Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={close}>
+                Cancel
+              </Button>
+              <Button onClick={() => setDialog('copy')}>Save as…</Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
+      {dialog === 'copy' && draft && <SaveAsDialog draft={draft} onClose={close} />}
     </Stack>
+  );
+}
+
+/** Saves the draft as a new dashboard, beside the original unless another folder is chosen. */
+function SaveAsDialog({ draft, onClose }: { draft: Dashboard; onClose: () => void }) {
+  const { items } = useFolders();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  if (!items) {
+    return null;
+  }
+  return (
+    <CreateFolderDialog
+      title="Save as a new dashboard"
+      action="Save"
+      allowTop={false}
+      folders={items}
+      initialLocation={draft.folderId}
+      initialName={`${draft.name} (copy)`.slice(0, 100)}
+      onClose={onClose}
+      onSubmit={async (folderId, name) => {
+        const { dashboard } = await dashboardClient.createDashboard({ folderId, input: { ...toInput(draft), name } });
+        if (dashboard) {
+          // The changes are in the copy now, so leaving the original isn't losing them.
+          dispatch(editCancelled());
+          void navigate(`/dashboards/${dashboard.id}`);
+        }
+      }}
+    />
   );
 }

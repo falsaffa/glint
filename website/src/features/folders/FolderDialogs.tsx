@@ -78,6 +78,7 @@ interface CreateFolderDialogProps {
   onClose: () => void;
   /** For making something else, such as a dashboard, which goes in a folder. */
   title?: string;
+  initialName?: string;
   action?: string;
   allowTop?: boolean;
 }
@@ -91,8 +92,9 @@ export function CreateFolderDialog({
   title = 'New folder',
   action = 'Create folder',
   allowTop = true,
+  initialName = '',
 }: CreateFolderDialogProps) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [location, setLocation] = useState(initialLocation);
   const { busy, error, run } = useAction(onClose);
   return (

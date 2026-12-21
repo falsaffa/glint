@@ -23,3 +23,5 @@ window.ResizeObserver = class {
 };
 
 Element.prototype.scrollIntoView = () => {};
+Element.prototype.setPointerCapture = () => {};
+Element.prototype.releasePointerCapture = () => {};
