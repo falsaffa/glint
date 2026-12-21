@@ -1,6 +1,6 @@
 # 008: More Filter Types, and Dashboard Filters
 
-Status: Proposed
+Status: Approved
 
 ## Goal
 
@@ -144,8 +144,8 @@ In edit mode, the dashboard gets an **Add filter** menu: **Date filter**, **Text
 │ Name   [Order date                        ] │
 │                                             │
 │ Linked to                       [Link all]  │
-│ ☑ Revenue by city · Order date              │
-│ ☑ Orders per month · Created at             │
+│ ☐ Revenue by city · Order date              │
+│ ☐ Orders per month · Created at             │
 │ ☐ Refunds · Refunded at                     │
 │                                             │
 │ Starts as  [Each chart's own ▾]             │
@@ -154,7 +154,7 @@ In edit mode, the dashboard gets an **Add filter** menu: **Date filter**, **Text
 ```
 
 - **Linked to** lists every Chart Filter of the same kind on the dashboard's charts, by chart and filter name. Filters of other kinds aren't listed, so a date filter can't be linked to a text filter.
-- A new **date filter** starts linked to every date Chart Filter on the dashboard, since most dashboards have one period. Filters of the other kinds start linked to none, because two text filters, such as status and region, rarely mean the same thing.
+- A new filter of any kind starts linked to nothing. The owner checks the Chart Filters it should change, or uses **Link all**.
 - A Chart Filter links to at most one dashboard filter. One that's already linked elsewhere shows where, and checking it here moves it.
 - **Starts as** is the value the dashboard opens with. By default it's **Each chart's own**, which changes nothing, so each chart runs as its SQL says until someone chooses a value. It can also be a value, such as "Last 30 days".
 - The name defaults to the first linked Chart Filter's name, or "Date", "Text", "Number", or "True/false".
@@ -256,7 +256,7 @@ message DashboardFilter {
 - [ ] A Chart Filter only holds targets of one kind.
 - [ ] Charts copied into a dashboard keep their filters, and the dashboard's chart editor can change them.
 - [ ] In edit mode, a dashboard filter of each kind can be added, named, linked to Chart Filters of its kind only, given a starting value, moved, and removed.
-- [ ] A new date filter starts linked to every date Chart Filter, and other kinds to none.
+- [ ] A new dashboard filter of any kind starts linked to nothing.
 - [ ] Changing a dashboard filter's value runs only its linked charts again, doesn't enable Save, and is kept in the address.
 - [ ] Removing a chart or a Chart Filter removes its links, and the server refuses a save with a link that doesn't fit.
 - [ ] Charts and dashboards saved before this change open and save unchanged, with their filters as date filters.
@@ -273,7 +273,7 @@ Finding and rewriting are covered by fixture tests, as in 005. Integration tests
 
 ## Decisions to Confirm
 
-- **A new date filter links to every date Chart Filter at once; other kinds link to none.** You asked to link "any and all", so date filters start with all, which fits most dashboards. Text, number, and true/false filters on different columns rarely mean the same thing, so the owner picks. Alternatively, every kind could start with all, or none.
+- **A new dashboard filter starts linked to nothing,** whatever its kind. The owner chooses its links, or uses Link all. (Confirmed.)
 - **The column's type decides the kind when Glint knows it, and the literal otherwise.** This keeps `status = '1'` a text filter. The alternative, the literal always, would make it a number filter.
 - **Text pickers read the column's values from the customer's database when they open,** limited to 500 and never stored. Alternatively, the picker could only offer the values written in the SQL, with no extra query.
 - **Dashboard charts keep their Chart Filters,** which changes 006, because a dashboard filter needs something on each chart to link to.
