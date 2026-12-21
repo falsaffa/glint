@@ -152,8 +152,7 @@ async function save() {
 
 test('a chart is changed in the chart editor, and saved with the dashboard', async () => {
   const { router } = await startEditing();
-  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit chart' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Revenue' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1/charts/a'));
 
   const sql = (await screen.findByLabelText('SQL')) as HTMLTextAreaElement;
@@ -215,8 +214,7 @@ test('a new chart is written in the editor, and goes at the bottom', async () =>
 
 test('Cancel in the editor goes back without changing the chart', async () => {
   const { router } = await startEditing();
-  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit chart' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Revenue' }));
   fireEvent.change(await screen.findByLabelText('Chart name'), { target: { value: 'Changed' } });
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1'));

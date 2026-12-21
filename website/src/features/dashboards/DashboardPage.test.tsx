@@ -290,12 +290,10 @@ test('dragging a chart shows where it will land, and drops it there', async () =
 test('duplicates and removes charts, and a copy gets its id from the server', async () => {
   saveEchoes();
   await startEditing();
-  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate Revenue' }));
   // The copy shows the original's results straight away.
   expect(await within(await screen.findByRole('region', { name: 'Revenue (copy)' })).findByRole('img')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Actions for Orders' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Orders' }));
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Orders' })).toBeNull());
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));

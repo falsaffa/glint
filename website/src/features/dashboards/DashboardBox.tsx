@@ -1,10 +1,11 @@
-import { ActionIcon, Alert, Box, Center, Group, Loader, Menu, Paper, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
 import { useMemo } from 'react';
 
 import { Chart, ChartProblems } from '../../charts/Chart';
 import type { ChartConfig } from '../../charts/config';
 import { upgradeConfig } from '../../charts/upgrade';
 import { validateConfig, type Checked } from '../../charts/validate';
+import { DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
 import type { ChartRun, DashboardChart } from './dashboardSlice';
 import type { Handles } from './DashboardGrid';
 
@@ -25,7 +26,7 @@ export function openConfig(json: string): Checked<ChartConfig> {
 interface Props {
   chart: DashboardChart;
   run: ChartRun | undefined;
-  /** In edit mode: the handles that move and resize it, and what its menu does. */
+  /** In edit mode: the handles that move and resize it, and what its buttons do. */
   editing?: {
     handles: Handles | null;
     onEdit: () => void;
@@ -71,20 +72,41 @@ export function DashboardBox({ chart, run, editing }: Props) {
           {chart.title}
         </Text>
         {editing && (
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`Actions for ${chart.title}`}>
-                ⋯
+          <Group gap={2} wrap="nowrap">
+            <Tooltip label="Edit chart" withinPortal>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label={`Edit ${chart.title}`}
+                onClick={editing.onEdit}
+              >
+                <PencilIcon size={14} />
               </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={editing.onEdit}>Edit chart</Menu.Item>
-              <Menu.Item onClick={editing.onDuplicate}>Duplicate</Menu.Item>
-              <Menu.Item color="red" onClick={editing.onRemove}>
-                Remove
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+            </Tooltip>
+            <Tooltip label="Duplicate" withinPortal>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label={`Duplicate ${chart.title}`}
+                onClick={editing.onDuplicate}
+              >
+                <DuplicateIcon size={14} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Remove" withinPortal>
+              <ActionIcon
+                variant="subtle"
+                color="red"
+                size="sm"
+                aria-label={`Remove ${chart.title}`}
+                onClick={editing.onRemove}
+              >
+                <TrashIcon size={14} />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
         )}
       </Group>
       {chart.description && (
