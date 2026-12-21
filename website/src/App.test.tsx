@@ -70,17 +70,26 @@ test('signs out', async () => {
   expect(api.signOut).toHaveBeenCalledOnce();
 });
 
-test('the account menu switches between light, dark, and the system theme', async () => {
+test('the account menu’s Theme item chooses light, dark, or the system theme', async () => {
   api.getCurrentUser.mockResolvedValue({ user });
   renderApp();
-  fireEvent.click(await screen.findByRole('button', { name: 'Tess Ting' }));
-  const theme = await screen.findByRole('radiogroup', { name: 'Theme' });
-  fireEvent.click(within(theme).getByRole('radio', { name: 'Dark' }));
-  await waitFor(() => expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('dark'));
+  const choose = async (label: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Tess Ting' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Theme/ }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: label }));
+    await waitFor(() => expect(screen.queryByRole('menuitemradio', { name: label })).toBeNull());
+  };
+  await choose('Dark');
+  expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('dark');
   expect(localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
-  fireEvent.click(within(theme).getByRole('radio', { name: 'Light' }));
-  await waitFor(() => expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('light'));
-  fireEvent.click(within(theme).getByRole('radio', { name: 'System' }));
+  await choose('Light');
+  expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('light');
+  // The Theme item says what's chosen.
+  fireEvent.click(screen.getByRole('button', { name: 'Tess Ting' }));
+  expect((await screen.findByRole('menuitem', { name: /^Theme/ })).textContent).toContain('Light');
+  fireEvent.click(screen.getByRole('button', { name: 'Tess Ting' }));
+  await waitFor(() => expect(screen.queryByRole('menuitem', { name: /^Theme/ })).toBeNull());
+  await choose('System');
   expect(localStorage.getItem('mantine-color-scheme-value')).toBe('auto');
 });
 

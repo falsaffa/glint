@@ -1,24 +1,35 @@
 import {
   Avatar,
-  Box,
+  Group,
   Menu,
-  SegmentedControl,
   Text,
   UnstyledButton,
   useMantineColorScheme,
   type MantineColorScheme,
 } from '@mantine/core';
 
+import { useState } from 'react';
+
 import { useAppDispatch } from '../../store';
 import { signOut, type CurrentUser } from './sessionSlice';
+
+const themes: { value: MantineColorScheme; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  // Follows the computer's setting.
+  { value: 'auto', label: 'System' },
+];
 
 /** The signed-in user's initials, which open a menu to choose light or dark, and to sign out. */
 export function UserMenu({ user }: { user: CurrentUser }) {
   const dispatch = useAppDispatch();
   const name = user.name || user.email || 'Account';
   const { colorScheme, setColorScheme } = useMantineColorScheme();
+  // The theme choices open on hover, the arrow key, or a click. A click only opens them,
+  // since the pointer has usually opened them by hovering on its way.
+  const [themesOpen, setThemesOpen] = useState(false);
   return (
-    <Menu position="bottom-end">
+    <Menu position="bottom-end" onClose={() => setThemesOpen(false)}>
       <Menu.Target>
         <UnstyledButton aria-label={name} title={name} style={{ borderRadius: '50%' }}>
           <Avatar name={name} color="initials" size={34} />
@@ -38,24 +49,33 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           </Menu.Label>
         )}
         <Menu.Divider />
-        <Box px="xs" py={4}>
-          <Text size="xs" c="dimmed" mb={4} id="theme-label">
-            Theme
-          </Text>
-          {/* Mantine keeps the choice in this browser. System follows the computer's setting. */}
-          <SegmentedControl
-            aria-labelledby="theme-label"
-            size="xs"
-            fullWidth
-            value={colorScheme}
-            onChange={(value) => setColorScheme(value as MantineColorScheme)}
-            data={[
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'auto', label: 'System' },
-            ]}
-          />
-        </Box>
+        {/* Mantine keeps the choice in this browser. */}
+        <Menu.Sub position="left-start" opened={themesOpen} onChange={setThemesOpen}>
+          <Menu.Sub.Target>
+            <Menu.Sub.Item
+              onClick={() => setThemesOpen(true)}
+              rightSection={
+                <Group gap={6} wrap="nowrap">
+                  <Text size="xs" c="dimmed">
+                    {themes.find((theme) => theme.value === colorScheme)?.label}
+                  </Text>
+                  <span aria-hidden>‹</span>
+                </Group>
+              }
+            >
+              Theme
+            </Menu.Sub.Item>
+          </Menu.Sub.Target>
+          <Menu.Sub.Dropdown>
+            <Menu.RadioGroup value={colorScheme} onChange={(value) => setColorScheme(value as MantineColorScheme)}>
+              {themes.map(({ value, label }) => (
+                <Menu.RadioItem key={value} value={value} closeMenuOnClick>
+                  {label}
+                </Menu.RadioItem>
+              ))}
+            </Menu.RadioGroup>
+          </Menu.Sub.Dropdown>
+        </Menu.Sub>
         <Menu.Divider />
         <Menu.Item onClick={() => void dispatch(signOut())}>Sign out</Menu.Item>
       </Menu.Dropdown>
