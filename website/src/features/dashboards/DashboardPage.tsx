@@ -19,17 +19,23 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
+import { kindNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { DashboardBox } from './DashboardBox';
+import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardGrid } from './DashboardGrid';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 import {
   chartDuplicated,
   chartPlaced,
   chartRemoved,
+  currentValue,
   dashboardDescribed,
+  dashboardFilterAdded,
+  dashboardValuesLoaded,
   dashboardNamed,
   editCancelled,
   editStarted,
@@ -58,11 +64,26 @@ export function DashboardPage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  // Runs of the charts linked to a filter whose value changed.
+  const rerunning = useRef(new Set<{ abort: () => void }>());
 
   const run = () => {
     const saved = store.getState().dashboard.saved;
     running.current?.abort();
     running.current = saved ? dispatch(runCharts(saved)) : null;
+  };
+
+  /** Runs again the charts linked to a filter whose value changed, and only those. */
+  const rerunLinked = (filterId: string) => {
+    const saved = store.getState().dashboard.saved;
+    const filter = saved?.filters.find((f) => f.id === filterId);
+    if (!saved || !filter) {
+      return;
+    }
+    const request = dispatch(runCharts({ dashboard: saved, only: filter.links.map((l) => l.chartId) }));
+    rerunning.current.add(request);
+    void request.finally(() => rerunning.current.delete(request));
   };
 
   // Each visit, such as from Browse, has a new key, and runs the charts again.
@@ -72,6 +93,8 @@ export function DashboardPage() {
     if (store.getState().dashboard.draft?.id === dashboardId) {
       return;
     }
+    // A link can choose the filters' values.
+    dispatch(dashboardValuesLoaded(valuesFromSearch(window.location.search)));
     const opening = dispatch(openDashboard(dashboardId));
     void opening.then((action) => {
       if (openDashboard.fulfilled.match(action)) {
@@ -82,10 +105,12 @@ export function DashboardPage() {
         run();
       }
     });
+    const reruns = rerunning.current;
     return () => {
       opening.abort();
       running.current?.abort();
       running.current = null;
+      reruns.forEach((r) => r.abort());
     };
     // `run` reads the store when it's called, so it needn't be a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,6 +125,13 @@ export function DashboardPage() {
     setSaveError(null);
     const action = await dispatch(saveDashboard(draft));
     setSaving(false);
+    // Links may have changed, so charts with filter values run again.
+    if (saveDashboard.fulfilled.match(action)) {
+      const { values } = store.getState().dashboard;
+      if (action.payload.filters.some((f) => currentValue(f, values))) {
+        run();
+      }
+    }
     if (saveDashboard.rejected.match(action) && action.payload) {
       if (action.payload.conflict) {
         setDialog('conflict');
@@ -130,6 +162,17 @@ export function DashboardPage() {
       },
     ],
   ]);
+
+  // The values chosen go in the address once the dashboard is open, so a link shows the same.
+  const ready = state.id === dashboardId && state.saved?.id === dashboardId && !state.opening;
+  const values = state.values;
+  useEffect(() => {
+    if (ready) {
+      writeValuesToAddress(values);
+    }
+  }, [ready, values]);
+
+  const addFilter = (kind: Kind) => setSettingsFor(dispatch(dashboardFilterAdded(kind)).payload.id);
 
   const saved = state.id === dashboardId ? state.saved : null;
   if (state.id === dashboardId && state.error) {
@@ -204,6 +247,20 @@ export function DashboardPage() {
                 <Menu.Item onClick={() => setDialog('pick')}>Copy a saved chart…</Menu.Item>
               </Menu.Dropdown>
             </Menu>
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
+                  Add filter
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {(['date', 'text', 'number', 'boolean'] as const).map((kind) => (
+                  <Menu.Item key={kind} onClick={() => addFilter(kind)}>
+                    {kindNames[kind]} filter
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
             <Button variant="default" onClick={cancel} disabled={saving}>
               Cancel
             </Button>
@@ -241,6 +298,13 @@ export function DashboardPage() {
           {saveError}
         </Alert>
       )}
+      <DashboardFilterBar
+        dashboard={dashboard}
+        editing={draft !== null}
+        settingsFor={settingsFor}
+        onSettingsFor={setSettingsFor}
+        onValueChange={rerunLinked}
+      />
       {dashboard.charts.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
@@ -263,6 +327,9 @@ export function DashboardPage() {
                       onEdit: () => void navigate(`/dashboards/${dashboardId}/charts/${chart.id}`),
                       onDuplicate: () => dispatch(chartDuplicated(chart.id)),
                       onRemove: () => dispatch(chartRemoved(chart.id)),
+                      linkedTo: draft.filters
+                        .filter((f) => f.links.some((l) => l.chartId === chart.id))
+                        .map((f) => f.name.trim() || 'Untitled filter'),
                     }
                   : undefined
               }

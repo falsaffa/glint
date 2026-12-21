@@ -1,6 +1,6 @@
 # 008: More Filter Types, and Dashboard Filters
 
-Status: Approved
+Status: Built
 
 ## Goal
 
@@ -208,7 +208,9 @@ enum FilterKind {
 message FilterTarget {
   // … as now, and:
   FilterKind kind = 8;
-  FilterValue written_value = 9; // for any kind; `written` stays for dates
+  TextValues written_text = 9;      // what the SQL says, for each kind;
+  NumberRange written_number = 10;  // `written` stays for dates
+  BoolValue written_boolean = 11;
 }
 
 message FilterValue {
@@ -247,22 +249,29 @@ message DashboardFilter {
 
 ## Acceptance Criteria
 
-- [ ] The server finds text, number, and true/false conditions in every place 005 does, and offers none inside `OR`, `CASE`, or with a non-literal value.
-- [ ] Each target's kind comes from the column's type when it's known, and from the literal otherwise. The examples above are covered by tests.
-- [ ] Written values are put into words, as in the table above.
-- [ ] Each kind of value changes only its target's conditions, always as parameters. A test shows a text value containing SQL is treated only as a value.
-- [ ] Text values work on `text`, `varchar`, `uuid`, and enum columns, and number values on integer and numeric columns, against a real Postgres.
-- [ ] A value that doesn't fit the column fails the run with a message naming the filter.
-- [ ] The Query page shows a picker for each kind, and a text picker offers the column's values, read through `source.Query` and never stored.
-- [ ] A Chart Filter only holds targets of one kind.
-- [ ] Charts copied into a dashboard keep their filters, and the dashboard's chart editor can change them.
-- [ ] In edit mode, a dashboard filter of each kind can be added, named, linked to Chart Filters of its kind only, given a starting value, moved, and removed.
-- [ ] A new dashboard filter of any kind starts linked to nothing.
-- [ ] Changing a dashboard filter's value runs only its linked charts again, doesn't enable Save, and is kept in the address.
-- [ ] Removing a chart or a Chart Filter removes its links, and the server refuses a save with a link that doesn't fit.
-- [ ] Charts and dashboards saved before this change open and save unchanged, with their filters as date filters.
+- [x] The server finds text, number, and true/false conditions in every place 005 does, and offers none inside `OR`, `CASE`, or with a non-literal value.
+- [x] Each target's kind comes from the column's type when it's known, and from the literal otherwise. The examples above are covered by tests.
+- [x] Written values are put into words, as in the table above.
+- [x] Each kind of value changes only its target's conditions, always as parameters. A test shows a text value containing SQL is treated only as a value.
+- [x] Text values work on `text`, `varchar`, `uuid`, and enum columns, and number values on integer and numeric columns, against a real Postgres.
+- [x] A value that doesn't fit the column fails the run with a message naming the filter.
+- [x] The Query page shows a picker for each kind, and a text picker offers the column's values, read through `source.Query` and never stored.
+- [x] A Chart Filter only holds targets of one kind.
+- [x] Charts copied into a dashboard keep their filters, and the dashboard's chart editor can change them.
+- [x] In edit mode, a dashboard filter of each kind can be added, named, linked to Chart Filters of its kind only, given a starting value, moved, and removed.
+- [x] A new dashboard filter of any kind starts linked to nothing.
+- [x] Changing a dashboard filter's value runs only its linked charts again, doesn't enable Save, and is kept in the address.
+- [x] Removing a chart or a Chart Filter removes its links, and the server refuses a save with a link that doesn't fit.
+- [x] Charts and dashboards saved before this change open and save unchanged, with their filters as date filters.
 
 Finding and rewriting are covered by fixture tests, as in 005. Integration tests run rewritten SQL against a real Postgres. The pages are checked in a real browser.
+
+### Notes from building
+
+- A chart added while editing a dashboard gets an id the browser makes up, so a dashboard filter can link to it before it's saved. The server sees the id isn't the dashboard's, gives the chart its own, and moves the links with it.
+- Postgres checks an enum's values itself, when the query runs. When it refuses a text filter's value, the message names the filter. Glint checks numbers, IDs, and true/false before the query runs.
+- Escape in a picker closes its list of values first, and the picker only on a second press, so what's been chosen isn't lost.
+- When a chart edited in a dashboard last ran with values chosen for its filters, it runs again as written on the way back to the dashboard, so the dashboard never shows a filtered result as the chart's own.
 
 ## Build Order
 

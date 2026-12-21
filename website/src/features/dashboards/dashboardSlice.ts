@@ -1,11 +1,27 @@
-import { createAsyncThunk, createSlice, nanoid, type PayloadAction } from '@reduxjs/toolkit';
+import { create } from '@bufbuild/protobuf';
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import { chartClient, dashboardClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import type { Dashboard as DashboardMessage, RunDashboardChartResponse } from '../../gen/glint/v1/dashboard_pb';
+import {
+  DashboardFilterValueSchema,
+  type DashboardFilterValue,
+  type Dashboard as DashboardMessage,
+  type RunDashboardChartResponse,
+} from '../../gen/glint/v1/dashboard_pb';
+import { FilterValueSchema } from '../../gen/glint/v1/filter_pb';
 import type { RunQueryResponse } from '../../gen/glint/v1/query_pb';
-import { kindFromProto, kindToProto } from '../filters/value';
+import {
+  choiceFromProto,
+  choiceToProto,
+  fits,
+  kindFromProto,
+  kindNames,
+  kindToProto,
+  type FilterChoice,
+  type Kind,
+} from '../filters/value';
 import type { ChartFilter, QueryResult } from '../query/querySlice';
 import { arrange, floatUp, placeAtBottom, type Place } from './layout';
 
@@ -23,6 +39,23 @@ export interface DashboardChart {
   filters: ChartFilter[];
 }
 
+/** One of a dashboard chart's filters. */
+export interface FilterLink {
+  chartId: string;
+  filterId: string;
+}
+
+/** A dashboard filter: one value for some of its charts' filters, all of its kind. */
+export interface DashboardFilter {
+  id: string;
+  name: string;
+  kind: Kind;
+  /** Each chart filter is linked to at most one dashboard filter. */
+  links: FilterLink[];
+  /** The value the dashboard opens with. Null means each chart's own. */
+  startsAs: FilterChoice | null;
+}
+
 export interface Dashboard {
   id: string;
   folderId: string;
@@ -31,6 +64,8 @@ export interface Dashboard {
   version: number;
   /** In reading order. */
   charts: DashboardChart[];
+  /** In the order the filter bar shows them. */
+  filters: DashboardFilter[];
 }
 
 /** Where one chart's query is. Results are kept only while the dashboard is open. */
@@ -50,23 +85,44 @@ export interface DashboardState {
   draft: Dashboard | null;
   error: string | null;
   runs: Record<string, ChartRun>;
+  /** Values chosen for the dashboard's filters, for this viewing. They aren't changes to the dashboard. */
+  values: Record<string, FilterChoice>;
 }
 
-const initialState: DashboardState = { id: null, opening: null, saved: null, draft: null, error: null, runs: {} };
+const initialState: DashboardState = {
+  id: null,
+  opening: null,
+  saved: null,
+  draft: null,
+  error: null,
+  runs: {},
+  values: {},
+};
 
-/** Charts added while editing have ids of their own until they're saved, when the server gives them real ones. */
-const localPrefix = 'new-';
+/**
+ * Charts added while editing have ids of their own until they're saved, when
+ * the server gives them real ones. The server sees they aren't the
+ * dashboard's, and moves their links to the ids it gives.
+ */
+const newChartId = () => crypto.randomUUID();
 /** A new or copied chart's size: half the grid's width. */
 const newWidth = 16;
 const newHeight = 12;
 
-/** What saving sends: the draft, with no ids for charts the server hasn't seen. */
-export function toInput({ name, description, charts }: Dashboard) {
+/** What saving sends. */
+export function toInput({ name, description, charts, filters }: Dashboard) {
   return {
     name,
     description,
+    filters: filters.map((f) => ({
+      id: f.id,
+      name: f.name.trim(),
+      kind: kindToProto(f.kind),
+      links: f.links.map((l) => ({ ...l })),
+      startsAs: f.startsAs ? create(FilterValueSchema, { value: choiceToProto(f.startsAs) }) : undefined,
+    })),
     charts: charts.map(({ id, title, description, connectionId, sql, config, place, filters }) => ({
-      id: id.startsWith(localPrefix) ? '' : id,
+      id,
       title,
       description,
       connectionId: connectionId ?? '',
@@ -130,7 +186,60 @@ export function fromMessage(d: DashboardMessage): Dashboard {
       },
       filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
     })),
+    filters: d.filters.map((f) => ({
+      id: f.id,
+      name: f.name,
+      kind: kindFromProto(f.kind),
+      links: f.links.map((l) => ({ chartId: l.chartId, filterId: l.filterId })),
+      startsAs: f.startsAs ? choiceFromProto(f.startsAs.value) : null,
+    })),
   };
+}
+
+/** The value a dashboard filter has now: one chosen for this viewing, or the one it starts as. */
+export function currentValue(filter: DashboardFilter, values: Record<string, FilterChoice>): FilterChoice | null {
+  return values[filter.id] ?? filter.startsAs;
+}
+
+/** The values for a chart's run: those of the dashboard filters linked to it. */
+export function chartValues(
+  dashboard: Dashboard,
+  values: Record<string, FilterChoice>,
+  chartId: string,
+): DashboardFilterValue[] {
+  return dashboard.filters.flatMap((f) => {
+    const value = currentValue(f, values);
+    if (!value || !f.links.some((l) => l.chartId === chartId)) {
+      return [];
+    }
+    return [
+      create(DashboardFilterValueSchema, {
+        filterId: f.id,
+        value: create(FilterValueSchema, { value: choiceToProto(value) }),
+      }),
+    ];
+  });
+}
+
+/** The values that are for one of the filters, and fit its kind. */
+function keepFitting(values: Record<string, FilterChoice>, filters: DashboardFilter[]): Record<string, FilterChoice> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([id, value]) => {
+      const filter = filters.find((f) => f.id === id);
+      return filter && fits(value, filter.kind);
+    }),
+  );
+}
+
+/** Drops links to charts or chart filters that aren't there, or are of another kind. */
+function pruneLinks(draft: Dashboard) {
+  for (const filter of draft.filters) {
+    filter.links = filter.links.filter((l) =>
+      draft.charts.some(
+        (c) => c.id === l.chartId && c.filters.some((f) => f.id === l.filterId && f.kind === filter.kind),
+      ),
+    );
+  }
 }
 
 export const openDashboard = createAsyncThunk<Dashboard, string, { rejectValue: string }>(
@@ -230,13 +339,23 @@ export const runUnsavedChart = createAsyncThunk<void, string, { state: { dashboa
  * server reads each chart's SQL itself. Aborting the returned promise cancels
  * the queries still going.
  */
-export const runCharts = createAsyncThunk('dashboard/runCharts', async (dashboard: Dashboard, { dispatch, signal }) => {
-  const queue = dashboard.charts.filter((chart) => chart.connectionId);
+export const runCharts = createAsyncThunk<
+  void,
+  Dashboard | { dashboard: Dashboard; only: string[] },
+  { state: { dashboard: DashboardState } }
+>('dashboard/runCharts', async (arg, { dispatch, getState, signal }) => {
+  const dashboard = 'only' in arg ? arg.dashboard : arg;
+  const only = 'only' in arg ? new Set(arg.only) : null;
+  const queue = dashboard.charts.filter((chart) => chart.connectionId && (!only || only.has(chart.id)));
   const one = async (chartId: string) => {
     dispatch(chartRunStarted({ dashboardId: dashboard.id, chartId }));
     let run: ChartRun;
     try {
-      const { outcome } = await dashboardClient.runDashboardChart({ dashboardId: dashboard.id, chartId }, { signal });
+      const filters = chartValues(dashboard, getState().dashboard.values, chartId);
+      const { outcome } = await dashboardClient.runDashboardChart(
+        { dashboardId: dashboard.id, chartId, filters },
+        { signal },
+      );
       run = toRun(outcome);
     } catch (error) {
       run = { kind: 'failure', message: errorMessage(error) };
@@ -289,7 +408,7 @@ const dashboardSlice = createSlice({
           draft.charts.push({ ...payload, place: placeAtBottom(draft.charts, newWidth, newHeight) });
         }
       },
-      prepare: (fields: ChartFields) => ({ payload: { ...fields, id: localPrefix + nanoid() } }),
+      prepare: (fields: ChartFields) => ({ payload: { ...fields, id: newChartId() } }),
     },
     /** Takes a chart back from the editor, new or changed, with the results it ran with there. */
     chartChangedInEditor: {
@@ -304,6 +423,8 @@ const dashboardSlice = createSlice({
         const existing = draft.charts.find((chart) => chart.id === payload.id);
         if (existing) {
           Object.assign(existing, payload.fields);
+          // Its filters may have gone, or changed kind.
+          pruneLinks(draft);
         } else if (payload.isNew) {
           draft.charts.push({
             ...payload.fields,
@@ -320,14 +441,97 @@ const dashboardSlice = createSlice({
         }
       },
       prepare: (chartId: string | null, fields: ChartFields, result: QueryResult | null) => ({
-        payload: { id: chartId ?? localPrefix + nanoid(), isNew: chartId === null, fields, result },
+        payload: { id: chartId ?? newChartId(), isNew: chartId === null, fields, result },
       }),
     },
     chartRemoved(state, { payload }: PayloadAction<string>) {
       if (state.draft) {
         // What was below it floats up into the room.
         state.draft.charts = floatUp(state.draft.charts.filter((chart) => chart.id !== payload));
+        pruneLinks(state.draft);
       }
+    },
+    /** Adds a dashboard filter at the end of the bar, linked to nothing. */
+    dashboardFilterAdded: {
+      reducer(state, { payload }: PayloadAction<{ id: string; kind: Kind }>) {
+        state.draft?.filters.push({
+          id: payload.id,
+          name: kindNames[payload.kind],
+          kind: payload.kind,
+          links: [],
+          startsAs: null,
+        });
+      },
+      prepare: (kind: Kind) => ({ payload: { id: crypto.randomUUID(), kind } }),
+    },
+    dashboardFilterRenamed(state, { payload }: PayloadAction<{ id: string; name: string }>) {
+      const filter = state.draft?.filters.find((f) => f.id === payload.id);
+      if (filter) {
+        filter.name = payload.name;
+      }
+    },
+    dashboardFilterStartsAs(state, { payload }: PayloadAction<{ id: string; value: FilterChoice | null }>) {
+      const filter = state.draft?.filters.find((f) => f.id === payload.id);
+      if (filter && (!payload.value || fits(payload.value, filter.kind))) {
+        filter.startsAs = payload.value;
+      }
+    },
+    /**
+     * Links a dashboard filter to chart filters of its kind, moving them from
+     * any other dashboard filter, or unlinks them. A filter still called by
+     * its kind takes the name of the first chart filter it's linked to.
+     */
+    dashboardFilterLinked(state, { payload }: PayloadAction<{ id: string; links: FilterLink[]; linked: boolean }>) {
+      const draft = state.draft;
+      const filter = draft?.filters.find((f) => f.id === payload.id);
+      if (!draft || !filter) {
+        return;
+      }
+      const same = (a: FilterLink) => (b: FilterLink) => a.chartId === b.chartId && a.filterId === b.filterId;
+      for (const link of payload.links) {
+        for (const other of draft.filters) {
+          other.links = other.links.filter((l) => !same(link)(l));
+        }
+        if (payload.linked) {
+          const chartFilter = draft.charts
+            .find((c) => c.id === link.chartId)
+            ?.filters.find((f) => f.id === link.filterId);
+          if (chartFilter?.kind !== filter.kind) {
+            continue;
+          }
+          if (filter.links.length === 0 && filter.name.trim() === kindNames[filter.kind]) {
+            filter.name = chartFilter.name;
+          }
+          filter.links.push(link);
+        }
+      }
+    },
+    /** Moves a dashboard filter left or right in the bar. */
+    dashboardFilterMoved(state, { payload }: PayloadAction<{ id: string; by: -1 | 1 }>) {
+      const filters = state.draft?.filters;
+      const from = filters?.findIndex((f) => f.id === payload.id) ?? -1;
+      const to = from + payload.by;
+      if (filters && from >= 0 && to >= 0 && to < filters.length) {
+        const [filter] = filters.splice(from, 1);
+        filters.splice(to, 0, filter!);
+      }
+    },
+    dashboardFilterRemoved(state, { payload }: PayloadAction<string>) {
+      if (state.draft) {
+        state.draft.filters = state.draft.filters.filter((f) => f.id !== payload);
+      }
+    },
+    /** Chooses a value for a dashboard filter, for this viewing. Null puts back the one it starts as. */
+    dashboardValueChosen(state, { payload }: PayloadAction<{ id: string; value: FilterChoice | null }>) {
+      if (payload.value) {
+        state.values[payload.id] = payload.value;
+      } else {
+        delete state.values[payload.id];
+      }
+    },
+    /** Takes values from the page's address. Those that don't fit a filter are dropped once it opens. */
+    dashboardValuesLoaded(state, { payload }: PayloadAction<Record<string, FilterChoice>>) {
+      state.values = payload;
     },
     /** Adds a copy of a chart at the bottom, with the original's results until it runs itself. */
     chartDuplicated: {
@@ -344,7 +548,7 @@ const dashboardSlice = createSlice({
           state.runs[payload.copyId] = run;
         }
       },
-      prepare: (id: string) => ({ payload: { id, copyId: localPrefix + nanoid() } }),
+      prepare: (id: string) => ({ payload: { id, copyId: newChartId() } }),
     },
     chartRunStarted(state, { payload }: PayloadAction<{ dashboardId: string; chartId: string }>) {
       if (state.id === payload.dashboardId) {
@@ -374,6 +578,7 @@ const dashboardSlice = createSlice({
         if (state.opening === meta.requestId) {
           state.saved = payload;
           state.opening = null;
+          state.values = keepFitting(state.values, payload.filters);
         }
       })
       .addCase(openDashboard.rejected, (state, { meta, payload }) => {
@@ -397,13 +602,16 @@ const dashboardSlice = createSlice({
         });
         state.saved = payload;
         state.draft = null;
+        state.values = keepFitting(state.values, payload.filters);
       })
       .addCase(runCharts.pending, (state, { meta }) => {
-        if (state.id !== meta.arg.id) {
+        const dashboard = 'only' in meta.arg ? meta.arg.dashboard : meta.arg;
+        const only = 'only' in meta.arg ? meta.arg.only : null;
+        if (state.id !== dashboard.id) {
           return;
         }
         // A chart with no database isn't run. Its box says why.
-        for (const chart of meta.arg.charts.filter((c) => c.connectionId)) {
+        for (const chart of dashboard.charts.filter((c) => c.connectionId && (!only || only.includes(c.id)))) {
           state.runs[chart.id] = { kind: 'waiting' };
         }
       });
@@ -411,6 +619,14 @@ const dashboardSlice = createSlice({
 });
 
 export const {
+  dashboardFilterAdded,
+  dashboardFilterRenamed,
+  dashboardFilterStartsAs,
+  dashboardFilterLinked,
+  dashboardFilterMoved,
+  dashboardFilterRemoved,
+  dashboardValueChosen,
+  dashboardValuesLoaded,
   chartRunStarted,
   chartRunFinished,
   editStarted,

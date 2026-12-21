@@ -35,8 +35,9 @@ message GridPlace {
 }
 
 message DashboardChart {
-  // Empty for a chart being added. Ids that aren't the dashboard's own are
-  // replaced, so a copy never shares one.
+  // A chart being added has no id, or one the client made up, so that its
+  // dashboard filters can link to it. Ids that aren't the dashboard's own are
+  // replaced, and links follow, so a copy never shares one.
   string id = 1;
   string title = 2;
   string description = 3;
@@ -64,6 +65,36 @@ message Dashboard {
   google.protobuf.Timestamp created_at = 8;
   string updated_by = 9;
   google.protobuf.Timestamp updated_at = 10;
+  // In the order the filter bar shows them.
+  repeated DashboardFilter filters = 11;
+}
+
+// DashboardFilter changes some of the dashboard's Chart Filters at once,
+// all of its kind.
+message DashboardFilter {
+  // Chosen by whoever makes the filter: a UUID.
+  string id = 1;
+  string name = 2;
+  FilterKind kind = 3;
+  // Each Chart Filter is linked to at most one dashboard filter.
+  repeated FilterLink links = 4;
+  // The value the dashboard opens with. Unset means each chart's own. Its
+  // targets and name aren't used.
+  FilterValue starts_as = 5;
+}
+
+// FilterLink names one of a dashboard chart's filters.
+message FilterLink {
+  string chart_id = 1;
+  string filter_id = 2;
+}
+
+// DashboardFilterValue gives a dashboard filter a value for one run.
+message DashboardFilterValue {
+  string filter_id = 1;
+  // Of the filter's kind, or any. Its targets and name aren't used: the
+  // server takes them from the filter's links.
+  FilterValue value = 2;
 }
 
 // What a folder shows about a dashboard.
@@ -84,6 +115,8 @@ message DashboardInput {
   string description = 2;
   // At most 50. No two may overlap on the grid.
   repeated DashboardChart charts = 3;
+  // At most 20.
+  repeated DashboardFilter filters = 4;
 }
 
 message GetDashboardRequest {
@@ -141,6 +174,9 @@ message DeleteDashboardResponse {}
 message RunDashboardChartRequest {
   string dashboard_id = 1;
   string chart_id = 2;
+  // Values for the dashboard's filters. Each changes the chart's filters
+  // that are linked to it; one linked to none of them changes nothing.
+  repeated DashboardFilterValue filters = 3;
 }
 
 message RunDashboardChartResponse {

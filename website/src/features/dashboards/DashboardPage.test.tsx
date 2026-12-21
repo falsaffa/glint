@@ -48,7 +48,7 @@ const result = (rows: string[][]) => ({
 });
 
 const sales = (charts: object[]) => ({
-  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, charts },
+  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, charts, filters: [] },
 });
 
 beforeEach(() => {
@@ -105,8 +105,8 @@ test('shows each chart with its title and description, each run on the server', 
 
   // The server reads the SQL itself, and a chart with no database isn't run.
   expect(api.runDashboardChart.mock.calls.map(([request]) => request)).toEqual([
-    { dashboardId: 'b1', chartId: 'a' },
-    { dashboardId: 'b1', chartId: 'b' },
+    { dashboardId: 'b1', chartId: 'a', filters: [] },
+    { dashboardId: 'b1', chartId: 'b', filters: [] },
   ]);
   // Nothing can be changed outside edit mode.
   expect(screen.queryByRole('button', { name: /Remove|Resize|Move/ })).toBeNull();
@@ -179,7 +179,8 @@ test('says why a dashboard can’t be opened', async () => {
   expect(await screen.findByText('This dashboard doesn’t exist any more.')).toBeTruthy();
 });
 
-// Saving echoes the dashboard back, a version on, with ids for new charts.
+// Saving echoes the dashboard back, a version on, with ids of its own for new charts, which come with made-up ones.
+const madeUp = /^[0-9a-f-]{36}$/;
 function saveEchoes() {
   api.updateDashboard.mockImplementation(({ id, version, input }) =>
     Promise.resolve({
@@ -188,7 +189,10 @@ function saveEchoes() {
         folderId: 'f',
         version: version + 1n,
         ...input,
-        charts: input.charts.map((c: { id: string }, i: number) => ({ ...c, id: c.id || `saved-${i}` })),
+        charts: input.charts.map((c: { id: string }, i: number) => ({
+          ...c,
+          id: madeUp.test(c.id) ? `saved-${i}` : c.id,
+        })),
       },
     }),
   );
@@ -303,7 +307,7 @@ test('duplicates and removes charts, and a copy gets its id from the server', as
   expect(charts.map(({ id, title }) => [id, title])).toEqual([
     ['a', 'Revenue'],
     ['c', 'Refunds'],
-    ['', 'Revenue (copy)'],
+    [expect.stringMatching(/^[0-9a-f-]{36}$/), 'Revenue (copy)'],
   ]);
   expect(charts[2]!.sql).toBe(charts[0]!.sql);
   // The saved copy keeps its results under its new id.

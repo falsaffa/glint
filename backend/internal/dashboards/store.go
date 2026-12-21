@@ -54,6 +54,7 @@ type Dashboard struct {
 	Name        string
 	Description string
 	Charts      []Chart // in reading order
+	Filters     []Filter
 	Version     int64
 	CreatedBy   string // a name, or empty if they're gone
 	CreatedAt   time.Time
@@ -66,6 +67,8 @@ type Input struct {
 	Name        string
 	Description string
 	Charts      []Chart
+	// Filters link to charts by the ids in Charts, which are replaced for new charts.
+	Filters []Filter
 }
 
 // Store keeps dashboards in the Glint database. It checks access to a
@@ -79,19 +82,26 @@ func NewStore(pool *pgxpool.Pool) *Store {
 }
 
 func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
-	var d Dashboard
+	var (
+		d       Dashboard
+		filters []byte
+	)
 	err := tx.QueryRow(ctx, `
 		SELECT d.id, d.folder_id, d.name, d.description, d.version,
-			coalesce(cu.name, ''), d.created_at, coalesce(uu.name, ''), d.updated_at
+			coalesce(cu.name, ''), d.created_at, coalesce(uu.name, ''), d.updated_at, d.filters
 		FROM dashboards d
 		LEFT JOIN users cu ON cu.id = d.created_by
 		LEFT JOIN users uu ON uu.id = d.updated_by
 		WHERE d.id = $1`, id).Scan(
-		&d.ID, &d.FolderID, &d.Name, &d.Description, &d.Version, &d.CreatedBy, &d.CreatedAt, &d.UpdatedBy, &d.UpdatedAt)
+		&d.ID, &d.FolderID, &d.Name, &d.Description, &d.Version, &d.CreatedBy, &d.CreatedAt, &d.UpdatedBy, &d.UpdatedAt,
+		&filters)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Dashboard{}, ErrNotFound
 	}
 	if err != nil {
+		return Dashboard{}, err
+	}
+	if err := json.Unmarshal(filters, &d.Filters); err != nil {
 		return Dashboard{}, err
 	}
 	rows, err := tx.Query(ctx, `
@@ -155,11 +165,21 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Dashboard, error) {
 	return d, err
 }
 
-// Chart returns one of a dashboard's charts.
-func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) (Chart, error) {
-	var c Chart
+// Chart returns one of a dashboard's charts, and the dashboard's filters.
+func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) (Chart, []Filter, error) {
+	var (
+		c       Chart
+		filters []Filter
+	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := open(ctx, tx, userID, dashboardID, " FOR SHARE"); err != nil {
+			return err
+		}
+		var data []byte
+		if err := tx.QueryRow(ctx, `SELECT filters FROM dashboards WHERE id = $1`, dashboardID).Scan(&data); err != nil {
+			return err
+		}
+		if err := json.Unmarshal(data, &filters); err != nil {
 			return err
 		}
 		var err error
@@ -171,7 +191,7 @@ func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) 
 		}
 		return err
 	})
-	return c, err
+	return c, filters, err
 }
 
 func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Dashboard, error) {
@@ -188,7 +208,11 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if err != nil {
 			return err
 		}
-		if err := writeCharts(ctx, tx, id, nil, in.Charts); err != nil {
+		ids, err := writeCharts(ctx, tx, id, nil, in.Charts)
+		if err != nil {
+			return err
+		}
+		if err := writeFilters(ctx, tx, id, ids, in.Filters); err != nil {
 			return err
 		}
 		d, err = read(ctx, tx, id)
@@ -224,19 +248,28 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		if _, err := tx.Exec(ctx, `DELETE FROM dashboard_charts WHERE dashboard_id = $1`, id); err != nil {
 			return err
 		}
-		return writeCharts(ctx, tx, id, own, in.Charts)
+		stored, err := writeCharts(ctx, tx, id, own, in.Charts)
+		if err != nil {
+			return err
+		}
+		return writeFilters(ctx, tx, id, stored, in.Filters)
 	})
 }
 
 // writeCharts adds a dashboard's charts in order. A chart keeps its id if it
 // was already the dashboard's, and gets a new one otherwise, so that two
-// dashboards never share a chart.
-func writeCharts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[string]bool, list []Chart) error {
+// dashboards never share a chart. It returns the id each chart was stored
+// with, by the id it came with.
+func writeCharts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[string]bool, list []Chart) (map[string]string, error) {
 	batch := &pgx.Batch{}
+	stored := map[string]string{}
 	for i, c := range list {
 		id := c.ID
 		if !own[id] {
 			id = uuid.NewString()
+		}
+		if c.ID != "" {
+			stored[c.ID] = id
 		}
 		filters := c.Filters
 		if filters == nil {
@@ -244,7 +277,7 @@ func writeCharts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[str
 		}
 		filtersJSON, err := json.Marshal(filters)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		batch.Queue(`
 			INSERT INTO dashboard_charts (id, dashboard_id, position, title, description, connection_id, sql, config,
@@ -253,7 +286,27 @@ func writeCharts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[str
 			id, dashboardID, i, c.Title, c.Description, c.ConnectionID, c.SQL, c.Config,
 			c.Place.Column, c.Place.Row, c.Place.Width, c.Place.Height, string(filtersJSON))
 	}
-	return tx.SendBatch(ctx, batch).Close()
+	return stored, tx.SendBatch(ctx, batch).Close()
+}
+
+// writeFilters saves a dashboard's filters, with their links following the
+// charts to the ids they were stored with.
+func writeFilters(ctx context.Context, tx pgx.Tx, dashboardID string, stored map[string]string, list []Filter) error {
+	out := []Filter{}
+	for _, f := range list {
+		links := []Link{}
+		for _, l := range f.Links {
+			links = append(links, Link{ChartID: stored[l.ChartID], FilterID: l.FilterID})
+		}
+		f.Links = links
+		out = append(out, f)
+	}
+	data, err := json.Marshal(out)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE dashboards SET filters = $2::jsonb WHERE id = $1`, dashboardID, string(data))
+	return err
 }
 
 // Rename changes a dashboard's name. It counts as a save, so anyone editing

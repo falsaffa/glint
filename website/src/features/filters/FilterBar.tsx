@@ -4,10 +4,10 @@ import { shallowEqual } from 'react-redux';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { filterValueChanged, type ChartFilter } from '../query/querySlice';
-import { textOptions } from './options';
+import { foundTextOptions } from './options';
 import { missingTargets } from './request';
 import { describeChoice, type FilterChoice } from './value';
-import { ValuePicker } from './ValuePicker';
+import { ListOpenContext, useListOpen, ValuePicker } from './ValuePicker';
 
 /** The chart's filters, above its results. Changing one runs the chart again. */
 export function FilterBar({ onChange }: { onChange: () => void }) {
@@ -27,6 +27,7 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
 function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () => void }) {
   const dispatch = useAppDispatch();
   const [opened, setOpened] = useState(false);
+  const { closeOnEscape, onListOpen } = useListOpen();
   const value = useAppSelector((state) => state.query.filters.values[filter.id] ?? null);
   const missing = useAppSelector((state) => missingTargets(state, filter.targets).length > 0);
   const targets = useAppSelector(
@@ -37,7 +38,7 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
   // The database the conditions were found for.
   const connectionId = useAppSelector((state) => state.query.filters.found?.connectionId ?? null);
   const sql = useAppSelector((state) => state.query.filters.found?.sql ?? '');
-  const loadOptions = useCallback(() => textOptions(connectionId, sql, targets), [connectionId, sql, targets]);
+  const loadOptions = useCallback(() => foundTextOptions(connectionId, sql, targets), [connectionId, sql, targets]);
   const name = filter.name.trim() || 'Untitled filter';
 
   // What the SQL says, or what replaces it for now.
@@ -59,7 +60,14 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
 
   return (
     <Group gap={0} wrap="nowrap">
-      <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" trapFocus>
+      <Popover
+        opened={opened}
+        onChange={setOpened}
+        position="bottom-start"
+        shadow="md"
+        trapFocus
+        closeOnEscape={closeOnEscape}
+      >
         <Popover.Target>
           <Button
             size="xs"
@@ -79,12 +87,14 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
           </Button>
         </Popover.Target>
         <Popover.Dropdown>
-          <ValuePicker
-            kind={filter.kind}
-            value={value ?? target?.written ?? null}
-            loadOptions={filter.kind === 'text' ? loadOptions : undefined}
-            onChange={choose}
-          />
+          <ListOpenContext.Provider value={onListOpen}>
+            <ValuePicker
+              kind={filter.kind}
+              value={value ?? target?.written ?? null}
+              loadOptions={filter.kind === 'text' ? loadOptions : undefined}
+              onChange={choose}
+            />
+          </ListOpenContext.Provider>
         </Popover.Dropdown>
       </Popover>
       {value && (

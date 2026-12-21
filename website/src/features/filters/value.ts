@@ -78,6 +78,28 @@ export function choiceToProto(choice: FilterChoice): FilterValue['value'] {
   }
 }
 
+/** Reads a value from the API. Null if it has none Glint knows. */
+export function choiceFromProto(value: FilterValue['value']): FilterChoice | null {
+  switch (value.case) {
+    case 'time': {
+      const time = fromProto(value.value);
+      return time ? { kind: 'date', time } : null;
+    }
+    case 'text':
+      return { kind: 'text', values: [...value.value.values], negated: value.value.negated };
+    case 'number': {
+      const bound = (b?: NumberBound) => (b ? { value: b.value, inclusive: b.inclusive } : null);
+      return { kind: 'number', from: bound(value.value.from), to: bound(value.value.to) };
+    }
+    case 'boolean':
+      return { kind: 'boolean', value: value.value.value };
+    case 'any':
+      return { kind: 'any' };
+    default:
+      return null;
+  }
+}
+
 /** What a target's SQL says now, as a value. Null if Glint can't put it into words. */
 export function writtenChoice(target: FilterTarget): FilterChoice | null {
   switch (kindFromProto(target.kind)) {

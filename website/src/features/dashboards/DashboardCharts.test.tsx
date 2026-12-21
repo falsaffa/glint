@@ -77,6 +77,7 @@ beforeEach(() => {
       name: 'Sales',
       description: '',
       version: 2n,
+      filters: [],
       charts: [
         {
           id: 'a',
@@ -251,7 +252,7 @@ test('a new chart is written in the editor, and goes at the bottom', async () =>
   await save();
   expect(sentCharts().map(({ id, title, place }) => [id, title, place])).toEqual([
     ['a', 'Revenue', { column: 0, row: 0, width: 16, height: 12 }],
-    ['', 'Orders', { column: 0, row: 12, width: 16, height: 12 }],
+    [expect.stringMatching(/^[0-9a-f-]{36}$/), 'Orders', { column: 0, row: 12, width: 16, height: 12 }],
   ]);
 });
 
@@ -299,7 +300,7 @@ test('a saved chart is copied in, with its filters, and runs', async () => {
   const sent = sentCharts();
   expect(sent.map(({ id, title, sql }) => [id, title, sql])).toEqual([
     ['a', 'Revenue', 'SELECT city, total FROM t'],
-    ['', 'Refunds', 'SELECT city, total FROM refunds'],
+    [expect.stringMatching(/^[0-9a-f-]{36}$/), 'Refunds', 'SELECT city, total FROM refunds'],
   ]);
   expect(sent[1]!.filters).toEqual([
     { id: 'x', name: 'Created at', kind: FilterKind.DATE, targets: ['main/where/created_at'] },

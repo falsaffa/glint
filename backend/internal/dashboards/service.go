@@ -54,6 +54,7 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 			Filters: charts.FiltersToProto(c.Filters),
 		})
 	}
+	out.Filters = filtersToProto(d.Filters)
 	return out
 }
 
@@ -150,14 +151,20 @@ func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[gl
 	if !validID(req.Msg.ChartId) {
 		return nil, fail("run dashboard chart", ErrChartNotFound)
 	}
-	c, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
+	c, dashboardFilters, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
 	if err != nil {
 		return nil, fail("run dashboard chart", err)
 	}
 	if c.ConnectionID == "" {
 		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
 	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, nil)
+	values, message := chartValues(c, dashboardFilters, req.Msg.Filters)
+	if message != "" {
+		return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Error{
+			Error: &glintv1.QueryError{Message: message},
+		}}), nil
+	}
+	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
 	switch {
 	case err != nil:
 		return nil, fail("run dashboard chart", err)
@@ -206,6 +213,9 @@ func checkInput(in *glintv1.DashboardInput) (Input, error) {
 			}
 		}
 		out.Charts = append(out.Charts, chart)
+	}
+	if out.Filters, err = readFilters(in.Filters, out.Charts); err != nil {
+		return Input{}, err
 	}
 	return out, nil
 }

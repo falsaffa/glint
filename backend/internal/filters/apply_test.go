@@ -281,7 +281,7 @@ WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_
 			if !strings.Contains(applied.SQL, tt.want) {
 				t.Errorf("got\n%s\nwant it to contain\n%s", applied.SQL, tt.want)
 			}
-			kind, _ := tt.value.kind()
+			kind, _ := tt.value.KindOf()
 			var got []string
 			for _, p := range applied.Params {
 				text, err := p.Format(types[kind], newYork)

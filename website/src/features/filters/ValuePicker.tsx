@@ -1,8 +1,28 @@
 import { Button, Group, Loader, SegmentedControl, Select, Stack, TagsInput, Text, TextInput } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 import { TimePicker } from './TimePicker';
 import { isEquals, numberPattern, type FilterChoice, type Kind } from './value';
+
+/**
+ * Told when a picker's own list opens and closes. A popover holding a picker
+ * closes on Escape only while the list is closed, so Escape closes the list
+ * first, keeping what's been chosen.
+ */
+export const ListOpenContext = createContext<(open: boolean) => void>(() => {});
+
+/** For a popover holding a picker: whether to close on Escape, and the context's value. */
+export function useListOpen() {
+  const [open, setOpen] = useState(false);
+  return { closeOnEscape: !open, onListOpen: setOpen };
+}
+
+/** Reports a list's opening and closing, and that it's closed when it goes. */
+function useReportList() {
+  const report = useContext(ListOpenContext);
+  useEffect(() => () => report(false), [report]);
+  return { onDropdownOpen: () => report(true), onDropdownClose: () => report(false) };
+}
 
 /** The values a text filter's picker offers. */
 export interface TextOptions {
@@ -57,6 +77,7 @@ function TextPicker({
   const [chosen, setChosen] = useState<string[]>(value?.kind === 'text' ? value.values : []);
   const [negated, setNegated] = useState(value?.kind === 'text' && value.negated);
   const [options, setOptions] = useState<TextOptions | null>(null);
+  const list = useReportList();
 
   useEffect(() => {
     let current = true;
@@ -95,6 +116,7 @@ function TextPicker({
         acceptValueOnBlur
         clearable
         comboboxProps={{ withinPortal: false }}
+        {...list}
         rightSection={loadOptions && !options ? <Loader size={12} aria-label="Reading values" /> : undefined}
       />
       {options?.more && (
@@ -159,6 +181,7 @@ function numberFields(value: FilterChoice | null): { mode: NumberMode; a: string
 
 function NumberPicker({ value, onChange }: { value: FilterChoice | null; onChange: (value: FilterChoice) => void }) {
   const [fields, setFields] = useState(() => numberFields(value));
+  const list = useReportList();
   const set = (change: Partial<typeof fields>) => setFields((f) => ({ ...f, ...change }));
   const a = fields.a.trim();
   const b = fields.b.trim();
@@ -199,6 +222,7 @@ function NumberPicker({ value, onChange }: { value: FilterChoice | null; onChang
         value={fields.mode}
         allowDeselect={false}
         comboboxProps={{ withinPortal: false }}
+        {...list}
         onChange={(mode) => mode && set({ mode: mode as NumberMode })}
       />
       {fields.mode !== 'any' && (

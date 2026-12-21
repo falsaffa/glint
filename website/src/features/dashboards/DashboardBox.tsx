@@ -32,6 +32,8 @@ interface Props {
     onEdit: () => void;
     onDuplicate: () => void;
     onRemove: () => void;
+    /** The dashboard filters linked to its filters, by name. */
+    linkedTo: string[];
   };
 }
 
@@ -115,6 +117,11 @@ export function DashboardBox({ chart, run, editing }: Props) {
             {chart.description}
           </Text>
         </Tooltip>
+      )}
+      {editing && editing.linkedTo.length > 0 && (
+        <Text size="xs" c="blue" truncate="end" title={`Linked to ${editing.linkedTo.join(', ')}`}>
+          Linked to {editing.linkedTo.join(', ')}
+        </Text>
       )}
       {/* The chart takes the rest of the box, whatever the box's size. */}
       <Box pos="relative" flex={1} mt="xs" mih={0}>

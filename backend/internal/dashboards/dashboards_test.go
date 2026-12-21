@@ -31,10 +31,13 @@ type fixture struct {
 // fakeRunner records what it's asked to run. The real one is tested with the connections.
 type fakeRunner struct{ runs []run }
 
-type run struct{ connectionID, sql string }
+type run struct {
+	connectionID, sql string
+	values            []*glintv1.FilterValue
+}
 
-func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, _ []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
-	r.runs = append(r.runs, run{connectionID, sql})
+func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	r.runs = append(r.runs, run{connectionID, sql, values})
 	return &glintv1.QueryResult{}, nil, nil
 }
 
@@ -287,7 +290,7 @@ func TestRunningAChartUsesTheStoredSQL(t *testing.T) {
 	if err != nil || res.Msg.GetResult() == nil {
 		t.Fatalf("run: %v %+v", err, res)
 	}
-	if len(f.runner.runs) != 1 || f.runner.runs[0] != (run{shop, "SELECT 'Orders'"}) {
+	if r := f.runner.runs; len(r) != 1 || r[0].connectionID != shop || r[0].sql != "SELECT 'Orders'" || r[0].values != nil {
 		t.Fatalf("ran %+v", f.runner.runs)
 	}
 
@@ -407,5 +410,146 @@ func TestDashboardChartsKeepTheirFilters(t *testing.T) {
 	}))
 	if code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "The chart “Orders”: Name each filter.") {
 		t.Errorf("a filter without a name gave %v", err)
+	}
+}
+
+// filtered is a chart with a date filter and a text filter.
+func filtered(title, id, connectionID string, column int32) *glintv1.DashboardChart {
+	c := chart(title, connectionID, column, 0, 8, 8)
+	c.Id = id
+	c.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
+	c.Filters = []*glintv1.ChartFilter{
+		{Id: dateFilter, Name: "Created at", Targets: []string{"main/where/created_at"}},
+		{Id: textFilter, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
+	}
+	return c
+}
+
+const (
+	dateFilter = "6f1f3c1e-5f6b-4f7e-9a59-0d7b0a1d2c3e"
+	textFilter = "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f"
+	orderDate  = "9d5e3a4b-2c1f-4e6d-8a7b-1c2d3e4f5a6b"
+	status     = "3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7"
+	// Ids the browser made up for charts being added.
+	newA = "11111111-1111-4111-8111-111111111111"
+	newB = "22222222-2222-4222-8222-222222222222"
+)
+
+func lastMonth() *glintv1.FilterValue {
+	return &glintv1.FilterValue{Value: &glintv1.FilterValue_Time{Time: &glintv1.TimeRange{Range: &glintv1.TimeRange_Relative{
+		Relative: &glintv1.RelativeRange{Kind: glintv1.RelativeKind_RELATIVE_KIND_PREVIOUS, Unit: glintv1.TimeUnit_TIME_UNIT_MONTH},
+	}}}}
+}
+
+func TestDashboardFiltersLinkToTheirChartsFilters(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	conn := f.connection(t, "Shop")
+	in := &glintv1.DashboardInput{
+		Name:   "Sales",
+		Charts: []*glintv1.DashboardChart{filtered("A", newA, conn, 0), filtered("B", newB, conn, 8), chart("C", conn, 16, 0, 8, 8)},
+		Filters: []*glintv1.DashboardFilter{
+			{
+				Id: orderDate, Name: " Order date ", Kind: glintv1.FilterKind_FILTER_KIND_DATE, StartsAs: lastMonth(),
+				Links: []*glintv1.FilterLink{{ChartId: newA, FilterId: dateFilter}, {ChartId: newB, FilterId: dateFilter}},
+			},
+			{Id: status, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Links: []*glintv1.FilterLink{{ChartId: newB, FilterId: textFilter}}},
+		},
+	}
+	d := f.create(t, ctx, f.myFolder(t, ctx), in)
+	a, b := d.Charts[0].Id, d.Charts[1].Id
+	if a == newA || b == newB {
+		t.Fatal("new charts kept the ids the browser made up")
+	}
+	got, err := f.GetDashboard(ctx, connect.NewRequest(&glintv1.GetDashboardRequest{Id: d.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := got.Msg.Dashboard.Filters
+	if len(fs) != 2 || fs[0].Name != "Order date" || len(fs[0].Links) != 2 ||
+		fs[0].Links[0].ChartId != a || fs[0].Links[1].ChartId != b || fs[0].Links[1].FilterId != dateFilter ||
+		fs[0].StartsAs.GetTime().GetRelative().GetUnit() != glintv1.TimeUnit_TIME_UNIT_MONTH || fs[1].StartsAs != nil ||
+		fs[1].Links[0].ChartId != b {
+		t.Fatalf("got filters %v", fs)
+	}
+
+	// A run applies each value to the chart's filters linked to it, and to no others.
+	runChart := func(chartID string, values ...*glintv1.DashboardFilterValue) (run, string) {
+		t.Helper()
+		res, err := f.RunDashboardChart(ctx, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: chartID, Filters: values}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e := res.Msg.GetError(); e != nil {
+			return run{}, e.Message
+		}
+		return f.runner.runs[len(f.runner.runs)-1], ""
+	}
+	paid := &glintv1.FilterValue{Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"paid"}}}}
+	values := []*glintv1.DashboardFilterValue{{FilterId: orderDate, Value: lastMonth()}, {FilterId: status, Value: paid}}
+	r, _ := runChart(a, values...)
+	if len(r.values) != 1 || r.values[0].Targets[0] != "main/where/created_at" || r.values[0].Name != "Order date" || r.values[0].GetTime() == nil {
+		t.Errorf("chart A ran with %v", r.values)
+	}
+	r, _ = runChart(b, values...)
+	if len(r.values) != 2 || r.values[1].Targets[0] != "main/where/status" || r.values[1].GetText().Values[0] != "paid" {
+		t.Errorf("chart B ran with %v", r.values)
+	}
+	if r, _ = runChart(d.Charts[2].Id, values...); len(r.values) != 0 {
+		t.Errorf("chart C, linked to nothing, ran with %v", r.values)
+	}
+	if _, msg := runChart(a, &glintv1.DashboardFilterValue{FilterId: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", Value: lastMonth()}); !strings.HasPrefix(msg, "This dashboard doesn't have one of the filters any more.") {
+		t.Errorf("an unknown filter gave %q", msg)
+	}
+	if _, msg := runChart(a, values[0], values[0]); msg != "The dashboard filter “Order date” was given two values." {
+		t.Errorf("two values gave %q", msg)
+	}
+
+	// The server checks every link on save.
+	save := func(change func(in *glintv1.DashboardInput)) error {
+		t.Helper()
+		current, err := f.GetDashboard(ctx, connect.NewRequest(&glintv1.GetDashboardRequest{Id: d.Id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cur := current.Msg.Dashboard
+		in := &glintv1.DashboardInput{Name: cur.Name, Charts: cur.Charts, Filters: cur.Filters}
+		change(in)
+		_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{Id: d.Id, Version: cur.Version, Input: in}))
+		return err
+	}
+	bad := map[string]struct {
+		change func(in *glintv1.DashboardInput)
+		code   connect.Code
+		want   string
+	}{
+		"a removed chart":        {func(in *glintv1.DashboardInput) { in.Charts = in.Charts[:1] }, connect.CodeFailedPrecondition, "isn't on the dashboard any more"},
+		"a removed chart filter": {func(in *glintv1.DashboardInput) { in.Charts[1].Filters = in.Charts[1].Filters[:1] }, connect.CodeFailedPrecondition, "“Status” is linked to a chart filter that isn't on the dashboard any more"},
+		"another kind": {func(in *glintv1.DashboardInput) {
+			in.Filters[1].Links = append(in.Filters[1].Links, &glintv1.FilterLink{ChartId: a, FilterId: dateFilter})
+		}, connect.CodeInvalidArgument, "can't change “Created at” on “A”, which is another kind of filter"},
+		"linked twice": {func(in *glintv1.DashboardInput) {
+			in.Filters = append(in.Filters, &glintv1.DashboardFilter{Id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", Name: "Again", Kind: glintv1.FilterKind_FILTER_KIND_DATE,
+				Links: []*glintv1.FilterLink{{ChartId: a, FilterId: dateFilter}}})
+		}, connect.CodeInvalidArgument, "“Created at” on “A” is linked to two dashboard filters, “Order date” and “Again”."},
+		"a bad starting value": {func(in *glintv1.DashboardInput) {
+			in.Filters[1].StartsAs = &glintv1.FilterValue{Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{}}}
+		}, connect.CodeInvalidArgument, "“Status” starts as a value Glint can't use. The filter “Status” has no values."},
+		"a starting value of another kind": {func(in *glintv1.DashboardInput) { in.Filters[1].StartsAs = lastMonth() }, connect.CodeInvalidArgument, "starts as another kind of value"},
+		"no name":                          {func(in *glintv1.DashboardInput) { in.Filters[0].Name = " " }, connect.CodeInvalidArgument, "Name each dashboard filter."},
+	}
+	for name, tt := range bad {
+		err := save(tt.change)
+		if code(err) != tt.code || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	// A filter linked to nothing is fine, and Any fits any kind but dates.
+	err = save(func(in *glintv1.DashboardInput) {
+		in.Filters[1].Links = nil
+		in.Filters[1].StartsAs = &glintv1.FilterValue{Value: &glintv1.FilterValue_Any{Any: &glintv1.AnyValue{}}}
+	})
+	if err != nil {
+		t.Errorf("an unlinked filter gave %v", err)
 	}
 }

@@ -27,8 +27,8 @@ type Value struct {
 	Any bool
 }
 
-// kind is the kind of value v holds. Any fits every kind, so it has none.
-func (v Value) kind() (Kind, bool) {
+// KindOf is the kind of value v holds. Any fits every kind, so it has none.
+func (v Value) KindOf() (Kind, bool) {
 	switch {
 	case v.Any:
 		return "", false
@@ -125,7 +125,7 @@ func Apply(sql string, tables Tables, values []Value, now time.Time, loc *time.L
 		used         = map[string]bool{}
 	)
 	for _, v := range values {
-		kind, hasKind := v.kind()
+		kind, hasKind := v.KindOf()
 		var from, to *end
 		if kind == Date && hasKind {
 			var err error
@@ -133,7 +133,7 @@ func Apply(sql string, tables Tables, values []Value, now time.Time, loc *time.L
 				return Applied{}, err
 			}
 		}
-		if err := v.check(); err != nil {
+		if err := v.Check(); err != nil {
 			return Applied{}, err
 		}
 		if len(v.Targets) == 0 {
@@ -217,11 +217,16 @@ func Apply(sql string, tables Tables, values []Value, now time.Time, loc *time.L
 	return Applied{SQL: out, Params: params}, nil
 }
 
-// check refuses a value that can't be a condition, before any SQL changes.
-func (v Value) check() error {
+// Check refuses a value that can't be a condition, before any SQL changes.
+func (v Value) Check() error {
 	name := v.filterName()
 	switch {
 	case v.Any:
+	case v.Text == nil && v.Number == nil && v.Bool == nil:
+		// A period is checked by working it out.
+		if _, _, err := v.Range.resolve(time.Now(), time.UTC); err != nil {
+			return err
+		}
 	case v.Text != nil:
 		if len(v.Text.Values) == 0 {
 			return failf("%s has no values. Choose at least one, or choose Any.", name)
