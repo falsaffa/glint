@@ -3,6 +3,7 @@ import {
   type ChartConfig,
   type ColorRuleConfig,
   type FunnelChartConfig,
+  type MatrixChartConfig,
   type PieChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
@@ -26,10 +27,41 @@ export interface ChartData {
 
 /** A chart with its data in place, independent of any charting library. */
 export type ResolvedChart =
-  ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart | ResolvedFunnelChart | ResolvedTable;
+  ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart | ResolvedFunnelChart | ResolvedTable | ResolvedMatrix;
 
-/** The charts that ECharts draws. Tables are drawn as real tables. */
-export type DrawnChart = Exclude<ResolvedChart, ResolvedTable>;
+/** The charts that ECharts draws. Tables and matrices are drawn as real tables. */
+export type DrawnChart = Exclude<ResolvedChart, ResolvedTable | ResolvedMatrix>;
+
+export interface ResolvedMatrix {
+  type: 'matrix';
+  config: MatrixChartConfig;
+  /** What each cell holds, such as "Sum of revenue". */
+  valueHeading: string;
+  rowHeading: string;
+  columnHeading: string;
+  /** The values of the rows column, and of the columns column: null is a value like any other. */
+  rows: (string | null)[];
+  columns: (string | null)[];
+  /** By row, then column. */
+  cells: MatrixCell[][];
+  /** With totals: one for each row, one for each column, and one for everything. */
+  totals: { label: string; rows: MatrixCell[]; columns: MatrixCell[]; all: MatrixCell } | null;
+  warnings: string[];
+}
+
+export interface MatrixCell {
+  /** As shown. Null for an empty cell, which is blank. */
+  text: string | null;
+  value: number | null;
+  /** From 0 for the smallest value to 1 for the largest, if shaded. */
+  shade: number | null;
+}
+
+const summaryNames = { sum: 'Sum', average: 'Average', count: 'Count', min: 'Minimum', max: 'Maximum' } as const;
+
+/** The most rows and columns a matrix shows, to stay readable. */
+export const maxMatrixRows = 200;
+export const maxMatrixColumns = 50;
 
 export interface ResolvedTable {
   type: 'table';
@@ -196,6 +228,8 @@ export function resolveChart(config: ChartConfig, data: ChartData): Checked<Reso
         return { ok: true, value: resolveFunnel(config, data) };
       case 'table':
         return { ok: true, value: resolveTable(config, data) };
+      case 'matrix':
+        return { ok: true, value: resolveMatrix(config, data) };
     }
   } catch (error) {
     if (error instanceof Unresolvable) {
@@ -698,6 +732,183 @@ function resolveTable(config: TableChartConfig, data: ChartData): ResolvedTable 
   });
 
   return { type: 'table', config, columns, rows, sort, warnings: initialWarnings(data) };
+}
+
+/** The rows that fall in one cell of a matrix. */
+interface Bucket {
+  values: number[];
+  /** The value as Postgres printed it, for a cell of one row. */
+  text: string | null;
+  rows: number;
+  /** Values that aren't null, which is what count counts. */
+  present: number;
+}
+
+function resolveMatrix(config: MatrixChartConfig, data: ChartData): ResolvedMatrix {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const rowColumn = find(config.rows.column, ['rows', 'column']);
+  const columnColumn = find(config.columns.column, ['columns', 'column']);
+  const valueColumn = find(config.value.column, ['value', 'column']);
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+  const summary = config.summary ?? 'none';
+
+  // Places in the query's order. A Map keeps null apart from the text "null".
+  const rowKeys = new Map<string | null, number>();
+  const columnKeys = new Map<string | null, number>();
+  const buckets = new Map<string, Bucket>();
+  for (const row of data.rows) {
+    const r = row[rowColumn]!;
+    const c = row[columnColumn]!;
+    if (!rowKeys.has(r)) {
+      rowKeys.set(r, rowKeys.size);
+    }
+    if (!columnKeys.has(c)) {
+      columnKeys.set(c, columnKeys.size);
+    }
+    const id = `${rowKeys.get(r)},${columnKeys.get(c)}`;
+    const bucket = buckets.get(id) ?? { values: [], text: null, rows: 0, present: 0 };
+    buckets.set(id, bucket);
+    bucket.rows++;
+    if (summary === 'none' && bucket.rows > 1) {
+      throw new Unresolvable({
+        path: ['summary'],
+        message: `Several rows fall where "${config.rows.column}" is ${quote(r ?? 'null')} and "${config.columns.column}" is ${quote(c ?? 'null')}. Add them up in the SQL with GROUP BY, or choose a summary to combine them.`,
+      });
+    }
+    const text = row[valueColumn]!;
+    if (text === null) {
+      continue;
+    }
+    bucket.present++;
+    bucket.text = text;
+    if (summary !== 'count') {
+      const value = parseNumber(text);
+      if (value === null) {
+        throw new Unresolvable({
+          path: ['value', 'column'],
+          message: `"${config.value.column}" contains ${quote(text)}, which isn't a number.`,
+        });
+      }
+      bucket.values.push(value);
+    }
+  }
+  for (const [axis, count, limit] of [
+    ['rows', rowKeys.size, maxMatrixRows],
+    ['columns', columnKeys.size, maxMatrixColumns],
+  ] as const) {
+    if (count > limit) {
+      throw new Unresolvable({
+        path: [axis, 'column'],
+        message: `"${config[axis].column}" has ${count.toLocaleString()} values, which is too many ${axis} to read (at most ${limit}). Show fewer in the SQL, or swap the rows and columns.`,
+      });
+    }
+  }
+
+  const write = summary === 'count' ? numberFormatter() : numberFormatter(config.value.format);
+  const empty = (): MatrixCell => ({ text: null, value: null, shade: null });
+  // Combines the rows in some cells with the chosen summary. Totals combine the rows themselves, not the cells.
+  const combine = (parts: Bucket[]): MatrixCell => {
+    if (parts.length === 0) {
+      return empty();
+    }
+    if (summary === 'none') {
+      const [only] = parts;
+      return only!.text === null ? empty() : { text: write(only!.text), value: only!.values[0] ?? null, shade: null };
+    }
+    if (summary === 'count') {
+      const value = parts.reduce((sum, part) => sum + part.present, 0);
+      return { text: write(value), value, shade: null };
+    }
+    const values = parts.flatMap((part) => part.values);
+    if (values.length === 0) {
+      return empty();
+    }
+    const sum = () => values.reduce((total, item) => total + item, 0);
+    const value =
+      summary === 'sum'
+        ? sum()
+        : summary === 'average'
+          ? sum() / values.length
+          : summary === 'min'
+            ? Math.min(...values)
+            : Math.max(...values);
+    return { text: write(value), value, shade: null };
+  };
+
+  const rowList = [...rowKeys.keys()];
+  const columnList = [...columnKeys.keys()];
+  const byRow = rowList.map((): Bucket[] => []);
+  const byColumn = columnList.map((): Bucket[] => []);
+  for (const [id, bucket] of buckets) {
+    const [r, c] = id.split(',').map(Number) as [number, number];
+    byRow[r]!.push(bucket);
+    byColumn[c]!.push(bucket);
+  }
+  const combined = summary !== 'none';
+  const rowTotals = combined ? byRow.map(combine) : [];
+  const columnTotals = combined ? byColumn.map(combine) : [];
+
+  const order = (keys: (string | null)[], totals: MatrixCell[], sort: 'none' | 'name' | 'total' | undefined) => {
+    const places = keys.map((_, i) => i);
+    if (sort === 'name') {
+      places.sort((a, b) => {
+        const [x, y] = [keys[a]!, keys[b]!];
+        return x === null || y === null
+          ? Number(x === null) - Number(y === null)
+          : x.localeCompare(y, undefined, { numeric: true });
+      });
+    } else if (sort === 'total') {
+      places.sort((a, b) => (totals[b]!.value ?? -Infinity) - (totals[a]!.value ?? -Infinity));
+    }
+    return places;
+  };
+  const rowOrder = order(rowList, rowTotals, config.rows.sort);
+  const columnOrder = order(columnList, columnTotals, config.columns.sort);
+  const cells = rowOrder.map((r) =>
+    columnOrder.map((c) => {
+      const bucket = buckets.get(`${r},${c}`);
+      return combine(bucket ? [bucket] : []);
+    }),
+  );
+
+  if (config.shading?.show !== false) {
+    const values = cells.flat().flatMap((cell) => (cell.value === null ? [] : [cell.value]));
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    for (const cell of cells.flat()) {
+      if (cell.value !== null) {
+        cell.shade = high === low ? 1 : (cell.value - low) / (high - low);
+      }
+    }
+  }
+
+  const valueName = config.value.label ?? config.value.column;
+  return {
+    type: 'matrix',
+    config,
+    valueHeading: summary === 'none' ? valueName : `${summaryNames[summary]} of ${valueName}`,
+    rowHeading: config.rows.label ?? config.rows.column,
+    columnHeading: config.columns.label ?? config.columns.column,
+    rows: rowOrder.map((r) => rowList[r]!),
+    columns: columnOrder.map((c) => columnList[c]!),
+    cells,
+    totals:
+      combined && config.totals
+        ? {
+            label: summaryNames[summary],
+            rows: rowOrder.map((r) => rowTotals[r]!),
+            columns: columnOrder.map((c) => columnTotals[c]!),
+            all: combine([...buckets.values()]),
+          }
+        : null,
+    warnings: initialWarnings(data),
+  };
 }
 
 function isNumberTest(rule: ColorRuleConfig): boolean {

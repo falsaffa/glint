@@ -217,6 +217,17 @@ describe('the form', () => {
         sort: { column: format.type === 'date' ? 'week' : 'revenue', direction: 'descending' },
         rowsPerPage: 100,
       })),
+      ...formats.map((format): ChartConfig => ({
+        version: 1,
+        type: 'matrix',
+        title: { text: 'A' },
+        rows: { column: 'quarter', label: 'A', sort: 'name' },
+        columns: { column: 'week_of_quarter', label: 'B', sort: 'total' },
+        value: { column: 'revenue', label: 'C', format },
+        summary: 'sum',
+        totals: true,
+        shading: { show: true, color: 'red' },
+      })),
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -342,6 +353,15 @@ describe('the form', () => {
     expect(validateConfig(latest.config).ok).toBe(true);
     choose('Bar and line');
     expect(latest.config).toEqual({ ...base, title: { text: 'Sales' } });
+    choose('Matrix');
+    expect(latest.config).toEqual({
+      version: 1,
+      type: 'matrix',
+      title: { text: 'Sales' },
+      rows: { column: 'week' },
+      columns: { column: 'quarter' },
+      value: { column: 'revenue' },
+    });
     choose('Table');
     expect(latest.config).toEqual({ version: 1, type: 'table', title: { text: 'Sales' } });
   });

@@ -31,6 +31,7 @@ import {
   DashboardIcon,
   FolderIcon,
   FunnelChartIcon,
+  MatrixChartIcon,
   PieChartIcon,
   ScatterChartIcon,
   TableChartIcon,
@@ -57,6 +58,7 @@ const chartIcons: Record<string, typeof ChartIcon> = {
   scatter: ScatterChartIcon,
   funnel: FunnelChartIcon,
   table: TableChartIcon,
+  matrix: MatrixChartIcon,
 };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

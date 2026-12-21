@@ -2,6 +2,7 @@ import type {
   ChartConfig,
   ChartType,
   FunnelChartConfig,
+  MatrixChartConfig,
   PieChartConfig,
   TableChartConfig,
   TableColumnConfig,
@@ -262,6 +263,13 @@ function rolesOf(config: ChartConfig): Roles {
     case 'table':
       // A table holds no roles, so the new type takes its columns from the data.
       return {};
+    case 'matrix':
+      return {
+        category: config.rows.column,
+        category2: config.columns.column,
+        value: config.value.column,
+        format: config.value.format,
+      };
     case 'scatter':
       return {
         category: config.pointName ?? config.colorBy?.column,
@@ -344,6 +352,18 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         value: { column: value, ...(format && { format }) },
       };
       return funnel;
+    }
+    case 'matrix': {
+      // A second name column goes across the top, if there is one.
+      const across = roles.category2 ?? names.find((name) => name !== category) ?? category;
+      const matrix: MatrixChartConfig = {
+        ...shared,
+        type: 'matrix',
+        rows: { column: category },
+        columns: { column: across },
+        value: { column: value, ...(format && { format }) },
+      };
+      return matrix;
     }
     case 'table': {
       // Every column, as the query returns them.

@@ -1930,6 +1930,243 @@
         "type"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
+          "const": "matrix"
+        },
+        "rows": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Its values become the rows."
+            },
+            "label": {
+              "description": "The default is the column's name.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "sort": {
+              "description": "The query's own order, by name, or largest total first, which needs a summary.",
+              "type": "string",
+              "enum": [
+                "none",
+                "name",
+                "total"
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "columns": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Its values become the columns."
+            },
+            "label": {
+              "description": "The default is the column's name.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "sort": {
+              "description": "The query's own order, by name, or largest total first, which needs a summary.",
+              "type": "string",
+              "enum": [
+                "none",
+                "name",
+                "total"
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The value in each cell."
+            },
+            "label": {
+              "description": "The default is the column's name.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "summary": {
+          "description": "How to combine several rows that fall in one cell. The default, none, allows only one.",
+          "type": "string",
+          "enum": [
+            "none",
+            "sum",
+            "average",
+            "count",
+            "min",
+            "max"
+          ]
+        },
+        "totals": {
+          "description": "Adds a total row and column, combined with the summary.",
+          "type": "boolean"
+        },
+        "shading": {
+          "description": "Shades cells from light, for small values, to dark, for large ones.",
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is true.",
+              "type": "boolean"
+            },
+            "color": {
+              "description": "The default is the first chart color.",
+              "type": "string",
+              "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "rows",
+        "columns",
+        "value"
+      ],
+      "additionalProperties": false
     }
   ]
 }

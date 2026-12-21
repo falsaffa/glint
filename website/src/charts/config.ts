@@ -442,12 +442,69 @@ const tableChart = z
     });
   });
 
+/** One way a matrix lays out the values of a column. */
+const matrixAxis = (what: string) =>
+  z.strictObject({
+    column: columnName.describe(`Its values become the ${what}.`),
+    label: text.optional().describe("The default is the column's name."),
+    sort: z
+      .enum(['none', 'name', 'total'])
+      .optional()
+      .describe("The query's own order, by name, or largest total first, which needs a summary."),
+  });
+
+/** A pivot table: one column's values down the side, another's across the top, and a value where they meet. */
+const matrixChart = z
+  .strictObject({
+    ...common,
+    type: z.literal('matrix'),
+    rows: matrixAxis('rows'),
+    columns: matrixAxis('columns'),
+    value: z.strictObject({
+      column: columnName.describe('The value in each cell.'),
+      label: text.optional().describe("The default is the column's name."),
+      format: valueFormat.optional(),
+    }),
+    summary: z
+      .enum(['none', 'sum', 'average', 'count', 'min', 'max'])
+      .optional()
+      .describe('How to combine several rows that fall in one cell. The default, none, allows only one.'),
+    totals: z.boolean().optional().describe('Adds a total row and column, combined with the summary.'),
+    shading: z
+      .strictObject({
+        show: z.boolean().optional().describe('The default is true.'),
+        color: color.optional().describe('The default is the first chart color.'),
+      })
+      .optional()
+      .describe('Shades cells from light, for small values, to dark, for large ones.'),
+  })
+  .superRefine((config, context) => {
+    const none = (config.summary ?? 'none') === 'none';
+    if (none && config.totals) {
+      context.addIssue({
+        code: 'custom',
+        path: ['totals'],
+        message: 'Totals need a summary that says how to combine the rows, such as sum.',
+      });
+    }
+    for (const axis of ['rows', 'columns'] as const) {
+      if (none && config[axis].sort === 'total') {
+        context.addIssue({
+          code: 'custom',
+          path: [axis, 'sort'],
+          message: 'Sorting by total needs a summary that says how to combine the rows, such as sum.',
+        });
+      }
+    }
+  });
+
 export const chartConfigSchema = z.discriminatedUnion('type', [
   seriesChart,
   pieChart,
   scatterChart,
   funnelChart,
   tableChart,
+  matrixChart,
 ]);
 
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
@@ -456,6 +513,7 @@ export type SeriesChartConfig = z.infer<typeof seriesChart>;
 export type PieChartConfig = z.infer<typeof pieChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
 export type TableChartConfig = z.infer<typeof tableChart>;
+export type MatrixChartConfig = z.infer<typeof matrixChart>;
 export type TableColumnConfig = z.infer<typeof tableColumn>;
 export type ColorRuleConfig = z.infer<typeof colorRule>;
 export type ScatterChartConfig = z.infer<typeof scatterChart>;

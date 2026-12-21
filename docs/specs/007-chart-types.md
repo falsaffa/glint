@@ -1,6 +1,6 @@
 # 007: Chart Types
 
-Status: Proposed
+Status: Built
 
 ## Goal
 
@@ -92,6 +92,7 @@ Browse shows a small icon for each type, as it does now for bar and line and pie
 - **Labels:** on each stage, its name and value, plus the percentage of the first stage, the percentage of the stage before, or neither.
 - Every stage has the first chart color by default, because the stages are steps of one thing, not different things. Particular stages can have their own colors.
 - Stages are as wide as their value, so a step with more than the one before is wider. Glint never reorders or caps stages to make the shape look like a funnel.
+- Each stage is drawn as a centered bar of its own width, with its name beside it, not as a tapered trapezoid: a trapezoid narrows to the next stage's width, so the last stage would look like zero.
 
 | Problem | What happens |
 |---|---|
@@ -181,19 +182,19 @@ The pictures on the type cards are small drawings in `components/`, like Glint's
 
 ## Acceptance Criteria
 
-- [ ] The form's type card opens the picker, which shows the six types with pictures and descriptions, marks the current one, and switches the chart when one is chosen.
-- [ ] The picker works with the keyboard and a screen reader, and its pictures follow light and dark mode.
-- [ ] Switching type keeps the title and colors, and carries the columns over as described.
+- [x] The form's type card opens the picker, which shows the six types with pictures and descriptions, marks the current one, and switches the chart when one is chosen.
+- [x] The picker works with the keyboard and a screen reader, and its pictures follow light and dark mode.
+- [x] Switching type keeps the title and colors, and carries the columns over as described.
 - [ ] Every new type draws correctly on the Query page, saved charts, dashboards, and the playground, in light and dark mode.
-- [ ] Every problem in the tables above behaves as described.
-- [ ] A table shows the right columns, headings, formats, and alignment, sorts by a heading, and pages long results.
-- [ ] Color rules apply from the top, can color a cell or a row, and choose readable text on a background.
-- [ ] A matrix with no summary refuses two rows in one cell, and with one, combines them and says how.
-- [ ] Matrix totals use the chosen summary and can't be turned on without one.
-- [ ] The form covers every new setting, and the JSON and the form agree.
-- [ ] Text from a config or a query result can't run a script, open a link, or load an image, in any type.
-- [ ] Browse shows an icon for each type.
-- [ ] Charts saved before this change open and save unchanged.
+- [x] Every problem in the tables above behaves as described.
+- [x] A table shows the right columns, headings, formats, and alignment, sorts by a heading, and pages long results.
+- [x] Color rules apply from the top, can color a cell or a row, and choose readable text on a background.
+- [x] A matrix with no summary refuses two rows in one cell, and with one, combines them and says how.
+- [x] Matrix totals use the chosen summary and can't be turned on without one.
+- [x] The form covers every new setting, and the JSON and the form agree.
+- [x] Text from a config or a query result can't run a script, open a link, or load an image, in any type.
+- [x] Browse shows an icon for each type.
+- [x] Charts saved before this change open and save unchanged.
 
 Resolving and compiling each type, the color rules, and the summaries are covered by unit tests. The pages are checked in a real browser.
 

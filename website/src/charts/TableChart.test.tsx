@@ -83,6 +83,34 @@ describe('the table', () => {
   });
 });
 
+describe('the matrix', () => {
+  test('shows its headings, cells, and totals as text', () => {
+    show(
+      {
+        version: 1,
+        type: 'matrix',
+        title: { text: 'Grid' },
+        rows: { column: 'name' },
+        columns: { column: 'n' },
+        value: { column: 'n' },
+        summary: 'count',
+        totals: true,
+      },
+      data(['<b>x</b>', '1'], ['<b>x</b>', '2'], [null, '2']),
+    );
+    const grid = screen.getByRole('table', { name: 'Grid' });
+    expect(grid.querySelector('b')).toBeNull();
+    expect(screen.getByRole('columnheader', { name: /Count of n/ })).toBeTruthy();
+    const lines = screen.getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(lines).toEqual([
+      ['Count of nname by n', '1', '2', 'Count'],
+      ['<b>x</b>', '1', '1', '2'],
+      ['null', '', '1', '1'],
+      ['Count', '1', '2', '3'],
+    ]);
+  });
+});
+
 describe('cell colors', () => {
   const cell = (settings: Partial<TableCell>): TableCell => ({
     text: '1',

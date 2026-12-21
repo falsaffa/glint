@@ -95,6 +95,30 @@ export const stepData: ChartData = {
   ],
 };
 
+/** Made-up orders: several in each region and category, for the matrix to combine. */
+export const orderData: ChartData = {
+  columns: [
+    { name: 'region', type: 'text' },
+    { name: 'category', type: 'text' },
+    { name: 'revenue', type: 'numeric' },
+  ],
+  rows: [
+    ['North', 'Shoes', '4210.00'],
+    ['North', 'Bags', '2890.50'],
+    ['North', 'Shoes', '3105.25'],
+    ['North', 'Hats', '640.00'],
+    ['South', 'Shoes', '5120.00'],
+    ['South', 'Bags', '3980.75'],
+    ['South', 'Bags', '1215.00'],
+    ['South', 'Hats', '1410.00'],
+    ['West', 'Shoes', '2475.00'],
+    ['West', 'Hats', '980.40'],
+    ['West', 'Hats', '715.00'],
+    ['East', 'Bags', '2060.00'],
+    ['East', 'Shoes', null],
+  ],
+};
+
 /** Each example uses the weekly sample data, unless it names its own. */
 export const examples: { name: string; config: ChartConfig; data?: ChartData }[] = [
   {
@@ -224,6 +248,20 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       stages: { column: 'step' },
       value: { column: 'visitors' },
       labels: { percent: 'previous' },
+    },
+  },
+  {
+    name: 'Matrix',
+    data: orderData,
+    config: {
+      version: 1,
+      type: 'matrix',
+      title: { text: 'Revenue by region and category' },
+      rows: { column: 'region', label: 'Region', sort: 'total' },
+      columns: { column: 'category', label: 'Category' },
+      value: { column: 'revenue', label: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      summary: 'sum',
+      totals: true,
     },
   },
   {

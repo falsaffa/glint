@@ -2,7 +2,8 @@ import { Box, Group, Pagination, Stack, Table, Text, UnstyledButton, useComputed
 import { useMemo, useState, type CSSProperties } from 'react';
 
 import { lightestShade, mix, parseColor, readableText, toCss } from './colors';
-import { sortRows, type ResolvedTable, type TableCell } from './resolve';
+import type { TableChartConfig } from './config';
+import { sortRows, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell } from './resolve';
 import { chartThemes, type ChartTheme } from './theme';
 
 type Sort = ResolvedTable['sort'];
@@ -44,18 +45,7 @@ export function TableChart({ chart }: { chart: ResolvedTable }) {
   const label = config.title?.text ?? 'Table';
   return (
     <Stack gap="xs" h="100%">
-      {config.title && (
-        <Box ta={config.title.align ?? 'left'}>
-          <Text fw={600} fz={16}>
-            {config.title.text}
-          </Text>
-          {config.title.subtitle && (
-            <Text c="dimmed" fz={13}>
-              {config.title.subtitle}
-            </Text>
-          )}
-        </Box>
-      )}
+      <ChartTitle title={config.title} />
       <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
         <Table stickyHeader striped={false} highlightOnHover withTableBorder aria-label={label} fz="sm">
           <Table.Thead>
@@ -136,4 +126,119 @@ export function cellStyle(cell: TableCell, shadeColor: string | null, theme: Cha
   }
   const background = mix(surface, color, lightestShade + (1 - lightestShade) * cell.shade);
   return { background: toCss(background), color: readableText(background) };
+}
+
+function ChartTitle({ title }: { title: TableChartConfig['title'] }) {
+  if (!title) {
+    return null;
+  }
+  return (
+    <Box ta={title.align ?? 'left'}>
+      <Text fw={600} fz={16}>
+        {title.text}
+      </Text>
+      {title.subtitle && (
+        <Text c="dimmed" fz={13}>
+          {title.subtitle}
+        </Text>
+      )}
+    </Box>
+  );
+}
+
+/** Row headings stay in place while the matrix scrolls sideways. */
+const stickyLeft: CSSProperties = {
+  position: 'sticky',
+  left: 0,
+  zIndex: 1,
+  background: 'var(--mantine-color-body)',
+  whiteSpace: 'nowrap',
+};
+
+/** A heading from the data: null is a value like any other, shown dimmed. */
+function Heading({ value }: { value: string | null }) {
+  return value === null ? (
+    <Text span c="dimmed" fz="sm">
+      null
+    </Text>
+  ) : (
+    value
+  );
+}
+
+/**
+ * Draws a matrix as a real table: the values of one column down the side,
+ * another's across the top, and a value where they meet.
+ */
+export function MatrixChart({ chart }: { chart: ResolvedMatrix }) {
+  const theme = chartThemes[useComputedColorScheme('light')];
+  const { config, totals } = chart;
+  const shadeColor = config.shading?.color ?? null;
+  const style = (cell: MatrixCell) =>
+    cellStyle({ text: cell.text, key: null, background: null, color: null, shade: cell.shade }, shadeColor, theme);
+  return (
+    <Stack gap="xs" h="100%">
+      <ChartTitle title={config.title} />
+      <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
+        <Table stickyHeader withTableBorder withColumnBorders aria-label={config.title?.text ?? 'Matrix'} fz="sm">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th style={{ ...stickyLeft, zIndex: 3 }}>
+                <Text fw={600} fz="sm">
+                  {chart.valueHeading}
+                </Text>
+                <Text c="dimmed" fz="xs" fw={400}>
+                  {chart.rowHeading} by {chart.columnHeading}
+                </Text>
+              </Table.Th>
+              {chart.columns.map((column, c) => (
+                <Table.Th key={c} ta="right" style={{ whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>
+                  <Heading value={column} />
+                </Table.Th>
+              ))}
+              {totals && (
+                <Table.Th ta="right" style={{ verticalAlign: 'bottom' }}>
+                  {totals.label}
+                </Table.Th>
+              )}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {chart.rows.map((row, r) => (
+              <Table.Tr key={r}>
+                <Table.Th scope="row" fw={500} style={stickyLeft}>
+                  <Heading value={row} />
+                </Table.Th>
+                {chart.cells[r]!.map((cell, c) => (
+                  <Table.Td key={c} ta="right" style={style(cell)}>
+                    {cell.text}
+                  </Table.Td>
+                ))}
+                {totals && (
+                  <Table.Td ta="right" fw={600}>
+                    {totals.rows[r]!.text}
+                  </Table.Td>
+                )}
+              </Table.Tr>
+            ))}
+            {totals && (
+              <Table.Tr>
+                <Table.Th scope="row" style={stickyLeft}>
+                  {totals.label}
+                </Table.Th>
+                {totals.columns.map((cell, c) => (
+                  <Table.Td key={c} ta="right" fw={600}>
+                    {cell.text}
+                  </Table.Td>
+                ))}
+                <Table.Td ta="right" fw={700}>
+                  {totals.all.text}
+                </Table.Td>
+              </Table.Tr>
+            )}
+          </Table.Tbody>
+        </Table>
+      </Box>
+    </Stack>
+  );
 }

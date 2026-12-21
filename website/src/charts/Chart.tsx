@@ -4,7 +4,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { compileChart } from './compile';
 import type { ChartConfig } from './config';
 import { resolveChart, type ChartData, type DrawnChart } from './resolve';
-import { TableChart } from './TableChart';
+import { MatrixChart, TableChart } from './TableChart';
 import { chartThemes } from './theme';
 import { formatPath, type Problem } from './validate';
 
@@ -24,7 +24,10 @@ export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
   const scheme = useComputedColorScheme('light');
   const resolved = useMemo(() => resolveChart(config, data), [config, data]);
   const option = useMemo(
-    () => (resolved.ok && resolved.value.type !== 'table' ? compileChart(resolved.value, chartThemes[scheme]) : null),
+    () =>
+      resolved.ok && resolved.value.type !== 'table' && resolved.value.type !== 'matrix'
+        ? compileChart(resolved.value, chartThemes[scheme])
+        : null,
     [resolved, scheme],
   );
 
@@ -45,6 +48,8 @@ export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
         <Box pos="absolute" inset={0}>
           {chart.type === 'table' ? (
             <TableChart chart={chart} />
+          ) : chart.type === 'matrix' ? (
+            <MatrixChart chart={chart} />
           ) : (
             <Suspense
               fallback={

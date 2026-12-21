@@ -24,6 +24,7 @@ import {
   type ChartConfig,
   type ColorRuleConfig,
   type FunnelChartConfig,
+  type MatrixChartConfig,
   type PieChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
@@ -78,6 +79,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         {config.type === 'scatter' && <ScatterChartSections />}
         {config.type === 'funnel' && <FunnelChartSections />}
         {config.type === 'table' && <TableChartSections />}
+        {config.type === 'matrix' && <MatrixChartSections />}
       </Stack>
     </FormContext>
   );
@@ -182,6 +184,65 @@ function PieChartSections() {
         <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
       </Section>
       <ColorSection />
+    </Accordion>
+  );
+}
+
+const matrixSorts = { none: "Query's order", name: 'By name', total: 'Largest total first' };
+
+const summaries = {
+  none: 'None: one row in each cell',
+  sum: 'Sum',
+  average: 'Average',
+  count: 'Count',
+  min: 'Minimum',
+  max: 'Maximum',
+};
+
+function MatrixChartSections() {
+  const { config } = useChartForm();
+  const matrix = config as MatrixChartConfig;
+  const axis = (name: 'rows' | 'columns', title: string) => (
+    <>
+      <Pair>
+        <Field path={[name, 'column']} label={title} kind="column" required />
+        <Field path={[name, 'label']} label="Label" placeholder={matrix[name].column} />
+      </Pair>
+      <Field path={[name, 'sort']} label="Order" fallback="none" choiceLabels={matrixSorts} />
+    </>
+  );
+  return (
+    <Accordion defaultValue="layout" variant="separated">
+      <Section id="layout" title="Rows and columns">
+        {axis('rows', 'Rows')}
+        {axis('columns', 'Columns')}
+      </Section>
+      <Section id="value" title="Value">
+        <Pair>
+          <Field path={['value', 'column']} label="Value column" kind="number-column" required />
+          <Field path={['value', 'label']} label="Label" placeholder={matrix.value.column} />
+        </Pair>
+        <FormatFields path={['value', 'format']} label="Value format" />
+        <Field
+          path={['summary']}
+          label="Summary"
+          fallback="none"
+          choiceLabels={summaries}
+          description="How to combine several rows that fall in one cell. Glint never adds them up unless you choose."
+        />
+        {(matrix.summary ?? 'none') === 'none' ? (
+          <Text size="sm" c="dimmed">
+            Choose a summary to add totals.
+          </Text>
+        ) : (
+          <Field path={['totals']} label="Show totals" fallback={false} />
+        )}
+      </Section>
+      <Section id="shading" title="Shading">
+        <Field path={['shading', 'show']} label="Shade cells by value" fallback={true} />
+        {matrix.shading?.show !== false && <Field path={['shading', 'color']} label="Color" kind="color" />}
+      </Section>
+      <TitleSection />
     </Accordion>
   );
 }

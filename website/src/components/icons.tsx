@@ -78,6 +78,17 @@ export function FunnelChartIcon(props: IconProps) {
   );
 }
 
+/** A grid of cells, some filled, for a matrix. */
+export function MatrixChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M3 9h18M9 3v18" />
+      <rect x="12" y="12" width="6" height="6" rx="1" fill="currentColor" stroke="none" />
+    </Icon>
+  );
+}
+
 /** Rows under a heading, for a table. */
 export function TableChartIcon(props: IconProps) {
   return (

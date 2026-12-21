@@ -23,6 +23,7 @@ import {
   type ResolvedPieChart,
   type ResolvedScatterChart,
   type ResolvedSeriesChart,
+  type ResolvedMatrix,
   type ResolvedTable,
   passes,
   sortRows,
@@ -184,7 +185,9 @@ describe('compiling', () => {
       expect(problemsOf(config)).toEqual([]);
       const chart = resolveChart(config, data);
       expect(chart.ok && chart.value.warnings).toEqual([]);
-      if (chart.ok && chart.value.type === 'table') {
+      if (chart.ok && chart.value.type === 'matrix') {
+        expect(chart.value.cells.length).toBeGreaterThan(0);
+      } else if (chart.ok && chart.value.type === 'table') {
         expect(chart.value.rows.length).toBe(data.rows.length);
       } else {
         expect(compile(config, data).series.length).toBeGreaterThan(0);
@@ -233,11 +236,120 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "scatter", "funnel", "table".',
+      'type: "type" must be one of: "series", "pie", "scatter", "funnel", "table", "matrix".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
     ]);
+  });
+});
+
+describe('matrices', () => {
+  const matrix: ChartConfig = {
+    version: 1,
+    type: 'matrix',
+    rows: { column: 'r' },
+    columns: { column: 'c' },
+    value: { column: 'v' },
+  };
+  const data = (...rows: (string | null)[][]) => table({ r: 'text', c: 'text', v: 'numeric' }, ...rows);
+  const crossed = (config: Partial<ChartConfig>, rows: ChartData) => {
+    const result = resolveChart({ ...matrix, ...config } as ChartConfig, rows);
+    if (!result.ok) {
+      throw new Error(result.problems[0]!.message);
+    }
+    return result.value as ResolvedMatrix;
+  };
+  const grid = (chart: ResolvedMatrix) => chart.cells.map((row) => row.map((cell) => cell.text));
+
+  test("crosses two columns in the query's order, with blank cells where nothing meets", () => {
+    const chart = crossed({}, data(['b', 'x', '1.50'], ['a', 'y', '2'], ['b', 'y', '3']));
+    expect(chart.rows).toEqual(['b', 'a']);
+    expect(chart.columns).toEqual(['x', 'y']);
+    // Without a summary, each cell is its own row's value, never combined.
+    expect(grid(chart)).toEqual([
+      ['1.5', '3'],
+      [null, '2'],
+    ]);
+    expect(chart.valueHeading).toBe('v');
+    expect(chart.totals).toBeNull();
+  });
+
+  test('refuses two rows in one cell without a summary', () => {
+    expect(resolveError(matrix, data(['a', 'x', '1'], ['a', 'x', '2']))).toBe(
+      'summary: Several rows fall where "r" is "a" and "c" is "x". Add them up in the SQL with GROUP BY, or choose a summary to combine them.',
+    );
+  });
+
+  test.each([
+    ['sum', ['4', '5'], '9', 'Sum of v'],
+    ['average', ['4', '5'], '4.5', 'Average of v'],
+    ['count', ['4', null], '1', 'Count of v'],
+    ['min', ['4', '5'], '4', 'Minimum of v'],
+    ['max', ['4', '5'], '5', 'Maximum of v'],
+  ] as const)('combines rows with %s, and says so', (summary, values, expected, heading) => {
+    const chart = crossed({ summary }, data(...values.map((v) => ['a', 'x', v])));
+    expect(grid(chart)).toEqual([[expected]]);
+    expect(chart.valueHeading).toBe(heading);
+  });
+
+  test('totals combine the rows themselves with the same summary', () => {
+    const chart = crossed(
+      { summary: 'average', totals: true },
+      data(['a', 'x', '1'], ['a', 'x', '2'], ['a', 'y', '9'], ['b', 'x', '6']),
+    );
+    expect(grid(chart)).toEqual([
+      ['1.5', '9'],
+      ['6', null],
+    ]);
+    // Row a's average is of 1, 2, and 9, not of the cells' averages.
+    expect(chart.totals!.label).toBe('Average');
+    expect(chart.totals!.rows.map((cell) => cell.text)).toEqual(['4', '6']);
+    expect(chart.totals!.columns.map((cell) => cell.text)).toEqual(['3', '9']);
+    expect(chart.totals!.all.text).toBe('4.5');
+  });
+
+  test('cannot show totals or sort by total without a summary', () => {
+    expect(problemsOf({ ...matrix, totals: true })).toEqual([
+      'totals: Totals need a summary that says how to combine the rows, such as sum.',
+    ]);
+    expect(problemsOf({ ...matrix, rows: { column: 'r', sort: 'total' } })).toHaveLength(1);
+  });
+
+  test('sorts by name or by largest total', () => {
+    const rows = data(['b', 'x', '1'], ['c', 'x', '9'], ['a', 'x', '5'], [null, 'x', '2']);
+    expect(crossed({ rows: { column: 'r', sort: 'name' } }, rows).rows).toEqual(['a', 'b', 'c', null]);
+    expect(crossed({ summary: 'sum', rows: { column: 'r', sort: 'total' } }, rows).rows).toEqual(['c', 'a', null, 'b']);
+  });
+
+  test('keeps null apart from the text "null"', () => {
+    const chart = crossed({}, data([null, 'x', '1'], ['null', 'x', '2']));
+    expect(chart.rows).toEqual([null, 'null']);
+  });
+
+  test('shades from the smallest value to the largest, unless turned off', () => {
+    const rows = data(['a', 'x', '10'], ['a', 'y', '20'], ['b', 'x', '30'], ['b', 'y', null]);
+    expect(crossed({}, rows).cells.map((row) => row.map((cell) => cell.shade))).toEqual([
+      [0, 0.5],
+      [1, null],
+    ]);
+    expect(crossed({ shading: { show: false } }, rows).cells[1]![0]!.shade).toBeNull();
+  });
+
+  test.each([
+    ['text values', data(['a', 'x', 'lots']), 'contains "lots", which isn\'t a number'],
+    [
+      'too many rows',
+      data(...Array.from({ length: 201 }, (_, i) => [String(i), 'x', '1'])),
+      'too many rows to read (at most 200)',
+    ],
+    [
+      'too many columns',
+      data(...Array.from({ length: 51 }, (_, i) => ['a', String(i), '1'])),
+      'swap the rows and columns',
+    ],
+  ])('explains %s', (_name, rows, message) => {
+    expect(resolveError(matrix, rows)).toContain(message);
   });
 });
 
