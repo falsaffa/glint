@@ -18,7 +18,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ChartConfig, ChartType, PieChartConfig, SeriesChartConfig } from '../config';
+import type { ChartConfig, PieChartConfig, SeriesChartConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import { resolveChart, type ChartData } from '../resolve';
 import { chartThemes, seriesColors } from '../theme';
@@ -37,6 +37,7 @@ import {
   type Side,
 } from './edit';
 import { Field, FormContext, useChartForm } from './Field';
+import { ChartTypeCard } from './ChartTypePicker';
 import { FormatFields } from './FormatFields';
 import { SeriesSwatch } from './SeriesSwatch';
 
@@ -55,25 +56,12 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
   return (
     <FormContext value={state}>
       <Stack gap="sm">
-        <Select
-          label="Chart type"
-          size="sm"
-          data-path="type"
-          data={chartTypes}
-          value={config.type}
-          onChange={(type) => type && onChange(changeType(config, type as ChartType))}
-          allowDeselect={false}
-        />
+        <ChartTypeCard type={config.type} onChange={(type) => onChange(changeType(config, type, data))} />
         {config.type === 'series' ? <SeriesChartSections /> : <PieChartSections />}
       </Stack>
     </FormContext>
   );
 }
-
-const chartTypes: { value: ChartType; label: string }[] = [
-  { value: 'series', label: 'Bar and line' },
-  { value: 'pie', label: 'Pie' },
-];
 
 /** The form for a series chart, which only works inside one. */
 function useSeriesChart() {

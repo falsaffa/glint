@@ -1,4 +1,12 @@
-import type { ChartConfig, ChartType, PieChartConfig, SeriesChartConfig, SeriesConfig, YAxisConfig } from '../config';
+import type {
+  ChartConfig,
+  ChartType,
+  PieChartConfig,
+  SeriesChartConfig,
+  SeriesConfig,
+  ValueFormat,
+  YAxisConfig,
+} from '../config';
 import type { Path } from '../jsonSchema';
 import { parseNumber } from '../format';
 import { numericTypes, type ChartData } from '../resolve';
@@ -219,37 +227,74 @@ export function removeItem<T extends ChartConfig>(config: T, list: 'series' | 'r
   return next as T;
 }
 
+/** The columns a chart uses, by the part they play, so another type can use them for the same. */
+interface Roles {
+  /** Names things: X, slices, stages, or rows. */
+  category?: string;
+  /** Names things across the first: a matrix's columns. */
+  category2?: string;
+  /** The main measure. */
+  value?: string;
+  /** A second measure, such as a scatter plot's X. */
+  value2?: string;
+  format?: ValueFormat;
+}
+
+function rolesOf(config: ChartConfig): Roles {
+  switch (config.type) {
+    case 'series':
+      return {
+        category: config.x.column,
+        value: config.series[0]?.column,
+        value2: config.series[1]?.column,
+        format: config.y?.[0]?.format,
+      };
+    case 'pie':
+      return { category: config.slices.column, value: config.value.column, format: config.value.format };
+  }
+}
+
 /**
- * Switches to another type of chart. Settings that every type has are kept,
- * and the columns carry over where they can.
+ * Switches to another type of chart. The title, legend, and colors stay, and
+ * columns carry over to the same part in the new type, or else come from the
+ * data: names from text columns, and values from number columns.
  */
-export function changeType(config: ChartConfig, type: ChartType): ChartConfig {
+export function changeType(config: ChartConfig, type: ChartType, data: ChartData): ChartConfig {
   if (config.type === type) {
     return config;
   }
   const { version, title, legend, colors } = config;
   const shared = { version, ...(title && { title }), ...(legend && { legend }), ...(colors && { colors }) };
-  const hidden = config.tooltip?.show === false ? { tooltip: { show: false } } : {};
-  if (config.type === 'series') {
-    const first = config.series[0]!;
-    const format = config.y?.[0]?.format;
-    const pie: PieChartConfig = {
-      ...shared,
-      ...hidden,
-      type: 'pie',
-      slices: { column: config.x.column },
-      value: { column: first.column, ...(format && { format }) },
-    };
-    return pie;
+  const hidden = 'tooltip' in config && config.tooltip?.show === false ? { tooltip: { show: false } } : {};
+  const roles = rolesOf(config);
+  const numbers = data.columns.filter((_, i) => isNumeric(data, i)).map((column) => column.name);
+  const names = data.columns.filter((_, i) => !isNumeric(data, i)).map((column) => column.name);
+  const any = data.columns.map((column) => column.name);
+  const category = roles.category ?? names[0] ?? any[0] ?? '';
+  const value = roles.value ?? numbers.find((name) => name !== category) ?? numbers[0] ?? any[0] ?? '';
+  const { format } = roles;
+
+  switch (type) {
+    case 'series': {
+      const series: SeriesChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'series',
+        x: { column: category },
+        ...(format && { y: [{ id: 'axis1', format }] }),
+        series: [{ type: 'bar', column: value }],
+      };
+      return series;
+    }
+    case 'pie': {
+      const pie: PieChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'pie',
+        slices: { column: category },
+        value: { column: value, ...(format && { format }) },
+      };
+      return pie;
+    }
   }
-  const format = config.value.format;
-  const series: SeriesChartConfig = {
-    ...shared,
-    ...hidden,
-    type: 'series',
-    x: { column: config.slices.column },
-    ...(format && { y: [{ id: 'axis1', format }] }),
-    series: [{ type: 'bar', column: config.value.column }],
-  };
-  return series;
 }

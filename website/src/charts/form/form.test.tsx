@@ -243,8 +243,23 @@ describe('the form', () => {
 
   test('switches the type of chart, keeping what carries over', () => {
     const { latest } = show({ ...base, title: { text: 'Sales' } });
-    fireEvent.click(screen.getByRole('combobox', { name: 'Chart type' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Pie' }));
+    const choose = (label: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Chart type:/ }));
+      const picker = screen.getByRole('dialog', { name: 'Choose a chart type' });
+      fireEvent.click(within(picker).getByRole('radio', { name: label }));
+      expect(screen.queryByRole('dialog', { name: 'Choose a chart type' })).toBeNull();
+    };
+    // The card says what the chart is now.
+    expect(screen.getByRole('button', { name: 'Chart type: Bar and line. Change' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Chart type:/ }));
+    const picker = screen.getByRole('dialog', { name: 'Choose a chart type' });
+    // The current type is chosen, and each type has a picture and says what it's for.
+    expect(within(picker).getByRole('radio', { name: 'Bar and line' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(picker).getByText('Show how parts make up a whole.')).toBeTruthy();
+    expect(within(picker).getByTestId('picture-pie')).toBeTruthy();
+    fireEvent.click(within(picker).getByRole('button', { name: 'Close' }));
+    expect(latest.config.type).toBe('series');
+    choose('Pie');
     expect(latest.config).toEqual({
       version: 1,
       type: 'pie',
@@ -253,8 +268,7 @@ describe('the form', () => {
       value: { column: 'revenue' },
     });
     expect(validateConfig(latest.config).ok).toBe(true);
-    fireEvent.click(screen.getByRole('combobox', { name: 'Chart type' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Bar and line' }));
+    choose('Bar and line');
     expect(latest.config).toEqual({ ...base, title: { text: 'Sales' } });
   });
 
