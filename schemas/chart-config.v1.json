@@ -1631,6 +1631,305 @@
         "value"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
+          "const": "table"
+        },
+        "columns": {
+          "description": "The columns to show, in order. The default is every column, as the query returns them.",
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of a column in the query result."
+              },
+              "heading": {
+                "description": "The default is the column's name.",
+                "type": "string",
+                "maxLength": 200
+              },
+              "format": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "number"
+                      },
+                      "decimals": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10,
+                        "description": "How many digits to show after the decimal point."
+                      },
+                      "compact": {
+                        "type": "boolean",
+                        "description": "Shorten large numbers, such as 12K."
+                      },
+                      "prefix": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "suffix": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "currency"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$",
+                        "description": "A three-letter currency code, such as \"USD\"."
+                      },
+                      "decimals": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10,
+                        "description": "How many digits to show after the decimal point."
+                      },
+                      "compact": {
+                        "type": "boolean",
+                        "description": "Shorten large numbers, such as 12K."
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "currency"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "percent"
+                      },
+                      "decimals": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10,
+                        "description": "How many digits to show after the decimal point."
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Shows 0.25 as 25%."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "date"
+                      },
+                      "pattern": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50,
+                        "description": "A Day.js pattern, such as \"MMM YYYY\" or \"[Q]Q YYYY\"."
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "pattern"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "align": {
+                "description": "The default is right for numbers, and left for everything else.",
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "width": {
+                "description": "In pixels. The default is to fit the contents.",
+                "type": "integer",
+                "minimum": 40,
+                "maximum": 1000
+              },
+              "shade": {
+                "description": "Shades number cells from light, for the smallest, to dark, for the largest.",
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "description": "The default is the first chart color.",
+                    "type": "string",
+                    "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "column"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "colorRules": {
+          "description": "Tried from the top: the first that passes colors the cell or row.",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The column whose value is tested."
+              },
+              "test": {
+                "type": "string",
+                "enum": [
+                  "is",
+                  "is-not",
+                  "contains",
+                  "is-empty",
+                  "is-not-empty",
+                  "equals",
+                  "not-equals",
+                  "greater-than",
+                  "at-least",
+                  "less-than",
+                  "at-most",
+                  "between"
+                ]
+              },
+              "value": {
+                "description": "The text to compare with, for \"is\", \"is-not\", and \"contains\".",
+                "type": "string",
+                "maxLength": 200
+              },
+              "number": {
+                "description": "The number to compare with, for the number tests.",
+                "type": "number"
+              },
+              "to": {
+                "description": "The top of the range, for \"between\", which includes both ends.",
+                "type": "number"
+              },
+              "background": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+              },
+              "textColor": {
+                "description": "The default is black or white, whichever is easier to read on the background.",
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+              },
+              "scope": {
+                "description": "Color only the tested cell, or its whole row. The default is cell.",
+                "type": "string",
+                "enum": [
+                  "cell",
+                  "row"
+                ]
+              }
+            },
+            "required": [
+              "column",
+              "test"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sort": {
+          "description": "The order the rows start in. The default is the query's own. Viewers can sort by any heading.",
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
+            },
+            "direction": {
+              "description": "The default is ascending.",
+              "type": "string",
+              "enum": [
+                "ascending",
+                "descending"
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "rowsPerPage": {
+          "description": "The default is 50.",
+          "enum": [
+            25,
+            50,
+            100,
+            "all"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "type"
+      ],
+      "additionalProperties": false
     }
   ]
 }

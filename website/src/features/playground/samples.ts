@@ -226,4 +226,29 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       labels: { percent: 'previous' },
     },
   },
+  {
+    name: 'Table',
+    config: {
+      version: 1,
+      type: 'table',
+      title: { text: 'Weekly sales' },
+      columns: [
+        { column: 'week', heading: 'Week', format: { type: 'date', pattern: 'MMM D, YYYY' } },
+        { column: 'quarter', heading: 'Quarter' },
+        {
+          column: 'revenue',
+          heading: 'Revenue',
+          format: { type: 'currency', currency: 'USD', decimals: 0 },
+          shade: {},
+        },
+        { column: 'new_customers', heading: 'New customers' },
+        { column: 'conversion_rate', heading: 'Conversion', format: { type: 'percent', decimals: 1 } },
+      ],
+      colorRules: [
+        { column: 'conversion_rate', test: 'less-than', number: 0.022, background: '#ffe3e3' },
+        { column: 'new_customers', test: 'at-least', number: 90, background: '#d3f9d8', scope: 'row' },
+      ],
+      rowsPerPage: 25,
+    },
+  },
 ];

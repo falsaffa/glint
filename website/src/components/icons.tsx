@@ -78,6 +78,32 @@ export function FunnelChartIcon(props: IconProps) {
   );
 }
 
+/** Rows under a heading, for a table. */
+export function TableChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M3 14h18M10 9v11" />
+    </Icon>
+  );
+}
+
+export function ArrowUpIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </Icon>
+  );
+}
+
+export function ArrowDownIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </Icon>
+  );
+}
+
 /** A chart of a type this release doesn't know. */
 export function ChartIcon(props: IconProps) {
   return (

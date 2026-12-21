@@ -1,11 +1,15 @@
-import type {
-  ChartConfig,
-  FunnelChartConfig,
-  PieChartConfig,
-  ScatterChartConfig,
-  SeriesChartConfig,
-  SeriesConfig,
-  YAxisConfig,
+import {
+  numberTests,
+  type ChartConfig,
+  type ColorRuleConfig,
+  type FunnelChartConfig,
+  type PieChartConfig,
+  type ScatterChartConfig,
+  type SeriesChartConfig,
+  type SeriesConfig,
+  type TableChartConfig,
+  type TableColumnConfig,
+  type YAxisConfig,
 } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
 import type { Checked, Problem } from './validate';
@@ -21,7 +25,43 @@ export interface ChartData {
 }
 
 /** A chart with its data in place, independent of any charting library. */
-export type ResolvedChart = ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart | ResolvedFunnelChart;
+export type ResolvedChart =
+  ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart | ResolvedFunnelChart | ResolvedTable;
+
+/** The charts that ECharts draws. Tables are drawn as real tables. */
+export type DrawnChart = Exclude<ResolvedChart, ResolvedTable>;
+
+export interface ResolvedTable {
+  type: 'table';
+  config: TableChartConfig;
+  columns: TableColumn[];
+  /** In the query's order. Sorting is up to the view. */
+  rows: TableCell[][];
+  /** The starting sort: a place in columns, or null for the query's order. */
+  sort: { column: number; direction: 'ascending' | 'descending' } | null;
+  warnings: string[];
+}
+
+export interface TableColumn {
+  name: string;
+  heading: string;
+  align: 'left' | 'center' | 'right';
+  width: number | null;
+  /** The color of its scale, if shaded: null for the first chart color. */
+  shade: { color: string | null } | null;
+}
+
+export interface TableCell {
+  /** As shown, formatted if asked. Null means NULL. */
+  text: string | null;
+  /** What it sorts by: a number for numbers and times, the text otherwise. */
+  key: number | string | null;
+  /** From the first color rule that passes for this cell. */
+  background: string | null;
+  color: string | null;
+  /** From 0 for the column's smallest value to 1 for its largest, if shaded and no rule colors it. */
+  shade: number | null;
+}
 
 export interface ResolvedSeriesChart {
   type: 'series';
@@ -154,6 +194,8 @@ export function resolveChart(config: ChartConfig, data: ChartData): Checked<Reso
         return { ok: true, value: resolveScatter(config, data) };
       case 'funnel':
         return { ok: true, value: resolveFunnel(config, data) };
+      case 'table':
+        return { ok: true, value: resolveTable(config, data) };
     }
   } catch (error) {
     if (error instanceof Unresolvable) {
@@ -534,6 +576,184 @@ function resolveFunnel(config: FunnelChartConfig, data: ChartData): ResolvedFunn
   }
   const largest = Math.max(0, ...stages.map((stage) => stage.value ?? 0));
   return { type: 'funnel', config, stages, largest, warnings };
+}
+
+function resolveTable(config: TableChartConfig, data: ChartData): ResolvedTable {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const items: TableColumnConfig[] = config.columns ?? data.columns.map((column) => ({ column: column.name }));
+  const sources = items.map((item, i) => find(item.column, ['columns', i, 'column']));
+  const rules = (config.colorRules ?? []).map((rule, i) => ({
+    rule,
+    i,
+    source: find(rule.column, ['colorRules', i, 'column']),
+  }));
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  const typeOf = (source: number) => data.columns[source]!.type;
+  for (const { rule, i, source } of rules) {
+    if (isNumberTest(rule) && !numericTypes.has(typeOf(source))) {
+      problems.push({
+        path: ['colorRules', i, 'test'],
+        message: `Rule ${i + 1} compares numbers, but "${rule.column}" isn't a number column. Use a text test such as "is" or "contains".`,
+      });
+    }
+  }
+  items.forEach((item, i) => {
+    const source = sources[i]!;
+    const numeric = numericTypes.has(typeOf(source));
+    if (item.shade && !numeric) {
+      problems.push({
+        path: ['columns', i, 'shade'],
+        message: `"${item.column}" isn't a number column, so it can't be shaded.`,
+      });
+    }
+    if (item.format?.type === 'date' && !timeTypes.has(typeOf(source))) {
+      problems.push({
+        path: ['columns', i, 'format'],
+        message: `"${item.column}" isn't a date column, so it can't have a date format.`,
+      });
+    }
+  });
+  let sort: ResolvedTable['sort'] = null;
+  if (config.sort) {
+    const column = items.findIndex((item) => item.column === config.sort!.column);
+    if (column < 0) {
+      problems.push({
+        path: ['sort', 'column'],
+        message: `The table doesn't show "${config.sort.column}". Sort by one of: ${items.map((item) => item.column).join(', ')}.`,
+      });
+    }
+    sort = { column, direction: config.sort.direction ?? 'ascending' };
+  }
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+
+  const columns: TableColumn[] = items.map((item, i) => ({
+    name: item.column,
+    heading: item.heading ?? item.column,
+    align: item.align ?? (numericTypes.has(typeOf(sources[i]!)) ? 'right' : 'left'),
+    width: item.width ?? null,
+    shade: item.shade ? { color: item.shade.color ?? null } : null,
+  }));
+  const writers = items.map((item, i) => {
+    const source = sources[i]!;
+    const { format } = item;
+    const time = timeTypes.has(typeOf(source));
+    const numeric = numericTypes.has(typeOf(source));
+    return (text: string): { text: string; key: number | string } => {
+      if (time) {
+        const value = parseTime(text);
+        return {
+          text: value !== null && format?.type === 'date' ? formatTime(value, format.pattern) : text,
+          key: value ?? text,
+        };
+      }
+      if (numeric) {
+        const value = parseNumber(text);
+        if (value === null) {
+          return { text, key: text };
+        }
+        return { text: format && format.type !== 'date' ? numberFormatter(format)(text) : text, key: value };
+      }
+      if (format) {
+        throw new Unresolvable({
+          path: ['columns', i, 'format'],
+          message: `"${item.column}" isn't a number or date column, so it can't have a format.`,
+        });
+      }
+      return { text, key: text };
+    };
+  });
+
+  const rows = data.rows.map((row) => {
+    const passing = rules.filter(({ rule, source }) => passes(rule, row[source]!));
+    return items.map((_, i): TableCell => {
+      const raw = row[sources[i]!]!;
+      const written = raw === null ? { text: null, key: null } : writers[i]!(raw);
+      const rule = passing.find(({ rule, source }) => rule.scope === 'row' || source === sources[i])?.rule;
+      return { ...written, background: rule?.background ?? null, color: rule?.textColor ?? null, shade: null };
+    });
+  });
+
+  // Shades go from the smallest to the largest value in the column, skipping empty cells and cells a rule colors.
+  columns.forEach((column, i) => {
+    if (!column.shade) {
+      return;
+    }
+    const values = rows.map((row) => row[i]!.key).filter((key): key is number => typeof key === 'number');
+    if (values.length === 0) {
+      return;
+    }
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    for (const row of rows) {
+      const cell = row[i]!;
+      if (typeof cell.key === 'number' && cell.background === null) {
+        cell.shade = high === low ? 1 : (cell.key - low) / (high - low);
+      }
+    }
+  });
+
+  return { type: 'table', config, columns, rows, sort, warnings: initialWarnings(data) };
+}
+
+function isNumberTest(rule: ColorRuleConfig): boolean {
+  return (numberTests as readonly string[]).includes(rule.test);
+}
+
+/** Whether a value passes a color rule's test. */
+export function passes(rule: ColorRuleConfig, text: string | null): boolean {
+  switch (rule.test) {
+    case 'is-empty':
+      return text === null || text === '';
+    case 'is-not-empty':
+      return text !== null && text !== '';
+    case 'is':
+      return text === rule.value;
+    case 'is-not':
+      return text !== rule.value;
+    case 'contains':
+      return text !== null && text.toLocaleLowerCase().includes((rule.value ?? '').toLocaleLowerCase());
+  }
+  const value = text === null ? null : parseNumber(text);
+  const target = rule.number;
+  if (value === null || target === undefined) {
+    return false;
+  }
+  switch (rule.test) {
+    case 'equals':
+      return value === target;
+    case 'not-equals':
+      return value !== target;
+    case 'greater-than':
+      return value > target;
+    case 'at-least':
+      return value >= target;
+    case 'less-than':
+      return value < target;
+    case 'at-most':
+      return value <= target;
+    case 'between':
+      return rule.to !== undefined && value >= target && value <= rule.to;
+  }
+}
+
+/** Sorts a table's rows for the view: empty cells last, whichever way. */
+export function sortRows(rows: TableCell[][], column: number, direction: 'ascending' | 'descending'): TableCell[][] {
+  const sign = direction === 'ascending' ? 1 : -1;
+  const compare = (a: TableCell['key'], b: TableCell['key']) => {
+    if (a === null || b === null) {
+      return Number(a === null) - Number(b === null);
+    }
+    if (typeof a === 'number' && typeof b === 'number') {
+      return sign * (a - b);
+    }
+    return sign * String(a).localeCompare(String(b), undefined, { numeric: true });
+  };
+  return [...rows].sort((x, y) => compare(x[column]!.key, y[column]!.key));
 }
 
 /** A stage's share of the first stage, and of the stage before. Null where there's nothing to divide by. */

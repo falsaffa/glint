@@ -12,13 +12,24 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Switch,
   Text,
   useComputedColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ChartConfig, FunnelChartConfig, PieChartConfig, ScatterChartConfig, SeriesChartConfig } from '../config';
+import {
+  textTests,
+  type ChartConfig,
+  type ColorRuleConfig,
+  type FunnelChartConfig,
+  type PieChartConfig,
+  type ScatterChartConfig,
+  type SeriesChartConfig,
+  type TableChartConfig,
+} from '../config';
+import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
 import type { Path } from '../jsonSchema';
 import { resolveChart, type ChartData } from '../resolve';
 import { chartThemes, seriesColors } from '../theme';
@@ -29,11 +40,16 @@ import {
   addSeries,
   axisSide,
   changeType,
+  moveItem,
   removeAxis,
   removeItem,
   seriesSide,
+  setColumnShown,
   setSeriesSide,
   setValue,
+  tableColumnsOf,
+  tidyTableColumns,
+  withTableColumns,
   type Side,
 } from './edit';
 import { Field, FormContext, useChartForm } from './Field';
@@ -61,6 +77,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         {config.type === 'pie' && <PieChartSections />}
         {config.type === 'scatter' && <ScatterChartSections />}
         {config.type === 'funnel' && <FunnelChartSections />}
+        {config.type === 'table' && <TableChartSections />}
       </Stack>
     </FormContext>
   );
@@ -166,6 +183,259 @@ function PieChartSections() {
       </Section>
       <ColorSection />
     </Accordion>
+  );
+}
+
+const ruleTests: Record<string, string> = {
+  is: 'Is',
+  'is-not': 'Is not',
+  contains: 'Contains',
+  'is-empty': 'Is empty',
+  'is-not-empty': 'Is not empty',
+  equals: 'Equals',
+  'not-equals': "Doesn't equal",
+  'greater-than': 'Greater than',
+  'at-least': 'At least',
+  'less-than': 'Less than',
+  'at-most': 'At most',
+  between: 'Between',
+};
+
+const ruleScopes = { cell: 'Only this cell', row: 'The whole row' };
+
+const rowsPerPageChoices = [
+  { value: '25', label: '25' },
+  { value: '50', label: '50' },
+  { value: '100', label: '100' },
+  { value: 'all', label: 'All' },
+];
+
+function TableChartSections() {
+  const state = useChartForm();
+  const { config, data, change } = state;
+  const table = config as TableChartConfig;
+  const rules = table.colorRules ?? [];
+  const rowsPerPage = table.rowsPerPage ?? 50;
+  // Column settings need the list of columns, which the config leaves out while it's every column.
+  const listed = useMemo(
+    () => ({
+      ...state,
+      config: withTableColumns(table, data),
+      change: (next: ChartConfig) => change(tidyTableColumns(next as TableChartConfig, data)),
+    }),
+    [state, table, data, change],
+  );
+  const columns = tableColumnsOf(table, data);
+  const hidden = data.columns.filter((column) => !columns.some((item) => item.column === column.name));
+
+  return (
+    <Accordion defaultValue="columns" variant="separated">
+      <Section id="columns" title="Columns">
+        <FormContext value={listed}>
+          {columns.map((item, i) => (
+            <ColumnCard key={`${item.column}-${i}`} index={i} name={item.column} count={columns.length} />
+          ))}
+        </FormContext>
+        {hidden.map((column) => (
+          <Group key={column.name} gap="sm" wrap="nowrap">
+            <Switch
+              aria-label={`Show ${column.name}`}
+              checked={false}
+              onChange={() => change(setColumnShown(table, data, column.name, true))}
+            />
+            <Text size="sm" c="dimmed" truncate>
+              {column.name}
+            </Text>
+          </Group>
+        ))}
+      </Section>
+      <Section id="rules" title="Color rules">
+        <Text size="sm" c="dimmed">
+          Tried from the top. The first rule that passes colors the cell, or its row.
+        </Text>
+        {rules.map((rule, i) => (
+          <RuleCard key={i} index={i} rule={rule} count={rules.length} />
+        ))}
+        <AddButton
+          onClick={() =>
+            change(
+              addItem(table, 'colorRules', { column: columns[0]!.column, test: 'is-empty', background: '#ffe3e3' }),
+            )
+          }
+        >
+          Add a color rule
+        </AddButton>
+      </Section>
+      <Section id="rows" title="Rows">
+        <Pair>
+          <Field path={['sort', 'column']} label="Sort by" kind="column" placeholder="Query's order" />
+          {table.sort && <Field path={['sort', 'direction']} label="Direction" fallback="ascending" />}
+        </Pair>
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>
+            Rows per page
+          </Text>
+          <SegmentedControl
+            aria-label="Rows per page"
+            data-path="rowsPerPage"
+            data={rowsPerPageChoices}
+            value={String(rowsPerPage)}
+            onChange={(choice) => {
+              const next = choice === 'all' ? 'all' : Number(choice);
+              change(setValue(table, ['rowsPerPage'], next === 50 ? undefined : next));
+            }}
+          />
+        </Stack>
+      </Section>
+      <TitleSection />
+    </Accordion>
+  );
+}
+
+/** One shown column: a switch to hide it, buttons to move it, and its settings. */
+function ColumnCard({ index, name, count }: { index: number; name: string; count: number }) {
+  const { config, data, change } = useChartForm();
+  const table = config as TableChartConfig;
+  const item = table.columns![index]!;
+  const [opened, { toggle }] = useDisclosure(false);
+  const path = (field: string): Path => ['columns', index, field];
+  return (
+    <Card withBorder padding="xs">
+      <Group gap="sm" wrap="nowrap">
+        <Switch
+          aria-label={`Show ${name}`}
+          data-path="columns.*.column"
+          checked
+          disabled={count === 1}
+          onChange={() => change(setColumnShown(table, data, name, false))}
+        />
+        <SettingsToggle onClick={toggle} expanded={opened} label={`Settings for ${name}`}>
+          {item.heading ?? name}
+        </SettingsToggle>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label={`Move ${name} up`}
+          disabled={index === 0}
+          onClick={() => change(moveItem(table, 'columns', index, -1))}
+        >
+          <ArrowUpIcon />
+        </ActionIcon>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label={`Move ${name} down`}
+          disabled={index === count - 1}
+          onClick={() => change(moveItem(table, 'columns', index, 1))}
+        >
+          <ArrowDownIcon />
+        </ActionIcon>
+      </Group>
+      <Collapse expanded={opened}>
+        <Stack gap="sm" pt="sm">
+          <Field path={path('heading')} label="Heading" placeholder={name} />
+          <FormatFields path={path('format')} label="Format" dates />
+          <Pair>
+            <Field path={path('align')} label="Alignment" placeholder="Automatic" />
+            <Field path={path('width')} label="Width" placeholder="Automatic" />
+          </Pair>
+          <Switch
+            label="Shade by value"
+            description="Light for the smallest number, dark for the largest."
+            size="sm"
+            checked={item.shade !== undefined}
+            onChange={(event) => change(setValue(table, path('shade'), event.currentTarget.checked ? {} : undefined))}
+          />
+          {item.shade && <Field path={[...path('shade'), 'color']} label="Shade color" kind="color" />}
+        </Stack>
+      </Collapse>
+    </Card>
+  );
+}
+
+function SettingsToggle({
+  onClick,
+  expanded,
+  label,
+  children,
+}: {
+  onClick: () => void;
+  expanded: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      variant="subtle"
+      color="gray"
+      size="compact-sm"
+      flex={1}
+      justify="space-between"
+      rightSection={<AccordionChevron style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />}
+      aria-expanded={expanded}
+      aria-label={label}
+      onClick={onClick}
+      styles={{ label: { overflow: 'hidden', textOverflow: 'ellipsis' } }}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** One color rule: what it tests, and the colors it gives. */
+function RuleCard({ index, rule, count }: { index: number; rule: ColorRuleConfig; count: number }) {
+  const { config, change } = useChartForm();
+  const table = config as TableChartConfig;
+  const path = (field: string): Path => ['colorRules', index, field];
+  const isText = (textTests as readonly string[]).includes(rule.test);
+  const moves = (
+    <Group gap={0} wrap="nowrap">
+      <ActionIcon
+        variant="subtle"
+        color="gray"
+        aria-label={`Move rule ${index + 1} up`}
+        disabled={index === 0}
+        onClick={() => change(moveItem(table, 'colorRules', index, -1))}
+      >
+        <ArrowUpIcon />
+      </ActionIcon>
+      <ActionIcon
+        variant="subtle"
+        color="gray"
+        aria-label={`Move rule ${index + 1} down`}
+        disabled={index === count - 1}
+        onClick={() => change(moveItem(table, 'colorRules', index, 1))}
+      >
+        <ArrowDownIcon />
+      </ActionIcon>
+    </Group>
+  );
+  return (
+    <ItemCard
+      title={`Rule ${index + 1}`}
+      extra={moves}
+      onRemove={() => change(removeItem(table, 'colorRules', index))}
+      removeLabel={`Remove rule ${index + 1}`}
+    >
+      <Pair>
+        <Field path={path('column')} label="Column" kind="column" required />
+        <Field path={path('test')} label="Test" choiceLabels={ruleTests} />
+      </Pair>
+      {isText && rule.test !== 'is-empty' && rule.test !== 'is-not-empty' && (
+        <Field path={path('value')} label="Value" />
+      )}
+      {!isText && (
+        <Pair>
+          <Field path={path('number')} label={rule.test === 'between' ? 'From' : 'Number'} />
+          {rule.test === 'between' && <Field path={path('to')} label="To" />}
+        </Pair>
+      )}
+      <Pair>
+        <Field path={path('background')} label="Background" kind="color" placeholder="None" />
+        <Field path={path('textColor')} label="Text color" kind="color" placeholder="Black or white" />
+      </Pair>
+      <Field path={path('scope')} label="Color" fallback="cell" choiceLabels={ruleScopes} />
+    </ItemCard>
   );
 }
 

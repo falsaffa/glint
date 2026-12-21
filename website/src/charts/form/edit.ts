@@ -3,6 +3,8 @@ import type {
   ChartType,
   FunnelChartConfig,
   PieChartConfig,
+  TableChartConfig,
+  TableColumnConfig,
   ScatterChartConfig,
   SeriesChartConfig,
   SeriesConfig,
@@ -214,13 +216,15 @@ export function addSeries(config: SeriesChartConfig, data: ChartData): SeriesCha
   return { ...config, series: [...config.series, added] };
 }
 
-export function addItem<T extends ChartConfig>(config: T, list: 'referenceLines' | 'colors', item: unknown): T {
+type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns';
+
+export function addItem<T extends ChartConfig>(config: T, list: Exclude<List, 'series'>, item: unknown): T {
   const items = (config as Record<string, unknown>)[list] as unknown[] | undefined;
   return { ...config, [list]: [...(items ?? []), item] } as T;
 }
 
 /** Removes an item, and the list itself once it's empty. */
-export function removeItem<T extends ChartConfig>(config: T, list: 'series' | 'referenceLines' | 'colors', index: number): T {
+export function removeItem<T extends ChartConfig>(config: T, list: List, index: number): T {
   const items = ((config as Record<string, unknown>)[list] as unknown[]).filter((_, i) => i !== index);
   const next = { ...config, [list]: items } as Record<string, unknown>;
   if (items.length === 0 && list !== 'series') {
@@ -255,6 +259,9 @@ function rolesOf(config: ChartConfig): Roles {
       return { category: config.slices.column, value: config.value.column, format: config.value.format };
     case 'funnel':
       return { category: config.stages.column, value: config.value.column, format: config.value.format };
+    case 'table':
+      // A table holds no roles, so the new type takes its columns from the data.
+      return {};
     case 'scatter':
       return {
         category: config.pointName ?? config.colorBy?.column,
@@ -338,5 +345,60 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
       };
       return funnel;
     }
+    case 'table': {
+      // Every column, as the query returns them.
+      const table: TableChartConfig = { ...shared, type: 'table' };
+      return table;
+    }
   }
+}
+
+/** Moves an item up (-1) or down (1) its list. */
+export function moveItem<T extends ChartConfig>(config: T, list: List, index: number, step: -1 | 1): T {
+  const items = [...((config as Record<string, unknown>)[list] as unknown[])];
+  const to = index + step;
+  if (to < 0 || to >= items.length) {
+    return config;
+  }
+  [items[index], items[to]] = [items[to], items[index]];
+  return { ...config, [list]: items } as T;
+}
+
+/** A table's columns, with every column of the data if the config doesn't list them. */
+export function tableColumnsOf(config: TableChartConfig, data: ChartData): TableColumnConfig[] {
+  return config.columns ?? data.columns.map((column) => ({ column: column.name }));
+}
+
+/** The config with its columns listed, so that one column's settings can be changed. */
+export function withTableColumns(config: TableChartConfig, data: ChartData): TableChartConfig {
+  return { ...config, columns: tableColumnsOf(config, data) };
+}
+
+/** Leaves the list of columns out when it says no more than the default: every column, as they come. */
+export function tidyTableColumns(config: TableChartConfig, data: ChartData): TableChartConfig {
+  const { columns } = config;
+  const plain =
+    columns?.length === data.columns.length &&
+    columns.every((item, i) => Object.keys(item).length === 1 && item.column === data.columns[i]!.name);
+  if (!plain) {
+    return config;
+  }
+  const next = { ...config };
+  delete next.columns;
+  return next;
+}
+
+/** Shows or hides a column. A column that appears again goes at the end. */
+export function setColumnShown(
+  config: TableChartConfig,
+  data: ChartData,
+  name: string,
+  shown: boolean,
+): TableChartConfig {
+  const columns = tableColumnsOf(config, data);
+  const next = shown ? [...columns, { column: name }] : columns.filter((item) => item.column !== name);
+  if (next.length === 0) {
+    return config; // A table needs a column.
+  }
+  return tidyTableColumns({ ...config, columns: next }, data);
 }

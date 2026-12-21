@@ -349,13 +349,115 @@ const funnelChart = z.strictObject({
   tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
 });
 
-export const chartConfigSchema = z.discriminatedUnion('type', [seriesChart, pieChart, scatterChart, funnelChart]);
+/** Tests that compare the text as Postgres printed it. */
+export const textTests = ['is', 'is-not', 'contains', 'is-empty', 'is-not-empty'] as const;
+/** Tests that compare numbers, so "greater than 9" is true of 10. */
+export const numberTests = [
+  'equals',
+  'not-equals',
+  'greater-than',
+  'at-least',
+  'less-than',
+  'at-most',
+  'between',
+] as const;
+
+/** Colors a cell, or its row, when its value passes a test. */
+const colorRule = z.strictObject({
+  column: columnName.describe('The column whose value is tested.'),
+  test: z.enum([...textTests, ...numberTests]),
+  value: text.optional().describe('The text to compare with, for "is", "is-not", and "contains".'),
+  number: z.number().optional().describe('The number to compare with, for the number tests.'),
+  to: z.number().optional().describe('The top of the range, for "between", which includes both ends.'),
+  background: color.optional(),
+  textColor: color.optional().describe('The default is black or white, whichever is easier to read on the background.'),
+  scope: z
+    .enum(['cell', 'row'])
+    .optional()
+    .describe('Color only the tested cell, or its whole row. The default is cell.'),
+});
+
+const tableColumn = z.strictObject({
+  column: columnName,
+  heading: text.optional().describe("The default is the column's name."),
+  format: format.optional(),
+  align: z
+    .enum(['left', 'center', 'right'])
+    .optional()
+    .describe('The default is right for numbers, and left for everything else.'),
+  width: z.int().min(40).max(1000).optional().describe('In pixels. The default is to fit the contents.'),
+  shade: z
+    .strictObject({ color: color.optional().describe('The default is the first chart color.') })
+    .optional()
+    .describe('Shades number cells from light, for the smallest, to dark, for the largest.'),
+});
+
+/** The query's rows as a table, with formats and colors. */
+const tableChart = z
+  .strictObject({
+    ...common,
+    type: z.literal('table'),
+    columns: z
+      .array(tableColumn)
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('The columns to show, in order. The default is every column, as the query returns them.'),
+    colorRules: z
+      .array(colorRule)
+      .max(50)
+      .optional()
+      .describe('Tried from the top: the first that passes colors the cell or row.'),
+    sort: z
+      .strictObject({
+        column: columnName,
+        direction: z.enum(['ascending', 'descending']).optional().describe('The default is ascending.'),
+      })
+      .optional()
+      .describe("The order the rows start in. The default is the query's own. Viewers can sort by any heading."),
+    rowsPerPage: z.literal([25, 50, 100, 'all']).optional().describe('The default is 50.'),
+  })
+  .superRefine((config, context) => {
+    const problem = (path: (string | number)[], message: string) => context.addIssue({ code: 'custom', path, message });
+    config.colorRules?.forEach((rule, i) => {
+      const at = (field: string) => ['colorRules', i, field];
+      if (rule.test === 'is' || rule.test === 'is-not' || rule.test === 'contains') {
+        if (rule.value === undefined) {
+          problem(at('value'), `"${rule.test}" needs a "value" to compare with.`);
+        }
+      } else if ((numberTests as readonly string[]).includes(rule.test)) {
+        if (rule.number === undefined) {
+          problem(at('number'), `"${rule.test}" needs a "number" to compare with.`);
+        }
+        if (rule.test === 'between' && rule.to === undefined) {
+          problem(at('to'), '"between" needs a "to" for the top of the range.');
+        }
+        if (rule.test === 'between' && rule.number !== undefined && rule.to !== undefined && rule.to < rule.number) {
+          problem(at('to'), '"to" must be at least "number".');
+        }
+      }
+      if (rule.background === undefined && rule.textColor === undefined) {
+        problem(at('background'), 'Choose a background, a text color, or both.');
+      }
+    });
+  });
+
+export const chartConfigSchema = z.discriminatedUnion('type', [
+  seriesChart,
+  pieChart,
+  scatterChart,
+  funnelChart,
+  tableChart,
+]);
 
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
 export type ChartType = ChartConfig['type'];
 export type SeriesChartConfig = z.infer<typeof seriesChart>;
 export type PieChartConfig = z.infer<typeof pieChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
+export type TableChartConfig = z.infer<typeof tableChart>;
+export type TableColumnConfig = z.infer<typeof tableColumn>;
+export type ColorRuleConfig = z.infer<typeof colorRule>;
 export type ScatterChartConfig = z.infer<typeof scatterChart>;
 export type SeriesConfig = SeriesChartConfig['series'][number];
 export type YAxisConfig = NonNullable<SeriesChartConfig['y']>[number];

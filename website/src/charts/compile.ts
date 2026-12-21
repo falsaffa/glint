@@ -6,7 +6,7 @@ import { numberFormatter } from './format';
 import {
   stageShares,
   type Point,
-  type ResolvedChart,
+  type DrawnChart,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
@@ -24,7 +24,7 @@ const fontFamily =
 const maxDetailedBars = 1000;
 
 /** Step 3: turns a resolved chart into ECharts options. */
-export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCoreOption {
+export function compileChart(chart: DrawnChart, theme: ChartTheme): EChartsCoreOption {
   switch (chart.type) {
     case 'series':
       return compileSeriesChart(chart, theme);

@@ -33,6 +33,7 @@ import {
   FunnelChartIcon,
   PieChartIcon,
   ScatterChartIcon,
+  TableChartIcon,
 } from '../../components/icons';
 import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
@@ -55,6 +56,7 @@ const chartIcons: Record<string, typeof ChartIcon> = {
   pie: PieChartIcon,
   scatter: ScatterChartIcon,
   funnel: FunnelChartIcon,
+  table: TableChartIcon,
 };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

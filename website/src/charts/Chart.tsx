@@ -3,7 +3,8 @@ import { lazy, Suspense, useMemo } from 'react';
 
 import { compileChart } from './compile';
 import type { ChartConfig } from './config';
-import { resolveChart, type ChartData, type ResolvedChart } from './resolve';
+import { resolveChart, type ChartData, type DrawnChart } from './resolve';
+import { TableChart } from './TableChart';
 import { chartThemes } from './theme';
 import { formatPath, type Problem } from './validate';
 
@@ -23,17 +24,18 @@ export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
   const scheme = useComputedColorScheme('light');
   const resolved = useMemo(() => resolveChart(config, data), [config, data]);
   const option = useMemo(
-    () => (resolved.ok ? compileChart(resolved.value, chartThemes[scheme]) : null),
+    () => (resolved.ok && resolved.value.type !== 'table' ? compileChart(resolved.value, chartThemes[scheme]) : null),
     [resolved, scheme],
   );
 
-  if (!resolved.ok || !option) {
-    return <ChartProblems problems={resolved.ok ? [] : resolved.problems} />;
+  if (!resolved.ok) {
+    return <ChartProblems problems={resolved.problems} />;
   }
+  const chart = resolved.value;
   const fill = height === 'fill';
   return (
     <Stack gap="xs" h={fill ? '100%' : undefined}>
-      {resolved.value.warnings.map((warning) => (
+      {chart.warnings.map((warning) => (
         <Alert key={warning} color="yellow" p="xs">
           {warning}
         </Alert>
@@ -41,15 +43,19 @@ export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
       {/* The inner box takes its size from the outer one, so the canvas never stretches it. */}
       <Box pos="relative" h={fill ? undefined : height} flex={fill ? 1 : undefined} mih={fill ? minHeight : undefined}>
         <Box pos="absolute" inset={0}>
-          <Suspense
-            fallback={
-              <Center h="100%">
-                <Loader aria-label="Loading chart" />
-              </Center>
-            }
-          >
-            <EChart option={option} label={describe(resolved.value)} />
-          </Suspense>
+          {chart.type === 'table' ? (
+            <TableChart chart={chart} />
+          ) : (
+            <Suspense
+              fallback={
+                <Center h="100%">
+                  <Loader aria-label="Loading chart" />
+                </Center>
+              }
+            >
+              <EChart option={option!} label={describe(chart)} />
+            </Suspense>
+          )}
         </Box>
       </Box>
     </Stack>
@@ -71,7 +77,7 @@ export function ChartProblems({ problems }: { problems: Problem[] }) {
   );
 }
 
-function describe(chart: ResolvedChart): string {
+function describe(chart: DrawnChart): string {
   const title = chart.config.title ? `${chart.config.title.text}. ` : '';
   if (chart.type === 'pie') {
     const { config, slices } = chart;

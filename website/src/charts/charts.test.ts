@@ -5,18 +5,27 @@ import { describe, expect, test } from 'vitest';
 
 import { examples, sampleData } from '../features/playground/samples';
 import { compileChart } from './compile';
-import { chartJsonSchema, type ChartConfig, type ScatterChartConfig, type SeriesChartConfig } from './config';
+import {
+  chartJsonSchema,
+  type ChartConfig,
+  type ColorRuleConfig,
+  type ScatterChartConfig,
+  type SeriesChartConfig,
+} from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
 import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
 import type { JsonSchema } from './jsonSchema';
 import {
   resolveChart,
   type ChartData,
-  type ResolvedChart,
+  type DrawnChart,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
   type ResolvedSeriesChart,
+  type ResolvedTable,
+  passes,
+  sortRows,
 } from './resolve';
 import { chartThemes } from './theme';
 import { funnelTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
@@ -39,13 +48,13 @@ function resolveError(config: ChartConfig, data: ChartData): string {
 }
 
 function resolved(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChart;
-function resolved(config: ChartConfig, data: ChartData): ResolvedChart;
+function resolved(config: ChartConfig, data: ChartData): DrawnChart;
 function resolved(config: ChartConfig, data: ChartData) {
   const result = resolveChart(config, data);
   if (!result.ok) {
     throw new Error(result.problems[0]!.message);
   }
-  return result.value;
+  return result.value as DrawnChart;
 }
 
 describe('validating', () => {
@@ -169,11 +178,19 @@ describe('compiling', () => {
   type Compiled = { series: { data: unknown[]; connectNulls?: boolean }[] };
   const compile = (config: ChartConfig, data: ChartData = sampleData) => compileChart(resolved(config, data), chartThemes.light) as unknown as Compiled;
 
-  test.each(examples.map((example) => [example.name, example] as const))('the "%s" example works', (_name, { config, data = sampleData }) => {
-    expect(problemsOf(config)).toEqual([]);
-    expect(resolved(config, data).warnings).toEqual([]);
-    expect(compile(config, data).series.length).toBeGreaterThan(0);
-  });
+  test.each(examples.map((example) => [example.name, example] as const))(
+    'the "%s" example works',
+    (_name, { config, data = sampleData }) => {
+      expect(problemsOf(config)).toEqual([]);
+      const chart = resolveChart(config, data);
+      expect(chart.ok && chart.value.warnings).toEqual([]);
+      if (chart.ok && chart.value.type === 'table') {
+        expect(chart.value.rows.length).toBe(data.rows.length);
+      } else {
+        expect(compile(config, data).series.length).toBeGreaterThan(0);
+      }
+    },
+  );
 
   test('draws missing values as gaps unless asked', () => {
     const data = table({ x: 'text', y: 'int8' }, ['a', '1'], ['b', null], ['c', '3']);
@@ -216,11 +233,150 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "scatter", "funnel".',
+      'type: "type" must be one of: "series", "pie", "scatter", "funnel", "table".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
     ]);
+  });
+});
+
+describe('tables', () => {
+  const plain: ChartConfig = { version: 1, type: 'table' };
+  const data = table(
+    { name: 'text', n: 'int8', day: 'date' },
+    ['b', '10', '2026-01-02'],
+    ['a', '2', null],
+    ['c', null, '2026-01-01'],
+  );
+  const tabled = (config: ChartConfig, rows = data) => {
+    const result = resolveChart(config, rows);
+    if (!result.ok) {
+      throw new Error(result.problems[0]!.message);
+    }
+    return result.value as ResolvedTable;
+  };
+  const texts = (chart: ResolvedTable) => chart.rows.map((row) => row.map((cell) => cell.text));
+
+  test('shows every column as it comes, numbers on the right', () => {
+    const chart = tabled(plain);
+    expect(chart.columns.map((column) => [column.heading, column.align])).toEqual([
+      ['name', 'left'],
+      ['n', 'right'],
+      ['day', 'left'],
+    ]);
+    expect(texts(chart)).toEqual([
+      ['b', '10', '2026-01-02'],
+      ['a', '2', null],
+      ['c', null, '2026-01-01'],
+    ]);
+  });
+
+  test('shows only the columns listed, in their order, with headings and formats', () => {
+    const chart = tabled({
+      ...plain,
+      columns: [
+        { column: 'day', heading: 'Day', format: { type: 'date', pattern: 'MMM D' } },
+        { column: 'n', format: { type: 'currency', currency: 'USD', decimals: 0 }, align: 'center', width: 80 },
+      ],
+    });
+    expect(chart.columns.map((column) => [column.heading, column.align, column.width])).toEqual([
+      ['Day', 'left', null],
+      ['n', 'center', 80],
+    ]);
+    expect(texts(chart)).toEqual([
+      ['Jan 2', '$10'],
+      [null, '$2'],
+      ['Jan 1', null],
+    ]);
+  });
+
+  test.each([
+    ['a missing column', { columns: [{ column: 'nope' }] }, 'no column named "nope". It has: name, n, day'],
+    [
+      'a number test on text',
+      { colorRules: [{ column: 'name', test: 'greater-than', number: 1, background: 'red' }] },
+      'Rule 1 compares numbers, but "name" isn\'t a number column',
+    ],
+    ['shading text', { columns: [{ column: 'name', shade: {} }] }, "can't be shaded"],
+    ['a number format on text', { columns: [{ column: 'name', format: { type: 'number' } }] }, "can't have a format"],
+    ['sorting by a hidden column', { columns: [{ column: 'n' }], sort: { column: 'name' } }, 'doesn\'t show "name"'],
+  ])('explains %s', (_name, settings, message) => {
+    expect(resolveError({ ...plain, ...settings } as ChartConfig, data)).toContain(message);
+  });
+
+  test('checks that each rule has what its test needs', () => {
+    expect(
+      problemsOf({ ...plain, colorRules: [{ column: 'n', test: 'between', number: 5, background: 'red' }] }),
+    ).toEqual(['colorRules[0].to: "between" needs a "to" for the top of the range.']);
+    expect(problemsOf({ ...plain, colorRules: [{ column: 'n', test: 'is-empty' }] })).toEqual([
+      'colorRules[0].background: Choose a background, a text color, or both.',
+    ]);
+    expect(problemsOf({ ...plain, colorRules: [{ column: 'n', test: 'is', background: 'red' }] })).toHaveLength(1);
+    expect(problemsOf({ ...plain, rowsPerPage: 30 })).toHaveLength(1);
+  });
+
+  test('colors each cell by the first rule that passes for it', () => {
+    const chart = tabled({
+      ...plain,
+      colorRules: [
+        { column: 'n', test: 'greater-than', number: 9, background: 'red' },
+        { column: 'n', test: 'at-least', number: 0, background: 'blue', textColor: 'white' },
+        { column: 'name', test: 'is', value: 'c', background: 'green', scope: 'row' },
+      ],
+    });
+    const colors = chart.rows.map((row) => row.map((cell) => cell.background));
+    // "greater than 9" compares numbers, so it's true of 10. The first rule wins in that cell.
+    expect(colors).toEqual([
+      [null, 'red', null],
+      [null, 'blue', null],
+      ['green', 'green', 'green'],
+    ]);
+    expect(chart.rows[1]![1]!.color).toBe('white');
+    expect(chart.rows[0]![1]!.color).toBeNull();
+  });
+
+  test.each([
+    ['contains', { value: 'B' }, 'bc', true],
+    ['is', { value: 'B' }, 'b', false],
+    ['is-not', { value: 'x' }, null, true],
+    ['is-empty', {}, '', true],
+    ['is-not-empty', {}, null, false],
+    ['equals', { number: 10 }, '10.0', true],
+    ['not-equals', { number: 10 }, '9', true],
+    ['less-than', { number: 10 }, '10', false],
+    ['at-most', { number: 10 }, '10', true],
+    ['between', { number: 1, to: 3 }, '3', true],
+    ['greater-than', { number: 1 }, null, false],
+  ])('tests "%s"', (test, settings, value, expected) => {
+    expect(passes({ column: 'x', test, background: 'red', ...settings } as ColorRuleConfig, value)).toBe(expected);
+  });
+
+  test('shades numbers from the smallest to the largest, leaving empty and ruled cells alone', () => {
+    const chart = tabled({
+      ...plain,
+      columns: [{ column: 'n', shade: {} }],
+      colorRules: [{ column: 'n', test: 'equals', number: 2, background: 'red' }],
+    });
+    expect(chart.rows.map((row) => row[0]!.shade)).toEqual([1, null, null]);
+    const unruled = tabled(
+      { ...plain, columns: [{ column: 'n', shade: {} }] },
+      table({ n: 'int8' }, ['10'], ['2'], ['6']),
+    );
+    expect(unruled.rows.map((row) => row[0]!.shade)).toEqual([1, 0, 0.5]);
+  });
+
+  test('sorts the view by numbers, dates, or text, with empty cells last', () => {
+    const chart = tabled({ ...plain, sort: { column: 'n', direction: 'descending' } });
+    expect(chart.sort).toEqual({ column: 1, direction: 'descending' });
+    const names = (column: number, direction: 'ascending' | 'descending') =>
+      sortRows(chart.rows, column, direction).map((row) => row[0]!.text);
+    expect(names(1, 'ascending')).toEqual(['a', 'b', 'c']);
+    expect(names(1, 'descending')).toEqual(['b', 'a', 'c']);
+    expect(names(2, 'ascending')).toEqual(['c', 'b', 'a']);
+    expect(names(0, 'descending')).toEqual(['c', 'b', 'a']);
+    // The chart keeps the query's order.
+    expect(chart.rows.map((row) => row[0]!.text)).toEqual(['b', 'a', 'c']);
   });
 });
 

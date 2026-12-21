@@ -11,6 +11,7 @@ export const chartTypes: { value: ChartType; label: string; description: string 
   { value: 'pie', label: 'Pie', description: 'Show how parts make up a whole.' },
   { value: 'scatter', label: 'Scatter', description: 'See how two numbers relate, one point per row.' },
   { value: 'funnel', label: 'Funnel', description: 'Follow how many make it through each step.' },
+  { value: 'table', label: 'Table', description: 'The results as a table, with formats and colors.' },
 ];
 
 function usePictureColors(): PictureColors {

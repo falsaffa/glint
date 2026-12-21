@@ -196,6 +196,27 @@ describe('the form', () => {
         color: 'red',
         tooltip: { show: false },
       })),
+      ...[...formats, { type: 'date', pattern: 'YYYY' } as const].map((format): ChartConfig => ({
+        version: 1,
+        type: 'table',
+        title: { text: 'A' },
+        columns: [
+          {
+            column: format.type === 'date' ? 'week' : 'revenue',
+            heading: 'A',
+            format,
+            align: 'center',
+            width: 90,
+            shade: { color: 'red' },
+          },
+        ],
+        colorRules: [
+          { column: 'quarter', test: 'contains', value: 'Q', background: 'red' },
+          { column: 'revenue', test: 'between', number: 1, to: 2, textColor: 'blue', scope: 'row' },
+        ],
+        sort: { column: format.type === 'date' ? 'week' : 'revenue', direction: 'descending' },
+        rowsPerPage: 100,
+      })),
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -321,6 +342,51 @@ describe('the form', () => {
     expect(validateConfig(latest.config).ok).toBe(true);
     choose('Bar and line');
     expect(latest.config).toEqual({ ...base, title: { text: 'Sales' } });
+    choose('Table');
+    expect(latest.config).toEqual({ version: 1, type: 'table', title: { text: 'Sales' } });
+  });
+
+  test("lists a table's columns, to show, hide, and move", () => {
+    const table: ChartConfig = { version: 1, type: 'table' };
+    const { latest } = show(table);
+    const names = sampleData.columns.map((column) => column.name);
+    fireEvent.click(screen.getByRole('switch', { name: 'Show quarter' }));
+    expect(latest.config).toEqual({
+      ...table,
+      columns: names.filter((name) => name !== 'quarter').map((column) => ({ column })),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move revenue up' }));
+    const moved = (latest.config as { columns: { column: string }[] }).columns.map((item) => item.column);
+    expect(moved.slice(0, 3)).toEqual(['week', 'revenue', 'week_of_quarter']);
+    fireEvent.click(screen.getByRole('button', { name: 'Move revenue down' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Show quarter' }));
+    // Every column again, but quarter is now last, so the list stays.
+    expect((latest.config as { columns: { column: string }[] }).columns.at(-1)).toEqual({ column: 'quarter' });
+  });
+
+  test('goes back to every column when the list says no more than that', () => {
+    const { latest } = show({
+      version: 1,
+      type: 'table',
+      columns: sampleData.columns.map((column) => ({ column: column.name })),
+    } as ChartConfig);
+    fireEvent.click(screen.getByRole('button', { name: 'Move week down' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move week up' }));
+    expect(latest.config).toEqual({ version: 1, type: 'table' });
+  });
+
+  test('adds, moves, and removes color rules', () => {
+    const { latest } = show({ version: 1, type: 'table' } as ChartConfig);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a color rule', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a color rule', hidden: true }));
+    const rules = () => (latest.config as { colorRules?: unknown[] }).colorRules;
+    expect(rules()).toHaveLength(2);
+    expect(validateConfig(latest.config).ok).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Move rule 1 down', hidden: true }));
+    expect(validateConfig(latest.config).ok).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rule 2', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1', hidden: true }));
+    expect(rules()).toBeUndefined();
   });
 
   test('shows a problem at its field, and recovers', () => {
