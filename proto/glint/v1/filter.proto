@@ -5,9 +5,10 @@ package glint.v1;
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // FilterService finds the conditions in a query's SQL that a Chart Filter can
-// change. It reads the SQL with the PostgreSQL parser and doesn't run it.
+// change: dates, text, numbers, and true/false. It reads the SQL with the
+// PostgreSQL parser and doesn't run it.
 service FilterService {
-  // FindFilters lists the time conditions in sql that can be filtered.
+  // FindFilters lists the conditions in sql that can be filtered.
   rpc FindFilters(FindFiltersRequest) returns (FindFiltersResponse);
 }
 
@@ -24,8 +25,19 @@ message FindFiltersResponse {
   string unreadable = 2;
 }
 
-// FilterTarget is the time conditions on one column in one WHERE, JOIN … ON,
-// or HAVING.
+// FilterKind is what a target's column holds, which says what values a
+// filter on it takes.
+enum FilterKind {
+  // A date filter: Chart Filters saved before there were kinds are all dates.
+  FILTER_KIND_UNSPECIFIED = 0;
+  FILTER_KIND_DATE = 1;
+  FILTER_KIND_TEXT = 2;
+  FILTER_KIND_NUMBER = 3;
+  FILTER_KIND_BOOLEAN = 4;
+}
+
+// FilterTarget is the conditions of one kind on one column in one WHERE,
+// JOIN … ON, or HAVING.
 message FilterTarget {
   // Identifies the target while its conditions stay on the same column in the
   // same place, even if the SQL around them changes. Treat it only as a key.
@@ -36,8 +48,13 @@ message FilterTarget {
   string column = 3;
   // The column's own name, without a table or function: "created_at".
   string column_name = 7;
-  // The period the SQL has now. Unset when Glint can't put it into words.
+  FilterKind kind = 8;
+  // The value the SQL has now, in the field for the target's kind. Each is
+  // unset when Glint can't put the value into words.
   TimeRange written = 4;
+  TextValues written_text = 9;
+  NumberRange written_number = 10;
+  BoolValue written_boolean = 11;
   // The conditions as written, joined by AND.
   string written_sql = 5;
   // Where the conditions are in the SQL.
@@ -59,6 +76,33 @@ message FilterValue {
   oneof value {
     TimeRange time = 2;
   }
+}
+
+// TextValues is a list of values, or every value but them when negated.
+message TextValues {
+  repeated string values = 1;
+  bool negated = 2;
+}
+
+// NumberRange is the numbers between from and to. Either end can be left
+// open, but not both. Equals is a range whose ends are the same and included.
+message NumberRange {
+  NumberBound from = 1;
+  NumberBound to = 2;
+}
+
+// NumberBound is one end of a NumberRange.
+message NumberBound {
+  // A number as written, such as 9.99, so no digits are lost.
+  string value = 1;
+  bool inclusive = 2;
+}
+
+// BoolValue is true or false.
+message BoolValue {
+  bool value = 1;
+  // Also lets empty values through, as IS NOT TRUE does.
+  bool or_empty = 2;
 }
 
 // TimeRange is a period of time.

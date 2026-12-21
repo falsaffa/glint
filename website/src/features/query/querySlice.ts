@@ -4,7 +4,7 @@ import { chartClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
-import type { FilterValue } from '../../gen/glint/v1/filter_pb';
+import { FilterKind, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import { columnLabel, fromProto, utf16Positions, type TimeValue } from '../filters/time';
 
 export interface QueryResult {
@@ -230,15 +230,18 @@ export const runQuery = createAsyncThunk(
 const inMainQuery = (target: string) => target.startsWith('main/') && target.split('/').length === 3;
 
 /** Asks the server which time conditions in the SQL a filter can change. */
+/** Kinds of filters the Query page doesn't offer yet. */
+const laterKinds = new Set([FilterKind.TEXT, FilterKind.NUMBER, FilterKind.BOOLEAN]);
+
 export const findFilters = createAsyncThunk(
   'query/findFilters',
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
     const position = utf16Positions(sql);
     try {
-      const { targets, unreadable } = await filterClient.findFilters(
-        { connectionId: connectionId ?? '', sql },
-        { signal },
-      );
+      const found = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
+      const { unreadable } = found;
+      // Only date filters can be changed here, until the other kinds have pickers.
+      const targets = found.targets.filter((t) => !laterKinds.has(t.kind));
       return {
         unreadable,
         targets: targets.map((t): FoundTarget => ({

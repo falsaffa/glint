@@ -40,6 +40,7 @@ var orders = Tables{
 	{"public", "orders"}: {
 		"id": "bigint", "created_at": "timestamp with time zone", "ordered_on": "date",
 		"status": "text", "note_date": "text", "total": "numeric(12,2)",
+		"is_paid": "boolean", "region": "character varying(20)", "kind": "order_kind", "tags": "text[]",
 	},
 	{"public", "refunds"}: {"id": "bigint", "order_id": "bigint", "created_at": "timestamp without time zone"},
 }
@@ -228,6 +229,9 @@ func TestFindingTimeConditions(t *testing.T) {
 			}
 			var got []string
 			for _, target := range res.Targets {
+				if target.Kind != Date {
+					continue // See TestFindingOtherKinds.
+				}
 				got = append(got, describe(target))
 				var texts []string
 				for _, c := range target.Conditions {
@@ -248,11 +252,15 @@ func TestTargetsKeepTheirKeys(t *testing.T) {
 	before := Find(`SELECT * FROM orders o WHERE o.created_at >= '2026-01-01'`, orders)
 	after := Find(`-- moved down a line
 		SELECT * FROM orders o WHERE status = 'paid' AND O.Created_At >= now() - interval '3 months'`, orders)
-	if name := after.Targets[0].ColumnName; name != "created_at" {
+	// The date target is second now, after status.
+	if len(after.Targets) != 2 || after.Targets[1].Kind != Date {
+		t.Fatalf("found %d targets", len(after.Targets))
+	}
+	if name := after.Targets[1].ColumnName; name != "created_at" {
 		t.Errorf("the column's name is %q", name)
 	}
-	if before.Targets[0].Key != after.Targets[0].Key {
-		t.Errorf("the key changed from %q to %q", before.Targets[0].Key, after.Targets[0].Key)
+	if before.Targets[0].Key != after.Targets[1].Key {
+		t.Errorf("the key changed from %q to %q", before.Targets[0].Key, after.Targets[1].Key)
 	}
 
 	inCTE := Find(`WITH a AS (SELECT * FROM orders WHERE created_at >= '2026-01-01'),
@@ -291,4 +299,172 @@ func TestFindingIsSafeToRunAtOnce(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// describeKind writes a target of any kind as place | column | kind | value | SQL.
+func describeKind(t Target) string {
+	value := "?"
+	switch {
+	case t.Kind == Date:
+		value = describeRange(t.Written)
+	case t.WrittenText != nil:
+		value = strings.Join(t.WrittenText.Values, ", ")
+		if t.WrittenText.Negated {
+			value = "not " + value
+		}
+	case t.WrittenNumber != nil:
+		r := t.WrittenNumber
+		from, to := "(…", "…)"
+		if r.From != nil {
+			from = map[bool]string{true: "[", false: "("}[r.From.Inclusive] + r.From.Value
+		}
+		if r.To != nil {
+			to = r.To.Value + map[bool]string{true: "]", false: ")"}[r.To.Inclusive]
+		}
+		value = from + ", " + to
+	case t.WrittenBool != nil:
+		value = fmt.Sprint(t.WrittenBool.Value)
+		if t.WrittenBool.OrEmpty {
+			value += " or empty"
+		}
+	}
+	return strings.Join([]string{t.Place, t.Column, string(t.Kind), value, t.WrittenSQL}, " | ")
+}
+
+func TestFindingOtherKinds(t *testing.T) {
+	tests := []struct {
+		name   string
+		sql    string
+		tables Tables
+		want   []string
+	}{
+		{
+			name: "text",
+			sql:  `SELECT * FROM orders WHERE status = 'paid' AND region IN ('North', 'South') AND kind NOT IN ('test')`,
+			want: []string{
+				"main query | status | text | paid | status = 'paid'",
+				"main query | region | text | North, South | region IN ('North', 'South')",
+				"main query | kind | text | not test | kind NOT IN ('test')",
+			},
+		},
+		{
+			name: "values left out one at a time",
+			sql:  `SELECT * FROM orders WHERE status <> 'void' AND status != 'test'`,
+			want: []string{"main query | status | text | not void, test | status <> 'void' AND status != 'test'"},
+		},
+		{
+			name: "numbers",
+			sql:  `SELECT * FROM orders WHERE total >= 10 AND total < 99.5 AND id IN (1, 2) AND 5 < id`,
+			want: []string{
+				"main query | total | number | [10, 99.5) | total >= 10 AND total < 99.5",
+				"main query | id | number | ? | id IN (1, 2) AND 5 < id",
+			},
+		},
+		{
+			name: "between and equals",
+			sql:  `SELECT * FROM orders o JOIN refunds r ON r.order_id = 7 WHERE o.total BETWEEN 1 AND 9`,
+			want: []string{
+				"main query, joining r | r.order_id | number | [7, 7] | r.order_id = 7",
+				"main query | o.total | number | [1, 9] | o.total BETWEEN 1 AND 9",
+			},
+		},
+		{
+			name: "the column's type decides",
+			sql:  `SELECT * FROM orders WHERE status = '1' AND total = '5' AND is_paid = 't'`,
+			want: []string{
+				"main query | status | text | 1 | status = '1'",
+				"main query | total | number | [5, 5] | total = '5'",
+				"main query | is_paid | boolean | true | is_paid = 't'",
+			},
+		},
+		{
+			name: "without the schema, the value decides",
+			sql:  `SELECT * FROM somewhere WHERE a = 'x' AND b = 3 AND c = true AND d::int = '4'`,
+			want: []string{
+				"main query | a | text | x | a = 'x'",
+				"main query | b | number | [3, 3] | b = 3",
+				"main query | c | boolean | true | c = true",
+				"main query | d::int | number | [4, 4] | d::int = '4'",
+			},
+		},
+		{
+			name: "true and false",
+			sql: `SELECT * FROM orders o WHERE o.is_paid AND NOT refunded AND shipped IS NOT TRUE
+				AND gift IS FALSE AND rush <> true`,
+			tables: Tables{{"public", "orders"}: {"is_paid": "boolean", "refunded": "boolean", "shipped": "boolean", "gift": "boolean", "rush": "boolean"}},
+			want: []string{
+				"main query | o.is_paid | boolean | true | o.is_paid",
+				"main query | refunded | boolean | false | NOT refunded",
+				"main query | shipped | boolean | false or empty | shipped IS NOT TRUE",
+				"main query | gift | boolean | false | gift IS FALSE",
+				"main query | rush | boolean | false | rush <> true",
+			},
+		},
+		{
+			name: "functions and casts on the column",
+			sql:  `SELECT * FROM orders WHERE lower(status) = 'paid' AND length(region) > 3 AND total::int >= 5`,
+			want: []string{
+				"main query | lower(status) | text | paid | lower(status) = 'paid'",
+				"main query | length(region) | number | (3, …) | length(region) > 3",
+				"main query | total::int | number | [5, …) | total::int >= 5",
+			},
+		},
+		{
+			name: "a date in a text column is text, and can't be compared as more or less",
+			sql:  `SELECT * FROM orders WHERE note_date = '2026-01-01' AND note_date >= '2026-02-01'`,
+			want: []string{"main query | note_date | text | 2026-01-01 | note_date = '2026-01-01'"},
+		},
+		{
+			name: "dates and other kinds on one query",
+			sql:  `SELECT * FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'`,
+			want: []string{
+				"main query | created_at | date | [2026-01-01, …) | created_at >= '2026-01-01'",
+				"main query | status | text | paid | status = 'paid'",
+			},
+		},
+		{
+			name: "what isn't offered",
+			sql: `SELECT * FROM orders o JOIN refunds r ON r.order_id = o.id
+				WHERE (status = 'a' OR status = 'b') AND NOT (total > 5) AND status LIKE 'p%' AND tags = '{a}'
+				AND status = upper('x') AND total > (SELECT 1) AND status < 'm' AND total = 'abc' AND status = 5
+				AND is_paid = 3 AND total IS NULL AND region = NULL AND is_paid IS UNKNOWN AND created_at <> now()`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tables := tt.tables
+			if tables == nil {
+				tables = orders
+			}
+			res := Find(tt.sql, tables)
+			if res.Unreadable != "" {
+				t.Fatalf("unreadable: %s", res.Unreadable)
+			}
+			var got []string
+			for _, target := range res.Targets {
+				got = append(got, describeKind(target))
+				var texts []string
+				for _, c := range target.Conditions {
+					texts = append(texts, tt.sql[c.Start:c.End])
+				}
+				if joined := strings.Join(texts, " AND "); joined != target.WrittenSQL {
+					t.Errorf("conditions %q don't match the written SQL %q", joined, target.WrittenSQL)
+				}
+			}
+			if strings.Join(got, "\n") != strings.Join(tt.want, "\n") {
+				t.Errorf("got\n\t%s\nwant\n\t%s", strings.Join(got, "\n\t"), strings.Join(tt.want, "\n\t"))
+			}
+		})
+	}
+}
+
+func TestOneColumnWithTwoKindsIsTwoTargets(t *testing.T) {
+	res := Find(`SELECT * FROM somewhere WHERE x >= '2026-01-01' AND x <> 'none'`, nil)
+	var keys []string
+	for _, target := range res.Targets {
+		keys = append(keys, target.Key+" "+string(target.Kind))
+	}
+	if want := "main/where/x date\nmain/where/x#text text"; strings.Join(keys, "\n") != want {
+		t.Errorf("got %q, want %q", keys, want)
+	}
 }

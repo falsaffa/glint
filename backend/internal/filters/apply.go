@@ -86,6 +86,9 @@ func Apply(sql string, tables Tables, values []Value, now time.Time, loc *time.L
 			if !ok {
 				return Applied{}, failf("A filter's conditions aren't in the SQL any more. Edit the filter, or put the conditions back.")
 			}
+			if t.Kind != Date {
+				return Applied{}, failf("The conditions on %s in the %s aren't dates, so a period can't change them.", t.Column, t.Place)
+			}
 			if used[key] {
 				return Applied{}, failf("Two filter values are for the conditions on %s in the %s.", t.Column, t.Place)
 			}

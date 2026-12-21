@@ -40,7 +40,7 @@ const (
 
 // FilterServiceClient is a client for the glint.v1.FilterService service.
 type FilterServiceClient interface {
-	// FindFilters lists the time conditions in sql that can be filtered.
+	// FindFilters lists the conditions in sql that can be filtered.
 	FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error)
 }
 
@@ -76,7 +76,7 @@ func (c *filterServiceClient) FindFilters(ctx context.Context, req *connect.Requ
 
 // FilterServiceHandler is an implementation of the glint.v1.FilterService service.
 type FilterServiceHandler interface {
-	// FindFilters lists the time conditions in sql that can be filtered.
+	// FindFilters lists the conditions in sql that can be filtered.
 	FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error)
 }
 

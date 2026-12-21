@@ -24,7 +24,9 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 	chars := charOffsets(sql)
 	for _, t := range found.Targets {
 		out := &glintv1.FilterTarget{
-			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, Written: TimeRangeToProto(t.Written), WrittenSql: t.WrittenSQL,
+			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenSql: t.WrittenSQL,
+			Kind: KindToProto[t.Kind], Written: TimeRangeToProto(t.Written), WrittenText: TextValuesToProto(t.WrittenText),
+			WrittenNumber: NumberRangeToProto(t.WrittenNumber), WrittenBoolean: BoolValueToProto(t.WrittenBool),
 		}
 		for _, c := range t.Conditions {
 			out.Ranges = append(out.Ranges, &glintv1.TextRange{Start: chars(c.Start), End: chars(c.End)})
@@ -37,6 +39,42 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 // charOffsets converts byte offsets in s into offsets in Unicode characters.
 func charOffsets(s string) func(int) int32 {
 	return func(b int) int32 { return int32(utf8.RuneCountInString(s[:b])) }
+}
+
+// KindToProto writes a filter kind for the API.
+var KindToProto = map[filters.Kind]glintv1.FilterKind{
+	filters.Date: glintv1.FilterKind_FILTER_KIND_DATE, filters.Text: glintv1.FilterKind_FILTER_KIND_TEXT,
+	filters.Number: glintv1.FilterKind_FILTER_KIND_NUMBER, filters.Boolean: glintv1.FilterKind_FILTER_KIND_BOOLEAN,
+}
+
+// TextValuesToProto writes a list of values for the API. Nil stays nil.
+func TextValuesToProto(v *filters.TextValues) *glintv1.TextValues {
+	if v == nil {
+		return nil
+	}
+	return &glintv1.TextValues{Values: v.Values, Negated: v.Negated}
+}
+
+// NumberRangeToProto writes a range of numbers for the API. Nil stays nil.
+func NumberRangeToProto(r *filters.NumberRange) *glintv1.NumberRange {
+	if r == nil {
+		return nil
+	}
+	bound := func(b *filters.NumberBound) *glintv1.NumberBound {
+		if b == nil {
+			return nil
+		}
+		return &glintv1.NumberBound{Value: b.Value, Inclusive: b.Inclusive}
+	}
+	return &glintv1.NumberRange{From: bound(r.From), To: bound(r.To)}
+}
+
+// BoolValueToProto writes true or false for the API. Nil stays nil.
+func BoolValueToProto(v *filters.BoolValue) *glintv1.BoolValue {
+	if v == nil {
+		return nil
+	}
+	return &glintv1.BoolValue{Value: v.Value, OrEmpty: v.OrEmpty}
 }
 
 var unitsToProto = map[filters.Unit]glintv1.TimeUnit{

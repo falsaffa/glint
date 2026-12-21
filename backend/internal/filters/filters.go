@@ -1,5 +1,5 @@
-// Package filters finds the time conditions in a query's SQL that a Chart
-// Filter can change, such as created_at >= '2026-01-01'. It only reads SQL, with
+// Package filters finds the conditions in a query's SQL that a Chart Filter
+// can change, such as created_at >= '2026-01-01' or status = 'paid'. It only reads SQL, with
 // the PostgreSQL parser, and never connects to a database.
 package filters
 
@@ -11,6 +11,41 @@ import (
 	pg "github.com/pganalyze/pg_query_go/v6"
 	pgquery "github.com/wasilibs/go-pgquery"
 )
+
+// Kind is what a target's column holds, which says what values a filter on it takes.
+type Kind string
+
+const (
+	Date    Kind = "date"
+	Text    Kind = "text"
+	Number  Kind = "number"
+	Boolean Kind = "boolean"
+)
+
+// TextValues is a list of values, or every value but them when Negated.
+type TextValues struct {
+	Values  []string
+	Negated bool
+}
+
+// NumberRange is the numbers between From and To. Either end can be left
+// open, but not both. Equals is a range whose ends are the same and included.
+type NumberRange struct {
+	From, To *NumberBound
+}
+
+// NumberBound is one end of a NumberRange. Value is a number as written, such
+// as 9.99, so no digits are lost.
+type NumberBound struct {
+	Value     string
+	Inclusive bool
+}
+
+// BoolValue is true or false. OrEmpty also lets nulls through, as IS NOT TRUE does.
+type BoolValue struct {
+	Value   bool
+	OrEmpty bool
+}
 
 type Unit string
 
@@ -70,8 +105,14 @@ type Target struct {
 	// ColumnName is the column's own name, without a table or function:
 	// "created_at".
 	ColumnName string
-	// Written is the period the SQL has now, or nil if it can't be put into words.
-	Written *Range
+	Kind       Kind
+	// Written is the period the SQL has now, for a date target, or nil if it
+	// can't be put into words. The other kinds' written values are below, each
+	// nil when it can't be put into words or belongs to another kind.
+	Written       *Range
+	WrittenText   *TextValues
+	WrittenNumber *NumberRange
+	WrittenBool   *BoolValue
 	// WrittenSQL is the conditions as written, joined by AND.
 	WrittenSQL string
 	Conditions []Span

@@ -1,4 +1,5 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { FilterKind } from '../../gen/glint/v1/filter_pb';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -111,6 +112,21 @@ test('finds a time condition and changes its period without changing the SQL', a
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
   expect(lastRun().filters).toBeUndefined();
   expect(await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' })).toBeTruthy();
+});
+
+test('only date conditions are offered here for now', async () => {
+  const status = {
+    ...target('main/where/status', 'main query'),
+    column: 'status',
+    columnName: 'status',
+    kind: FilterKind.TEXT,
+  };
+  api.findFilters.mockResolvedValue({ targets: [status, main], unreadable: '' });
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+  await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' });
+  expect(within(screen.getByRole('group', { name: 'Chart filters' })).getAllByRole('button')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
 });
 
 test('conditions in a CTE wait to be chosen, and one filter can change several', async () => {

@@ -12,14 +12,19 @@ import (
 	pg "github.com/pganalyze/pg_query_go/v6"
 )
 
-// condition is one comparison of a column with a time value.
+// condition is one comparison of a column with a value.
 type condition struct {
-	span    Span
-	column  string // as written
-	name    string // the column's own name
-	key     string // the column side, normalized
-	op      string // =, <, <=, >, >=, or between, with the column on the left
-	values  []value
+	span   Span
+	column string // as written
+	name   string // the column's own name
+	key    string // the column side, normalized
+	// op has the column on the left: =, <>, <, <=, >, >=, between, in, not in,
+	// or is, for true/false tests.
+	op      string
+	kind    Kind
+	values  []value  // for dates
+	lits    []string // for text and numbers, as written
+	boolean BoolValue
 	written string
 }
 
@@ -34,17 +39,31 @@ func (f *finder) clause(sc scope, name, place string, node *pg.Node) {
 		if !ok {
 			continue
 		}
-		i := slices.IndexFunc(groups, func(g []condition) bool { return g[0].key == c.key })
+		i := slices.IndexFunc(groups, func(g []condition) bool { return g[0].key == c.key && g[0].kind == c.kind })
 		if i < 0 {
 			groups = append(groups, []condition{c})
 		} else {
 			groups[i] = append(groups[i], c)
 		}
 	}
+	keys := map[string]bool{}
 	for _, g := range groups {
-		t := Target{
-			Key: sc.key + "/" + name + "/" + g[0].key, Place: place, Column: g[0].column, ColumnName: g[0].name,
-			Written: written(g),
+		key := sc.key + "/" + name + "/" + g[0].key
+		// The same column with conditions of two kinds is two targets. The second gets its kind in its key.
+		if keys[key] {
+			key += "#" + string(g[0].kind)
+		}
+		keys[key] = true
+		t := Target{Key: key, Place: place, Column: g[0].column, ColumnName: g[0].name, Kind: g[0].kind}
+		switch t.Kind {
+		case Date:
+			t.Written = written(g)
+		case Text:
+			t.WrittenText = writtenText(g)
+		case Number:
+			t.WrittenNumber = writtenNumber(g)
+		case Boolean:
+			t.WrittenBool = writtenBool(g)
 		}
 		var texts []string
 		for _, c := range g {
@@ -58,7 +77,8 @@ func (f *finder) clause(sc scope, name, place string, node *pg.Node) {
 
 // conjuncts are the conditions joined by AND at the top of a clause. Those
 // inside OR, NOT, or CASE aren't, because changing them would change what the
-// rest of the expression means.
+// rest of the expression means. A NOT on its own column, such as NOT
+// is_active, is a condition itself: see boolCondition.
 func conjuncts(node *pg.Node) []*pg.Node {
 	if b := node.GetBoolExpr(); b != nil && b.Boolop == pg.BoolExprType_AND_EXPR {
 		var out []*pg.Node
@@ -70,9 +90,12 @@ func conjuncts(node *pg.Node) []*pg.Node {
 	return []*pg.Node{node}
 }
 
-var flipped = map[string]string{"=": "=", "<": ">", "<=": ">=", ">": "<", ">=": "<="}
+var flipped = map[string]string{"=": "=", "<>": "<>", "<": ">", "<=": ">=", ">": "<", ">=": "<="}
 
 func (f *finder) condition(sc scope, node *pg.Node) (condition, bool) {
+	if c, ok := f.boolCondition(sc, node); ok {
+		return c, true
+	}
 	e := node.GetAExpr()
 	if e == nil || len(e.Name) != 1 {
 		return condition{}, false
@@ -88,6 +111,12 @@ func (f *finder) condition(sc scope, node *pg.Node) (condition, bool) {
 		c.op = "between"
 		valueNodes = e.Rexpr.GetList().GetItems()
 		if len(valueNodes) != 2 {
+			return condition{}, false
+		}
+	case pg.A_Expr_Kind_AEXPR_IN:
+		c.op = map[string]string{"=": "in", "<>": "not in"}[c.op]
+		valueNodes = e.Rexpr.GetList().GetItems()
+		if c.op == "" || len(valueNodes) == 0 {
 			return condition{}, false
 		}
 	default:
@@ -106,28 +135,22 @@ func (f *finder) condition(sc scope, node *pg.Node) (condition, bool) {
 
 	col, ok := f.column(sc, e.Lexpr)
 	c.name = columnName(e.Lexpr)
-	if !ok && c.op != "between" {
+	if !ok && flipped[c.op] != "" {
 		col, ok = f.column(sc, e.Rexpr)
 		c.name = columnName(e.Rexpr)
 		valueNodes = []*pg.Node{e.Lexpr}
 		c.op = flipped[c.op]
 		columnTokens = f.tokensIn(int(f.tokens[operator].End), span.End)
 	}
-	if !ok || col == otherType || len(columnTokens) == 0 {
+	if !ok || col == otherType || len(columnTokens) == 0 || !readValues(&c, col, valueNodes) {
 		return condition{}, false
 	}
+	f.finish(&c, span, columnTokens)
+	return c, true
+}
 
-	for _, n := range valueNodes {
-		v := readValue(n)
-		switch {
-		case v.kind == notTime:
-			return condition{}, false
-		case v.kind == plainString && col != timeType:
-			return condition{}, false
-		}
-		c.values = append(c.values, v)
-	}
-
+// finish records where a condition is and what its column side is.
+func (f *finder) finish(c *condition, span Span, columnTokens []*pg.ScanToken) {
 	c.span = span
 	c.written = f.sql[span.Start:span.End]
 	first, last := columnTokens[0], columnTokens[len(columnTokens)-1]
@@ -141,6 +164,197 @@ func (f *finder) condition(sc scope, node *pg.Node) (condition, bool) {
 		key = append(key, text)
 	}
 	c.key = strings.Join(key, " ")
+}
+
+// The comparisons each kind offers. Dates keep their own rules, in readValues.
+var kindOps = map[Kind]map[string]bool{
+	Text:    {"=": true, "<>": true, "in": true, "not in": true},
+	Number:  {"=": true, "<>": true, "<": true, "<=": true, ">": true, ">=": true, "between": true, "in": true},
+	Boolean: {"=": true, "<>": true},
+}
+
+// readValues reads a condition's values and works out its kind: from the
+// column's type when the schema says, and otherwise from the values.
+func readValues(c *condition, col columnKind, nodes []*pg.Node) bool {
+	if (col == timeType || col == unknownType) && c.op != "<>" && c.op != "in" && c.op != "not in" {
+		var values []value
+		for _, n := range nodes {
+			v := readValue(n)
+			if v.kind == notTime || (v.kind == plainString && col != timeType) {
+				values = nil
+				break
+			}
+			values = append(values, v)
+		}
+		if values != nil {
+			c.kind, c.values = Date, values
+			return true
+		}
+	}
+	if col == timeType {
+		return false
+	}
+	for _, n := range nodes {
+		lit, ok := readLiteral(n)
+		if !ok {
+			return false
+		}
+		kind, text, ok := literalKind(lit, col)
+		if !ok || (c.kind != "" && kind != c.kind) {
+			return false
+		}
+		c.kind = kind
+		c.lits = append(c.lits, text)
+	}
+	if !kindOps[c.kind][c.op] {
+		return false
+	}
+	if c.kind == Boolean {
+		c.boolean = BoolValue{Value: (c.lits[0] == "true") == (c.op == "=")}
+	}
+	return true
+}
+
+// literal is a constant in the SQL, and what kind of value it is by itself.
+type literal struct {
+	kind Kind
+	text string
+}
+
+// readLiteral reads a constant, perhaps cast, such as 'paid', 5, true, or '5'::int.
+func readLiteral(node *pg.Node) (literal, bool) {
+	cast := otherType
+	if tc := node.GetTypeCast(); tc != nil {
+		cast = kindOfType(typeName(tc.TypeName))
+		node = tc.Arg
+	}
+	c := node.GetAConst()
+	if c == nil || c.Isnull {
+		return literal{}, false
+	}
+	var lit literal
+	switch {
+	case c.GetIval() != nil:
+		lit = literal{Number, strconv.Itoa(int(c.GetIval().Ival))}
+	case c.GetFval() != nil:
+		lit = literal{Number, c.GetFval().Fval}
+	case c.GetBoolval() != nil:
+		lit = literal{Boolean, strconv.FormatBool(c.GetBoolval().Boolval)}
+	case c.GetSval() != nil:
+		lit = literal{Text, c.GetSval().Sval}
+	default:
+		return literal{}, false
+	}
+	// A cast says what the constant is: '5'::int is a number.
+	switch cast {
+	case textType:
+		return literal{Text, lit.text}, true
+	case numberType:
+		return literal{Number, lit.text}, isNumber(lit.text)
+	case boolType:
+		b, ok := readBool(lit.text)
+		return literal{Boolean, strconv.FormatBool(b)}, ok
+	case otherType:
+		return lit, true
+	}
+	return literal{}, false
+}
+
+// literalKind decides a constant's kind, with the column's type first when
+// it's known. It fails when Postgres wouldn't compare the two.
+func literalKind(lit literal, col columnKind) (Kind, string, bool) {
+	switch col {
+	case textType:
+		return Text, lit.text, lit.kind == Text
+	case numberType:
+		return Number, lit.text, lit.kind == Number || (lit.kind == Text && isNumber(lit.text))
+	case boolType:
+		b, ok := readBool(lit.text)
+		return Boolean, strconv.FormatBool(b), ok && lit.kind != Number
+	case unknownType:
+		return lit.kind, lit.text, true
+	}
+	return "", "", false
+}
+
+func isNumber(s string) bool {
+	_, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	return err == nil
+}
+
+// readBool reads true and false as Postgres does, in any case.
+func readBool(s string) (bool, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "true", "t", "yes", "y", "on", "1":
+		return true, true
+	case "false", "f", "no", "n", "off", "0":
+		return false, true
+	}
+	return false, false
+}
+
+// boolCondition reads true/false tests: is_active IS TRUE, a bare is_active,
+// and NOT is_active.
+func (f *finder) boolCondition(sc scope, node *pg.Node) (condition, bool) {
+	var (
+		column *pg.Node
+		value  BoolValue
+		// where the column side ends, or -1 when it runs to the end
+		endsAt = -1
+		not    = false
+	)
+	switch {
+	case node.GetBooleanTest() != nil:
+		test := node.GetBooleanTest()
+		column = test.Arg
+		switch test.Booltesttype {
+		case pg.BoolTestType_IS_TRUE:
+			value = BoolValue{Value: true}
+		case pg.BoolTestType_IS_NOT_FALSE:
+			value = BoolValue{Value: true, OrEmpty: true}
+		case pg.BoolTestType_IS_FALSE:
+			value = BoolValue{Value: false}
+		case pg.BoolTestType_IS_NOT_TRUE:
+			value = BoolValue{Value: false, OrEmpty: true}
+		default:
+			return condition{}, false
+		}
+		endsAt = int(test.Location)
+	case node.GetColumnRef() != nil:
+		column, value = node, BoolValue{Value: true}
+	case node.GetBoolExpr() != nil:
+		b := node.GetBoolExpr()
+		if b.Boolop != pg.BoolExprType_NOT_EXPR || len(b.Args) != 1 || b.Args[0].GetColumnRef() == nil {
+			return condition{}, false
+		}
+		column, value, not = b.Args[0], BoolValue{Value: false}, true
+	default:
+		return condition{}, false
+	}
+	col, ok := f.column(sc, column)
+	if !ok || (col != boolType && col != unknownType) {
+		return condition{}, false
+	}
+	span, ok := f.span(node, false)
+	if !ok {
+		return condition{}, false
+	}
+	tokens := f.tokensIn(span.Start, span.End)
+	switch {
+	case endsAt >= 0:
+		op := f.tokenAt(endsAt)
+		if op < 0 {
+			return condition{}, false
+		}
+		tokens = f.tokensIn(span.Start, int(f.tokens[op].Start))
+	case not && len(tokens) > 0:
+		tokens = tokens[1:]
+	}
+	if len(tokens) == 0 {
+		return condition{}, false
+	}
+	c := condition{op: "is", kind: Boolean, boolean: value, name: columnName(column)}
+	f.finish(&c, span, tokens)
 	return c, true
 }
 
@@ -234,8 +448,42 @@ type columnKind int
 const (
 	unknownType columnKind = iota
 	timeType
+	textType
+	numberType
+	boolType
+	// otherType is a type no filter works with, such as jsonb.
 	otherType
 )
+
+var typeSize = regexp.MustCompile(`\([^)]*\)`)
+
+// kindOfType says what kind of value a type holds, from its name as
+// format_type writes it or as a cast names it: "character varying(20)" or "int4".
+func kindOfType(t string) columnKind {
+	t = strings.Join(strings.Fields(typeSize.ReplaceAllString(strings.ToLower(t), "")), " ")
+	switch {
+	case t == "":
+		return otherType
+	case strings.HasSuffix(t, "[]"):
+		return otherType
+	case isTimeType(t):
+		return timeType
+	}
+	switch t {
+	case "boolean", "bool":
+		return boolType
+	case "smallint", "integer", "bigint", "int", "int2", "int4", "int8", "numeric", "decimal", "real",
+		"double precision", "float", "float4", "float8":
+		return numberType
+	case "text", "character varying", "varchar", "character", "char", "bpchar", "citext", "uuid", "name":
+		return textType
+	case "json", "jsonb", "bytea", "interval", "time", "timetz", "time without time zone", "time with time zone",
+		"xml", "inet", "cidr", "macaddr", "money", "point", "tsvector", "tsquery", "oid":
+		return otherType
+	}
+	// Enums and domains, by their own names.
+	return textType
+}
 
 // column reads the column side of a condition: a column, a cast of one, or a
 // function of one and constants, such as date_trunc('day', created_at).
@@ -254,10 +502,7 @@ func (f *finder) column(sc scope, node *pg.Node) (columnKind, bool) {
 		if _, ok := f.column(sc, cast.Arg); !ok {
 			return 0, false
 		}
-		if isTimeType(typeName(cast.TypeName)) {
-			return timeType, true
-		}
-		return otherType, true
+		return kindOfType(typeName(cast.TypeName)), true
 	case node.GetFuncCall() != nil:
 		call := node.GetFuncCall()
 		if call.Over != nil || call.AggFilter != nil || call.AggStar {
@@ -281,6 +526,8 @@ func (f *finder) column(sc scope, node *pg.Node) (columnKind, bool) {
 		switch funcName(call) {
 		case "date_trunc", "date", "timezone":
 			return timeType, true
+		case "count", "length", "char_length", "octet_length", "date_part", "extract", "round", "abs":
+			return numberType, true
 		}
 		return kind, true
 	}
@@ -337,10 +584,7 @@ func (f *finder) columnType(sc scope, ref *pg.ColumnRef) columnKind {
 	if len(found) != 1 {
 		return unknownType
 	}
-	if isTimeType(found[0]) {
-		return timeType
-	}
-	return otherType
+	return kindOfType(found[0])
 }
 
 func (f *finder) lookup(sc scope, rv *pg.RangeVar) (map[string]string, bool) {
@@ -681,6 +925,64 @@ func written(g []condition) *Range {
 		}
 	}
 	return nil
+}
+
+// writtenText puts a text target's conditions into a list of values: one =
+// or IN, or any number of <> and NOT IN, which together leave out each value.
+func writtenText(g []condition) *TextValues {
+	negated := g[0].op == "<>" || g[0].op == "not in"
+	if !negated && len(g) > 1 {
+		return nil
+	}
+	out := &TextValues{Negated: negated}
+	for _, c := range g {
+		if (c.op == "<>" || c.op == "not in") != negated {
+			return nil
+		}
+		out.Values = append(out.Values, c.lits...)
+	}
+	return out
+}
+
+// writtenNumber puts a number target's conditions into a range, if they fit one.
+func writtenNumber(g []condition) *NumberRange {
+	r := &NumberRange{}
+	set := func(dst **NumberBound, value string, inclusive bool) bool {
+		if *dst != nil {
+			return false
+		}
+		*dst = &NumberBound{Value: value, Inclusive: inclusive}
+		return true
+	}
+	for _, c := range g {
+		ok := false
+		switch c.op {
+		case ">=":
+			ok = set(&r.From, c.lits[0], true)
+		case ">":
+			ok = set(&r.From, c.lits[0], false)
+		case "<=":
+			ok = set(&r.To, c.lits[0], true)
+		case "<":
+			ok = set(&r.To, c.lits[0], false)
+		case "between":
+			ok = set(&r.From, c.lits[0], true) && set(&r.To, c.lits[1], true)
+		case "=":
+			ok = len(g) == 1 && set(&r.From, c.lits[0], true) && set(&r.To, c.lits[0], true)
+		}
+		if !ok {
+			return nil
+		}
+	}
+	return r
+}
+
+func writtenBool(g []condition) *BoolValue {
+	if len(g) != 1 {
+		return nil
+	}
+	v := g[0].boolean
+	return &v
 }
 
 // isOneUnit reports whether count units of unit make exactly one of want, such

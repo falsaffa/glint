@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/filter.proto.
  */
 export const file_glint_v1_filter: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9maWx0ZXIucHJvdG8SCGdsaW50LnYxIjgKEkZpbmRGaWx0ZXJzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEgsKA3NxbBgCIAEoCSJSChNGaW5kRmlsdGVyc1Jlc3BvbnNlEicKB3RhcmdldHMYASADKAsyFi5nbGludC52MS5GaWx0ZXJUYXJnZXQSEgoKdW5yZWFkYWJsZRgCIAEoCSKyAQoMRmlsdGVyVGFyZ2V0Eg4KBnRhcmdldBgBIAEoCRINCgVwbGFjZRgCIAEoCRIOCgZjb2x1bW4YAyABKAkSEwoLY29sdW1uX25hbWUYByABKAkSJAoHd3JpdHRlbhgEIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZRITCgt3cml0dGVuX3NxbBgFIAEoCRIjCgZyYW5nZXMYBiADKAsyEy5nbGludC52MS5UZXh0UmFuZ2UiJwoJVGV4dFJhbmdlEg0KBXN0YXJ0GAEgASgFEgsKA2VuZBgCIAEoBSJMCgtGaWx0ZXJWYWx1ZRIPCgd0YXJnZXRzGAEgAygJEiMKBHRpbWUYAiABKAsyEy5nbGludC52MS5UaW1lUmFuZ2VIAEIHCgV2YWx1ZSKVAQoJVGltZVJhbmdlEiUKCGFsbF90aW1lGAEgASgLMhEuZ2xpbnQudjEuQWxsVGltZUgAEisKCGFic29sdXRlGAIgASgLMhcuZ2xpbnQudjEuQWJzb2x1dGVSYW5nZUgAEisKCHJlbGF0aXZlGAMgASgLMhcuZ2xpbnQudjEuUmVsYXRpdmVSYW5nZUgAQgcKBXJhbmdlIgkKB0FsbFRpbWUiUwoNQWJzb2x1dGVSYW5nZRIhCgRmcm9tGAEgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kEh8KAnRvGAIgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kIi0KCVRpbWVCb3VuZBINCgV2YWx1ZRgBIAEoCRIRCglpbmNsdXNpdmUYAiABKAgiZgoNUmVsYXRpdmVSYW5nZRIkCgRraW5kGAEgASgOMhYuZ2xpbnQudjEuUmVsYXRpdmVLaW5kEg0KBWNvdW50GAIgASgFEiAKBHVuaXQYAyABKA4yEi5nbGludC52MS5UaW1lVW5pdCp5CgxSZWxhdGl2ZUtpbmQSHQoZUkVMQVRJVkVfS0lORF9VTlNQRUNJRklFRBAAEhYKElJFTEFUSVZFX0tJTkRfTEFTVBABEhYKElJFTEFUSVZFX0tJTkRfVEhJUxACEhoKFlJFTEFUSVZFX0tJTkRfUFJFVklPVVMQAyqMAQoIVGltZVVuaXQSGQoVVElNRV9VTklUX1VOU1BFQ0lGSUVEEAASEQoNVElNRV9VTklUX0RBWRABEhIKDlRJTUVfVU5JVF9XRUVLEAISEwoPVElNRV9VTklUX01PTlRIEAMSFQoRVElNRV9VTklUX1FVQVJURVIQBBISCg5USU1FX1VOSVRfWUVBUhAFMlsKDUZpbHRlclNlcnZpY2USSgoLRmluZEZpbHRlcnMSHC5nbGludC52MS5GaW5kRmlsdGVyc1JlcXVlc3QaHS5nbGludC52MS5GaW5kRmlsdGVyc1Jlc3BvbnNlQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
+  fileDesc("ChVnbGludC92MS9maWx0ZXIucHJvdG8SCGdsaW50LnYxIjgKEkZpbmRGaWx0ZXJzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEgsKA3NxbBgCIAEoCSJSChNGaW5kRmlsdGVyc1Jlc3BvbnNlEicKB3RhcmdldHMYASADKAsyFi5nbGludC52MS5GaWx0ZXJUYXJnZXQSEgoKdW5yZWFkYWJsZRgCIAEoCSLfAgoMRmlsdGVyVGFyZ2V0Eg4KBnRhcmdldBgBIAEoCRINCgVwbGFjZRgCIAEoCRIOCgZjb2x1bW4YAyABKAkSEwoLY29sdW1uX25hbWUYByABKAkSIgoEa2luZBgIIAEoDjIULmdsaW50LnYxLkZpbHRlcktpbmQSJAoHd3JpdHRlbhgEIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZRIqCgx3cml0dGVuX3RleHQYCSABKAsyFC5nbGludC52MS5UZXh0VmFsdWVzEi0KDndyaXR0ZW5fbnVtYmVyGAogASgLMhUuZ2xpbnQudjEuTnVtYmVyUmFuZ2USLAoPd3JpdHRlbl9ib29sZWFuGAsgASgLMhMuZ2xpbnQudjEuQm9vbFZhbHVlEhMKC3dyaXR0ZW5fc3FsGAUgASgJEiMKBnJhbmdlcxgGIAMoCzITLmdsaW50LnYxLlRleHRSYW5nZSInCglUZXh0UmFuZ2USDQoFc3RhcnQYASABKAUSCwoDZW5kGAIgASgFIkwKC0ZpbHRlclZhbHVlEg8KB3RhcmdldHMYASADKAkSIwoEdGltZRgCIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZUgAQgcKBXZhbHVlIi0KClRleHRWYWx1ZXMSDgoGdmFsdWVzGAEgAygJEg8KB25lZ2F0ZWQYAiABKAgiVQoLTnVtYmVyUmFuZ2USIwoEZnJvbRgBIAEoCzIVLmdsaW50LnYxLk51bWJlckJvdW5kEiEKAnRvGAIgASgLMhUuZ2xpbnQudjEuTnVtYmVyQm91bmQiLwoLTnVtYmVyQm91bmQSDQoFdmFsdWUYASABKAkSEQoJaW5jbHVzaXZlGAIgASgIIiwKCUJvb2xWYWx1ZRINCgV2YWx1ZRgBIAEoCBIQCghvcl9lbXB0eRgCIAEoCCKVAQoJVGltZVJhbmdlEiUKCGFsbF90aW1lGAEgASgLMhEuZ2xpbnQudjEuQWxsVGltZUgAEisKCGFic29sdXRlGAIgASgLMhcuZ2xpbnQudjEuQWJzb2x1dGVSYW5nZUgAEisKCHJlbGF0aXZlGAMgASgLMhcuZ2xpbnQudjEuUmVsYXRpdmVSYW5nZUgAQgcKBXJhbmdlIgkKB0FsbFRpbWUiUwoNQWJzb2x1dGVSYW5nZRIhCgRmcm9tGAEgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kEh8KAnRvGAIgASgLMhMuZ2xpbnQudjEuVGltZUJvdW5kIi0KCVRpbWVCb3VuZBINCgV2YWx1ZRgBIAEoCRIRCglpbmNsdXNpdmUYAiABKAgiZgoNUmVsYXRpdmVSYW5nZRIkCgRraW5kGAEgASgOMhYuZ2xpbnQudjEuUmVsYXRpdmVLaW5kEg0KBWNvdW50GAIgASgFEiAKBHVuaXQYAyABKA4yEi5nbGludC52MS5UaW1lVW5pdCqGAQoKRmlsdGVyS2luZBIbChdGSUxURVJfS0lORF9VTlNQRUNJRklFRBAAEhQKEEZJTFRFUl9LSU5EX0RBVEUQARIUChBGSUxURVJfS0lORF9URVhUEAISFgoSRklMVEVSX0tJTkRfTlVNQkVSEAMSFwoTRklMVEVSX0tJTkRfQk9PTEVBThAEKnkKDFJlbGF0aXZlS2luZBIdChlSRUxBVElWRV9LSU5EX1VOU1BFQ0lGSUVEEAASFgoSUkVMQVRJVkVfS0lORF9MQVNUEAESFgoSUkVMQVRJVkVfS0lORF9USElTEAISGgoWUkVMQVRJVkVfS0lORF9QUkVWSU9VUxADKowBCghUaW1lVW5pdBIZChVUSU1FX1VOSVRfVU5TUEVDSUZJRUQQABIRCg1USU1FX1VOSVRfREFZEAESEgoOVElNRV9VTklUX1dFRUsQAhITCg9USU1FX1VOSVRfTU9OVEgQAxIVChFUSU1FX1VOSVRfUVVBUlRFUhAEEhIKDlRJTUVfVU5JVF9ZRUFSEAUyWwoNRmlsdGVyU2VydmljZRJKCgtGaW5kRmlsdGVycxIcLmdsaW50LnYxLkZpbmRGaWx0ZXJzUmVxdWVzdBodLmdsaW50LnYxLkZpbmRGaWx0ZXJzUmVzcG9uc2VCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM");
 
 /**
  * @generated from message glint.v1.FindFiltersRequest
@@ -62,8 +62,8 @@ export const FindFiltersResponseSchema: GenMessage<FindFiltersResponse> = /*@__P
   messageDesc(file_glint_v1_filter, 1);
 
 /**
- * FilterTarget is the time conditions on one column in one WHERE, JOIN … ON,
- * or HAVING.
+ * FilterTarget is the conditions of one kind on one column in one WHERE,
+ * JOIN … ON, or HAVING.
  *
  * @generated from message glint.v1.FilterTarget
  */
@@ -98,11 +98,32 @@ export type FilterTarget = Message<"glint.v1.FilterTarget"> & {
   columnName: string;
 
   /**
-   * The period the SQL has now. Unset when Glint can't put it into words.
+   * @generated from field: glint.v1.FilterKind kind = 8;
+   */
+  kind: FilterKind;
+
+  /**
+   * The value the SQL has now, in the field for the target's kind. Each is
+   * unset when Glint can't put the value into words.
    *
    * @generated from field: glint.v1.TimeRange written = 4;
    */
   written?: TimeRange | undefined;
+
+  /**
+   * @generated from field: glint.v1.TextValues written_text = 9;
+   */
+  writtenText?: TextValues | undefined;
+
+  /**
+   * @generated from field: glint.v1.NumberRange written_number = 10;
+   */
+  writtenNumber?: NumberRange | undefined;
+
+  /**
+   * @generated from field: glint.v1.BoolValue written_boolean = 11;
+   */
+  writtenBoolean?: BoolValue | undefined;
 
   /**
    * The conditions as written, joined by AND.
@@ -185,6 +206,107 @@ export const FilterValueSchema: GenMessage<FilterValue> = /*@__PURE__*/
   messageDesc(file_glint_v1_filter, 4);
 
 /**
+ * TextValues is a list of values, or every value but them when negated.
+ *
+ * @generated from message glint.v1.TextValues
+ */
+export type TextValues = Message<"glint.v1.TextValues"> & {
+  /**
+   * @generated from field: repeated string values = 1;
+   */
+  values: string[];
+
+  /**
+   * @generated from field: bool negated = 2;
+   */
+  negated: boolean;
+};
+
+/**
+ * Describes the message glint.v1.TextValues.
+ * Use `create(TextValuesSchema)` to create a new message.
+ */
+export const TextValuesSchema: GenMessage<TextValues> = /*@__PURE__*/
+  messageDesc(file_glint_v1_filter, 5);
+
+/**
+ * NumberRange is the numbers between from and to. Either end can be left
+ * open, but not both. Equals is a range whose ends are the same and included.
+ *
+ * @generated from message glint.v1.NumberRange
+ */
+export type NumberRange = Message<"glint.v1.NumberRange"> & {
+  /**
+   * @generated from field: glint.v1.NumberBound from = 1;
+   */
+  from?: NumberBound | undefined;
+
+  /**
+   * @generated from field: glint.v1.NumberBound to = 2;
+   */
+  to?: NumberBound | undefined;
+};
+
+/**
+ * Describes the message glint.v1.NumberRange.
+ * Use `create(NumberRangeSchema)` to create a new message.
+ */
+export const NumberRangeSchema: GenMessage<NumberRange> = /*@__PURE__*/
+  messageDesc(file_glint_v1_filter, 6);
+
+/**
+ * NumberBound is one end of a NumberRange.
+ *
+ * @generated from message glint.v1.NumberBound
+ */
+export type NumberBound = Message<"glint.v1.NumberBound"> & {
+  /**
+   * A number as written, such as 9.99, so no digits are lost.
+   *
+   * @generated from field: string value = 1;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool inclusive = 2;
+   */
+  inclusive: boolean;
+};
+
+/**
+ * Describes the message glint.v1.NumberBound.
+ * Use `create(NumberBoundSchema)` to create a new message.
+ */
+export const NumberBoundSchema: GenMessage<NumberBound> = /*@__PURE__*/
+  messageDesc(file_glint_v1_filter, 7);
+
+/**
+ * BoolValue is true or false.
+ *
+ * @generated from message glint.v1.BoolValue
+ */
+export type BoolValue = Message<"glint.v1.BoolValue"> & {
+  /**
+   * @generated from field: bool value = 1;
+   */
+  value: boolean;
+
+  /**
+   * Also lets empty values through, as IS NOT TRUE does.
+   *
+   * @generated from field: bool or_empty = 2;
+   */
+  orEmpty: boolean;
+};
+
+/**
+ * Describes the message glint.v1.BoolValue.
+ * Use `create(BoolValueSchema)` to create a new message.
+ */
+export const BoolValueSchema: GenMessage<BoolValue> = /*@__PURE__*/
+  messageDesc(file_glint_v1_filter, 8);
+
+/**
  * TimeRange is a period of time.
  *
  * @generated from message glint.v1.TimeRange
@@ -219,7 +341,7 @@ export type TimeRange = Message<"glint.v1.TimeRange"> & {
  * Use `create(TimeRangeSchema)` to create a new message.
  */
 export const TimeRangeSchema: GenMessage<TimeRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 5);
+  messageDesc(file_glint_v1_filter, 9);
 
 /**
  * AllTime is no time condition at all.
@@ -234,7 +356,7 @@ export type AllTime = Message<"glint.v1.AllTime"> & {
  * Use `create(AllTimeSchema)` to create a new message.
  */
 export const AllTimeSchema: GenMessage<AllTime> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 6);
+  messageDesc(file_glint_v1_filter, 10);
 
 /**
  * AbsoluteRange runs between fixed times. Either end can be left open, but not
@@ -259,7 +381,7 @@ export type AbsoluteRange = Message<"glint.v1.AbsoluteRange"> & {
  * Use `create(AbsoluteRangeSchema)` to create a new message.
  */
 export const AbsoluteRangeSchema: GenMessage<AbsoluteRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 7);
+  messageDesc(file_glint_v1_filter, 11);
 
 /**
  * TimeBound is one end of a period.
@@ -288,7 +410,7 @@ export type TimeBound = Message<"glint.v1.TimeBound"> & {
  * Use `create(TimeBoundSchema)` to create a new message.
  */
 export const TimeBoundSchema: GenMessage<TimeBound> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 8);
+  messageDesc(file_glint_v1_filter, 12);
 
 /**
  * RelativeRange is a period that moves with the current time.
@@ -319,7 +441,48 @@ export type RelativeRange = Message<"glint.v1.RelativeRange"> & {
  * Use `create(RelativeRangeSchema)` to create a new message.
  */
 export const RelativeRangeSchema: GenMessage<RelativeRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_filter, 9);
+  messageDesc(file_glint_v1_filter, 13);
+
+/**
+ * FilterKind is what a target's column holds, which says what values a
+ * filter on it takes.
+ *
+ * @generated from enum glint.v1.FilterKind
+ */
+export enum FilterKind {
+  /**
+   * A date filter: Chart Filters saved before there were kinds are all dates.
+   *
+   * @generated from enum value: FILTER_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FILTER_KIND_DATE = 1;
+   */
+  DATE = 1,
+
+  /**
+   * @generated from enum value: FILTER_KIND_TEXT = 2;
+   */
+  TEXT = 2,
+
+  /**
+   * @generated from enum value: FILTER_KIND_NUMBER = 3;
+   */
+  NUMBER = 3,
+
+  /**
+   * @generated from enum value: FILTER_KIND_BOOLEAN = 4;
+   */
+  BOOLEAN = 4,
+}
+
+/**
+ * Describes the enum glint.v1.FilterKind.
+ */
+export const FilterKindSchema: GenEnum<FilterKind> = /*@__PURE__*/
+  enumDesc(file_glint_v1_filter, 0);
 
 /**
  * @generated from enum glint.v1.RelativeKind
@@ -356,7 +519,7 @@ export enum RelativeKind {
  * Describes the enum glint.v1.RelativeKind.
  */
 export const RelativeKindSchema: GenEnum<RelativeKind> = /*@__PURE__*/
-  enumDesc(file_glint_v1_filter, 0);
+  enumDesc(file_glint_v1_filter, 1);
 
 /**
  * @generated from enum glint.v1.TimeUnit
@@ -397,17 +560,18 @@ export enum TimeUnit {
  * Describes the enum glint.v1.TimeUnit.
  */
 export const TimeUnitSchema: GenEnum<TimeUnit> = /*@__PURE__*/
-  enumDesc(file_glint_v1_filter, 1);
+  enumDesc(file_glint_v1_filter, 2);
 
 /**
  * FilterService finds the conditions in a query's SQL that a Chart Filter can
- * change. It reads the SQL with the PostgreSQL parser and doesn't run it.
+ * change: dates, text, numbers, and true/false. It reads the SQL with the
+ * PostgreSQL parser and doesn't run it.
  *
  * @generated from service glint.v1.FilterService
  */
 export const FilterService: GenService<{
   /**
-   * FindFilters lists the time conditions in sql that can be filtered.
+   * FindFilters lists the conditions in sql that can be filtered.
    *
    * @generated from rpc glint.v1.FilterService.FindFilters
    */
