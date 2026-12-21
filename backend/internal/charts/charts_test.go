@@ -17,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -26,6 +27,25 @@ type fixture struct {
 	*charts.Service
 	folders *folders.Service
 	pool    *pgxpool.Pool
+	runner  *fakeRunner
+}
+
+// fakeRunner finds filters without a schema, and records what it's asked to
+// run. The real one is tested with the connections.
+type fakeRunner struct{ runs []run }
+
+type run struct {
+	connectionID, sql string
+	values            []*glintv1.FilterValue
+}
+
+func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
+	return filters.Find(sql, nil), nil
+}
+
+func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	r.runs = append(r.runs, run{connectionID, sql, values})
+	return &glintv1.QueryResult{}, nil, nil
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -39,10 +59,12 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
 		t.Fatal(err)
 	}
+	runner := &fakeRunner{}
 	return &fixture{
-		Service: &charts.Service{Store: charts.NewStore(pool)},
+		Service: &charts.Service{Store: charts.NewStore(pool), Runner: runner},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		pool:    pool,
+		runner:  runner,
 	}
 }
 
@@ -354,5 +376,109 @@ func TestLatestConfigVersionMatchesTheWebsite(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(root, "schemas", fmt.Sprintf("chart-config.v%d.json", v))); err != nil {
 			t.Errorf("no published schema for version %d: %v", v, err)
 		}
+	}
+}
+
+const filteredSQL = "SELECT count(*) AS n FROM orders WHERE created_at >= '2026-01-01'"
+
+func filtered(connectionID string, list ...*glintv1.ChartFilter) *glintv1.ChartInput {
+	in := input("Orders")
+	in.Sql, in.ConnectionId, in.Filters = filteredSQL, connectionID, list
+	return in
+}
+
+func orderDate() *glintv1.ChartFilter {
+	return &glintv1.ChartFilter{Id: "6f1f3c1e-5f6b-4f7e-9a59-0d7b0a1d2c3e", Name: " Order date ", Targets: []string{"main/where/created_at"}}
+}
+
+func TestFiltersAreSavedAndChecked(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	folderID := f.myFolder(t, ctx)
+	conn := f.connection(t, "Shop")
+
+	chart := f.create(t, ctx, folderID, filtered(conn, orderDate()))
+	got, err := f.GetChart(ctx, connect.NewRequest(&glintv1.GetChartRequest{Id: chart.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs := got.Msg.Chart.Filters; len(fs) != 1 || fs[0].Name != "Order date" || fs[0].Targets[0] != "main/where/created_at" {
+		t.Fatalf("got filters %v", fs)
+	}
+
+	// Taking the condition out of the SQL can't leave a filter that changes nothing.
+	gone := filtered(conn, orderDate())
+	gone.Sql = "SELECT count(*) AS n FROM orders"
+	_, err = f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: gone}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "The filter “Order date” isn't in the SQL any more") {
+		t.Errorf("saving without the condition gave %v", err)
+	}
+	unreadable := filtered(conn, orderDate())
+	unreadable.Sql = "SELECT FROM WHERE"
+	_, err = f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: unreadable}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("saving filters with SQL Glint can't read gave %v", err)
+	}
+	// Without filters, Glint doesn't need to read the SQL.
+	unreadable.Filters = nil
+	if _, err := f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: unreadable})); err != nil {
+		t.Errorf("saving SQL Glint can't read, without filters, gave %v", err)
+	}
+
+	bad := map[string][]*glintv1.ChartFilter{
+		"no name":          {{Id: orderDate().Id, Name: " ", Targets: orderDate().Targets}},
+		"no id":            {{Name: "Order date", Targets: orderDate().Targets}},
+		"no conditions":    {{Id: orderDate().Id, Name: "Order date"}},
+		"shared condition": {orderDate(), {Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Again", Targets: orderDate().Targets}},
+	}
+	for name, list := range bad {
+		_, err := f.CreateChart(ctx, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: folderID, Input: filtered(conn, list...)}))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}
+
+func TestRunningAChartUsesItsOwnSQLAndFilters(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	conn := f.connection(t, "Shop")
+	chart := f.create(t, ada, f.myFolder(t, ada), filtered(conn, orderDate()))
+
+	lastMonth := &glintv1.TimeRange{Range: &glintv1.TimeRange_Relative{Relative: &glintv1.RelativeRange{
+		Kind: glintv1.RelativeKind_RELATIVE_KIND_PREVIOUS, Unit: glintv1.TimeUnit_TIME_UNIT_MONTH,
+	}}}
+	runChart := func(ctx context.Context, values ...*glintv1.ChartFilterValue) (*glintv1.RunChartResponse, error) {
+		res, err := f.RunChart(ctx, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id, Filters: values}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+
+	if _, err := runChart(ada, &glintv1.ChartFilterValue{FilterId: orderDate().Id, Value: &glintv1.ChartFilterValue_Time{Time: lastMonth}}); err != nil {
+		t.Fatal(err)
+	}
+	r := f.runner.runs[len(f.runner.runs)-1]
+	if r.connectionID != conn || r.sql != filteredSQL || len(r.values) != 1 ||
+		r.values[0].Targets[0] != "main/where/created_at" || r.values[0].GetTime().GetRelative().Unit != glintv1.TimeUnit_TIME_UNIT_MONTH {
+		t.Errorf("ran %+v", r)
+	}
+
+	res, err := runChart(ada, &glintv1.ChartFilterValue{FilterId: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Value: &glintv1.ChartFilterValue_Time{Time: lastMonth}})
+	if err != nil || !strings.HasPrefix(res.GetError().GetMessage(), "This chart doesn't have one of the filters any more.") {
+		t.Errorf("an unknown filter gave %v, %v", res, err)
+	}
+
+	// The chart is in Ada's My Folder, so Bo can't run it.
+	if _, err := runChart(f.signIn(t, "bo")); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("someone else's private chart gave %v", err)
+	}
+
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connections WHERE id = $1`, conn); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runChart(ada); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a chart without a database gave %v", err)
 	}
 }

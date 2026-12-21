@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   listConnections: vi.fn(),
   getSchema: vi.fn(),
   runQuery: vi.fn(),
+  runChart: vi.fn(),
+  findFilters: vi.fn(),
   listFolders: vi.fn(),
   getChart: vi.fn(),
   createChart: vi.fn(),
@@ -22,6 +24,7 @@ vi.mock('../../api/clients', () => ({
   queryClient: api,
   folderClient: api,
   chartClient: api,
+  filterClient: api,
 }));
 vi.mock('./SqlEditor', () => ({
   SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
@@ -71,6 +74,7 @@ const stored = (changes = {}) => ({
   // As Postgres returns jsonb: its own spacing and key order.
   config: '{"type": "pie", "value": {"column": "total"}, "slices": {"column": "city"}, "version": 1}',
   version: 3n,
+  filters: [],
   ...changes,
 });
 
@@ -80,6 +84,8 @@ beforeEach(() => {
     .mockResolvedValue({ connections: [connection, { ...connection, id: 'c2', name: 'Warehouse' }] });
   api.getSchema.mockReset().mockResolvedValue({ tables: [] });
   api.runQuery.mockReset().mockResolvedValue(result);
+  api.runChart.mockReset().mockResolvedValue(result);
+  api.findFilters.mockReset().mockResolvedValue({ targets: [], unreadable: '' });
   api.listFolders.mockReset().mockResolvedValue({
     folders: [
       { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
@@ -142,17 +148,14 @@ test('saves a new chart in My Folder, and then shows it as saved', async () => {
   expect(api.runQuery).toHaveBeenCalledTimes(1);
 });
 
-test('opens a saved chart and runs its query', async () => {
+test('opens a saved chart and runs it as saved', async () => {
   renderPage('/charts/k1');
   expect(await screen.findByDisplayValue('Totals')).toBeTruthy();
   expect(screen.getByDisplayValue('By city')).toBeTruthy();
   expect((screen.getByLabelText('SQL') as HTMLTextAreaElement).value).toBe('SELECT city, total FROM t');
-  await waitFor(() =>
-    expect(api.runQuery).toHaveBeenCalledWith(
-      { connectionId: 'c1', sql: 'SELECT city, total FROM t' },
-      expect.anything(),
-    ),
-  );
+  // With no changes, the server runs the chart's own SQL.
+  await waitFor(() => expect(api.runChart).toHaveBeenCalledWith({ chartId: 'k1', filters: [] }, expect.anything()));
+  expect(api.runQuery).not.toHaveBeenCalled();
   // It opens on the chart, as saved, and spacing or key order isn't a change.
   expect(await screen.findByRole('img')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Saved' }).hasAttribute('disabled')).toBe(true);
@@ -214,6 +217,7 @@ test('asks for a database when the chart’s connection was deleted', async () =
   expect(await screen.findByText(/database connection was deleted/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Run' }).hasAttribute('disabled')).toBe(true);
   expect(api.runQuery).not.toHaveBeenCalled();
+  expect(api.runChart).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('combobox', { name: 'Database' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Warehouse' }));
@@ -254,12 +258,12 @@ test('refuses a chart from a newer release', async () => {
 
 test('runs again each time the chart opens, also when it’s still loaded', async () => {
   const { router } = renderPage('/charts/k1');
-  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(api.runChart).toHaveBeenCalledTimes(1));
   await screen.findByRole('button', { name: 'Saved' });
   await act(() => router.navigate('/browse'));
   await screen.findByText('Elsewhere');
   await act(() => router.navigate('/charts/k1'));
-  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(api.runChart).toHaveBeenCalledTimes(2));
   // It was still loaded, so it isn't fetched again.
   expect(api.getChart).toHaveBeenCalledTimes(1);
 });

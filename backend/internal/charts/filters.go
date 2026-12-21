@@ -1,0 +1,172 @@
+package charts
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"connectrpc.com/connect"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/filters"
+)
+
+const (
+	// MaxFilters is the most filters a chart can have.
+	MaxFilters = 20
+	// maxTargets is the most conditions one filter can change.
+	maxTargets = 20
+)
+
+// Runner reads and runs SQL on a chart's database. connections.Service is one.
+type Runner interface {
+	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
+	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
+}
+
+// readFilters tidies and checks the filters a user wants to save, apart from
+// whether they're in the SQL.
+func readFilters(in []*glintv1.ChartFilter) ([]Filter, error) {
+	if len(in) > MaxFilters {
+		return nil, invalid(fmt.Sprintf("A chart can have at most %d filters.", MaxFilters))
+	}
+	var (
+		out     []Filter
+		ids     = map[string]bool{}
+		targets = map[string]bool{}
+	)
+	for _, f := range in {
+		name := strings.TrimSpace(f.Name)
+		switch {
+		case !validID(f.Id) || ids[f.Id]:
+			return nil, invalid("Each filter needs its own id.")
+		case name == "":
+			return nil, invalid("Name each filter.")
+		case utf8.RuneCountInString(name) > 100:
+			return nil, invalid("Use filter names of at most 100 characters.")
+		case strings.ContainsFunc(name, unicode.IsControl):
+			return nil, invalid("Use filter names without control characters.")
+		case len(f.Targets) == 0:
+			return nil, invalid(fmt.Sprintf("The filter “%s” needs a condition to change.", name))
+		case len(f.Targets) > maxTargets:
+			return nil, invalid(fmt.Sprintf("A filter can change at most %d conditions.", maxTargets))
+		}
+		ids[f.Id] = true
+		for _, t := range f.Targets {
+			if t == "" || len(t) > 1000 || targets[t] {
+				return nil, invalid("Each condition can belong to only one filter.")
+			}
+			targets[t] = true
+		}
+		out = append(out, Filter{ID: f.Id, Name: name, Targets: f.Targets})
+	}
+	return out, nil
+}
+
+// checkTargets refuses filters whose conditions aren't in the SQL, so that a
+// saved filter never quietly changes nothing.
+func (s *Service) checkTargets(ctx context.Context, in Input) error {
+	if len(in.Filters) == 0 {
+		return nil
+	}
+	found, err := s.Runner.FindTargets(ctx, in.ConnectionID, in.SQL)
+	if errors.Is(err, connections.ErrNotFound) {
+		return ErrNoConnection
+	}
+	if err != nil {
+		return err
+	}
+	if found.Unreadable != "" {
+		return tell(connect.CodeFailedPrecondition, "Glint can't keep this chart's filters, because it can't read the SQL. "+found.Unreadable)
+	}
+	if f, ok := missing(in.Filters, found); ok {
+		return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” isn't in the SQL any more. Fix it in Filters, or remove it.", f.Name))
+	}
+	return nil
+}
+
+// missing returns the first filter with a condition that isn't in found.
+func missing(list []Filter, found filters.Result) (Filter, bool) {
+	keys := map[string]bool{}
+	for _, t := range found.Targets {
+		keys[t.Key] = true
+	}
+	for _, f := range list {
+		for _, t := range f.Targets {
+			if !keys[t] {
+				return f, true
+			}
+		}
+	}
+	return Filter{}, false
+}
+
+func filtersToProto(list []Filter) []*glintv1.ChartFilter {
+	var out []*glintv1.ChartFilter
+	for _, f := range list {
+		out = append(out, &glintv1.ChartFilter{Id: f.ID, Name: f.Name, Targets: f.Targets})
+	}
+	return out
+}
+
+// RunChart runs a saved chart's own SQL, with periods for its filters. Callers
+// send only the chart and the periods, never SQL.
+func (s *Service) RunChart(ctx context.Context, req *connect.Request[glintv1.RunChartRequest]) (*connect.Response[glintv1.RunChartResponse], error) {
+	if !validID(req.Msg.ChartId) {
+		return nil, fail("run chart", ErrNotFound)
+	}
+	c, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.ChartId)
+	if err != nil {
+		return nil, fail("run chart", err)
+	}
+	if c.ConnectionID == "" {
+		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Choose a database for it, and save it.")
+	}
+	refuse := func(message string) (*connect.Response[glintv1.RunChartResponse], error) {
+		return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Error{
+			Error: &glintv1.QueryError{Message: message},
+		}}), nil
+	}
+
+	byID := map[string]Filter{}
+	for _, f := range c.Filters {
+		byID[f.ID] = f
+	}
+	var (
+		values []*glintv1.FilterValue
+		used   []Filter
+	)
+	for _, v := range req.Msg.Filters {
+		f, ok := byID[v.FilterId]
+		if !ok {
+			return refuse("This chart doesn't have one of the filters any more. Open the chart again to see its filters.")
+		}
+		delete(byID, v.FilterId)
+		used = append(used, f)
+		values = append(values, &glintv1.FilterValue{Targets: f.Targets, Value: &glintv1.FilterValue_Time{Time: v.GetTime()}})
+	}
+	if len(values) > 0 {
+		found, err := s.Runner.FindTargets(ctx, c.ConnectionID, c.SQL)
+		if err != nil {
+			return nil, fail("run chart", err)
+		}
+		// Unreadable SQL is explained when the values are applied.
+		if f, ok := missing(used, found); ok && found.Unreadable == "" {
+			return refuse(fmt.Sprintf("The filter “%s” isn't in the chart's SQL any more, so the chart can't run with a period for it.", f.Name))
+		}
+	}
+
+	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	switch {
+	case err != nil:
+		return nil, fail("run chart", err)
+	case queryErr != nil:
+		return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Error{Error: queryErr}}), nil
+	}
+	return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Result{Result: result}}), nil
+}

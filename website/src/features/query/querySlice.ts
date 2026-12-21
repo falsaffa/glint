@@ -1,8 +1,9 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { filterClient, queryClient } from '../../api/clients';
+import { chartClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ChartDraft } from '../../charts/draft';
+import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
 import { columnLabel, fromProto, utf16Positions, type TimeValue } from '../filters/time';
 
@@ -41,6 +42,7 @@ export interface SavedChart {
   connectionId: string | null;
   sql: string;
   draft: ChartDraft;
+  filters: ChartFilter[];
 }
 
 /** A Chart Filter: a name for some time conditions in the SQL, whose period can be changed. */
@@ -129,6 +131,10 @@ function restore(state: QueryState, saved: SavedChart) {
   state.connectionId = saved.connectionId;
   state.sql = saved.sql;
   state.chart = saved.draft;
+  state.filters.list = saved.filters.map((f) => ({ ...f, targets: [...f.targets] }));
+  // Periods stay only for filters that are still there.
+  const ids = new Set(saved.filters.map((f) => f.id));
+  state.filters.values = Object.fromEntries(Object.entries(state.filters.values).filter(([id]) => ids.has(id)));
 }
 
 /** Turns a position counted in characters from 1 into a line and column. */
@@ -153,6 +159,8 @@ interface RunArgs {
   connectionId: string;
   sql: string;
   filters?: FilterValue[];
+  /** Runs a saved chart with no changes as saved, with periods for its filters by id. */
+  chart?: { id: string; filters: ChartFilterValue[] };
   /** Why the query can't run, such as a filter that's no longer in the SQL. */
   refuse?: string;
 }
@@ -160,13 +168,15 @@ interface RunArgs {
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
-  async ({ connectionId, sql, filters, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
+  async ({ connectionId, sql, filters, chart, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
     if (refuse) {
       return failure(refuse);
     }
     try {
       const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
-      const { outcome } = await queryClient.runQuery(request, { signal });
+      const { outcome } = chart
+        ? await chartClient.runChart({ chartId: chart.id, filters: chart.filters }, { signal })
+        : await queryClient.runQuery(request, { signal });
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
@@ -262,13 +272,13 @@ const querySlice = createSlice({
     },
     /** Shows a saved chart, and runs its query once there's a database. */
     chartOpened: (state, { payload }: PayloadAction<SavedChart>) => {
+      state.filters = noFilters;
       restore(state, payload);
       state.running = null;
       state.ranOn = null;
       state.outcome = null;
       state.view = 'chart';
       state.runOnOpen = true;
-      state.filters = noFilters;
     },
     /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
     runRequested: (state) => {

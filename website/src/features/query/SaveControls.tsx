@@ -72,7 +72,17 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
     controls = (
       <Button.Group>
         <Tooltip label={reason} disabled={!reason}>
-          <Button loading={busy} disabled={reason !== null} onClick={() => void save()}>
+          {/* Looks disabled but still takes the pointer, so the tooltip says why. */}
+          <Button
+            loading={busy}
+            data-disabled={reason !== null || undefined}
+            aria-disabled={reason !== null}
+            onClick={() => {
+              if (reason === null) {
+                void save();
+              }
+            }}
+          >
             Save
           </Button>
         </Tooltip>

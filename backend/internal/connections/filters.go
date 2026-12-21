@@ -15,19 +15,11 @@ import (
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
 func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.FindFiltersRequest]) (*connect.Response[glintv1.FindFiltersResponse], error) {
-	var tables filters.Tables
-	if id := req.Msg.ConnectionId; id != "" {
-		if _, err := s.get(ctx, id); err != nil {
-			return nil, fail("find filters", err)
-		}
-		var err error
-		if tables, err = s.tables(ctx, id); err != nil {
-			return nil, fail("find filters", err)
-		}
-	}
-
 	sql := req.Msg.Sql
-	found := filters.Find(sql, tables)
+	found, err := s.FindTargets(ctx, req.Msg.ConnectionId, sql)
+	if err != nil {
+		return nil, fail("find filters", err)
+	}
 	res := &glintv1.FindFiltersResponse{Unreadable: found.Unreadable}
 	chars := charOffsets(sql)
 	for _, t := range found.Targets {
@@ -77,6 +69,22 @@ func TimeRangeToProto(r *filters.Range) *glintv1.TimeRange {
 		return &glintv1.TimeBound{Value: b.Value, Inclusive: b.Inclusive}
 	}
 	return &glintv1.TimeRange{Range: &glintv1.TimeRange_Absolute{Absolute: &glintv1.AbsoluteRange{From: bound(r.From), To: bound(r.To)}}}
+}
+
+// FindTargets reads sql for the conditions a filter can change, using the
+// connection's synced schema. An empty connectionID reads it without one.
+func (s *Service) FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error) {
+	var tables filters.Tables
+	if connectionID != "" {
+		if _, err := s.get(ctx, connectionID); err != nil {
+			return filters.Result{}, err
+		}
+		var err error
+		if tables, err = s.tables(ctx, connectionID); err != nil {
+			return filters.Result{}, err
+		}
+	}
+	return filters.Find(sql, tables), nil
 }
 
 // tables are the column types of a connection's synced schema, for filters.

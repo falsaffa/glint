@@ -28,7 +28,7 @@ import { useConnections } from '../connections/useConnections';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
 import { FiltersButton, type Highlight } from '../filters/FiltersPanel';
-import { filterRequest } from '../filters/request';
+import { runRequest } from '../filters/request';
 import { ChartHeading } from './ChartHeading';
 import { LeaveGuard } from './LeaveGuard';
 import {
@@ -256,7 +256,7 @@ function Workspace({ connection, connections, onConnectionChange }: WorkspacePro
     if (!current.trim() || !connectionId) {
       return;
     }
-    const request = dispatch(runQuery({ connectionId, sql: current, ...filterRequest(state) }));
+    const request = dispatch(runQuery({ connectionId, sql: current, ...runRequest(state) }));
     abort.current = () => request.abort();
   }
 

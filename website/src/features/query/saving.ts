@@ -1,3 +1,4 @@
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import { createSelector } from '@reduxjs/toolkit';
 
 import type { ChartConfig } from '../../charts/config';
@@ -5,8 +6,9 @@ import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import { suggestConfig } from '../../charts/suggest';
 import { upgradeConfig } from '../../charts/upgrade';
 import { parseConfig, validateConfig } from '../../charts/validate';
-import type { Chart, ChartInput } from '../../gen/glint/v1/chart_pb';
+import type { Chart, ChartInputSchema } from '../../gen/glint/v1/chart_pb';
 import type { RootState } from '../../store';
+import { missingTargets } from '../filters/request';
 import type { SavedChart } from './querySlice';
 
 /*
@@ -47,6 +49,7 @@ export function savedFrom(chart: Chart, draft: ChartDraft): SavedChart {
     connectionId: chart.connectionId || null,
     sql: chart.sql,
     draft,
+    filters: chart.filters.map(({ id, name, targets }) => ({ id, name, targets: [...targets] })),
   };
 }
 
@@ -68,7 +71,7 @@ export const selectDraftToSave = createSelector(
 const selectParsed = createSelector([selectDraftToSave], (draft) => draft && parseConfig(draft.json));
 
 export type SaveReady =
-  { ok: true; input: Omit<ChartInput, '$typeName' | '$unknown'>; draft: ChartDraft } | { ok: false; reason: string };
+  { ok: true; input: MessageInitShape<typeof ChartInputSchema>; draft: ChartDraft } | { ok: false; reason: string };
 
 /** What to send to save the page's chart, or why it can't be saved yet. */
 export function readyToSave(state: RootState, connectionId: string | null): SaveReady {
@@ -85,9 +88,25 @@ export function readyToSave(state: RootState, connectionId: string | null): Save
   if (!parsed.ok) {
     return { ok: false, reason: 'Fix the mistakes in the chart config first.' };
   }
+  // A saved filter must change something, so the server checks this too.
+  const filters = state.query.filters.list;
+  if (filters.some((f) => !f.name.trim())) {
+    return { ok: false, reason: 'Name each filter first, in Filters.' };
+  }
+  const lost = filters.find((f) => missingTargets(state, f.targets).length > 0);
+  if (lost) {
+    return { ok: false, reason: `The filter “${lost.name.trim()}” isn’t in the SQL any more. Fix it in Filters first.` };
+  }
   return {
     ok: true,
     draft,
-    input: { name, description, connectionId: connectionId ?? '', sql, config: JSON.stringify(parsed.value) },
+    input: {
+      name,
+      description,
+      connectionId: connectionId ?? '',
+      sql,
+      config: JSON.stringify(parsed.value),
+      filters: filters.map(({ id, name, targets }) => ({ id, name: name.trim(), targets })),
+    },
   };
 }

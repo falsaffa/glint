@@ -1,6 +1,6 @@
 # 005: Chart Filters
 
-Status: Draft
+Status: Built
 
 ## Goal
 
@@ -176,7 +176,7 @@ ALTER TABLE connections ADD COLUMN time_zone text NOT NULL DEFAULT 'UTC';
 ALTER TABLE charts ADD COLUMN filters jsonb NOT NULL DEFAULT '[]';
 ```
 
-`charts.filters` holds the chart's Chart Filters: id, name, kind (`time`), and targets. It stores no values. A chart's own values are its SQL, and changed values belong to whatever runs the chart. The server checks on every save that each filter's targets are found in the SQL.
+`charts.filters` holds the chart's Chart Filters: id, name, and targets. Every filter is a time filter for now, so there's no kind yet; it comes with the first other kind, and a filter without one is a time filter. It stores no values. A chart's own values are its SQL, and changed values belong to whatever runs the chart. The server checks on every save that each filter's targets are found in the SQL.
 
 The connection form gets a **Time zone** field, chosen from the IANA list and defaulting to UTC. The time zone is only used to work out periods. It doesn't change the session time zone, so results look the same as before.
 
@@ -222,7 +222,7 @@ message FilterValue {
 ```
 
 - `RunQueryRequest` gets `repeated FilterValue filters`. The editor uses it while the chart has unsaved changes.
-- `ChartInput` and `Chart` get `repeated ChartFilter filters` (id, name, kind, targets).
+- `ChartInput` and `Chart` get `repeated ChartFilter filters` (id, name, targets).
 - `ChartService.RunChart(chart_id, repeated ChartFilterValue{filter_id, value})` runs a saved chart's SQL with values. The server reads the SQL and the filters itself, so whatever calls it sends only the chart and the values. The Query page uses it for a saved chart with no unsaved changes, and documents, alerts, and scheduled reports will use it later.
 - `source.Query` takes parameters. It still runs one statement through the extended protocol, in a read-only transaction.
 
@@ -243,21 +243,21 @@ Chart Filters store names and targets. Changed values live in the page's address
 
 ## Acceptance Criteria
 
-- [ ] The server finds time conditions in the main query, CTEs, subqueries, `UNION` parts, `JOIN … ON`, and `HAVING`, and says where each one is.
-- [ ] Conditions inside `OR`, `NOT`, or `CASE`, and comparisons with non-time values, are not offered.
-- [ ] Conditions on the same column in the same `WHERE` are offered as one target, and the written value is put into words. The table of examples above is covered by tests.
-- [ ] SQL Glint can't read still runs as written, and the Filters panel says why no filters were found.
-- [ ] A filter value changes only its target's conditions, and the rest of the SQL is unchanged character for character.
-- [ ] Values are always sent as parameters. A test shows that a value containing SQL is treated only as a value.
-- [ ] Filters give the right rows on `date`, `timestamp`, and `timestamptz` columns, in a time zone with daylight saving time, across a change of clocks.
-- [ ] Relative values are worked out when the chart runs, in the connection's time zone.
-- [ ] The Query page shows a filter bar. Changing a value runs the chart again, doesn't enable Save, and is kept in the page's address.
-- [ ] The Filters panel lists the targets found, highlights them in the SQL, and turns them on, names them, and adds them to an existing filter.
-- [ ] One Chart Filter can change targets in more than one place.
-- [ ] A chart whose filters aren't found in its SQL can't be saved, and the editor says which filter is missing.
-- [ ] `RunChart` runs a saved chart with filter values without being sent its SQL, and refuses a value for a filter the chart doesn't have.
-- [ ] A filter value that can't be applied fails the run with a message naming the filter. It's never skipped.
-- [ ] Filter values and rewritten SQL aren't logged, and no query results are stored.
+- [x] The server finds time conditions in the main query, CTEs, subqueries, `UNION` parts, `JOIN … ON`, and `HAVING`, and says where each one is.
+- [x] Conditions inside `OR`, `NOT`, or `CASE`, and comparisons with non-time values, are not offered.
+- [x] Conditions on the same column in the same `WHERE` are offered as one target, and the written value is put into words. The table of examples above is covered by tests.
+- [x] SQL Glint can't read still runs as written, and the Filters panel says why no filters were found.
+- [x] A filter value changes only its target's conditions, and the rest of the SQL is unchanged character for character.
+- [x] Values are always sent as parameters. A test shows that a value containing SQL is treated only as a value.
+- [x] Filters give the right rows on `date`, `timestamp`, and `timestamptz` columns, in a time zone with daylight saving time, across a change of clocks.
+- [x] Relative values are worked out when the chart runs, in the connection's time zone.
+- [x] The Query page shows a filter bar. Changing a value runs the chart again, doesn't enable Save, and is kept in the page's address.
+- [x] The Filters panel lists the targets found, highlights them in the SQL, and turns them on, names them, and adds them to an existing filter.
+- [x] One Chart Filter can change targets in more than one place.
+- [x] A chart whose filters aren't found in its SQL can't be saved, and the editor says which filter is missing.
+- [x] `RunChart` runs a saved chart with filter values without being sent its SQL, and refuses a value for a filter the chart doesn't have.
+- [x] A filter value that can't be applied fails the run with a message naming the filter. It's never skipped.
+- [x] Filter values and rewritten SQL aren't logged, and no query results are stored.
 
 Finding and rewriting are covered by fixture tests: SQL files with the targets expected, and SQL with values and the SQL expected after rewriting. Integration tests run rewritten SQL against a real Postgres. The pages are checked in a real browser.
 

@@ -1,7 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 
+import { ChartFilterValueSchema, type ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import type { RootState } from '../../store';
+import { hasChanges } from '../query/changes';
 import { toProto } from './time';
 
 /**
@@ -28,6 +30,26 @@ export function filterRequest({ query }: RootState): { filters: FilterValue[]; r
     );
   }
   return { filters };
+}
+
+/**
+ * How to run the page's query. A saved chart with no changes runs on the server
+ * as saved, so it's run just as a document or alert would run it.
+ */
+export function runRequest(state: RootState): {
+  filters: FilterValue[];
+  refuse?: string;
+  chart?: { id: string; filters: ChartFilterValue[] };
+} {
+  const request = filterRequest(state);
+  const { saved, filters } = state.query;
+  if (!saved || request.refuse || hasChanges(state)) {
+    return request;
+  }
+  const values = Object.entries(filters.values).map(([filterId, value]) =>
+    create(ChartFilterValueSchema, { filterId, value: { case: 'time', value: toProto(value) } }),
+  );
+  return { filters: [], chart: { id: saved.id, filters: values } };
 }
 
 /** Whether each of a filter's targets is in the SQL, when that's known. */

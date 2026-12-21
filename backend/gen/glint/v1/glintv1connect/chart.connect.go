@@ -54,6 +54,8 @@ const (
 	// ChartServiceCountChartsProcedure is the fully-qualified name of the ChartService's CountCharts
 	// RPC.
 	ChartServiceCountChartsProcedure = "/glint.v1.ChartService/CountCharts"
+	// ChartServiceRunChartProcedure is the fully-qualified name of the ChartService's RunChart RPC.
+	ChartServiceRunChartProcedure = "/glint.v1.ChartService/RunChart"
 )
 
 // ChartServiceClient is a client for the glint.v1.ChartService service.
@@ -70,6 +72,9 @@ type ChartServiceClient interface {
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's included.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
+	// RunChart runs a saved chart's SQL, with periods for its filters in place of
+	// what the SQL says. Abandoning the call cancels it.
+	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
 }
 
 // NewChartServiceClient constructs a client for the glint.v1.ChartService service. By default, it
@@ -131,6 +136,12 @@ func NewChartServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(chartServiceMethods.ByName("CountCharts")),
 			connect.WithClientOptions(opts...),
 		),
+		runChart: connect.NewClient[v1.RunChartRequest, v1.RunChartResponse](
+			httpClient,
+			baseURL+ChartServiceRunChartProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("RunChart")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -144,6 +155,7 @@ type chartServiceClient struct {
 	moveChart   *connect.Client[v1.MoveChartRequest, v1.MoveChartResponse]
 	deleteChart *connect.Client[v1.DeleteChartRequest, v1.DeleteChartResponse]
 	countCharts *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
+	runChart    *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
 }
 
 // GetChart calls glint.v1.ChartService.GetChart.
@@ -186,6 +198,11 @@ func (c *chartServiceClient) CountCharts(ctx context.Context, req *connect.Reque
 	return c.countCharts.CallUnary(ctx, req)
 }
 
+// RunChart calls glint.v1.ChartService.RunChart.
+func (c *chartServiceClient) RunChart(ctx context.Context, req *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error) {
+	return c.runChart.CallUnary(ctx, req)
+}
+
 // ChartServiceHandler is an implementation of the glint.v1.ChartService service.
 type ChartServiceHandler interface {
 	GetChart(context.Context, *connect.Request[v1.GetChartRequest]) (*connect.Response[v1.GetChartResponse], error)
@@ -200,6 +217,9 @@ type ChartServiceHandler interface {
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's included.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
+	// RunChart runs a saved chart's SQL, with periods for its filters in place of
+	// what the SQL says. Abandoning the call cancels it.
+	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
 }
 
 // NewChartServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -257,6 +277,12 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(chartServiceMethods.ByName("CountCharts")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chartServiceRunChartHandler := connect.NewUnaryHandler(
+		ChartServiceRunChartProcedure,
+		svc.RunChart,
+		connect.WithSchema(chartServiceMethods.ByName("RunChart")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.ChartService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChartServiceGetChartProcedure:
@@ -275,6 +301,8 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 			chartServiceDeleteChartHandler.ServeHTTP(w, r)
 		case ChartServiceCountChartsProcedure:
 			chartServiceCountChartsHandler.ServeHTTP(w, r)
+		case ChartServiceRunChartProcedure:
+			chartServiceRunChartHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -314,4 +342,8 @@ func (UnimplementedChartServiceHandler) DeleteChart(context.Context, *connect.Re
 
 func (UnimplementedChartServiceHandler) CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.CountCharts is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.RunChart is not implemented"))
 }

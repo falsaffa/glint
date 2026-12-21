@@ -34,6 +34,9 @@ const (
 // Service implements ChartService.
 type Service struct {
 	Store *Store
+	// Runner checks filters against SQL and runs charts. Only RunChart and
+	// saving filters need it.
+	Runner Runner
 }
 
 func toProto(c Chart) *glintv1.Chart {
@@ -42,6 +45,7 @@ func toProto(c Chart) *glintv1.Chart {
 		Sql: c.SQL, Config: c.Config, Version: c.Version,
 		CreatedBy: c.CreatedBy, CreatedAt: timestamppb.New(c.CreatedAt),
 		UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
+		Filters: filtersToProto(c.Filters),
 	}
 }
 
@@ -82,6 +86,9 @@ func (s *Service) CreateChart(ctx context.Context, req *connect.Request[glintv1.
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("create chart", folders.ErrNotFound)
 	}
+	if err := s.checkTargets(ctx, in); err != nil {
+		return nil, fail("create chart", err)
+	}
 	c, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
 	if err != nil {
 		return nil, fail("create chart", err)
@@ -96,6 +103,9 @@ func (s *Service) UpdateChart(ctx context.Context, req *connect.Request[glintv1.
 	}
 	if !validID(req.Msg.Id) {
 		return nil, fail("update chart", ErrNotFound)
+	}
+	if err := s.checkTargets(ctx, in); err != nil {
+		return nil, fail("update chart", err)
 	}
 	c, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, in)
 	if err != nil {
@@ -186,7 +196,14 @@ func checkInput(in *glintv1.ChartInput) (Input, error) {
 	if err := checkConfig(in.Config); err != nil {
 		return Input{}, err
 	}
-	return Input{Name: name, Description: description, ConnectionID: in.ConnectionId, SQL: in.Sql, Config: in.Config}, nil
+	filters, err := readFilters(in.Filters)
+	if err != nil {
+		return Input{}, err
+	}
+	return Input{
+		Name: name, Description: description, ConnectionID: in.ConnectionId, SQL: in.Sql, Config: in.Config,
+		Filters: filters,
+	}, nil
 }
 
 // checkConfig checks only the outline of a chart config: a JSON object, not

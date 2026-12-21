@@ -4,6 +4,7 @@ package charts
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -38,6 +39,15 @@ type Chart struct {
 	CreatedAt    time.Time
 	UpdatedBy    string
 	UpdatedAt    time.Time
+	Filters      []Filter
+}
+
+// Filter names some time conditions in a chart's SQL, whose period can be
+// changed without changing the chart.
+type Filter struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Targets []string `json:"targets"`
 }
 
 // Summary is what a folder shows about a chart.
@@ -58,6 +68,15 @@ type Input struct {
 	ConnectionID string // may be empty
 	SQL          string
 	Config       string
+	Filters      []Filter
+}
+
+func filtersJSON(filters []Filter) string {
+	if filters == nil {
+		filters = []Filter{}
+	}
+	out, _ := json.Marshal(filters)
+	return string(out)
 }
 
 // Store keeps charts in the Glint database. It checks access to a chart
@@ -72,20 +91,26 @@ func NewStore(pool *pgxpool.Pool) *Store {
 
 const selectChart = `
 	SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.connection_id::text, ''), c.sql, c.config::text,
-		c.version, coalesce(cu.name, ''), c.created_at, coalesce(uu.name, ''), c.updated_at
+		c.version, coalesce(cu.name, ''), c.created_at, coalesce(uu.name, ''), c.updated_at, c.filters::text
 	FROM charts c
 	LEFT JOIN users cu ON cu.id = c.created_by
 	LEFT JOIN users uu ON uu.id = c.updated_by`
 
 func read(ctx context.Context, q folders.Querier, id string) (Chart, error) {
-	var c Chart
+	var (
+		c       Chart
+		filters string
+	)
 	err := q.QueryRow(ctx, selectChart+` WHERE c.id = $1`, id).Scan(
 		&c.ID, &c.FolderID, &c.Name, &c.Description, &c.ConnectionID, &c.SQL, &c.Config,
-		&c.Version, &c.CreatedBy, &c.CreatedAt, &c.UpdatedBy, &c.UpdatedAt)
+		&c.Version, &c.CreatedBy, &c.CreatedAt, &c.UpdatedBy, &c.UpdatedAt, &filters)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Chart{}, ErrNotFound
 	}
-	return c, err
+	if err != nil {
+		return Chart{}, err
+	}
+	return c, json.Unmarshal([]byte(filters), &c.Filters)
 }
 
 // open locks a chart for the rest of the transaction, and checks that the user
@@ -155,9 +180,9 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		}
 		var id string
 		err := tx.QueryRow(ctx, `
-			INSERT INTO charts (folder_id, name, description, connection_id, sql, config, created_by, updated_by)
-			VALUES ($1, $2, $3, nullif($4, '')::uuid, $5, $6::jsonb, $7, $7)
-			RETURNING id`, folderID, in.Name, in.Description, in.ConnectionID, in.SQL, in.Config, userID).Scan(&id)
+			INSERT INTO charts (folder_id, name, description, connection_id, sql, config, created_by, updated_by, filters)
+			VALUES ($1, $2, $3, nullif($4, '')::uuid, $5, $6::jsonb, $7, $7, $8::jsonb)
+			RETURNING id`, folderID, in.Name, in.Description, in.ConnectionID, in.SQL, in.Config, userID, filtersJSON(in.Filters)).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -175,8 +200,8 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		}
 		_, err := tx.Exec(ctx, `
 			UPDATE charts SET name = $2, description = $3, connection_id = nullif($4, '')::uuid, sql = $5, config = $6::jsonb,
-				version = version + 1, updated_by = $7, updated_at = now()
-			WHERE id = $1`, id, in.Name, in.Description, in.ConnectionID, in.SQL, in.Config, userID)
+				filters = $8::jsonb, version = version + 1, updated_by = $7, updated_at = now()
+			WHERE id = $1`, id, in.Name, in.Description, in.ConnectionID, in.SQL, in.Config, userID, filtersJSON(in.Filters))
 		return err
 	})
 }

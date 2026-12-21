@@ -24,14 +24,19 @@ export function configKey(draft: ChartDraft | null): string {
 
 /**
  * Whether leaving would lose something. For a saved chart, that's a change to
- * its name, description, database, SQL, or chart. For a new one, anything in it.
- * Running the query and switching between table and chart don't count.
+ * its name, description, database, SQL, chart, or filters. For a new one,
+ * anything in it. Running the query, switching between table and chart, and
+ * choosing periods for filters don't count.
  */
 export function hasChanges({ query }: RootState): boolean {
   const { saved } = query;
   if (!saved) {
     return (
-      query.sql.trim() !== '' || query.name.trim() !== '' || query.description.trim() !== '' || query.chart !== null
+      query.sql.trim() !== '' ||
+      query.name.trim() !== '' ||
+      query.description.trim() !== '' ||
+      query.chart !== null ||
+      query.filters.list.length > 0
     );
   }
   return (
@@ -39,6 +44,7 @@ export function hasChanges({ query }: RootState): boolean {
     query.description !== saved.description ||
     query.connectionId !== saved.connectionId ||
     query.sql !== saved.sql ||
-    configKey(query.chart) !== configKey(saved.draft)
+    configKey(query.chart) !== configKey(saved.draft) ||
+    canonicalJson(query.filters.list) !== canonicalJson(saved.filters)
   );
 }

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/filter.proto";
+import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -21,6 +23,9 @@ service ChartService {
   rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
   // CountCharts counts the charts that use a connection, everyone's included.
   rpc CountCharts(CountChartsRequest) returns (CountChartsResponse);
+  // RunChart runs a saved chart's SQL, with periods for its filters in place of
+  // what the SQL says. Abandoning the call cancels it.
+  rpc RunChart(RunChartRequest) returns (RunChartResponse);
 }
 
 message Chart {
@@ -39,6 +44,17 @@ message Chart {
   google.protobuf.Timestamp created_at = 10;
   string updated_by = 11;
   google.protobuf.Timestamp updated_at = 12;
+  repeated ChartFilter filters = 13;
+}
+
+// ChartFilter names some time conditions in a chart's SQL, so that their
+// period can be changed without changing the chart.
+message ChartFilter {
+  // Chosen by whoever makes the filter: a UUID.
+  string id = 1;
+  string name = 2;
+  // The conditions it changes, as FilterTarget.target gives them.
+  repeated string targets = 3;
 }
 
 // What a folder shows about a chart.
@@ -62,6 +78,8 @@ message ChartInput {
   string connection_id = 3;
   string sql = 4;
   string config = 5;
+  // Each filter's targets must be in the SQL.
+  repeated ChartFilter filters = 6;
 }
 
 message GetChartRequest {
@@ -130,4 +148,24 @@ message CountChartsRequest {
 
 message CountChartsResponse {
   int64 count = 1;
+}
+
+message RunChartRequest {
+  string chart_id = 1;
+  repeated ChartFilterValue filters = 2;
+}
+
+// ChartFilterValue gives one of a chart's filters a period for one run.
+message ChartFilterValue {
+  string filter_id = 1;
+  oneof value {
+    TimeRange time = 2;
+  }
+}
+
+message RunChartResponse {
+  oneof outcome {
+    QueryResult result = 1;
+    QueryError error = 2;
+  }
 }

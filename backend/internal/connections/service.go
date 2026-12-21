@@ -295,16 +295,30 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 }
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
-	conn, err := s.get(ctx, req.Msg.ConnectionId)
-	if err != nil {
-		return nil, fail("run query", err)
+	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
+	switch {
+	case err != nil:
+		return nil, err
+	case queryErr != nil:
+		return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: queryErr}}), nil
 	}
-	if strings.TrimSpace(req.Msg.Sql) == "" {
-		return nil, fail("run query", invalid("Enter a query."))
+	return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Result{Result: result}}), nil
+}
+
+// Run runs sql on a connection with filter values. The database's own
+// complaints, and filters that can't be applied, come back as a QueryError.
+// Other errors are ready to return from the API.
+func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	conn, err := s.get(ctx, connectionID)
+	if err != nil {
+		return nil, nil, fail("run query", err)
+	}
+	if strings.TrimSpace(sql) == "" {
+		return nil, nil, invalid("Enter a query.")
 	}
 	// A filter that can't be applied is explained like a query error, so the
 	// query never runs without it.
-	sql, params, err := s.applyFilters(ctx, conn, req.Msg.Sql, req.Msg.Filters)
+	sql, params, err := s.applyFilters(ctx, conn, sql, values)
 	var result *source.Result
 	if err == nil {
 		result, err = source.Query(ctx, conn.Source, sql, params, s.Limits)
@@ -317,12 +331,12 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 		queryErr = &source.QueryError{Message: filterErr.Message}
 	}
 	if queryErr != nil || errors.As(err, &queryErr) {
-		return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: &glintv1.QueryError{
+		return nil, &glintv1.QueryError{
 			Message: queryErr.Message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position,
-		}}}), nil
+		}, nil
 	}
 	if err != nil {
-		return nil, fail("run query", err)
+		return nil, nil, fail("run query", err)
 	}
 
 	out := &glintv1.QueryResult{Truncated: result.Truncated, DurationMs: result.Duration.Milliseconds()}
@@ -336,5 +350,5 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 		}
 		out.Rows = append(out.Rows, &glintv1.ResultRow{Values: values})
 	}
-	return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Result{Result: out}}), nil
+	return out, nil, nil
 }

@@ -90,7 +90,7 @@ func run(ctx context.Context) error {
 	services := server.Services{
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool)},
+		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
 	}
 	api := server.API(signIn, services, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
