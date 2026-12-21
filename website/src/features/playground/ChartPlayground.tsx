@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig } from '../../charts/draft';
+import type { ChartData } from '../../charts/resolve';
 import { examples, sampleData } from './samples';
 
 /**
@@ -13,7 +14,8 @@ import { examples, sampleData } from './samples';
 export default function ChartPlayground() {
   const [example, setExample] = useState(examples[0]!.name);
   const [draft, setDraft] = useState(() => draftFromConfig(examples[0]!.config));
-  const checked = useMemo(() => checkDraft(draft, sampleData), [draft]);
+  const data = examples.find((item) => item.name === example)!.data ?? sampleData;
+  const checked = useMemo(() => checkDraft(draft, data), [draft, data]);
 
   return (
     <Stack p="md" gap="md" h={{ md: '100dvh' }}>
@@ -41,25 +43,25 @@ export default function ChartPlayground() {
       {/* On narrow screens, the editor goes below the chart. */}
       <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" flex={1} mih={0}>
         <Box flex="none" w={{ md: '33.333%' }}>
-          <ChartEditor draft={draft} data={sampleData} problems={checked.problems} onChange={setDraft} />
+          <ChartEditor draft={draft} data={data} problems={checked.problems} onChange={setDraft} />
         </Box>
         <Stack gap="sm" flex={1} miw={0} style={{ overflowY: 'auto' }}>
           <ChartPreview checked={checked} height={420} />
-          <SampleTable />
+          <SampleTable data={data} />
         </Stack>
       </Flex>
     </Stack>
   );
 }
 
-function SampleTable() {
+function SampleTable({ data }: { data: ChartData }) {
   return (
     <ScrollArea>
       <Table striped withTableBorder verticalSpacing={4} captionSide="top">
         <Table.Caption>Sample data</Table.Caption>
         <Table.Thead>
           <Table.Tr>
-            {sampleData.columns.map((column) => (
+            {data.columns.map((column) => (
               <Table.Th key={column.name}>
                 {column.name}
                 <Text size="xs" c="dimmed">
@@ -70,7 +72,7 @@ function SampleTable() {
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {sampleData.rows.map((row, i) => (
+          {data.rows.map((row, i) => (
             <Table.Tr key={i}>
               {row.map((value, j) => (
                 <Table.Td key={j} style={{ whiteSpace: 'nowrap' }}>{value ?? <Text size="sm" c="dimmed" fs="italic">null</Text>}</Table.Td>

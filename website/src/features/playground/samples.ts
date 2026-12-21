@@ -39,11 +39,29 @@ export const sampleData: ChartData = {
   ],
 };
 
-export const examples: { name: string; config: ChartConfig }[] = [
+/** Made-up revenue by sales channel, for the pie. */
+export const channelData: ChartData = {
+  columns: [
+    { name: 'channel', type: 'text' },
+    { name: 'revenue', type: 'numeric' },
+    { name: 'orders', type: 'int8' },
+  ],
+  rows: [
+    ['Online store', '412500.00', '5120'],
+    ['Marketplaces', '228900.50', '3390'],
+    ['Wholesale', '187250.00', '410'],
+    ['Retail partners', '96400.75', '1205'],
+    ['Phone orders', '31800.00', '298'],
+  ],
+};
+
+/** Each example uses the weekly sample data, unless it names its own. */
+export const examples: { name: string; config: ChartConfig; data?: ChartData }[] = [
   {
     name: 'Simple bar',
     config: {
       version: 1,
+      type: 'series',
       title: { text: 'Weekly revenue' },
       x: { column: 'week' },
       series: [{ type: 'bar', column: 'revenue' }],
@@ -53,6 +71,7 @@ export const examples: { name: string; config: ChartConfig }[] = [
     name: 'Simple line',
     config: {
       version: 1,
+      type: 'series',
       title: { text: 'Conversion rate', subtitle: 'The gap in February is a missing value' },
       x: { column: 'week' },
       y: [{ id: 'rate', format: { type: 'percent', decimals: 1 } }],
@@ -63,6 +82,7 @@ export const examples: { name: string; config: ChartConfig }[] = [
     name: 'Compare two quarters',
     config: {
       version: 1,
+      type: 'series',
       title: { text: 'Revenue by week of the quarter' },
       x: { column: 'week_of_quarter', label: 'Week of the quarter' },
       y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
@@ -79,6 +99,7 @@ export const examples: { name: string; config: ChartConfig }[] = [
     name: 'Stacked bars',
     config: {
       version: 1,
+      type: 'series',
       title: { text: 'Customers', subtitle: 'New and returning, by week' },
       x: { column: 'week', format: { type: 'date', pattern: 'MMM D' } },
       series: [
@@ -92,6 +113,7 @@ export const examples: { name: string; config: ChartConfig }[] = [
     name: 'Horizontal bars',
     config: {
       version: 1,
+      type: 'series',
       title: { text: 'Weekly revenue against a target' },
       orientation: 'horizontal',
       x: { column: 'week', sort: 'descending', format: { type: 'date', pattern: 'MMM D' } },
@@ -104,6 +126,7 @@ export const examples: { name: string; config: ChartConfig }[] = [
     name: 'Bars and a line',
     config: {
       version: 1,
+      type: 'series',
       title: { text: 'Revenue and conversion rate' },
       x: { column: 'week', format: { type: 'date', pattern: 'MMM D' } },
       y: [
@@ -122,6 +145,19 @@ export const examples: { name: string; config: ChartConfig }[] = [
         },
       ],
       zoom: true,
+    },
+  },
+  {
+    name: 'Pie',
+    data: channelData,
+    config: {
+      version: 1,
+      type: 'pie',
+      title: { text: 'Revenue by channel' },
+      slices: { column: 'channel' },
+      value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      sort: 'descending',
+      donut: true,
     },
   },
 ];

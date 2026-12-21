@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 
 import { sampleData } from '../../features/playground/samples';
-import { chartJsonSchema, type ChartConfig } from '../config';
+import { chartJsonSchema, type ChartConfig, type SeriesChartConfig } from '../config';
 import type { JsonSchema } from '../jsonSchema';
 import { resolveChart } from '../resolve';
 import { chartThemes } from '../theme';
@@ -12,9 +12,9 @@ import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
 import { addAxis, addSeries, removeAxis, removeItem, setValue } from './edit';
 
-const base: ChartConfig = { version: 1, x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
+const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
 
-const twoAxes: ChartConfig = {
+const twoAxes: SeriesChartConfig = {
   ...base,
   y: [{ id: 'money' }, { id: 'rate' }],
   series: [
@@ -26,7 +26,7 @@ const twoAxes: ChartConfig = {
 
 describe('changing a config', () => {
   test('keeps everything else, and drops what becomes empty', () => {
-    const config: ChartConfig = { ...base, series: [{ type: 'line', column: 'revenue', line: { area: true }, missing: 'zero' }] };
+    const config: SeriesChartConfig = { ...base, series: [{ type: 'line', column: 'revenue', line: { area: true }, missing: 'zero' }] };
     expect(setValue(config, ['series', 0, 'line', 'area'], undefined).series).toEqual([
       { type: 'line', column: 'revenue', missing: 'zero' },
     ]);
@@ -34,13 +34,13 @@ describe('changing a config', () => {
   });
 
   test('drops settings that belong to the other chart type', () => {
-    const config: ChartConfig = { ...base, series: [{ type: 'bar', column: 'revenue', bar: { width: 9 }, name: 'A' }] };
+    const config: SeriesChartConfig = { ...base, series: [{ type: 'bar', column: 'revenue', bar: { width: 9 }, name: 'A' }] };
     expect(setValue(config, ['series', 0, 'type'], 'line').series).toEqual([{ type: 'line', column: 'revenue', name: 'A' }]);
   });
 
   test('forgets names and colors when splitting by another column', () => {
     const split = { column: 'quarter', names: { Q1: 'First' } };
-    const config: ChartConfig = { ...base, series: [{ type: 'bar', column: 'revenue', splitBy: split }] };
+    const config: SeriesChartConfig = { ...base, series: [{ type: 'bar', column: 'revenue', splitBy: split }] };
     expect(setValue(config, ['series', 0, 'splitBy', 'column'], 'week').series[0]!.splitBy).toEqual({ column: 'week' });
     expect(setValue(config, ['series', 0, 'splitBy', 'column'], undefined).series).toEqual(base.series);
   });
@@ -75,10 +75,10 @@ describe('changing a config', () => {
 });
 
 /** Shows the form, and reports the config it has produced. */
-function show(initial: ChartConfig) {
+function show<T extends ChartConfig>(initial: T) {
   const latest = { config: initial };
   function Harness() {
-    const [config, setConfig] = useState(initial);
+    const [config, setConfig] = useState<ChartConfig>(initial);
     const checked = validateConfig(config);
     return (
       <ChartForm
@@ -86,14 +86,15 @@ function show(initial: ChartConfig) {
         data={sampleData}
         problems={checked.ok ? [] : checked.problems}
         onChange={(next) => {
-          latest.config = next;
+          latest.config = next as T;
           setConfig(next);
         }}
       />
     );
   }
   const { container } = render(
-    <MantineProvider env="test">
+    // Closed sections render later by default, which a test can't wait for.
+    <MantineProvider env="test" theme={{ components: { Accordion: { defaultProps: { keepMountedMode: 'display-none' } } } }}>
       <Harness />
     </MantineProvider>,
   );
@@ -136,6 +137,14 @@ describe('the form', () => {
         ],
       })),
       { ...base, x: { column: 'week', format: { type: 'date', pattern: 'YYYY' } } },
+      ...formats.map((format): ChartConfig => ({
+        version: 1,
+        type: 'pie',
+        title: { text: 'A' },
+        colors: ['red'],
+        slices: { column: 'quarter' },
+        value: { column: 'revenue', format },
+      })),
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -179,6 +188,23 @@ describe('the form', () => {
     expect(container.querySelectorAll('[data-path="colors.*"]')).toHaveLength(8);
     fireEvent.click(screen.getByLabelText('Default'));
     expect(latest.config).toEqual(base);
+  });
+
+  test('switches the type of chart, keeping what carries over', () => {
+    const { latest } = show({ ...base, title: { text: 'Sales' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Chart type' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Pie' }));
+    expect(latest.config).toEqual({
+      version: 1,
+      type: 'pie',
+      title: { text: 'Sales' },
+      slices: { column: 'week' },
+      value: { column: 'revenue' },
+    });
+    expect(validateConfig(latest.config).ok).toBe(true);
+    fireEvent.click(screen.getByRole('combobox', { name: 'Chart type' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Bar and line' }));
+    expect(latest.config).toEqual({ ...base, title: { text: 'Sales' } });
   });
 
   test('shows a problem at its field, and recovers', () => {

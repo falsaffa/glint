@@ -1,11 +1,11 @@
-import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
+import type { BarSeriesOption, LineSeriesOption, PieSeriesOption } from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
-import type { YAxisConfig } from './config';
+import type { ChartConfig, YAxisConfig } from './config';
 import { numberFormatter } from './format';
-import type { Point, ResolvedChart, ResolvedSeries } from './resolve';
+import type { Point, ResolvedChart, ResolvedPieChart, ResolvedSeries, ResolvedSeriesChart } from './resolve';
 import type { ChartTheme } from './theme';
-import { tooltipContent } from './tooltip';
+import { pieTooltipContent, tooltipContent } from './tooltip';
 
 type SeriesOption = BarSeriesOption | LineSeriesOption;
 
@@ -14,26 +14,28 @@ const fontFamily =
 /** Above this many bars, details such as gaps and round ends only get in the way. */
 const maxDetailedBars = 1000;
 
+/** Step 3: turns a resolved chart into ECharts options. */
+export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCoreOption {
+  return 'slices' in chart ? compilePie(chart, theme) : compileSeriesChart(chart, theme);
+}
+
 /** The color of each series. */
-export function seriesColors(chart: ResolvedChart, theme: ChartTheme): string[] {
+export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): string[] {
   return chart.series.map(
     (series, i) => series.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra,
   );
 }
 
-/** Step 3: turns a resolved chart into ECharts options. */
-export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCoreOption {
+function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): EChartsCoreOption {
   const { config, series } = chart;
   const horizontal = config.orientation === 'horizontal';
   const colors = seriesColors(chart, theme);
-  const legend = compileLegend(chart, theme);
+  const legend = compileLegend(config, series.map((item) => item.name), series.length > 1, theme);
   const x = compileX(chart, theme, horizontal);
   const y = chart.axes.map((axis, i) => compileY(axis, i, chart, theme, horizontal));
 
-  const titleHeight = config.title ? (config.title.subtitle ? 56 : 34) : 0;
+  const { titleHeight, legendSpace, sideSpace } = layout(config, legend.show);
   const side = config.legend?.position ?? 'top';
-  const legendSpace = (position: string) => (legend.show && side === position ? (position === 'top' ? 32 : 36) : 0);
-  const sideSpace = (position: string) => (legend.show && side === position ? 150 : 0);
   // Reference lines on a horizontal chart have their labels above it.
   const linesOnTop = horizontal && (config.referenceLines?.length ?? 0) > 0;
 
@@ -42,15 +44,7 @@ export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCo
     animationDurationUpdate: 200,
     useUTC: true,
     textStyle: { fontFamily },
-    title: config.title && {
-      text: config.title.text,
-      subtext: config.title.subtitle,
-      left: config.title.align ?? 'left',
-      top: 0,
-      padding: 0,
-      textStyle: { color: theme.text, fontSize: 16, fontWeight: 600 },
-      subtextStyle: { color: theme.mutedText, fontSize: 13 },
-    },
+    title: compileTitle(config, theme),
     legend: { ...legend, ...(side === 'top' && { top: titleHeight }) },
     grid: {
       // Measure from the outside of the axis labels and names, not from the axes.
@@ -84,13 +78,37 @@ export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCo
   };
 }
 
-function compileLegend(chart: ResolvedChart, theme: ChartTheme) {
-  const { show, position = 'top' } = chart.config.legend ?? {};
+/** Space for the title and the legend. */
+function layout(config: ChartConfig, showLegend: boolean) {
+  const side = config.legend?.position ?? 'top';
+  return {
+    titleHeight: config.title ? (config.title.subtitle ? 56 : 34) : 0,
+    legendSpace: (position: string) => (showLegend && side === position ? (position === 'top' ? 32 : 36) : 0),
+    sideSpace: (position: string) => (showLegend && side === position ? 150 : 0),
+  };
+}
+
+function compileTitle({ title }: ChartConfig, theme: ChartTheme) {
+  return (
+    title && {
+      text: title.text,
+      subtext: title.subtitle,
+      left: title.align ?? 'left',
+      top: 0,
+      padding: 0,
+      textStyle: { color: theme.text, fontSize: 16, fontWeight: 600 },
+      subtextStyle: { color: theme.mutedText, fontSize: 13 },
+    }
+  );
+}
+
+function compileLegend(config: ChartConfig, names: string[], showByDefault: boolean, theme: ChartTheme) {
+  const { show, position = 'top' } = config.legend ?? {};
   const vertical = position === 'left' || position === 'right';
   return {
-    show: show ?? chart.series.length > 1,
+    show: show ?? showByDefault,
     type: 'scroll',
-    data: chart.series.map((series) => series.name),
+    data: names,
     orient: vertical ? 'vertical' : 'horizontal',
     ...(vertical ? { [position]: 0, top: 'middle' } : { left: 0 }),
     ...(position === 'bottom' && { bottom: 0 }),
@@ -104,7 +122,7 @@ function compileLegend(chart: ResolvedChart, theme: ChartTheme) {
   };
 }
 
-function compileX({ config, x }: ResolvedChart, theme: ChartTheme, horizontal: boolean) {
+function compileX({ config, x }: ResolvedSeriesChart, theme: ChartTheme, horizontal: boolean) {
   const label = {
     color: theme.mutedText,
     rotate: config.x.tickAngle ?? 0,
@@ -138,7 +156,7 @@ function compileX({ config, x }: ResolvedChart, theme: ChartTheme, horizontal: b
   };
 }
 
-function compileY(axis: YAxisConfig, index: number, chart: ResolvedChart, theme: ChartTheme, horizontal: boolean) {
+function compileY(axis: YAxisConfig, index: number, chart: ResolvedSeriesChart, theme: ChartTheme, horizontal: boolean) {
   const own = chart.series.filter((series) => series.axis === index);
   const position = axis.position ?? (index === 0 ? 'left' : 'right');
   const largest = own.reduce((max, { points }) => points.reduce((m, p) => Math.max(m, Math.abs(p.y ?? 0)), max), 0);
@@ -182,7 +200,7 @@ function compileZoom(horizontal: boolean, theme: ChartTheme, below: number, righ
   ];
 }
 
-function compileSeries(chart: ResolvedChart, colors: string[], theme: ChartTheme, horizontal: boolean): SeriesOption[] {
+function compileSeries(chart: ResolvedSeriesChart, colors: string[], theme: ChartTheme, horizontal: boolean): SeriesOption[] {
   const slots = chart.x.type === 'category' ? chart.x.labels.length : null;
   const ends = stackEnds(chart);
 
@@ -278,7 +296,7 @@ function byCategory(series: ResolvedSeries, slots: number): (Point | undefined)[
 }
 
 /** Finds the outermost bar of each stack, since only that one gets round corners. */
-function stackEnds(chart: ResolvedChart): Set<string> {
+function stackEnds(chart: ResolvedSeriesChart): Set<string> {
   const ends = new Map<string, string>();
   chart.series.forEach(({ config, points }, i) => {
     if (config.type !== 'bar' || config.stack === undefined) {
@@ -305,7 +323,7 @@ function roundedEnd(radius: number, negative: boolean, horizontal: boolean): num
  * Draws each reference line with an invisible series of its own, so that the
  * axis makes room for it and hiding another series doesn't hide it.
  */
-function compileReferenceLines(chart: ResolvedChart, theme: ChartTheme, horizontal: boolean): SeriesOption[] {
+function compileReferenceLines(chart: ResolvedSeriesChart, theme: ChartTheme, horizontal: boolean): SeriesOption[] {
   return (chart.config.referenceLines ?? []).map((line) => {
     const axis = Math.max(0, chart.axes.findIndex((a) => a.id === line.axis));
     const value = numberFormatter(chart.axes[axis]!.format)(line.value);
@@ -331,4 +349,70 @@ function compileReferenceLines(chart: ResolvedChart, theme: ChartTheme, horizont
       },
     };
   });
+}
+
+/** The color of each slice. */
+export function sliceColors(chart: ResolvedPieChart, theme: ChartTheme): string[] {
+  return chart.slices.map((slice, i) => slice.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+}
+
+function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOption {
+  const { config, slices, total } = chart;
+  const colors = sliceColors(chart, theme);
+  const { show: showLabels = true, content = 'name-percent' } = config.labels ?? {};
+  // Labels that name the slices make a legend unnecessary.
+  const legend = compileLegend(config, slices.map((slice) => slice.name), !showLabels || !content.startsWith('name'), theme);
+  const { titleHeight, legendSpace, sideSpace } = layout(config, legend.show);
+  const side = config.legend?.position ?? 'top';
+  const value = numberFormatter(config.value.format);
+  const percent = numberFormatter({ type: 'percent', decimals: 1 });
+  const label = (index: number) => {
+    const slice = slices[index]!;
+    const parts = { name: slice.name, value: value(slice.text), percent: percent(slice.value / total) };
+    return content
+      .split('-')
+      .map((part) => parts[part as keyof typeof parts])
+      .join(': ');
+  };
+
+  const pie: PieSeriesOption = {
+    type: 'pie',
+    top: titleHeight + legendSpace('top') + 8,
+    bottom: legendSpace('bottom') + 8,
+    left: sideSpace('left'),
+    right: sideSpace('right'),
+    radius: config.donut ? ['42%', '70%'] : [0, '70%'],
+    startAngle: 90,
+    clockwise: true,
+    avoidLabelOverlap: true,
+    // A thin gap between slices keeps neighbors apart.
+    itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: config.donut ? 4 : 0 },
+    label: {
+      show: showLabels,
+      color: theme.text,
+      formatter: ({ dataIndex }: { dataIndex: number }) => label(dataIndex),
+      width: 160,
+      overflow: 'truncate',
+    },
+    labelLine: { lineStyle: { color: theme.axisLine } },
+    emphasis: { scale: true, scaleSize: 4 },
+    data: slices.map((slice, i) => ({ name: slice.name, value: slice.value, itemStyle: { color: colors[i] } })),
+  };
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    title: compileTitle(config, theme),
+    legend: { ...legend, ...(side === 'top' && { top: titleHeight }) },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: 'item',
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => pieTooltipContent(chart, colors, theme, params),
+    },
+    series: [pie],
+  };
 }

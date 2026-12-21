@@ -1,411 +1,247 @@
 {
   "title": "Glint chart config",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "properties": {
-    "version": {
-      "type": "number",
-      "const": 1
-    },
-    "title": {
+  "oneOf": [
+    {
       "type": "object",
       "properties": {
-        "text": {
-          "type": "string",
-          "maxLength": 200
+        "version": {
+          "type": "number",
+          "const": 1
         },
-        "subtitle": {
-          "type": "string",
-          "maxLength": 200
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
         },
-        "align": {
-          "type": "string",
-          "enum": [
-            "left",
-            "center",
-            "right"
-          ]
-        }
-      },
-      "required": [
-        "text"
-      ],
-      "additionalProperties": false
-    },
-    "x": {
-      "type": "object",
-      "properties": {
-        "column": {
-          "type": "string",
-          "minLength": 1,
-          "description": "The name of a column in the query result."
+        "legend": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is to show it when it tells things apart.",
+              "type": "boolean"
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            }
+          },
+          "additionalProperties": false
         },
         "type": {
-          "description": "How to place values. The default, auto, uses time for dates in a chart without bars, and categories otherwise.",
           "type": "string",
-          "enum": [
-            "auto",
-            "category",
-            "time",
-            "number"
-          ]
+          "const": "series"
         },
-        "label": {
-          "type": "string",
-          "maxLength": 200
-        },
-        "sort": {
-          "description": "The default is the query's own order for categories, and ascending for time and numbers.",
-          "type": "string",
-          "enum": [
-            "none",
-            "ascending",
-            "descending"
-          ]
-        },
-        "format": {
-          "oneOf": [
-            {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "const": "number"
-                },
-                "decimals": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 10,
-                  "description": "How many digits to show after the decimal point."
-                },
-                "compact": {
-                  "type": "boolean",
-                  "description": "Shorten large numbers, such as 12K."
-                },
-                "prefix": {
-                  "type": "string",
-                  "maxLength": 200
-                },
-                "suffix": {
-                  "type": "string",
-                  "maxLength": 200
-                }
-              },
-              "required": [
-                "type"
-              ],
-              "additionalProperties": false
+        "x": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
             },
-            {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "const": "currency"
-                },
-                "currency": {
-                  "type": "string",
-                  "pattern": "^[A-Z]{3}$",
-                  "description": "A three-letter currency code, such as \"USD\"."
-                },
-                "decimals": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 10,
-                  "description": "How many digits to show after the decimal point."
-                },
-                "compact": {
-                  "type": "boolean",
-                  "description": "Shorten large numbers, such as 12K."
-                }
-              },
-              "required": [
-                "type",
-                "currency"
-              ],
-              "additionalProperties": false
+            "type": {
+              "description": "How to place values. The default, auto, uses time for dates in a chart without bars, and categories otherwise.",
+              "type": "string",
+              "enum": [
+                "auto",
+                "category",
+                "time",
+                "number"
+              ]
             },
-            {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "const": "percent"
-                },
-                "decimals": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 10,
-                  "description": "How many digits to show after the decimal point."
-                }
-              },
-              "required": [
-                "type"
-              ],
-              "additionalProperties": false,
-              "description": "Shows 0.25 as 25%."
+            "label": {
+              "type": "string",
+              "maxLength": 200
             },
-            {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "const": "date"
+            "sort": {
+              "description": "The default is the query's own order for categories, and ascending for time and numbers.",
+              "type": "string",
+              "enum": [
+                "none",
+                "ascending",
+                "descending"
+              ]
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
                 },
-                "pattern": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 50,
-                  "description": "A Day.js pattern, such as \"MMM YYYY\" or \"[Q]Q YYYY\"."
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "date"
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "description": "A Day.js pattern, such as \"MMM YYYY\" or \"[Q]Q YYYY\"."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "pattern"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": [
-                "type",
-                "pattern"
-              ],
-              "additionalProperties": false
+              ]
+            },
+            "tickAngle": {
+              "description": "Degrees to rotate the labels by.",
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
             }
-          ]
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
         },
-        "tickAngle": {
-          "description": "Degrees to rotate the labels by.",
-          "type": "number",
-          "minimum": -90,
-          "maximum": 90
-        }
-      },
-      "required": [
-        "column"
-      ],
-      "additionalProperties": false
-    },
-    "y": {
-      "description": "One or two Y axes. The default is one on the left.",
-      "minItems": 1,
-      "maxItems": 2,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50,
-            "description": "Series use this to choose their axis."
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "position": {
-            "type": "string",
-            "enum": [
-              "left",
-              "right"
-            ]
-          },
-          "scale": {
-            "type": "string",
-            "enum": [
-              "linear",
-              "log"
-            ]
-          },
-          "min": {
-            "description": "The default is zero if the axis has bars.",
-            "type": "number"
-          },
-          "max": {
-            "type": "number"
-          },
-          "format": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "const": "number"
-                  },
-                  "decimals": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10,
-                    "description": "How many digits to show after the decimal point."
-                  },
-                  "compact": {
-                    "type": "boolean",
-                    "description": "Shorten large numbers, such as 12K."
-                  },
-                  "prefix": {
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "suffix": {
-                    "type": "string",
-                    "maxLength": 200
-                  }
-                },
-                "required": [
-                  "type"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "const": "currency"
-                  },
-                  "currency": {
-                    "type": "string",
-                    "pattern": "^[A-Z]{3}$",
-                    "description": "A three-letter currency code, such as \"USD\"."
-                  },
-                  "decimals": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10,
-                    "description": "How many digits to show after the decimal point."
-                  },
-                  "compact": {
-                    "type": "boolean",
-                    "description": "Shorten large numbers, such as 12K."
-                  }
-                },
-                "required": [
-                  "type",
-                  "currency"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "type": {
-                    "type": "string",
-                    "const": "percent"
-                  },
-                  "decimals": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 10,
-                    "description": "How many digits to show after the decimal point."
-                  }
-                },
-                "required": [
-                  "type"
-                ],
-                "additionalProperties": false,
-                "description": "Shows 0.25 as 25%."
-              }
-            ]
-          },
-          "gridLines": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "series": {
-      "minItems": 1,
-      "maxItems": 50,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "bar",
-              "line"
-            ]
-          },
-          "column": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The name of a column in the query result."
-          },
-          "name": {
-            "description": "The default is the column's name.",
-            "type": "string",
-            "maxLength": 200
-          },
-          "axis": {
-            "description": "The ID of a Y axis. The default is the first one.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50
-          },
-          "splitBy": {
-            "description": "Draws one series for each distinct value in a column.",
+        "y": {
+          "description": "One or two Y axes. The default is one on the left.",
+          "minItems": 1,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
             "type": "object",
             "properties": {
-              "column": {
+              "id": {
                 "type": "string",
                 "minLength": 1,
-                "description": "The name of a column in the query result."
+                "maxLength": 50,
+                "description": "Series use this to choose their axis."
               },
-              "names": {
-                "description": "Names to show in place of values.",
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "type": "string",
-                  "maxLength": 200
-                }
+              "label": {
+                "type": "string",
+                "maxLength": 200
               },
-              "colors": {
-                "description": "Colors for particular values.",
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "type": "string",
-                  "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                  "description": "A CSS color, such as \"#257de0\" or \"teal\"."
-                }
-              }
-            },
-            "required": [
-              "column"
-            ],
-            "additionalProperties": false
-          },
-          "color": {
-            "type": "string",
-            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-            "description": "A CSS color, such as \"#257de0\" or \"teal\"."
-          },
-          "stack": {
-            "description": "Series with the same value here are stacked.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50
-          },
-          "missing": {
-            "description": "How to draw missing values. The default is gap.",
-            "type": "string",
-            "enum": [
-              "gap",
-              "connect",
-              "zero"
-            ]
-          },
-          "labels": {
-            "description": "Values written next to the marks.",
-            "type": "object",
-            "properties": {
-              "show": {
-                "type": "boolean"
+              "position": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              },
+              "scale": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "log"
+                ]
+              },
+              "min": {
+                "description": "The default is zero if the axis has bars.",
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
               },
               "format": {
                 "oneOf": [
@@ -490,164 +326,593 @@
                     "description": "Shows 0.25 as 25%."
                   }
                 ]
-              }
-            },
-            "additionalProperties": false
-          },
-          "bar": {
-            "type": "object",
-            "properties": {
-              "width": {
-                "description": "In pixels.",
-                "type": "number",
-                "minimum": 1,
-                "maximum": 200
               },
-              "radius": {
-                "description": "How round the ends are, in pixels.",
-                "type": "number",
-                "minimum": 0,
-                "maximum": 50
-              }
-            },
-            "additionalProperties": false
-          },
-          "line": {
-            "type": "object",
-            "properties": {
-              "curve": {
-                "type": "string",
-                "enum": [
-                  "straight",
-                  "smooth",
-                  "step"
-                ]
-              },
-              "width": {
-                "description": "In pixels.",
-                "type": "number",
-                "minimum": 0.5,
-                "maximum": 20
-              },
-              "style": {
-                "type": "string",
-                "enum": [
-                  "solid",
-                  "dashed",
-                  "dotted"
-                ]
-              },
-              "points": {
-                "description": "Draw a dot for each value.",
-                "type": "boolean"
-              },
-              "area": {
-                "description": "Fill the space below the line.",
+              "gridLines": {
                 "type": "boolean"
               }
             },
+            "required": [
+              "id"
+            ],
             "additionalProperties": false
           }
         },
-        "required": [
-          "type",
-          "column"
-        ],
-        "additionalProperties": false
-      }
-    },
-    "orientation": {
-      "description": "Horizontal bars run from left to right.",
-      "type": "string",
-      "enum": [
-        "vertical",
-        "horizontal"
-      ]
-    },
-    "legend": {
-      "type": "object",
-      "properties": {
-        "show": {
-          "description": "The default is to show it for two or more series.",
-          "type": "boolean"
+        "series": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "bar",
+                  "line"
+                ]
+              },
+              "column": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The name of a column in the query result."
+              },
+              "name": {
+                "description": "The default is the column's name.",
+                "type": "string",
+                "maxLength": 200
+              },
+              "axis": {
+                "description": "The ID of a Y axis. The default is the first one.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "splitBy": {
+                "description": "Draws one series for each distinct value in a column.",
+                "type": "object",
+                "properties": {
+                  "column": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name of a column in the query result."
+                  },
+                  "names": {
+                    "description": "Names to show in place of values.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "colors": {
+                    "description": "Colors for particular values.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                      "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                    }
+                  }
+                },
+                "required": [
+                  "column"
+                ],
+                "additionalProperties": false
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+              },
+              "stack": {
+                "description": "Series with the same value here are stacked.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "missing": {
+                "description": "How to draw missing values. The default is gap.",
+                "type": "string",
+                "enum": [
+                  "gap",
+                  "connect",
+                  "zero"
+                ]
+              },
+              "labels": {
+                "description": "Values written next to the marks.",
+                "type": "object",
+                "properties": {
+                  "show": {
+                    "type": "boolean"
+                  },
+                  "format": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "number"
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "How many digits to show after the decimal point."
+                          },
+                          "compact": {
+                            "type": "boolean",
+                            "description": "Shorten large numbers, such as 12K."
+                          },
+                          "prefix": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "suffix": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "currency"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{3}$",
+                            "description": "A three-letter currency code, such as \"USD\"."
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "How many digits to show after the decimal point."
+                          },
+                          "compact": {
+                            "type": "boolean",
+                            "description": "Shorten large numbers, such as 12K."
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "currency"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "percent"
+                          },
+                          "decimals": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10,
+                            "description": "How many digits to show after the decimal point."
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Shows 0.25 as 25%."
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "bar": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "description": "In pixels.",
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "radius": {
+                    "description": "How round the ends are, in pixels.",
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 50
+                  }
+                },
+                "additionalProperties": false
+              },
+              "line": {
+                "type": "object",
+                "properties": {
+                  "curve": {
+                    "type": "string",
+                    "enum": [
+                      "straight",
+                      "smooth",
+                      "step"
+                    ]
+                  },
+                  "width": {
+                    "description": "In pixels.",
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 20
+                  },
+                  "style": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted"
+                    ]
+                  },
+                  "points": {
+                    "description": "Draw a dot for each value.",
+                    "type": "boolean"
+                  },
+                  "area": {
+                    "description": "Fill the space below the line.",
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type",
+              "column"
+            ],
+            "additionalProperties": false
+          }
         },
-        "position": {
+        "orientation": {
+          "description": "Horizontal bars run from left to right.",
           "type": "string",
           "enum": [
-            "top",
-            "bottom",
-            "left",
-            "right"
+            "vertical",
+            "horizontal"
           ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "tooltip": {
-      "type": "object",
-      "properties": {
-        "show": {
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            },
+            "shared": {
+              "description": "List every series at the same X. The default is true.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "zoom": {
+          "description": "Allow zooming along X by dragging and scrolling.",
           "type": "boolean"
         },
-        "shared": {
-          "description": "List every series at the same X. The default is true.",
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
-    "zoom": {
-      "description": "Allow zooming along X by dragging and scrolling.",
-      "type": "boolean"
-    },
-    "colors": {
-      "description": "Colors for the series, in order.",
-      "minItems": 1,
-      "maxItems": 50,
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-        "description": "A CSS color, such as \"#257de0\" or \"teal\"."
-      }
-    },
-    "referenceLines": {
-      "description": "Lines at fixed values, such as a target.",
-      "maxItems": 20,
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "axis": {
-            "description": "The ID of a Y axis. The default is the first one.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 50
-          },
-          "value": {
-            "type": "number"
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "color": {
+        "colors": {
+          "description": "Colors for the series, in order.",
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
             "type": "string",
             "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
             "description": "A CSS color, such as \"#257de0\" or \"teal\"."
           }
         },
-        "required": [
-          "value"
-        ],
-        "additionalProperties": false
-      }
+        "referenceLines": {
+          "description": "Lines at fixed values, such as a target.",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "axis": {
+                "description": "The ID of a Y axis. The default is the first one.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "value": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "x",
+        "series"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "legend": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is to show it when it tells things apart.",
+              "type": "boolean"
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
+          "const": "pie"
+        },
+        "slices": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column that names the slices."
+            },
+            "names": {
+              "description": "Names to show in place of values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "colors": {
+              "description": "Colors for particular slices.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+              }
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "One slice for each row."
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column with the size of each slice."
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "How big each slice is."
+        },
+        "sort": {
+          "description": "The order of the slices, clockwise from the top. The default is the query's own order.",
+          "type": "string",
+          "enum": [
+            "none",
+            "ascending",
+            "descending"
+          ]
+        },
+        "donut": {
+          "description": "Leave a hole in the middle.",
+          "type": "boolean"
+        },
+        "labels": {
+          "description": "Text next to each slice.",
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is true.",
+              "type": "boolean"
+            },
+            "content": {
+              "description": "The default is name-percent.",
+              "type": "string",
+              "enum": [
+                "name",
+                "value",
+                "percent",
+                "name-value",
+                "name-percent"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "colors": {
+          "description": "Colors for the slices, in order.",
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+            "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+          }
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "slices",
+        "value"
+      ],
+      "additionalProperties": false
     }
-  },
-  "required": [
-    "version",
-    "x",
-    "series"
-  ],
-  "additionalProperties": false
+  ]
 }

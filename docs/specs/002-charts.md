@@ -4,14 +4,14 @@ Status: Built. Charting query results is specified in [003](003-query-builder.md
 
 ## Goal
 
-A user can turn the results of a SQL query into a bar or line chart. One JSON object, the **chart config**, describes the chart completely. Given the same config and data, Glint always draws the same chart.
+A user can turn the results of a SQL query into a chart: bars and lines, or a pie. One JSON object, the **chart config**, describes the chart completely. Given the same config and data, Glint always draws the same chart.
 
 The config is the foundation for what comes later: saved charts and dashboards will store it, and AI will write it.
 
 ## Scope
 
 1. The chart config: its format, validation, and published JSON Schema.
-2. A renderer that takes a config and data and draws a bar chart, a line chart, or both combined.
+2. A renderer that takes a config and data and draws bars, lines, or both combined, or a pie.
 3. A public playground page for trying out configs on sample data.
 4. A form and a JSON editor for the config. Both cover every setting.
 
@@ -19,7 +19,7 @@ The config is the foundation for what comes later: saved charts and dashboards w
 
 - Charting query results. That's in [003](003-query-builder.md).
 - Saving charts, dashboards, and sharing. The config is lost when the page reloads, as the SQL is today.
-- Other chart types. The format leaves room for them.
+- Other chart types, such as a single number or a gauge. Each type has its own `type` value, so they fit the format later.
 - Charts created by AI
 - Exporting images
 - Grouping or summing data in the chart. That belongs in the SQL; see "Data is never changed".
@@ -68,6 +68,7 @@ An example with stacked bars for revenue and lines for orders, both split by reg
 ```json
 {
   "version": 1,
+  "type": "series",
   "title": { "text": "Revenue and orders" },
   "x": { "column": "month", "format": { "type": "date", "pattern": "MMM YYYY" } },
   "y": [
@@ -81,14 +82,24 @@ An example with stacked bars for revenue and lines for orders, both split by reg
 }
 ```
 
-The smallest valid config has only `version`, `x.column`, and one series with `type` and `column`. Everything else has a default.
+The smallest valid config has only `version`, `type`, `x.column`, and one series with `type` and `column`. Everything else has a default.
 
 ### Format
 
+`type` says what kind of chart it is, and decides which other fields apply. A config with the wrong fields for its type is an error.
+
 ```ts
-interface ChartConfig {
+type ChartConfig = SeriesChart | PieChart;
+
+interface Common {
   version: 1;
   title?: { text: string; subtitle?: string; align?: 'left' | 'center' | 'right' };
+  legend?: { show?: boolean; position?: 'top' | 'bottom' | 'left' | 'right' };
+}
+
+/** Bars, lines, or both, along an X axis. */
+interface SeriesChart extends Common {
+  type: 'series';
   x: {
     column: string;
     type?: 'auto' | 'category' | 'time' | 'number'; // auto: from the column's type
@@ -100,11 +111,22 @@ interface ChartConfig {
   y?: YAxis[];                                      // default: one axis on the left
   series: Series[];                                 // at least one
   orientation?: 'vertical' | 'horizontal';          // horizontal bars run left to right
-  legend?: { show?: boolean; position?: 'top' | 'bottom' | 'left' | 'right' };
   tooltip?: { show?: boolean; shared?: boolean };   // shared: every series at that X
   zoom?: boolean;                                   // drag and scroll along X
   colors?: string[];                                // replaces the default palette
   referenceLines?: { axis?: string; value: number; label?: string; color?: string }[];
+}
+
+/** Shares of a whole: one slice for each row. */
+interface PieChart extends Common {
+  type: 'pie';
+  slices: { column: string; names?: Record<string, string>; colors?: Record<string, string> };
+  value: { column: string; format?: Format };       // not a date format
+  sort?: 'none' | 'ascending' | 'descending';       // default: query order, clockwise from the top
+  donut?: boolean;
+  labels?: { show?: boolean; content?: 'name' | 'value' | 'percent' | 'name-value' | 'name-percent' };
+  tooltip?: { show?: boolean };
+  colors?: string[];
 }
 
 interface YAxis {
@@ -196,12 +218,16 @@ A wrong chart is worse than no chart, so Glint never sums, drops, or fills in ro
 | A series has several rows for one time or number | Drawn, with a warning |
 | A log axis contains zero or negative values | Error |
 | The query result was cut off at a limit | Drawn, with a warning that the chart is incomplete |
+| A pie has several rows for one slice | Error that suggests `GROUP BY` |
+| A pie has a negative value | Error that suggests a bar chart |
+| A pie has rows without a value | Drawn without them, with a warning |
+| A pie has more than 50 slices | Error that suggests grouping the rest in the SQL |
 
 ## Look
 
 - Charts follow Glint's light or dark mode, unless the config sets colors.
 - The default palette stays distinguishable for people with color blindness, in both modes.
-- The first 8 series get their own color. Any beyond that are gray, with a warning, unless the config sets colors.
+- The first 8 series or slices get their own color. Any beyond that are gray, with a warning, unless the config sets colors.
 - The legend appears when there's more than one series.
 - Each chart has a text description for screen readers, and the data is always available as a table.
 
@@ -216,13 +242,15 @@ A page at `/playground/charts` that works without signing in.
 
 The sample data has 20 rows: 10 weeks in each of 2 quarters, with the columns `week`, `quarter`, `week_of_quarter`, `revenue`, `new_customers`, `returning_customers`, and `conversion_rate`. One value is null. Each week has one row, so simple charts work, and the quarters can be compared with `splitBy`. It covers time, categories, both series shapes, percentages, and gaps.
 
-The examples are: simple bar, simple line, grouped bars, stacked bars, horizontal bars, and bars and a line on two axes.
+The examples are: simple bar, simple line, grouped bars, stacked bars, horizontal bars, bars and a line on two axes, and a pie. The pie uses a second table of 5 sales channels, because each slice needs its own row.
 
 The page runs entirely in the browser. It makes no API calls and can't reach any customer data, which is why it's safe to make public.
 
 ## Form
 
 The form edits the same config as the JSON editor, so the two never disagree.
+
+- A **Chart type** menu at the top chooses between **Bar and line** and **Pie**, and the rest of the form changes to match. Switching keeps the title, legend, and colors, and carries the columns over: X becomes the slice names and the first series becomes the values, and back.
 
 - It covers every setting. The choices and limits come from the JSON Schema, and column menus come from the data. Y columns offer only numeric columns.
 - It shows only what applies: a bar has no line settings, and the menu for a series' axis appears once there are two Y axes.

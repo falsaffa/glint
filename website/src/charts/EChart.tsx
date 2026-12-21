@@ -1,4 +1,4 @@
-import { BarChart, LineChart } from 'echarts/charts';
+import { BarChart, LineChart, PieChart } from 'echarts/charts';
 import {
   DataZoomComponent,
   GridComponent,
@@ -15,6 +15,7 @@ import { useEffect, useRef } from 'react';
 register([
   BarChart,
   LineChart,
+  PieChart,
   GridComponent,
   TitleComponent,
   TooltipComponent,

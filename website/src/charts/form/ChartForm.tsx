@@ -17,12 +17,12 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ChartConfig } from '../config';
+import type { ChartConfig, ChartType, PieChartConfig, SeriesChartConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import type { ChartData } from '../resolve';
 import { chartThemes } from '../theme';
 import type { Problem } from '../validate';
-import { addAxis, addItem, addSeries, removeAxis, removeItem, setValue } from './edit';
+import { addAxis, addItem, addSeries, changeType, removeAxis, removeItem, setValue } from './edit';
 import { Field, FormContext, useChartForm } from './Field';
 import { FormatFields } from './FormatFields';
 
@@ -35,58 +35,137 @@ interface Props {
   onChange: (config: ChartConfig) => void;
 }
 
-/** A form for everything a chart config can hold. */
+/** A form for everything a chart config can hold. The fields depend on the type of chart. */
 export function ChartForm({ config, data, problems, onChange }: Props) {
   const state = useMemo(() => ({ config, data, problems, change: onChange }), [config, data, problems, onChange]);
   return (
     <FormContext value={state}>
-      <Accordion multiple defaultValue={['x', 'series']} variant="separated">
-        <Section id="x" title="X axis">
-          <XFields />
-        </Section>
-        <Section id="series" title="Series">
-          {config.series.map((_, i) => (
-            <SeriesFields key={i} index={i} />
-          ))}
-          <AddButton onClick={() => onChange(addSeries(config, data))}>Add series</AddButton>
-        </Section>
-        <Section id="y" title={config.y?.length === 2 ? 'Y axes' : 'Y axis'}>
-          <AxisFields index={0} />
-          {config.y?.length === 2 && <AxisFields index={1} />}
-          {config.y?.length !== 2 && (
-            <AddButton onClick={() => onChange(addAxis(config))}>Add a second Y axis</AddButton>
-          )}
-        </Section>
-        <Section id="title" title="Title">
-          <Field path={['title', 'text']} label="Title" />
-          <Field path={['title', 'subtitle']} label="Subtitle" />
-          {config.title && <Field path={['title', 'align']} label="Position" fallback="left" />}
-        </Section>
-        <Section id="layout" title="Layout, legend, and tooltip">
-          <Field path={['orientation']} label="Direction" fallback="vertical" />
-          <Pair>
-            <Field path={['legend', 'show']} label="Legend" kind="show" />
-            <Field path={['legend', 'position']} label="Legend position" fallback="top" />
-          </Pair>
-          <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
-          {config.tooltip?.show !== false && (
-            <Field path={['tooltip', 'shared']} label="List every series at once" fallback={true} />
-          )}
-          <Field path={['zoom']} label="Allow zooming" fallback={false} />
-        </Section>
-        <Section id="lines" title="Reference lines">
-          {config.referenceLines?.map((_, i) => (
-            <ReferenceLineFields key={i} index={i} />
-          ))}
-          <AddButton onClick={() => onChange(addItem(config, 'referenceLines', { value: 0 }))}>
-            Add a reference line
-          </AddButton>
-        </Section>
-        <Section id="colors" title="Colors">
-          <ColorFields />
-        </Section>
-      </Accordion>
+      <Stack gap="sm">
+        <Select
+          label="Chart type"
+          size="sm"
+          data-path="type"
+          data={chartTypes}
+          value={config.type}
+          onChange={(type) => type && onChange(changeType(config, type as ChartType))}
+          allowDeselect={false}
+        />
+        {config.type === 'series' ? <SeriesChartSections /> : <PieChartSections />}
+      </Stack>
     </FormContext>
+  );
+}
+
+const chartTypes: { value: ChartType; label: string }[] = [
+  { value: 'series', label: 'Bar and line' },
+  { value: 'pie', label: 'Pie' },
+];
+
+/** The form for a series chart, which only works inside one. */
+function useSeriesChart() {
+  const form = useChartForm();
+  return { ...form, config: form.config as SeriesChartConfig };
+}
+
+function SeriesChartSections() {
+  const { config, data, change } = useSeriesChart();
+  return (
+    <Accordion multiple defaultValue={['x', 'series']} variant="separated">
+      <Section id="x" title="X axis">
+        <XFields />
+      </Section>
+      <Section id="series" title="Series">
+        {config.series.map((_, i) => (
+          <SeriesFields key={i} index={i} />
+        ))}
+        <AddButton onClick={() => change(addSeries(config, data))}>Add series</AddButton>
+      </Section>
+      <Section id="y" title={config.y?.length === 2 ? 'Y axes' : 'Y axis'}>
+        <AxisFields index={0} />
+        {config.y?.length === 2 && <AxisFields index={1} />}
+        {config.y?.length !== 2 && <AddButton onClick={() => change(addAxis(config))}>Add a second Y axis</AddButton>}
+      </Section>
+      <TitleSection />
+      <Section id="layout" title="Layout, legend, and tooltip">
+        <Field path={['orientation']} label="Direction" fallback="vertical" />
+        <LegendFields />
+        <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+        {config.tooltip?.show !== false && (
+          <Field path={['tooltip', 'shared']} label="List every series at once" fallback={true} />
+        )}
+        <Field path={['zoom']} label="Allow zooming" fallback={false} />
+      </Section>
+      <Section id="lines" title="Reference lines">
+        {config.referenceLines?.map((_, i) => (
+          <ReferenceLineFields key={i} index={i} />
+        ))}
+        <AddButton onClick={() => change(addItem(config, 'referenceLines', { value: 0 }))}>
+          Add a reference line
+        </AddButton>
+      </Section>
+      <ColorSection />
+    </Accordion>
+  );
+}
+
+function PieChartSections() {
+  const { config, data } = useChartForm();
+  const pie = config as PieChartConfig;
+  return (
+    <Accordion multiple defaultValue={['slices', 'labels']} variant="separated">
+      <Section id="slices" title="Slices">
+        <Pair>
+          <Field path={['slices', 'column']} label="Name column" kind="column" required />
+          <Field path={['value', 'column']} label="Value column" kind="number-column" required />
+        </Pair>
+        <FormatFields path={['value', 'format']} label="Value format" />
+        <Pair>
+          <Field path={['sort']} label="Order" fallback="none" />
+          <Field path={['donut']} label="Hole in the middle" fallback={false} />
+        </Pair>
+      </Section>
+      <Section id="labels" title="Labels">
+        <Field path={['labels', 'show']} label="Write labels next to the slices" fallback={true} />
+        {pie.labels?.show !== false && <Field path={['labels', 'content']} label="Labels show" fallback="name-percent" />}
+      </Section>
+      <Section id="names" title="Names and colors of slices">
+        <SplitValues column={pie.slices.column} data={data} path={['slices']} />
+      </Section>
+      <TitleSection />
+      <Section id="layout" title="Legend and tooltip">
+        <LegendFields />
+        <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+      </Section>
+      <ColorSection />
+    </Accordion>
+  );
+}
+
+function TitleSection() {
+  const { config } = useChartForm();
+  return (
+    <Section id="title" title="Title">
+      <Field path={['title', 'text']} label="Title" />
+      <Field path={['title', 'subtitle']} label="Subtitle" />
+      {config.title && <Field path={['title', 'align']} label="Position" fallback="left" />}
+    </Section>
+  );
+}
+
+function LegendFields() {
+  return (
+    <Pair>
+      <Field path={['legend', 'show']} label="Legend" kind="show" />
+      <Field path={['legend', 'position']} label="Legend position" fallback="top" />
+    </Pair>
+  );
+}
+
+function ColorSection() {
+  return (
+    <Section id="colors" title="Colors">
+      <ColorFields />
+    </Section>
   );
 }
 
@@ -106,7 +185,7 @@ function ColorFields() {
       />
       <Text size="sm" c="dimmed">
         {config.colors
-          ? 'The series take these in order. They stay the same in light and dark mode.'
+          ? 'Taken in order. They stay the same in light and dark mode.'
           : 'Glint’s own colors, which adapt to light and dark mode.'}
       </Text>
       {config.colors?.map((_, i) => (
@@ -142,7 +221,7 @@ function XFields() {
 }
 
 function SeriesFields({ index }: { index: number }) {
-  const { config, data, change } = useChartForm();
+  const { config, data, change } = useSeriesChart();
   const [open, { toggle }] = useDisclosure(false);
   const series = config.series[index]!;
   const path = (...rest: Path): Path => ['series', index, ...rest];
@@ -242,7 +321,7 @@ function SplitValues({ column, data, path }: { column: string; data: ChartData; 
 }
 
 function AxisFields({ index }: { index: number }) {
-  const { config, change } = useChartForm();
+  const { config, change } = useSeriesChart();
   const path = (field: string): Path => ['y', index, field];
   const fields = (
     <>
@@ -273,7 +352,7 @@ function AxisFields({ index }: { index: number }) {
   );
 }
 
-function axisName(config: ChartConfig, index: number): string {
+function axisName(config: SeriesChartConfig, index: number): string {
   const axis = config.y![index]!;
   const side = axis.position ?? (index === 0 ? 'left' : 'right');
   return axis.label ? `${axis.label} (${side})` : `${side === 'left' ? 'Left' : 'Right'} axis`;
@@ -281,7 +360,7 @@ function axisName(config: ChartConfig, index: number): string {
 
 /** Chooses one of two axes. Their IDs stay out of sight. */
 function AxisPicker({ path }: { path: Path }) {
-  const { config, change } = useChartForm();
+  const { config, change } = useSeriesChart();
   const item = path[0] === 'series' ? config.series[path[1] as number] : config.referenceLines?.[path[1] as number];
   const axes = config.y!;
   return (
@@ -298,7 +377,7 @@ function AxisPicker({ path }: { path: Path }) {
 }
 
 function ReferenceLineFields({ index }: { index: number }) {
-  const { config, change } = useChartForm();
+  const { config, change } = useSeriesChart();
   const path = (field: string): Path => ['referenceLines', index, field];
   return (
     <ItemCard

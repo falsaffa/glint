@@ -5,16 +5,16 @@ import { describe, expect, test } from 'vitest';
 
 import { examples, sampleData } from '../features/playground/samples';
 import { compileChart } from './compile';
-import { chartJsonSchema, type ChartConfig } from './config';
+import { chartJsonSchema, type ChartConfig, type SeriesChartConfig } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
 import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
 import type { JsonSchema } from './jsonSchema';
-import { resolveChart, type ChartData } from './resolve';
+import { resolveChart, type ChartData, type ResolvedPieChart, type ResolvedSeriesChart } from './resolve';
 import { chartThemes } from './theme';
 import { tooltipContent } from './tooltip';
 import { formatPath, parseConfig, validateConfig } from './validate';
 
-const base: ChartConfig = { version: 1, x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
+const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
 
 function table(types: Record<string, string>, ...rows: (string | null)[][]): ChartData {
   return { columns: Object.entries(types).map(([name, type]) => ({ name, type })), rows };
@@ -30,6 +30,8 @@ function resolveError(config: ChartConfig, data: ChartData): string {
   return resolved.ok ? 'no error' : resolved.problems.map(({ path, message }) => `${formatPath(path)}: ${message}`).join('\n');
 }
 
+function resolved(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChart;
+function resolved(config: ChartConfig, data: ChartData): ResolvedSeriesChart | ResolvedPieChart;
 function resolved(config: ChartConfig, data: ChartData) {
   const result = resolveChart(config, data);
   if (!result.ok) {
@@ -102,8 +104,8 @@ describe('resolving', () => {
   );
 
   test('makes the same chart from one column per measure and from splitBy', () => {
-    const split = resolved({ version: 1, x: { column: 'month' }, series: [{ type: 'bar', column: 'revenue', splitBy: { column: 'region' } }] }, long);
-    const columns = resolved({ version: 1, x: { column: 'month' }, series: [{ type: 'bar', column: 'North' }, { type: 'bar', column: 'South' }] }, wide);
+    const split = resolved({ version: 1, type: 'series', x: { column: 'month' }, series: [{ type: 'bar', column: 'revenue', splitBy: { column: 'region' } }] }, long);
+    const columns = resolved({ version: 1, type: 'series', x: { column: 'month' }, series: [{ type: 'bar', column: 'North' }, { type: 'bar', column: 'South' }] }, wide);
     const shape = (chart: typeof split) => chart.series.map(({ name, points }) => ({ name, points }));
     expect(shape(split)).toEqual(shape(columns));
     expect(split.x).toEqual({ type: 'category', labels: ['Jan 2026', 'Feb 2026'] });
@@ -144,7 +146,7 @@ describe('resolving', () => {
 
   test('refuses more series than anyone could read', () => {
     const rows = Array.from({ length: 51 }, (_, i) => ['a', String(i), '1']);
-    const config: ChartConfig = { ...base, series: [{ type: 'line', column: 'y', splitBy: { column: 'g' } }] };
+    const config: SeriesChartConfig = { ...base, series: [{ type: 'line', column: 'y', splitBy: { column: 'g' } }] };
     expect(resolveError(config, table({ x: 'text', g: 'text', y: 'int8' }, ...rows))).toContain('more than 50 series');
   });
 
@@ -157,12 +159,12 @@ describe('resolving', () => {
 
 describe('compiling', () => {
   type Compiled = { series: { data: unknown[]; connectNulls?: boolean }[] };
-  const compile = (config: ChartConfig, data: ChartData) => compileChart(resolved(config, data), chartThemes.light) as unknown as Compiled;
+  const compile = (config: ChartConfig, data: ChartData = sampleData) => compileChart(resolved(config, data), chartThemes.light) as unknown as Compiled;
 
-  test.each(examples.map((example) => [example.name, example.config] as const))('the "%s" example works', (_name, config) => {
+  test.each(examples.map((example) => [example.name, example] as const))('the "%s" example works', (_name, { config, data = sampleData }) => {
     expect(problemsOf(config)).toEqual([]);
-    expect(resolved(config, sampleData).warnings).toEqual([]);
-    expect(compile(config, sampleData).series.length).toBeGreaterThan(0);
+    expect(resolved(config, data).warnings).toEqual([]);
+    expect(compile(config, data).series.length).toBeGreaterThan(0);
   });
 
   test('draws missing values as gaps unless asked', () => {
@@ -171,6 +173,37 @@ describe('compiling', () => {
     expect(line()).toMatchObject({ data: [1, null, 3], connectNulls: false });
     expect(line('connect')).toMatchObject({ data: [1, null, 3], connectNulls: true });
     expect(line('zero')).toMatchObject({ data: [1, 0, 3] });
+  });
+});
+
+describe('pie charts', () => {
+  const compile = (config: ChartConfig, data: ChartData) => compileChart(resolved(config, data), chartThemes.light);
+  const pie: ChartConfig = { version: 1, type: 'pie', slices: { column: 'name' }, value: { column: 'n' } };
+  const data = (...rows: (string | null)[][]) => table({ name: 'text', n: 'int8' }, ...rows);
+
+  test('keeps the order unless asked, and works out shares', () => {
+    const chart = resolved({ ...pie, sort: 'descending' }, data(['a', '1'], ['b', '3'])) as ResolvedPieChart;
+    expect(chart.slices.map((slice) => slice.name)).toEqual(['b', 'a']);
+    expect(chart.total).toBe(4);
+    const labels = compile(pie, data(['a', '1'], ['b', '3'])) as unknown as { series: { label: { formatter: (p: { dataIndex: number }) => string } }[] };
+    expect(labels.series[0]!.label.formatter({ dataIndex: 1 })).toBe(`b: ${(0.75).toLocaleString(undefined, { style: 'percent', minimumFractionDigits: 1 })}`);
+  });
+
+  test.each([
+    ['repeated slices', data(['a', '1'], ['a', '2']), 'slices.column: "name" has several rows for "a"'],
+    ['negative values', data(['a', '-1']), "can't show negative values"],
+    ['nothing but zero', data(['a', '0'], ['b', null]), 'zero or missing'],
+    ['too many slices', data(...Array.from({ length: 51 }, (_, i) => [String(i), '1'])), 'too many to read'],
+  ])('explains %s', (_name, rows, message) => {
+    expect(resolveError(pie, rows)).toContain(message);
+  });
+
+  test('warns about rows it leaves out', () => {
+    expect((resolved(pie, data(['a', '1'], ['b', null])) as ResolvedPieChart).warnings).toEqual(['1 row without a value in "n" isn\'t shown.']);
+  });
+
+  test('needs a type', () => {
+    expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual(['type: "type" must be one of: "series", "pie".']);
   });
 });
 

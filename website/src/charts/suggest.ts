@@ -1,4 +1,4 @@
-import type { ChartConfig, SeriesConfig } from './config';
+import type { SeriesChartConfig, SeriesConfig } from './config';
 import { parseNumber } from './format';
 import { numericTypes, timeTypes, type ChartData } from './resolve';
 
@@ -9,7 +9,7 @@ const maxGroups = 8;
  * Suggests a first chart for a query's results, or returns null if no column can
  * be drawn as Y values.
  */
-export function suggestConfig({ columns, rows }: ChartData): ChartConfig | null {
+export function suggestConfig({ columns, rows }: ChartData): SeriesChartConfig | null {
   const usable = columns
     .map((column, index) => ({ ...column, index }))
     // A config can't tell columns with the same name apart.
@@ -47,5 +47,5 @@ export function suggestConfig({ columns, rows }: ChartData): ChartConfig | null 
       series.splitBy = { column: split.name };
     }
   }
-  return { version: 1, x: { column: x.name }, series: [series] };
+  return { version: 1, type: 'series', x: { column: x.name }, series: [series] };
 }

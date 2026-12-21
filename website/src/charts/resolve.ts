@@ -1,4 +1,4 @@
-import type { ChartConfig, SeriesConfig, YAxisConfig } from './config';
+import type { ChartConfig, PieChartConfig, SeriesChartConfig, SeriesConfig, YAxisConfig } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
 import type { Checked, Problem } from './validate';
 
@@ -13,8 +13,10 @@ export interface ChartData {
 }
 
 /** A chart with its data in place, independent of any charting library. */
-export interface ResolvedChart {
-  config: ChartConfig;
+export type ResolvedChart = ResolvedSeriesChart | ResolvedPieChart;
+
+export interface ResolvedSeriesChart {
+  config: SeriesChartConfig;
   x: ResolvedX;
   axes: YAxisConfig[];
   series: ResolvedSeries[];
@@ -44,6 +46,23 @@ export interface Point {
   text: string | null;
 }
 
+export interface ResolvedPieChart {
+  config: PieChartConfig;
+  slices: Slice[];
+  /** The sum of the values, for working out shares. */
+  total: number;
+  warnings: string[];
+}
+
+export interface Slice {
+  name: string;
+  value: number;
+  /** The value as Postgres printed it. */
+  text: string;
+  /** A color from the config, if it has one for this slice. */
+  color: string | null;
+}
+
 export const maxSeries = 50;
 /** How many series get their own color by default. */
 export const paletteSize = 8;
@@ -63,7 +82,7 @@ class Unresolvable extends Error {
 /** Step 2: matches a config to the data. It never sums, drops, or fills in rows silently. */
 export function resolveChart(config: ChartConfig, data: ChartData): Checked<ResolvedChart> {
   try {
-    return { ok: true, value: resolve(config, data) };
+    return { ok: true, value: config.type === 'pie' ? resolvePie(config, data) : resolve(config, data) };
   } catch (error) {
     if (error instanceof Unresolvable) {
       return { ok: false, problems: error.problems };
@@ -72,9 +91,9 @@ export function resolveChart(config: ChartConfig, data: ChartData): Checked<Reso
   }
 }
 
-function resolve(config: ChartConfig, data: ChartData): ResolvedChart {
-  const problems: Problem[] = [];
-  const find = (name: string, path: Problem['path']) => {
+/** Finds columns by name, collecting problems with them. */
+function columnFinder(data: ChartData, problems: Problem[]) {
+  return (name: string, path: Problem['path']) => {
     const matches = data.columns.flatMap((column, i) => (column.name === name ? [i] : []));
     if (matches.length === 0) {
       const available = data.columns.map((column) => column.name).join(', ');
@@ -87,6 +106,11 @@ function resolve(config: ChartConfig, data: ChartData): ResolvedChart {
     }
     return matches[0] ?? -1;
   };
+}
+
+function resolve(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChart {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
   const xColumn = find(config.x.column, ['x', 'column']);
   const columns = config.series.map((item, i) => ({
     y: find(item.column, ['series', i, 'column']),
@@ -99,10 +123,7 @@ function resolve(config: ChartConfig, data: ChartData): ResolvedChart {
     throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
   }
 
-  const warnings: string[] = [];
-  if (data.truncated) {
-    warnings.push('The query result was cut off at a limit, so this chart is incomplete.');
-  }
+  const warnings = initialWarnings(data);
   const axes = config.y ?? [{ id: 'default' }];
   const { x, positions } = resolveX(config, data, xColumn, warnings);
   // Points follow the order of the X axis, or the query's order if it has none.
@@ -156,17 +177,12 @@ function resolve(config: ChartConfig, data: ChartData): ResolvedChart {
     }
   });
 
-  const plain = series.filter((item, i) => i >= paletteSize && !item.color && !config.colors?.[i]).length;
-  if (plain > 0) {
-    warnings.push(
-      `${count(plain, 'series', 'series')} beyond the first ${paletteSize} ${plain === 1 ? 'is' : 'are'} gray, because more colors would be hard to tell apart. Set "colors" to choose your own.`,
-    );
-  }
+  warnAboutGray(series, config.colors, 'series', 'series', warnings);
   series.forEach((item) => checkRepeats(item, x, config, warnings));
   return { config, x, axes, series, warnings };
 }
 
-function resolveX(config: ChartConfig, data: ChartData, column: number, warnings: string[]) {
+function resolveX(config: SeriesChartConfig, data: ChartData, column: number, warnings: string[]) {
   const { type = 'auto', sort = 'none', format } = config.x;
   const texts = data.rows.map((row) => row[column]!);
   const holdsTimes = timeTypes.has(data.columns[column]!.type);
@@ -261,7 +277,7 @@ function readPoint(text: string | null, x: number, series: number, column: strin
 }
 
 /** Looks for several values at the same place in one series. */
-function checkRepeats(series: ResolvedSeries, x: ResolvedX, config: ChartConfig, warnings: string[]) {
+function checkRepeats(series: ResolvedSeries, x: ResolvedX, config: SeriesChartConfig, warnings: string[]) {
   const seen = new Map<number, number>();
   for (const point of series.points) {
     seen.set(point.x, (seen.get(point.x) ?? 0) + 1);
@@ -282,6 +298,89 @@ function checkRepeats(series: ResolvedSeries, x: ResolvedX, config: ChartConfig,
     });
   }
   warnings.push(`"${series.name}" has several values at the same place, such as ${times} at ${place}.`);
+}
+
+function initialWarnings(data: ChartData): string[] {
+  return data.truncated ? ['The query result was cut off at a limit, so this chart is incomplete.'] : [];
+}
+
+/** Things beyond the palette are gray, unless the config gives them colors. */
+function warnAboutGray(items: { color: string | null }[], colors: string[] | undefined, one: string, many: string, warnings: string[]) {
+  const plain = items.filter((item, i) => i >= paletteSize && !item.color && !colors?.[i]).length;
+  if (plain > 0) {
+    warnings.push(
+      `${count(plain, one, many)} beyond the first ${paletteSize} ${plain === 1 ? 'is' : 'are'} gray, because more colors would be hard to tell apart. Set "colors" to choose your own.`,
+    );
+  }
+}
+
+function resolvePie(config: PieChartConfig, data: ChartData): ResolvedPieChart {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const nameColumn = find(config.slices.column, ['slices', 'column']);
+  const valueColumn = find(config.value.column, ['value', 'column']);
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+  const warnings = initialWarnings(data);
+  if (data.rows.length > maxSeries) {
+    throw new Unresolvable({
+      path: ['slices', 'column'],
+      message: `This makes ${data.rows.length.toLocaleString()} slices, which is too many to read. A pie works best with a few, so group the rest in the SQL.`,
+    });
+  }
+
+  const seen = new Set<string | null>();
+  const names = new Map<string, number>();
+  let empty = 0;
+  const slices: Slice[] = [];
+  for (const row of data.rows) {
+    const key = row[nameColumn]!;
+    if (seen.has(key)) {
+      throw new Unresolvable({
+        path: ['slices', 'column'],
+        message: `"${config.slices.column}" has several rows for ${quote(key ?? 'null')}, but each slice can only have one. Add up the rows in the SQL with GROUP BY.`,
+      });
+    }
+    seen.add(key);
+    const text = row[valueColumn]!;
+    if (text === null) {
+      empty++;
+      continue;
+    }
+    const value = parseNumber(text);
+    if (value === null) {
+      throw new Unresolvable({ path: ['value', 'column'], message: `"${config.value.column}" contains ${quote(text)}, which isn't a number.` });
+    }
+    if (value < 0) {
+      throw new Unresolvable({
+        path: ['value', 'column'],
+        message: `"${config.value.column}" contains ${text}, and a pie can't show negative values. Use a bar chart instead.`,
+      });
+    }
+    const name = key ?? 'null';
+    // Charting libraries tell slices apart by name, so make each one unique.
+    const shown = config.slices.names?.[name] ?? name;
+    const uses = (names.get(shown) ?? 0) + 1;
+    names.set(shown, uses);
+    slices.push({ name: uses > 1 ? `${shown} (${uses})` : shown, value, text, color: config.slices.colors?.[name] ?? null });
+  }
+  if (empty > 0) {
+    warnings.push(`${count(empty, 'row')} without a value in "${config.value.column}" ${empty === 1 ? "isn't" : "aren't"} shown.`);
+  }
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  if (total === 0) {
+    throw new Unresolvable({ path: ['value', 'column'], message: `Every value in "${config.value.column}" is zero or missing, so there's no pie to draw.` });
+  }
+  if (config.sort && config.sort !== 'none') {
+    const direction = config.sort === 'descending' ? -1 : 1;
+    slices.sort((a, b) => direction * (a.value - b.value));
+  }
+  warnAboutGray(slices, config.colors, 'slice', 'slices', warnings);
+  return { config, slices, total, warnings };
 }
 
 const quote = (text: string) => `"${text.length > 40 ? `${text.slice(0, 40)}…` : text}"`;

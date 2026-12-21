@@ -10,6 +10,10 @@ import { getAt, isNumeric, setValue } from './edit';
 
 const schema = chartJsonSchema() as JsonSchema;
 
+/** The part of the format for one type of chart. */
+const schemaFor = (type: string) =>
+  [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])].find((branch) => branch.properties?.type?.const === type) ?? schema;
+
 interface FormState {
   config: ChartConfig;
   data: ChartData;
@@ -35,6 +39,8 @@ const choiceNames: Record<string, string> = {
   gap: 'Leave a gap',
   connect: 'Connect across',
   zero: 'Draw as zero',
+  'name-value': 'Name and value',
+  'name-percent': 'Name and percent',
 };
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -59,7 +65,7 @@ interface FieldProps {
 /** Edits one setting. */
 export function Field({ path, label, description, placeholder, fallback, kind, suggestions, required }: FieldProps) {
   const { config, data, problems, change } = useChartForm();
-  const schemas = schemasAt(schema, path);
+  const schemas = schemasAt(schemaFor(config.type), path);
   const value = getAt(config, path);
   const inList = typeof path.at(-1) === 'number';
   // Clearing a field removes its setting. An item in a list stays, until someone removes it.
@@ -130,7 +136,7 @@ export function Field({ path, label, description, placeholder, fallback, kind, s
     );
   }
 
-  const choices = schemas.flatMap((item) => item.enum ?? []) as string[];
+  const choices = [...new Set(schemas.flatMap((item) => item.enum ?? []))] as string[];
   if (choices.length > 0) {
     return (
       <Select

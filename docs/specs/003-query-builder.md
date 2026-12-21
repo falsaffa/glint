@@ -47,7 +47,7 @@ The server and API don't change.
        1/3                              2/3
 ```
 
-This is the Chart view. In the Table view there's no chart editor, so the SQL and the table take the full width.
+The chart editor stays in both views, so switching to the table and back keeps it as it was. Dragging the line between the editor and the rest changes how wide it is, from a fifth to three fifths of the page.
 
 With the SQL collapsed, the results toolbar moves up under the database selector, and the results get the rest of the height.
 
@@ -65,7 +65,7 @@ With the SQL collapsed, the results toolbar moves up under the database selector
 
 The bar between the two panes is always visible. It holds:
 
-- **Collapse icon:** hides the SQL pane. Clicking it again restores the pane at its previous size, with the SQL, cursor, and undo history intact.
+- **Collapse icon:** slides the SQL pane up out of sight. Clicking it again slides it back at its previous size, with the SQL, cursor, and undo history intact. With reduced motion turned on, it closes without sliding.
 - **Run** button, and **Cancel** while a query is running. They're here so a query can be run again while the SQL is collapsed.
 - **Row count and run time.**
 - **Table | Chart:** chooses how to view the results. Table is the default. Switching doesn't run the query again, and running a query keeps the current choice.
@@ -84,7 +84,7 @@ The bar between the two panes is always visible. It holds:
 
 ## Chart Builder
 
-- The chart editor takes the left third, at the full height of the page. It's the form, with the **Form | JSON** switch from the playground. The SQL and the chart share the right two thirds, one above the other.
+- The chart editor takes the left third at first, at the full height of the page. It's the form, with the **Form | JSON** switch from the playground. The SQL and the results share the rest, one above the other.
 - The editor scrolls on its own, so the chart stays in view while editing.
 - Without results, the editor's place shows a hint to run a query, so the SQL doesn't move when a query fails.
 - The chart updates as the form changes. If the config has a problem, the last valid chart stays visible but faded, next to the error.
@@ -123,8 +123,9 @@ Columns that share a name with another are skipped. If rows still repeat after s
 
 - [x] The page fills the window without scrolling as a whole, and starts with the SQL and results sharing the height equally.
 - [x] The database selector shows the current database. Changing it keeps the SQL and chart settings, and clears the results.
-- [x] Table and Chart show the same results, and switching between them sends no request.
-- [x] In Chart view, the chart editor takes the left third at full height, with the SQL above the chart on the right.
+- [x] Table and Chart show the same results, and switching between them sends no request or change to the chart editor.
+- [x] The chart editor takes the left third at full height, in both views, with the SQL above the results on the right. Dragging changes its width.
+- [x] Hiding the SQL slides it away, unless the system asks for reduced motion.
 - [x] Collapsing the SQL gives its space to the results. Expanding it restores the size, SQL, cursor, and undo history.
 - [x] A query can be run and cancelled while the SQL is collapsed.
 - [x] Results with a date and a numeric column draw a valid chart without changing any setting.

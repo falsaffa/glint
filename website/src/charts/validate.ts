@@ -42,6 +42,9 @@ function describeIssue(issue: z.core.$ZodIssue): Problem[] {
   if (issue.code === 'invalid_type' && issue.input === undefined && issue.message.endsWith('received undefined')) {
     return [{ path, message: `"${path.at(-1)}" is required.` }];
   }
+  if (issue.code === 'invalid_union' && issue.discriminator) {
+    return [{ path, message: `"${issue.discriminator}" must be one of: "series", "pie".` }];
+  }
   if (issue.code === 'invalid_value') {
     return [{ path, message: `Use ${issue.values.map((value) => JSON.stringify(value)).join(', ')}.` }];
   }

@@ -117,16 +117,29 @@ const series = z.strictObject({
     .optional(),
 });
 
-export const chartConfigSchema = z
+/** Settings that every type of chart has. */
+const common = {
+  version: z.literal(1),
+  title: z
+    .strictObject({
+      text,
+      subtitle: text.optional(),
+      align: z.enum(['left', 'center', 'right']).optional(),
+    })
+    .optional(),
+  legend: z
+    .strictObject({
+      show: z.boolean().optional().describe('The default is to show it when it tells things apart.'),
+      position: z.enum(['top', 'bottom', 'left', 'right']).optional(),
+    })
+    .optional(),
+};
+
+/** Bars, lines, or both, along an X axis. */
+const seriesChart = z
   .strictObject({
-    version: z.literal(1),
-    title: z
-      .strictObject({
-        text,
-        subtitle: text.optional(),
-        align: z.enum(['left', 'center', 'right']).optional(),
-      })
-      .optional(),
+    ...common,
+    type: z.literal('series'),
     x: xAxis,
     y: z.array(yAxis).min(1).max(2).optional().describe('One or two Y axes. The default is one on the left.'),
     series: z.array(series).min(1).max(50),
@@ -134,12 +147,6 @@ export const chartConfigSchema = z
       .enum(['vertical', 'horizontal'])
       .optional()
       .describe('Horizontal bars run from left to right.'),
-    legend: z
-      .strictObject({
-        show: z.boolean().optional().describe('The default is to show it for two or more series.'),
-        position: z.enum(['top', 'bottom', 'left', 'right']).optional(),
-      })
-      .optional(),
     tooltip: z
       .strictObject({
         show: z.boolean().optional(),
@@ -217,9 +224,47 @@ export const chartConfigSchema = z
     });
   });
 
+/** Shares of a whole: one slice for each row. */
+const pieChart = z.strictObject({
+  ...common,
+  type: z.literal('pie'),
+  slices: z
+    .strictObject({
+      column: columnName.describe('The column that names the slices.'),
+      names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+      colors: z.record(z.string(), color).optional().describe('Colors for particular slices.'),
+    })
+    .describe('One slice for each row.'),
+  value: z
+    .strictObject({ column: columnName.describe('The column with the size of each slice.'), format: valueFormat.optional() })
+    .describe('How big each slice is.'),
+  sort: z
+    .enum(['none', 'ascending', 'descending'])
+    .optional()
+    .describe("The order of the slices, clockwise from the top. The default is the query's own order."),
+  donut: z.boolean().optional().describe('Leave a hole in the middle.'),
+  labels: z
+    .strictObject({
+      show: z.boolean().optional().describe('The default is true.'),
+      content: z
+        .enum(['name', 'value', 'percent', 'name-value', 'name-percent'])
+        .optional()
+        .describe('The default is name-percent.'),
+    })
+    .optional()
+    .describe('Text next to each slice.'),
+  tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
+  colors: z.array(color).min(1).max(50).optional().describe('Colors for the slices, in order.'),
+});
+
+export const chartConfigSchema = z.discriminatedUnion('type', [seriesChart, pieChart]);
+
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
-export type SeriesConfig = ChartConfig['series'][number];
-export type YAxisConfig = NonNullable<ChartConfig['y']>[number];
+export type ChartType = ChartConfig['type'];
+export type SeriesChartConfig = z.infer<typeof seriesChart>;
+export type PieChartConfig = z.infer<typeof pieChart>;
+export type SeriesConfig = SeriesChartConfig['series'][number];
+export type YAxisConfig = NonNullable<SeriesChartConfig['y']>[number];
 export type Format = z.infer<typeof format>;
 export type ValueFormat = z.infer<typeof valueFormat>;
 

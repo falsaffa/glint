@@ -1,4 +1,4 @@
-import type { ChartConfig, SeriesConfig, YAxisConfig } from '../config';
+import type { ChartConfig, ChartType, PieChartConfig, SeriesChartConfig, SeriesConfig, YAxisConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import { parseNumber } from '../format';
 import { numericTypes, type ChartData } from '../resolve';
@@ -32,15 +32,16 @@ function setAt(container: unknown, [part, ...rest]: Path, value: unknown): unkno
   return copy;
 }
 
-export function setValue(config: ChartConfig, path: Path, value: unknown): ChartConfig {
+export function setValue<T extends ChartConfig>(config: T, path: Path, value: unknown): T {
   let next = setAt(config, path, value) as ChartConfig;
   const [top, index, field, subfield] = path;
 
-  if (top === 'series' && typeof index === 'number') {
+  if (top === 'series' && typeof index === 'number' && next.type === 'series') {
     const edit = (change: (series: SeriesConfig) => void) => {
-      const series = { ...next.series[index]! };
+      const chart = next as SeriesChartConfig;
+      const series = { ...chart.series[index]! };
       change(series);
-      next = { ...next, series: next.series.with(index, series) };
+      next = { ...chart, series: chart.series.with(index, series) };
     };
     if (field === 'type') {
       edit((series) => delete series[value === 'bar' ? 'line' : 'bar']);
@@ -66,14 +67,14 @@ export function setValue(config: ChartConfig, path: Path, value: unknown): Chart
       next = { ...next, title };
     }
   }
-  if (top === 'y') {
+  if (top === 'y' && next.type === 'series') {
     next = tidyAxes(next);
   }
-  return next;
+  return next as T;
 }
 
 /** Gives each axis an ID, and removes a lone axis that has no settings. */
-function tidyAxes(config: ChartConfig): ChartConfig {
+function tidyAxes(config: SeriesChartConfig): SeriesChartConfig {
   const y = config.y?.map((axis, i): YAxisConfig => ({ ...axis, id: axis.id ?? `axis${i + 1}` }));
   const referenced = [...config.series, ...(config.referenceLines ?? [])].some((item) => item.axis !== undefined);
   if (y?.length === 1 && Object.keys(y[0]!).length === 1 && !referenced) {
@@ -84,14 +85,14 @@ function tidyAxes(config: ChartConfig): ChartConfig {
   return { ...config, y };
 }
 
-export function addAxis(config: ChartConfig): ChartConfig {
+export function addAxis(config: SeriesChartConfig): SeriesChartConfig {
   const first = config.y?.[0] ?? { id: 'axis1' };
   const id = first.id === 'axis2' ? 'axis1' : 'axis2';
   return { ...config, y: [first, { id, position: first.position === 'right' ? 'left' : 'right' }] };
 }
 
 /** Removes an axis. Whatever used it moves to the remaining one. */
-export function removeAxis(config: ChartConfig, index: number): ChartConfig {
+export function removeAxis(config: SeriesChartConfig, index: number): SeriesChartConfig {
   const removed = config.y?.[index]?.id;
   const release = <T extends { axis?: string }>(item: T): T => {
     const next = { ...item };
@@ -100,7 +101,7 @@ export function removeAxis(config: ChartConfig, index: number): ChartConfig {
     }
     return next;
   };
-  const next: ChartConfig = {
+  const next: SeriesChartConfig = {
     ...config,
     y: config.y?.filter((_, i) => i !== index),
     series: config.series.map(release),
@@ -121,7 +122,7 @@ export function isNumeric(data: ChartData, column: number): boolean {
 }
 
 /** Adds a series like the last one, for the first numeric column that isn't in the chart yet. */
-export function addSeries(config: ChartConfig, data: ChartData): ChartConfig {
+export function addSeries(config: SeriesChartConfig, data: ChartData): SeriesChartConfig {
   const numeric = data.columns.filter((_, i) => isNumeric(data, i)).map((column) => column.name);
   const used = new Set([config.x.column, ...config.series.map((series) => series.column)]);
   const last = config.series.at(-1);
@@ -136,16 +137,52 @@ export function addSeries(config: ChartConfig, data: ChartData): ChartConfig {
   return { ...config, series: [...config.series, added] };
 }
 
-export function addItem(config: ChartConfig, list: 'referenceLines' | 'colors', item: unknown): ChartConfig {
-  return { ...config, [list]: [...(config[list] ?? []), item] };
+export function addItem<T extends ChartConfig>(config: T, list: 'referenceLines' | 'colors', item: unknown): T {
+  const items = (config as Record<string, unknown>)[list] as unknown[] | undefined;
+  return { ...config, [list]: [...(items ?? []), item] } as T;
 }
 
 /** Removes an item, and the list itself once it's empty. */
-export function removeItem(config: ChartConfig, list: 'series' | 'referenceLines' | 'colors', index: number): ChartConfig {
-  const items = (config[list] as unknown[]).filter((_, i) => i !== index);
-  const next = { ...config, [list]: items } as ChartConfig;
+export function removeItem<T extends ChartConfig>(config: T, list: 'series' | 'referenceLines' | 'colors', index: number): T {
+  const items = ((config as Record<string, unknown>)[list] as unknown[]).filter((_, i) => i !== index);
+  const next = { ...config, [list]: items } as Record<string, unknown>;
   if (items.length === 0 && list !== 'series') {
     delete next[list];
   }
-  return next;
+  return next as T;
+}
+
+/**
+ * Switches to another type of chart. Settings that every type has are kept,
+ * and the columns carry over where they can.
+ */
+export function changeType(config: ChartConfig, type: ChartType): ChartConfig {
+  if (config.type === type) {
+    return config;
+  }
+  const { version, title, legend, colors } = config;
+  const shared = { version, ...(title && { title }), ...(legend && { legend }), ...(colors && { colors }) };
+  const hidden = config.tooltip?.show === false ? { tooltip: { show: false } } : {};
+  if (config.type === 'series') {
+    const first = config.series[0]!;
+    const format = config.y?.[0]?.format;
+    const pie: PieChartConfig = {
+      ...shared,
+      ...hidden,
+      type: 'pie',
+      slices: { column: config.x.column },
+      value: { column: first.column, ...(format && { format }) },
+    };
+    return pie;
+  }
+  const format = config.value.format;
+  const series: SeriesChartConfig = {
+    ...shared,
+    ...hidden,
+    type: 'series',
+    x: { column: config.slices.column },
+    ...(format && { y: [{ id: 'axis1', format }] }),
+    series: [{ type: 'bar', column: config.value.column }],
+  };
+  return series;
 }

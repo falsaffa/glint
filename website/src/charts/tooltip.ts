@@ -1,5 +1,5 @@
 import { numberFormatter } from './format';
-import type { ResolvedChart } from './resolve';
+import type { ResolvedPieChart, ResolvedSeriesChart } from './resolve';
 import type { ChartTheme } from './theme';
 
 interface Hovered {
@@ -12,7 +12,7 @@ interface Hovered {
  * ever go into text nodes: never build HTML from them.
  */
 export function tooltipContent(
-  chart: ResolvedChart,
+  chart: ResolvedSeriesChart,
   colors: string[],
   theme: ChartTheme,
   params: unknown,
@@ -43,6 +43,25 @@ export function tooltipContent(
     root.append(row);
   }
   return root.hasChildNodes() ? root : '';
+}
+
+/** Builds the tooltip for a slice of a pie, again only from text nodes. */
+export function pieTooltipContent(chart: ResolvedPieChart, colors: string[], theme: ChartTheme, params: unknown): HTMLElement | string {
+  const { dataIndex } = params as Hovered;
+  const slice = chart.slices[dataIndex];
+  if (!slice) {
+    return '';
+  }
+  const write = numberFormatter(tooltipFormat(chart.config.value.format));
+  const share = numberFormatter({ type: 'percent', decimals: 1 })(slice.value / chart.total);
+  const root = document.createElement('div');
+  const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+  row.append(
+    element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: colors[dataIndex]! }),
+    element('span', slice.name, { color: theme.mutedText }),
+  );
+  root.append(row, element('div', `${write(slice.text)} · ${share}`, { fontWeight: '600', marginTop: '2px' }));
+  return root;
 }
 
 /** Tooltips show the full value even where the axis shortens it. */

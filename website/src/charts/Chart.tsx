@@ -69,9 +69,15 @@ export function ChartProblems({ problems }: { problems: Problem[] }) {
   );
 }
 
-function describe({ config, series, x }: ResolvedChart): string {
+function describe(chart: ResolvedChart): string {
+  const title = chart.config.title ? `${chart.config.title.text}. ` : '';
+  if ('slices' in chart) {
+    const { config, slices } = chart;
+    return `${title}A pie chart of ${config.value.column} by ${config.slices.column}, with ${slices.length} ${slices.length === 1 ? 'slice' : 'slices'}.`;
+  }
+  const { config, series, x } = chart;
   const types = [...new Set(config.series.map((item) => item.type))].join(' and ');
   const names = series.map((item) => item.name).join(', ');
   const size = x.type === 'category' ? `${x.labels.length} categories` : `values over ${x.type}`;
-  return `${config.title ? `${config.title.text}. ` : ''}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.`;
+  return `${title}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.`;
 }
