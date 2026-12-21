@@ -4,7 +4,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import type { ChartConfig, YAxisConfig } from './config';
 import { numberFormatter } from './format';
 import type { Point, ResolvedChart, ResolvedPieChart, ResolvedSeries, ResolvedSeriesChart } from './resolve';
-import type { ChartTheme } from './theme';
+import { seriesColors, sliceColors, type ChartTheme } from './theme';
 import { pieTooltipContent, tooltipContent } from './tooltip';
 
 type SeriesOption = BarSeriesOption | LineSeriesOption;
@@ -17,13 +17,6 @@ const maxDetailedBars = 1000;
 /** Step 3: turns a resolved chart into ECharts options. */
 export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCoreOption {
   return 'slices' in chart ? compilePie(chart, theme) : compileSeriesChart(chart, theme);
-}
-
-/** The color of each series. */
-export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): string[] {
-  return chart.series.map(
-    (series, i) => series.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra,
-  );
 }
 
 function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): EChartsCoreOption {
@@ -349,11 +342,6 @@ function compileReferenceLines(chart: ResolvedSeriesChart, theme: ChartTheme, ho
       },
     };
   });
-}
-
-/** The color of each slice. */
-export function sliceColors(chart: ResolvedPieChart, theme: ChartTheme): string[] {
-  return chart.slices.map((slice, i) => slice.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
 }
 
 function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOption {

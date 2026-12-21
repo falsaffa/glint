@@ -10,7 +10,7 @@ import { resolveChart } from '../resolve';
 import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
-import { addAxis, addSeries, removeAxis, removeItem, setValue } from './edit';
+import { addAxis, addSeries, removeAxis, removeItem, setSeriesSide, setValue } from './edit';
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
 
@@ -67,6 +67,26 @@ describe('changing a config', () => {
     expect(config.series[1]).toEqual({ type: 'bar', column: 'week_of_quarter' });
     const valid = validateConfig(config);
     expect(valid.ok && resolveChart(valid.value, sampleData).ok).toBe(true);
+  });
+
+  test('puts a series on the right axis, adding it, and takes it away when nothing uses it', () => {
+    const two: SeriesChartConfig = { ...base, series: [...base.series, { type: 'line', column: 'conversion_rate' }] };
+    const right = setSeriesSide(two, 1, 'right');
+    expect(right.y).toEqual([{ id: 'axis1' }, { id: 'axis2', position: 'right' }]);
+    expect(right.series[1]).toEqual({ type: 'line', column: 'conversion_rate', axis: 'axis2' });
+    expect(validateConfig(right).ok).toBe(true);
+    // Back on the left, the empty right axis goes away.
+    expect(setSeriesSide(right, 1, 'left')).toEqual(two);
+
+    // With everything on the right, the right axis is the only one, and stays on the right.
+    const allRight = setSeriesSide(right, 0, 'right');
+    expect(allRight.y).toEqual([{ id: 'axis2', position: 'right' }]);
+    expect(allRight.series).toEqual(two.series);
+    expect(setSeriesSide(allRight, 0, 'left').series[0]).toEqual({ type: 'bar', column: 'revenue', axis: 'axis1' });
+
+    // An axis with settings of its own stays, even with nothing on it.
+    const labeled = setValue(right, ['y', 1, 'label'], 'Rate');
+    expect(setSeriesSide(labeled, 1, 'left').y).toHaveLength(2);
   });
 
   test('removes a list along with its last item', () => {
@@ -178,6 +198,37 @@ describe('the form', () => {
     expect(latest.config.series[0]!.type).toBe('line');
     expect(field(container, 'series.*.line.curve')).not.toBeNull();
     expect(field(container, 'series.*.bar.width')).toBeNull();
+  });
+
+  test('switches a series between the left and right axes', () => {
+    const { latest, container } = show({ ...base, series: [...base.series, { type: 'line', column: 'conversion_rate' }] });
+    const axisSwitch = () => container.querySelectorAll<HTMLElement>('[data-path="series.*.axis"]')[1]!;
+    fireEvent.click(within(axisSwitch()).getByLabelText('Right axis'));
+    expect(latest.config.series[1]!.axis).toBe('axis2');
+    expect(screen.getByText('Y axes')).toBeTruthy();
+    fireEvent.click(within(axisSwitch()).getByLabelText('Left axis'));
+    expect(latest.config).not.toHaveProperty('y');
+  });
+
+  test('pictures each series in the colors and shape it is drawn with', () => {
+    show({
+      ...base,
+      series: [
+        { type: 'bar', column: 'revenue', splitBy: { column: 'quarter' } },
+        { type: 'line', column: 'conversion_rate', color: 'teal' },
+        { type: 'line', column: 'new_customers' },
+      ],
+    });
+    const [split, line, after] = screen.getAllByTestId('series-swatch');
+    const { palette } = chartThemes.light;
+    // The split series has a color for each quarter, so the series after it starts further along.
+    expect([...split!.querySelectorAll('rect')].map((bar) => bar.getAttribute('fill'))).toEqual([
+      palette[0],
+      palette[1],
+      palette[0],
+    ]);
+    expect(line!.querySelector('polyline')!.getAttribute('stroke')).toBe('teal');
+    expect(after!.querySelector('polyline')!.getAttribute('stroke')).toBe(palette[3]);
   });
 
   test('starts custom colors from the default ones', () => {

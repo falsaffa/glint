@@ -20,12 +20,25 @@ import { useMemo, type ReactNode } from 'react';
 
 import type { ChartConfig, ChartType, PieChartConfig, SeriesChartConfig } from '../config';
 import type { Path } from '../jsonSchema';
-import type { ChartData } from '../resolve';
-import { chartThemes } from '../theme';
-import type { Problem } from '../validate';
-import { addAxis, addItem, addSeries, changeType, removeAxis, removeItem, setValue } from './edit';
+import { resolveChart, type ChartData } from '../resolve';
+import { chartThemes, seriesColors } from '../theme';
+import { validateConfig, type Problem } from '../validate';
+import {
+  addAxis,
+  addItem,
+  addSeries,
+  axisSide,
+  changeType,
+  removeAxis,
+  removeItem,
+  seriesSide,
+  setSeriesSide,
+  setValue,
+  type Side,
+} from './edit';
 import { Field, FormContext, useChartForm } from './Field';
 import { FormatFields } from './FormatFields';
+import { SeriesSwatch } from './SeriesSwatch';
 
 interface Props {
   config: ChartConfig;
@@ -68,8 +81,28 @@ function useSeriesChart() {
   return { ...form, config: form.config as SeriesChartConfig };
 }
 
+/**
+ * The colors each series is drawn in, as the chart draws them: a split series
+ * has several, and shifts the colors of the series after it.
+ */
+function useSeriesColors(config: SeriesChartConfig, data: ChartData): string[][] {
+  const theme = chartThemes[useComputedColorScheme('light')];
+  return useMemo(() => {
+    const checked = validateConfig(config);
+    const resolved = checked.ok ? resolveChart(checked.value, data) : null;
+    const chart = resolved?.ok && 'series' in resolved.value ? resolved.value : null;
+    const drawn = chart ? seriesColors(chart, theme) : [];
+    return config.series.map((series, i) => {
+      const own = chart ? drawn.filter((_, j) => chart.series[j]!.config === chart.config.series[i]) : [];
+      // Until the chart can be drawn, each series has the color its place gives it.
+      return own.length > 0 ? own : [series.color ?? config.colors?.[i] ?? theme.palette[i] ?? theme.extra];
+    });
+  }, [config, data, theme]);
+}
+
 function SeriesChartSections() {
   const { config, data, change } = useSeriesChart();
+  const colors = useSeriesColors(config, data);
   return (
     // One section open at a time, so the form stays short.
     <Accordion defaultValue="x" variant="separated">
@@ -78,7 +111,7 @@ function SeriesChartSections() {
       </Section>
       <Section id="series" title="Series">
         {config.series.map((_, i) => (
-          <SeriesFields key={i} index={i} />
+          <SeriesFields key={i} index={i} colors={colors[i]!} />
         ))}
         <AddButton onClick={() => change(addSeries(config, data))}>Add series</AddButton>
       </Section>
@@ -224,35 +257,52 @@ function XFields() {
   );
 }
 
-function SeriesFields({ index }: { index: number }) {
+function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
   const { config, data, change } = useSeriesChart();
   const [open, { toggle }] = useDisclosure(false);
   const series = config.series[index]!;
   const path = (...rest: Path): Path => ['series', index, ...rest];
   const stacks = [...new Set(config.series.flatMap((item) => item.stack ?? []))];
+  // Two axes on the same side can't be told apart by side, so they're chosen by name.
+  const twoOnOneSide = config.y?.length === 2 && axisSide(config, 0) === axisSide(config, 1);
 
   return (
     <ItemCard
       title={series.name ?? series.column}
+      extra={<SeriesSwatch series={series} colors={colors} />}
       onRemove={config.series.length > 1 ? () => change(removeItem(config, 'series', index)) : undefined}
       removeLabel={`Remove series ${index + 1}`}
     >
-      <SegmentedControl
-        aria-label="Type"
-        data-path="series.*.type"
-        data={[
-          { value: 'bar', label: 'Bars' },
-          { value: 'line', label: 'Line' },
-        ]}
-        value={series.type}
-        onChange={(type) => change(setValue(config, path('type'), type))}
-      />
+      <Group gap="xs" wrap="nowrap" grow>
+        <SegmentedControl
+          aria-label="Type"
+          data-path="series.*.type"
+          data={[
+            { value: 'bar', label: 'Bars' },
+            { value: 'line', label: 'Line' },
+          ]}
+          value={series.type}
+          onChange={(type) => change(setValue(config, path('type'), type))}
+        />
+        {!twoOnOneSide && (
+          <SegmentedControl
+            aria-label="Y axis"
+            data-path="series.*.axis"
+            data={[
+              { value: 'left', label: 'Left axis' },
+              { value: 'right', label: 'Right axis' },
+            ]}
+            value={seriesSide(config, index)}
+            onChange={(side) => change(setSeriesSide(config, index, side as Side))}
+          />
+        )}
+      </Group>
       <Field path={path('name')} label="Name" placeholder={series.column} />
       <Pair>
         <Field path={path('column')} label="Y column" kind="number-column" required />
         <Field path={path('splitBy', 'column')} label="Split by" kind="column" placeholder="Don't split" />
       </Pair>
-      {config.y?.length === 2 && <AxisPicker path={path('axis')} />}
+      {twoOnOneSide && <AxisPicker path={path('axis')} />}
       <Button
         variant="light"
         color="gray"
@@ -423,19 +473,24 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 interface ItemCardProps {
   title: string;
+  /** Shown after the title, such as a picture of the series. */
+  extra?: ReactNode;
   onRemove?: () => void;
   removeLabel: string;
   children: ReactNode;
 }
 
-function ItemCard({ title, onRemove, removeLabel, children }: ItemCardProps) {
+function ItemCard({ title, extra, onRemove, removeLabel, children }: ItemCardProps) {
   return (
     <Card withBorder padding="sm">
       <Stack gap="sm">
         <Group justify="space-between" wrap="nowrap">
-          <Text fw={600} size="sm" truncate>
-            {title}
-          </Text>
+          <Group gap="xs" wrap="nowrap" miw={0}>
+            <Text fw={600} size="sm" truncate>
+              {title}
+            </Text>
+            {extra}
+          </Group>
           {onRemove && <RemoveButton label={removeLabel} onClick={onRemove} />}
         </Group>
         {children}

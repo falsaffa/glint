@@ -112,6 +112,73 @@ export function removeAxis(config: SeriesChartConfig, index: number): SeriesChar
   return tidyAxes(next);
 }
 
+export type Side = 'left' | 'right';
+
+/** Which side an axis is on: as set, or left for the first and right for the second. */
+export function axisSide(config: SeriesChartConfig, index: number): Side {
+  return config.y?.[index]?.position ?? (index === 0 ? 'left' : 'right');
+}
+
+/** The index of the axis a series or reference line uses. Without one, the first. */
+function axisIndex(config: SeriesChartConfig, axis: string | undefined): number {
+  return Math.max(0, config.y?.findIndex((item) => item.id === axis) ?? 0);
+}
+
+/** Which side a series' axis is on. */
+export function seriesSide(config: SeriesChartConfig, index: number): Side {
+  return axisSide(config, axisIndex(config, config.series[index]?.axis));
+}
+
+/**
+ * Puts a series on the axis on one side, adding that axis if there isn't one.
+ * An axis left with nothing on it, and no settings of its own, goes away.
+ */
+export function setSeriesSide(config: SeriesChartConfig, index: number, side: Side): SeriesChartConfig {
+  if (seriesSide(config, index) === side) {
+    return config;
+  }
+  let next = config.y?.some((_, i) => axisSide(config, i) === side) ? config : addAxis(config);
+  const target = next.y!.findIndex((_, i) => axisSide(next, i) === side);
+  if (target < 0) {
+    return config;
+  }
+  const release = <T extends { axis?: string }>(item: T): T => {
+    const copy = { ...item };
+    delete copy.axis;
+    return copy;
+  };
+  // The first axis is the default, so a series on it needn't name it.
+  const moved = (item: SeriesConfig) => (target === 0 ? release(item) : { ...item, axis: next.y![target]!.id });
+  next = { ...next, series: next.series.map((item, i) => (i === index ? moved(item) : item)) };
+  const users = [...next.series, ...(next.referenceLines ?? [])];
+  const unused = next.y!.findIndex(
+    (axis, i) =>
+      !users.some((item) => axisIndex(next, item.axis) === i) &&
+      Object.keys(axis).every((key) => key === 'id' || key === 'position'),
+  );
+  if (unused < 0 || next.y!.length < 2) {
+    return next;
+  }
+  // Everything is on the other axis now, which becomes the only one: everything uses it
+  // without saying so, and it keeps its side, even when it was second.
+  const kept = 1 - unused;
+  const lone: YAxisConfig = { ...next.y![kept]! };
+  if (axisSide(next, kept) === 'right') {
+    lone.position = 'right';
+  } else {
+    delete lone.position;
+  }
+  const single: SeriesChartConfig = {
+    ...next,
+    y: next.y!.map((axis, i) => (i === kept ? lone : axis)),
+    series: next.series.map(release),
+  };
+  if (next.referenceLines) {
+    single.referenceLines = next.referenceLines.map(release);
+  }
+  return removeAxis(single, unused);
+}
+
 /** Whether a column can be drawn as Y values, judging by its type and then its first value. */
 export function isNumeric(data: ChartData, column: number): boolean {
   if (numericTypes.has(data.columns[column]!.type)) {

@@ -1,3 +1,5 @@
+import type { ResolvedPieChart, ResolvedSeriesChart } from './resolve';
+
 export interface ChartTheme {
   surface: string;
   text: string;
@@ -30,3 +32,13 @@ export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
     extra: '#8a8a8a',
   },
 };
+
+/** The color of each series, in the order they're drawn. */
+export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): string[] {
+  return chart.series.map((series, i) => series.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+}
+
+/** The color of each slice. */
+export function sliceColors(chart: ResolvedPieChart, theme: ChartTheme): string[] {
+  return chart.slices.map((slice, i) => slice.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+}
