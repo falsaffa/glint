@@ -158,11 +158,16 @@ message RunChartRequest {
   repeated ChartFilterValue filters = 2;
 }
 
-// ChartFilterValue gives one of a chart's filters a period for one run.
+// ChartFilterValue gives one of a chart's filters a value for one run, of
+// the filter's kind or any.
 message ChartFilterValue {
   string filter_id = 1;
   oneof value {
     TimeRange time = 2;
+    TextValues text = 3;
+    NumberRange number = 4;
+    BoolValue boolean = 5;
+    AnyValue any = 6;
   }
 }
 

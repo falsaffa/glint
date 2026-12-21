@@ -39,6 +39,8 @@ type QueryError struct {
 	Detail   string
 	Hint     string
 	Position int32
+	// Code is Postgres's SQLSTATE, when Postgres gave the error.
+	Code string
 }
 
 func (e *QueryError) Error() string { return e.Message }
@@ -152,7 +154,7 @@ func queryError(ctx context.Context, err error, limits Limits) error {
 				return &QueryError{Message: "Run one statement at a time."}
 			}
 		}
-		return &QueryError{Message: pgErr.Message, Detail: pgErr.Detail, Hint: pgErr.Hint, Position: pgErr.Position}
+		return &QueryError{Message: pgErr.Message, Detail: pgErr.Detail, Hint: pgErr.Hint, Position: pgErr.Position, Code: pgErr.Code}
 	}
 	var tooLong *pgproto3.ExceededMaxBodyLenErr
 	if errors.As(err, &tooLong) {

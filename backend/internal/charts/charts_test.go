@@ -465,6 +465,18 @@ func TestRunningAChartUsesItsOwnSQLAndFilters(t *testing.T) {
 		t.Errorf("ran %+v", r)
 	}
 
+	// Every kind of value goes through, with the filter's name for messages.
+	if _, err := runChart(ada, &glintv1.ChartFilterValue{FilterId: orderDate().Id, Value: &glintv1.ChartFilterValue_Any{Any: &glintv1.AnyValue{}}}); err != nil {
+		t.Fatal(err)
+	}
+	r = f.runner.runs[len(f.runner.runs)-1]
+	if len(r.values) != 1 || r.values[0].GetAny() == nil || r.values[0].Name != "Order date" {
+		t.Errorf("ran %+v", r)
+	}
+	if res, err := runChart(ada, &glintv1.ChartFilterValue{FilterId: orderDate().Id}); err != nil || res.GetError().GetMessage() != "Choose a value for the filter “Order date”." {
+		t.Errorf("no value gave %v, %v", res, err)
+	}
+
 	res, err := runChart(ada, &glintv1.ChartFilterValue{FilterId: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Value: &glintv1.ChartFilterValue_Time{Time: lastMonth}})
 	if err != nil || !strings.HasPrefix(res.GetError().GetMessage(), "This chart doesn't have one of the filters any more.") {
 		t.Errorf("an unknown filter gave %v, %v", res, err)

@@ -220,6 +220,7 @@ message FilterValue {
     BoolValue boolean = 5;
     AnyValue any = 6;
   }
+  string name = 7; // the filter's, so a message about its value can name it
 }
 
 message ChartFilter { /* … as now, and: */ FilterKind kind = 4; }

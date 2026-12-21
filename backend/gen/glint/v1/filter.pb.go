@@ -488,8 +488,8 @@ func (x *TextRange) GetEnd() int32 {
 	return 0
 }
 
-// FilterValue gives targets a period in place of what their SQL says, for one
-// run.
+// FilterValue gives targets a value in place of what their SQL says, for one
+// run. Its kind must be the targets' kind, except any, which fits every kind.
 type FilterValue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The targets, as FilterTarget.target gives them.
@@ -497,7 +497,13 @@ type FilterValue struct {
 	// Types that are valid to be assigned to Value:
 	//
 	//	*FilterValue_Time
-	Value         isFilterValue_Value `protobuf_oneof:"value"`
+	//	*FilterValue_Text
+	//	*FilterValue_Number
+	//	*FilterValue_Boolean
+	//	*FilterValue_Any
+	Value isFilterValue_Value `protobuf_oneof:"value"`
+	// The filter's name, so a message about its value can say which it is.
+	Name          string `protobuf:"bytes,7,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -555,6 +561,49 @@ func (x *FilterValue) GetTime() *TimeRange {
 	return nil
 }
 
+func (x *FilterValue) GetText() *TextValues {
+	if x != nil {
+		if x, ok := x.Value.(*FilterValue_Text); ok {
+			return x.Text
+		}
+	}
+	return nil
+}
+
+func (x *FilterValue) GetNumber() *NumberRange {
+	if x != nil {
+		if x, ok := x.Value.(*FilterValue_Number); ok {
+			return x.Number
+		}
+	}
+	return nil
+}
+
+func (x *FilterValue) GetBoolean() *BoolValue {
+	if x != nil {
+		if x, ok := x.Value.(*FilterValue_Boolean); ok {
+			return x.Boolean
+		}
+	}
+	return nil
+}
+
+func (x *FilterValue) GetAny() *AnyValue {
+	if x != nil {
+		if x, ok := x.Value.(*FilterValue_Any); ok {
+			return x.Any
+		}
+	}
+	return nil
+}
+
+func (x *FilterValue) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type isFilterValue_Value interface {
 	isFilterValue_Value()
 }
@@ -563,7 +612,68 @@ type FilterValue_Time struct {
 	Time *TimeRange `protobuf:"bytes,2,opt,name=time,proto3,oneof"`
 }
 
+type FilterValue_Text struct {
+	Text *TextValues `protobuf:"bytes,3,opt,name=text,proto3,oneof"`
+}
+
+type FilterValue_Number struct {
+	Number *NumberRange `protobuf:"bytes,4,opt,name=number,proto3,oneof"`
+}
+
+type FilterValue_Boolean struct {
+	Boolean *BoolValue `protobuf:"bytes,5,opt,name=boolean,proto3,oneof"`
+}
+
+type FilterValue_Any struct {
+	Any *AnyValue `protobuf:"bytes,6,opt,name=any,proto3,oneof"`
+}
+
 func (*FilterValue_Time) isFilterValue_Value() {}
+
+func (*FilterValue_Text) isFilterValue_Value() {}
+
+func (*FilterValue_Number) isFilterValue_Value() {}
+
+func (*FilterValue_Boolean) isFilterValue_Value() {}
+
+func (*FilterValue_Any) isFilterValue_Value() {}
+
+// AnyValue means no condition at all: every row passes.
+type AnyValue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnyValue) Reset() {
+	*x = AnyValue{}
+	mi := &file_glint_v1_filter_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnyValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnyValue) ProtoMessage() {}
+
+func (x *AnyValue) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_filter_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnyValue.ProtoReflect.Descriptor instead.
+func (*AnyValue) Descriptor() ([]byte, []int) {
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{5}
+}
 
 // TextValues is a list of values, or every value but them when negated.
 type TextValues struct {
@@ -576,7 +686,7 @@ type TextValues struct {
 
 func (x *TextValues) Reset() {
 	*x = TextValues{}
-	mi := &file_glint_v1_filter_proto_msgTypes[5]
+	mi := &file_glint_v1_filter_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +698,7 @@ func (x *TextValues) String() string {
 func (*TextValues) ProtoMessage() {}
 
 func (x *TextValues) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[5]
+	mi := &file_glint_v1_filter_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +711,7 @@ func (x *TextValues) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextValues.ProtoReflect.Descriptor instead.
 func (*TextValues) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *TextValues) GetValues() []string {
@@ -630,7 +740,7 @@ type NumberRange struct {
 
 func (x *NumberRange) Reset() {
 	*x = NumberRange{}
-	mi := &file_glint_v1_filter_proto_msgTypes[6]
+	mi := &file_glint_v1_filter_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -642,7 +752,7 @@ func (x *NumberRange) String() string {
 func (*NumberRange) ProtoMessage() {}
 
 func (x *NumberRange) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[6]
+	mi := &file_glint_v1_filter_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -655,7 +765,7 @@ func (x *NumberRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NumberRange.ProtoReflect.Descriptor instead.
 func (*NumberRange) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *NumberRange) GetFrom() *NumberBound {
@@ -684,7 +794,7 @@ type NumberBound struct {
 
 func (x *NumberBound) Reset() {
 	*x = NumberBound{}
-	mi := &file_glint_v1_filter_proto_msgTypes[7]
+	mi := &file_glint_v1_filter_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +806,7 @@ func (x *NumberBound) String() string {
 func (*NumberBound) ProtoMessage() {}
 
 func (x *NumberBound) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[7]
+	mi := &file_glint_v1_filter_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +819,7 @@ func (x *NumberBound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NumberBound.ProtoReflect.Descriptor instead.
 func (*NumberBound) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *NumberBound) GetValue() string {
@@ -738,7 +848,7 @@ type BoolValue struct {
 
 func (x *BoolValue) Reset() {
 	*x = BoolValue{}
-	mi := &file_glint_v1_filter_proto_msgTypes[8]
+	mi := &file_glint_v1_filter_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +860,7 @@ func (x *BoolValue) String() string {
 func (*BoolValue) ProtoMessage() {}
 
 func (x *BoolValue) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[8]
+	mi := &file_glint_v1_filter_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +873,7 @@ func (x *BoolValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BoolValue.ProtoReflect.Descriptor instead.
 func (*BoolValue) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *BoolValue) GetValue() bool {
@@ -795,7 +905,7 @@ type TimeRange struct {
 
 func (x *TimeRange) Reset() {
 	*x = TimeRange{}
-	mi := &file_glint_v1_filter_proto_msgTypes[9]
+	mi := &file_glint_v1_filter_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +917,7 @@ func (x *TimeRange) String() string {
 func (*TimeRange) ProtoMessage() {}
 
 func (x *TimeRange) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[9]
+	mi := &file_glint_v1_filter_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +930,7 @@ func (x *TimeRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeRange.ProtoReflect.Descriptor instead.
 func (*TimeRange) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TimeRange) GetRange() isTimeRange_Range {
@@ -888,7 +998,7 @@ type AllTime struct {
 
 func (x *AllTime) Reset() {
 	*x = AllTime{}
-	mi := &file_glint_v1_filter_proto_msgTypes[10]
+	mi := &file_glint_v1_filter_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +1010,7 @@ func (x *AllTime) String() string {
 func (*AllTime) ProtoMessage() {}
 
 func (x *AllTime) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[10]
+	mi := &file_glint_v1_filter_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +1023,7 @@ func (x *AllTime) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllTime.ProtoReflect.Descriptor instead.
 func (*AllTime) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{11}
 }
 
 // AbsoluteRange runs between fixed times. Either end can be left open, but not
@@ -928,7 +1038,7 @@ type AbsoluteRange struct {
 
 func (x *AbsoluteRange) Reset() {
 	*x = AbsoluteRange{}
-	mi := &file_glint_v1_filter_proto_msgTypes[11]
+	mi := &file_glint_v1_filter_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -940,7 +1050,7 @@ func (x *AbsoluteRange) String() string {
 func (*AbsoluteRange) ProtoMessage() {}
 
 func (x *AbsoluteRange) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[11]
+	mi := &file_glint_v1_filter_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -953,7 +1063,7 @@ func (x *AbsoluteRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbsoluteRange.ProtoReflect.Descriptor instead.
 func (*AbsoluteRange) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AbsoluteRange) GetFrom() *TimeBound {
@@ -984,7 +1094,7 @@ type TimeBound struct {
 
 func (x *TimeBound) Reset() {
 	*x = TimeBound{}
-	mi := &file_glint_v1_filter_proto_msgTypes[12]
+	mi := &file_glint_v1_filter_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1106,7 @@ func (x *TimeBound) String() string {
 func (*TimeBound) ProtoMessage() {}
 
 func (x *TimeBound) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[12]
+	mi := &file_glint_v1_filter_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1119,7 @@ func (x *TimeBound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimeBound.ProtoReflect.Descriptor instead.
 func (*TimeBound) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TimeBound) GetValue() string {
@@ -1039,7 +1149,7 @@ type RelativeRange struct {
 
 func (x *RelativeRange) Reset() {
 	*x = RelativeRange{}
-	mi := &file_glint_v1_filter_proto_msgTypes[13]
+	mi := &file_glint_v1_filter_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1051,7 +1161,7 @@ func (x *RelativeRange) String() string {
 func (*RelativeRange) ProtoMessage() {}
 
 func (x *RelativeRange) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_filter_proto_msgTypes[13]
+	mi := &file_glint_v1_filter_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1064,7 +1174,7 @@ func (x *RelativeRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelativeRange.ProtoReflect.Descriptor instead.
 func (*RelativeRange) Descriptor() ([]byte, []int) {
-	return file_glint_v1_filter_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_filter_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RelativeRange) GetKind() RelativeKind {
@@ -1118,11 +1228,18 @@ const file_glint_v1_filter_proto_rawDesc = "" +
 	"\x06ranges\x18\x06 \x03(\v2\x13.glint.v1.TextRangeR\x06ranges\"3\n" +
 	"\tTextRange\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x05R\x05start\x12\x10\n" +
-	"\x03end\x18\x02 \x01(\x05R\x03end\"[\n" +
+	"\x03end\x18\x02 \x01(\x05R\x03end\"\xa5\x02\n" +
 	"\vFilterValue\x12\x18\n" +
 	"\atargets\x18\x01 \x03(\tR\atargets\x12)\n" +
-	"\x04time\x18\x02 \x01(\v2\x13.glint.v1.TimeRangeH\x00R\x04timeB\a\n" +
-	"\x05value\">\n" +
+	"\x04time\x18\x02 \x01(\v2\x13.glint.v1.TimeRangeH\x00R\x04time\x12*\n" +
+	"\x04text\x18\x03 \x01(\v2\x14.glint.v1.TextValuesH\x00R\x04text\x12/\n" +
+	"\x06number\x18\x04 \x01(\v2\x15.glint.v1.NumberRangeH\x00R\x06number\x12/\n" +
+	"\aboolean\x18\x05 \x01(\v2\x13.glint.v1.BoolValueH\x00R\aboolean\x12&\n" +
+	"\x03any\x18\x06 \x01(\v2\x12.glint.v1.AnyValueH\x00R\x03any\x12\x12\n" +
+	"\x04name\x18\a \x01(\tR\x04nameB\a\n" +
+	"\x05value\"\n" +
+	"\n" +
+	"\bAnyValue\">\n" +
 	"\n" +
 	"TextValues\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06values\x12\x18\n" +
@@ -1187,7 +1304,7 @@ func file_glint_v1_filter_proto_rawDescGZIP() []byte {
 }
 
 var file_glint_v1_filter_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_glint_v1_filter_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_glint_v1_filter_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_glint_v1_filter_proto_goTypes = []any{
 	(FilterKind)(0),             // 0: glint.v1.FilterKind
 	(RelativeKind)(0),           // 1: glint.v1.RelativeKind
@@ -1197,41 +1314,46 @@ var file_glint_v1_filter_proto_goTypes = []any{
 	(*FilterTarget)(nil),        // 5: glint.v1.FilterTarget
 	(*TextRange)(nil),           // 6: glint.v1.TextRange
 	(*FilterValue)(nil),         // 7: glint.v1.FilterValue
-	(*TextValues)(nil),          // 8: glint.v1.TextValues
-	(*NumberRange)(nil),         // 9: glint.v1.NumberRange
-	(*NumberBound)(nil),         // 10: glint.v1.NumberBound
-	(*BoolValue)(nil),           // 11: glint.v1.BoolValue
-	(*TimeRange)(nil),           // 12: glint.v1.TimeRange
-	(*AllTime)(nil),             // 13: glint.v1.AllTime
-	(*AbsoluteRange)(nil),       // 14: glint.v1.AbsoluteRange
-	(*TimeBound)(nil),           // 15: glint.v1.TimeBound
-	(*RelativeRange)(nil),       // 16: glint.v1.RelativeRange
+	(*AnyValue)(nil),            // 8: glint.v1.AnyValue
+	(*TextValues)(nil),          // 9: glint.v1.TextValues
+	(*NumberRange)(nil),         // 10: glint.v1.NumberRange
+	(*NumberBound)(nil),         // 11: glint.v1.NumberBound
+	(*BoolValue)(nil),           // 12: glint.v1.BoolValue
+	(*TimeRange)(nil),           // 13: glint.v1.TimeRange
+	(*AllTime)(nil),             // 14: glint.v1.AllTime
+	(*AbsoluteRange)(nil),       // 15: glint.v1.AbsoluteRange
+	(*TimeBound)(nil),           // 16: glint.v1.TimeBound
+	(*RelativeRange)(nil),       // 17: glint.v1.RelativeRange
 }
 var file_glint_v1_filter_proto_depIdxs = []int32{
 	5,  // 0: glint.v1.FindFiltersResponse.targets:type_name -> glint.v1.FilterTarget
 	0,  // 1: glint.v1.FilterTarget.kind:type_name -> glint.v1.FilterKind
-	12, // 2: glint.v1.FilterTarget.written:type_name -> glint.v1.TimeRange
-	8,  // 3: glint.v1.FilterTarget.written_text:type_name -> glint.v1.TextValues
-	9,  // 4: glint.v1.FilterTarget.written_number:type_name -> glint.v1.NumberRange
-	11, // 5: glint.v1.FilterTarget.written_boolean:type_name -> glint.v1.BoolValue
+	13, // 2: glint.v1.FilterTarget.written:type_name -> glint.v1.TimeRange
+	9,  // 3: glint.v1.FilterTarget.written_text:type_name -> glint.v1.TextValues
+	10, // 4: glint.v1.FilterTarget.written_number:type_name -> glint.v1.NumberRange
+	12, // 5: glint.v1.FilterTarget.written_boolean:type_name -> glint.v1.BoolValue
 	6,  // 6: glint.v1.FilterTarget.ranges:type_name -> glint.v1.TextRange
-	12, // 7: glint.v1.FilterValue.time:type_name -> glint.v1.TimeRange
-	10, // 8: glint.v1.NumberRange.from:type_name -> glint.v1.NumberBound
-	10, // 9: glint.v1.NumberRange.to:type_name -> glint.v1.NumberBound
-	13, // 10: glint.v1.TimeRange.all_time:type_name -> glint.v1.AllTime
-	14, // 11: glint.v1.TimeRange.absolute:type_name -> glint.v1.AbsoluteRange
-	16, // 12: glint.v1.TimeRange.relative:type_name -> glint.v1.RelativeRange
-	15, // 13: glint.v1.AbsoluteRange.from:type_name -> glint.v1.TimeBound
-	15, // 14: glint.v1.AbsoluteRange.to:type_name -> glint.v1.TimeBound
-	1,  // 15: glint.v1.RelativeRange.kind:type_name -> glint.v1.RelativeKind
-	2,  // 16: glint.v1.RelativeRange.unit:type_name -> glint.v1.TimeUnit
-	3,  // 17: glint.v1.FilterService.FindFilters:input_type -> glint.v1.FindFiltersRequest
-	4,  // 18: glint.v1.FilterService.FindFilters:output_type -> glint.v1.FindFiltersResponse
-	18, // [18:19] is the sub-list for method output_type
-	17, // [17:18] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	13, // 7: glint.v1.FilterValue.time:type_name -> glint.v1.TimeRange
+	9,  // 8: glint.v1.FilterValue.text:type_name -> glint.v1.TextValues
+	10, // 9: glint.v1.FilterValue.number:type_name -> glint.v1.NumberRange
+	12, // 10: glint.v1.FilterValue.boolean:type_name -> glint.v1.BoolValue
+	8,  // 11: glint.v1.FilterValue.any:type_name -> glint.v1.AnyValue
+	11, // 12: glint.v1.NumberRange.from:type_name -> glint.v1.NumberBound
+	11, // 13: glint.v1.NumberRange.to:type_name -> glint.v1.NumberBound
+	14, // 14: glint.v1.TimeRange.all_time:type_name -> glint.v1.AllTime
+	15, // 15: glint.v1.TimeRange.absolute:type_name -> glint.v1.AbsoluteRange
+	17, // 16: glint.v1.TimeRange.relative:type_name -> glint.v1.RelativeRange
+	16, // 17: glint.v1.AbsoluteRange.from:type_name -> glint.v1.TimeBound
+	16, // 18: glint.v1.AbsoluteRange.to:type_name -> glint.v1.TimeBound
+	1,  // 19: glint.v1.RelativeRange.kind:type_name -> glint.v1.RelativeKind
+	2,  // 20: glint.v1.RelativeRange.unit:type_name -> glint.v1.TimeUnit
+	3,  // 21: glint.v1.FilterService.FindFilters:input_type -> glint.v1.FindFiltersRequest
+	4,  // 22: glint.v1.FilterService.FindFilters:output_type -> glint.v1.FindFiltersResponse
+	22, // [22:23] is the sub-list for method output_type
+	21, // [21:22] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_filter_proto_init() }
@@ -1241,8 +1363,12 @@ func file_glint_v1_filter_proto_init() {
 	}
 	file_glint_v1_filter_proto_msgTypes[4].OneofWrappers = []any{
 		(*FilterValue_Time)(nil),
+		(*FilterValue_Text)(nil),
+		(*FilterValue_Number)(nil),
+		(*FilterValue_Boolean)(nil),
+		(*FilterValue_Any)(nil),
 	}
-	file_glint_v1_filter_proto_msgTypes[9].OneofWrappers = []any{
+	file_glint_v1_filter_proto_msgTypes[10].OneofWrappers = []any{
 		(*TimeRange_AllTime)(nil),
 		(*TimeRange_Absolute)(nil),
 		(*TimeRange_Relative)(nil),
@@ -1253,7 +1379,7 @@ func file_glint_v1_filter_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_filter_proto_rawDesc), len(file_glint_v1_filter_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

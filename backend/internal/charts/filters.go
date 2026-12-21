@@ -148,7 +148,22 @@ func (s *Service) RunChart(ctx context.Context, req *connect.Request[glintv1.Run
 		}
 		delete(byID, v.FilterId)
 		used = append(used, f)
-		values = append(values, &glintv1.FilterValue{Targets: f.Targets, Value: &glintv1.FilterValue_Time{Time: v.GetTime()}})
+		value := &glintv1.FilterValue{Targets: f.Targets, Name: f.Name}
+		switch x := v.Value.(type) {
+		case *glintv1.ChartFilterValue_Time:
+			value.Value = &glintv1.FilterValue_Time{Time: x.Time}
+		case *glintv1.ChartFilterValue_Text:
+			value.Value = &glintv1.FilterValue_Text{Text: x.Text}
+		case *glintv1.ChartFilterValue_Number:
+			value.Value = &glintv1.FilterValue_Number{Number: x.Number}
+		case *glintv1.ChartFilterValue_Boolean:
+			value.Value = &glintv1.FilterValue_Boolean{Boolean: x.Boolean}
+		case *glintv1.ChartFilterValue_Any:
+			value.Value = &glintv1.FilterValue_Any{Any: x.Any}
+		default:
+			return refuse(fmt.Sprintf("Choose a value for the filter “%s”.", f.Name))
+		}
+		values = append(values, value)
 	}
 	if len(values) > 0 {
 		found, err := s.Runner.FindTargets(ctx, c.ConnectionID, c.SQL)

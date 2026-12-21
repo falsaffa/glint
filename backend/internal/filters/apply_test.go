@@ -206,3 +206,148 @@ func TestParametersMatchTheColumnType(t *testing.T) {
 		t.Errorf("a text column gave %v", err)
 	}
 }
+
+func TestApplyingOtherKinds(t *testing.T) {
+	sql := `SELECT * FROM orders o
+WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_paid AND o.created_at >= '2026-01-01'`
+	found := Find(sql, orders)
+	keyOf := func(k Kind) string {
+		for _, target := range found.Targets {
+			if target.Kind == k {
+				return target.Key
+			}
+		}
+		t.Fatalf("no %s target in %+v", k, found.Targets)
+		return ""
+	}
+	text, num, boolean := keyOf(Text), keyOf(Number), keyOf(Boolean)
+	rest := " AND o.created_at >= '2026-01-01'"
+
+	tests := []struct {
+		name   string
+		value  Value
+		want   string
+		params []string
+	}{
+		{
+			name:   "is one of",
+			value:  Value{Targets: []string{text}, Text: &TextValues{Values: []string{"paid", `a "quoted", {braced} \ value`}}},
+			want:   "WHERE (o.status = ANY($1)) AND o.total >= 10 AND o.total < 100 AND o.is_paid",
+			params: []string{`{"paid","a \"quoted\", {braced} \\ value"}`},
+		},
+		{
+			name:   "is not one of",
+			value:  Value{Targets: []string{text}, Text: &TextValues{Values: []string{"paid"}, Negated: true}},
+			want:   "WHERE (o.status <> ALL($1)) AND",
+			params: []string{`{"paid"}`},
+		},
+		{
+			name:   "between",
+			value:  Value{Targets: []string{num}, Number: &NumberRange{From: &NumberBound{"5", true}, To: &NumberBound{"9.99", true}}},
+			want:   "AND (o.total >= $1 AND o.total <= $2) AND TRUE AND o.is_paid",
+			params: []string{"5", "9.99"},
+		},
+		{
+			name:   "equals",
+			value:  Value{Targets: []string{num}, Number: &NumberRange{From: &NumberBound{"5", true}, To: &NumberBound{"5", true}}},
+			want:   "AND (o.total = $1) AND TRUE AND",
+			params: []string{"5"},
+		},
+		{
+			name:   "over",
+			value:  Value{Targets: []string{num}, Number: &NumberRange{From: &NumberBound{"5", false}}},
+			want:   "AND (o.total > $1) AND TRUE AND",
+			params: []string{"5"},
+		},
+		{
+			name:   "false",
+			value:  Value{Targets: []string{boolean}, Bool: &BoolValue{Value: false}},
+			want:   "AND o.total < 100 AND (o.is_paid = $1)" + rest,
+			params: []string{"false"},
+		},
+		{
+			name:  "any",
+			value: Value{Targets: []string{num}, Any: true},
+			want:  "AND TRUE AND TRUE AND o.is_paid",
+		},
+	}
+	types := map[Kind]uint32{Text: pgtype.TextArrayOID, Number: pgtype.NumericOID, Boolean: pgtype.BoolOID}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			applied, err := Apply(sql, orders, []Value{tt.value}, now, newYork)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(applied.SQL, tt.want) {
+				t.Errorf("got\n%s\nwant it to contain\n%s", applied.SQL, tt.want)
+			}
+			kind, _ := tt.value.kind()
+			var got []string
+			for _, p := range applied.Params {
+				text, err := p.Format(types[kind], newYork)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, text)
+			}
+			if strings.Join(got, "|") != strings.Join(tt.params, "|") {
+				t.Errorf("params %q, want %q", got, tt.params)
+			}
+		})
+	}
+}
+
+func TestValuesOfTheWrongKindAreRefused(t *testing.T) {
+	sql := `SELECT * FROM orders o WHERE o.status = 'paid' AND o.total > 10 AND o.created_at >= '2026-01-01'`
+	found := Find(sql, orders)
+	tests := []struct {
+		value Value
+		want  string
+	}{
+		{Value{Name: "Status", Targets: []string{found.Targets[0].Key}, Number: &NumberRange{From: &NumberBound{"1", true}}}, "The filter “Status” holds numbers, and the conditions on o.status"},
+		{Value{Targets: []string{found.Targets[1].Key}, Range: since("2026-01-01")}, "aren't dates"},
+		{Value{Name: "Total", Targets: []string{found.Targets[1].Key}, Number: &NumberRange{From: &NumberBound{"abc", true}}}, "The filter “Total” needs a number, and “abc” isn't one."},
+		{Value{Name: "Total", Targets: []string{found.Targets[1].Key}, Number: &NumberRange{}}, "needs a number"},
+		{Value{Name: "Status", Targets: []string{found.Targets[0].Key}, Text: &TextValues{}}, "The filter “Status” has no values."},
+	}
+	for _, tt := range tests {
+		_, err := Apply(sql, orders, []Value{tt.value}, now, newYork)
+		var e *Error
+		if !errors.As(err, &e) || !strings.Contains(e.Message, tt.want) {
+			t.Errorf("got %v, want %q", err, tt.want)
+		}
+	}
+}
+
+func TestOtherParametersMatchTheColumnType(t *testing.T) {
+	tests := []struct {
+		param Param
+		oid   uint32
+		want  string
+		err   string
+	}{
+		{Param{kind: number, number: "42"}, pgtype.Int4OID, "42", ""},
+		{Param{kind: number, number: " 9.5 "}, pgtype.NumericOID, "9.5", ""},
+		{Param{kind: number, number: "9.5"}, pgtype.Int4OID, "", "needs a whole number"},
+		{Param{kind: number, number: "99999"}, pgtype.Int2OID, "", "needs a whole number"},
+		{Param{kind: number, number: "NaN"}, pgtype.Float8OID, "", "isn't one"},
+		{Param{kind: boolean, boolean: true}, pgtype.BoolOID, "true", ""},
+		{Param{kind: boolean, boolean: true}, pgtype.TextOID, "", "true or false"},
+		{Param{kind: textList, list: []string{"1", "2"}}, pgtype.Int8ArrayOID, `{"1","2"}`, ""},
+		{Param{kind: textList, list: []string{"1", "x"}}, pgtype.Int8ArrayOID, "", "“x” isn't one"},
+		{Param{kind: textList, list: []string{"6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d4e"}}, pgtype.UUIDArrayOID, `{"6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d4e"}`, ""},
+		{Param{kind: textList, list: []string{"nope"}}, pgtype.UUIDArrayOID, "", "is for IDs"},
+		// An enum's array type is the database's own, so Postgres checks its values.
+		{Param{kind: textList, list: []string{"online"}}, 91234, `{"online"}`, ""},
+	}
+	for _, tt := range tests {
+		tt.param.filter = "The filter “F”"
+		got, err := tt.param.Format(tt.oid, newYork)
+		switch {
+		case tt.err == "" && (err != nil || got != tt.want):
+			t.Errorf("%+v: got %q, %v, want %q", tt.param, got, err, tt.want)
+		case tt.err != "" && (err == nil || !strings.Contains(err.Error(), tt.err) || !strings.Contains(err.Error(), "“F”")):
+			t.Errorf("%+v: got %v, want %q", tt.param, err, tt.err)
+		}
+	}
+}

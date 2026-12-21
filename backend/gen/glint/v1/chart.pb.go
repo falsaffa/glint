@@ -1208,13 +1208,18 @@ func (x *RunChartRequest) GetFilters() []*ChartFilterValue {
 	return nil
 }
 
-// ChartFilterValue gives one of a chart's filters a period for one run.
+// ChartFilterValue gives one of a chart's filters a value for one run, of
+// the filter's kind or any.
 type ChartFilterValue struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	FilterId string                 `protobuf:"bytes,1,opt,name=filter_id,json=filterId,proto3" json:"filter_id,omitempty"`
 	// Types that are valid to be assigned to Value:
 	//
 	//	*ChartFilterValue_Time
+	//	*ChartFilterValue_Text
+	//	*ChartFilterValue_Number
+	//	*ChartFilterValue_Boolean
+	//	*ChartFilterValue_Any
 	Value         isChartFilterValue_Value `protobuf_oneof:"value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1273,6 +1278,42 @@ func (x *ChartFilterValue) GetTime() *TimeRange {
 	return nil
 }
 
+func (x *ChartFilterValue) GetText() *TextValues {
+	if x != nil {
+		if x, ok := x.Value.(*ChartFilterValue_Text); ok {
+			return x.Text
+		}
+	}
+	return nil
+}
+
+func (x *ChartFilterValue) GetNumber() *NumberRange {
+	if x != nil {
+		if x, ok := x.Value.(*ChartFilterValue_Number); ok {
+			return x.Number
+		}
+	}
+	return nil
+}
+
+func (x *ChartFilterValue) GetBoolean() *BoolValue {
+	if x != nil {
+		if x, ok := x.Value.(*ChartFilterValue_Boolean); ok {
+			return x.Boolean
+		}
+	}
+	return nil
+}
+
+func (x *ChartFilterValue) GetAny() *AnyValue {
+	if x != nil {
+		if x, ok := x.Value.(*ChartFilterValue_Any); ok {
+			return x.Any
+		}
+	}
+	return nil
+}
+
 type isChartFilterValue_Value interface {
 	isChartFilterValue_Value()
 }
@@ -1281,7 +1322,31 @@ type ChartFilterValue_Time struct {
 	Time *TimeRange `protobuf:"bytes,2,opt,name=time,proto3,oneof"`
 }
 
+type ChartFilterValue_Text struct {
+	Text *TextValues `protobuf:"bytes,3,opt,name=text,proto3,oneof"`
+}
+
+type ChartFilterValue_Number struct {
+	Number *NumberRange `protobuf:"bytes,4,opt,name=number,proto3,oneof"`
+}
+
+type ChartFilterValue_Boolean struct {
+	Boolean *BoolValue `protobuf:"bytes,5,opt,name=boolean,proto3,oneof"`
+}
+
+type ChartFilterValue_Any struct {
+	Any *AnyValue `protobuf:"bytes,6,opt,name=any,proto3,oneof"`
+}
+
 func (*ChartFilterValue_Time) isChartFilterValue_Value() {}
+
+func (*ChartFilterValue_Text) isChartFilterValue_Value() {}
+
+func (*ChartFilterValue_Number) isChartFilterValue_Value() {}
+
+func (*ChartFilterValue_Boolean) isChartFilterValue_Value() {}
+
+func (*ChartFilterValue_Any) isChartFilterValue_Value() {}
 
 type RunChartResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1452,10 +1517,14 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x05count\x18\x01 \x01(\x03R\x05count\"b\n" +
 	"\x0fRunChartRequest\x12\x19\n" +
 	"\bchart_id\x18\x01 \x01(\tR\achartId\x124\n" +
-	"\afilters\x18\x02 \x03(\v2\x1a.glint.v1.ChartFilterValueR\afilters\"c\n" +
+	"\afilters\x18\x02 \x03(\v2\x1a.glint.v1.ChartFilterValueR\afilters\"\x99\x02\n" +
 	"\x10ChartFilterValue\x12\x1b\n" +
 	"\tfilter_id\x18\x01 \x01(\tR\bfilterId\x12)\n" +
-	"\x04time\x18\x02 \x01(\v2\x13.glint.v1.TimeRangeH\x00R\x04timeB\a\n" +
+	"\x04time\x18\x02 \x01(\v2\x13.glint.v1.TimeRangeH\x00R\x04time\x12*\n" +
+	"\x04text\x18\x03 \x01(\v2\x14.glint.v1.TextValuesH\x00R\x04text\x12/\n" +
+	"\x06number\x18\x04 \x01(\v2\x15.glint.v1.NumberRangeH\x00R\x06number\x12/\n" +
+	"\aboolean\x18\x05 \x01(\v2\x13.glint.v1.BoolValueH\x00R\aboolean\x12&\n" +
+	"\x03any\x18\x06 \x01(\v2\x12.glint.v1.AnyValueH\x00R\x03anyB\a\n" +
 	"\x05value\"|\n" +
 	"\x10RunChartResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
@@ -1513,8 +1582,12 @@ var file_glint_v1_chart_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 23: google.protobuf.Timestamp
 	(*DashboardSummary)(nil),      // 24: glint.v1.DashboardSummary
 	(*TimeRange)(nil),             // 25: glint.v1.TimeRange
-	(*QueryResult)(nil),           // 26: glint.v1.QueryResult
-	(*QueryError)(nil),            // 27: glint.v1.QueryError
+	(*TextValues)(nil),            // 26: glint.v1.TextValues
+	(*NumberRange)(nil),           // 27: glint.v1.NumberRange
+	(*BoolValue)(nil),             // 28: glint.v1.BoolValue
+	(*AnyValue)(nil),              // 29: glint.v1.AnyValue
+	(*QueryResult)(nil),           // 30: glint.v1.QueryResult
+	(*QueryError)(nil),            // 31: glint.v1.QueryError
 }
 var file_glint_v1_chart_proto_depIdxs = []int32{
 	23, // 0: glint.v1.Chart.created_at:type_name -> google.protobuf.Timestamp
@@ -1533,31 +1606,35 @@ var file_glint_v1_chart_proto_depIdxs = []int32{
 	0,  // 13: glint.v1.MoveChartResponse.chart:type_name -> glint.v1.Chart
 	21, // 14: glint.v1.RunChartRequest.filters:type_name -> glint.v1.ChartFilterValue
 	25, // 15: glint.v1.ChartFilterValue.time:type_name -> glint.v1.TimeRange
-	26, // 16: glint.v1.RunChartResponse.result:type_name -> glint.v1.QueryResult
-	27, // 17: glint.v1.RunChartResponse.error:type_name -> glint.v1.QueryError
-	4,  // 18: glint.v1.ChartService.GetChart:input_type -> glint.v1.GetChartRequest
-	6,  // 19: glint.v1.ChartService.ListCharts:input_type -> glint.v1.ListChartsRequest
-	8,  // 20: glint.v1.ChartService.CreateChart:input_type -> glint.v1.CreateChartRequest
-	10, // 21: glint.v1.ChartService.UpdateChart:input_type -> glint.v1.UpdateChartRequest
-	12, // 22: glint.v1.ChartService.RenameChart:input_type -> glint.v1.RenameChartRequest
-	14, // 23: glint.v1.ChartService.MoveChart:input_type -> glint.v1.MoveChartRequest
-	16, // 24: glint.v1.ChartService.DeleteChart:input_type -> glint.v1.DeleteChartRequest
-	18, // 25: glint.v1.ChartService.CountCharts:input_type -> glint.v1.CountChartsRequest
-	20, // 26: glint.v1.ChartService.RunChart:input_type -> glint.v1.RunChartRequest
-	5,  // 27: glint.v1.ChartService.GetChart:output_type -> glint.v1.GetChartResponse
-	7,  // 28: glint.v1.ChartService.ListCharts:output_type -> glint.v1.ListChartsResponse
-	9,  // 29: glint.v1.ChartService.CreateChart:output_type -> glint.v1.CreateChartResponse
-	11, // 30: glint.v1.ChartService.UpdateChart:output_type -> glint.v1.UpdateChartResponse
-	13, // 31: glint.v1.ChartService.RenameChart:output_type -> glint.v1.RenameChartResponse
-	15, // 32: glint.v1.ChartService.MoveChart:output_type -> glint.v1.MoveChartResponse
-	17, // 33: glint.v1.ChartService.DeleteChart:output_type -> glint.v1.DeleteChartResponse
-	19, // 34: glint.v1.ChartService.CountCharts:output_type -> glint.v1.CountChartsResponse
-	22, // 35: glint.v1.ChartService.RunChart:output_type -> glint.v1.RunChartResponse
-	27, // [27:36] is the sub-list for method output_type
-	18, // [18:27] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	26, // 16: glint.v1.ChartFilterValue.text:type_name -> glint.v1.TextValues
+	27, // 17: glint.v1.ChartFilterValue.number:type_name -> glint.v1.NumberRange
+	28, // 18: glint.v1.ChartFilterValue.boolean:type_name -> glint.v1.BoolValue
+	29, // 19: glint.v1.ChartFilterValue.any:type_name -> glint.v1.AnyValue
+	30, // 20: glint.v1.RunChartResponse.result:type_name -> glint.v1.QueryResult
+	31, // 21: glint.v1.RunChartResponse.error:type_name -> glint.v1.QueryError
+	4,  // 22: glint.v1.ChartService.GetChart:input_type -> glint.v1.GetChartRequest
+	6,  // 23: glint.v1.ChartService.ListCharts:input_type -> glint.v1.ListChartsRequest
+	8,  // 24: glint.v1.ChartService.CreateChart:input_type -> glint.v1.CreateChartRequest
+	10, // 25: glint.v1.ChartService.UpdateChart:input_type -> glint.v1.UpdateChartRequest
+	12, // 26: glint.v1.ChartService.RenameChart:input_type -> glint.v1.RenameChartRequest
+	14, // 27: glint.v1.ChartService.MoveChart:input_type -> glint.v1.MoveChartRequest
+	16, // 28: glint.v1.ChartService.DeleteChart:input_type -> glint.v1.DeleteChartRequest
+	18, // 29: glint.v1.ChartService.CountCharts:input_type -> glint.v1.CountChartsRequest
+	20, // 30: glint.v1.ChartService.RunChart:input_type -> glint.v1.RunChartRequest
+	5,  // 31: glint.v1.ChartService.GetChart:output_type -> glint.v1.GetChartResponse
+	7,  // 32: glint.v1.ChartService.ListCharts:output_type -> glint.v1.ListChartsResponse
+	9,  // 33: glint.v1.ChartService.CreateChart:output_type -> glint.v1.CreateChartResponse
+	11, // 34: glint.v1.ChartService.UpdateChart:output_type -> glint.v1.UpdateChartResponse
+	13, // 35: glint.v1.ChartService.RenameChart:output_type -> glint.v1.RenameChartResponse
+	15, // 36: glint.v1.ChartService.MoveChart:output_type -> glint.v1.MoveChartResponse
+	17, // 37: glint.v1.ChartService.DeleteChart:output_type -> glint.v1.DeleteChartResponse
+	19, // 38: glint.v1.ChartService.CountCharts:output_type -> glint.v1.CountChartsResponse
+	22, // 39: glint.v1.ChartService.RunChart:output_type -> glint.v1.RunChartResponse
+	31, // [31:40] is the sub-list for method output_type
+	22, // [22:31] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_chart_proto_init() }
@@ -1570,6 +1647,10 @@ func file_glint_v1_chart_proto_init() {
 	file_glint_v1_query_proto_init()
 	file_glint_v1_chart_proto_msgTypes[21].OneofWrappers = []any{
 		(*ChartFilterValue_Time)(nil),
+		(*ChartFilterValue_Text)(nil),
+		(*ChartFilterValue_Number)(nil),
+		(*ChartFilterValue_Boolean)(nil),
+		(*ChartFilterValue_Any)(nil),
 	}
 	file_glint_v1_chart_proto_msgTypes[22].OneofWrappers = []any{
 		(*RunChartResponse_Result)(nil),

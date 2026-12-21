@@ -685,6 +685,108 @@ func TestFiltersChangeWhichRowsComeBack(t *testing.T) {
 	}
 }
 
+func TestFiltersOfOtherKinds(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `
+		CREATE TYPE channel AS ENUM ('web', 'store', 'phone');
+		CREATE TABLE sales (
+			id int, status text, region varchar(20), ref uuid, via channel,
+			qty integer, total numeric(10,2), paid boolean
+		);
+		INSERT INTO sales VALUES
+			(1, 'paid', 'north', '6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d41', 'web', 1, 9.99, true),
+			(2, 'sent', 'south', '6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d42', 'store', 5, 50.00, false),
+			(3, 'it''s, {odd}', 'north', '6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d43', 'phone', 10, 100.00, NULL),
+			(4, 'paid', NULL, NULL, 'web', 20, 250.50, true)`)
+	id := f.create(t)
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED {
+		t.Fatalf("connection: %v", conn)
+	}
+
+	// run finds sql's one target, gives it value, and returns the ids of the
+	// rows that come back, or the error.
+	run := func(sql string, value *glintv1.FilterValue) string {
+		t.Helper()
+		found, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		if err != nil || len(found.Msg.Targets) != 1 {
+			t.Fatalf("finding filters in %s: %v %v", sql, found, err)
+		}
+		value.Targets = []string{found.Msg.Targets[0].Target}
+		value.Name = "Pick"
+		res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{
+			ConnectionId: id, Sql: sql, Filters: []*glintv1.FilterValue{value},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e := res.Msg.GetError(); e != nil {
+			return e.Message
+		}
+		var ids []string
+		for _, row := range res.Msg.GetResult().Rows {
+			ids = append(ids, *row.Values[0].Text)
+		}
+		return strings.Join(ids, ",")
+	}
+	text := func(negated bool, values ...string) *glintv1.FilterValue {
+		return &glintv1.FilterValue{Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: values, Negated: negated}}}
+	}
+	number := func(from, to *glintv1.NumberBound) *glintv1.FilterValue {
+		return &glintv1.FilterValue{Value: &glintv1.FilterValue_Number{Number: &glintv1.NumberRange{From: from, To: to}}}
+	}
+	boolean := func(v bool) *glintv1.FilterValue {
+		return &glintv1.FilterValue{Value: &glintv1.FilterValue_Boolean{Boolean: &glintv1.BoolValue{Value: v}}}
+	}
+	anyValue := func() *glintv1.FilterValue {
+		return &glintv1.FilterValue{Value: &glintv1.FilterValue_Any{Any: &glintv1.AnyValue{}}}
+	}
+	at := func(v string, inclusive bool) *glintv1.NumberBound {
+		return &glintv1.NumberBound{Value: v, Inclusive: inclusive}
+	}
+
+	tests := []struct {
+		name  string
+		sql   string
+		value *glintv1.FilterValue
+		want  string
+	}{
+		{"text is one of", `SELECT id FROM sales WHERE status = 'sent' ORDER BY id`, text(false, "paid", "it's, {odd}"), "1,3,4"},
+		{"text is not one of", `SELECT id FROM sales WHERE status = 'sent' ORDER BY id`, text(true, "paid"), "2,3"},
+		{"varchar", `SELECT id FROM sales WHERE region IN ('east') ORDER BY id`, text(false, "north"), "1,3"},
+		{"uuid", `SELECT id FROM sales WHERE ref = '6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d41' ORDER BY id`, text(false, "6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d42"), "2"},
+		{"enum", `SELECT id FROM sales WHERE via = 'web' ORDER BY id`, text(false, "store", "phone"), "2,3"},
+		{"enum, not one of", `SELECT id FROM sales WHERE via <> 'web' ORDER BY id`, text(true, "web"), "2,3"},
+		{"integer between", `SELECT id FROM sales WHERE qty > 0 ORDER BY id`, number(at("5", true), at("10", true)), "2,3"},
+		{"integer equals", `SELECT id FROM sales WHERE qty > 0 ORDER BY id`, number(at("20", true), at("20", true)), "4"},
+		{"numeric over", `SELECT id FROM sales WHERE total < 1000 ORDER BY id`, number(at("50", false), nil), "3,4"},
+		{"numeric at most", `SELECT id FROM sales WHERE total < 1000 ORDER BY id`, number(nil, at("50.00", true)), "1,2"},
+		{"true", `SELECT id FROM sales WHERE paid = false ORDER BY id`, boolean(true), "1,4"},
+		{"false, from a bare column", `SELECT id FROM sales WHERE paid ORDER BY id`, boolean(false), "2"},
+		{"any", `SELECT id FROM sales WHERE via = 'web' ORDER BY id`, anyValue(), "1,2,3,4"},
+
+		// Values are only ever values.
+		{"a value with SQL in it", `SELECT id FROM sales WHERE status = 'sent' ORDER BY id`, text(false, "paid'); DROP TABLE sales; --"), ""},
+		{"a number with SQL in it", `SELECT id FROM sales WHERE qty > 0 ORDER BY id`, number(at("1; DROP TABLE sales", true), nil), "The filter “Pick” needs a number, and “1; DROP TABLE sales” isn't one."},
+
+		// Values the column can't hold fail, naming the filter.
+		{"a word for a number", `SELECT id FROM sales WHERE qty > 0 ORDER BY id`, number(at("abc", true), nil), "The filter “Pick” needs a number, and “abc” isn't one."},
+		{"a fraction for a whole number", `SELECT id FROM sales WHERE qty > 0 ORDER BY id`, number(at("1.5", true), nil), "The filter “Pick” needs a whole number"},
+		{"not an ID", `SELECT id FROM sales WHERE ref = '6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d41' ORDER BY id`, text(false, "nope"), "The filter “Pick” is for IDs, and “nope” isn't one."},
+		{"not one of the enum's", `SELECT id FROM sales WHERE via = 'web' ORDER BY id`, text(false, "fax"), "The filter “Pick” has a value its column can't hold: invalid input value for enum channel: \"fax\""},
+		{"the wrong kind", `SELECT id FROM sales WHERE qty > 0 ORDER BY id`, text(false, "5"), "The filter “Pick” holds text, and the conditions on qty in the main query hold numbers."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := run(tt.sql, tt.value); !(got == tt.want || (len(tt.want) > 20 && strings.HasPrefix(got, tt.want))) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+	if got, _ := f.query(t, id, `SELECT count(*) FROM sales`); *got.Rows[0].Values[0].Text != "4" {
+		t.Error("the sales table changed")
+	}
+}
+
 func TestTimeZonesAreChecked(t *testing.T) {
 	f := newFixture(t)
 	f.input.TimeZone = "Mars/Olympus_Mons"

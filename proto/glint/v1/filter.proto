@@ -68,15 +68,24 @@ message TextRange {
   int32 end = 2;
 }
 
-// FilterValue gives targets a period in place of what their SQL says, for one
-// run.
+// FilterValue gives targets a value in place of what their SQL says, for one
+// run. Its kind must be the targets' kind, except any, which fits every kind.
 message FilterValue {
   // The targets, as FilterTarget.target gives them.
   repeated string targets = 1;
   oneof value {
     TimeRange time = 2;
+    TextValues text = 3;
+    NumberRange number = 4;
+    BoolValue boolean = 5;
+    AnyValue any = 6;
   }
+  // The filter's name, so a message about its value can say which it is.
+  string name = 7;
 }
+
+// AnyValue means no condition at all: every row passes.
+message AnyValue {}
 
 // TextValues is a list of values, or every value but them when negated.
 message TextValues {

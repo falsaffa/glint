@@ -154,11 +154,11 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 	}
 	var in []filters.Value
 	for _, v := range values {
-		r, err := TimeRangeFromProto(v.GetTime())
+		value, err := ValueFromProto(v)
 		if err != nil {
 			return "", nil, err
 		}
-		in = append(in, filters.Value{Targets: v.Targets, Range: r})
+		in = append(in, value)
 	}
 	tables, err := s.tables(ctx, conn.ID)
 	if err != nil {
@@ -196,6 +196,36 @@ func validTimeZone(tz string) bool {
 	}
 	_, err := time.LoadLocation(tz)
 	return err == nil
+}
+
+// ValueFromProto reads a filter value of any kind from the API.
+func ValueFromProto(v *glintv1.FilterValue) (filters.Value, error) {
+	value := filters.Value{Name: v.Name, Targets: v.Targets}
+	switch x := v.Value.(type) {
+	case *glintv1.FilterValue_Time:
+		r, err := TimeRangeFromProto(x.Time)
+		if err != nil {
+			return filters.Value{}, err
+		}
+		value.Range = r
+	case *glintv1.FilterValue_Text:
+		value.Text = &filters.TextValues{Values: x.Text.GetValues(), Negated: x.Text.GetNegated()}
+	case *glintv1.FilterValue_Number:
+		bound := func(b *glintv1.NumberBound) *filters.NumberBound {
+			if b == nil {
+				return nil
+			}
+			return &filters.NumberBound{Value: b.Value, Inclusive: b.Inclusive}
+		}
+		value.Number = &filters.NumberRange{From: bound(x.Number.GetFrom()), To: bound(x.Number.GetTo())}
+	case *glintv1.FilterValue_Boolean:
+		value.Bool = &filters.BoolValue{Value: x.Boolean.GetValue(), OrEmpty: x.Boolean.GetOrEmpty()}
+	case *glintv1.FilterValue_Any:
+		value.Any = true
+	default:
+		return filters.Value{}, &filters.Error{Message: "A filter value needs a period, or another value of its kind."}
+	}
+	return value, nil
 }
 
 // TimeRangeFromProto reads a period from the API.

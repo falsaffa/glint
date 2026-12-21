@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -331,6 +332,9 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 		queryErr = &source.QueryError{Message: filterErr.Message}
 	}
 	if queryErr != nil || errors.As(err, &queryErr) {
+		if name, ok := rejectedFilter(queryErr, values); ok {
+			queryErr.Message = fmt.Sprintf("The filter “%s” has a value its column can't hold: %s", name, queryErr.Message)
+		}
 		return nil, &glintv1.QueryError{
 			Message: queryErr.Message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position,
 		}, nil
@@ -351,4 +355,21 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 		out.Rows = append(out.Rows, &glintv1.ResultRow{Values: values})
 	}
 	return out, nil, nil
+}
+
+// rejectedFilter finds the text filter whose value Postgres refused, as it
+// does for a value that isn't one of an enum's. Glint checks numbers, IDs,
+// and true or false itself, before the query runs.
+func rejectedFilter(e *source.QueryError, values []*glintv1.FilterValue) (string, bool) {
+	if e.Code != "22P02" {
+		return "", false
+	}
+	for _, v := range values {
+		for _, text := range v.GetText().GetValues() {
+			if v.Name != "" && strings.Contains(e.Message, `"`+text+`"`) {
+				return v.Name, true
+			}
+		}
+	}
+	return "", false
 }
