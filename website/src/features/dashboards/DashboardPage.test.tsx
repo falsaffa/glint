@@ -267,7 +267,7 @@ test('dragging a chart shows where it will land, and drops it there', async () =
   saveEchoes();
   await startEditing();
   const handle = screen.getByRole('button', { name: 'Move Orders' });
-  // Before the page has a width, a column and a row are each 33 pixels, gap included.
+  // Before the page has a width, a column and a row are each about 33 pixels, gap included.
   fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500, clientY: 100 });
   fireEvent.pointerMove(handle, { pointerId: 1, clientX: 500 - 33 * 16, clientY: 100 + 33 * 14 });
   const shadow = await screen.findByTestId('landing-shadow');

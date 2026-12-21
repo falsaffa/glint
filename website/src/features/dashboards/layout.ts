@@ -9,7 +9,7 @@ export const minWidth = 4;
 export const minHeight = 4;
 export const maxHeight = 48;
 /** The gap between boxes, in pixels. */
-export const gap = 16;
+export const gap = 8;
 /** Below this width, in pixels, charts stack in one column. */
 export const stackBelow = 768;
 

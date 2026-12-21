@@ -53,8 +53,8 @@ test('reading order is top to bottom, then left to right', () => {
 });
 
 test('rows follow the column width, between 16 and 32 pixels', () => {
-  // 32 columns with 31 gaps of 16 pixels.
-  expect(rowHeight(1200)).toBe(22);
+  // 32 columns with 31 gaps of 8 pixels.
+  expect(rowHeight(1200)).toBe(30);
   expect(rowHeight(400)).toBe(16);
   expect(rowHeight(4000)).toBe(32);
   expect(rowsUsed([at('a', 0, 6, 8, 10), at('b', 8, 0, 8, 4)])).toBe(16);
