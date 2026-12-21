@@ -53,6 +53,9 @@ const initialState: DashboardState = { id: null, opening: null, saved: null, dra
 
 /** Charts added while editing have ids of their own until they're saved, when the server gives them real ones. */
 const localPrefix = 'new-';
+/** A new or copied chart's size: half the grid's width. */
+const newWidth = 16;
+const newHeight = 12;
 
 /** What saving sends: the draft, with no ids for charts the server hasn't seen. */
 export function toInput({ name, description, charts }: Dashboard) {
@@ -263,7 +266,7 @@ const dashboardSlice = createSlice({
       reducer(state, { payload }: PayloadAction<ChartFields & { id: string }>) {
         const draft = state.draft;
         if (draft) {
-          draft.charts.push({ ...payload, place: placeAtBottom(draft.charts, 8, 6) });
+          draft.charts.push({ ...payload, place: placeAtBottom(draft.charts, newWidth, newHeight) });
         }
       },
       prepare: (fields: ChartFields) => ({ payload: { ...fields, id: localPrefix + nanoid() } }),
@@ -282,7 +285,11 @@ const dashboardSlice = createSlice({
         if (existing) {
           Object.assign(existing, payload.fields);
         } else if (payload.isNew) {
-          draft.charts.push({ ...payload.fields, id: payload.id, place: placeAtBottom(draft.charts, 8, 6) });
+          draft.charts.push({
+            ...payload.fields,
+            id: payload.id,
+            place: placeAtBottom(draft.charts, newWidth, newHeight),
+          });
         } else {
           return;
         }

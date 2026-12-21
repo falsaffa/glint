@@ -1,13 +1,13 @@
 /*
- * The dashboard grid: 16 columns wide, as many rows as it needs. Places are
+ * The dashboard grid: 32 columns wide, as many rows as it needs. Places are
  * counted in grid boxes. These rules are pure, so the grid only draws what
  * they say.
  */
 
-export const columns = 16;
-export const minWidth = 2;
-export const minHeight = 2;
-export const maxHeight = 24;
+export const columns = 32;
+export const minWidth = 4;
+export const minHeight = 4;
+export const maxHeight = 48;
 /** The gap between boxes, in pixels. */
 export const gap = 16;
 /** Below this width, in pixels, charts stack in one column. */
@@ -72,7 +72,7 @@ export function rowsUsed(items: Placed[]): number {
  */
 export function rowHeight(gridWidth: number): number {
   const column = (gridWidth - gap * (columns - 1)) / columns;
-  return Math.round(Math.min(64, Math.max(32, column)));
+  return Math.round(Math.min(32, Math.max(16, column)));
 }
 
 /** A chart's height in pixels, gaps between its rows included. */

@@ -11,7 +11,7 @@ A dashboard **owns its charts**. A chart on a dashboard is a copy, not a link: c
 ## Scope
 
 1. Dashboards as items in folders, next to charts, on the Browse page.
-2. A dashboard page that shows its charts on a 16-column grid, each with its title, description, and drawn chart.
+2. A dashboard page that shows its charts on a 32-column grid, each with its title, description, and drawn chart.
 3. An **Edit** mode, in which charts can be added, copied in, changed, moved, resized, and removed. Outside it the dashboard is fixed.
 4. Saving a dashboard, with the same changes, conflicts, and leaving warnings as saved charts.
 
@@ -31,11 +31,11 @@ A dashboard **owns its charts**. A chart on a dashboard is a copy, not a link: c
 
 ## The Grid
 
-- The grid is **16 columns** wide and has no limit on height.
-- A chart's place is its column, row, width, and height, all counted in grid boxes. Width is 2 to 16 boxes and height is 2 to 24.
+- The grid is **32 columns** wide and has no limit on height. It started at 16; migration 00009 doubled every place, so charts kept their shape.
+- A chart's place is its column, row, width, and height, all counted in grid boxes. Width is 4 to 32 boxes and height is 4 to 48.
 - **Stretching:**
   - Columns divide the page's width, so the dashboard always fills the page.
-  - A row's height follows a column's width, so charts keep their shape as the window changes. It stays between 32 and 64 pixels, so charts never get squat on a wide screen or tiny on a small one.
+  - A row's height follows a column's width, so charts keep their shape as the window changes. It stays between 16 and 32 pixels, so charts never get squat on a wide screen or tiny on a small one.
   - Charts float up: there are never empty rows above a chart. Moving or resizing a chart pushes the charts it would cover down, and the rest float back up.
   - Below 768 pixels wide, charts stack in one column, top to bottom and then left to right, each at its own height. The dashboard can't be edited there.
 - Charts redraw at their new size whenever the grid changes, without running their queries again.
@@ -108,7 +108,7 @@ One new migration.
 
 - `dashboards.folder_id` refuses to delete a folder that isn't empty, as charts do.
 - `dashboard_charts.dashboard_id` cascades, so deleting a dashboard deletes its charts. `connection_id` is set to null when a connection is deleted.
-- Check constraints keep places on the grid: column 0 to 15, width 2 to 16, column plus width at most 16, height 2 to 24, and the top row at most 10,000. The server also refuses charts that overlap.
+- Check constraints keep places on the grid: column 0 to 31, width 4 to 32, column plus width at most 32, height 4 to 48, and the top row at most 20,000. The server also refuses charts that overlap.
 - The connection warning before deleting a connection counts dashboard charts too.
 
 ### API (ConnectRPC)
@@ -138,7 +138,7 @@ The same as saved charts: SQL, chart configs, names, and places. Query results a
 ## Acceptance Criteria
 
 - [x] Dashboards can be created, opened, renamed, moved, and deleted from Browse, and sort with charts.
-- [x] A dashboard shows its charts on a 16-column grid that fills the page width and grows downward, each with its title, description, and drawn chart.
+- [x] A dashboard shows its charts on a 32-column grid that fills the page width and grows downward, each with its title, description, and drawn chart.
 - [x] Rows keep charts in shape as the window changes size, and charts float up with no empty rows above them.
 - [x] Each chart runs its query when the dashboard opens, through the server, with at most 4 at once, and one failing chart doesn't stop the others.
 - [x] Outside edit mode nothing can be moved, resized, or changed.
@@ -164,6 +164,6 @@ Access, saving, versions, and place checks are covered by integration tests agai
 ## Decisions to Confirm
 
 - **The grid is hand-written, with no library.** The usual choice, `react-grid-layout`, would be quicker to build but breaks the rule that UI uses only Mantine. Writing it is about a step's work, and keeps the rule.
-- **Smart stretching** means rows sized from the column width (32 to 64 pixels), charts floating up, and stacking below 768 pixels. Alternatively, rows could be a fixed height, or the last row of charts could stretch to fill the window.
+- **Smart stretching** means rows sized from the column width (16 to 32 pixels), charts floating up, and stacking below 768 pixels. Alternatively, rows could be a fixed height, or the last row of charts could stretch to fill the window.
 - **A dashboard is saved all at once,** with Save and Cancel, rather than each move saving straight away. This matches saved charts and lets Cancel undo a rearrangement.
 - **Dashboard charts are edited in the Query page's editor,** on their own address, rather than in a dialog over the dashboard. The editor needs the whole page's width.

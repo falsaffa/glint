@@ -25,12 +25,12 @@ service DashboardService {
   rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse);
 }
 
-// The grid is 16 columns wide, with no limit on rows.
+// The grid is 32 columns wide, with no limit on rows.
 message GridPlace {
-  int32 column = 1; // 0 to 15
+  int32 column = 1; // 0 to 31
   int32 row = 2;    // from 0
-  int32 width = 3;  // 2 to 16, and column + width is at most 16
-  int32 height = 4; // 2 to 24
+  int32 width = 3;  // 4 to 32, and column + width is at most 32
+  int32 height = 4; // 4 to 48
 }
 
 message DashboardChart {

@@ -4,6 +4,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -55,5 +58,53 @@ func TestPasswordOverridesURL(t *testing.T) {
 	if pool, err := database.Open(t.Context(), testdb.New(t), "wrong"); err == nil {
 		pool.Close()
 		t.Fatal("expected the password argument to override the URL's")
+	}
+}
+
+// The dashboard grid went from 16 columns to 32: charts saved before keep their shape and place.
+func TestDashboardGridDoublesPlaces(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 8); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+		WITH f AS (INSERT INTO folders (name) VALUES ('Finance') RETURNING id),
+		     d AS (INSERT INTO dashboards (folder_id, name) SELECT id, 'Sales' FROM f RETURNING id)
+		INSERT INTO dashboard_charts (id, dashboard_id, position, title, sql, config, grid_column, grid_row, width, height)
+		SELECT gen_random_uuid(), id, 0, 'Revenue', 'SELECT 1', '{}', 8, 3, 8, 6 FROM d`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := func() [4]int {
+		var p [4]int
+		if err := pool.QueryRow(ctx, `SELECT grid_column, grid_row, width, height FROM dashboard_charts`).
+			Scan(&p[0], &p[1], &p[2], &p[3]); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	if _, err := provider.UpTo(ctx, 9); err != nil {
+		t.Fatal(err)
+	}
+	if got := place(); got != [4]int{16, 6, 16, 12} {
+		t.Fatalf("after going to 32 columns: %v", got)
+	}
+	if _, err := provider.DownTo(ctx, 8); err != nil {
+		t.Fatal(err)
+	}
+	if got := place(); got != [4]int{8, 3, 8, 6} {
+		t.Fatalf("after going back to 16 columns: %v", got)
 	}
 }

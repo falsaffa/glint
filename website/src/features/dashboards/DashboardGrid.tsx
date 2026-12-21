@@ -92,7 +92,7 @@ const keySteps: Record<string, [number, number]> = {
 };
 
 /**
- * Lays charts out on the 16-column grid, which fills the page's width. Rows
+ * Lays charts out on the 32-column grid, which fills the page's width. Rows
  * follow the column width, so charts keep their shape. On a narrow screen,
  * charts stack in reading order, and can't be moved.
  *
@@ -199,7 +199,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, children }: Pr
     return (
       <Stack ref={ref} gap={gap}>
         {readingOrder(placed).map((item) => (
-          <Box key={item.id} h={pixelHeight(item.place.height, 40)}>
+          <Box key={item.id} h={pixelHeight(item.place.height, 20)}>
             {children(item, null)}
           </Box>
         ))}

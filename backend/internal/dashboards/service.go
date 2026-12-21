@@ -18,15 +18,15 @@ import (
 
 const (
 	// Columns is the grid's width, in grid boxes.
-	Columns = 16
+	Columns = 32
 	// MaxCharts is the most charts a dashboard can hold.
 	MaxCharts = 50
 	// MaxRow is the lowest row a chart can start on, far below any real dashboard.
-	MaxRow = 10_000
+	MaxRow = 20_000
 	// MinWidth and MinHeight keep a chart big enough to read.
-	MinWidth, MinHeight = 2, 2
+	MinWidth, MinHeight = 4, 4
 	// MaxHeight keeps a chart from being taller than a screen.
-	MaxHeight = 24
+	MaxHeight = 48
 )
 
 // Runner runs SQL on a chart's database. connections.Service is one.
@@ -246,7 +246,7 @@ func checkPlace(p *glintv1.GridPlace) (Place, error) {
 	case p.Height < MinHeight || p.Height > MaxHeight:
 		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes high.", MinHeight, MaxHeight))
 	case p.Column < 0 || p.Column+p.Width > Columns:
-		return Place{}, invalid("Keep it inside the grid's 16 columns.")
+		return Place{}, invalid(fmt.Sprintf("Keep it inside the grid's %d columns.", Columns))
 	case p.Row < 0 || p.Row > MaxRow:
 		return Place{}, invalid("Move it higher on the dashboard.")
 	}

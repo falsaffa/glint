@@ -22,13 +22,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// The grid is 16 columns wide, with no limit on rows.
+// The grid is 32 columns wide, with no limit on rows.
 type GridPlace struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Column        int32                  `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"` // 0 to 15
+	Column        int32                  `protobuf:"varint,1,opt,name=column,proto3" json:"column,omitempty"` // 0 to 31
 	Row           int32                  `protobuf:"varint,2,opt,name=row,proto3" json:"row,omitempty"`       // from 0
-	Width         int32                  `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`   // 2 to 16, and column + width is at most 16
-	Height        int32                  `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"` // 2 to 24
+	Width         int32                  `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`   // 4 to 32, and column + width is at most 32
+	Height        int32                  `protobuf:"varint,4,opt,name=height,proto3" json:"height,omitempty"` // 4 to 48
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

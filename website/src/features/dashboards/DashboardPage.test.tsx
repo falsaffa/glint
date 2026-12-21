@@ -27,7 +27,7 @@ const chart = (id: string, title: string, column: number, row: number, extra = {
   connectionId: 'c1',
   sql: `SELECT '${title}'`,
   config,
-  place: { column, row, width: 8, height: 6 },
+  place: { column, row, width: 16, height: 12 },
   ...extra,
 });
 
@@ -64,8 +64,8 @@ beforeEach(() => {
     .mockResolvedValue(
       sales([
         chart('a', 'Revenue', 0, 0, { description: 'By city, for the year' }),
-        chart('b', 'Orders', 8, 0),
-        chart('c', 'Refunds', 0, 6, { connectionId: '' }),
+        chart('b', 'Orders', 16, 0),
+        chart('c', 'Refunds', 0, 12, { connectionId: '' }),
       ]),
     );
   api.runDashboardChart
@@ -111,15 +111,15 @@ test('shows each chart with its title and description, each run on the server', 
   expect(screen.queryByRole('button', { name: /Remove|Resize|Move/ })).toBeNull();
 });
 
-test('places charts on the 16-column grid, floating up', async () => {
-  api.getDashboard.mockResolvedValue(sales([chart('a', 'Revenue', 4, 3), chart('b', 'Orders', 0, 20)]));
+test('places charts on the 32-column grid, floating up', async () => {
+  api.getDashboard.mockResolvedValue(sales([chart('a', 'Revenue', 8, 6), chart('b', 'Orders', 0, 40)]));
   renderPage();
   await screen.findByRole('region', { name: 'Revenue' });
   const cell = (title: string) => box(title).parentElement!.style;
-  expect(cell('Revenue').gridColumn).toBe('5 / span 8');
-  expect(cell('Revenue').gridRow).toBe('1 / span 6');
+  expect(cell('Revenue').gridColumn).toBe('9 / span 16');
+  expect(cell('Revenue').gridRow).toBe('1 / span 12');
   // Orders overlaps Revenue's columns, so it settles just below it.
-  expect(cell('Orders').gridRow).toBe('7 / span 6');
+  expect(cell('Orders').gridRow).toBe('13 / span 12');
 });
 
 test('says when a query returns no rows', async () => {
@@ -226,9 +226,9 @@ test('edit mode moves and resizes charts with the keyboard, and Save saves the l
   const sent = api.updateDashboard.mock.lastCall![0];
   expect([sent.id, sent.version, sent.input.name]).toEqual(['b1', 2n, 'Sales 2026']);
   expect(places()).toEqual([
-    ['Revenue', { column: 0, row: 6, width: 8, height: 7 }],
-    ['Orders', { column: 7, row: 0, width: 8, height: 6 }],
-    ['Refunds', { column: 0, row: 13, width: 8, height: 6 }],
+    ['Revenue', { column: 0, row: 12, width: 16, height: 13 }],
+    ['Orders', { column: 15, row: 0, width: 16, height: 12 }],
+    ['Refunds', { column: 0, row: 25, width: 16, height: 12 }],
   ]);
   expect(screen.getByRole('heading', { name: 'Sales 2026' })).toBeTruthy();
   // Saving doesn't run the charts again.
@@ -244,8 +244,8 @@ test('E starts editing and S saves, but not while typing in a field', async () =
 
   fireEvent.keyDown(document.body, { key: 'e' });
   await screen.findByRole('button', { name: 'Move Revenue' });
-  // Every cell is outlined, down to six empty rows below the charts, which use twelve.
-  expect(screen.getAllByTestId('grid-cell')).toHaveLength(16 * (12 + 6));
+  // Every cell is outlined, down to six empty rows below the charts, which use 24.
+  expect(screen.getAllByTestId('grid-cell')).toHaveLength(32 * (24 + 6));
 
   // Nothing changed, so S has nothing to save.
   fireEvent.keyDown(document.body, { key: 's' });
@@ -267,23 +267,23 @@ test('dragging a chart shows where it will land, and drops it there', async () =
   saveEchoes();
   await startEditing();
   const handle = screen.getByRole('button', { name: 'Move Orders' });
-  // Before the page has a width, a column and a row are each 66 pixels, gap included.
+  // Before the page has a width, a column and a row are each 33 pixels, gap included.
   fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500, clientY: 100 });
-  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 500 - 66 * 8, clientY: 100 + 66 * 7 });
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 500 - 33 * 16, clientY: 100 + 33 * 14 });
   const shadow = await screen.findByTestId('landing-shadow');
   // Dropped onto Refunds, below Revenue, it floats up to just under Revenue, and pushes Refunds down.
-  expect(shadow.style.gridColumn).toBe('1 / span 8');
-  expect(shadow.style.gridRow).toBe('7 / span 6');
-  expect(box('Refunds').parentElement!.style.gridRow).toBe('13 / span 6');
-  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 500 - 66 * 8, clientY: 100 + 66 * 7 });
+  expect(shadow.style.gridColumn).toBe('1 / span 16');
+  expect(shadow.style.gridRow).toBe('13 / span 12');
+  expect(box('Refunds').parentElement!.style.gridRow).toBe('25 / span 12');
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 500 - 33 * 16, clientY: 100 + 33 * 14 });
   expect(screen.queryByTestId('landing-shadow')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByRole('button', { name: 'Edit' });
   expect(places()).toEqual([
-    ['Revenue', { column: 0, row: 0, width: 8, height: 6 }],
-    ['Orders', { column: 0, row: 6, width: 8, height: 6 }],
-    ['Refunds', { column: 0, row: 12, width: 8, height: 6 }],
+    ['Revenue', { column: 0, row: 0, width: 16, height: 12 }],
+    ['Orders', { column: 0, row: 12, width: 16, height: 12 }],
+    ['Refunds', { column: 0, row: 24, width: 16, height: 12 }],
   ]);
 });
 
@@ -321,7 +321,7 @@ test('Cancel asks before dropping changes', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
   await screen.findByRole('button', { name: 'Edit' });
-  expect(box('Orders').parentElement!.style.gridRow).toBe('1 / span 6');
+  expect(box('Orders').parentElement!.style.gridRow).toBe('1 / span 12');
   expect(api.updateDashboard).not.toHaveBeenCalled();
 });
 

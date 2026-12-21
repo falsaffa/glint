@@ -156,7 +156,7 @@ func TestDashboardsAreSavedWithTheirCharts(t *testing.T) {
 	kept.Place = &glintv1.GridPlace{Column: 0, Row: 0, Width: 16, Height: 4}
 	updated, err := f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
 		Id: d.Id, Version: 1,
-		Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{kept, chart("Refunds", shop, 0, 4, 4, 2)}},
+		Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{kept, chart("Refunds", shop, 0, 4, 4, 4)}},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func TestDashboardsAreChecked(t *testing.T) {
 	folder := f.myFolder(t, ctx)
 	many := make([]*glintv1.DashboardChart, dashboards.MaxCharts+1)
 	for i := range many {
-		many[i] = chart("C", "", 0, int32(i)*2, 2, 2)
+		many[i] = chart("C", "", 0, int32(i)*4, 4, 4)
 	}
 	cases := []struct {
 		name   string
@@ -324,9 +324,9 @@ func TestDashboardsAreChecked(t *testing.T) {
 	}{
 		{"too many", many, "at most 50 charts"},
 		{"overlapping", []*glintv1.DashboardChart{chart("A", "", 0, 0, 8, 4), chart("B", "", 7, 3, 4, 4)}, "“A” and “B” overlap"},
-		{"too wide", []*glintv1.DashboardChart{chart("A", "", 10, 0, 8, 4)}, "The chart “A”: Keep it inside"},
-		{"too narrow", []*glintv1.DashboardChart{chart("A", "", 0, 0, 1, 4)}, "2 to 16 boxes wide"},
-		{"too tall", []*glintv1.DashboardChart{chart("A", "", 0, 0, 4, 25)}, "2 to 24 boxes high"},
+		{"too wide", []*glintv1.DashboardChart{chart("A", "", 28, 0, 8, 4)}, "The chart “A”: Keep it inside"},
+		{"too narrow", []*glintv1.DashboardChart{chart("A", "", 0, 0, 3, 4)}, "4 to 32 boxes wide"},
+		{"too tall", []*glintv1.DashboardChart{chart("A", "", 0, 0, 4, 49)}, "4 to 48 boxes high"},
 		{"no place", []*glintv1.DashboardChart{{Title: "A", Sql: "SELECT 1", Config: config}}, "place on the grid"},
 		{"no title", []*glintv1.DashboardChart{chart(" ", "", 0, 0, 4, 4)}, "A chart: Enter a name."},
 		{"no SQL", []*glintv1.DashboardChart{{Title: "A", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "Write the chart's SQL"},
@@ -346,7 +346,9 @@ func TestDashboardsAreChecked(t *testing.T) {
 
 	// Touching edges isn't overlapping, and nothing above was stored.
 	f.create(t, ctx, folder, &glintv1.DashboardInput{Name: "Fits", Charts: []*glintv1.DashboardChart{
-		chart("A", "", 0, 0, 8, 4), chart("B", "", 8, 0, 8, 4), chart("C", "", 0, 4, 16, 2),
+		chart("A", "", 0, 0, 8, 4), chart("B", "", 8, 0, 8, 4), chart("C", "", 0, 4, 32, 4),
+		// The smallest chart, at the grid's right edge, and the tallest.
+		chart("D", "", 28, 0, 4, 4), chart("E", "", 0, 8, 4, 48),
 	}})
 	var n int
 	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM dashboards`).Scan(&n); err != nil || n != 1 {

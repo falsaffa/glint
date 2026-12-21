@@ -84,7 +84,7 @@ beforeEach(() => {
           connectionId: 'c1',
           sql: 'SELECT city, total FROM t',
           config,
-          place: { column: 0, row: 0, width: 8, height: 6 },
+          place: { column: 0, row: 0, width: 16, height: 12 },
         },
       ],
     },
@@ -207,8 +207,8 @@ test('a new chart is written in the editor, and goes at the bottom', async () =>
   expect(await screen.findByRole('region', { name: 'Orders' })).toBeTruthy();
   await save();
   expect(sentCharts().map(({ id, title, place }) => [id, title, place])).toEqual([
-    ['a', 'Revenue', { column: 0, row: 0, width: 8, height: 6 }],
-    ['', 'Orders', { column: 0, row: 6, width: 8, height: 6 }],
+    ['a', 'Revenue', { column: 0, row: 0, width: 16, height: 12 }],
+    ['', 'Orders', { column: 0, row: 12, width: 16, height: 12 }],
   ]);
 });
 
