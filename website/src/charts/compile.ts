@@ -1,11 +1,18 @@
-import type { BarSeriesOption, LineSeriesOption, PieSeriesOption } from 'echarts/charts';
+import type { BarSeriesOption, LineSeriesOption, PieSeriesOption, ScatterSeriesOption } from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
 import type { ChartConfig, YAxisConfig } from './config';
 import { numberFormatter } from './format';
-import type { Point, ResolvedChart, ResolvedPieChart, ResolvedSeries, ResolvedSeriesChart } from './resolve';
-import { seriesColors, sliceColors, type ChartTheme } from './theme';
-import { pieTooltipContent, tooltipContent } from './tooltip';
+import type {
+  Point,
+  ResolvedChart,
+  ResolvedPieChart,
+  ResolvedScatterChart,
+  ResolvedSeries,
+  ResolvedSeriesChart,
+} from './resolve';
+import { groupColors, seriesColors, sliceColors, type ChartTheme } from './theme';
+import { pieTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
 
 type SeriesOption = BarSeriesOption | LineSeriesOption;
 
@@ -16,7 +23,14 @@ const maxDetailedBars = 1000;
 
 /** Step 3: turns a resolved chart into ECharts options. */
 export function compileChart(chart: ResolvedChart, theme: ChartTheme): EChartsCoreOption {
-  return 'slices' in chart ? compilePie(chart, theme) : compileSeriesChart(chart, theme);
+  switch (chart.type) {
+    case 'series':
+      return compileSeriesChart(chart, theme);
+    case 'pie':
+      return compilePie(chart, theme);
+    case 'scatter':
+      return compileScatter(chart, theme);
+  }
 }
 
 function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): EChartsCoreOption {
@@ -412,6 +426,108 @@ function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOpti
         {
           query: { maxWidth: 480 },
           option: { series: [{ radius: config.donut ? ['30%', '50%'] : [0, '50%'] }] },
+        },
+      ],
+    }),
+  };
+}
+
+/** A point's width in pixels: its area follows its size, so the largest is this wide. */
+const largestPoint = 40;
+const smallestPoint = 4;
+/** Points without a size column, large enough to see and to point at. */
+const plainPoint = 9;
+
+function compileScatter(chart: ResolvedScatterChart, theme: ChartTheme): EChartsCoreOption {
+  const { config, groups, largestSize } = chart;
+  const colors = groupColors(chart, theme);
+  const legend = compileLegend(config, groups.map((group) => group.name), groups.length > 1, theme);
+  const { titleHeight, legendSpace, sideSpace } = layout(config, legend.show);
+  const side = config.legend?.position ?? 'top';
+  const width = (size: number | null) =>
+    largestSize === null
+      ? plainPoint
+      : size === null || largestSize === 0
+        ? smallestPoint
+        : Math.max(smallestPoint, largestPoint * Math.sqrt(size / largestSize));
+  const sizeNote = config.size && `Point size: ${config.size.label ?? config.size.column}`;
+
+  const axis = (name: 'x' | 'y') => {
+    const settings = config[name];
+    const largest = Math.max(...groups.flatMap((group) => group.points.map((point) => Math.abs(point[name]))));
+    const time = name === 'x' && chart.xTime;
+    const format = settings.format?.type === 'date' ? undefined : settings.format;
+    const compact = largest >= 10_000;
+    const tick = numberFormatter(
+      format ? (format.type === 'percent' ? format : { compact, ...format }) : { type: 'number', compact },
+    );
+    return {
+      type: time ? 'time' : settings.scale === 'log' ? 'log' : 'value',
+      name: settings.label,
+      nameLocation: 'middle',
+      nameGap: name === 'x' ? 28 : 48,
+      nameTextStyle: { color: theme.mutedText },
+      min: settings.min,
+      max: settings.max,
+      // Points needn't start at zero, so the axes fit the values.
+      scale: true,
+      axisLabel: {
+        color: theme.mutedText,
+        hideOverlap: true,
+        formatter: time ? (settings.format ? chart.xLabel : undefined) : (value: number) => tick(value),
+      },
+      axisLine: { show: name === 'x', lineStyle: { color: theme.axisLine } },
+      axisTick: { show: false },
+      splitLine: { show: settings.gridLines ?? true, lineStyle: { color: theme.gridLine, type: 'solid' } },
+    };
+  };
+
+  const series: ScatterSeriesOption[] = groups.map((group, i) => ({
+    type: 'scatter',
+    name: group.name,
+    // Each point carries its place in the group, so the tooltip can find its row.
+    data: group.points.map((point, j) => [point.x, point.y, j]),
+    symbolSize: (_value: unknown, params: { dataIndex: number }) => width(group.points[params.dataIndex]?.size ?? null),
+    // See-through, with a ring of the background, so piled-up points show as darker.
+    itemStyle: { color: colors[i], opacity: 0.75, borderColor: theme.surface, borderWidth: 1 },
+    emphasis: { itemStyle: { opacity: 1 } },
+  }));
+
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    useUTC: true,
+    textStyle: { fontFamily },
+    title: compileTitle(config, theme),
+    legend: { ...legend, ...(side === 'top' && { top: titleHeight }) },
+    grid: {
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+      top: titleHeight + legendSpace('top') + 8,
+      bottom: legendSpace('bottom') + (sizeNote ? 28 : 8),
+      left: 8 + sideSpace('left'),
+      right: 16 + sideSpace('right'),
+    },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: 'item',
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => scatterTooltipContent(chart, colors, theme, params),
+    },
+    xAxis: axis('x'),
+    yAxis: axis('y'),
+    series,
+    // Says what a point's size stands for, since the legend only names the colors.
+    ...(sizeNote && {
+      graphic: [
+        {
+          type: 'text',
+          right: 16,
+          bottom: legendSpace('bottom') + 4,
+          style: { text: sizeNote, fill: theme.mutedText, fontSize: 12, fontFamily },
         },
       ],
     }),

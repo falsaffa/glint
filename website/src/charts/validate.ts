@@ -43,7 +43,10 @@ function describeIssue(issue: z.core.$ZodIssue): Problem[] {
     return [{ path, message: `"${path.at(-1)}" is required.` }];
   }
   if (issue.code === 'invalid_union' && issue.discriminator) {
-    return [{ path, message: `"${issue.discriminator}" must be one of: "series", "pie".` }];
+    // Zod lists the choices on the issue, though its types don't say so.
+    const options = (issue as { options?: unknown[] }).options ?? [];
+    const choices = options.map((option) => JSON.stringify(option)).join(', ');
+    return [{ path, message: `"${issue.discriminator}" must be one of: ${choices}.` }];
   }
   if (issue.code === 'invalid_value') {
     return [{ path, message: `Use ${issue.values.map((value) => JSON.stringify(value)).join(', ')}.` }];

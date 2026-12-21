@@ -18,7 +18,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ChartConfig, PieChartConfig, SeriesChartConfig } from '../config';
+import type { ChartConfig, PieChartConfig, ScatterChartConfig, SeriesChartConfig } from '../config';
 import type { Path } from '../jsonSchema';
 import { resolveChart, type ChartData } from '../resolve';
 import { chartThemes, seriesColors } from '../theme';
@@ -57,7 +57,9 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
     <FormContext value={state}>
       <Stack gap="sm">
         <ChartTypeCard type={config.type} onChange={(type) => onChange(changeType(config, type, data))} />
-        {config.type === 'series' ? <SeriesChartSections /> : <PieChartSections />}
+        {config.type === 'series' && <SeriesChartSections />}
+        {config.type === 'pie' && <PieChartSections />}
+        {config.type === 'scatter' && <ScatterChartSections />}
       </Stack>
     </FormContext>
   );
@@ -155,6 +157,64 @@ function PieChartSections() {
       </Section>
       <Section id="names" title="Names and colors of slices">
         <SplitValues column={pie.slices.column} data={data} path={['slices']} />
+      </Section>
+      <TitleSection />
+      <Section id="layout" title="Legend and tooltip">
+        <LegendFields />
+        <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+      </Section>
+      <ColorSection />
+    </Accordion>
+  );
+}
+
+function ScatterChartSections() {
+  const { config, data } = useChartForm();
+  const scatter = config as ScatterChartConfig;
+  const axis = (name: 'x' | 'y') => (
+    <>
+      <Field path={[name, 'column']} label="Column" kind={name === 'y' ? 'number-column' : 'column'} required />
+      <FormatFields path={[name, 'format']} label="Format" dates={name === 'x'} />
+      <Pair>
+        <Field path={[name, 'label']} label="Axis label" />
+        <Field path={[name, 'scale']} label="Scale" fallback="linear" />
+      </Pair>
+      <Pair>
+        <Field path={[name, 'min']} label="Minimum" placeholder="Automatic" />
+        <Field path={[name, 'max']} label="Maximum" placeholder="Automatic" />
+      </Pair>
+      <Field path={[name, 'gridLines']} label="Grid lines" fallback={true} />
+    </>
+  );
+  return (
+    <Accordion defaultValue="x" variant="separated">
+      <Section id="x" title="X axis">
+        {axis('x')}
+      </Section>
+      <Section id="y" title="Y axis">
+        {axis('y')}
+      </Section>
+      <Section id="points" title="Points">
+        <Field
+          path={['pointName']}
+          label="Point name"
+          kind="column"
+          placeholder="None"
+          description="Shown first when pointing at a point."
+        />
+        <Field path={['size', 'column']} label="Size by" kind="number-column" placeholder="Same size" />
+        {scatter.size && (
+          <>
+            <Field path={['size', 'label']} label="Size label" placeholder={scatter.size.column} />
+            <FormatFields path={['size', 'format']} label="Size format" />
+          </>
+        )}
+        <Field path={['colorBy', 'column']} label="Color by" kind="column" placeholder="One color" />
+        {scatter.colorBy ? (
+          <SplitValues column={scatter.colorBy.column} data={data} path={['colorBy']} />
+        ) : (
+          <Field path={['color']} label="Color" kind="color" />
+        )}
       </Section>
       <TitleSection />
       <Section id="layout" title="Legend and tooltip">

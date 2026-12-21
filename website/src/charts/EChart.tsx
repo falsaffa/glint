@@ -1,6 +1,7 @@
-import { BarChart, LineChart, PieChart } from 'echarts/charts';
+import { BarChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
 import {
   DataZoomComponent,
+  GraphicComponent,
   GridComponent,
   LegendComponent,
   MarkLineComponent,
@@ -16,7 +17,9 @@ register([
   BarChart,
   LineChart,
   PieChart,
+  ScatterChart,
   GridComponent,
+  GraphicComponent,
   TitleComponent,
   TooltipComponent,
   LegendComponent,

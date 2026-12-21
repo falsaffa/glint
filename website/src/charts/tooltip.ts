@@ -1,5 +1,5 @@
 import { numberFormatter } from './format';
-import type { ResolvedPieChart, ResolvedSeriesChart } from './resolve';
+import type { ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart } from './resolve';
 import type { ChartTheme } from './theme';
 
 interface Hovered {
@@ -62,6 +62,56 @@ export function pieTooltipContent(chart: ResolvedPieChart, colors: string[], the
   );
   root.append(row, element('div', `${write(slice.text)} · ${share}`, { fontWeight: '600', marginTop: '2px' }));
   return root;
+}
+
+/** Builds the tooltip for a point: its name, then every value it's drawn from. */
+export function scatterTooltipContent(
+  chart: ResolvedScatterChart,
+  colors: string[],
+  theme: ChartTheme,
+  params: unknown,
+): HTMLElement | string {
+  const { seriesIndex, dataIndex } = params as Hovered;
+  const group = chart.groups[seriesIndex];
+  const point = group?.points[dataIndex];
+  if (!group || !point) {
+    return '';
+  }
+  const { config } = chart;
+  const root = document.createElement('div');
+  if (point.name !== null) {
+    root.append(element('div', point.name, { fontWeight: '600', marginBottom: '2px' }));
+  }
+  if (config.colorBy) {
+    const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+    row.append(
+      element('span', '', { width: '10px', height: '10px', borderRadius: '50%', background: colors[seriesIndex]! }),
+      element('span', group.name, { color: theme.mutedText }),
+    );
+    root.append(row);
+  }
+  const x = chart.xTime
+    ? chart.xLabel(point.x)
+    : numberFormatter(tooltipFormat(numberOnly(config.x.format)))(point.xText);
+  const values: [string, string][] = [
+    [config.x.label ?? config.x.column, x],
+    [config.y.label ?? config.y.column, numberFormatter(tooltipFormat(config.y.format))(point.yText)],
+  ];
+  if (config.size) {
+    const size = point.sizeText === null ? 'null' : numberFormatter(tooltipFormat(config.size.format))(point.sizeText);
+    values.push([config.size.label ?? config.size.column, size]);
+  }
+  for (const [name, value] of values) {
+    const row = element('div', '', { display: 'flex', gap: '8px', lineHeight: '20px' });
+    row.append(element('span', name, { color: theme.mutedText }), element('span', value, { fontWeight: '600' }));
+    root.append(row);
+  }
+  return root;
+}
+
+/** A format for numbers, leaving out a date format, which an X of numbers can't use. */
+function numberOnly<T extends { type: string }>(format: T | undefined): Exclude<T, { type: 'date' }> | undefined {
+  return format?.type === 'date' ? undefined : (format as Exclude<T, { type: 'date' }> | undefined);
 }
 
 /** Tooltips show the full value even where the axis shortens it. */

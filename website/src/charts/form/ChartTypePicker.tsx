@@ -9,6 +9,7 @@ import { chartThemes } from '../theme';
 export const chartTypes: { value: ChartType; label: string; description: string }[] = [
   { value: 'series', label: 'Bar and line', description: 'Compare values across categories or over time.' },
   { value: 'pie', label: 'Pie', description: 'Show how parts make up a whole.' },
+  { value: 'scatter', label: 'Scatter', description: 'See how two numbers relate, one point per row.' },
 ];
 
 function usePictureColors(): PictureColors {

@@ -1,4 +1,4 @@
-import type { ResolvedPieChart, ResolvedSeriesChart } from './resolve';
+import type { ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart } from './resolve';
 
 export interface ChartTheme {
   surface: string;
@@ -41,4 +41,9 @@ export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): str
 /** The color of each slice. */
 export function sliceColors(chart: ResolvedPieChart, theme: ChartTheme): string[] {
   return chart.slices.map((slice, i) => slice.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+}
+
+/** The color of each group of points. */
+export function groupColors(chart: ResolvedScatterChart, theme: ChartTheme): string[] {
+  return chart.groups.map((group, i) => group.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
 }

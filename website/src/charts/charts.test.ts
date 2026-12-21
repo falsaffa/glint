@@ -5,13 +5,20 @@ import { describe, expect, test } from 'vitest';
 
 import { examples, sampleData } from '../features/playground/samples';
 import { compileChart } from './compile';
-import { chartJsonSchema, type ChartConfig, type SeriesChartConfig } from './config';
+import { chartJsonSchema, type ChartConfig, type ScatterChartConfig, type SeriesChartConfig } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
 import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
 import type { JsonSchema } from './jsonSchema';
-import { resolveChart, type ChartData, type ResolvedPieChart, type ResolvedSeriesChart } from './resolve';
+import {
+  resolveChart,
+  type ChartData,
+  type ResolvedChart,
+  type ResolvedPieChart,
+  type ResolvedScatterChart,
+  type ResolvedSeriesChart,
+} from './resolve';
 import { chartThemes } from './theme';
-import { tooltipContent } from './tooltip';
+import { scatterTooltipContent, tooltipContent } from './tooltip';
 import { formatPath, parseConfig, validateConfig } from './validate';
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
@@ -31,7 +38,7 @@ function resolveError(config: ChartConfig, data: ChartData): string {
 }
 
 function resolved(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChart;
-function resolved(config: ChartConfig, data: ChartData): ResolvedSeriesChart | ResolvedPieChart;
+function resolved(config: ChartConfig, data: ChartData): ResolvedChart;
 function resolved(config: ChartConfig, data: ChartData) {
   const result = resolveChart(config, data);
   if (!result.ok) {
@@ -185,8 +192,12 @@ describe('pie charts', () => {
     const chart = resolved({ ...pie, sort: 'descending' }, data(['a', '1'], ['b', '3'])) as ResolvedPieChart;
     expect(chart.slices.map((slice) => slice.name)).toEqual(['b', 'a']);
     expect(chart.total).toBe(4);
-    const labels = compile(pie, data(['a', '1'], ['b', '3'])) as unknown as { series: { label: { formatter: (p: { dataIndex: number }) => string } }[] };
-    expect(labels.series[0]!.label.formatter({ dataIndex: 1 })).toBe(`b: ${(0.75).toLocaleString(undefined, { style: 'percent', minimumFractionDigits: 1 })}`);
+    const labels = compile(pie, data(['a', '1'], ['b', '3'])) as unknown as {
+      series: { label: { formatter: (p: { dataIndex: number }) => string } }[];
+    };
+    expect(labels.series[0]!.label.formatter({ dataIndex: 1 })).toBe(
+      `b: ${(0.75).toLocaleString(undefined, { style: 'percent', minimumFractionDigits: 1 })}`,
+    );
   });
 
   test.each([
@@ -203,7 +214,114 @@ describe('pie charts', () => {
   });
 
   test('needs a type', () => {
-    expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual(['type: "type" must be one of: "series", "pie".']);
+    expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
+      'type: "type" must be one of: "series", "pie", "scatter".',
+    ]);
+    expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
+      'value.format.type: "type" must be one of: "number", "currency", "percent".',
+    ]);
+  });
+});
+
+describe('scatter plots', () => {
+  const scatter: ScatterChartConfig = { version: 1, type: 'scatter', x: { column: 'x' }, y: { column: 'y' } };
+  const data = (...rows: (string | null)[][]) =>
+    table({ x: 'numeric', y: 'numeric', n: 'int8', g: 'text', who: 'text' }, ...rows);
+  const plot = (config: ScatterChartConfig, rows: ChartData) => resolved(config, rows) as ResolvedScatterChart;
+
+  test('draws one point per row, in one group unless colored by a column', () => {
+    const chart = plot(
+      { ...scatter, y: { column: 'y', label: 'Revenue' } },
+      data(['1', '2', null, 'a', null], ['3', '4', null, 'b', null]),
+    );
+    expect(chart.groups).toHaveLength(1);
+    expect(chart.groups[0]!.name).toBe('Revenue');
+    expect(chart.groups[0]!.points.map(({ x, y }) => [x, y])).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+    const grouped = plot(
+      { ...scatter, colorBy: { column: 'g', names: { a: 'First' } } },
+      data(['1', '2', null, 'a', null], ['3', '4', null, 'b', null], ['5', '6', null, 'a', null]),
+    );
+    expect(grouped.groups.map((group) => [group.name, group.points.length])).toEqual([
+      ['First', 2],
+      ['b', 1],
+    ]);
+  });
+
+  test('warns about rows it skips and points it draws smallest', () => {
+    const chart = plot(
+      { ...scatter, size: { column: 'n' } },
+      data(['1', '2', '5', null, null], [null, '2', '5', null, null], ['1', '3', null, null, null]),
+    );
+    expect(chart.warnings).toEqual([
+      '1 row without "x" or "y" isn\'t shown.',
+      '1 point without "n" is drawn at the smallest size.',
+    ]);
+    expect(chart.largestSize).toBe(5);
+  });
+
+  test('turns groups beyond the palette gray, with a warning', () => {
+    const rows = data(...Array.from({ length: 9 }, (_, i) => ['1', '1', null, `g${i}`, null]));
+    expect(plot({ ...scatter, colorBy: { column: 'g' } }, rows).warnings).toContain(
+      '1 group beyond the first 8 is gray, because more colors would be hard to tell apart. Set "colors" to choose your own.',
+    );
+  });
+
+  test.each([
+    ['a missing column', { ...scatter, x: { column: 'nope' } }, data(['1', '1', null, null, null]), 'x.column:'],
+    [
+      'text in a number column',
+      { ...scatter, y: { column: 'g' } },
+      data(['1', '1', null, 'a', null]),
+      "which isn't a number",
+    ],
+    [
+      'negative sizes',
+      { ...scatter, size: { column: 'n' } },
+      data(['1', '1', '-2', null, null]),
+      "can't be smaller than nothing",
+    ],
+    [
+      'zero on a log scale',
+      { ...scatter, x: { column: 'x', scale: 'log' as const } },
+      data(['0', '1', null, null, null]),
+      "log scale can't show zero",
+    ],
+    ['no points at all', scatter, data([null, '1', null, null, null]), 'no points to draw'],
+  ])('explains %s', (_name, config, rows, message) => {
+    expect(resolveError(config, rows)).toContain(message);
+  });
+
+  test('checks the settings', () => {
+    expect(problemsOf({ ...scatter, x: { column: 'x', min: 5, max: 1 } })).toHaveLength(1);
+    expect(problemsOf({ ...scatter, color: 'red', colorBy: { column: 'g' } })).toHaveLength(1);
+  });
+
+  test('sizes points by area', () => {
+    const chart = plot(
+      { ...scatter, size: { column: 'n' } },
+      data(['1', '1', '100', null, null], ['2', '2', '25', null, null], ['3', '3', '0', null, null]),
+    );
+    const option = compileChart(chart, chartThemes.light) as unknown as {
+      series: { symbolSize: (value: unknown, params: { dataIndex: number }) => number }[];
+      graphic: { style: { text: string } }[];
+    };
+    const size = (i: number) => option.series[0]!.symbolSize(null, { dataIndex: i });
+    expect([size(0), size(1), size(2)]).toEqual([40, 20, 4]);
+    expect(option.graphic[0]!.style.text).toBe('Point size: n');
+  });
+
+  test('names the point in the tooltip, as text', () => {
+    const chart = plot({ ...scatter, pointName: 'who' }, data(['1', '2', null, null, '<b>Shop</b>']));
+    const content = scatterTooltipContent(chart, ['#000'], chartThemes.light, {
+      seriesIndex: 0,
+      dataIndex: 0,
+    }) as HTMLElement;
+    expect(content.querySelector('b')).toBeNull();
+    expect(content.textContent).toContain('<b>Shop</b>');
+    expect(content.textContent).toContain('2');
   });
 });
 

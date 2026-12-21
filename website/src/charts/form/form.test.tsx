@@ -165,6 +165,26 @@ describe('the form', () => {
         slices: { column: 'quarter' },
         value: { column: 'revenue', format },
       })),
+      ...formats.map((format): ChartConfig => ({
+        version: 1,
+        type: 'scatter',
+        title: { text: 'A' },
+        colors: ['red'],
+        legend: { show: true },
+        x: { column: 'revenue', label: 'A', scale: 'log', min: 1, max: 9, gridLines: false, format },
+        y: { column: 'new_customers', label: 'B', scale: 'linear', min: 1, max: 9, gridLines: false, format },
+        size: { column: 'returning_customers', label: 'C', format },
+        colorBy: { column: 'quarter', names: { Q1: 'First' }, colors: { Q1: 'red' } },
+        pointName: 'week',
+        tooltip: { show: false },
+      })),
+      {
+        version: 1,
+        type: 'scatter',
+        x: { column: 'week', format: { type: 'date', pattern: 'YYYY' } },
+        y: { column: 'revenue' },
+        color: 'red',
+      },
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -266,6 +286,17 @@ describe('the form', () => {
       title: { text: 'Sales' },
       slices: { column: 'week' },
       value: { column: 'revenue' },
+    });
+    expect(validateConfig(latest.config).ok).toBe(true);
+    choose('Bar and line');
+    expect(latest.config).toEqual({ ...base, title: { text: 'Sales' } });
+    choose('Scatter');
+    expect(latest.config).toEqual({
+      version: 1,
+      type: 'scatter',
+      title: { text: 'Sales' },
+      x: { column: 'week_of_quarter' },
+      y: { column: 'revenue' },
     });
     expect(validateConfig(latest.config).ok).toBe(true);
     choose('Bar and line');

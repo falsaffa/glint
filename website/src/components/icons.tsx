@@ -56,6 +56,19 @@ export function PieChartIcon(props: IconProps) {
   );
 }
 
+/** Dots above an axis, for a scatter plot. */
+export function ScatterChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 4v16h16" />
+      <circle cx="9" cy="14" r="1.5" />
+      <circle cx="13" cy="9" r="1.5" />
+      <circle cx="17" cy="12" r="1.5" />
+      <circle cx="16" cy="6" r="1.5" />
+    </Icon>
+  );
+}
+
 /** A chart of a type this release doesn't know. */
 export function ChartIcon(props: IconProps) {
   return (

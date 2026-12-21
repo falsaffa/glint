@@ -55,6 +55,31 @@ export const channelData: ChartData = {
   ],
 };
 
+/** Made-up stores: what each spent on ads, what it sold, and its size. */
+export const storeData: ChartData = {
+  columns: [
+    { name: 'store', type: 'text' },
+    { name: 'region', type: 'text' },
+    { name: 'ad_spend', type: 'numeric' },
+    { name: 'revenue', type: 'numeric' },
+    { name: 'customers', type: 'int8' },
+  ],
+  rows: [
+    ['Harbor Street', 'North', '4200', '61200', '1840'],
+    ['Maple Square', 'North', '2800', '44100', '1210'],
+    ['Old Mill', 'North', '6100', '79800', '2390'],
+    ['Riverside', 'North', '1500', '26800', '760'],
+    ['Cedar Park', 'South', '3900', '50300', '1620'],
+    ['Sunset Mall', 'South', '7400', '91500', '3010'],
+    ['Bay View', 'South', '2100', '35600', '980'],
+    ['Pine Hill', 'South', '5200', '58700', '1930'],
+    ['Station Road', 'West', '3300', '52900', '1450'],
+    ['Lakeside', 'West', '4800', '70400', '2120'],
+    ['Granite Way', 'West', '900', '18400', '520'],
+    ['Westgate', 'West', '6600', '83200', '2680'],
+  ],
+};
+
 /** Each example uses the weekly sample data, unless it names its own. */
 export const examples: { name: string; config: ChartConfig; data?: ChartData }[] = [
   {
@@ -158,6 +183,20 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
       sort: 'descending',
       donut: true,
+    },
+  },
+  {
+    name: 'Scatter',
+    data: storeData,
+    config: {
+      version: 1,
+      type: 'scatter',
+      title: { text: 'Ad spend and revenue by store' },
+      x: { column: 'ad_spend', label: 'Ad spend', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      y: { column: 'revenue', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      size: { column: 'customers', label: 'Customers' },
+      colorBy: { column: 'region' },
+      pointName: 'store',
     },
   },
 ];

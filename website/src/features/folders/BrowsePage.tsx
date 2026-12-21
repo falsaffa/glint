@@ -25,7 +25,14 @@ import { useAppDispatch, useAppStore } from '../../store';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
-import { BarLineChartIcon, ChartIcon, DashboardIcon, FolderIcon, PieChartIcon } from '../../components/icons';
+import {
+  BarLineChartIcon,
+  ChartIcon,
+  DashboardIcon,
+  FolderIcon,
+  PieChartIcon,
+  ScatterChartIcon,
+} from '../../components/icons';
 import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
@@ -42,7 +49,11 @@ type Dialog =
   | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string };
 
-const chartIcons: Record<string, typeof ChartIcon> = { series: BarLineChartIcon, pie: PieChartIcon };
+const chartIcons: Record<string, typeof ChartIcon> = {
+  series: BarLineChartIcon,
+  pie: PieChartIcon,
+  scatter: ScatterChartIcon,
+};
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 

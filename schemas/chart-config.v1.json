@@ -913,6 +913,499 @@
         "value"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "legend": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is to show it when it tells things apart.",
+              "type": "boolean"
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
+          "const": "scatter"
+        },
+        "x": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "scale": {
+              "type": "string",
+              "enum": [
+                "linear",
+                "log"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "date"
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50,
+                      "description": "A Day.js pattern, such as \"MMM YYYY\" or \"[Q]Q YYYY\"."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "pattern"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "gridLines": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "Numbers, or dates and times."
+        },
+        "y": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "scale": {
+              "type": "string",
+              "enum": [
+                "linear",
+                "log"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            },
+            "gridLines": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "Numbers."
+        },
+        "size": {
+          "description": "Each point's area follows this column.",
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "colorBy": {
+          "description": "Gives each distinct value in a column its own color.",
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
+            },
+            "names": {
+              "description": "Names to show in place of values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "colors": {
+              "description": "Colors for particular values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+              }
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "pointName": {
+          "description": "A column that names each point, shown first in the tooltip.",
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "description": "The color of every point, unless they are colored by a column.",
+          "type": "string",
+          "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "colors": {
+          "description": "Colors for the groups, in order.",
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+            "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+          }
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
     }
   ]
 }

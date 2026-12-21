@@ -1,4 +1,11 @@
-import type { ChartConfig, PieChartConfig, SeriesChartConfig, SeriesConfig, YAxisConfig } from './config';
+import type {
+  ChartConfig,
+  PieChartConfig,
+  ScatterChartConfig,
+  SeriesChartConfig,
+  SeriesConfig,
+  YAxisConfig,
+} from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
 import type { Checked, Problem } from './validate';
 
@@ -13,9 +20,10 @@ export interface ChartData {
 }
 
 /** A chart with its data in place, independent of any charting library. */
-export type ResolvedChart = ResolvedSeriesChart | ResolvedPieChart;
+export type ResolvedChart = ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart;
 
 export interface ResolvedSeriesChart {
+  type: 'series';
   config: SeriesChartConfig;
   x: ResolvedX;
   axes: YAxisConfig[];
@@ -24,8 +32,7 @@ export interface ResolvedSeriesChart {
 }
 
 export type ResolvedX =
-  | { type: 'category'; labels: string[] }
-  | { type: 'time' | 'number'; label: (value: number) => string };
+  { type: 'category'; labels: string[] } | { type: 'time' | 'number'; label: (value: number) => string };
 
 export interface ResolvedSeries {
   name: string;
@@ -47,6 +54,7 @@ export interface Point {
 }
 
 export interface ResolvedPieChart {
+  type: 'pie';
   config: PieChartConfig;
   slices: Slice[];
   /** The sum of the values, for working out shares. */
@@ -61,6 +69,40 @@ export interface Slice {
   text: string;
   /** A color from the config, if it has one for this slice. */
   color: string | null;
+}
+
+export interface ResolvedScatterChart {
+  type: 'scatter';
+  config: ScatterChartConfig;
+  /** Whether X holds dates and times, rather than numbers. */
+  xTime: boolean;
+  /** Writes an X value as the axis and tooltip show it. */
+  xLabel: (value: number) => string;
+  /** One group for each value of the color column, or one group for every point. */
+  groups: ScatterGroup[];
+  /** The largest size, which the biggest point stands for. Null without a size column. */
+  largestSize: number | null;
+  warnings: string[];
+}
+
+export interface ScatterGroup {
+  name: string;
+  /** A color from the config, if it has one for this group. */
+  color: string | null;
+  points: ScatterPoint[];
+}
+
+export interface ScatterPoint {
+  x: number;
+  y: number;
+  /** Null without a size column, or where the row has no size. */
+  size: number | null;
+  /** The values as Postgres printed them. */
+  xText: string;
+  yText: string;
+  sizeText: string | null;
+  /** From the point name column, if there is one. */
+  name: string | null;
 }
 
 export const maxSeries = 50;
@@ -82,7 +124,14 @@ class Unresolvable extends Error {
 /** Step 2: matches a config to the data. It never sums, drops, or fills in rows silently. */
 export function resolveChart(config: ChartConfig, data: ChartData): Checked<ResolvedChart> {
   try {
-    return { ok: true, value: config.type === 'pie' ? resolvePie(config, data) : resolve(config, data) };
+    switch (config.type) {
+      case 'series':
+        return { ok: true, value: resolve(config, data) };
+      case 'pie':
+        return { ok: true, value: resolvePie(config, data) };
+      case 'scatter':
+        return { ok: true, value: resolveScatter(config, data) };
+    }
   } catch (error) {
     if (error instanceof Unresolvable) {
       return { ok: false, problems: error.problems };
@@ -179,7 +228,7 @@ function resolve(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChar
 
   warnAboutGray(series, config.colors, 'series', 'series', warnings);
   series.forEach((item) => checkRepeats(item, x, config, warnings));
-  return { config, x, axes, series, warnings };
+  return { type: 'series', config, x, axes, series, warnings };
 }
 
 function resolveX(config: SeriesChartConfig, data: ChartData, column: number, warnings: string[]) {
@@ -380,7 +429,128 @@ function resolvePie(config: PieChartConfig, data: ChartData): ResolvedPieChart {
     slices.sort((a, b) => direction * (a.value - b.value));
   }
   warnAboutGray(slices, config.colors, 'slice', 'slices', warnings);
-  return { config, slices, total, warnings };
+  return { type: 'pie', config, slices, total, warnings };
+}
+
+function resolveScatter(config: ScatterChartConfig, data: ChartData): ResolvedScatterChart {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const xColumn = find(config.x.column, ['x', 'column']);
+  const yColumn = find(config.y.column, ['y', 'column']);
+  const sizeColumn = config.size ? find(config.size.column, ['size', 'column']) : null;
+  const groupColumn = config.colorBy ? find(config.colorBy.column, ['colorBy', 'column']) : null;
+  const nameColumn = config.pointName ? find(config.pointName, ['pointName']) : null;
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+  const warnings = initialWarnings(data);
+  const xTime = timeTypes.has(data.columns[xColumn]!.type);
+
+  const read = (text: string, axis: 'x' | 'y', time: boolean): number => {
+    const { column, scale } = config[axis];
+    const value = time ? parseTime(text) : parseNumber(text);
+    if (value === null) {
+      throw new Unresolvable({
+        path: [axis, 'column'],
+        message: `"${column}" contains ${quote(text)}, which isn't ${time ? 'a date' : 'a number'}.`,
+      });
+    }
+    if (scale === 'log' && value <= 0) {
+      throw new Unresolvable({
+        path: [axis, 'column'],
+        message: `"${column}" contains ${text}, and a log scale can't show zero or negative values.`,
+      });
+    }
+    return value;
+  };
+
+  const groups = new Map<string, ScatterGroup>();
+  let unplaced = 0;
+  let unsized = 0;
+  let largestSize: number | null = null;
+  for (const row of data.rows) {
+    const xText = row[xColumn]!;
+    const yText = row[yColumn]!;
+    if (xText === null || yText === null) {
+      unplaced++;
+      continue;
+    }
+    const x = read(xText, 'x', xTime);
+    const y = read(yText, 'y', false);
+    let size: number | null = null;
+    const sizeText = sizeColumn === null ? null : row[sizeColumn]!;
+    if (sizeColumn !== null) {
+      if (sizeText === null) {
+        unsized++;
+      } else {
+        size = parseNumber(sizeText);
+        if (size === null) {
+          throw new Unresolvable({
+            path: ['size', 'column'],
+            message: `"${config.size!.column}" contains ${quote(sizeText)}, which isn't a number.`,
+          });
+        }
+        if (size < 0) {
+          throw new Unresolvable({
+            path: ['size', 'column'],
+            message: `"${config.size!.column}" contains ${sizeText}, and a point can't be smaller than nothing.`,
+          });
+        }
+        largestSize = Math.max(largestSize ?? 0, size);
+      }
+    }
+    const key = groupColumn === null ? '' : (row[groupColumn] ?? 'null');
+    let group = groups.get(key);
+    if (!group) {
+      if (groups.size === maxSeries) {
+        throw new Unresolvable({
+          path: ['colorBy', 'column'],
+          message: `"${config.colorBy!.column}" has more than ${maxSeries} values, which is too many colors to tell apart. Color by a column with fewer values.`,
+        });
+      }
+      group = {
+        name: groupColumn === null ? (config.y.label ?? config.y.column) : (config.colorBy!.names?.[key] ?? key),
+        color: groupColumn === null ? (config.color ?? null) : (config.colorBy!.colors?.[key] ?? null),
+        points: [],
+      };
+      groups.set(key, group);
+    }
+    const name = nameColumn === null ? null : row[nameColumn]!;
+    group.points.push({ x, y, size, xText, yText, sizeText, name });
+  }
+  if (groups.size === 0) {
+    throw new Unresolvable({
+      path: ['y', 'column'],
+      message: `Every row is missing "${config.x.column}" or "${config.y.column}", so there are no points to draw.`,
+    });
+  }
+  if (unplaced > 0) {
+    warnings.push(
+      `${count(unplaced, 'row')} without "${config.x.column}" or "${config.y.column}" ${unplaced === 1 ? "isn't" : "aren't"} shown.`,
+    );
+  }
+  if (unsized > 0) {
+    warnings.push(
+      `${count(unsized, 'point')} without "${config.size!.column}" ${unsized === 1 ? 'is' : 'are'} drawn at the smallest size.`,
+    );
+  }
+  const list = [...groups.values()];
+  warnAboutGray(list, config.colors, 'group', 'groups', warnings);
+
+  const format = config.x.format;
+  let xLabel: (value: number) => string;
+  if (xTime) {
+    const pattern =
+      format?.type === 'date' ? format.pattern : timePatternFor(list.flatMap((group) => group.points.map((p) => p.x)));
+    xLabel = (value) => formatTime(value, pattern);
+  } else {
+    const write = numberFormatter(format?.type === 'date' ? undefined : format);
+    xLabel = (value) => write(value);
+  }
+  return { type: 'scatter', config, xTime, xLabel, groups: list, largestSize, warnings };
 }
 
 const quote = (text: string) => `"${text.length > 40 ? `${text.slice(0, 40)}…` : text}"`;

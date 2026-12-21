@@ -257,12 +257,68 @@ const pieChart = z.strictObject({
   colors: z.array(color).min(1).max(50).optional().describe('Colors for the slices, in order.'),
 });
 
-export const chartConfigSchema = z.discriminatedUnion('type', [seriesChart, pieChart]);
+/** One measured axis of a scatter plot. */
+const scatterAxis = <F extends z.ZodType>(format: F) =>
+  z.strictObject({
+    column: columnName,
+    label: text.optional(),
+    scale: z.enum(['linear', 'log']).optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    format: format.optional(),
+    gridLines: z.boolean().optional(),
+  });
+
+/** One point for each row, placed by two numbers. */
+const scatterChart = z
+  .strictObject({
+    ...common,
+    type: z.literal('scatter'),
+    x: scatterAxis(format).describe('Numbers, or dates and times.'),
+    y: scatterAxis(valueFormat).describe('Numbers.'),
+    size: z
+      .strictObject({ column: columnName, label: text.optional(), format: valueFormat.optional() })
+      .optional()
+      .describe("Each point's area follows this column."),
+    colorBy: z
+      .strictObject({
+        column: columnName,
+        names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+        colors: z.record(z.string(), color).optional().describe('Colors for particular values.'),
+      })
+      .optional()
+      .describe('Gives each distinct value in a column its own color.'),
+    pointName: columnName.optional().describe('A column that names each point, shown first in the tooltip.'),
+    color: color.optional().describe('The color of every point, unless they are colored by a column.'),
+    tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
+    colors: z.array(color).min(1).max(50).optional().describe('Colors for the groups, in order.'),
+  })
+  .superRefine((config, context) => {
+    const problem = (path: (string | number)[], message: string) => context.addIssue({ code: 'custom', path, message });
+    for (const name of ['x', 'y'] as const) {
+      const axis = config[name];
+      if (axis.min !== undefined && axis.max !== undefined && axis.min >= axis.max) {
+        problem([name, 'max'], 'The maximum must be greater than the minimum.');
+      }
+      if (axis.scale === 'log' && axis.min !== undefined && axis.min <= 0) {
+        problem([name, 'min'], 'A log scale must start above zero.');
+      }
+    }
+    if (config.color && config.colorBy) {
+      problem(
+        ['color'],
+        'Points colored by a column need several colors. Use "colorBy.colors" or the chart\'s "colors".',
+      );
+    }
+  });
+
+export const chartConfigSchema = z.discriminatedUnion('type', [seriesChart, pieChart, scatterChart]);
 
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
 export type ChartType = ChartConfig['type'];
 export type SeriesChartConfig = z.infer<typeof seriesChart>;
 export type PieChartConfig = z.infer<typeof pieChart>;
+export type ScatterChartConfig = z.infer<typeof scatterChart>;
 export type SeriesConfig = SeriesChartConfig['series'][number];
 export type YAxisConfig = NonNullable<SeriesChartConfig['y']>[number];
 export type Format = z.infer<typeof format>;

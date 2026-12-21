@@ -2,6 +2,7 @@ import type {
   ChartConfig,
   ChartType,
   PieChartConfig,
+  ScatterChartConfig,
   SeriesChartConfig,
   SeriesConfig,
   ValueFormat,
@@ -251,6 +252,13 @@ function rolesOf(config: ChartConfig): Roles {
       };
     case 'pie':
       return { category: config.slices.column, value: config.value.column, format: config.value.format };
+    case 'scatter':
+      return {
+        category: config.pointName ?? config.colorBy?.column,
+        value: config.y.column,
+        value2: config.x.column,
+        format: config.y.format,
+      };
   }
 }
 
@@ -295,6 +303,18 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         value: { column: value, ...(format && { format }) },
       };
       return pie;
+    }
+    case 'scatter': {
+      // Two measures: the second one, or another number column, goes across.
+      const across = roles.value2 ?? numbers.find((name) => name !== value) ?? value;
+      const scatter: ScatterChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'scatter',
+        x: { column: across },
+        y: { column: value, ...(format && { format }) },
+      };
+      return scatter;
     }
   }
 }
