@@ -329,30 +329,48 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
           />
         </ActionIcon>
       </Tooltip>
-      {/* A chart whose database was deleted needs one chosen, even with the SQL hidden. */}
-      {(!sqlHidden || !connection) && (
-        <Group gap={6} wrap="nowrap">
-          <Text component="label" htmlFor="database" size="xs" c="dimmed">
-            Database:
-          </Text>
-          <Select
-            id="database"
-            // Read out without the colon.
-            aria-label="Database"
-            size="xs"
-            variant="filled"
-            w={200}
-            // Shorter than the header, so it has room around it.
-            styles={{ input: { height: 24, minHeight: 24 } }}
-            data={connections.map((c) => ({ value: c.id, label: c.name }))}
-            value={connectionId}
-            placeholder="Choose a database"
-            error={!connection}
-            allowDeselect={false}
-            onChange={(id) => id && onConnectionChange(id)}
-          />
-        </Group>
-      )}
+      <Group gap="xs" wrap="nowrap">
+        {/* A chart whose database was deleted needs one chosen, even with the SQL hidden. */}
+        {(!sqlHidden || !connection) && (
+          <Group gap={6} wrap="nowrap" mr={4}>
+            <Text component="label" htmlFor="database" size="xs" c="dimmed">
+              Database:
+            </Text>
+            <Select
+              id="database"
+              // Read out without the colon.
+              aria-label="Database"
+              size="xs"
+              variant="filled"
+              w={200}
+              // Shorter than the header, so it has room around it.
+              styles={{ input: { height: 24, minHeight: 24 } }}
+              data={connections.map((c) => ({ value: c.id, label: c.name }))}
+              value={connectionId}
+              placeholder="Choose a database"
+              error={!connection}
+              allowDeselect={false}
+              onChange={(id) => id && onConnectionChange(id)}
+            />
+          </Group>
+        )}
+        {running !== null && (
+          <Button size="compact-sm" variant="default" onClick={() => abort.current?.()}>
+            Cancel
+          </Button>
+        )}
+        <Tooltip label="⌘ or Ctrl + Enter also runs the query">
+          <Button
+            size="compact-sm"
+            px="md"
+            onClick={run}
+            loading={running !== null}
+            disabled={!sql.trim() || !connection}
+          >
+            Run
+          </Button>
+        </Tooltip>
+      </Group>
     </Group>
   );
   const sqlAndResults = (
@@ -394,20 +412,13 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         </Splitter.Pane>
         <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
           <Stack gap="sm" h="100%">
-            <Group gap="sm">
-              <Button onClick={run} loading={running !== null} disabled={!sql.trim() || !connection}>
-                Run
-              </Button>
-              {running !== null && (
-                <Button variant="default" onClick={() => abort.current?.()}>
-                  Cancel
-                </Button>
+            <Group gap="sm" mih={36}>
+              {outcome?.kind === 'result' && running === null && (
+                <Text size="sm" c="dimmed">
+                  {`${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`}
+                </Text>
               )}
-              <Text size="sm" c="dimmed">
-                {outcome?.kind === 'result' && running === null
-                  ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
-                  : '⌘ or Ctrl + Enter also runs the query'}
-              </Text>
+              <FilterBar onChange={rerun} />
               <Box ml="auto">
                 <FiltersButton onHighlight={setHighlight} />
               </Box>
@@ -421,7 +432,6 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
                 onChange={(value) => dispatch(viewChanged(value as ResultView))}
               />
             </Group>
-            <FilterBar onChange={rerun} />
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
               {!otherDatabase && <Results />}
