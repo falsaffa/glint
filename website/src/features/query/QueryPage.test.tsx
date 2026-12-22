@@ -150,7 +150,7 @@ test('keeps the last results until the next ones arrive', async () => {
   api.runQuery.mockResolvedValueOnce(oneRow('old'));
   renderPage();
   await run('SELECT 1');
-  expect(await screen.findByText('1 row in 0.08 s')).toBeTruthy();
+  expect(await screen.findByText('old')).toBeTruthy();
 
   let finish!: (response: unknown) => void;
   api.runQuery.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));

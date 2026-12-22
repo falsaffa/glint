@@ -65,6 +65,6 @@ export function ResultsTable({ result }: { result: QueryResult }) {
   );
 }
 
-export function countRows({ rows }: QueryResult): string {
+function countRows({ rows }: QueryResult): string {
   return `${rows.length.toLocaleString()} ${rows.length === 1 ? 'row' : 'rows'}`;
 }

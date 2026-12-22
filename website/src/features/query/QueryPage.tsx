@@ -45,7 +45,7 @@ import {
   type QueryFailure,
   type ResultView,
 } from './querySlice';
-import { countRows, ResultsTable } from './ResultsTable';
+import { ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
 
@@ -197,7 +197,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
-  const { sql, running, outcome, view, runOnOpen, saved } = useAppSelector((state) => state.query);
+  const { sql, running, view, runOnOpen, saved } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   const [resizing, setResizing] = useState(false);
@@ -359,7 +359,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
             Cancel
           </Button>
         )}
-        <Tooltip label="⌘ or Ctrl + Enter also runs the query">
+        <Tooltip label={`${mac ? '⌘' : 'Ctrl'} + Enter also runs the query`}>
           <Button
             size="compact-sm"
             px="md"
@@ -413,11 +413,6 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
           <Stack gap="sm" h="100%">
             <Group gap="sm" mih={36}>
-              {outcome?.kind === 'result' && running === null && (
-                <Text size="sm" c="dimmed">
-                  {`${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`}
-                </Text>
-              )}
               <FilterBar onChange={rerun} />
               <Box ml="auto">
                 <FiltersButton onHighlight={setHighlight} />
@@ -492,6 +487,11 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
     </Stack>
   );
 }
+
+/** Whether the keyboard has ⌘ rather than Ctrl, as on a Mac, an iPhone, or an iPad. */
+const mac = /mac|iphone|ipad/i.test(
+  (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ?? navigator.platform,
+);
 
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
