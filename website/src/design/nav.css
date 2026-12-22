@@ -29,6 +29,43 @@
   padding-inline: var(--mantine-spacing-md);
 }
 
+/* The name on the left, and, when a chart or dashboard is open, where you are, beside the pages. */
+.glint-header-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+/*
+ * Where you are: the open chart or dashboard, which isn't one of the pages.
+ * It's filled with Glint's light color, as what's chosen is, and doesn't lift,
+ * since clicking it does nothing.
+ */
+.glint-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 280px;
+  height: 40px;
+  padding-inline: 16px;
+  border-radius: 999px;
+  background-color: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+}
+.glint-place > svg {
+  flex-shrink: 0;
+}
+.glint-place-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* The header's line shows only once the page has scrolled under it. */
 .glint-header-root {
   transition: border-color var(--glint-lift-duration) var(--glint-lift-ease);
@@ -38,6 +75,7 @@
 }
 
 .glint-nav {
+  /* The track lifts as one, and its items don't: see docs/design-system/navigation.md. */
   display: flex;
   align-items: center;
   gap: 2px;
@@ -69,4 +107,15 @@
   color: var(--mantine-color-text);
   background-color: var(--glint-nav-chosen);
   box-shadow: var(--glint-shadow-segment);
+}
+
+/* The track stays lifted while the keyboard is in it, or a menu in it is open. */
+.glint-nav:where(:has(:focus-visible), :has([aria-expanded='true'])) {
+  box-shadow: var(--glint-shadow-lifted);
+  transform: translateY(var(--glint-lift-rise));
+}
+@media (prefers-reduced-motion: reduce) {
+  .glint-nav:where(:has(:focus-visible), :has([aria-expanded='true'])) {
+    transform: none;
+  }
 }
