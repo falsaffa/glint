@@ -15,13 +15,16 @@ import {
   type RenderTreeNodePayload,
   type TreeNodeData,
 } from '@mantine/core';
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import { CollapseAllIcon, ColumnIcon, KeyIcon, SearchIcon, TableIcon, ViewIcon } from '../../components/icons';
 import type { SchemaColumn, SchemaTable } from './schemaSlice';
 
 /** More than this is too slow to draw, and too long to scroll through. */
 const maxShown = 200;
+
+/** At most this many tables open to show a column the search found. */
+const maxOpened = 10;
 
 /** What each node in the tree stands for, by its value. */
 type Item = { table: SchemaTable } | { table: SchemaTable; column: SchemaColumn };
@@ -31,7 +34,9 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
   const [filter, setFilter] = useState('');
   const tree = useTree();
 
-  const wanted = filter.trim().toLowerCase();
+  // The box shows each key at once; the tree catches up when there's time, and a
+  // new key drops a tree still being made for the last.
+  const wanted = useDeferredValue(filter.trim().toLowerCase());
   // Made again only when the tables or the search change: Tree starts over with new data.
   const { matches, data, items, opened } = useMemo(() => {
     const matches = tables.filter(
@@ -59,6 +64,9 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
           matches
             .slice(0, maxShown)
             .filter((table) => table.columns.some((column) => column.name.toLowerCase().includes(wanted)))
+            // A short search can find a column in nearly every table, and opening them
+            // all draws thousands of rows. The rest stay closed.
+            .slice(0, maxOpened)
             .map((table) => [table.id, true]),
         )
       : null;

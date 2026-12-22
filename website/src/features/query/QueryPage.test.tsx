@@ -140,6 +140,25 @@ test('searching marks what matches, and opens tables found by a column', async (
   await waitFor(() => expect(screen.queryByText(named('total'))).toBeNull());
 });
 
+test('a search opens at most 10 tables, however many it finds by a column', async () => {
+  const tables = Array.from({ length: 12 }, (_, i) => ({
+    id: `t${i}`,
+    schema: 'public',
+    name: `table_${i}`,
+    kind: 'table' as const,
+    comment: '',
+    columns: [{ name: 'customer_id', type: 'uuid', primaryKey: false, comment: '', references: null }],
+  }));
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser tables={tables} />
+    </MantineProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('Find a table or column'), { target: { value: 'cust' } });
+  await waitFor(() => expect(document.querySelectorAll('[data-level="2"]')).toHaveLength(10));
+  expect(screen.getAllByRole('treeitem', { expanded: false })).toHaveLength(2);
+});
+
 test('tells null apart from empty text and warns about missing rows', async () => {
   api.runQuery.mockResolvedValue({
     outcome: {
