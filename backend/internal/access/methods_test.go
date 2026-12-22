@@ -28,6 +28,14 @@ type runner struct {
 	granted *bool
 }
 
+func (r runner) ListValues(context.Context, string, string, string) (*glintv1.ListFilterValuesResponse, error) {
+	if !*r.granted {
+		r.t.Error("listed a column's values for someone with no access")
+		return nil, errors.New("refused")
+	}
+	return &glintv1.ListFilterValuesResponse{}, nil
+}
+
 func (r runner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
 	return filters.Find(sql, nil), nil
 }
@@ -212,6 +220,11 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			return err
 		},
 
+		"ListChartFilterValues": func() error {
+			_, err := c.ListChartFilterValues(ben, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "x"}))
+			return err
+		},
+
 		// Dashboards.
 		"GetDashboard": func() error {
 			_, err := d.GetDashboard(ben, connect.NewRequest(&glintv1.GetDashboardRequest{Id: dashboard.Id}))
@@ -235,6 +248,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"DeleteDashboard": func() error {
 			_, err := d.DeleteDashboard(ben, connect.NewRequest(&glintv1.DeleteDashboardRequest{Id: dashboard.Id}))
+			return err
+		},
+		"ListDashboardFilterValues": func() error {
+			_, err := d.ListDashboardFilterValues(ben, connect.NewRequest(&glintv1.ListDashboardFilterValuesRequest{DashboardId: dashboard.Id, ChartId: dashboard.Charts[0].Id, Target: "x"}))
 			return err
 		},
 		"RunDashboardChart": func() error {

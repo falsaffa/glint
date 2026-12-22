@@ -29,7 +29,7 @@ type fixture struct {
 }
 
 // fakeRunner records what it's asked to run. The real one is tested with the connections.
-type fakeRunner struct{ runs []run }
+type fakeRunner struct{ runs, listed []run }
 
 type run struct {
 	connectionID, sql string
@@ -39,6 +39,12 @@ type run struct {
 func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
 	r.runs = append(r.runs, run{connectionID, sql, values})
 	return &glintv1.QueryResult{}, nil, nil
+}
+
+// ListValues offers two cities for any text target, and records what it was asked.
+func (r *fakeRunner) ListValues(_ context.Context, connectionID, sql, target string) (*glintv1.ListFilterValuesResponse, error) {
+	r.listed = append(r.listed, run{connectionID: connectionID, sql: sql + " " + target})
+	return &glintv1.ListFilterValuesResponse{Values: []string{"Leeds", "York"}, FromColumn: true}, nil
 }
 
 func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
@@ -561,5 +567,45 @@ func TestDashboardFiltersLinkToTheirChartsFilters(t *testing.T) {
 	})
 	if err != nil {
 		t.Errorf("an unlinked filter gave %v", err)
+	}
+}
+
+func TestViewersNeverGetTheChartsSQL(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	shop := f.connection(t, "Shop")
+	id := "11111111-2222-4333-8444-555555555555"
+	made := f.create(t, ada, f.folder(t, ada, "Finance"), &glintv1.DashboardInput{
+		Name: "Sales", Charts: []*glintv1.DashboardChart{filtered("Orders", id, shop, 0)},
+	})
+	if made.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || made.Charts[0].Sql == "" {
+		t.Fatalf("Ada's dashboard: %v", made)
+	}
+
+	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	cy := f.signIn(t, "cy")
+	res, err := f.GetDashboard(cy, connect.NewRequest(&glintv1.GetDashboardRequest{Id: made.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := res.Msg.Dashboard
+	if got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || got.Charts[0].Sql != "" || len(got.Charts[0].Filters) != 2 {
+		t.Fatalf("Cy got %v", got)
+	}
+	chartID := got.Charts[0].Id
+
+	values, err := f.ListDashboardFilterValues(cy, connect.NewRequest(&glintv1.ListDashboardFilterValuesRequest{
+		DashboardId: made.Id, ChartId: chartID, Target: "main/where/status",
+	}))
+	if err != nil || len(values.Msg.Values) != 2 {
+		t.Fatalf("got %v, %v", values, err)
+	}
+	_, err = f.ListDashboardFilterValues(cy, connect.NewRequest(&glintv1.ListDashboardFilterValuesRequest{
+		DashboardId: made.Id, ChartId: chartID, Target: "main/where/city",
+	}))
+	if code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a target no filter names: %v", err)
 	}
 }

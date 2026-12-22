@@ -110,7 +110,7 @@ test('opens the playground without a session or any API call', async () => {
 });
 
 test('the header has Browse but no Query tab, and New makes a chart or a dashboard', async () => {
-  api.getCurrentUser.mockResolvedValue({ user });
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
   api.listFolders.mockResolvedValue({
     folders: [
       { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
@@ -155,6 +155,14 @@ test('the header has no Settings for anyone else', async () => {
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
   expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse']);
+});
+
+test('Viewers get no New, since they can’t create anything', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.VIEWER } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  await screen.findByRole('navigation', { name: 'Main' });
+  expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
 });
 
 test('old Connections and Status addresses open in Settings', async () => {

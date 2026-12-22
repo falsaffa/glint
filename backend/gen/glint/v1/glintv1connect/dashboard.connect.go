@@ -54,6 +54,9 @@ const (
 	// DashboardServiceRunDashboardChartProcedure is the fully-qualified name of the DashboardService's
 	// RunDashboardChart RPC.
 	DashboardServiceRunDashboardChartProcedure = "/glint.v1.DashboardService/RunDashboardChart"
+	// DashboardServiceListDashboardFilterValuesProcedure is the fully-qualified name of the
+	// DashboardService's ListDashboardFilterValues RPC.
+	DashboardServiceListDashboardFilterValuesProcedure = "/glint.v1.DashboardService/ListDashboardFilterValues"
 )
 
 // DashboardServiceClient is a client for the glint.v1.DashboardService service.
@@ -70,6 +73,9 @@ type DashboardServiceClient interface {
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
 	// server has. Abandoning the call cancels it.
 	RunDashboardChart(context.Context, *connect.Request[v1.RunDashboardChartRequest]) (*connect.Response[v1.RunDashboardChartResponse], error)
+	// ListDashboardFilterValues lists the values a text filter on one of a saved
+	// dashboard's charts can offer, from the SQL the server has.
+	ListDashboardFilterValues(context.Context, *connect.Request[v1.ListDashboardFilterValuesRequest]) (*connect.Response[v1.ListDashboardFilterValuesResponse], error)
 }
 
 // NewDashboardServiceClient constructs a client for the glint.v1.DashboardService service. By
@@ -125,18 +131,25 @@ func NewDashboardServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(dashboardServiceMethods.ByName("RunDashboardChart")),
 			connect.WithClientOptions(opts...),
 		),
+		listDashboardFilterValues: connect.NewClient[v1.ListDashboardFilterValuesRequest, v1.ListDashboardFilterValuesResponse](
+			httpClient,
+			baseURL+DashboardServiceListDashboardFilterValuesProcedure,
+			connect.WithSchema(dashboardServiceMethods.ByName("ListDashboardFilterValues")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // dashboardServiceClient implements DashboardServiceClient.
 type dashboardServiceClient struct {
-	getDashboard      *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
-	createDashboard   *connect.Client[v1.CreateDashboardRequest, v1.CreateDashboardResponse]
-	updateDashboard   *connect.Client[v1.UpdateDashboardRequest, v1.UpdateDashboardResponse]
-	renameDashboard   *connect.Client[v1.RenameDashboardRequest, v1.RenameDashboardResponse]
-	moveDashboard     *connect.Client[v1.MoveDashboardRequest, v1.MoveDashboardResponse]
-	deleteDashboard   *connect.Client[v1.DeleteDashboardRequest, v1.DeleteDashboardResponse]
-	runDashboardChart *connect.Client[v1.RunDashboardChartRequest, v1.RunDashboardChartResponse]
+	getDashboard              *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
+	createDashboard           *connect.Client[v1.CreateDashboardRequest, v1.CreateDashboardResponse]
+	updateDashboard           *connect.Client[v1.UpdateDashboardRequest, v1.UpdateDashboardResponse]
+	renameDashboard           *connect.Client[v1.RenameDashboardRequest, v1.RenameDashboardResponse]
+	moveDashboard             *connect.Client[v1.MoveDashboardRequest, v1.MoveDashboardResponse]
+	deleteDashboard           *connect.Client[v1.DeleteDashboardRequest, v1.DeleteDashboardResponse]
+	runDashboardChart         *connect.Client[v1.RunDashboardChartRequest, v1.RunDashboardChartResponse]
+	listDashboardFilterValues *connect.Client[v1.ListDashboardFilterValuesRequest, v1.ListDashboardFilterValuesResponse]
 }
 
 // GetDashboard calls glint.v1.DashboardService.GetDashboard.
@@ -174,6 +187,11 @@ func (c *dashboardServiceClient) RunDashboardChart(ctx context.Context, req *con
 	return c.runDashboardChart.CallUnary(ctx, req)
 }
 
+// ListDashboardFilterValues calls glint.v1.DashboardService.ListDashboardFilterValues.
+func (c *dashboardServiceClient) ListDashboardFilterValues(ctx context.Context, req *connect.Request[v1.ListDashboardFilterValuesRequest]) (*connect.Response[v1.ListDashboardFilterValuesResponse], error) {
+	return c.listDashboardFilterValues.CallUnary(ctx, req)
+}
+
 // DashboardServiceHandler is an implementation of the glint.v1.DashboardService service.
 type DashboardServiceHandler interface {
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
@@ -188,6 +206,9 @@ type DashboardServiceHandler interface {
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
 	// server has. Abandoning the call cancels it.
 	RunDashboardChart(context.Context, *connect.Request[v1.RunDashboardChartRequest]) (*connect.Response[v1.RunDashboardChartResponse], error)
+	// ListDashboardFilterValues lists the values a text filter on one of a saved
+	// dashboard's charts can offer, from the SQL the server has.
+	ListDashboardFilterValues(context.Context, *connect.Request[v1.ListDashboardFilterValuesRequest]) (*connect.Response[v1.ListDashboardFilterValuesResponse], error)
 }
 
 // NewDashboardServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -239,6 +260,12 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 		connect.WithSchema(dashboardServiceMethods.ByName("RunDashboardChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dashboardServiceListDashboardFilterValuesHandler := connect.NewUnaryHandler(
+		DashboardServiceListDashboardFilterValuesProcedure,
+		svc.ListDashboardFilterValues,
+		connect.WithSchema(dashboardServiceMethods.ByName("ListDashboardFilterValues")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.DashboardService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DashboardServiceGetDashboardProcedure:
@@ -255,6 +282,8 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 			dashboardServiceDeleteDashboardHandler.ServeHTTP(w, r)
 		case DashboardServiceRunDashboardChartProcedure:
 			dashboardServiceRunDashboardChartHandler.ServeHTTP(w, r)
+		case DashboardServiceListDashboardFilterValuesProcedure:
+			dashboardServiceListDashboardFilterValuesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -290,4 +319,8 @@ func (UnimplementedDashboardServiceHandler) DeleteDashboard(context.Context, *co
 
 func (UnimplementedDashboardServiceHandler) RunDashboardChart(context.Context, *connect.Request[v1.RunDashboardChartRequest]) (*connect.Response[v1.RunDashboardChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.RunDashboardChart is not implemented"))
+}
+
+func (UnimplementedDashboardServiceHandler) ListDashboardFilterValues(context.Context, *connect.Request[v1.ListDashboardFilterValuesRequest]) (*connect.Response[v1.ListDashboardFilterValuesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.ListDashboardFilterValues is not implemented"))
 }

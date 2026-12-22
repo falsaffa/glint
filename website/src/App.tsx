@@ -111,7 +111,8 @@ function SignedInApp() {
             </Group>
           </Group>
           <Group gap="sm" wrap="nowrap">
-            <NewMenu />
+            {/* Viewers can't create anything. */}
+            {session.user.role !== 'viewer' && <NewMenu />}
             <UserMenu user={session.user} />
           </Group>
         </Group>

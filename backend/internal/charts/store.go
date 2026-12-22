@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
@@ -154,6 +155,11 @@ func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock str
 		return "", 0, err
 	}
 	return folderID, version, nil
+}
+
+// Level is the user's access to a folder, for the charts in it.
+func (s *Store) Level(ctx context.Context, folderID string) (access.Level, error) {
+	return access.Folder(ctx, s.pool, auth.CurrentUser(ctx), folderID)
 }
 
 func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {

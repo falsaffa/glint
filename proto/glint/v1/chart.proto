@@ -4,6 +4,7 @@ package glint.v1;
 
 import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
+import "glint/v1/folder.proto";
 import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -28,6 +29,9 @@ service ChartService {
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
   // what the SQL says. Abandoning the call cancels it.
   rpc RunChart(RunChartRequest) returns (RunChartResponse);
+  // ListChartFilterValues lists the values a text filter on a saved chart can
+  // offer, from the SQL the server has, for anyone who can view the chart.
+  rpc ListChartFilterValues(ListChartFilterValuesRequest) returns (ListChartFilterValuesResponse);
 }
 
 message Chart {
@@ -37,6 +41,7 @@ message Chart {
   string description = 4;
   // Empty if its connection was deleted.
   string connection_id = 5;
+  // Empty for Viewers, who never get a chart's SQL.
   string sql = 6;
   // The chart config as JSON, in any version from 1 to the latest.
   string config = 7;
@@ -47,6 +52,8 @@ message Chart {
   string updated_by = 11;
   google.protobuf.Timestamp updated_at = 12;
   repeated ChartFilter filters = 13;
+  // The caller's access to the chart's folder, after their role caps it.
+  FolderAccess access = 14;
 }
 
 // What a folder shows about a chart.
@@ -166,4 +173,17 @@ message RunChartResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
+}
+
+message ListChartFilterValuesRequest {
+  string chart_id = 1;
+  // The target, as FilterTarget.target gives it.
+  string target = 2;
+}
+
+// As ListFilterValuesResponse.
+message ListChartFilterValuesResponse {
+  repeated string values = 1;
+  bool more = 2;
+  bool from_column = 3;
 }

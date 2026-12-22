@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -27,6 +28,18 @@ const (
 type Runner interface {
 	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
+	ValueLister
+}
+
+// ValueLister reads the values a text target's column holds, for a filter's picker.
+type ValueLister interface {
+	ListValues(ctx context.Context, connectionID, sql, target string) (*glintv1.ListFilterValuesResponse, error)
+}
+
+// HasTarget says whether one of the filters names a target. Saved content
+// lists values only for its own filters, so a Viewer reads no other column.
+func HasTarget(list []Filter, target string) bool {
+	return slices.ContainsFunc(list, func(f Filter) bool { return slices.Contains(f.Targets, target) })
 }
 
 // readFilters tidies and checks the filters a user wants to save, apart from
@@ -217,4 +230,28 @@ func (s *Service) RunChart(ctx context.Context, req *connect.Request[glintv1.Run
 		return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Error{Error: queryErr}}), nil
 	}
 	return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Result{Result: result}}), nil
+}
+
+// ListChartFilterValues lists the values a text filter on a saved chart can
+// offer, from its saved SQL. Viewing the chart is enough: it reads only
+// columns its filters name.
+func (s *Service) ListChartFilterValues(ctx context.Context, req *connect.Request[glintv1.ListChartFilterValuesRequest]) (*connect.Response[glintv1.ListChartFilterValuesResponse], error) {
+	if !validID(req.Msg.ChartId) {
+		return nil, fail("list chart filter values", ErrNotFound)
+	}
+	c, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.ChartId)
+	if err != nil {
+		return nil, fail("list chart filter values", err)
+	}
+	if c.ConnectionID == "" {
+		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Choose a database for it, and save it.")
+	}
+	if !HasTarget(c.Filters, req.Msg.Target) {
+		return nil, invalid("This chart doesn't have that filter any more. Open the chart again to see its filters.")
+	}
+	res, err := s.Runner.ListValues(ctx, c.ConnectionID, c.SQL, req.Msg.Target)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&glintv1.ListChartFilterValuesResponse{Values: res.Values, More: res.More, FromColumn: res.FromColumn}), nil
 }

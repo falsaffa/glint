@@ -3,6 +3,7 @@ syntax = "proto3";
 package glint.v1;
 
 import "glint/v1/filter.proto";
+import "glint/v1/folder.proto";
 import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -24,6 +25,9 @@ service DashboardService {
   // RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
   // server has. Abandoning the call cancels it.
   rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse);
+  // ListDashboardFilterValues lists the values a text filter on one of a saved
+  // dashboard's charts can offer, from the SQL the server has.
+  rpc ListDashboardFilterValues(ListDashboardFilterValuesRequest) returns (ListDashboardFilterValuesResponse);
 }
 
 // The grid is 32 columns wide, with no limit on rows.
@@ -43,6 +47,7 @@ message DashboardChart {
   string description = 3;
   // Empty if its connection was deleted.
   string connection_id = 4;
+  // Empty for Viewers, who never get a chart's SQL.
   string sql = 5;
   // The chart config as JSON, in any version from 1 to the latest.
   string config = 6;
@@ -67,6 +72,8 @@ message Dashboard {
   google.protobuf.Timestamp updated_at = 10;
   // In the order the filter bar shows them.
   repeated DashboardFilter filters = 11;
+  // The caller's access to the dashboard's folder, after their role caps it.
+  FolderAccess access = 12;
 }
 
 // DashboardFilter changes some of the dashboard's Chart Filters at once,
@@ -184,4 +191,18 @@ message RunDashboardChartResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
+}
+
+message ListDashboardFilterValuesRequest {
+  string dashboard_id = 1;
+  string chart_id = 2;
+  // The target, as FilterTarget.target gives it.
+  string target = 3;
+}
+
+// As ListFilterValuesResponse.
+message ListDashboardFilterValuesResponse {
+  repeated string values = 1;
+  bool more = 2;
+  bool from_column = 3;
 }

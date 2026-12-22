@@ -77,7 +77,7 @@ beforeEach(() => {
       folderId: 'f',
       name: 'Sales',
       description: '',
-      version: 2n,
+      version: 2n, access: FolderAccess.ADMIN,
       filters: [],
       charts: [
         {
@@ -115,7 +115,7 @@ beforeEach(() => {
       connectionId: 'c1',
       sql: 'SELECT city, total FROM refunds',
       config,
-      version: 1n,
+      version: 1n, access: FolderAccess.ADMIN,
       filters: [{ id: 'x', name: 'Created at', targets: ['main/where/created_at'] }],
     },
   });

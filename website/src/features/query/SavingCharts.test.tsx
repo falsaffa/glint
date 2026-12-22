@@ -4,7 +4,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { createStore } from '../../store';
 import { renderRoutes } from '../../test-utils';
+import { fetchCurrentUser } from '../session/sessionSlice';
 import { QueryPage, SavedChartPage } from './QueryPage';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
@@ -74,7 +76,7 @@ const stored = (changes = {}) => ({
   sql: 'SELECT city, total FROM t',
   // As Postgres returns jsonb: its own spacing and key order.
   config: '{"type": "pie", "value": {"column": "total"}, "slices": {"column": "city"}, "version": 1}',
-  version: 3n,
+  version: 3n, access: FolderAccess.ADMIN,
   filters: [],
   ...changes,
 });
@@ -113,7 +115,7 @@ const saveButton = () => screen.findByRole('button', { name: 'Save' });
 
 test('saves a new chart in My Folder, and then shows it as saved', async () => {
   api.createChart.mockImplementation(({ folderId, input }) =>
-    Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n } }),
+    Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n, access: FolderAccess.ADMIN } }),
   );
   const { router } = renderPage('/query');
   fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT city, total FROM t' } });
@@ -172,7 +174,7 @@ test('a saved chart runs when it opens in development, too', async () => {
 
 test('saves changes over the saved chart, and discards them', async () => {
   api.updateChart.mockImplementation(({ id, input }) =>
-    Promise.resolve({ chart: { ...stored(), ...input, id, version: 4n } }),
+    Promise.resolve({ chart: { ...stored(), ...input, id, version: 4n, access: FolderAccess.ADMIN } }),
   );
   renderPage('/charts/k1');
   const sql = await screen.findByLabelText('SQL');
@@ -202,7 +204,7 @@ test('offers Save as when someone else saved first', async () => {
     new ConnectError('Someone else saved this chart since you opened it.', Code.Aborted),
   );
   api.createChart.mockImplementation(({ folderId, input }) =>
-    Promise.resolve({ chart: { ...stored(), ...input, id: 'copy', folderId, version: 1n } }),
+    Promise.resolve({ chart: { ...stored(), ...input, id: 'copy', folderId, version: 1n, access: FolderAccess.ADMIN } }),
   );
   const { router } = renderPage('/charts/k1');
   fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 2' } });
@@ -278,4 +280,56 @@ test('runs again each time the chart opens, also when it’s still loaded', asyn
   await waitFor(() => expect(api.runChart).toHaveBeenCalledTimes(2));
   // It was still loaded, so it isn't fetched again.
   expect(api.getChart).toHaveBeenCalledTimes(1);
+});
+
+function renderAs(role: 'viewer' | 'editor', path: string) {
+  const store = createStore();
+  store.dispatch(fetchCurrentUser.fulfilled({ id: 'u', email: 'u@example.com', name: 'U', role }, ''));
+  return renderRoutes(
+    [
+      { path: '/query/:connectionId?', element: <QueryPage /> },
+      { path: '/charts/:chartId', element: <SavedChartPage /> },
+    ],
+    path,
+    store,
+  );
+}
+
+test('a Viewer sees a chart and its filters, but no SQL, chart editor, or Save', async () => {
+  api.getChart.mockResolvedValue({
+    chart: stored({
+      sql: '',
+      access: FolderAccess.VIEWER,
+      filters: [{ id: 'f1', name: 'Status', kind: 2, targets: ['main/where/status'] }],
+    }),
+  });
+  renderAs('viewer', '/charts/k1');
+  expect(await screen.findByRole('heading', { name: 'Totals' })).toBeTruthy();
+  expect(screen.getByText('You can view this chart and change its filters.')).toBeTruthy();
+  await waitFor(() => expect(api.runChart).toHaveBeenCalledWith({ chartId: 'k1', filters: [] }, expect.anything()));
+  expect(await screen.findByRole('img')).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Chart filters' })).toBeTruthy();
+  expect(screen.queryByLabelText('SQL')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Visualization' })).toBeNull();
+  // Nothing is asked of the database directly.
+  expect(api.findFilters).not.toHaveBeenCalled();
+  expect(api.runQuery).not.toHaveBeenCalled();
+});
+
+test('an Editor with Viewer access sees the SQL, read-only, and no Save', async () => {
+  api.getChart.mockResolvedValue({ chart: stored({ access: FolderAccess.VIEWER }) });
+  renderAs('editor', '/charts/k1');
+  expect(await screen.findByRole('heading', { name: 'Totals' })).toBeTruthy();
+  expect(screen.getByText(/you have Viewer access to its folder/)).toBeTruthy();
+  expect(screen.getByLabelText('SQL').textContent).toBe('SELECT city, total FROM t');
+  expect(screen.getByLabelText('SQL').tagName).not.toBe('TEXTAREA');
+  expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
+  await waitFor(() => expect(api.runChart).toHaveBeenCalled());
+});
+
+test('Viewers are told the Query page isn’t for them', async () => {
+  renderAs('viewer', '/query');
+  expect(await screen.findByText('Viewers don’t write queries')).toBeTruthy();
+  expect(api.runQuery).not.toHaveBeenCalled();
 });

@@ -293,6 +293,9 @@ func (s *Service) SyncSchema(ctx context.Context, req *connect.Request[glintv1.S
 }
 
 func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.GetSchemaRequest]) (*connect.Response[glintv1.GetSchemaResponse], error) {
+	if err := auth.RequireQueries(ctx); err != nil {
+		return nil, err
+	}
 	conn, err := s.get(ctx, req.Msg.ConnectionId)
 	if err != nil {
 		return nil, fail("get schema", err)
@@ -321,6 +324,9 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 }
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
+	if err := auth.RequireQueries(ctx); err != nil {
+		return nil, err
+	}
 	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
 	switch {
 	case err != nil:

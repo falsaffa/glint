@@ -23,6 +23,7 @@ import {
   type Kind,
 } from '../filters/value';
 import type { ChartFilter, QueryResult } from '../query/querySlice';
+import { accessFromProto, type Access } from '../folders/foldersSlice';
 import { arrange, floatUp, placeAtBottom, type Place } from './layout';
 
 export interface DashboardChart {
@@ -66,6 +67,8 @@ export interface Dashboard {
   charts: DashboardChart[];
   /** In the order the filter bar shows them. */
   filters: DashboardFilter[];
+  /** The user's access to the dashboard's folder. Below Editor, it can't be edited. */
+  access: Access;
 }
 
 /** Where one chart's query is. Results are kept only while the dashboard is open. */
@@ -193,6 +196,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
       links: f.links.map((l) => ({ chartId: l.chartId, filterId: l.filterId })),
       startsAs: f.startsAs ? choiceFromProto(f.startsAs.value) : null,
     })),
+    access: accessFromProto(d.access),
   };
 }
 

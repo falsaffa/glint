@@ -49,6 +49,21 @@ func toProto(c Chart) *glintv1.Chart {
 	}
 }
 
+// present writes a chart for the API, with the caller's access to it. Viewers
+// never get its SQL.
+func (s *Service) present(ctx context.Context, c Chart) (*glintv1.Chart, error) {
+	level, err := s.Store.Level(ctx, c.FolderID)
+	if err != nil {
+		return nil, err
+	}
+	out := toProto(c)
+	out.Access = level.ToProto()
+	if auth.CurrentUser(ctx).Role == auth.RoleViewer {
+		out.Sql = ""
+	}
+	return out, nil
+}
+
 func (s *Service) GetChart(ctx context.Context, req *connect.Request[glintv1.GetChartRequest]) (*connect.Response[glintv1.GetChartResponse], error) {
 	if !validID(req.Msg.Id) {
 		return nil, fail("get chart", ErrNotFound)
@@ -57,7 +72,11 @@ func (s *Service) GetChart(ctx context.Context, req *connect.Request[glintv1.Get
 	if err != nil {
 		return nil, fail("get chart", err)
 	}
-	return connect.NewResponse(&glintv1.GetChartResponse{Chart: toProto(c)}), nil
+	out, err := s.present(ctx, c)
+	if err != nil {
+		return nil, fail("present chart", err)
+	}
+	return connect.NewResponse(&glintv1.GetChartResponse{Chart: out}), nil
 }
 
 func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.ListChartsRequest]) (*connect.Response[glintv1.ListChartsResponse], error) {
@@ -99,7 +118,11 @@ func (s *Service) CreateChart(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail("create chart", err)
 	}
-	return connect.NewResponse(&glintv1.CreateChartResponse{Chart: toProto(c)}), nil
+	out, err := s.present(ctx, c)
+	if err != nil {
+		return nil, fail("present chart", err)
+	}
+	return connect.NewResponse(&glintv1.CreateChartResponse{Chart: out}), nil
 }
 
 func (s *Service) UpdateChart(ctx context.Context, req *connect.Request[glintv1.UpdateChartRequest]) (*connect.Response[glintv1.UpdateChartResponse], error) {
@@ -117,7 +140,11 @@ func (s *Service) UpdateChart(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail("update chart", err)
 	}
-	return connect.NewResponse(&glintv1.UpdateChartResponse{Chart: toProto(c)}), nil
+	out, err := s.present(ctx, c)
+	if err != nil {
+		return nil, fail("present chart", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateChartResponse{Chart: out}), nil
 }
 
 func (s *Service) RenameChart(ctx context.Context, req *connect.Request[glintv1.RenameChartRequest]) (*connect.Response[glintv1.RenameChartResponse], error) {
@@ -132,7 +159,11 @@ func (s *Service) RenameChart(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail("rename chart", err)
 	}
-	return connect.NewResponse(&glintv1.RenameChartResponse{Chart: toProto(c)}), nil
+	out, err := s.present(ctx, c)
+	if err != nil {
+		return nil, fail("present chart", err)
+	}
+	return connect.NewResponse(&glintv1.RenameChartResponse{Chart: out}), nil
 }
 
 func (s *Service) MoveChart(ctx context.Context, req *connect.Request[glintv1.MoveChartRequest]) (*connect.Response[glintv1.MoveChartResponse], error) {
@@ -146,7 +177,11 @@ func (s *Service) MoveChart(ctx context.Context, req *connect.Request[glintv1.Mo
 	if err != nil {
 		return nil, fail("move chart", err)
 	}
-	return connect.NewResponse(&glintv1.MoveChartResponse{Chart: toProto(c)}), nil
+	out, err := s.present(ctx, c)
+	if err != nil {
+		return nil, fail("present chart", err)
+	}
+	return connect.NewResponse(&glintv1.MoveChartResponse{Chart: out}), nil
 }
 
 func (s *Service) DeleteChart(ctx context.Context, req *connect.Request[glintv1.DeleteChartRequest]) (*connect.Response[glintv1.DeleteChartResponse], error) {

@@ -32,6 +32,15 @@ func RequireAdmin(ctx context.Context) error {
 	return nil
 }
 
+// RequireQueries refuses Viewers, who see saved charts and dashboards but
+// never write SQL or read a database's schema.
+func RequireQueries(ctx context.Context) error {
+	if CurrentUser(ctx).Role == RoleViewer {
+		return Tell(connect.CodePermissionDenied, "Viewers can't write queries. Ask an admin for the Editor role.")
+	}
+	return nil
+}
+
 // Tell makes an error whose message is shown to the user as it is.
 func Tell(code connect.Code, message string) error {
 	return connect.NewError(code, errors.New(message))

@@ -9,11 +9,13 @@ import {
   Code,
   Group,
   Loader,
+  ScrollArea,
   SegmentedControl,
   Splitter,
   Stack,
   Tabs,
   Text,
+  Title,
   Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
@@ -24,6 +26,8 @@ import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
+import { atLeast } from '../folders/foldersSlice';
+import { useRole } from '../session/useRole';
 import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
@@ -71,6 +75,7 @@ export function QueryPage() {
   const store = useAppStore();
   const saved = useAppSelector((state) => state.query.saved);
   const { items, error } = useConnections();
+  const role = useRole();
 
   // Coming here from a saved chart, or a dashboard's, starts a new one. Only on
   // arrival: saving here makes a saved chart, and then opens it.
@@ -83,6 +88,14 @@ export function QueryPage() {
 
   if (saved) {
     return null;
+  }
+  if (role === 'viewer') {
+    return (
+      <Alert color="gray" title="Viewers don’t write queries" maw={560}>
+        You can open the charts and dashboards shared with you from Browse. To write queries, ask an admin for the
+        Editor role.
+      </Alert>
+    );
   }
   if (items === null) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading connections" />;
@@ -166,6 +179,10 @@ export function SavedChartPage() {
         </Stack>
       </Alert>
     );
+  }
+  // Someone who can only view the chart gets neither the editor nor Save.
+  if (saved?.id === chartId && !atLeast(saved.access, 'editor')) {
+    return <ChartViewer />;
   }
   if (items === null || saved?.id !== chartId) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
@@ -501,6 +518,109 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
           {leftPane}
         </Stack>
       )}
+    </Stack>
+  );
+}
+
+/**
+ * A saved chart for someone who can only view it: its results and its
+ * filters, and for Editors and Admins its SQL, read-only. Viewers never get the
+ * SQL. It runs on the server as saved, so it needs no access to the database.
+ */
+function ChartViewer() {
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const role = useRole();
+  const { saved, view, runOnOpen } = useAppSelector((state) => state.query);
+  const abort = useRef<(() => void) | null>(null);
+  const connectionId = saved?.connectionId ?? null;
+  const sql = saved?.sql ?? '';
+
+  function start() {
+    const state = store.getState();
+    if (!connectionId) {
+      return;
+    }
+    const request = dispatch(runQuery({ connectionId, sql: state.query.sql, ...runRequest(state) }));
+    abort.current = () => request.abort();
+  }
+  function rerun() {
+    abort.current?.();
+    start();
+  }
+  const runOpened = useEffectEvent(() => {
+    abort.current?.();
+    start();
+  });
+  useEffect(() => {
+    if (runOnOpen && connectionId) {
+      runOpened();
+      return () => abort.current?.();
+    }
+  }, [runOnOpen, connectionId]);
+
+  // Those who can see the SQL find its filters' conditions, so each shows what the SQL says.
+  useEffect(() => {
+    if (!sql.trim()) {
+      return;
+    }
+    const request = dispatch(findFilters({ connectionId, sql }));
+    return () => request.abort();
+  }, [dispatch, sql, connectionId]);
+
+  // The filters' values stay in the address, for links.
+  const filterValues = useAppSelector((state) => state.query.filters.values);
+  useEffect(() => {
+    writeValuesToAddress(filterValues);
+  }, [filterValues]);
+
+  if (!saved) {
+    return null;
+  }
+  return (
+    <Stack gap="sm">
+      <div>
+        <Title order={3}>{saved.name || 'Untitled chart'}</Title>
+        {saved.description && (
+          <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+            {saved.description}
+          </Text>
+        )}
+        <Text size="xs" c="dimmed" mt={4}>
+          {role === 'viewer'
+            ? 'You can view this chart and change its filters.'
+            : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
+        </Text>
+      </div>
+      {!connectionId && (
+        <Alert color="yellow" py="xs">
+          This chart’s database connection was deleted. Someone who can edit it needs to choose another.
+        </Alert>
+      )}
+      {sql && (
+        <ScrollArea.Autosize mah={200} type="auto">
+          <Code block aria-label="SQL">
+            {sql}
+          </Code>
+        </ScrollArea.Autosize>
+      )}
+      <Group gap="sm" mih={36}>
+        <SegmentedControl
+          aria-label="View results as"
+          data={[
+            { value: 'table', label: 'Table' },
+            { value: 'chart', label: 'Chart' },
+          ]}
+          value={view}
+          onChange={(value) => dispatch(viewChanged(value as ResultView))}
+        />
+        <Box ml="auto">
+          <FilterBar onChange={rerun} />
+        </Box>
+      </Group>
+      <Box h={{ base: '60dvh', md: 'calc(100dvh - 300px)' }} mih={320} style={{ overflow: 'auto' }}>
+        <Results />
+      </Box>
     </Stack>
   );
 }

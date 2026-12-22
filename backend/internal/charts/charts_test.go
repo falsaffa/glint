@@ -33,11 +33,17 @@ type fixture struct {
 
 // fakeRunner finds filters without a schema, and records what it's asked to
 // run. The real one is tested with the connections.
-type fakeRunner struct{ runs []run }
+type fakeRunner struct{ runs, listed []run }
 
 type run struct {
 	connectionID, sql string
 	values            []*glintv1.FilterValue
+}
+
+// ListValues offers two cities for any text target, and records what it was asked.
+func (r *fakeRunner) ListValues(_ context.Context, connectionID, sql, target string) (*glintv1.ListFilterValuesResponse, error) {
+	r.listed = append(r.listed, run{connectionID: connectionID, sql: sql + " " + target})
+	return &glintv1.ListFilterValuesResponse{Values: []string{"Leeds", "York"}, FromColumn: true}, nil
 }
 
 func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
@@ -534,4 +540,44 @@ func TestRunningAChartUsesItsOwnSQLAndFilters(t *testing.T) {
 	if _, err := runChart(ada); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a chart without a database gave %v", err)
 	}
+}
+
+func TestViewersNeverGetTheSQL(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	finance := f.folder(t, ada, "", "Finance")
+	conn := f.connection(t, "Shop")
+	in := filtered(conn, &glintv1.ChartFilter{
+		Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"},
+	})
+	in.Sql = "SELECT count(*) AS n FROM orders WHERE status = 'paid'"
+	chart := f.create(t, ada, finance, in)
+	if chart.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || chart.Sql == "" {
+		t.Fatalf("Ada's chart: %v", chart)
+	}
+
+	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	cy := f.signIn(t, "cy")
+	got, err := f.get(cy, chart.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Finance is shared with Everyone as Editor, but Cy is a Viewer.
+	if got.Sql != "" || got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || len(got.Filters) != 1 {
+		t.Fatalf("Cy got %v", got)
+	}
+
+	// The filter still offers its values, from the SQL the server has.
+	res, err := f.ListChartFilterValues(cy, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "main/where/status"}))
+	if err != nil || len(res.Msg.Values) != 2 || !res.Msg.FromColumn {
+		t.Fatalf("got %v, %v", res, err)
+	}
+	if want := (run{connectionID: conn, sql: in.Sql + " main/where/status"}); len(f.runner.listed) != 1 || f.runner.listed[0].sql != want.sql {
+		t.Fatalf("listed %v", f.runner.listed)
+	}
+	// But only for its filters' targets.
+	_, err = f.ListChartFilterValues(cy, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "main/where/created_at"}))
+	wantCode(t, err, connect.CodeInvalidArgument)
 }

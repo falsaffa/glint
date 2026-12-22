@@ -11,12 +11,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 )
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
 func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.FindFiltersRequest]) (*connect.Response[glintv1.FindFiltersResponse], error) {
+	if err := auth.RequireQueries(ctx); err != nil {
+		return nil, err
+	}
 	sql := req.Msg.Sql
 	found, err := s.FindTargets(ctx, req.Msg.ConnectionId, sql)
 	if err != nil {
@@ -41,21 +45,35 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 // MaxFilterValues is the most values ListFilterValues returns.
 const MaxFilterValues = 500
 
-// ListFilterValues reads the values a text target's column holds. It builds
-// its own SQL from names in the synced schema, never from the request, and
-// runs it read-only. The values go back to the person; they aren't kept.
+// ListFilterValues reads the values a text target's column holds, for SQL
+// being written. Saved charts and dashboards list theirs through their own
+// services, which call ListValues with the SQL they saved.
 func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
-	conn, err := s.get(ctx, req.Msg.ConnectionId)
+	if err := auth.RequireQueries(ctx); err != nil {
+		return nil, err
+	}
+	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Target)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
+// ListValues reads the values a text target's column holds. It builds its own
+// SQL from names in the synced schema, never from the SQL it's given, and runs
+// it read-only. The values go back to the person; they aren't kept.
+func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string) (*glintv1.ListFilterValuesResponse, error) {
+	conn, err := s.get(ctx, connectionID)
 	if err != nil {
 		return nil, fail("list filter values", err)
 	}
-	found, err := s.FindTargets(ctx, conn.ID, req.Msg.Sql)
+	found, err := s.FindTargets(ctx, conn.ID, sql)
 	if err != nil {
 		return nil, fail("list filter values", err)
 	}
 	var target *filters.Target
 	for i := range found.Targets {
-		if found.Targets[i].Key == req.Msg.Target {
+		if found.Targets[i].Key == key {
 			target = &found.Targets[i]
 		}
 	}
@@ -65,11 +83,11 @@ func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[gli
 	case target.Kind != filters.Text:
 		return nil, invalid("Glint lists values only for text filters.")
 	case target.Source == nil:
-		return connect.NewResponse(&glintv1.ListFilterValuesResponse{}), nil
+		return &glintv1.ListFilterValuesResponse{}, nil
 	}
-	sql := valuesSQL(*target.Source, MaxFilterValues+1)
+	query := valuesSQL(*target.Source, MaxFilterValues+1)
 	limits := source.Limits{Duration: 5 * time.Second, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
-	result, err := source.Query(ctx, conn.Source, sql, nil, limits)
+	result, err := source.Query(ctx, conn.Source, query, nil, limits)
 	var queryErr *source.QueryError
 	if errors.As(err, &queryErr) {
 		return nil, tell(connect.CodeFailedPrecondition, "Glint couldn't read this column's values: "+queryErr.Message)
@@ -87,7 +105,7 @@ func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[gli
 			res.Values = append(res.Values, *row[0])
 		}
 	}
-	return connect.NewResponse(res), nil
+	return res, nil
 }
 
 // valuesSQL reads a column's distinct values, from names that are quoted.

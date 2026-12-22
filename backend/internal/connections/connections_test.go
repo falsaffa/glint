@@ -899,3 +899,32 @@ func TestTimeZonesAreChecked(t *testing.T) {
 		t.Errorf("no time zone gave %q", conn.TimeZone)
 	}
 }
+
+func TestViewersCantWriteQueries(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	ctx := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: auth.RoleViewer})
+	calls := map[string]func() error{
+		"run": func() error {
+			_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			return err
+		},
+		"schema": func() error {
+			_, err := f.GetSchema(ctx, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id}))
+			return err
+		},
+		"find filters": func() error {
+			_, err := f.FindFilters(ctx, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			return err
+		},
+		"filter values": func() error {
+			_, err := f.ListFilterValues(ctx, connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Sql: "SELECT 1", Target: "main/where/x"}))
+			return err
+		},
+	}
+	for name, call := range calls {
+		if err := call(); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
