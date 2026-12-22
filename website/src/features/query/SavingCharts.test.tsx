@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { QueryPage, SavedChartPage } from './QueryPage';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   listConnections: vi.fn(),
@@ -88,8 +89,8 @@ beforeEach(() => {
   api.findFilters.mockReset().mockResolvedValue({ targets: [], unreadable: '' });
   api.listFolders.mockReset().mockResolvedValue({
     folders: [
-      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
-      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false, access: FolderAccess.ADMIN },
     ],
   });
   api.getChart.mockReset().mockResolvedValue({ chart: stored() });

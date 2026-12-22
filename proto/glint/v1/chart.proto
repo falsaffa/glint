@@ -23,7 +23,7 @@ service ChartService {
   rpc MoveChart(MoveChartRequest) returns (MoveChartResponse);
   rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
   // CountCharts counts the charts that use a connection, everyone's and those
-  // on dashboards included.
+  // on dashboards included. For admins, who manage connections.
   rpc CountCharts(CountChartsRequest) returns (CountChartsResponse);
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
   // what the SQL says. Abandoning the call cancels it.

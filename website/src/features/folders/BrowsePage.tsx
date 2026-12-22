@@ -15,6 +15,7 @@ import {
   Table,
   Text,
   Title,
+  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
@@ -22,6 +23,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { chartClient, dashboardClient, folderClient } from '../../api/clients';
 import { useAppDispatch, useAppStore } from '../../store';
+import { useRole } from '../session/useRole';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
@@ -40,17 +42,19 @@ import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
 import { locationLabel, organizationTop } from './FolderPicker';
-import type { Folder } from './foldersSlice';
+import { atLeast, type Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
+import { previewMove, type AccessChange } from './sharing';
+import { ShareDialog } from './ShareDialog';
 import { childrenOf, myFolderOf, pathTo } from './tree';
 import { itemKind, useCharts, type ChartRow } from './useCharts';
 import { useFolders } from './useFolders';
 
 type Dialog =
   | { kind: 'create' | 'create-dashboard'; location: string }
-  | { kind: 'rename' | 'move' | 'delete'; folder: Folder }
+  | { kind: 'rename' | 'move' | 'delete' | 'share'; folder: Folder }
   | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
-  | { kind: 'confirm-move'; item: Dragged; target: string };
+  | { kind: 'confirm-move'; item: Dragged; target: string; changes: AccessChange[] };
 
 const chartIcons: Record<string, typeof ChartIcon> = {
   series: BarLineChartIcon,
@@ -63,21 +67,27 @@ const chartIcons: Record<string, typeof ChartIcon> = {
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/** My Folder and the organization's folders, and what's in them. */
+/** Where Browse opens: My Folder, or for a Viewer, who has none, the first folder they can see. */
+const home = (folders: Folder[]) => myFolderOf(folders) ?? childrenOf(folders, null)[0];
+
+/** My Folder, folders shared with the user, and the organization's folders, and what's in them. */
 export function BrowsePage() {
   const { folderId } = useParams();
   const navigate = useNavigate();
-  const { items, error, reload } = useFolders();
+  const { items, canCreateTopLevel, error, reload } = useFolders();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const charts = useCharts(folderId ?? (items ? myFolderOf(items)?.id : undefined));
+  const current = items
+    ? (items.find((folder) => folder.id === folderId) ?? (folderId ? undefined : home(items)))
+    : undefined;
+  // A folder shown only on the way to others shows nothing else.
+  const charts = useCharts(current && atLeast(current.access, 'viewer') ? current.id : undefined);
   const dispatch = useAppDispatch();
   const store = useAppStore();
 
   if (items === null) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading folders" />;
   }
-  const current = items.find((folder) => folder.id === folderId) ?? (folderId ? undefined : myFolderOf(items));
   const close = () => setDialog(null);
   const done = async () => {
     await Promise.all([reload(), charts.reload()]);
@@ -120,27 +130,27 @@ export function BrowsePage() {
     }
     await done();
   };
-  // A dropped item moves at once, unless that changes who can see it.
+  // A dropped item moves at once, unless that changes who has access to it.
   const dropped = (item: Dragged, target: string) => {
-    const becomesPrivate =
-      target !== organizationTop && (items.find((folder) => folder.id === target)?.private ?? false);
-    if (becomesPrivate !== item.private) {
-      setDialog({ kind: 'confirm-move', item, target });
-      return;
-    }
     setMoveError(null);
-    move(item, target).catch((failure: unknown) => setMoveError(errorMessage(failure)));
+    previewMove({ folderId: item.kind === 'folder' ? item.id : undefined, from: item.from }, target)
+      .then((changes) =>
+        changes.length > 0 ? setDialog({ kind: 'confirm-move', item, target, changes }) : move(item, target),
+      )
+      .catch((failure: unknown) => setMoveError(errorMessage(failure)));
   };
 
   return (
-    <DragMoveProvider folders={items} onMove={dropped}>
+    <DragMoveProvider folders={items} canCreateTopLevel={canCreateTopLevel} onMove={dropped}>
       <Grid>
         <Grid.Col span={{ base: 12, md: 3 }}>
           <ScrollArea.Autosize mah="calc(100dvh - 120px)" type="auto">
             <BrowseTree
               folders={items}
               selected={current?.id ?? null}
-              onCreateInOrganization={() => setDialog({ kind: 'create', location: organizationTop })}
+              onCreateInOrganization={
+                canCreateTopLevel ? () => setDialog({ kind: 'create', location: organizationTop }) : undefined
+              }
             />
           </ScrollArea.Autosize>
         </Grid.Col>
@@ -152,9 +162,13 @@ export function BrowsePage() {
           )}
           {current ? (
             <FolderView folder={current} folders={items} charts={charts} onAction={setDialog} />
-          ) : (
+          ) : folderId ? (
             <Alert color="yellow" title="This folder isn't here">
               It may have been deleted or moved somewhere you can&apos;t see. Choose another folder.
+            </Alert>
+          ) : (
+            <Alert color="gray" title="Nothing here yet">
+              No folders have been shared with you yet.
             </Alert>
           )}
         </Grid.Col>
@@ -163,6 +177,7 @@ export function BrowsePage() {
           <CreateFolderDialog
             folders={items}
             initialLocation={dialog.location}
+            allowTop={canCreateTopLevel}
             onClose={close}
             onSubmit={async (parentId, name) => {
               const { folder } = await folderClient.createFolder({ parentId, name });
@@ -193,9 +208,8 @@ export function BrowsePage() {
               name: dialog.folder.name,
               folderId: dialog.folder.id,
               parentId: dialog.folder.parentId,
-              private: dialog.folder.private,
             }}
-            allowTop
+            allowTop={canCreateTopLevel}
             onClose={close}
             onSubmit={async (parentId) => {
               await folderClient.moveFolder({ id: dialog.folder.id, parentId });
@@ -229,10 +243,10 @@ export function BrowsePage() {
         {dialog?.kind === 'move-chart' && current && (
           <MoveDialog
             folders={items}
-            item={{ name: dialog.chart.name, parentId: dialog.chart.folderId, private: current.private }}
+            item={{ name: dialog.chart.name, parentId: dialog.chart.folderId }}
             allowTop={false}
             onClose={close}
-            onSubmit={(folderId) => move(draggedItem(dialog.chart, current.private), folderId)}
+            onSubmit={(folderId) => move(draggedItem(dialog.chart), folderId)}
           />
         )}
         {dialog?.kind === 'delete-chart' && (
@@ -253,12 +267,13 @@ export function BrowsePage() {
           <ConfirmMoveDialog
             name={dialog.item.name}
             to={locationLabel(items, dialog.target)}
-            becomesPrivate={!dialog.item.private}
+            changes={dialog.changes}
             withContents={dialog.item.kind === 'folder'}
             onClose={close}
             onSubmit={() => move(dialog.item, dialog.target)}
           />
         )}
+        {dialog?.kind === 'share' && <ShareDialog folder={dialog.folder} onClose={close} />}
       </Grid>
     </DragMoveProvider>
   );
@@ -267,7 +282,7 @@ export function BrowsePage() {
 interface BrowseTreeProps {
   folders: Folder[];
   selected: string | null;
-  onCreateInOrganization: () => void;
+  onCreateInOrganization?: () => void;
 }
 
 /** The folder tree, whose folders can be dragged, and dropped on. */
@@ -281,7 +296,7 @@ function BrowseTree({ folders, selected, onCreateInOrganization }: BrowseTreePro
       linkTo={(id) => `/browse/${id}`}
       onCreateInOrganization={onCreateInOrganization}
       itemProps={(folder) =>
-        folder.myFolder ? target(folder.id) : mergeDragProps(source(draggedFolder(folder)), target(folder.id))
+        canMove(folder) ? mergeDragProps(source(draggedFolder(folder)), target(folder.id)) : target(folder.id)
       }
       organizationProps={target(organizationTop)}
     />
@@ -293,16 +308,36 @@ const draggedFolder = (folder: Folder): Dragged => ({
   id: folder.id,
   name: folder.name,
   from: folder.parentId ?? organizationTop,
-  private: folder.private,
 });
 
-const draggedItem = (row: ChartRow, inPrivate: boolean): Dragged => ({
+const draggedItem = (row: ChartRow): Dragged => ({
   kind: row.kind,
   id: row.id,
   name: row.name,
   from: row.folderId,
-  private: inPrivate,
 });
+
+/** Moving or renaming a folder needs Admin on it. My Folders stay where they are. */
+const canMove = (folder: Folder) => atLeast(folder.access, 'admin') && !folder.myFolder && !folder.sharedMyFolder;
+
+/** Deleting a folder needs Editor on the folder it's in, or Admin on it at the top level. */
+function canDelete(folders: Folder[], folder: Folder) {
+  if (folder.myFolder || folder.sharedMyFolder) {
+    return false;
+  }
+  const parent = folders.find((f) => f.id === folder.parentId);
+  return parent ? atLeast(parent.access, 'editor') : atLeast(folder.access, 'admin');
+}
+
+const describeAccess = (folder: Folder) =>
+  folder.myFolder
+    ? 'Only you can see this folder, unless you share it.'
+    : {
+        none: 'You see this folder only on the way to folders inside it that are shared with you.',
+        viewer: 'You can view what’s in this folder.',
+        editor: 'You can view and change what’s in this folder.',
+        admin: 'You can change this folder, what’s in it, and who has access to it.',
+      }[folder.access];
 
 interface FolderViewProps {
   folder: Folder;
@@ -315,9 +350,27 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
   const path = pathTo(folders, folder.id);
   const [sort, setSort] = useState<Sort>({ by: 'name', descending: false });
   const inside = sortFolders(childrenOf(folders, folder.id), sort);
-  const chartRows = sortCharts(charts.charts ?? [], sort);
+  const pathOnly = folder.access === 'none';
+  const chartRows = pathOnly ? [] : sortCharts(charts.charts ?? [], sort);
   const source = useDragSource();
   const target = useDropTarget();
+  const role = useRole();
+  const canEdit = atLeast(folder.access, 'editor');
+  // Viewers can't create anything anywhere, so New isn't for them. Others are told why it's off.
+  const newButton = (label: string, onClick: () => void, variant?: string) =>
+    role === 'viewer' || pathOnly ? null : (
+      <Tooltip label="You can only view this folder." disabled={canEdit}>
+        {/* A disabled button gets no hover, so this one only looks and acts disabled, to keep its tooltip. */}
+        <Button
+          variant={variant}
+          data-disabled={!canEdit || undefined}
+          aria-disabled={!canEdit || undefined}
+          onClick={(event) => (canEdit ? onClick() : event.preventDefault())}
+        >
+          {label}
+        </Button>
+      </Tooltip>
+    );
   return (
     <Stack>
       {path.length > 1 && (
@@ -333,21 +386,24 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
         <div>
           <Group gap="xs">
             <Title order={2}>{folder.name}</Title>
-            {!folder.myFolder && <FolderMenu folder={folder} onAction={onAction} />}
+            <FolderMenu folder={folder} folders={folders} onAction={onAction} />
           </Group>
           <Text size="sm" c="dimmed">
-            {folder.private ? 'Only you can see this folder.' : 'Everyone in your organization can see this folder.'}
+            {describeAccess(folder)}
           </Text>
         </div>
         <Group gap="xs">
-          <Button variant="default" onClick={() => onAction({ kind: 'create-dashboard', location: folder.id })}>
-            New dashboard
-          </Button>
-          <Button onClick={() => onAction({ kind: 'create', location: folder.id })}>New folder</Button>
+          {atLeast(folder.access, 'admin') && (
+            <Button variant="default" onClick={() => onAction({ kind: 'share', folder })}>
+              Share…
+            </Button>
+          )}
+          {newButton('New dashboard', () => onAction({ kind: 'create-dashboard', location: folder.id }), 'default')}
+          {newButton('New folder', () => onAction({ kind: 'create', location: folder.id }))}
         </Group>
       </Group>
-      {charts.error && <Alert color="red">{charts.error}</Alert>}
-      {charts.charts === null && !charts.error ? (
+      {charts.error && !pathOnly && <Alert color="red">{charts.error}</Alert>}
+      {charts.charts === null && !charts.error && !pathOnly ? (
         <Loader size="sm" aria-label="Loading charts" />
       ) : inside.length === 0 && chartRows.length === 0 ? (
         <Card withBorder>
@@ -382,9 +438,11 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                   </Anchor>
                 }
                 kind="Folder"
-                rowProps={mergeDragProps(source(draggedFolder(child)), target(child.id))}
+                rowProps={
+                  canMove(child) ? mergeDragProps(source(draggedFolder(child)), target(child.id)) : target(child.id)
+                }
               >
-                <FolderMenu folder={child} onAction={onAction} />
+                <FolderMenu folder={child} folders={folders} onAction={onAction} />
               </Row>
             ))}
             {chartRows.map((chart) => (
@@ -394,7 +452,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                   const Icon = chart.kind === 'dashboard' ? DashboardIcon : (chartIcons[chart.type] ?? ChartIcon);
                   return <Icon />;
                 })()}
-                rowProps={source(draggedItem(chart, folder.private))}
+                rowProps={canEdit ? source(draggedItem(chart)) : undefined}
                 name={
                   <div>
                     <Anchor
@@ -413,12 +471,14 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                 kind={itemKind(chart)}
                 saved={[chart.updatedBy, chart.updatedAt && when.format(chart.updatedAt)].filter(Boolean).join(', ')}
               >
-                <ItemMenu
-                  name={chart.name}
-                  onRename={() => onAction({ kind: 'rename-chart', chart })}
-                  onMove={() => onAction({ kind: 'move-chart', chart })}
-                  onDelete={() => onAction({ kind: 'delete-chart', chart })}
-                />
+                {canEdit && (
+                  <ItemMenu
+                    name={chart.name}
+                    onRename={() => onAction({ kind: 'rename-chart', chart })}
+                    onMove={() => onAction({ kind: 'move-chart', chart })}
+                    onDelete={() => onAction({ kind: 'delete-chart', chart })}
+                  />
+                )}
               </Row>
             ))}
           </Table.Tbody>
@@ -523,26 +583,41 @@ function Row({ icon, name, kind, saved, rowProps, children }: RowProps) {
   );
 }
 
-function FolderMenu({ folder, onAction }: { folder: Folder; onAction: (dialog: Dialog) => void }) {
+interface FolderMenuProps {
+  folder: Folder;
+  folders: Folder[];
+  onAction: (dialog: Dialog) => void;
+}
+
+/** What the user may do to a folder, and nothing if they may do nothing. */
+function FolderMenu({ folder, folders, onAction }: FolderMenuProps) {
+  const admin = atLeast(folder.access, 'admin');
+  const movable = canMove(folder);
+  const deletable = canDelete(folders, folder);
+  if (!admin && !deletable) {
+    return null;
+  }
   return (
     <ItemMenu
       name={folder.name}
-      onRename={() => onAction({ kind: 'rename', folder })}
-      onMove={() => onAction({ kind: 'move', folder })}
-      onDelete={() => onAction({ kind: 'delete', folder })}
+      onShare={admin ? () => onAction({ kind: 'share', folder }) : undefined}
+      onRename={movable ? () => onAction({ kind: 'rename', folder }) : undefined}
+      onMove={movable ? () => onAction({ kind: 'move', folder }) : undefined}
+      onDelete={deletable ? () => onAction({ kind: 'delete', folder }) : undefined}
     />
   );
 }
 
 interface ItemMenuProps {
   name: string;
-  onRename: () => void;
-  onMove: () => void;
-  onDelete: () => void;
+  onShare?: () => void;
+  onRename?: () => void;
+  onMove?: () => void;
+  onDelete?: () => void;
 }
 
-/** Rename, Move…, and Delete, for a folder or a chart. */
-function ItemMenu({ name, onRename, onMove, onDelete }: ItemMenuProps) {
+/** Share…, Rename, Move…, and Delete, for a folder or a chart: those the user may do. */
+function ItemMenu({ name, onShare, onRename, onMove, onDelete }: ItemMenuProps) {
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
@@ -551,11 +626,14 @@ function ItemMenu({ name, onRename, onMove, onDelete }: ItemMenuProps) {
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item onClick={onRename}>Rename</Menu.Item>
-        <Menu.Item onClick={onMove}>Move…</Menu.Item>
-        <Menu.Item color="red" onClick={onDelete}>
-          Delete
-        </Menu.Item>
+        {onShare && <Menu.Item onClick={onShare}>Share…</Menu.Item>}
+        {onRename && <Menu.Item onClick={onRename}>Rename</Menu.Item>}
+        {onMove && <Menu.Item onClick={onMove}>Move…</Menu.Item>}
+        {onDelete && (
+          <Menu.Item color="red" onClick={onDelete}>
+            Delete
+          </Menu.Item>
+        )}
       </Menu.Dropdown>
     </Menu>
   );

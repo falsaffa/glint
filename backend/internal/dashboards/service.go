@@ -317,6 +317,8 @@ func fail(action string, err error) error {
 		return tell(connect.CodeNotFound, "This chart isn't on the dashboard any more. Open the dashboard again.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, folders.ErrDenied):
+		return tell(connect.CodePermissionDenied, "You can only view this folder. Ask someone who manages it for Editor access.")
 	case errors.Is(err, ErrConflict):
 		return tell(connect.CodeAborted, "Someone else saved this dashboard since you opened it.")
 	case errors.Is(err, ErrNoConnection):

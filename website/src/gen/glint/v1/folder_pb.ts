@@ -2,15 +2,17 @@
 // @generated from file glint/v1/folder.proto (package glint.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Role } from "./session_pb";
+import { file_glint_v1_session } from "./session_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/folder.proto.
  */
 export const file_glint_v1_folder: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9mb2xkZXIucHJvdG8SCGdsaW50LnYxIlkKBkZvbGRlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCXBhcmVudF9pZBgDIAEoCRIPCgdwcml2YXRlGAQgASgIEhEKCW15X2ZvbGRlchgFIAEoCCIUChJMaXN0Rm9sZGVyc1JlcXVlc3QiOAoTTGlzdEZvbGRlcnNSZXNwb25zZRIhCgdmb2xkZXJzGAEgAygLMhAuZ2xpbnQudjEuRm9sZGVyIjYKE0NyZWF0ZUZvbGRlclJlcXVlc3QSEQoJcGFyZW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkiOAoUQ3JlYXRlRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIi8KE1JlbmFtZUZvbGRlclJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSI4ChRSZW5hbWVGb2xkZXJSZXNwb25zZRIgCgZmb2xkZXIYASABKAsyEC5nbGludC52MS5Gb2xkZXIiMgoRTW92ZUZvbGRlclJlcXVlc3QSCgoCaWQYASABKAkSEQoJcGFyZW50X2lkGAIgASgJIjYKEk1vdmVGb2xkZXJSZXNwb25zZRIgCgZmb2xkZXIYASABKAsyEC5nbGludC52MS5Gb2xkZXIiIQoTRGVsZXRlRm9sZGVyUmVxdWVzdBIKCgJpZBgBIAEoCSIWChREZWxldGVGb2xkZXJSZXNwb25zZTKRAwoNRm9sZGVyU2VydmljZRJKCgtMaXN0Rm9sZGVycxIcLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVxdWVzdBodLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVzcG9uc2USTQoMQ3JlYXRlRm9sZGVyEh0uZ2xpbnQudjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBoeLmdsaW50LnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEk0KDFJlbmFtZUZvbGRlchIdLmdsaW50LnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaHi5nbGludC52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJHCgpNb3ZlRm9sZGVyEhsuZ2xpbnQudjEuTW92ZUZvbGRlclJlcXVlc3QaHC5nbGludC52MS5Nb3ZlRm9sZGVyUmVzcG9uc2USTQoMRGVsZXRlRm9sZGVyEh0uZ2xpbnQudjEuRGVsZXRlRm9sZGVyUmVxdWVzdBoeLmdsaW50LnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
+  fileDesc("ChVnbGludC92MS9mb2xkZXIucHJvdG8SCGdsaW50LnYxIpsBCgZGb2xkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCglwYXJlbnRfaWQYAyABKAkSDwoHcHJpdmF0ZRgEIAEoCBIRCglteV9mb2xkZXIYBSABKAgSJgoGYWNjZXNzGAYgASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEhgKEHNoYXJlZF9teV9mb2xkZXIYByABKAgihgEKCVByaW5jaXBhbBIRCgd1c2VyX2lkGAEgASgJSAASEgoIZ3JvdXBfaWQYAiABKAlIABIMCgRuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEhwKBHJvbGUYBSABKA4yDi5nbGludC52MS5Sb2xlEhAKCGV2ZXJ5b25lGAYgASgIQgUKA3dobyJcCgtGb2xkZXJHcmFudBImCglwcmluY2lwYWwYASABKAsyEy5nbGludC52MS5QcmluY2lwYWwSJQoFbGV2ZWwYAiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MihwEKDkluaGVyaXRlZEdyYW50EiYKCXByaW5jaXBhbBgBIAEoCzITLmdsaW50LnYxLlByaW5jaXBhbBIlCgVsZXZlbBgCIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcxIRCglmb2xkZXJfaWQYAyABKAkSEwoLZm9sZGVyX25hbWUYBCABKAkiFAoSTGlzdEZvbGRlcnNSZXF1ZXN0IlYKE0xpc3RGb2xkZXJzUmVzcG9uc2USIQoHZm9sZGVycxgBIAMoCzIQLmdsaW50LnYxLkZvbGRlchIcChRjYW5fY3JlYXRlX3RvcF9sZXZlbBgCIAEoCCI2ChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCXBhcmVudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIjgKFENyZWF0ZUZvbGRlclJlc3BvbnNlEiAKBmZvbGRlchgBIAEoCzIQLmdsaW50LnYxLkZvbGRlciIvChNSZW5hbWVGb2xkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiOAoUUmVuYW1lRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIjIKEU1vdmVGb2xkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCSI2ChJNb3ZlRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIiEKE0RlbGV0ZUZvbGRlclJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlRm9sZGVyUmVzcG9uc2UiKwoWR2V0Rm9sZGVyR3JhbnRzUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkipAEKF0dldEZvbGRlckdyYW50c1Jlc3BvbnNlEiUKBmdyYW50cxgBIAMoCzIVLmdsaW50LnYxLkZvbGRlckdyYW50EisKCWluaGVyaXRlZBgCIAMoCzIYLmdsaW50LnYxLkluaGVyaXRlZEdyYW50EiIKBW93bmVyGAMgASgLMhMuZ2xpbnQudjEuUHJpbmNpcGFsEhEKCW15X2ZvbGRlchgEIAEoCCJSChZTZXRGb2xkZXJHcmFudHNSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIlCgZncmFudHMYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudCIZChdTZXRGb2xkZXJHcmFudHNSZXNwb25zZSJVChJQcmV2aWV3TW92ZVJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKDmZyb21fZm9sZGVyX2lkGAIgASgJEhQKDHRvX2ZvbGRlcl9pZBgDIAEoCSKFAQoMQWNjZXNzQ2hhbmdlEiYKCXByaW5jaXBhbBgBIAEoCzITLmdsaW50LnYxLlByaW5jaXBhbBImCgZiZWZvcmUYAiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSJQoFYWZ0ZXIYAyABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MiPgoTUHJldmlld01vdmVSZXNwb25zZRInCgdjaGFuZ2VzGAEgAygLMhYuZ2xpbnQudjEuQWNjZXNzQ2hhbmdlIigKF1NlYXJjaFByaW5jaXBhbHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJIkMKGFNlYXJjaFByaW5jaXBhbHNSZXNwb25zZRInCgpwcmluY2lwYWxzGAEgAygLMhMuZ2xpbnQudjEuUHJpbmNpcGFsKnoKDEZvbGRlckFjY2VzcxIdChlGT0xERVJfQUNDRVNTX1VOU1BFQ0lGSUVEEAASGAoURk9MREVSX0FDQ0VTU19WSUVXRVIQARIYChRGT0xERVJfQUNDRVNTX0VESVRPUhACEhcKE0ZPTERFUl9BQ0NFU1NfQURNSU4QAzLoBQoNRm9sZGVyU2VydmljZRJKCgtMaXN0Rm9sZGVycxIcLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVxdWVzdBodLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVzcG9uc2USTQoMQ3JlYXRlRm9sZGVyEh0uZ2xpbnQudjEuQ3JlYXRlRm9sZGVyUmVxdWVzdBoeLmdsaW50LnYxLkNyZWF0ZUZvbGRlclJlc3BvbnNlEk0KDFJlbmFtZUZvbGRlchIdLmdsaW50LnYxLlJlbmFtZUZvbGRlclJlcXVlc3QaHi5nbGludC52MS5SZW5hbWVGb2xkZXJSZXNwb25zZRJHCgpNb3ZlRm9sZGVyEhsuZ2xpbnQudjEuTW92ZUZvbGRlclJlcXVlc3QaHC5nbGludC52MS5Nb3ZlRm9sZGVyUmVzcG9uc2USTQoMRGVsZXRlRm9sZGVyEh0uZ2xpbnQudjEuRGVsZXRlRm9sZGVyUmVxdWVzdBoeLmdsaW50LnYxLkRlbGV0ZUZvbGRlclJlc3BvbnNlElYKD0dldEZvbGRlckdyYW50cxIgLmdsaW50LnYxLkdldEZvbGRlckdyYW50c1JlcXVlc3QaIS5nbGludC52MS5HZXRGb2xkZXJHcmFudHNSZXNwb25zZRJWCg9TZXRGb2xkZXJHcmFudHMSIC5nbGludC52MS5TZXRGb2xkZXJHcmFudHNSZXF1ZXN0GiEuZ2xpbnQudjEuU2V0Rm9sZGVyR3JhbnRzUmVzcG9uc2USSgoLUHJldmlld01vdmUSHC5nbGludC52MS5QcmV2aWV3TW92ZVJlcXVlc3QaHS5nbGludC52MS5QcmV2aWV3TW92ZVJlc3BvbnNlElkKEFNlYXJjaFByaW5jaXBhbHMSIS5nbGludC52MS5TZWFyY2hQcmluY2lwYWxzUmVxdWVzdBoiLmdsaW50LnYxLlNlYXJjaFByaW5jaXBhbHNSZXNwb25zZUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_session]);
 
 /**
  * @generated from message glint.v1.Folder
@@ -34,7 +36,7 @@ export type Folder = Message<"glint.v1.Folder"> & {
   parentId: string;
 
   /**
-   * Whether it is in the caller's My Folder, so only the caller can see it.
+   * Whether it is in the caller's own My Folder.
    *
    * @generated from field: bool private = 4;
    */
@@ -46,6 +48,22 @@ export type Folder = Message<"glint.v1.Folder"> & {
    * @generated from field: bool my_folder = 5;
    */
   myFolder: boolean;
+
+  /**
+   * The caller's access, after their role caps it. Unspecified means the folder
+   * shows only the way to something inside it, and nothing else in it.
+   *
+   * @generated from field: glint.v1.FolderAccess access = 6;
+   */
+  access: FolderAccess;
+
+  /**
+   * Whether it is someone else's My Folder, shared with the caller. Its name is
+   * theirs, such as "Ada's Folder".
+   *
+   * @generated from field: bool shared_my_folder = 7;
+   */
+  sharedMyFolder: boolean;
 };
 
 /**
@@ -54,6 +72,119 @@ export type Folder = Message<"glint.v1.Folder"> & {
  */
 export const FolderSchema: GenMessage<Folder> = /*@__PURE__*/
   messageDesc(file_glint_v1_folder, 0);
+
+/**
+ * A user or a group that can be granted access.
+ *
+ * @generated from message glint.v1.Principal
+ */
+export type Principal = Message<"glint.v1.Principal"> & {
+  /**
+   * @generated from oneof glint.v1.Principal.who
+   */
+  who: {
+    /**
+     * @generated from field: string user_id = 1;
+     */
+    value: string;
+    case: "userId";
+  } | {
+    /**
+     * @generated from field: string group_id = 2;
+     */
+    value: string;
+    case: "groupId";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * A user's email.
+   *
+   * @generated from field: string email = 4;
+   */
+  email: string;
+
+  /**
+   * A user's role, which caps what any grant gives them.
+   *
+   * @generated from field: glint.v1.Role role = 5;
+   */
+  role: Role;
+
+  /**
+   * Whether it is the Everyone group.
+   *
+   * @generated from field: bool everyone = 6;
+   */
+  everyone: boolean;
+};
+
+/**
+ * Describes the message glint.v1.Principal.
+ * Use `create(PrincipalSchema)` to create a new message.
+ */
+export const PrincipalSchema: GenMessage<Principal> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 1);
+
+/**
+ * @generated from message glint.v1.FolderGrant
+ */
+export type FolderGrant = Message<"glint.v1.FolderGrant"> & {
+  /**
+   * @generated from field: glint.v1.Principal principal = 1;
+   */
+  principal?: Principal | undefined;
+
+  /**
+   * @generated from field: glint.v1.FolderAccess level = 2;
+   */
+  level: FolderAccess;
+};
+
+/**
+ * Describes the message glint.v1.FolderGrant.
+ * Use `create(FolderGrantSchema)` to create a new message.
+ */
+export const FolderGrantSchema: GenMessage<FolderGrant> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 2);
+
+/**
+ * A grant on a folder above, which passes down and can't be lowered here.
+ *
+ * @generated from message glint.v1.InheritedGrant
+ */
+export type InheritedGrant = Message<"glint.v1.InheritedGrant"> & {
+  /**
+   * @generated from field: glint.v1.Principal principal = 1;
+   */
+  principal?: Principal | undefined;
+
+  /**
+   * @generated from field: glint.v1.FolderAccess level = 2;
+   */
+  level: FolderAccess;
+
+  /**
+   * @generated from field: string folder_id = 3;
+   */
+  folderId: string;
+
+  /**
+   * @generated from field: string folder_name = 4;
+   */
+  folderName: string;
+};
+
+/**
+ * Describes the message glint.v1.InheritedGrant.
+ * Use `create(InheritedGrantSchema)` to create a new message.
+ */
+export const InheritedGrantSchema: GenMessage<InheritedGrant> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 3);
 
 /**
  * @generated from message glint.v1.ListFoldersRequest
@@ -66,7 +197,7 @@ export type ListFoldersRequest = Message<"glint.v1.ListFoldersRequest"> & {
  * Use `create(ListFoldersRequestSchema)` to create a new message.
  */
 export const ListFoldersRequestSchema: GenMessage<ListFoldersRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 1);
+  messageDesc(file_glint_v1_folder, 4);
 
 /**
  * @generated from message glint.v1.ListFoldersResponse
@@ -76,6 +207,13 @@ export type ListFoldersResponse = Message<"glint.v1.ListFoldersResponse"> & {
    * @generated from field: repeated glint.v1.Folder folders = 1;
    */
   folders: Folder[];
+
+  /**
+   * Whether the caller may create folders at the top level.
+   *
+   * @generated from field: bool can_create_top_level = 2;
+   */
+  canCreateTopLevel: boolean;
 };
 
 /**
@@ -83,7 +221,7 @@ export type ListFoldersResponse = Message<"glint.v1.ListFoldersResponse"> & {
  * Use `create(ListFoldersResponseSchema)` to create a new message.
  */
 export const ListFoldersResponseSchema: GenMessage<ListFoldersResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 2);
+  messageDesc(file_glint_v1_folder, 5);
 
 /**
  * @generated from message glint.v1.CreateFolderRequest
@@ -107,7 +245,7 @@ export type CreateFolderRequest = Message<"glint.v1.CreateFolderRequest"> & {
  * Use `create(CreateFolderRequestSchema)` to create a new message.
  */
 export const CreateFolderRequestSchema: GenMessage<CreateFolderRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 3);
+  messageDesc(file_glint_v1_folder, 6);
 
 /**
  * @generated from message glint.v1.CreateFolderResponse
@@ -124,7 +262,7 @@ export type CreateFolderResponse = Message<"glint.v1.CreateFolderResponse"> & {
  * Use `create(CreateFolderResponseSchema)` to create a new message.
  */
 export const CreateFolderResponseSchema: GenMessage<CreateFolderResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 4);
+  messageDesc(file_glint_v1_folder, 7);
 
 /**
  * @generated from message glint.v1.RenameFolderRequest
@@ -146,7 +284,7 @@ export type RenameFolderRequest = Message<"glint.v1.RenameFolderRequest"> & {
  * Use `create(RenameFolderRequestSchema)` to create a new message.
  */
 export const RenameFolderRequestSchema: GenMessage<RenameFolderRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 5);
+  messageDesc(file_glint_v1_folder, 8);
 
 /**
  * @generated from message glint.v1.RenameFolderResponse
@@ -163,7 +301,7 @@ export type RenameFolderResponse = Message<"glint.v1.RenameFolderResponse"> & {
  * Use `create(RenameFolderResponseSchema)` to create a new message.
  */
 export const RenameFolderResponseSchema: GenMessage<RenameFolderResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 6);
+  messageDesc(file_glint_v1_folder, 9);
 
 /**
  * @generated from message glint.v1.MoveFolderRequest
@@ -187,7 +325,7 @@ export type MoveFolderRequest = Message<"glint.v1.MoveFolderRequest"> & {
  * Use `create(MoveFolderRequestSchema)` to create a new message.
  */
 export const MoveFolderRequestSchema: GenMessage<MoveFolderRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 7);
+  messageDesc(file_glint_v1_folder, 10);
 
 /**
  * @generated from message glint.v1.MoveFolderResponse
@@ -204,7 +342,7 @@ export type MoveFolderResponse = Message<"glint.v1.MoveFolderResponse"> & {
  * Use `create(MoveFolderResponseSchema)` to create a new message.
  */
 export const MoveFolderResponseSchema: GenMessage<MoveFolderResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 8);
+  messageDesc(file_glint_v1_folder, 11);
 
 /**
  * @generated from message glint.v1.DeleteFolderRequest
@@ -221,7 +359,7 @@ export type DeleteFolderRequest = Message<"glint.v1.DeleteFolderRequest"> & {
  * Use `create(DeleteFolderRequestSchema)` to create a new message.
  */
 export const DeleteFolderRequestSchema: GenMessage<DeleteFolderRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 9);
+  messageDesc(file_glint_v1_folder, 12);
 
 /**
  * @generated from message glint.v1.DeleteFolderResponse
@@ -234,17 +372,258 @@ export type DeleteFolderResponse = Message<"glint.v1.DeleteFolderResponse"> & {
  * Use `create(DeleteFolderResponseSchema)` to create a new message.
  */
 export const DeleteFolderResponseSchema: GenMessage<DeleteFolderResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 10);
+  messageDesc(file_glint_v1_folder, 13);
 
 /**
- * FolderService organizes saved work. Each user has a private My Folder, and
- * every other folder is shared by the organization.
+ * @generated from message glint.v1.GetFolderGrantsRequest
+ */
+export type GetFolderGrantsRequest = Message<"glint.v1.GetFolderGrantsRequest"> & {
+  /**
+   * @generated from field: string folder_id = 1;
+   */
+  folderId: string;
+};
+
+/**
+ * Describes the message glint.v1.GetFolderGrantsRequest.
+ * Use `create(GetFolderGrantsRequestSchema)` to create a new message.
+ */
+export const GetFolderGrantsRequestSchema: GenMessage<GetFolderGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 14);
+
+/**
+ * @generated from message glint.v1.GetFolderGrantsResponse
+ */
+export type GetFolderGrantsResponse = Message<"glint.v1.GetFolderGrantsResponse"> & {
+  /**
+   * @generated from field: repeated glint.v1.FolderGrant grants = 1;
+   */
+  grants: FolderGrant[];
+
+  /**
+   * @generated from field: repeated glint.v1.InheritedGrant inherited = 2;
+   */
+  inherited: InheritedGrant[];
+
+  /**
+   * Set for a folder in someone's My Folder: its owner, who is always its Admin.
+   *
+   * @generated from field: glint.v1.Principal owner = 3;
+   */
+  owner?: Principal | undefined;
+
+  /**
+   * Whether it is a My Folder itself, which grants only Viewer or Editor.
+   *
+   * @generated from field: bool my_folder = 4;
+   */
+  myFolder: boolean;
+};
+
+/**
+ * Describes the message glint.v1.GetFolderGrantsResponse.
+ * Use `create(GetFolderGrantsResponseSchema)` to create a new message.
+ */
+export const GetFolderGrantsResponseSchema: GenMessage<GetFolderGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 15);
+
+/**
+ * @generated from message glint.v1.SetFolderGrantsRequest
+ */
+export type SetFolderGrantsRequest = Message<"glint.v1.SetFolderGrantsRequest"> & {
+  /**
+   * @generated from field: string folder_id = 1;
+   */
+  folderId: string;
+
+  /**
+   * Each grant names a principal by user_id or group_id, and a level.
+   *
+   * @generated from field: repeated glint.v1.FolderGrant grants = 2;
+   */
+  grants: FolderGrant[];
+};
+
+/**
+ * Describes the message glint.v1.SetFolderGrantsRequest.
+ * Use `create(SetFolderGrantsRequestSchema)` to create a new message.
+ */
+export const SetFolderGrantsRequestSchema: GenMessage<SetFolderGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 16);
+
+/**
+ * @generated from message glint.v1.SetFolderGrantsResponse
+ */
+export type SetFolderGrantsResponse = Message<"glint.v1.SetFolderGrantsResponse"> & {
+};
+
+/**
+ * Describes the message glint.v1.SetFolderGrantsResponse.
+ * Use `create(SetFolderGrantsResponseSchema)` to create a new message.
+ */
+export const SetFolderGrantsResponseSchema: GenMessage<SetFolderGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 17);
+
+/**
+ * @generated from message glint.v1.PreviewMoveRequest
+ */
+export type PreviewMoveRequest = Message<"glint.v1.PreviewMoveRequest"> & {
+  /**
+   * The folder being moved, or empty when moving a chart or a dashboard.
+   *
+   * @generated from field: string folder_id = 1;
+   */
+  folderId: string;
+
+  /**
+   * Where it is now: the folder it's in, or empty for the top level.
+   *
+   * @generated from field: string from_folder_id = 2;
+   */
+  fromFolderId: string;
+
+  /**
+   * Where it would go, or empty for the top level.
+   *
+   * @generated from field: string to_folder_id = 3;
+   */
+  toFolderId: string;
+};
+
+/**
+ * Describes the message glint.v1.PreviewMoveRequest.
+ * Use `create(PreviewMoveRequestSchema)` to create a new message.
+ */
+export const PreviewMoveRequestSchema: GenMessage<PreviewMoveRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 18);
+
+/**
+ * @generated from message glint.v1.AccessChange
+ */
+export type AccessChange = Message<"glint.v1.AccessChange"> & {
+  /**
+   * @generated from field: glint.v1.Principal principal = 1;
+   */
+  principal?: Principal | undefined;
+
+  /**
+   * @generated from field: glint.v1.FolderAccess before = 2;
+   */
+  before: FolderAccess;
+
+  /**
+   * @generated from field: glint.v1.FolderAccess after = 3;
+   */
+  after: FolderAccess;
+};
+
+/**
+ * Describes the message glint.v1.AccessChange.
+ * Use `create(AccessChangeSchema)` to create a new message.
+ */
+export const AccessChangeSchema: GenMessage<AccessChange> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 19);
+
+/**
+ * @generated from message glint.v1.PreviewMoveResponse
+ */
+export type PreviewMoveResponse = Message<"glint.v1.PreviewMoveResponse"> & {
+  /**
+   * Who gains or loses access, before roles cap it.
+   *
+   * @generated from field: repeated glint.v1.AccessChange changes = 1;
+   */
+  changes: AccessChange[];
+};
+
+/**
+ * Describes the message glint.v1.PreviewMoveResponse.
+ * Use `create(PreviewMoveResponseSchema)` to create a new message.
+ */
+export const PreviewMoveResponseSchema: GenMessage<PreviewMoveResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 20);
+
+/**
+ * @generated from message glint.v1.SearchPrincipalsRequest
+ */
+export type SearchPrincipalsRequest = Message<"glint.v1.SearchPrincipalsRequest"> & {
+  /**
+   * @generated from field: string query = 1;
+   */
+  query: string;
+};
+
+/**
+ * Describes the message glint.v1.SearchPrincipalsRequest.
+ * Use `create(SearchPrincipalsRequestSchema)` to create a new message.
+ */
+export const SearchPrincipalsRequestSchema: GenMessage<SearchPrincipalsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 21);
+
+/**
+ * @generated from message glint.v1.SearchPrincipalsResponse
+ */
+export type SearchPrincipalsResponse = Message<"glint.v1.SearchPrincipalsResponse"> & {
+  /**
+   * Groups first, then users, at most 20 of each.
+   *
+   * @generated from field: repeated glint.v1.Principal principals = 1;
+   */
+  principals: Principal[];
+};
+
+/**
+ * Describes the message glint.v1.SearchPrincipalsResponse.
+ * Use `create(SearchPrincipalsResponseSchema)` to create a new message.
+ */
+export const SearchPrincipalsResponseSchema: GenMessage<SearchPrincipalsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 22);
+
+/**
+ * A level of access to a folder, from least to most. Unspecified means none:
+ * the folder is shown only because something inside it is shared.
+ *
+ * @generated from enum glint.v1.FolderAccess
+ */
+export enum FolderAccess {
+  /**
+   * @generated from enum value: FOLDER_ACCESS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FOLDER_ACCESS_VIEWER = 1;
+   */
+  VIEWER = 1,
+
+  /**
+   * @generated from enum value: FOLDER_ACCESS_EDITOR = 2;
+   */
+  EDITOR = 2,
+
+  /**
+   * @generated from enum value: FOLDER_ACCESS_ADMIN = 3;
+   */
+  ADMIN = 3,
+}
+
+/**
+ * Describes the enum glint.v1.FolderAccess.
+ */
+export const FolderAccessSchema: GenEnum<FolderAccess> = /*@__PURE__*/
+  enumDesc(file_glint_v1_folder, 0);
+
+/**
+ * FolderService organizes saved work. Folders grant Viewer, Editor, or Admin
+ * to users and groups, and what they grant passes down to the folders inside.
+ * Each user has a My Folder, private until they share it.
  *
  * @generated from service glint.v1.FolderService
  */
 export const FolderService: GenService<{
   /**
-   * ListFolders returns every folder the caller can see, in no particular order.
+   * ListFolders returns every folder the caller has access to, and the folders
+   * above those, which show only the way to them. In no particular order.
    *
    * @generated from rpc glint.v1.FolderService.ListFolders
    */
@@ -270,8 +649,8 @@ export const FolderService: GenService<{
     output: typeof RenameFolderResponseSchema;
   },
   /**
-   * MoveFolder moves a folder and everything in it. Moving it out of My Folder
-   * shares it with everyone, and moving it in makes it private.
+   * MoveFolder moves a folder and everything in it. It gains the grants of its
+   * new parents and loses those of its old ones, so PreviewMove says who first.
    *
    * @generated from rpc glint.v1.FolderService.MoveFolder
    */
@@ -289,6 +668,46 @@ export const FolderService: GenService<{
     methodKind: "unary";
     input: typeof DeleteFolderRequestSchema;
     output: typeof DeleteFolderResponseSchema;
+  },
+  /**
+   * The grants on a folder, and those it inherits. For the folder's Admins.
+   *
+   * @generated from rpc glint.v1.FolderService.GetFolderGrants
+   */
+  getFolderGrants: {
+    methodKind: "unary";
+    input: typeof GetFolderGrantsRequestSchema;
+    output: typeof GetFolderGrantsResponseSchema;
+  },
+  /**
+   * Replaces the grants on a folder. For the folder's Admins.
+   *
+   * @generated from rpc glint.v1.FolderService.SetFolderGrants
+   */
+  setFolderGrants: {
+    methodKind: "unary";
+    input: typeof SetFolderGrantsRequestSchema;
+    output: typeof SetFolderGrantsResponseSchema;
+  },
+  /**
+   * Says who would gain or lose access if something moved, so the page can ask first.
+   *
+   * @generated from rpc glint.v1.FolderService.PreviewMove
+   */
+  previewMove: {
+    methodKind: "unary";
+    input: typeof PreviewMoveRequestSchema;
+    output: typeof PreviewMoveResponseSchema;
+  },
+  /**
+   * Finds users and groups to share with.
+   *
+   * @generated from rpc glint.v1.FolderService.SearchPrincipals
+   */
+  searchPrincipals: {
+    methodKind: "unary";
+    input: typeof SearchPrincipalsRequestSchema;
+    output: typeof SearchPrincipalsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_glint_v1_folder, 0);

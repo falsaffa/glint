@@ -7,6 +7,7 @@ import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { DashboardChartPage } from './DashboardChartPage';
 import { DashboardPage } from './DashboardPage';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
@@ -99,7 +100,7 @@ beforeEach(() => {
       Promise.resolve({ dashboard: { id, folderId: 'f', version: version + 1n, ...input } }),
     );
   api.listFolders.mockReset().mockResolvedValue({
-    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true }],
+    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN }],
   });
   api.listCharts.mockReset().mockResolvedValue({
     charts: [{ id: 'k1', folderId: 'm', name: 'Refunds', description: '', type: 'pie' }],

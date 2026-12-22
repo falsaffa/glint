@@ -7,6 +7,7 @@ import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { QueryPage, SavedChartPage } from '../query/QueryPage';
 import { toProto, type TimeValue } from './time';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   listConnections: vi.fn(),
@@ -101,7 +102,7 @@ beforeEach(() => {
   api.runChart.mockReset().mockResolvedValue(result);
   api.findFilters.mockReset().mockResolvedValue({ targets: [main], unreadable: '' });
   api.listFolders.mockReset().mockResolvedValue({
-    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true }],
+    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN }],
   });
   api.getChart.mockReset().mockResolvedValue({ chart: stored() });
   api.createChart.mockReset();

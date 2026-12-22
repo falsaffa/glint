@@ -112,6 +112,10 @@ func (f *fixture) folder(t *testing.T, ctx context.Context, parentID, name strin
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An organization folder everyone can edit, as before folders had permissions.
+	if parentID == "" {
+		testdb.ShareWithEveryone(t, f.pool, res.Msg.Folder.Id, testdb.Editor)
+	}
 	return res.Msg.Folder.Id
 }
 
@@ -218,8 +222,8 @@ func TestChartsInMyFolderArePrivate(t *testing.T) {
 	_, err = f.MoveChart(ada, connect.NewRequest(&glintv1.MoveChartRequest{Id: chart.Id, FolderId: f.myFolder(t, bob)}))
 	wantCode(t, err, connect.CodeNotFound)
 
-	// Moving the folder out of My Folder shares the chart in it.
-	if _, err := f.folders.MoveFolder(ada, connect.NewRequest(&glintv1.MoveFolderRequest{Id: drafts})); err != nil {
+	// Moving the folder out of My Folder, into a shared folder, shares the chart in it.
+	if _, err := f.folders.MoveFolder(ada, connect.NewRequest(&glintv1.MoveFolderRequest{Id: drafts, ParentId: shared})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.get(bob, chart.Id); err != nil {

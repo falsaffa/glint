@@ -109,6 +109,8 @@ func (f *fixture) folder(t *testing.T, ctx context.Context, name string) string 
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An organization folder everyone can edit, as before folders had permissions.
+	testdb.ShareWithEveryone(t, f.pool, res.Msg.Folder.Id, testdb.Editor)
 	return res.Msg.Folder.Id
 }
 

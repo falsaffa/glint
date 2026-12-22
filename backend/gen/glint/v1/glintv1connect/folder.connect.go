@@ -48,19 +48,40 @@ const (
 	// FolderServiceDeleteFolderProcedure is the fully-qualified name of the FolderService's
 	// DeleteFolder RPC.
 	FolderServiceDeleteFolderProcedure = "/glint.v1.FolderService/DeleteFolder"
+	// FolderServiceGetFolderGrantsProcedure is the fully-qualified name of the FolderService's
+	// GetFolderGrants RPC.
+	FolderServiceGetFolderGrantsProcedure = "/glint.v1.FolderService/GetFolderGrants"
+	// FolderServiceSetFolderGrantsProcedure is the fully-qualified name of the FolderService's
+	// SetFolderGrants RPC.
+	FolderServiceSetFolderGrantsProcedure = "/glint.v1.FolderService/SetFolderGrants"
+	// FolderServicePreviewMoveProcedure is the fully-qualified name of the FolderService's PreviewMove
+	// RPC.
+	FolderServicePreviewMoveProcedure = "/glint.v1.FolderService/PreviewMove"
+	// FolderServiceSearchPrincipalsProcedure is the fully-qualified name of the FolderService's
+	// SearchPrincipals RPC.
+	FolderServiceSearchPrincipalsProcedure = "/glint.v1.FolderService/SearchPrincipals"
 )
 
 // FolderServiceClient is a client for the glint.v1.FolderService service.
 type FolderServiceClient interface {
-	// ListFolders returns every folder the caller can see, in no particular order.
+	// ListFolders returns every folder the caller has access to, and the folders
+	// above those, which show only the way to them. In no particular order.
 	ListFolders(context.Context, *connect.Request[v1.ListFoldersRequest]) (*connect.Response[v1.ListFoldersResponse], error)
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
-	// MoveFolder moves a folder and everything in it. Moving it out of My Folder
-	// shares it with everyone, and moving it in makes it private.
+	// MoveFolder moves a folder and everything in it. It gains the grants of its
+	// new parents and loses those of its old ones, so PreviewMove says who first.
 	MoveFolder(context.Context, *connect.Request[v1.MoveFolderRequest]) (*connect.Response[v1.MoveFolderResponse], error)
 	// DeleteFolder deletes an empty folder.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
+	// The grants on a folder, and those it inherits. For the folder's Admins.
+	GetFolderGrants(context.Context, *connect.Request[v1.GetFolderGrantsRequest]) (*connect.Response[v1.GetFolderGrantsResponse], error)
+	// Replaces the grants on a folder. For the folder's Admins.
+	SetFolderGrants(context.Context, *connect.Request[v1.SetFolderGrantsRequest]) (*connect.Response[v1.SetFolderGrantsResponse], error)
+	// Says who would gain or lose access if something moved, so the page can ask first.
+	PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error)
+	// Finds users and groups to share with.
+	SearchPrincipals(context.Context, *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error)
 }
 
 // NewFolderServiceClient constructs a client for the glint.v1.FolderService service. By default, it
@@ -104,16 +125,44 @@ func NewFolderServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(folderServiceMethods.ByName("DeleteFolder")),
 			connect.WithClientOptions(opts...),
 		),
+		getFolderGrants: connect.NewClient[v1.GetFolderGrantsRequest, v1.GetFolderGrantsResponse](
+			httpClient,
+			baseURL+FolderServiceGetFolderGrantsProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("GetFolderGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		setFolderGrants: connect.NewClient[v1.SetFolderGrantsRequest, v1.SetFolderGrantsResponse](
+			httpClient,
+			baseURL+FolderServiceSetFolderGrantsProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("SetFolderGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		previewMove: connect.NewClient[v1.PreviewMoveRequest, v1.PreviewMoveResponse](
+			httpClient,
+			baseURL+FolderServicePreviewMoveProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("PreviewMove")),
+			connect.WithClientOptions(opts...),
+		),
+		searchPrincipals: connect.NewClient[v1.SearchPrincipalsRequest, v1.SearchPrincipalsResponse](
+			httpClient,
+			baseURL+FolderServiceSearchPrincipalsProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("SearchPrincipals")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // folderServiceClient implements FolderServiceClient.
 type folderServiceClient struct {
-	listFolders  *connect.Client[v1.ListFoldersRequest, v1.ListFoldersResponse]
-	createFolder *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
-	renameFolder *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
-	moveFolder   *connect.Client[v1.MoveFolderRequest, v1.MoveFolderResponse]
-	deleteFolder *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
+	listFolders      *connect.Client[v1.ListFoldersRequest, v1.ListFoldersResponse]
+	createFolder     *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
+	renameFolder     *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
+	moveFolder       *connect.Client[v1.MoveFolderRequest, v1.MoveFolderResponse]
+	deleteFolder     *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
+	getFolderGrants  *connect.Client[v1.GetFolderGrantsRequest, v1.GetFolderGrantsResponse]
+	setFolderGrants  *connect.Client[v1.SetFolderGrantsRequest, v1.SetFolderGrantsResponse]
+	previewMove      *connect.Client[v1.PreviewMoveRequest, v1.PreviewMoveResponse]
+	searchPrincipals *connect.Client[v1.SearchPrincipalsRequest, v1.SearchPrincipalsResponse]
 }
 
 // ListFolders calls glint.v1.FolderService.ListFolders.
@@ -141,17 +190,46 @@ func (c *folderServiceClient) DeleteFolder(ctx context.Context, req *connect.Req
 	return c.deleteFolder.CallUnary(ctx, req)
 }
 
+// GetFolderGrants calls glint.v1.FolderService.GetFolderGrants.
+func (c *folderServiceClient) GetFolderGrants(ctx context.Context, req *connect.Request[v1.GetFolderGrantsRequest]) (*connect.Response[v1.GetFolderGrantsResponse], error) {
+	return c.getFolderGrants.CallUnary(ctx, req)
+}
+
+// SetFolderGrants calls glint.v1.FolderService.SetFolderGrants.
+func (c *folderServiceClient) SetFolderGrants(ctx context.Context, req *connect.Request[v1.SetFolderGrantsRequest]) (*connect.Response[v1.SetFolderGrantsResponse], error) {
+	return c.setFolderGrants.CallUnary(ctx, req)
+}
+
+// PreviewMove calls glint.v1.FolderService.PreviewMove.
+func (c *folderServiceClient) PreviewMove(ctx context.Context, req *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error) {
+	return c.previewMove.CallUnary(ctx, req)
+}
+
+// SearchPrincipals calls glint.v1.FolderService.SearchPrincipals.
+func (c *folderServiceClient) SearchPrincipals(ctx context.Context, req *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error) {
+	return c.searchPrincipals.CallUnary(ctx, req)
+}
+
 // FolderServiceHandler is an implementation of the glint.v1.FolderService service.
 type FolderServiceHandler interface {
-	// ListFolders returns every folder the caller can see, in no particular order.
+	// ListFolders returns every folder the caller has access to, and the folders
+	// above those, which show only the way to them. In no particular order.
 	ListFolders(context.Context, *connect.Request[v1.ListFoldersRequest]) (*connect.Response[v1.ListFoldersResponse], error)
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
-	// MoveFolder moves a folder and everything in it. Moving it out of My Folder
-	// shares it with everyone, and moving it in makes it private.
+	// MoveFolder moves a folder and everything in it. It gains the grants of its
+	// new parents and loses those of its old ones, so PreviewMove says who first.
 	MoveFolder(context.Context, *connect.Request[v1.MoveFolderRequest]) (*connect.Response[v1.MoveFolderResponse], error)
 	// DeleteFolder deletes an empty folder.
 	DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error)
+	// The grants on a folder, and those it inherits. For the folder's Admins.
+	GetFolderGrants(context.Context, *connect.Request[v1.GetFolderGrantsRequest]) (*connect.Response[v1.GetFolderGrantsResponse], error)
+	// Replaces the grants on a folder. For the folder's Admins.
+	SetFolderGrants(context.Context, *connect.Request[v1.SetFolderGrantsRequest]) (*connect.Response[v1.SetFolderGrantsResponse], error)
+	// Says who would gain or lose access if something moved, so the page can ask first.
+	PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error)
+	// Finds users and groups to share with.
+	SearchPrincipals(context.Context, *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error)
 }
 
 // NewFolderServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -191,6 +269,30 @@ func NewFolderServiceHandler(svc FolderServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(folderServiceMethods.ByName("DeleteFolder")),
 		connect.WithHandlerOptions(opts...),
 	)
+	folderServiceGetFolderGrantsHandler := connect.NewUnaryHandler(
+		FolderServiceGetFolderGrantsProcedure,
+		svc.GetFolderGrants,
+		connect.WithSchema(folderServiceMethods.ByName("GetFolderGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceSetFolderGrantsHandler := connect.NewUnaryHandler(
+		FolderServiceSetFolderGrantsProcedure,
+		svc.SetFolderGrants,
+		connect.WithSchema(folderServiceMethods.ByName("SetFolderGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServicePreviewMoveHandler := connect.NewUnaryHandler(
+		FolderServicePreviewMoveProcedure,
+		svc.PreviewMove,
+		connect.WithSchema(folderServiceMethods.ByName("PreviewMove")),
+		connect.WithHandlerOptions(opts...),
+	)
+	folderServiceSearchPrincipalsHandler := connect.NewUnaryHandler(
+		FolderServiceSearchPrincipalsProcedure,
+		svc.SearchPrincipals,
+		connect.WithSchema(folderServiceMethods.ByName("SearchPrincipals")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.FolderService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FolderServiceListFoldersProcedure:
@@ -203,6 +305,14 @@ func NewFolderServiceHandler(svc FolderServiceHandler, opts ...connect.HandlerOp
 			folderServiceMoveFolderHandler.ServeHTTP(w, r)
 		case FolderServiceDeleteFolderProcedure:
 			folderServiceDeleteFolderHandler.ServeHTTP(w, r)
+		case FolderServiceGetFolderGrantsProcedure:
+			folderServiceGetFolderGrantsHandler.ServeHTTP(w, r)
+		case FolderServiceSetFolderGrantsProcedure:
+			folderServiceSetFolderGrantsHandler.ServeHTTP(w, r)
+		case FolderServicePreviewMoveProcedure:
+			folderServicePreviewMoveHandler.ServeHTTP(w, r)
+		case FolderServiceSearchPrincipalsProcedure:
+			folderServiceSearchPrincipalsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -230,4 +340,20 @@ func (UnimplementedFolderServiceHandler) MoveFolder(context.Context, *connect.Re
 
 func (UnimplementedFolderServiceHandler) DeleteFolder(context.Context, *connect.Request[v1.DeleteFolderRequest]) (*connect.Response[v1.DeleteFolderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.DeleteFolder is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) GetFolderGrants(context.Context, *connect.Request[v1.GetFolderGrantsRequest]) (*connect.Response[v1.GetFolderGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.GetFolderGrants is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) SetFolderGrants(context.Context, *connect.Request[v1.SetFolderGrantsRequest]) (*connect.Response[v1.SetFolderGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.SetFolderGrants is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.PreviewMove is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) SearchPrincipals(context.Context, *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.SearchPrincipals is not implemented"))
 }

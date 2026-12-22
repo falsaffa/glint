@@ -1,6 +1,7 @@
 package folders
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -20,8 +22,19 @@ type Service struct {
 	Store *Store
 }
 
-func toProto(f Folder) *glintv1.Folder {
-	return &glintv1.Folder{Id: f.ID, Name: f.Name, ParentId: f.ParentID, Private: f.OwnerID != "", MyFolder: f.MyFolder}
+// toProto describes a folder to the signed-in user. Someone else's My Folder
+// goes by their name.
+func toProto(ctx context.Context, f Folder) *glintv1.Folder {
+	me := auth.CurrentUser(ctx).ID
+	out := &glintv1.Folder{
+		Id: f.ID, Name: f.Name, ParentId: f.ParentID, Private: f.OwnerID == me,
+		MyFolder: f.MyFolder && f.OwnerID == me, Access: f.Level.ToProto(),
+	}
+	if f.MyFolder && f.OwnerID != me {
+		out.SharedMyFolder = true
+		out.Name = cmp.Or(f.OwnerName, "Someone") + "’s Folder"
+	}
+	return out
 }
 
 func (s *Service) ListFolders(ctx context.Context, _ *connect.Request[glintv1.ListFoldersRequest]) (*connect.Response[glintv1.ListFoldersResponse], error) {
@@ -30,13 +43,17 @@ func (s *Service) ListFolders(ctx context.Context, _ *connect.Request[glintv1.Li
 	if err := s.Store.EnsureMyFolder(ctx, user.ID); err != nil {
 		return nil, fail("list folders", err)
 	}
-	list, err := s.Store.List(ctx, user.ID)
+	list, err := s.Store.List(ctx)
 	if err != nil {
 		return nil, fail("list folders", err)
 	}
-	out := &glintv1.ListFoldersResponse{}
+	top, err := s.Store.CanCreateTopLevel(ctx)
+	if err != nil {
+		return nil, fail("list folders", err)
+	}
+	out := &glintv1.ListFoldersResponse{CanCreateTopLevel: top}
 	for _, f := range list {
-		out.Folders = append(out.Folders, toProto(f))
+		out.Folders = append(out.Folders, toProto(ctx, f))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -49,11 +66,11 @@ func (s *Service) CreateFolder(ctx context.Context, req *connect.Request[glintv1
 	if !validID(req.Msg.ParentId, true) {
 		return nil, fail("create folder", ErrNotFound)
 	}
-	f, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.ParentId, name)
+	f, err := s.Store.Create(ctx, req.Msg.ParentId, name)
 	if err != nil {
 		return nil, fail("create folder", err)
 	}
-	return connect.NewResponse(&glintv1.CreateFolderResponse{Folder: toProto(f)}), nil
+	return connect.NewResponse(&glintv1.CreateFolderResponse{Folder: toProto(ctx, f)}), nil
 }
 
 func (s *Service) RenameFolder(ctx context.Context, req *connect.Request[glintv1.RenameFolderRequest]) (*connect.Response[glintv1.RenameFolderResponse], error) {
@@ -64,29 +81,29 @@ func (s *Service) RenameFolder(ctx context.Context, req *connect.Request[glintv1
 	if !validID(req.Msg.Id, false) {
 		return nil, fail("rename folder", ErrNotFound)
 	}
-	f, err := s.Store.Rename(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, name)
+	f, err := s.Store.Rename(ctx, req.Msg.Id, name)
 	if err != nil {
 		return nil, fail("rename folder", err)
 	}
-	return connect.NewResponse(&glintv1.RenameFolderResponse{Folder: toProto(f)}), nil
+	return connect.NewResponse(&glintv1.RenameFolderResponse{Folder: toProto(ctx, f)}), nil
 }
 
 func (s *Service) MoveFolder(ctx context.Context, req *connect.Request[glintv1.MoveFolderRequest]) (*connect.Response[glintv1.MoveFolderResponse], error) {
 	if !validID(req.Msg.Id, false) || !validID(req.Msg.ParentId, true) {
 		return nil, fail("move folder", ErrNotFound)
 	}
-	f, err := s.Store.Move(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.ParentId)
+	f, err := s.Store.Move(ctx, req.Msg.Id, req.Msg.ParentId)
 	if err != nil {
 		return nil, fail("move folder", err)
 	}
-	return connect.NewResponse(&glintv1.MoveFolderResponse{Folder: toProto(f)}), nil
+	return connect.NewResponse(&glintv1.MoveFolderResponse{Folder: toProto(ctx, f)}), nil
 }
 
 func (s *Service) DeleteFolder(ctx context.Context, req *connect.Request[glintv1.DeleteFolderRequest]) (*connect.Response[glintv1.DeleteFolderResponse], error) {
 	if !validID(req.Msg.Id, false) {
 		return nil, fail("delete folder", ErrNotFound)
 	}
-	if err := s.Store.Delete(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id); err != nil {
+	if err := s.Store.Delete(ctx, req.Msg.Id); err != nil {
 		return nil, fail("delete folder", err)
 	}
 	return connect.NewResponse(&glintv1.DeleteFolderResponse{}), nil
@@ -130,6 +147,16 @@ func fail(action string, err error) error {
 		return tell(connect.CodeFailedPrecondition, "A folder can't go inside itself.")
 	case errors.Is(err, ErrMyFolder):
 		return tell(connect.CodeFailedPrecondition, "My Folder can't be renamed, moved, or deleted.")
+	case errors.Is(err, ErrDenied):
+		return tell(connect.CodePermissionDenied, "You don't have the access to do this here. Ask someone who manages the folder.")
+	case errors.Is(err, ErrTopLevel):
+		return tell(connect.CodePermissionDenied, "Only admins can create folders at the top level. Create it inside a folder instead.")
+	case errors.Is(err, ErrBelowInherited):
+		return tell(connect.CodeInvalidArgument, "A folder above already gives more access. Access can't be lowered here.")
+	case errors.Is(err, ErrMyFolderAdmin):
+		return tell(connect.CodeInvalidArgument, "A My Folder can be shared as Viewer or Editor. Its owner is its only Admin.")
+	case errors.Is(err, access.ErrUnknownPrincipal):
+		return tell(connect.CodeNotFound, "One of these users or groups doesn't exist any more.")
 	case errors.Is(err, context.Canceled):
 		return tell(connect.CodeCanceled, "Cancelled.")
 	}
@@ -143,4 +170,104 @@ func tell(code connect.Code, message string) error {
 
 func invalid(message string) error {
 	return tell(connect.CodeInvalidArgument, message)
+}
+
+// CanCreateTopLevel reports whether the signed-in user may create folders at the top level.
+func (s *Store) CanCreateTopLevel(ctx context.Context) (bool, error) {
+	return access.CanCreateTopLevel(ctx, s.pool, auth.CurrentUser(ctx))
+}
+
+func principalToProto(p access.Principal) *glintv1.Principal {
+	out := &glintv1.Principal{Name: p.Name, Email: p.Email, Everyone: p.Everyone}
+	if p.UserID != "" {
+		out.Who = &glintv1.Principal_UserId{UserId: p.UserID}
+		out.Role = auth.RoleToProto(p.Role)
+	} else {
+		out.Who = &glintv1.Principal_GroupId{GroupId: p.GroupID}
+	}
+	return out
+}
+
+func (s *Service) GetFolderGrants(ctx context.Context, req *connect.Request[glintv1.GetFolderGrantsRequest]) (*connect.Response[glintv1.GetFolderGrantsResponse], error) {
+	if !validID(req.Msg.FolderId, false) {
+		return nil, fail("get grants", ErrNotFound)
+	}
+	g, err := s.Store.Grants(ctx, req.Msg.FolderId)
+	if err != nil {
+		return nil, fail("get grants", err)
+	}
+	out := &glintv1.GetFolderGrantsResponse{MyFolder: g.MyFolder}
+	for _, grant := range g.Grants {
+		out.Grants = append(out.Grants, &glintv1.FolderGrant{Principal: principalToProto(grant.Principal), Level: grant.Level.ToProto()})
+	}
+	for _, grant := range g.Inherited {
+		out.Inherited = append(out.Inherited, &glintv1.InheritedGrant{
+			Principal: principalToProto(grant.Principal), Level: grant.Level.ToProto(),
+			FolderId: grant.FolderID, FolderName: grant.FolderName,
+		})
+	}
+	if g.Owner != nil {
+		out.Owner = principalToProto(*g.Owner)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (s *Service) SetFolderGrants(ctx context.Context, req *connect.Request[glintv1.SetFolderGrantsRequest]) (*connect.Response[glintv1.SetFolderGrantsResponse], error) {
+	if !validID(req.Msg.FolderId, false) {
+		return nil, fail("set grants", ErrNotFound)
+	}
+	seen := map[string]bool{}
+	var list []access.Grant
+	for _, in := range req.Msg.Grants {
+		level, ok := access.FromProto(in.GetLevel())
+		if !ok {
+			return nil, invalid("Choose Viewer, Editor, or Admin for each person and group.")
+		}
+		p := access.Principal{UserID: in.GetPrincipal().GetUserId(), GroupID: in.GetPrincipal().GetGroupId()}
+		if (p.UserID == "") == (p.GroupID == "") || !validID(p.UserID+p.GroupID, false) {
+			return nil, fail("set grants", access.ErrUnknownPrincipal)
+		}
+		if seen[p.Key()] {
+			return nil, invalid("Each person and group can appear only once.")
+		}
+		seen[p.Key()] = true
+		list = append(list, access.Grant{Principal: p, Level: level})
+	}
+	if err := s.Store.SetGrants(ctx, req.Msg.FolderId, list); err != nil {
+		return nil, fail("set grants", err)
+	}
+	return connect.NewResponse(&glintv1.SetFolderGrantsResponse{}), nil
+}
+
+func (s *Service) PreviewMove(ctx context.Context, req *connect.Request[glintv1.PreviewMoveRequest]) (*connect.Response[glintv1.PreviewMoveResponse], error) {
+	m := req.Msg
+	if !validID(m.FolderId, true) || !validID(m.FromFolderId, true) || !validID(m.ToFolderId, true) {
+		return nil, fail("preview move", ErrNotFound)
+	}
+	changes, err := s.Store.PreviewMove(ctx, m.FolderId, m.FromFolderId, m.ToFolderId)
+	if err != nil {
+		return nil, fail("preview move", err)
+	}
+	out := &glintv1.PreviewMoveResponse{}
+	for _, c := range changes {
+		out.Changes = append(out.Changes, &glintv1.AccessChange{
+			Principal: principalToProto(c.Principal), Before: c.Before.ToProto(), After: c.After.ToProto(),
+		})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (s *Service) SearchPrincipals(ctx context.Context, req *connect.Request[glintv1.SearchPrincipalsRequest]) (*connect.Response[glintv1.SearchPrincipalsResponse], error) {
+	if len(req.Msg.Query) > 200 {
+		return nil, invalid("Search for a shorter name.")
+	}
+	found, err := s.Store.SearchPrincipals(ctx, req.Msg.Query)
+	if err != nil {
+		return nil, fail("search", err)
+	}
+	out := &glintv1.SearchPrincipalsResponse{}
+	for _, p := range found {
+		out.Principals = append(out.Principals, principalToProto(p))
+	}
+	return connect.NewResponse(out), nil
 }

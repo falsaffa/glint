@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
@@ -138,7 +139,7 @@ func read(ctx context.Context, q folders.Querier, id string) (Chart, error) {
 
 // open locks a chart for the rest of the transaction, and checks that the user
 // can see its folder. It returns the chart's folder and version.
-func open(ctx context.Context, tx pgx.Tx, userID, id, lock string) (folderID string, version int64, err error) {
+func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock string) (folderID string, version int64, err error) {
 	err = tx.QueryRow(ctx, `SELECT folder_id, version FROM charts WHERE id = $1`+lock, id).Scan(&folderID, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", 0, ErrNotFound
@@ -147,7 +148,7 @@ func open(ctx context.Context, tx pgx.Tx, userID, id, lock string) (folderID str
 		return "", 0, err
 	}
 	// A chart in a folder the user can't see doesn't exist, as far as they know.
-	if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
+	if _, err := folders.CanAccess(ctx, tx, folderID, need, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
 		return "", 0, ErrNotFound
 	} else if err != nil {
 		return "", 0, err
@@ -159,7 +160,7 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the chart from moving between the check and the read.
-		if _, _, err := open(ctx, tx, userID, id, " FOR SHARE"); err != nil {
+		if _, _, err := open(ctx, tx, id, access.Viewer, " FOR SHARE"); err != nil {
 			return err
 		}
 		var err error
@@ -176,7 +177,7 @@ func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, [
 		dashboards []DashboardSummary
 	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+		if _, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `
@@ -218,7 +219,7 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the folder from going away meanwhile.
-		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
 		var id string
@@ -263,7 +264,7 @@ func (s *Store) Rename(ctx context.Context, userID, id, name string) (Chart, err
 // Move puts a chart in another folder. Its contents stay as they are, so its version does too.
 func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, error) {
 	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
-		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE charts SET folder_id = $2 WHERE id = $1`, id, folderID)
@@ -274,7 +275,7 @@ func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, e
 func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, version int64) error) (Chart, error) {
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		_, version, err := open(ctx, tx, userID, id, " FOR UPDATE")
+		_, version, err := open(ctx, tx, id, access.Editor, " FOR UPDATE")
 		if err != nil {
 			return err
 		}
@@ -289,7 +290,7 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, _, err := open(ctx, tx, userID, id, " FOR UPDATE"); err != nil {
+		if _, _, err := open(ctx, tx, id, access.Editor, " FOR UPDATE"); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `DELETE FROM charts WHERE id = $1`, id)

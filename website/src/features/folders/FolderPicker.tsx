@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import type { Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
-import { pathTo } from './tree';
+import { pathTo, readOnly } from './tree';
 
 /** The top of the organization's folders, as a location. */
 export const organizationTop = '';
@@ -25,7 +25,10 @@ interface Props {
   allowTop?: boolean;
 }
 
-/** Shows where something goes, and opens the folders to choose another place. Escape or a click outside closes them. */
+/**
+ * Shows where something goes, and opens the folders to choose another place,
+ * among those the user can edit. Escape or a click outside closes them.
+ */
 export function FolderPicker({ label, folders, value, onChange, allowTop = false }: Props) {
   const [opened, setOpened] = useState(false);
   // It stays open after a choice, so a folder can be chosen and then opened to go deeper.
@@ -52,6 +55,7 @@ export function FolderPicker({ label, folders, value, onChange, allowTop = false
               folders={folders}
               selected={value || null}
               onSelect={choose}
+              disabled={readOnly(folders)}
               topLevel={
                 allowTop ? { selected: value === organizationTop, onSelect: () => choose(organizationTop) } : undefined
               }

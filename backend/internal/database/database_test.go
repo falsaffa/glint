@@ -152,3 +152,51 @@ func TestExistingUsersGetRoles(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+func TestExistingFoldersKeepTheirAccess(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 12); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO users (id, provider, subject, email, name, role) VALUES
+			('00000000-0000-0000-0000-00000000000a', 'pocketid', 'a', 'ada@example.com', 'Ada', 'admin');
+		INSERT INTO folders (id, name, parent_id, owner_id, my_folder, created_by) VALUES
+			('00000000-0000-0000-0000-000000000001', 'Finance', NULL, NULL, false, '00000000-0000-0000-0000-00000000000a'),
+			('00000000-0000-0000-0000-000000000002', 'Payroll', '00000000-0000-0000-0000-000000000001', NULL, false, NULL),
+			('00000000-0000-0000-0000-000000000003', 'My Folder', NULL, '00000000-0000-0000-0000-00000000000a', true, '00000000-0000-0000-0000-00000000000a')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `
+		SELECT f.name || ':' || coalesce(u.name, gr.name) || ':' || g.level
+		FROM folder_grants g JOIN folders f ON f.id = g.folder_id
+		LEFT JOIN users u ON u.id = g.user_id LEFT JOIN groups gr ON gr.id = g.group_id
+		ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Everyone edits the top folder and so what's in it, its creator is its
+	// Admin, and My Folder stays its owner's alone.
+	if want := []string{"Finance:Ada:3", "Finance:Everyone:2"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}

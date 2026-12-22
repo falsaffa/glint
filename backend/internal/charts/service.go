@@ -160,6 +160,10 @@ func (s *Service) DeleteChart(ctx context.Context, req *connect.Request[glintv1.
 }
 
 func (s *Service) CountCharts(ctx context.Context, req *connect.Request[glintv1.CountChartsRequest]) (*connect.Response[glintv1.CountChartsResponse], error) {
+	// It counts charts in every folder, so it's only for those who manage connections.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if !validID(req.Msg.ConnectionId) {
 		return connect.NewResponse(&glintv1.CountChartsResponse{}), nil
 	}
@@ -262,6 +266,8 @@ func fail(action string, err error) error {
 		return tell(connect.CodeNotFound, "This chart doesn't exist any more.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, folders.ErrDenied):
+		return tell(connect.CodePermissionDenied, "You can only view this folder. Ask someone who manages it for Editor access.")
 	case errors.Is(err, ErrConflict):
 		return tell(connect.CodeAborted, "Someone else saved this chart since you opened it.")
 	case errors.Is(err, ErrNoConnection):

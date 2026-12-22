@@ -5,6 +5,7 @@ import { createStore } from '../../store';
 import { renderRoutes } from '../../test-utils';
 import { DashboardPage } from './DashboardPage';
 import { openDashboard } from './dashboardSlice';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
@@ -56,8 +57,8 @@ beforeEach(() => {
   api.createDashboard.mockReset();
   api.listFolders.mockReset().mockResolvedValue({
     folders: [
-      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
-      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false, access: FolderAccess.ADMIN },
     ],
   });
   api.getDashboard

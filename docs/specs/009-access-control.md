@@ -198,7 +198,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 **Existing installs.** So nothing changes on the day this ships:
 
 - The user with the earliest `users.created_at` becomes an Admin, so there's always at least one; everyone else becomes an Editor.
-- Everyone gets Editor on each existing top-level folder, which is what everyone has today.
+- Everyone gets Editor on each existing top-level folder, so they can still work in every folder. Renaming, moving, and deleting a folder at the top now need Admin, which each existing folder's creator gets, as new folders' creators do.
 - Everyone gets Can query on each existing connection.
 - Admins then tighten from there.
 

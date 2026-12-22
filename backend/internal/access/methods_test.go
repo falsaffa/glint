@@ -1,0 +1,290 @@
+package access_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
+	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/filters"
+	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/testdb"
+	"github.com/falsaffa/glint/backend/migrations"
+)
+
+// runner fails the test if a query runs before access is granted.
+type runner struct {
+	t       *testing.T
+	granted *bool
+}
+
+func (r runner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
+	return filters.Find(sql, nil), nil
+}
+
+func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	if !*r.granted {
+		r.t.Error("ran a query for someone with no access")
+		return nil, nil, errors.New("refused")
+	}
+	return &glintv1.QueryResult{}, nil, nil
+}
+
+// methods lists a service interface's methods, so a new one can't be forgotten here.
+func methods[T any]() []string {
+	var out []string
+	typ := reflect.TypeFor[T]()
+	for i := range typ.NumMethod() {
+		out = append(out, typ.Method(i).Name)
+	}
+	return out
+}
+
+// Every method on folders, charts, and dashboards is refused to a user with no
+// access to what it names. Adding a method fails this test until it's listed.
+func TestEveryMethodChecksAccess(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	store := auth.NewStore(pool)
+	as := func(subject string, role auth.Role) context.Context {
+		identity := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+		if _, err := store.AddUser(ctx, identity, role); err != nil {
+			t.Fatal(err)
+		}
+		token, err := store.SignIn(ctx, identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		user, err := store.UserByToken(ctx, token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return auth.WithUser(ctx, user)
+	}
+	ada := as("ada", auth.RoleAdmin)
+	// Ben is an Editor with no grants: he has his own My Folder and nothing else.
+	ben := as("ben", auth.RoleEditor)
+
+	f := &folders.Service{Store: folders.NewStore(pool)}
+	granted := false
+	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}}
+	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}}
+
+	created, err := f.CreateFolder(ada, connect.NewRequest(&glintv1.CreateFolderRequest{Name: "Finance"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finance := created.Msg.Folder.Id
+	inner, err := f.CreateFolder(ada, connect.NewRequest(&glintv1.CreateFolderRequest{ParentId: finance, Name: "Inner"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chartInput := &glintv1.ChartInput{
+		Name:   "Revenue",
+		Sql:    "SELECT 1 AS x, 2 AS y",
+		Config: `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"column": "y"}]}`,
+	}
+	madeChart, err := c.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: finance, Input: chartInput}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chart := madeChart.Msg.Chart
+	dashboardInput := &glintv1.DashboardInput{Name: "Overview", Charts: []*glintv1.DashboardChart{{
+		Title: "Sales", Sql: "SELECT 1", Config: `{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}`,
+		Place: &glintv1.GridPlace{Column: 0, Row: 0, Width: 8, Height: 6},
+	}}}
+	madeDashboard, err := d.CreateDashboard(ada, connect.NewRequest(&glintv1.CreateDashboardRequest{FolderId: finance, Input: dashboardInput}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dashboard := madeDashboard.Msg.Dashboard
+
+	// Somewhere Ben could otherwise put things, to tell a refusal from a bad request.
+	list, err := f.ListFolders(ben, connect.NewRequest(&glintv1.ListFoldersRequest{}))
+	if err != nil || len(list.Msg.Folders) != 1 {
+		t.Fatalf("Ben sees %v, %v", list, err)
+	}
+	mine := list.Msg.Folders[0].Id
+
+	// Ben as Admin of Finance, which his own call to SetFolderGrants keeps.
+	bensGrant := []*glintv1.FolderGrant{{
+		Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}},
+		Level:     glintv1.FolderAccess_FOLDER_ACCESS_ADMIN,
+	}}
+	refused := func(err error) bool {
+		code := connect.CodeOf(err)
+		return err != nil && (code == connect.CodeNotFound || code == connect.CodePermissionDenied)
+	}
+	// These name nothing, so they answer anyone, with only what they may see.
+	open := map[string]func(){
+		"ListFolders": func() {
+			res, err := f.ListFolders(ben, connect.NewRequest(&glintv1.ListFoldersRequest{}))
+			if err != nil || slices.ContainsFunc(res.Msg.Folders, func(x *glintv1.Folder) bool { return x.Id == finance }) {
+				t.Errorf("ListFolders: %v, %v", res, err)
+			}
+		},
+		// For finding people to share one's own folders with.
+		"SearchPrincipals": func() {},
+	}
+	calls := map[string]func() error{
+		// Folders.
+		"CreateFolder": func() error {
+			_, err := f.CreateFolder(ben, connect.NewRequest(&glintv1.CreateFolderRequest{ParentId: finance, Name: "Mine"}))
+			return err
+		},
+		"RenameFolder": func() error {
+			_, err := f.RenameFolder(ben, connect.NewRequest(&glintv1.RenameFolderRequest{Id: finance, Name: "Mine"}))
+			return err
+		},
+		"MoveFolder": func() error {
+			_, err := f.MoveFolder(ben, connect.NewRequest(&glintv1.MoveFolderRequest{Id: inner.Msg.Folder.Id, ParentId: mine}))
+			return err
+		},
+		"DeleteFolder": func() error {
+			_, err := f.DeleteFolder(ben, connect.NewRequest(&glintv1.DeleteFolderRequest{Id: inner.Msg.Folder.Id}))
+			return err
+		},
+		"GetFolderGrants": func() error {
+			_, err := f.GetFolderGrants(ben, connect.NewRequest(&glintv1.GetFolderGrantsRequest{FolderId: finance}))
+			return err
+		},
+		"SetFolderGrants": func() error {
+			_, err := f.SetFolderGrants(ben, connect.NewRequest(&glintv1.SetFolderGrantsRequest{FolderId: finance, Grants: bensGrant}))
+			return err
+		},
+		"PreviewMove": func() error {
+			_, err := f.PreviewMove(ben, connect.NewRequest(&glintv1.PreviewMoveRequest{FromFolderId: mine, ToFolderId: finance}))
+			return err
+		},
+
+		// Charts.
+		"GetChart": func() error {
+			_, err := c.GetChart(ben, connect.NewRequest(&glintv1.GetChartRequest{Id: chart.Id}))
+			return err
+		},
+		"ListCharts": func() error {
+			_, err := c.ListCharts(ben, connect.NewRequest(&glintv1.ListChartsRequest{FolderId: finance}))
+			return err
+		},
+		"CreateChart": func() error {
+			_, err := c.CreateChart(ben, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: finance, Input: chartInput}))
+			return err
+		},
+		"UpdateChart": func() error {
+			_, err := c.UpdateChart(ben, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: chartInput}))
+			return err
+		},
+		"RenameChart": func() error {
+			_, err := c.RenameChart(ben, connect.NewRequest(&glintv1.RenameChartRequest{Id: chart.Id, Name: "Mine"}))
+			return err
+		},
+		"MoveChart": func() error {
+			_, err := c.MoveChart(ben, connect.NewRequest(&glintv1.MoveChartRequest{Id: chart.Id, FolderId: mine}))
+			return err
+		},
+		"DeleteChart": func() error {
+			_, err := c.DeleteChart(ben, connect.NewRequest(&glintv1.DeleteChartRequest{Id: chart.Id}))
+			return err
+		},
+		"CountCharts": func() error {
+			_, err := c.CountCharts(ben, connect.NewRequest(&glintv1.CountChartsRequest{ConnectionId: chart.Id}))
+			return err
+		},
+		"RunChart": func() error {
+			_, err := c.RunChart(ben, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id}))
+			return err
+		},
+
+		// Dashboards.
+		"GetDashboard": func() error {
+			_, err := d.GetDashboard(ben, connect.NewRequest(&glintv1.GetDashboardRequest{Id: dashboard.Id}))
+			return err
+		},
+		"CreateDashboard": func() error {
+			_, err := d.CreateDashboard(ben, connect.NewRequest(&glintv1.CreateDashboardRequest{FolderId: finance, Input: dashboardInput}))
+			return err
+		},
+		"UpdateDashboard": func() error {
+			_, err := d.UpdateDashboard(ben, connect.NewRequest(&glintv1.UpdateDashboardRequest{Id: dashboard.Id, Version: dashboard.Version, Input: dashboardInput}))
+			return err
+		},
+		"RenameDashboard": func() error {
+			_, err := d.RenameDashboard(ben, connect.NewRequest(&glintv1.RenameDashboardRequest{Id: dashboard.Id, Name: "Mine"}))
+			return err
+		},
+		"MoveDashboard": func() error {
+			_, err := d.MoveDashboard(ben, connect.NewRequest(&glintv1.MoveDashboardRequest{Id: dashboard.Id, FolderId: mine}))
+			return err
+		},
+		"DeleteDashboard": func() error {
+			_, err := d.DeleteDashboard(ben, connect.NewRequest(&glintv1.DeleteDashboardRequest{Id: dashboard.Id}))
+			return err
+		},
+		"RunDashboardChart": func() error {
+			_, err := d.RunDashboardChart(ben, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: dashboard.Id, ChartId: dashboard.Charts[0].Id}))
+			return err
+		},
+	}
+
+	var all []string
+	all = append(all, methods[glintv1connect.FolderServiceHandler]()...)
+	all = append(all, methods[glintv1connect.ChartServiceHandler]()...)
+	all = append(all, methods[glintv1connect.DashboardServiceHandler]()...)
+	for _, name := range all {
+		if check, ok := open[name]; ok {
+			check()
+			continue
+		}
+		call, ok := calls[name]
+		if !ok {
+			t.Errorf("%s isn't checked here: add it, calling it on something Ben can't reach", name)
+			continue
+		}
+		if err := call(); !refused(err) {
+			t.Errorf("%s: got %v, want a refusal", name, err)
+		}
+	}
+
+	// Granted Admin, Ben gets past every check, so each call above was refused
+	// for want of access, not for being a bad request. Deleting goes last.
+	if _, err := f.SetFolderGrants(ada, connect.NewRequest(&glintv1.SetFolderGrantsRequest{FolderId: finance, Grants: bensGrant})); err != nil {
+		t.Fatal(err)
+	}
+	granted = true
+	// CountCharts is for the Admin role, which no folder grant gives.
+	roleOnly := []string{"CountCharts"}
+	slices.SortStableFunc(all, func(a, b string) int {
+		return boolInt(strings.HasPrefix(a, "Delete")) - boolInt(strings.HasPrefix(b, "Delete"))
+	})
+	for _, name := range all {
+		if call, ok := calls[name]; ok && !slices.Contains(roleOnly, name) {
+			if err := call(); refused(err) {
+				t.Errorf("%s with access: %v", name, err)
+			}
+		}
+	}
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { Role } from './gen/glint/v1/session_pb';
 import { renderRoutes } from './test-utils';
+import { FolderAccess } from './gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -112,8 +113,8 @@ test('the header has Browse but no Query tab, and New makes a chart or a dashboa
   api.getCurrentUser.mockResolvedValue({ user });
   api.listFolders.mockResolvedValue({
     folders: [
-      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
-      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false, access: FolderAccess.ADMIN },
     ],
   });
   api.createDashboard.mockResolvedValue({ dashboard: { id: 'd1' } });

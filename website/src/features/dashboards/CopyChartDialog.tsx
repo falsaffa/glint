@@ -17,7 +17,9 @@ export function CopyChartDialog({ onClose }: { onClose: () => void }) {
   const { items, error } = useFolders();
   const [chosen, setChosen] = useState<string | null>(null);
   const folderId = chosen ?? (items ? (myFolderOf(items)?.id ?? null) : null);
-  const contents = useCharts(folderId ?? undefined);
+  // A folder shown only on the way to others has nothing of its own to show.
+  const pathOnly = items?.find((folder) => folder.id === folderId)?.access === 'none';
+  const contents = useCharts(pathOnly ? undefined : (folderId ?? undefined));
   const [copying, setCopying] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const charts = contents.charts?.filter((item) => item.kind === 'chart') ?? null;
@@ -57,7 +59,12 @@ export function CopyChartDialog({ onClose }: { onClose: () => void }) {
             <Grid.Col span={7}>
               <ScrollArea.Autosize mah={360} type="auto">
                 {contents.error && <Alert color="red">{contents.error}</Alert>}
-                {charts === null && !contents.error && <Loader size="sm" aria-label="Loading charts" />}
+                {pathOnly && (
+                  <Text size="sm" c="dimmed">
+                    Only folders inside this one are shared with you.
+                  </Text>
+                )}
+                {charts === null && !contents.error && !pathOnly && <Loader size="sm" aria-label="Loading charts" />}
                 {charts?.length === 0 && (
                   <Text size="sm" c="dimmed">
                     There are no charts in this folder.

@@ -21,18 +21,78 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// A level of access to a folder, from least to most. Unspecified means none:
+// the folder is shown only because something inside it is shared.
+type FolderAccess int32
+
+const (
+	FolderAccess_FOLDER_ACCESS_UNSPECIFIED FolderAccess = 0
+	FolderAccess_FOLDER_ACCESS_VIEWER      FolderAccess = 1
+	FolderAccess_FOLDER_ACCESS_EDITOR      FolderAccess = 2
+	FolderAccess_FOLDER_ACCESS_ADMIN       FolderAccess = 3
+)
+
+// Enum value maps for FolderAccess.
+var (
+	FolderAccess_name = map[int32]string{
+		0: "FOLDER_ACCESS_UNSPECIFIED",
+		1: "FOLDER_ACCESS_VIEWER",
+		2: "FOLDER_ACCESS_EDITOR",
+		3: "FOLDER_ACCESS_ADMIN",
+	}
+	FolderAccess_value = map[string]int32{
+		"FOLDER_ACCESS_UNSPECIFIED": 0,
+		"FOLDER_ACCESS_VIEWER":      1,
+		"FOLDER_ACCESS_EDITOR":      2,
+		"FOLDER_ACCESS_ADMIN":       3,
+	}
+)
+
+func (x FolderAccess) Enum() *FolderAccess {
+	p := new(FolderAccess)
+	*p = x
+	return p
+}
+
+func (x FolderAccess) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FolderAccess) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_folder_proto_enumTypes[0].Descriptor()
+}
+
+func (FolderAccess) Type() protoreflect.EnumType {
+	return &file_glint_v1_folder_proto_enumTypes[0]
+}
+
+func (x FolderAccess) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FolderAccess.Descriptor instead.
+func (FolderAccess) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{0}
+}
+
 type Folder struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Empty for a folder at the top.
 	ParentId string `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	// Whether it is in the caller's My Folder, so only the caller can see it.
+	// Whether it is in the caller's own My Folder.
 	Private bool `protobuf:"varint,4,opt,name=private,proto3" json:"private,omitempty"`
 	// Whether it is the caller's My Folder itself.
-	MyFolder      bool `protobuf:"varint,5,opt,name=my_folder,json=myFolder,proto3" json:"my_folder,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MyFolder bool `protobuf:"varint,5,opt,name=my_folder,json=myFolder,proto3" json:"my_folder,omitempty"`
+	// The caller's access, after their role caps it. Unspecified means the folder
+	// shows only the way to something inside it, and nothing else in it.
+	Access FolderAccess `protobuf:"varint,6,opt,name=access,proto3,enum=glint.v1.FolderAccess" json:"access,omitempty"`
+	// Whether it is someone else's My Folder, shared with the caller. Its name is
+	// theirs, such as "Ada's Folder".
+	SharedMyFolder bool `protobuf:"varint,7,opt,name=shared_my_folder,json=sharedMyFolder,proto3" json:"shared_my_folder,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Folder) Reset() {
@@ -100,6 +160,259 @@ func (x *Folder) GetMyFolder() bool {
 	return false
 }
 
+func (x *Folder) GetAccess() FolderAccess {
+	if x != nil {
+		return x.Access
+	}
+	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
+}
+
+func (x *Folder) GetSharedMyFolder() bool {
+	if x != nil {
+		return x.SharedMyFolder
+	}
+	return false
+}
+
+// A user or a group that can be granted access.
+type Principal struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Who:
+	//
+	//	*Principal_UserId
+	//	*Principal_GroupId
+	Who  isPrincipal_Who `protobuf_oneof:"who"`
+	Name string          `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// A user's email.
+	Email string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	// A user's role, which caps what any grant gives them.
+	Role Role `protobuf:"varint,5,opt,name=role,proto3,enum=glint.v1.Role" json:"role,omitempty"`
+	// Whether it is the Everyone group.
+	Everyone      bool `protobuf:"varint,6,opt,name=everyone,proto3" json:"everyone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Principal) Reset() {
+	*x = Principal{}
+	mi := &file_glint_v1_folder_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Principal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Principal) ProtoMessage() {}
+
+func (x *Principal) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Principal.ProtoReflect.Descriptor instead.
+func (*Principal) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Principal) GetWho() isPrincipal_Who {
+	if x != nil {
+		return x.Who
+	}
+	return nil
+}
+
+func (x *Principal) GetUserId() string {
+	if x != nil {
+		if x, ok := x.Who.(*Principal_UserId); ok {
+			return x.UserId
+		}
+	}
+	return ""
+}
+
+func (x *Principal) GetGroupId() string {
+	if x != nil {
+		if x, ok := x.Who.(*Principal_GroupId); ok {
+			return x.GroupId
+		}
+	}
+	return ""
+}
+
+func (x *Principal) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Principal) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Principal) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *Principal) GetEveryone() bool {
+	if x != nil {
+		return x.Everyone
+	}
+	return false
+}
+
+type isPrincipal_Who interface {
+	isPrincipal_Who()
+}
+
+type Principal_UserId struct {
+	UserId string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3,oneof"`
+}
+
+type Principal_GroupId struct {
+	GroupId string `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3,oneof"`
+}
+
+func (*Principal_UserId) isPrincipal_Who() {}
+
+func (*Principal_GroupId) isPrincipal_Who() {}
+
+type FolderGrant struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Principal     *Principal             `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
+	Level         FolderAccess           `protobuf:"varint,2,opt,name=level,proto3,enum=glint.v1.FolderAccess" json:"level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FolderGrant) Reset() {
+	*x = FolderGrant{}
+	mi := &file_glint_v1_folder_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FolderGrant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FolderGrant) ProtoMessage() {}
+
+func (x *FolderGrant) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FolderGrant.ProtoReflect.Descriptor instead.
+func (*FolderGrant) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FolderGrant) GetPrincipal() *Principal {
+	if x != nil {
+		return x.Principal
+	}
+	return nil
+}
+
+func (x *FolderGrant) GetLevel() FolderAccess {
+	if x != nil {
+		return x.Level
+	}
+	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
+}
+
+// A grant on a folder above, which passes down and can't be lowered here.
+type InheritedGrant struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Principal     *Principal             `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
+	Level         FolderAccess           `protobuf:"varint,2,opt,name=level,proto3,enum=glint.v1.FolderAccess" json:"level,omitempty"`
+	FolderId      string                 `protobuf:"bytes,3,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	FolderName    string                 `protobuf:"bytes,4,opt,name=folder_name,json=folderName,proto3" json:"folder_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InheritedGrant) Reset() {
+	*x = InheritedGrant{}
+	mi := &file_glint_v1_folder_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InheritedGrant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InheritedGrant) ProtoMessage() {}
+
+func (x *InheritedGrant) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InheritedGrant.ProtoReflect.Descriptor instead.
+func (*InheritedGrant) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *InheritedGrant) GetPrincipal() *Principal {
+	if x != nil {
+		return x.Principal
+	}
+	return nil
+}
+
+func (x *InheritedGrant) GetLevel() FolderAccess {
+	if x != nil {
+		return x.Level
+	}
+	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
+}
+
+func (x *InheritedGrant) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *InheritedGrant) GetFolderName() string {
+	if x != nil {
+		return x.FolderName
+	}
+	return ""
+}
+
 type ListFoldersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -108,7 +421,7 @@ type ListFoldersRequest struct {
 
 func (x *ListFoldersRequest) Reset() {
 	*x = ListFoldersRequest{}
-	mi := &file_glint_v1_folder_proto_msgTypes[1]
+	mi := &file_glint_v1_folder_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -120,7 +433,7 @@ func (x *ListFoldersRequest) String() string {
 func (*ListFoldersRequest) ProtoMessage() {}
 
 func (x *ListFoldersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[1]
+	mi := &file_glint_v1_folder_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -133,19 +446,21 @@ func (x *ListFoldersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFoldersRequest.ProtoReflect.Descriptor instead.
 func (*ListFoldersRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{1}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{4}
 }
 
 type ListFoldersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Folders       []*Folder              `protobuf:"bytes,1,rep,name=folders,proto3" json:"folders,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Folders []*Folder              `protobuf:"bytes,1,rep,name=folders,proto3" json:"folders,omitempty"`
+	// Whether the caller may create folders at the top level.
+	CanCreateTopLevel bool `protobuf:"varint,2,opt,name=can_create_top_level,json=canCreateTopLevel,proto3" json:"can_create_top_level,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ListFoldersResponse) Reset() {
 	*x = ListFoldersResponse{}
-	mi := &file_glint_v1_folder_proto_msgTypes[2]
+	mi := &file_glint_v1_folder_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -157,7 +472,7 @@ func (x *ListFoldersResponse) String() string {
 func (*ListFoldersResponse) ProtoMessage() {}
 
 func (x *ListFoldersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[2]
+	mi := &file_glint_v1_folder_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -170,7 +485,7 @@ func (x *ListFoldersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFoldersResponse.ProtoReflect.Descriptor instead.
 func (*ListFoldersResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{2}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListFoldersResponse) GetFolders() []*Folder {
@@ -178,6 +493,13 @@ func (x *ListFoldersResponse) GetFolders() []*Folder {
 		return x.Folders
 	}
 	return nil
+}
+
+func (x *ListFoldersResponse) GetCanCreateTopLevel() bool {
+	if x != nil {
+		return x.CanCreateTopLevel
+	}
+	return false
 }
 
 type CreateFolderRequest struct {
@@ -191,7 +513,7 @@ type CreateFolderRequest struct {
 
 func (x *CreateFolderRequest) Reset() {
 	*x = CreateFolderRequest{}
-	mi := &file_glint_v1_folder_proto_msgTypes[3]
+	mi := &file_glint_v1_folder_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -203,7 +525,7 @@ func (x *CreateFolderRequest) String() string {
 func (*CreateFolderRequest) ProtoMessage() {}
 
 func (x *CreateFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[3]
+	mi := &file_glint_v1_folder_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -216,7 +538,7 @@ func (x *CreateFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFolderRequest.ProtoReflect.Descriptor instead.
 func (*CreateFolderRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateFolderRequest) GetParentId() string {
@@ -242,7 +564,7 @@ type CreateFolderResponse struct {
 
 func (x *CreateFolderResponse) Reset() {
 	*x = CreateFolderResponse{}
-	mi := &file_glint_v1_folder_proto_msgTypes[4]
+	mi := &file_glint_v1_folder_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -254,7 +576,7 @@ func (x *CreateFolderResponse) String() string {
 func (*CreateFolderResponse) ProtoMessage() {}
 
 func (x *CreateFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[4]
+	mi := &file_glint_v1_folder_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -267,7 +589,7 @@ func (x *CreateFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFolderResponse.ProtoReflect.Descriptor instead.
 func (*CreateFolderResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{4}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateFolderResponse) GetFolder() *Folder {
@@ -287,7 +609,7 @@ type RenameFolderRequest struct {
 
 func (x *RenameFolderRequest) Reset() {
 	*x = RenameFolderRequest{}
-	mi := &file_glint_v1_folder_proto_msgTypes[5]
+	mi := &file_glint_v1_folder_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -299,7 +621,7 @@ func (x *RenameFolderRequest) String() string {
 func (*RenameFolderRequest) ProtoMessage() {}
 
 func (x *RenameFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[5]
+	mi := &file_glint_v1_folder_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -312,7 +634,7 @@ func (x *RenameFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFolderRequest.ProtoReflect.Descriptor instead.
 func (*RenameFolderRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RenameFolderRequest) GetId() string {
@@ -338,7 +660,7 @@ type RenameFolderResponse struct {
 
 func (x *RenameFolderResponse) Reset() {
 	*x = RenameFolderResponse{}
-	mi := &file_glint_v1_folder_proto_msgTypes[6]
+	mi := &file_glint_v1_folder_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -350,7 +672,7 @@ func (x *RenameFolderResponse) String() string {
 func (*RenameFolderResponse) ProtoMessage() {}
 
 func (x *RenameFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[6]
+	mi := &file_glint_v1_folder_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -363,7 +685,7 @@ func (x *RenameFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFolderResponse.ProtoReflect.Descriptor instead.
 func (*RenameFolderResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RenameFolderResponse) GetFolder() *Folder {
@@ -384,7 +706,7 @@ type MoveFolderRequest struct {
 
 func (x *MoveFolderRequest) Reset() {
 	*x = MoveFolderRequest{}
-	mi := &file_glint_v1_folder_proto_msgTypes[7]
+	mi := &file_glint_v1_folder_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -396,7 +718,7 @@ func (x *MoveFolderRequest) String() string {
 func (*MoveFolderRequest) ProtoMessage() {}
 
 func (x *MoveFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[7]
+	mi := &file_glint_v1_folder_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -409,7 +731,7 @@ func (x *MoveFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveFolderRequest.ProtoReflect.Descriptor instead.
 func (*MoveFolderRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MoveFolderRequest) GetId() string {
@@ -435,7 +757,7 @@ type MoveFolderResponse struct {
 
 func (x *MoveFolderResponse) Reset() {
 	*x = MoveFolderResponse{}
-	mi := &file_glint_v1_folder_proto_msgTypes[8]
+	mi := &file_glint_v1_folder_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -447,7 +769,7 @@ func (x *MoveFolderResponse) String() string {
 func (*MoveFolderResponse) ProtoMessage() {}
 
 func (x *MoveFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[8]
+	mi := &file_glint_v1_folder_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -460,7 +782,7 @@ func (x *MoveFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveFolderResponse.ProtoReflect.Descriptor instead.
 func (*MoveFolderResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *MoveFolderResponse) GetFolder() *Folder {
@@ -479,7 +801,7 @@ type DeleteFolderRequest struct {
 
 func (x *DeleteFolderRequest) Reset() {
 	*x = DeleteFolderRequest{}
-	mi := &file_glint_v1_folder_proto_msgTypes[9]
+	mi := &file_glint_v1_folder_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -491,7 +813,7 @@ func (x *DeleteFolderRequest) String() string {
 func (*DeleteFolderRequest) ProtoMessage() {}
 
 func (x *DeleteFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[9]
+	mi := &file_glint_v1_folder_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -504,7 +826,7 @@ func (x *DeleteFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFolderRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFolderRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteFolderRequest) GetId() string {
@@ -522,7 +844,7 @@ type DeleteFolderResponse struct {
 
 func (x *DeleteFolderResponse) Reset() {
 	*x = DeleteFolderResponse{}
-	mi := &file_glint_v1_folder_proto_msgTypes[10]
+	mi := &file_glint_v1_folder_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -534,7 +856,7 @@ func (x *DeleteFolderResponse) String() string {
 func (*DeleteFolderResponse) ProtoMessage() {}
 
 func (x *DeleteFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_folder_proto_msgTypes[10]
+	mi := &file_glint_v1_folder_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -547,23 +869,503 @@ func (x *DeleteFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFolderResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFolderResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_folder_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{13}
+}
+
+type GetFolderGrantsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FolderId      string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFolderGrantsRequest) Reset() {
+	*x = GetFolderGrantsRequest{}
+	mi := &file_glint_v1_folder_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFolderGrantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFolderGrantsRequest) ProtoMessage() {}
+
+func (x *GetFolderGrantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFolderGrantsRequest.ProtoReflect.Descriptor instead.
+func (*GetFolderGrantsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetFolderGrantsRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+type GetFolderGrantsResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Grants    []*FolderGrant         `protobuf:"bytes,1,rep,name=grants,proto3" json:"grants,omitempty"`
+	Inherited []*InheritedGrant      `protobuf:"bytes,2,rep,name=inherited,proto3" json:"inherited,omitempty"`
+	// Set for a folder in someone's My Folder: its owner, who is always its Admin.
+	Owner *Principal `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Whether it is a My Folder itself, which grants only Viewer or Editor.
+	MyFolder      bool `protobuf:"varint,4,opt,name=my_folder,json=myFolder,proto3" json:"my_folder,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFolderGrantsResponse) Reset() {
+	*x = GetFolderGrantsResponse{}
+	mi := &file_glint_v1_folder_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFolderGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFolderGrantsResponse) ProtoMessage() {}
+
+func (x *GetFolderGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFolderGrantsResponse.ProtoReflect.Descriptor instead.
+func (*GetFolderGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetFolderGrantsResponse) GetGrants() []*FolderGrant {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+func (x *GetFolderGrantsResponse) GetInherited() []*InheritedGrant {
+	if x != nil {
+		return x.Inherited
+	}
+	return nil
+}
+
+func (x *GetFolderGrantsResponse) GetOwner() *Principal {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *GetFolderGrantsResponse) GetMyFolder() bool {
+	if x != nil {
+		return x.MyFolder
+	}
+	return false
+}
+
+type SetFolderGrantsRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	FolderId string                 `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	// Each grant names a principal by user_id or group_id, and a level.
+	Grants        []*FolderGrant `protobuf:"bytes,2,rep,name=grants,proto3" json:"grants,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFolderGrantsRequest) Reset() {
+	*x = SetFolderGrantsRequest{}
+	mi := &file_glint_v1_folder_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFolderGrantsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFolderGrantsRequest) ProtoMessage() {}
+
+func (x *SetFolderGrantsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFolderGrantsRequest.ProtoReflect.Descriptor instead.
+func (*SetFolderGrantsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SetFolderGrantsRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *SetFolderGrantsRequest) GetGrants() []*FolderGrant {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+type SetFolderGrantsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFolderGrantsResponse) Reset() {
+	*x = SetFolderGrantsResponse{}
+	mi := &file_glint_v1_folder_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFolderGrantsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFolderGrantsResponse) ProtoMessage() {}
+
+func (x *SetFolderGrantsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFolderGrantsResponse.ProtoReflect.Descriptor instead.
+func (*SetFolderGrantsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{17}
+}
+
+type PreviewMoveRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The folder being moved, or empty when moving a chart or a dashboard.
+	FolderId string `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
+	// Where it is now: the folder it's in, or empty for the top level.
+	FromFolderId string `protobuf:"bytes,2,opt,name=from_folder_id,json=fromFolderId,proto3" json:"from_folder_id,omitempty"`
+	// Where it would go, or empty for the top level.
+	ToFolderId    string `protobuf:"bytes,3,opt,name=to_folder_id,json=toFolderId,proto3" json:"to_folder_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewMoveRequest) Reset() {
+	*x = PreviewMoveRequest{}
+	mi := &file_glint_v1_folder_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewMoveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewMoveRequest) ProtoMessage() {}
+
+func (x *PreviewMoveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewMoveRequest.ProtoReflect.Descriptor instead.
+func (*PreviewMoveRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PreviewMoveRequest) GetFolderId() string {
+	if x != nil {
+		return x.FolderId
+	}
+	return ""
+}
+
+func (x *PreviewMoveRequest) GetFromFolderId() string {
+	if x != nil {
+		return x.FromFolderId
+	}
+	return ""
+}
+
+func (x *PreviewMoveRequest) GetToFolderId() string {
+	if x != nil {
+		return x.ToFolderId
+	}
+	return ""
+}
+
+type AccessChange struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Principal     *Principal             `protobuf:"bytes,1,opt,name=principal,proto3" json:"principal,omitempty"`
+	Before        FolderAccess           `protobuf:"varint,2,opt,name=before,proto3,enum=glint.v1.FolderAccess" json:"before,omitempty"`
+	After         FolderAccess           `protobuf:"varint,3,opt,name=after,proto3,enum=glint.v1.FolderAccess" json:"after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccessChange) Reset() {
+	*x = AccessChange{}
+	mi := &file_glint_v1_folder_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessChange) ProtoMessage() {}
+
+func (x *AccessChange) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessChange.ProtoReflect.Descriptor instead.
+func (*AccessChange) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *AccessChange) GetPrincipal() *Principal {
+	if x != nil {
+		return x.Principal
+	}
+	return nil
+}
+
+func (x *AccessChange) GetBefore() FolderAccess {
+	if x != nil {
+		return x.Before
+	}
+	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
+}
+
+func (x *AccessChange) GetAfter() FolderAccess {
+	if x != nil {
+		return x.After
+	}
+	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
+}
+
+type PreviewMoveResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Who gains or loses access, before roles cap it.
+	Changes       []*AccessChange `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewMoveResponse) Reset() {
+	*x = PreviewMoveResponse{}
+	mi := &file_glint_v1_folder_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewMoveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewMoveResponse) ProtoMessage() {}
+
+func (x *PreviewMoveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewMoveResponse.ProtoReflect.Descriptor instead.
+func (*PreviewMoveResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *PreviewMoveResponse) GetChanges() []*AccessChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+type SearchPrincipalsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchPrincipalsRequest) Reset() {
+	*x = SearchPrincipalsRequest{}
+	mi := &file_glint_v1_folder_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchPrincipalsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchPrincipalsRequest) ProtoMessage() {}
+
+func (x *SearchPrincipalsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchPrincipalsRequest.ProtoReflect.Descriptor instead.
+func (*SearchPrincipalsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SearchPrincipalsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+type SearchPrincipalsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Groups first, then users, at most 20 of each.
+	Principals    []*Principal `protobuf:"bytes,1,rep,name=principals,proto3" json:"principals,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchPrincipalsResponse) Reset() {
+	*x = SearchPrincipalsResponse{}
+	mi := &file_glint_v1_folder_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchPrincipalsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchPrincipalsResponse) ProtoMessage() {}
+
+func (x *SearchPrincipalsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_folder_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchPrincipalsResponse.ProtoReflect.Descriptor instead.
+func (*SearchPrincipalsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_folder_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SearchPrincipalsResponse) GetPrincipals() []*Principal {
+	if x != nil {
+		return x.Principals
+	}
+	return nil
 }
 
 var File_glint_v1_folder_proto protoreflect.FileDescriptor
 
 const file_glint_v1_folder_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/folder.proto\x12\bglint.v1\"\x80\x01\n" +
+	"\x15glint/v1/folder.proto\x12\bglint.v1\x1a\x16glint/v1/session.proto\"\xda\x01\n" +
 	"\x06Folder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
 	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x18\n" +
 	"\aprivate\x18\x04 \x01(\bR\aprivate\x12\x1b\n" +
-	"\tmy_folder\x18\x05 \x01(\bR\bmyFolder\"\x14\n" +
-	"\x12ListFoldersRequest\"A\n" +
+	"\tmy_folder\x18\x05 \x01(\bR\bmyFolder\x12.\n" +
+	"\x06access\x18\x06 \x01(\x0e2\x16.glint.v1.FolderAccessR\x06access\x12(\n" +
+	"\x10shared_my_folder\x18\a \x01(\bR\x0esharedMyFolder\"\xb4\x01\n" +
+	"\tPrincipal\x12\x19\n" +
+	"\auser_id\x18\x01 \x01(\tH\x00R\x06userId\x12\x1b\n" +
+	"\bgroup_id\x18\x02 \x01(\tH\x00R\agroupId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x14\n" +
+	"\x05email\x18\x04 \x01(\tR\x05email\x12\"\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x0e.glint.v1.RoleR\x04role\x12\x1a\n" +
+	"\beveryone\x18\x06 \x01(\bR\beveryoneB\x05\n" +
+	"\x03who\"n\n" +
+	"\vFolderGrant\x121\n" +
+	"\tprincipal\x18\x01 \x01(\v2\x13.glint.v1.PrincipalR\tprincipal\x12,\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x16.glint.v1.FolderAccessR\x05level\"\xaf\x01\n" +
+	"\x0eInheritedGrant\x121\n" +
+	"\tprincipal\x18\x01 \x01(\v2\x13.glint.v1.PrincipalR\tprincipal\x12,\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x16.glint.v1.FolderAccessR\x05level\x12\x1b\n" +
+	"\tfolder_id\x18\x03 \x01(\tR\bfolderId\x12\x1f\n" +
+	"\vfolder_name\x18\x04 \x01(\tR\n" +
+	"folderName\"\x14\n" +
+	"\x12ListFoldersRequest\"r\n" +
 	"\x13ListFoldersResponse\x12*\n" +
-	"\afolders\x18\x01 \x03(\v2\x10.glint.v1.FolderR\afolders\"F\n" +
+	"\afolders\x18\x01 \x03(\v2\x10.glint.v1.FolderR\afolders\x12/\n" +
+	"\x14can_create_top_level\x18\x02 \x01(\bR\x11canCreateTopLevel\"F\n" +
 	"\x13CreateFolderRequest\x12\x1b\n" +
 	"\tparent_id\x18\x01 \x01(\tR\bparentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"@\n" +
@@ -581,14 +1383,51 @@ const file_glint_v1_folder_proto_rawDesc = "" +
 	"\x06folder\x18\x01 \x01(\v2\x10.glint.v1.FolderR\x06folder\"%\n" +
 	"\x13DeleteFolderRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14DeleteFolderResponse2\x91\x03\n" +
+	"\x14DeleteFolderResponse\"5\n" +
+	"\x16GetFolderGrantsRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\"\xc8\x01\n" +
+	"\x17GetFolderGrantsResponse\x12-\n" +
+	"\x06grants\x18\x01 \x03(\v2\x15.glint.v1.FolderGrantR\x06grants\x126\n" +
+	"\tinherited\x18\x02 \x03(\v2\x18.glint.v1.InheritedGrantR\tinherited\x12)\n" +
+	"\x05owner\x18\x03 \x01(\v2\x13.glint.v1.PrincipalR\x05owner\x12\x1b\n" +
+	"\tmy_folder\x18\x04 \x01(\bR\bmyFolder\"d\n" +
+	"\x16SetFolderGrantsRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12-\n" +
+	"\x06grants\x18\x02 \x03(\v2\x15.glint.v1.FolderGrantR\x06grants\"\x19\n" +
+	"\x17SetFolderGrantsResponse\"y\n" +
+	"\x12PreviewMoveRequest\x12\x1b\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12$\n" +
+	"\x0efrom_folder_id\x18\x02 \x01(\tR\ffromFolderId\x12 \n" +
+	"\fto_folder_id\x18\x03 \x01(\tR\n" +
+	"toFolderId\"\x9f\x01\n" +
+	"\fAccessChange\x121\n" +
+	"\tprincipal\x18\x01 \x01(\v2\x13.glint.v1.PrincipalR\tprincipal\x12.\n" +
+	"\x06before\x18\x02 \x01(\x0e2\x16.glint.v1.FolderAccessR\x06before\x12,\n" +
+	"\x05after\x18\x03 \x01(\x0e2\x16.glint.v1.FolderAccessR\x05after\"G\n" +
+	"\x13PreviewMoveResponse\x120\n" +
+	"\achanges\x18\x01 \x03(\v2\x16.glint.v1.AccessChangeR\achanges\"/\n" +
+	"\x17SearchPrincipalsRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\"O\n" +
+	"\x18SearchPrincipalsResponse\x123\n" +
+	"\n" +
+	"principals\x18\x01 \x03(\v2\x13.glint.v1.PrincipalR\n" +
+	"principals*z\n" +
+	"\fFolderAccess\x12\x1d\n" +
+	"\x19FOLDER_ACCESS_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14FOLDER_ACCESS_VIEWER\x10\x01\x12\x18\n" +
+	"\x14FOLDER_ACCESS_EDITOR\x10\x02\x12\x17\n" +
+	"\x13FOLDER_ACCESS_ADMIN\x10\x032\xe8\x05\n" +
 	"\rFolderService\x12J\n" +
 	"\vListFolders\x12\x1c.glint.v1.ListFoldersRequest\x1a\x1d.glint.v1.ListFoldersResponse\x12M\n" +
 	"\fCreateFolder\x12\x1d.glint.v1.CreateFolderRequest\x1a\x1e.glint.v1.CreateFolderResponse\x12M\n" +
 	"\fRenameFolder\x12\x1d.glint.v1.RenameFolderRequest\x1a\x1e.glint.v1.RenameFolderResponse\x12G\n" +
 	"\n" +
 	"MoveFolder\x12\x1b.glint.v1.MoveFolderRequest\x1a\x1c.glint.v1.MoveFolderResponse\x12M\n" +
-	"\fDeleteFolder\x12\x1d.glint.v1.DeleteFolderRequest\x1a\x1e.glint.v1.DeleteFolderResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\fDeleteFolder\x12\x1d.glint.v1.DeleteFolderRequest\x1a\x1e.glint.v1.DeleteFolderResponse\x12V\n" +
+	"\x0fGetFolderGrants\x12 .glint.v1.GetFolderGrantsRequest\x1a!.glint.v1.GetFolderGrantsResponse\x12V\n" +
+	"\x0fSetFolderGrants\x12 .glint.v1.SetFolderGrantsRequest\x1a!.glint.v1.SetFolderGrantsResponse\x12J\n" +
+	"\vPreviewMove\x12\x1c.glint.v1.PreviewMoveRequest\x1a\x1d.glint.v1.PreviewMoveResponse\x12Y\n" +
+	"\x10SearchPrincipals\x12!.glint.v1.SearchPrincipalsRequest\x1a\".glint.v1.SearchPrincipalsResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_folder_proto_rawDescOnce sync.Once
@@ -602,40 +1441,78 @@ func file_glint_v1_folder_proto_rawDescGZIP() []byte {
 	return file_glint_v1_folder_proto_rawDescData
 }
 
-var file_glint_v1_folder_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_glint_v1_folder_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_glint_v1_folder_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_glint_v1_folder_proto_goTypes = []any{
-	(*Folder)(nil),               // 0: glint.v1.Folder
-	(*ListFoldersRequest)(nil),   // 1: glint.v1.ListFoldersRequest
-	(*ListFoldersResponse)(nil),  // 2: glint.v1.ListFoldersResponse
-	(*CreateFolderRequest)(nil),  // 3: glint.v1.CreateFolderRequest
-	(*CreateFolderResponse)(nil), // 4: glint.v1.CreateFolderResponse
-	(*RenameFolderRequest)(nil),  // 5: glint.v1.RenameFolderRequest
-	(*RenameFolderResponse)(nil), // 6: glint.v1.RenameFolderResponse
-	(*MoveFolderRequest)(nil),    // 7: glint.v1.MoveFolderRequest
-	(*MoveFolderResponse)(nil),   // 8: glint.v1.MoveFolderResponse
-	(*DeleteFolderRequest)(nil),  // 9: glint.v1.DeleteFolderRequest
-	(*DeleteFolderResponse)(nil), // 10: glint.v1.DeleteFolderResponse
+	(FolderAccess)(0),                // 0: glint.v1.FolderAccess
+	(*Folder)(nil),                   // 1: glint.v1.Folder
+	(*Principal)(nil),                // 2: glint.v1.Principal
+	(*FolderGrant)(nil),              // 3: glint.v1.FolderGrant
+	(*InheritedGrant)(nil),           // 4: glint.v1.InheritedGrant
+	(*ListFoldersRequest)(nil),       // 5: glint.v1.ListFoldersRequest
+	(*ListFoldersResponse)(nil),      // 6: glint.v1.ListFoldersResponse
+	(*CreateFolderRequest)(nil),      // 7: glint.v1.CreateFolderRequest
+	(*CreateFolderResponse)(nil),     // 8: glint.v1.CreateFolderResponse
+	(*RenameFolderRequest)(nil),      // 9: glint.v1.RenameFolderRequest
+	(*RenameFolderResponse)(nil),     // 10: glint.v1.RenameFolderResponse
+	(*MoveFolderRequest)(nil),        // 11: glint.v1.MoveFolderRequest
+	(*MoveFolderResponse)(nil),       // 12: glint.v1.MoveFolderResponse
+	(*DeleteFolderRequest)(nil),      // 13: glint.v1.DeleteFolderRequest
+	(*DeleteFolderResponse)(nil),     // 14: glint.v1.DeleteFolderResponse
+	(*GetFolderGrantsRequest)(nil),   // 15: glint.v1.GetFolderGrantsRequest
+	(*GetFolderGrantsResponse)(nil),  // 16: glint.v1.GetFolderGrantsResponse
+	(*SetFolderGrantsRequest)(nil),   // 17: glint.v1.SetFolderGrantsRequest
+	(*SetFolderGrantsResponse)(nil),  // 18: glint.v1.SetFolderGrantsResponse
+	(*PreviewMoveRequest)(nil),       // 19: glint.v1.PreviewMoveRequest
+	(*AccessChange)(nil),             // 20: glint.v1.AccessChange
+	(*PreviewMoveResponse)(nil),      // 21: glint.v1.PreviewMoveResponse
+	(*SearchPrincipalsRequest)(nil),  // 22: glint.v1.SearchPrincipalsRequest
+	(*SearchPrincipalsResponse)(nil), // 23: glint.v1.SearchPrincipalsResponse
+	(Role)(0),                        // 24: glint.v1.Role
 }
 var file_glint_v1_folder_proto_depIdxs = []int32{
-	0,  // 0: glint.v1.ListFoldersResponse.folders:type_name -> glint.v1.Folder
-	0,  // 1: glint.v1.CreateFolderResponse.folder:type_name -> glint.v1.Folder
-	0,  // 2: glint.v1.RenameFolderResponse.folder:type_name -> glint.v1.Folder
-	0,  // 3: glint.v1.MoveFolderResponse.folder:type_name -> glint.v1.Folder
-	1,  // 4: glint.v1.FolderService.ListFolders:input_type -> glint.v1.ListFoldersRequest
-	3,  // 5: glint.v1.FolderService.CreateFolder:input_type -> glint.v1.CreateFolderRequest
-	5,  // 6: glint.v1.FolderService.RenameFolder:input_type -> glint.v1.RenameFolderRequest
-	7,  // 7: glint.v1.FolderService.MoveFolder:input_type -> glint.v1.MoveFolderRequest
-	9,  // 8: glint.v1.FolderService.DeleteFolder:input_type -> glint.v1.DeleteFolderRequest
-	2,  // 9: glint.v1.FolderService.ListFolders:output_type -> glint.v1.ListFoldersResponse
-	4,  // 10: glint.v1.FolderService.CreateFolder:output_type -> glint.v1.CreateFolderResponse
-	6,  // 11: glint.v1.FolderService.RenameFolder:output_type -> glint.v1.RenameFolderResponse
-	8,  // 12: glint.v1.FolderService.MoveFolder:output_type -> glint.v1.MoveFolderResponse
-	10, // 13: glint.v1.FolderService.DeleteFolder:output_type -> glint.v1.DeleteFolderResponse
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	0,  // 0: glint.v1.Folder.access:type_name -> glint.v1.FolderAccess
+	24, // 1: glint.v1.Principal.role:type_name -> glint.v1.Role
+	2,  // 2: glint.v1.FolderGrant.principal:type_name -> glint.v1.Principal
+	0,  // 3: glint.v1.FolderGrant.level:type_name -> glint.v1.FolderAccess
+	2,  // 4: glint.v1.InheritedGrant.principal:type_name -> glint.v1.Principal
+	0,  // 5: glint.v1.InheritedGrant.level:type_name -> glint.v1.FolderAccess
+	1,  // 6: glint.v1.ListFoldersResponse.folders:type_name -> glint.v1.Folder
+	1,  // 7: glint.v1.CreateFolderResponse.folder:type_name -> glint.v1.Folder
+	1,  // 8: glint.v1.RenameFolderResponse.folder:type_name -> glint.v1.Folder
+	1,  // 9: glint.v1.MoveFolderResponse.folder:type_name -> glint.v1.Folder
+	3,  // 10: glint.v1.GetFolderGrantsResponse.grants:type_name -> glint.v1.FolderGrant
+	4,  // 11: glint.v1.GetFolderGrantsResponse.inherited:type_name -> glint.v1.InheritedGrant
+	2,  // 12: glint.v1.GetFolderGrantsResponse.owner:type_name -> glint.v1.Principal
+	3,  // 13: glint.v1.SetFolderGrantsRequest.grants:type_name -> glint.v1.FolderGrant
+	2,  // 14: glint.v1.AccessChange.principal:type_name -> glint.v1.Principal
+	0,  // 15: glint.v1.AccessChange.before:type_name -> glint.v1.FolderAccess
+	0,  // 16: glint.v1.AccessChange.after:type_name -> glint.v1.FolderAccess
+	20, // 17: glint.v1.PreviewMoveResponse.changes:type_name -> glint.v1.AccessChange
+	2,  // 18: glint.v1.SearchPrincipalsResponse.principals:type_name -> glint.v1.Principal
+	5,  // 19: glint.v1.FolderService.ListFolders:input_type -> glint.v1.ListFoldersRequest
+	7,  // 20: glint.v1.FolderService.CreateFolder:input_type -> glint.v1.CreateFolderRequest
+	9,  // 21: glint.v1.FolderService.RenameFolder:input_type -> glint.v1.RenameFolderRequest
+	11, // 22: glint.v1.FolderService.MoveFolder:input_type -> glint.v1.MoveFolderRequest
+	13, // 23: glint.v1.FolderService.DeleteFolder:input_type -> glint.v1.DeleteFolderRequest
+	15, // 24: glint.v1.FolderService.GetFolderGrants:input_type -> glint.v1.GetFolderGrantsRequest
+	17, // 25: glint.v1.FolderService.SetFolderGrants:input_type -> glint.v1.SetFolderGrantsRequest
+	19, // 26: glint.v1.FolderService.PreviewMove:input_type -> glint.v1.PreviewMoveRequest
+	22, // 27: glint.v1.FolderService.SearchPrincipals:input_type -> glint.v1.SearchPrincipalsRequest
+	6,  // 28: glint.v1.FolderService.ListFolders:output_type -> glint.v1.ListFoldersResponse
+	8,  // 29: glint.v1.FolderService.CreateFolder:output_type -> glint.v1.CreateFolderResponse
+	10, // 30: glint.v1.FolderService.RenameFolder:output_type -> glint.v1.RenameFolderResponse
+	12, // 31: glint.v1.FolderService.MoveFolder:output_type -> glint.v1.MoveFolderResponse
+	14, // 32: glint.v1.FolderService.DeleteFolder:output_type -> glint.v1.DeleteFolderResponse
+	16, // 33: glint.v1.FolderService.GetFolderGrants:output_type -> glint.v1.GetFolderGrantsResponse
+	18, // 34: glint.v1.FolderService.SetFolderGrants:output_type -> glint.v1.SetFolderGrantsResponse
+	21, // 35: glint.v1.FolderService.PreviewMove:output_type -> glint.v1.PreviewMoveResponse
+	23, // 36: glint.v1.FolderService.SearchPrincipals:output_type -> glint.v1.SearchPrincipalsResponse
+	28, // [28:37] is the sub-list for method output_type
+	19, // [19:28] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_folder_proto_init() }
@@ -643,18 +1520,24 @@ func file_glint_v1_folder_proto_init() {
 	if File_glint_v1_folder_proto != nil {
 		return
 	}
+	file_glint_v1_session_proto_init()
+	file_glint_v1_folder_proto_msgTypes[1].OneofWrappers = []any{
+		(*Principal_UserId)(nil),
+		(*Principal_GroupId)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_folder_proto_rawDesc), len(file_glint_v1_folder_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   11,
+			NumEnums:      1,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_glint_v1_folder_proto_goTypes,
 		DependencyIndexes: file_glint_v1_folder_proto_depIdxs,
+		EnumInfos:         file_glint_v1_folder_proto_enumTypes,
 		MessageInfos:      file_glint_v1_folder_proto_msgTypes,
 	}.Build()
 	File_glint_v1_folder_proto = out.File
