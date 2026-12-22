@@ -28,14 +28,15 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
   }
 
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" flex={1} mih={0}>
       <TextInput
         aria-label="Find a table or column"
         placeholder="Find a table or column"
         value={filter}
         onChange={(event) => setFilter(event.currentTarget.value)}
       />
-      <ScrollArea.Autosize mah="calc(100vh - 230px)" type="auto">
+      {/* Fills what's left of the pane. Its scrollbar shows only while scrolling, as the chart editor's does. */}
+      <ScrollArea flex={1} mih={0} type="scroll" offsetScrollbars="y">
         {matches.length === 0 && (
           <Text size="sm" c="dimmed">
             {tables.length === 0 ? 'This user can’t read any tables in this database.' : 'Nothing matches.'}
@@ -66,7 +67,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
             Showing {maxShown} of {matches.length}. Type above to narrow them down.
           </Text>
         )}
-      </ScrollArea.Autosize>
+      </ScrollArea>
     </Stack>
   );
 }

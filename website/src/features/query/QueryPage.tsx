@@ -10,9 +10,9 @@ import {
   Group,
   Loader,
   SegmentedControl,
-  Select,
   Splitter,
   Stack,
+  Tabs,
   Text,
   Tooltip,
 } from '@mantine/core';
@@ -30,6 +30,7 @@ import { FilterBar } from '../filters/FilterBar';
 import { FiltersButton, type Highlight } from '../filters/FiltersPanel';
 import { runRequest } from '../filters/request';
 import { ChartHeading } from './ChartHeading';
+import { ConnectionPanel } from './ConnectionPanel';
 import { LeaveGuard } from './LeaveGuard';
 import {
   chartOpened,
@@ -201,6 +202,8 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   const { sql, running, view, runOnOpen, saved } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
+  // A chart whose database was deleted opens where one can be chosen.
+  const [tab, setTab] = useState<'connection' | 'chart'>(connection ? 'chart' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();
   const wide = useMediaQuery('(min-width: 62em)', true, {
@@ -307,10 +310,30 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
 
   // The SQL slides away, except while someone drags it or prefers less motion.
   const slide = resizing || reduceMotion ? undefined : 'flex-basis 250ms ease';
-  const chartEditor = (
-    <Suspense fallback={<Loading label="Loading the chart editor" />}>
-      <QueryChartEditor />
-    </Suspense>
+  // The left pane: the database and its schema, or the chart's settings. Both stay
+  // mounted, so switching keeps what's open in each.
+  const leftPane = (
+    <Tabs
+      variant="outline"
+      value={tab}
+      onChange={(value) => value && setTab(value as 'connection' | 'chart')}
+      h="100%"
+      display="flex"
+      style={{ flexDirection: 'column' }}
+    >
+      <Tabs.List>
+        <Tabs.Tab value="connection">Connection</Tabs.Tab>
+        <Tabs.Tab value="chart">Chart</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="connection" pt="sm" flex={1} mih={0}>
+        <ConnectionPanel connection={connection} connections={connections} onConnectionChange={onConnectionChange} />
+      </Tabs.Panel>
+      <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
+        <Suspense fallback={<Loading label="Loading the chart editor" />}>
+          <QueryChartEditor />
+        </Suspense>
+      </Tabs.Panel>
+    </Tabs>
   );
   // The SQL's header, inside its frame. It stays when the SQL is hidden, so it can be shown again.
   const sqlStrip = (
@@ -344,30 +367,6 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         </ActionIcon>
       </Tooltip>
       <Group gap="xs" wrap="nowrap">
-        {/* A chart whose database was deleted needs one chosen, even with the SQL hidden. */}
-        {(!sqlHidden || !connection) && (
-          <Group gap={6} wrap="nowrap" mr={4}>
-            <Text component="label" htmlFor="database" size="xs" c="dimmed">
-              Database:
-            </Text>
-            <Select
-              id="database"
-              // Read out without the colon.
-              aria-label="Database"
-              size="xs"
-              variant="filled"
-              w={200}
-              // Shorter than the header, so it has room around it.
-              styles={{ input: { height: 24, minHeight: 24 } }}
-              data={connections.map((c) => ({ value: c.id, label: c.name }))}
-              value={connectionId}
-              placeholder="Choose a database"
-              error={!connection}
-              allowDeselect={false}
-              onChange={(id) => id && onConnectionChange(id)}
-            />
-          </Group>
-        )}
         {running !== null && (
           <Button size="compact-sm" variant="default" onClick={() => abort.current?.()}>
             Cancel
@@ -475,7 +474,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       </Group>
       {(saved || dashboardControls) && !connection && (
         <Alert color="yellow" py="xs">
-          This chart’s database connection was deleted. Choose a database to run it.
+          This chart’s database connection was deleted. Choose a database under Connection to run it.
         </Alert>
       )}
       {wide ? (
@@ -487,17 +486,17 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
           styles={handleStyles}
         >
           <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
-            {chartEditor}
+            {leftPane}
           </Splitter.Pane>
           <Splitter.Pane defaultSize={66.667} min={40} style={{ overflow: 'hidden' }}>
             {sqlAndResults}
           </Splitter.Pane>
         </Splitter>
       ) : (
-        // On narrow screens, the chart editor goes below the rest.
+        // On narrow screens, the left pane goes below the rest.
         <Stack gap="md">
           {sqlAndResults}
-          {chartEditor}
+          {leftPane}
         </Stack>
       )}
     </Stack>

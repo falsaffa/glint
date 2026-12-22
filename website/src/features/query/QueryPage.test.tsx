@@ -84,6 +84,34 @@ test('browses a schema', async () => {
   expect(await screen.findByText('email')).toBeTruthy();
 });
 
+test('the Connection tab shows the database’s schema, and refreshes it', async () => {
+  api.getSchema.mockResolvedValue({
+    tables: [
+      {
+        id: 't1',
+        schema: 'public',
+        name: 'orders',
+        comment: '',
+        columns: [{ name: 'total', type: 'numeric', primaryKey: false, comment: '' }],
+        foreignKeys: [],
+      },
+    ],
+  });
+  api.syncSchema.mockReset().mockResolvedValue({});
+  renderPage('/query/c1');
+  // It opens on the chart.
+  expect((await screen.findByRole('tab', { name: 'Chart' })).getAttribute('aria-selected')).toBe('true');
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
+  expect((screen.getByRole('combobox', { name: 'Database' }) as HTMLInputElement).value).toBe('Shop');
+  expect(screen.getByText('Synced')).toBeTruthy();
+  fireEvent.click(await screen.findByText('orders'));
+  expect(await screen.findByText('total')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh schema' }));
+  await waitFor(() => expect(api.syncSchema).toHaveBeenCalledWith({ connectionId: 'c1' }));
+});
+
 test('tells null apart from empty text and warns about missing rows', async () => {
   api.runQuery.mockResolvedValue({
     outcome: {
@@ -167,6 +195,7 @@ test('switching database keeps the SQL and clears the results', async () => {
   renderPage();
   await run('SELECT 1');
   await screen.findByText('from the shop');
+  fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
   fireEvent.click(screen.getByRole('combobox', { name: 'Database' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Warehouse' }));
   await waitFor(() => expect(screen.queryByText('from the shop')).toBeNull());
