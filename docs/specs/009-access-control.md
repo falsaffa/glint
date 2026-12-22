@@ -55,6 +55,7 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
 - In Browse, and everywhere outside Settings, an Admin is like any other user: they see what's granted to them. Settings › Content is their way to everything else.
 - **The first admin.** On a new Glint, with no users yet, the first person to sign in becomes an Admin. After that, Glint is invitation only.
 - **At least one Admin.** The last Admin can't be demoted or deactivated.
+- **Deactivating** a user signs them out everywhere and refuses their next sign-in. Their content stays where it is. Their My Folder is kept and can be reached through Settings › Content.
 
 ## Invitations
 
@@ -68,8 +69,9 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
   - For a PocketID user that already existed, the link goes straight to signing in with their existing passkey.
 - On their first sign-in, Glint makes their account with the invitation's role and groups, and uses up the invitation.
 - Someone who signs in without an invitation is refused, with a page that shows the email they signed in with, so they can ask an admin.
-- Users lists invitations not yet used. An admin can change, resend, or revoke them, and **Copy link** gives the link so it can be sent another way.
+- Users lists invitations not yet used. An admin can change, resend, or revoke them, and **Copy link** gives a link so it can be sent another way.
   - Resending makes a new link and the old one stops working.
+  - Because only the token's hash is stored, Glint can't show a link again. **Copy link** makes a new one, like Resend without the email, and says first that the old link will stop working.
   - Revoking deletes the PocketID user too, if Glint created it and it has never signed in.
 - People who already use Glint keep their accounts; they don't need an invitation.
 - Deactivating someone in Glint leaves their PocketID account alone, since other apps may use it.
@@ -82,7 +84,6 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
   - Unset, Glint sends no email, and admins use **Copy link**. Settings › Users says email isn't set up.
 - Email is plain text and HTML from Glint's own templates. Names in it are escaped, never inserted as HTML.
 - Glint needs a PocketID API key that can read and create users and make login codes, in `GLINT_POCKETID_API_KEY`. In development it's the local PocketID's key that `make secrets` already creates.
-- **Deactivating** a user signs them out everywhere and refuses their next sign-in. Their content stays where it is. Their My Folder is kept and can be reached through Settings › Content.
 
 ## Groups
 
@@ -115,7 +116,7 @@ Charts and dashboards have the access of the folder they're in.
 | Change or delete a chart or dashboard | Editor on its folder |
 | Delete a folder | Editor on the folder it's in, or Admin on the folder itself if it's at the top level |
 | Move a chart or dashboard | Editor on both folders |
-| Move a folder | Admin on the folder, and Editor on where it goes, or the top level's rule below |
+| Move a folder | Admin on the folder, and Editor on the folder it goes into. Moving it to the top level needs the top-level setting to allow the user to create folders there |
 | Rename a folder, or change its grants | Admin on the folder |
 | Create a folder at the top level | Allowed by the top-level setting |
 
@@ -159,10 +160,10 @@ Settings has one switch: **Who can create folders at the top level:** *Editors a
 A **Settings** item replaces Connections and Status in the header, for admins only. Its tabs:
 
 - **General:** the top-level folder setting.
-- **Users:** everyone with an account, with their name, email, role, groups, and last sign-in, then invitations not yet used. **Invite** asks for an email, a role, and groups. An admin changes a user's role or groups, and deactivates or reactivates them. A search box finds users.
+- **Users:** everyone with an account, with their name, email, role, groups, and last sign-in, then invitations not yet used. **Invite** asks for a name, an email, a role, and groups. An admin changes a user's role or groups, and deactivates or reactivates them. A search box finds users.
 - **Groups:** groups with their member counts. Opening one lists its members, with Add and Remove.
 - **Connections:** the Connections page as it is today, plus **Access** on each connection: the users and groups who can query it.
-- **Content:** every folder, including ones no one has access to, and every user's My Folder, read-only. From here an admin can open anything, and change any folder's grants, including making themselves its Admin. Each visit shows that it's being viewed as an admin.
+- **Content:** every folder, including ones no one has access to, and every user's My Folder. An admin can open anything here, read-only: they can't change charts, dashboards, or folders from here. What they can change is any folder's grants, including making themselves its Admin, and then work on it from Browse like anyone else. Each visit shows that it's being viewed as an admin.
 - **Status:** the Status page as it is today.
 
 ## Sharing a Folder
@@ -196,7 +197,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 
 **Existing installs.** So nothing changes on the day this ships:
 
-- The first user who signed in becomes an Admin, so there's always at least one; everyone else becomes an Editor.
+- The user with the earliest `users.created_at` becomes an Admin, so there's always at least one; everyone else becomes an Editor.
 - Everyone gets Editor on each existing top-level folder, which is what everyone has today.
 - Everyone gets Can query on each existing connection.
 - Admins then tighten from there.
@@ -212,7 +213,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 
 ### API (ConnectRPC)
 
-- `SettingsService`: get and set General; list, update, deactivate, and reactivate users; create, change, resend, and revoke invitations, and copy their links; create, rename, and delete groups, and change their members. Admins only.
+- `SettingsService`: get and set General; list, update, deactivate, and reactivate users; create, change, resend, and revoke invitations, and make a new link to copy; create, rename, and delete groups, and change their members. Admins only.
 - Signing in refuses anyone without an account or an invitation, before a session is made.
 - The SQL of a chart is left out of what the API returns to a Viewer.
 - `FolderService.GetGrants` and `SetGrants`, for folder Admins. `GetGrants` also returns the inherited grants.
@@ -237,7 +238,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 - [ ] The first user to sign in to a new Glint is an Admin. After that, only invited people can sign in, and they get the role and groups they were invited with.
 - [ ] Inviting someone creates their PocketID user if there isn't one, and emails them a link that lasts 7 days. With `GLINT_EMAIL=log` the email, link included, appears in the terminal.
 - [ ] Opening the link lets a new person add a passkey in PocketID and arrive in Glint signed in, with no visit to PocketID's admin pages.
-- [ ] An admin can resend, copy, and revoke an invitation. A resent or revoked link no longer works.
+- [ ] An admin can resend, copy, and revoke an invitation. Resending or copying makes a new link, and the old link, like a revoked one, no longer works.
 - [ ] Someone signing in without an invitation is refused, and told the email they signed in with.
 - [ ] An admin can change a user's role and groups, and deactivate them. The last Admin can't be demoted or deactivated. A deactivated user is signed out and can't sign in.
 - [ ] Admins can create, rename, and delete groups, and change their members. Everyone can't be changed, and includes every user.
