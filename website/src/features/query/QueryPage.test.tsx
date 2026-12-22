@@ -135,6 +135,9 @@ test('searching marks what matches, and opens tables found by a column', async (
   expect(screen.queryByText('day')).toBeNull();
   expect(screen.queryByText('shops')).toBeNull();
   expect([...document.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['tot', 'tot']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+  await waitFor(() => expect(screen.queryByText(named('total'))).toBeNull());
 });
 
 test('tells null apart from empty text and warns about missing rows', async () => {

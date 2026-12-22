@@ -206,3 +206,22 @@ export function KeyIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A magnifying glass, for searching. */
+export function SearchIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </Icon>
+  );
+}
+
+/** Two chevrons pointing together, for closing everything that's open. */
+export function CollapseAllIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m7 4 5 5 5-5M7 20l5-5 5 5" />
+    </Icon>
+  );
+}

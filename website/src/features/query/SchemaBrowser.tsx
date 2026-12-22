@@ -1,5 +1,6 @@
 import {
   AccordionChevron,
+  ActionIcon,
   Box,
   Group,
   Highlight,
@@ -7,6 +8,7 @@ import {
   Stack,
   Text,
   TextInput,
+  Tooltip,
   Tree,
   useTree,
   VisuallyHidden,
@@ -15,7 +17,7 @@ import {
 } from '@mantine/core';
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 
-import { ColumnIcon, KeyIcon, TableIcon, ViewIcon } from '../../components/icons';
+import { CollapseAllIcon, ColumnIcon, KeyIcon, SearchIcon, TableIcon, ViewIcon } from '../../components/icons';
 import type { SchemaColumn, SchemaTable } from './schemaSlice';
 
 /** More than this is too slow to draw, and too long to scroll through. */
@@ -73,12 +75,21 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
 
   return (
     <Stack gap="xs" flex={1} mih={0}>
-      <TextInput
-        aria-label="Find a table or column"
-        placeholder="Find a table or column"
-        value={filter}
-        onChange={(event) => setFilter(event.currentTarget.value)}
-      />
+      <Group gap="xs" wrap="nowrap">
+        <TextInput
+          flex={1}
+          aria-label="Find a table or column"
+          placeholder="Find a table or column"
+          leftSection={<SearchIcon size={16} />}
+          value={filter}
+          onChange={(event) => setFilter(event.currentTarget.value)}
+        />
+        <Tooltip label="Collapse all">
+          <ActionIcon variant="subtle" color="gray" aria-label="Collapse all" onClick={() => tree.collapseAllNodes()}>
+            <CollapseAllIcon size={16} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
       {/* Fills what's left of the pane. Its scrollbar shows only while scrolling, as the chart editor's does. */}
       <ScrollArea flex={1} mih={0} type="scroll">
         {matches.length === 0 && (
