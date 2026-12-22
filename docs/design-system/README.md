@@ -1,0 +1,29 @@
+# Design System
+
+How Glint looks and feels, and why. It grows one idea at a time: each idea gets its own file, is tried in the design playground, and joins this list once it's decided. Nothing here needs settling before it's needed.
+
+## How it works
+
+- **One idea per file.** Each says what the idea is, why, the rules that follow from it, and what's still open.
+- **Tried before decided.** `/playground/design` shows each idea on real components, in light and dark. It's public and runs in the browser alone, like `/playground/charts`, so it never calls the API.
+- **Built on Mantine.** Glint uses Mantine's components and its defaults. An idea changes Mantine's look through the theme in `website/src/design/theme.ts` and the CSS beside it, never by replacing components.
+- **Tokens, not values.** Each idea puts its values, such as shadows and timings, in CSS variables named `--glint-…`. Pages use the tokens or the classes that use them, never the raw values, so the idea can change in one place.
+- **Both color schemes, and reduced motion.** An idea works in light and dark mode, and without motion for people who ask for less.
+
+## Ideas
+
+| Idea | Status | In short |
+|---|---|---|
+| [Lift](lift.md) | Trying | What you're about to use comes off the page. |
+
+Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
+
+## Still to decide
+
+These come up as Glint grows. Each becomes its own file when it's taken up.
+
+- Color: Glint's own primary color and neutrals, beyond Mantine's defaults.
+- Type: the typeface, and the sizes of headings and body text.
+- Spacing and density: how tight tables, forms, and dashboards are.
+- Motion beyond lift: how dialogs, menus, and pages come and go.
+- Icons: Glint draws its own small pictures today, such as the chart pictures.

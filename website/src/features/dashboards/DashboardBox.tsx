@@ -48,7 +48,9 @@ export function DashboardBox({ chart, run, editing }: Props) {
       withBorder
       p="sm"
       h="100%"
-      shadow={handles?.dragging ? 'md' : undefined}
+      // Picked up, it floats over the others until it's dropped.
+      className={handles ? 'glint-lift glint-card' : undefined}
+      data-lift={handles?.dragging ? 'floating' : undefined}
       style={{
         display: 'flex',
         flexDirection: 'column',

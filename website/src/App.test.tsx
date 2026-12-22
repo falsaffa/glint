@@ -109,6 +109,14 @@ test('opens the playground without a session or any API call', async () => {
   }
 });
 
+test('opens the design playground without a session or any API call', async () => {
+  renderApp('/playground/design');
+  expect(await screen.findByRole('heading', { name: 'Design playground' })).toBeTruthy();
+  for (const call of Object.values(api)) {
+    expect(call).not.toHaveBeenCalled();
+  }
+});
+
 test('the header has Browse but no Query tab, and New makes a chart or a dashboard', async () => {
   api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
   api.listConnections.mockResolvedValue({

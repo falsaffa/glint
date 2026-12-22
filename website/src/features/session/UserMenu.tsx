@@ -39,7 +39,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
     <>
       <Menu position="bottom-end" onOpen={() => void dispatch(fetchAppsEnabled())} onClose={() => setThemesOpen(false)}>
         <Menu.Target>
-          <UnstyledButton aria-label={name} title={name} style={{ borderRadius: '50%' }}>
+          <UnstyledButton className="glint-lift" aria-label={name} title={name} style={{ borderRadius: '50%' }}>
             <Avatar name={name} color="initials" size={34} />
           </UnstyledButton>
         </Menu.Target>

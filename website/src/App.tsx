@@ -16,6 +16,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
 
 const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground'));
+const DesignPlayground = lazy(() => import('./features/playground/DesignPlayground'));
 
 const navigation = [
   { label: 'Browse', path: '/browse' },
@@ -31,6 +32,15 @@ export function App() {
         element={
           <Suspense fallback={<Loading />}>
             <ChartPlayground />
+          </Suspense>
+        }
+      />
+      {/* Public too, and for the same reason never calls the API. */}
+      <Route
+        path="/playground/design"
+        element={
+          <Suspense fallback={<Loading />}>
+            <DesignPlayground />
           </Suspense>
         }
       />

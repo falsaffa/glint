@@ -1,0 +1,89 @@
+/*
+ * Lift: what you're about to use comes off the page. See
+ * docs/design-system/lift.md for the idea and the rules.
+ *
+ * Elevation has four levels, and each is a token below:
+ *   page     flat on the page. Everything at rest.
+ *   lifted   hovered or focused, about to be used.
+ *   pressed  being clicked: back down, nearly touching the page.
+ *   floating menus, popovers, dialogs, and anything being dragged.
+ *
+ * `.glint-lift` puts an element on this scale. The theme in theme.ts gives it
+ * to buttons, action icons, and radio cards; anything else clickable takes it
+ * by hand, with `.glint-card` as well if it's card-sized. `data-lift="lifted"`,
+ * "pressed", or "floating" holds an element at a level, which the design
+ * playground uses to show each one at once.
+ */
+
+:root {
+  --glint-lift-duration: 140ms;
+  --glint-lift-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  /* How far it rises. Small: it should feel like a card coming up, not jumping. */
+  --glint-lift-rise: -2px;
+  --glint-lift-rise-floating: -4px;
+}
+
+:root,
+[data-mantine-color-scheme='light'] {
+  --glint-shadow-lifted: 0 1px 2px rgb(16 24 40 / 8%), 0 6px 16px -4px rgb(16 24 40 / 16%);
+  /* A card is bigger than a button, so it needs a deeper shadow to read as lifted. */
+  --glint-shadow-lifted-card: 0 2px 4px rgb(16 24 40 / 6%), 0 14px 28px -8px rgb(16 24 40 / 22%);
+  --glint-shadow-pressed: 0 1px 1px rgb(16 24 40 / 10%);
+  --glint-shadow-floating: 0 2px 6px rgb(16 24 40 / 8%), 0 18px 36px -8px rgb(16 24 40 / 22%);
+}
+
+/* Shadows barely show on a dark page, so there a lifted element also lightens,
+   through the last, inset layer, and gains a faint top edge, as if lit from above. */
+[data-mantine-color-scheme='dark'] {
+  --glint-lit: inset 0 1px 0 rgb(255 255 255 / 6%), inset 0 0 0 100vmax rgb(255 255 255 / 3%);
+  --glint-shadow-lifted: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 18px -4px rgb(0 0 0 / 55%), var(--glint-lit);
+  --glint-shadow-lifted-card: 0 2px 4px rgb(0 0 0 / 40%), 0 16px 32px -8px rgb(0 0 0 / 65%), var(--glint-lit);
+  --glint-shadow-pressed: 0 1px 1px rgb(0 0 0 / 50%);
+  --glint-shadow-floating:
+    0 4px 10px rgb(0 0 0 / 45%), 0 24px 48px -8px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 7%);
+}
+
+/* A card-sized surface, such as a chart card or a dashboard box. */
+.glint-card {
+  --glint-lift-shadow: var(--glint-shadow-lifted-card);
+}
+
+.glint-lift {
+  transition-property: box-shadow, transform, background-color, border-color;
+  transition-duration: var(--glint-lift-duration);
+  transition-timing-function: var(--glint-lift-ease);
+}
+
+/* Lifted: about to be used, by pointer or keyboard. */
+.glint-lift:where(:hover, :focus-visible, [data-lift='lifted']):not(:disabled, [data-disabled], [data-loading]) {
+  box-shadow: var(--glint-lift-shadow, var(--glint-shadow-lifted));
+  transform: translateY(var(--glint-lift-rise));
+}
+
+/* Pressed: back down, so the click is felt. This replaces Mantine's own nudge. */
+.glint-lift:where(:active, [data-lift='pressed']):not(:disabled, [data-disabled], [data-loading]) {
+  box-shadow: var(--glint-shadow-pressed);
+  transform: translateY(0);
+}
+
+/* Floating: off the page for as long as it's there. */
+.glint-lift[data-lift='floating'],
+.glint-floating {
+  box-shadow: var(--glint-shadow-floating);
+  transform: translateY(var(--glint-lift-rise-floating));
+}
+
+/* Something that's already off the page, such as a menu, doesn't move: only its shadow says so. */
+.glint-floating {
+  transform: none;
+}
+
+/* Motion is a nicety. Without it, the shadow alone says what's lifted. */
+@media (prefers-reduced-motion: reduce) {
+  .glint-lift {
+    transition-duration: 0ms;
+  }
+  .glint-lift:where(:hover, :focus-visible, :active, [data-lift]) {
+    transform: none !important;
+  }
+}

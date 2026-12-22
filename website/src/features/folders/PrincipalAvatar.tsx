@@ -9,7 +9,7 @@ interface Props {
 
 /**
  * A user's initials, as in the header's account menu, or two people for a
- * group. The colour comes from the name, so each one keeps its own. It's
+ * group. The color comes from the name, so each one keeps its own. It's
  * hidden from screen readers, since the name is always beside it.
  */
 export function PrincipalAvatar({ principal, size = 32 }: Props) {
@@ -24,7 +24,7 @@ export function PrincipalAvatar({ principal, size = 32 }: Props) {
   );
 }
 
-/** Two people, one in front of the other, drawn in the avatar's text colour. */
+/** Two people, one in front of the other, drawn in the avatar's text color. */
 function People({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

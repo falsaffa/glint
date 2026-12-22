@@ -15,7 +15,8 @@ export const chartTypes: { value: ChartType; label: string; description: string 
   { value: 'table', label: 'Table', description: 'The results as a table, with formats and colors.' },
 ];
 
-function usePictureColors(): PictureColors {
+/** The colors chart pictures are drawn in, from the chart theme for light or dark mode. */
+export function usePictureColors(): PictureColors {
   const theme = chartThemes[useComputedColorScheme('light')];
   return { palette: theme.palette, line: theme.axisLine, muted: theme.gridLine };
 }
@@ -31,6 +32,7 @@ export function ChartTypeCard({ type, onChange }: { type: ChartType; onChange: (
   return (
     <>
       <UnstyledButton
+        className="glint-lift glint-card"
         onClick={open}
         data-path="type"
         aria-haspopup="dialog"
