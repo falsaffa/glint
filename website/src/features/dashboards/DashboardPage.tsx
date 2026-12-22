@@ -22,6 +22,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { kindNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
+import { atLeast } from '../folders/foldersSlice';
 import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { DashboardBox } from './DashboardBox';
@@ -99,7 +100,7 @@ export function DashboardPage() {
     void opening.then((action) => {
       if (openDashboard.fulfilled.match(action)) {
         // A new dashboard opens ready to edit.
-        if (openInEdit) {
+        if (openInEdit && atLeast(action.payload.access, 'editor')) {
           dispatch(editStarted());
         }
         run();
@@ -147,7 +148,7 @@ export function DashboardPage() {
       'e',
       () => {
         const { id, saved, draft } = store.getState().dashboard;
-        if (id === dashboardId && saved && !draft && !narrow && !dialog) {
+        if (id === dashboardId && saved && !draft && !narrow && !dialog && atLeast(saved.access, 'editor')) {
           dispatch(editStarted());
         }
       },
@@ -187,6 +188,12 @@ export function DashboardPage() {
   }
   const draft = state.draft;
   const dashboard = draft ?? saved;
+  // Why Edit is off, if it is.
+  const editBlocked = !atLeast(saved.access, 'editor')
+    ? 'You can only view this dashboard.'
+    : narrow
+      ? 'Widen the window to edit the dashboard.'
+      : null;
 
   const cancel = () => {
     setSaveError(null);
@@ -279,13 +286,13 @@ export function DashboardPage() {
             <Button variant="default" onClick={run} disabled={saved.charts.length === 0}>
               Refresh
             </Button>
-            <Tooltip label="Widen the window to edit the dashboard." disabled={!narrow}>
+            <Tooltip label={editBlocked ?? ''} disabled={!editBlocked}>
               <Button
-                onClick={() => !narrow && dispatch(editStarted())}
-                data-disabled={narrow || undefined}
-                aria-disabled={narrow}
-                title={narrow ? undefined : 'Edit (E)'}
-                aria-keyshortcuts={narrow ? undefined : 'E'}
+                onClick={() => !editBlocked && dispatch(editStarted())}
+                data-disabled={!!editBlocked || undefined}
+                aria-disabled={!!editBlocked}
+                title={editBlocked ? undefined : 'Edit (E)'}
+                aria-keyshortcuts={editBlocked ? undefined : 'E'}
               >
                 Edit
               </Button>

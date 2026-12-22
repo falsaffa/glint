@@ -6,14 +6,18 @@ import "glint/v1/mcp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
-// FolderService organizes saved work. Each user has a private My Folder, and
-// every other folder is shared by the organization.
+import "glint/v1/session.proto";
+
+// FolderService organizes saved work. Folders grant Viewer, Editor, or Admin
+// to users and groups, and what they grant passes down to the folders inside.
+// Each user has a My Folder, private until they share it.
 service FolderService {
-  // ListFolders returns every folder the caller can see, in no particular order.
+  // ListFolders returns every folder the caller has access to, and the folders
+  // above those, which show only the way to them. In no particular order.
   rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // CreateFolder makes a new folder.
+  // CreateFolder makes a new folder, with the caller as its Admin.
   rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse) {
     option (mcp) = {effect: MCP_EFFECT_ADDS};
   }
@@ -21,8 +25,8 @@ service FolderService {
   rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
-  // MoveFolder moves a folder and everything in it. Moving it out of My Folder
-  // shares it with everyone, and moving it in makes it private.
+  // MoveFolder moves a folder and everything in it. It gains the grants of its
+  // new parents and loses those of its old ones, so PreviewMove says who first.
   rpc MoveFolder(MoveFolderRequest) returns (MoveFolderResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
@@ -30,6 +34,34 @@ service FolderService {
   rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
+
+  // GetFolderGrants returns the grants on a folder, and those it inherits. For
+  // the folder's Admins.
+  rpc GetFolderGrants(GetFolderGrantsRequest) returns (GetFolderGrantsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // SetFolderGrants replaces the grants on a folder. For the folder's Admins.
+  rpc SetFolderGrants(SetFolderGrantsRequest) returns (SetFolderGrantsResponse) {
+    option (mcp) = {hidden_because: "Only people decide who has access to what."};
+  }
+  // PreviewMove says who would gain or lose access if something moved. Call it
+  // and ask the user before moving anything to a folder others can see.
+  rpc PreviewMove(PreviewMoveRequest) returns (PreviewMoveResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // SearchPrincipals finds users and groups to share with.
+  rpc SearchPrincipals(SearchPrincipalsRequest) returns (SearchPrincipalsResponse) {
+    option (mcp) = {hidden_because: "It's for sharing, which only people do."};
+  }
+}
+
+// A level of access to a folder, from least to most. Unspecified means none:
+// the folder is shown only because something inside it is shared.
+enum FolderAccess {
+  FOLDER_ACCESS_UNSPECIFIED = 0;
+  FOLDER_ACCESS_VIEWER = 1;
+  FOLDER_ACCESS_EDITOR = 2;
+  FOLDER_ACCESS_ADMIN = 3;
 }
 
 message Folder {
@@ -37,16 +69,52 @@ message Folder {
   string name = 2;
   // Empty for a folder at the top.
   string parent_id = 3;
-  // Whether it is in the caller's My Folder, so only the caller can see it.
+  // Whether it is in the caller's own My Folder.
   bool private = 4;
   // Whether it is the caller's My Folder itself.
   bool my_folder = 5;
+  // The caller's access, after their role caps it. Unspecified means the folder
+  // shows only the way to something inside it, and nothing else in it.
+  FolderAccess access = 6;
+  // Whether it is someone else's My Folder, shared with the caller. Its name is
+  // theirs, such as "Ada's Folder".
+  bool shared_my_folder = 7;
+}
+
+// A user or a group that can be granted access.
+message Principal {
+  oneof who {
+    string user_id = 1;
+    string group_id = 2;
+  }
+  string name = 3;
+  // A user's email.
+  string email = 4;
+  // A user's role, which caps what any grant gives them.
+  Role role = 5;
+  // Whether it is the Everyone group.
+  bool everyone = 6;
+}
+
+message FolderGrant {
+  Principal principal = 1;
+  FolderAccess level = 2;
+}
+
+// A grant on a folder above, which passes down and can't be lowered here.
+message InheritedGrant {
+  Principal principal = 1;
+  FolderAccess level = 2;
+  string folder_id = 3;
+  string folder_name = 4;
 }
 
 message ListFoldersRequest {}
 
 message ListFoldersResponse {
   repeated Folder folders = 1;
+  // Whether the caller may create folders at the top level.
+  bool can_create_top_level = 2;
 }
 
 message CreateFolderRequest {
@@ -83,3 +151,53 @@ message DeleteFolderRequest {
 }
 
 message DeleteFolderResponse {}
+
+message GetFolderGrantsRequest {
+  string folder_id = 1;
+}
+
+message GetFolderGrantsResponse {
+  repeated FolderGrant grants = 1;
+  repeated InheritedGrant inherited = 2;
+  // Set for a folder in someone's My Folder: its owner, who is always its Admin.
+  Principal owner = 3;
+  // Whether it is a My Folder itself, which grants only Viewer or Editor.
+  bool my_folder = 4;
+}
+
+message SetFolderGrantsRequest {
+  string folder_id = 1;
+  // Each grant names a principal by user_id or group_id, and a level.
+  repeated FolderGrant grants = 2;
+}
+
+message SetFolderGrantsResponse {}
+
+message PreviewMoveRequest {
+  // The folder being moved, or empty when moving a chart or a dashboard.
+  string folder_id = 1;
+  // Where it is now: the folder it's in, or empty for the top level.
+  string from_folder_id = 2;
+  // Where it would go, or empty for the top level.
+  string to_folder_id = 3;
+}
+
+message AccessChange {
+  Principal principal = 1;
+  FolderAccess before = 2;
+  FolderAccess after = 3;
+}
+
+message PreviewMoveResponse {
+  // Who gains or loses access, before roles cap it.
+  repeated AccessChange changes = 1;
+}
+
+message SearchPrincipalsRequest {
+  string query = 1;
+}
+
+message SearchPrincipalsResponse {
+  // Groups first, then users, at most 20 of each.
+  repeated Principal principals = 1;
+}

@@ -31,6 +31,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
+	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -79,6 +80,10 @@ func newMCPApp(t *testing.T) *mcpApp {
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
 		AppAddress:  mcpURL,
+		Settings:    &settings.Service{Store: settings.NewStore(pool)},
+	}
+	if err := services.Settings.Store.SetMCPEnabled(ctx, true); err != nil {
+		t.Fatal(err)
 	}
 	handler, err := server.MCP(a, services, ok, ok)
 	if err != nil {
@@ -100,7 +105,7 @@ func newMCPApp(t *testing.T) *mcpApp {
 // newShop connects a customer's database with two orders in it.
 func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
 	t.Helper()
-	ctx := t.Context()
+	ctx := auth.WithUser(t.Context(), auth.User{Role: auth.RoleAdmin})
 	address := testdb.NewSource(t)
 	db, err := pgx.Connect(ctx, address)
 	if err != nil {
@@ -179,9 +184,16 @@ func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 // connectAI connects the official MCP client with a token of this scope.
 func (m *mcpApp) connectAI(t *testing.T, scope string) *mcp.ClientSession {
 	t.Helper()
+	return m.connectAs(t, "subject-1", scope)
+}
+
+func (m *mcpApp) connectAs(t *testing.T, subject, scope string) *mcp.ClientSession {
+	t.Helper()
+	claims := m.claims(scope)
+	claims["sub"] = subject
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
-		Endpoint: m.mcpURL + "/mcp", HTTPClient: &http.Client{Transport: bearer(m.provider.sign(m.claims(scope)))},
+		Endpoint: m.mcpURL + "/mcp", HTTPClient: &http.Client{Transport: bearer(m.provider.sign(claims))},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -467,7 +479,8 @@ func TestAppsAskForEveryPermission(t *testing.T) {
 	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	_, err = client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.mcpURL + "/mcp", OAuthHandler: handler}, nil)
-	if asked != "read change" {
+	// In any order.
+	if got := strings.Fields(asked); len(got) != 2 || !slices.Contains(got, "read") || !slices.Contains(got, "change") {
 		t.Errorf("the app asked for %q, want both permissions (%v)", asked, err)
 	}
 }
@@ -478,11 +491,138 @@ func TestWebsiteSaysHowToConnectAnApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.McpUrl != m.mcpURL+"/mcp" || res.Msg.ClientId != "glint-mcp" {
+	if res.Msg.McpUrl != m.mcpURL+"/mcp" || !res.Msg.Enabled || res.Msg.ClientId != "glint-mcp" {
 		t.Errorf("setup = %v", res.Msg)
 	}
 	_, err = glintv1connect.NewAppServiceClient(http.DefaultClient, m.url).GetAppSetup(t.Context(), connect.NewRequest(&glintv1.GetAppSetupRequest{}))
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("without a session: %v", err)
+	}
+}
+
+func (m *mcpApp) exec(t *testing.T, sql string, args ...any) {
+	t.Helper()
+	if _, err := m.pool.Exec(t.Context(), sql, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// refusedTool fails unless Glint refuses the call.
+func refusedTool(t *testing.T, session *mcp.ClientSession, name string, arguments map[string]any) {
+	t.Helper()
+	if text, failed := use(t, session, name, arguments); !failed {
+		t.Errorf("%s went through: %s", name, text)
+	}
+}
+
+// Each app has the access of the person who connected it, as it is now.
+func TestAppsHaveTheAccessOfTheirPerson(t *testing.T) {
+	m := newMCPApp(t)
+	// Tess is an Admin. Ben is an Editor who hasn't been granted anything.
+	tess := m.connectAI(t, "read change")
+	benID, err := auth.NewStore(m.pool).AddUser(t.Context(),
+		auth.Identity{Provider: "pocketid", Subject: "subject-2", Email: "ben@example.com", Name: "Ben"}, auth.RoleEditor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ben := m.connectAs(t, "subject-2", "read change")
+	if got := ask(t, ben, "get_current_user", nil)["user"].(map[string]any)["email"]; got != "ben@example.com" {
+		t.Fatalf("Ben's app acts as %v", got)
+	}
+
+	folder := ask(t, tess, "create_folder", map[string]any{"name": "Finance"})["folder"].(map[string]any)["id"].(string)
+	input := map[string]any{
+		"name": "Orders", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders",
+		"config": map[string]any{"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"}},
+	}
+	chart := ask(t, tess, "create_chart", map[string]any{"folder_id": folder, "input": input})["chart"].(map[string]any)["id"].(string)
+	getChart, runChart := map[string]any{"id": chart}, map[string]any{"chart_id": chart}
+	query := map[string]any{"connection_id": m.connectionID, "sql": "SELECT 1"}
+	schema := map[string]any{"connection_id": m.connectionID}
+
+	refusedTool(t, ben, "get_chart", getChart)
+	refusedTool(t, ben, "run_chart", runChart)
+	refusedTool(t, ben, "delete_chart", getChart)
+	refusedTool(t, ben, "run_query", query)
+	refusedTool(t, ben, "get_schema", schema)
+	refusedTool(t, ben, "create_connection", map[string]any{"input": map[string]any{"name": "Mine"}})
+	refusedTool(t, ben, "get_connection", map[string]any{"id": m.connectionID})
+	if got := ask(t, ben, "list_connections", nil)["connections"]; len(got.([]any)) != 0 {
+		t.Errorf("Ben's app sees connections %v", got)
+	}
+	if text, _ := use(t, ben, "list_folders", nil); strings.Contains(text, "Finance") {
+		t.Errorf("Ben's app sees %s", text)
+	}
+
+	// What he's granted counts at once, in an app that is already connected.
+	m.exec(t, `INSERT INTO folder_grants (folder_id, user_id, level) VALUES ($1, $2, $3)`, folder, benID, testdb.Viewer)
+	m.exec(t, `INSERT INTO connection_grants (connection_id, user_id) VALUES ($1, $2)`, m.connectionID, benID)
+	ask(t, ben, "get_chart", getChart)
+	ask(t, ben, "run_query", query)
+	ask(t, ben, "get_schema", schema)
+	refusedTool(t, ben, "delete_chart", getChart)
+
+	// So does a lower role: Viewers run charts, but never see or write SQL.
+	m.exec(t, `UPDATE users SET role = 'viewer' WHERE id = $1`, benID)
+	refusedTool(t, ben, "run_query", query)
+	refusedTool(t, ben, "get_schema", schema)
+	refusedTool(t, ben, "create_folder", map[string]any{"name": "Mine"})
+	ask(t, ben, "run_chart", runChart)
+	if got := ask(t, ben, "get_chart", getChart)["chart"].(map[string]any)["sql"]; got != nil {
+		t.Errorf("a Viewer's app got the SQL %v", got)
+	}
+
+	m.exec(t, `UPDATE users SET deactivated_at = now() WHERE id = $1`, benID)
+	refusedTool(t, ben, "get_current_user", nil)
+	refusedTool(t, ben, "run_chart", runChart)
+}
+
+func TestTurningAIAppsOffStopsThoseConnected(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change")
+	ask(t, ai, "list_folders", nil)
+
+	admin := glintv1connect.NewSettingsServiceClient(m.person, m.url)
+	turn := func(on bool) error {
+		_, err := admin.UpdateAiSettings(t.Context(), connect.NewRequest(&glintv1.UpdateAiSettingsRequest{Settings: &glintv1.AiSettings{McpEnabled: on}}))
+		return err
+	}
+	if err := turn(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_folders"}); err == nil {
+		t.Error("a connected app still works")
+	}
+	for _, path := range []string{"/mcp", "/.well-known/oauth-protected-resource/mcp"} {
+		if code, _ := get(t, m.mcpURL+path); code != http.StatusForbidden {
+			t.Errorf("%s: got %d", path, code)
+		}
+	}
+	setup, err := glintv1connect.NewAppServiceClient(m.person, m.url).GetAppSetup(t.Context(), connect.NewRequest(&glintv1.GetAppSetupRequest{}))
+	if err != nil || setup.Msg.Enabled {
+		t.Errorf("setup = %v, %v", setup, err)
+	}
+
+	// The same token works again once it's back on.
+	if err := turn(true); err != nil {
+		t.Fatal(err)
+	}
+	ask(t, m.connectAI(t, "read"), "list_folders", nil)
+
+	m.exec(t, `UPDATE users SET role = 'editor'`)
+	wantCode(t, turn(false), connect.CodePermissionDenied)
+}
+
+func TestAIAppsAreOffUntilTurnedOn(t *testing.T) {
+	pool, err := database.Open(t.Context(), testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(t.Context(), pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := settings.NewStore(pool).MCPEnabled(t.Context()); err != nil || on {
+		t.Errorf("got %v, %v", on, err)
 	}
 }

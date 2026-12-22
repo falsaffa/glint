@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { ChartFilterValueSchema, type ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import type { RootState } from '../../store';
-import { hasChanges } from '../query/changes';
+import { canonicalJson } from '../query/changes';
 import { choiceToProto } from './value';
 
 /**
@@ -37,8 +37,24 @@ export function filterRequest({ query }: RootState): { filters: FilterValue[]; r
 }
 
 /**
- * How to run the page's query. A saved chart with no changes runs on the server
- * as saved, so it's run just as a document or alert would run it.
+ * Whether the page would run just what the saved chart runs: its SQL, on its
+ * database, with its filters. A new name or a new way of drawing it doesn't
+ * change what runs.
+ */
+function runsAsSaved({ query }: RootState): boolean {
+  const { saved } = query;
+  return (
+    saved !== null &&
+    query.sql === saved.sql &&
+    query.connectionId === saved.connectionId &&
+    canonicalJson(query.filters.list) === canonicalJson(saved.filters)
+  );
+}
+
+/**
+ * How to run the page's query. A saved chart whose SQL, database, and filters
+ * haven't changed runs on the server as saved, so it's run just as a document or
+ * alert would run it, and needs no Can query on the database.
  */
 export function runRequest(state: RootState): {
   filters: FilterValue[];
@@ -47,7 +63,7 @@ export function runRequest(state: RootState): {
 } {
   const request = filterRequest(state);
   const { saved, filters } = state.query;
-  if (!saved || request.refuse || hasChanges(state)) {
+  if (!saved || request.refuse || !runsAsSaved(state)) {
     return request;
   }
   const values = Object.entries(filters.values).map(([filterId, value]) =>

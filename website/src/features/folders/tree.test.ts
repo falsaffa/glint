@@ -9,8 +9,11 @@ const folder = (id: string, name: string, parentId: string | null = null, myFold
   parentId,
   private: myFolder,
   myFolder,
+  sharedMyFolder: false,
+  access: 'admin',
 });
 const folders = [
+  { ...folder('b', 'ben’s Folder'), sharedMyFolder: true },
   folder('f', 'finance'),
   folder('m', 'My Folder', null, true),
   folder('a', 'Analytics'),
@@ -19,8 +22,8 @@ const folders = [
   folder('q10', 'Q10', 'r'),
 ];
 
-test('lists My Folder first, then by name, ignoring case and counting numbers', () => {
-  expect(childrenOf(folders, null).map((item) => item.id)).toEqual(['m', 'a', 'f']);
+test('lists My Folder first, then shared My Folders, then by name, ignoring case and counting numbers', () => {
+  expect(childrenOf(folders, null).map((item) => item.id)).toEqual(['m', 'b', 'a', 'f']);
   expect(childrenOf(folders, 'r').map((item) => item.name)).toEqual(['Q2', 'Q10']);
 });
 

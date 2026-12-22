@@ -2,8 +2,6 @@ import { Alert, Anchor, AppShell, Button, Center, Group, Loader, Stack, Title } 
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
-import { ConnectionFormPage } from './features/connections/ConnectionFormPage';
-import { ConnectionsPage } from './features/connections/ConnectionsPage';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
@@ -13,15 +11,14 @@ import { fetchCurrentUser } from './features/session/sessionSlice';
 import { NewMenu } from './features/shell/NewMenu';
 import { SignInPage } from './features/session/SignInPage';
 import { UserMenu } from './features/session/UserMenu';
-import { StatusCard } from './features/status/StatusCard';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
 
 const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground'));
 
 const navigation = [
   { label: 'Browse', path: '/browse' },
-  { label: 'Connections', path: '/connections' },
-  { label: 'Status', path: '/status' },
+  { label: 'Settings', path: '/settings', adminOnly: true },
 ];
 
 export function App() {
@@ -90,7 +87,9 @@ function SignedInApp() {
               </Title>
             </Anchor>
             <Group component="nav" gap={4} aria-label="Main">
-              {navigation.map(({ label, path }) => {
+              {navigation
+                .filter(({ adminOnly }) => !adminOnly || session.user.role === 'admin')
+                .map(({ label, path }) => {
                 // Saved charts and dashboards are found in Browse.
                 const active =
                   pathname.startsWith(path) ||
@@ -112,7 +111,8 @@ function SignedInApp() {
             </Group>
           </Group>
           <Group gap="sm" wrap="nowrap">
-            <NewMenu />
+            {/* Viewers can't create anything. */}
+            {session.user.role !== 'viewer' && <NewMenu />}
             <UserMenu user={session.user} />
           </Group>
         </Group>
@@ -130,13 +130,19 @@ function SignedInApp() {
           <Route path="/charts/:chartId" element={<SavedChartPage />} />
           <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
           <Route path="/dashboards/:dashboardId/charts/:chartId" element={<DashboardChartPage />} />
-          <Route path="/connections" element={<ConnectionsPage />} />
-          <Route path="/connections/new" element={<ConnectionFormPage key="new" />} />
-          <Route path="/connections/:connectionId" element={<ConnectionFormPage key="edit" />} />
-          <Route path="/status" element={<StatusCard />} />
+          <Route path="/settings/*" element={<SettingsPage />} />
+          {/* Connections and Status moved into Settings. */}
+          <Route path="/connections/*" element={<MovedToSettings tab="connections" />} />
+          <Route path="/status" element={<Navigate to="/settings/status" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell.Main>
     </AppShell>
   );
+}
+
+/** Sends an old address on to the same page in Settings. */
+function MovedToSettings({ tab }: { tab: string }) {
+  const { pathname } = useLocation();
+  return <Navigate to={`/settings/${tab}${pathname.slice(`/${tab}`.length)}`} replace />;
 }

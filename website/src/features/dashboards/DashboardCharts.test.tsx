@@ -7,6 +7,7 @@ import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { DashboardChartPage } from './DashboardChartPage';
 import { DashboardPage } from './DashboardPage';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
@@ -76,7 +77,7 @@ beforeEach(() => {
       folderId: 'f',
       name: 'Sales',
       description: '',
-      version: 2n,
+      version: 2n, access: FolderAccess.ADMIN,
       filters: [],
       charts: [
         {
@@ -99,7 +100,7 @@ beforeEach(() => {
       Promise.resolve({ dashboard: { id, folderId: 'f', version: version + 1n, ...input } }),
     );
   api.listFolders.mockReset().mockResolvedValue({
-    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true }],
+    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN }],
   });
   api.listCharts.mockReset().mockResolvedValue({
     charts: [{ id: 'k1', folderId: 'm', name: 'Refunds', description: '', type: 'pie' }],
@@ -114,7 +115,7 @@ beforeEach(() => {
       connectionId: 'c1',
       sql: 'SELECT city, total FROM refunds',
       config,
-      version: 1n,
+      version: 1n, access: FolderAccess.ADMIN,
       filters: [{ id: 'x', name: 'Created at', targets: ['main/where/created_at'] }],
     },
   });

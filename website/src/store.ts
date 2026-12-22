@@ -6,12 +6,15 @@ import { dashboardReducer } from './features/dashboards/dashboardSlice';
 import { foldersReducer } from './features/folders/foldersSlice';
 import { queryReducer } from './features/query/querySlice';
 import { schemaReducer } from './features/query/schemaSlice';
+import { appsReducer } from './features/session/appsSlice';
 import { sessionReducer } from './features/session/sessionSlice';
+import { usersReducer } from './features/settings/usersSlice';
 import { statusReducer } from './features/status/statusSlice';
 
 export function createStore() {
   return configureStore({
     reducer: {
+      apps: appsReducer,
       connections: connectionsReducer,
       dashboard: dashboardReducer,
       folders: foldersReducer,
@@ -19,6 +22,7 @@ export function createStore() {
       schema: schemaReducer,
       session: sessionReducer,
       status: statusReducer,
+      users: usersReducer,
     },
     // These development-only checks walk the whole state after every action,
     // which is too slow with thousands of result rows in it.

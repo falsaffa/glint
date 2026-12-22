@@ -21,7 +21,7 @@ Run `make secrets` again whenever `dev.env` gains a secret, or if you delete Poc
 
 ## Connect an AI app
 
-`make secrets` registers Glint's MCP server with your local PocketID, so run it once more if you set up Glint before it had one. Sign in to Glint on the website first, since AI apps can only act for people who have. Then, in Claude Code:
+`make secrets` registers Glint's MCP server with your local PocketID, so run it once more if you set up Glint before it had one. Sign in to Glint on the website first, since AI apps can only act for people who have, and turn on AI apps in **Settings › AI**. Then, in Claude Code:
 
 ```sh
 claude mcp add --transport http --client-id glint-mcp glint http://localhost:1230/mcp

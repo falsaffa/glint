@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -15,18 +16,19 @@ service ConnectionService {
     option (mcp) = {hidden_because: "Creating a connection already tests it."};
   }
   // CreateConnection saves a connection, if Glint can connect with it, and
-  // starts a schema sync. AI apps: the password becomes part of the
+  // starts a schema sync. For admins. AI apps: the password becomes part of the
   // conversation, so first offer that the user adds the connection in Glint
   // instead. Never look for a password the user didn't give you.
   rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse) {
     option (mcp) = {effect: MCP_EFFECT_ADDS};
   }
   // GetConnection returns a connection's details, and how its last schema sync
-  // went.
+  // went. For admins.
   rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListConnections returns every customer database Glint can query.
+  // ListConnections returns the connections the caller can query. Admins can
+  // query them all.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -38,6 +40,17 @@ service ConnectionService {
   // database itself isn't touched. Charts that used it stay, but can't run.
   rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse) {
     option (mcp) = {hidden_because: "AI apps can add connections, but only people can change or delete them."};
+  }
+  // GetConnectionGrants says who is granted Can query on a connection: choosing
+  // it, reading its schema, and writing SQL on it. Admins can query every
+  // connection. For admins.
+  rpc GetConnectionGrants(GetConnectionGrantsRequest) returns (GetConnectionGrantsResponse) {
+    option (mcp) = {hidden_because: "Only people decide who has access to what."};
+  }
+  // SetConnectionGrants replaces who is granted Can query on a connection. For
+  // admins.
+  rpc SetConnectionGrants(SetConnectionGrantsRequest) returns (SetConnectionGrantsResponse) {
+    option (mcp) = {hidden_because: "Only people decide who has access to what."};
   }
 }
 
@@ -136,3 +149,20 @@ message DeleteConnectionRequest {
 }
 
 message DeleteConnectionResponse {}
+
+message GetConnectionGrantsRequest {
+  string connection_id = 1;
+}
+
+message GetConnectionGrantsResponse {
+  // Everyone first, then groups, then users, each by name.
+  repeated Principal principals = 1;
+}
+
+message SetConnectionGrantsRequest {
+  string connection_id = 1;
+  // Only who: names and the rest are ignored.
+  repeated Principal principals = 2;
+}
+
+message SetConnectionGrantsResponse {}

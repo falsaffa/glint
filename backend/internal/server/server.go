@@ -15,9 +15,11 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
+	"github.com/falsaffa/glint/backend/internal/settings"
 )
 
 // Services implement the API. Tests can leave out those they don't use.
@@ -28,6 +30,8 @@ type Services struct {
 	Dashboards  *dashboards.Service
 	// AppAddress is where AI apps reach the MCP server. It has no path.
 	AppAddress *url.URL
+	Settings   *settings.Service
+	Content    *content.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -39,7 +43,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc := http.NewServeMux()
 	limit := connect.WithReadMaxBytes(maxRequestBytes)
 	rpc.Handle(glintv1connect.NewSessionServiceHandler(&auth.SessionService{Auth: a}, limit))
-	rpc.Handle(glintv1connect.NewAppServiceHandler(&appService{address: services.AppAddress}, limit))
+	rpc.Handle(glintv1connect.NewAppServiceHandler(&appService{settings: services.Settings, address: services.AppAddress}, limit))
 	conns := services.Connections
 	rpc.Handle(glintv1connect.NewConnectionServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewSchemaServiceHandler(conns, limit))
@@ -48,14 +52,17 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
+	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
+	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 	return rpc
 }
 
 // MCP serves AI apps at services.AppAddress. Its tools call the same methods as
-// API, and need an access token in place of a session.
+// API, and need an access token in place of a session. While an admin has it
+// off, it refuses every request.
 func MCP(a *auth.Auth, services Services, database, queue Check) (http.Handler, error) {
-	return mcpserver.New(methods(a, services, database, queue), a, services.AppAddress)
+	return mcpserver.New(methods(a, services, database, queue), a, services.AppAddress, services.Settings.Store.MCPEnabled)
 }
 
 // API serves ConnectRPC, gRPC, and gRPC-Web, plus sign-in and a health check.
@@ -79,7 +86,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" {
+		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/invite/") || r.URL.Path == "/healthz" {
 			api.ServeHTTP(w, r)
 			return
 		}

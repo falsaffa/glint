@@ -4,7 +4,8 @@ import { shallowEqual } from 'react-redux';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { filterValueChanged, type ChartFilter } from '../query/querySlice';
-import { foundTextOptions } from './options';
+import { hasChanges } from '../query/changes';
+import { foundTextOptions, savedTextOptions } from './options';
 import { missingTargets } from './request';
 import { describeChoice, type FilterChoice } from './value';
 import { ListOpenContext, useListOpen, ValuePicker } from './ValuePicker';
@@ -38,7 +39,13 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
   // The database the conditions were found for.
   const connectionId = useAppSelector((state) => state.query.filters.found?.connectionId ?? null);
   const sql = useAppSelector((state) => state.query.filters.found?.sql ?? '');
-  const loadOptions = useCallback(() => foundTextOptions(connectionId, sql, targets), [connectionId, sql, targets]);
+  // A saved chart, as saved, reads its values through the chart, which needs only access to it.
+  const savedId = useAppSelector((state) => (state.query.saved && !hasChanges(state) ? state.query.saved.id : null));
+  const loadOptions = useCallback(
+    () =>
+      savedId ? savedTextOptions(savedId, filter.targets, targets) : foundTextOptions(connectionId, sql, targets),
+    [savedId, filter.targets, connectionId, sql, targets],
+  );
   const name = filter.name.trim() || 'Untitled filter';
 
   // What the SQL says, or what replaces it for now.

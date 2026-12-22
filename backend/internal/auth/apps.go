@@ -18,7 +18,8 @@ const appSignInAge = 30 * 24 * time.Hour
 
 // AppToken is what a valid access token from an AI app says.
 type AppToken struct {
-	// User is nil if they never signed in to Glint, or not recently enough.
+	// User is nil if they never signed in to Glint, not recently enough, or
+	// were deactivated.
 	User      *User
 	Scopes    []string
 	ExpiresAt time.Time
@@ -69,14 +70,15 @@ func (a *Auth) CheckAppToken(ctx context.Context, raw, audience string) (AppToke
 	return AppToken{}, fmt.Errorf("%w: %w", ErrNoSession, errors.Join(problems...))
 }
 
-// recentUser finds someone who signed in recently, or returns nil.
+// recentUser finds someone who signed in recently and may still, or returns
+// nil. Their role is what it is now, whatever it was when the app connected.
 func (s *Store) recentUser(ctx context.Context, provider, subject string) (*User, error) {
 	var u User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, email, name FROM users
-		WHERE provider = $1 AND subject = $2 AND last_sign_in_at > $3`,
+		SELECT id, email, name, role FROM users
+		WHERE provider = $1 AND subject = $2 AND last_sign_in_at > $3 AND deactivated_at IS NULL`,
 		provider, subject, time.Now().Add(-appSignInAge),
-	).Scan(&u.ID, &u.Email, &u.Name)
+	).Scan(&u.ID, &u.Email, &u.Name, &u.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

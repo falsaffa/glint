@@ -75,8 +75,12 @@ export function DashboardFilterBar({
   );
 }
 
-/** Reads a text filter's values from every column it's linked to. */
-function useOptions(dashboard: Dashboard, links: FilterLink[]) {
+/**
+ * Reads a text filter's values from every column it's linked to. A saved
+ * dashboard's charts read them through the dashboard, which needs only access
+ * to it; charts being edited, from their SQL.
+ */
+function useOptions(dashboard: Dashboard, links: FilterLink[], saved: boolean) {
   return useCallback(
     () =>
       textOptions(
@@ -84,11 +88,15 @@ function useOptions(dashboard: Dashboard, links: FilterLink[]) {
           const chart = dashboard.charts.find((c) => c.id === link.chartId);
           const filter = chart?.filters.find((f) => f.id === link.filterId);
           return chart && filter
-            ? filter.targets.map((target) => ({ connectionId: chart.connectionId, sql: chart.sql, target }))
+            ? filter.targets.map((target) =>
+                saved
+                  ? { dashboardId: dashboard.id, chartId: chart.id, target }
+                  : { connectionId: chart.connectionId, sql: chart.sql, target },
+              )
             : [];
         }),
       ),
-    [dashboard, links],
+    [dashboard, links, saved],
   );
 }
 
@@ -106,7 +114,8 @@ function ValueChip({
   const { closeOnEscape, onListOpen } = useListOpen();
   const chosen = useAppSelector((state) => state.dashboard.values[filter.id] ?? null);
   const value = currentValue(filter, chosen ? { [filter.id]: chosen } : {});
-  const loadOptions = useOptions(dashboard, filter.links);
+  // Outside editing, the dashboard is as saved.
+  const loadOptions = useOptions(dashboard, filter.links, true);
   const unlinked = filter.links.length === 0;
   const text = unlinked ? notLinked : value ? describeChoice(value) : 'Each chart’s own';
 
@@ -336,7 +345,7 @@ function Settings({
 function StartsAs({ dashboard, filter }: { dashboard: Dashboard; filter: DashboardFilter }) {
   const dispatch = useAppDispatch();
   const [choosing, setChoosing] = useState(false);
-  const loadOptions = useOptions(dashboard, filter.links);
+  const loadOptions = useOptions(dashboard, filter.links, false);
   const set = (value: FilterChoice | null) => dispatch(dashboardFilterStartsAs({ id: filter.id, value }));
   return (
     <Stack gap={6}>

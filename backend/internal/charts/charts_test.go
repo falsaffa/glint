@@ -2,6 +2,7 @@ package charts_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -32,11 +33,17 @@ type fixture struct {
 
 // fakeRunner finds filters without a schema, and records what it's asked to
 // run. The real one is tested with the connections.
-type fakeRunner struct{ runs []run }
+type fakeRunner struct{ runs, listed []run }
 
 type run struct {
 	connectionID, sql string
 	values            []*glintv1.FilterValue
+}
+
+// ListValues offers two cities for any text target, and records what it was asked.
+func (r *fakeRunner) ListValues(_ context.Context, connectionID, sql, target string) (*glintv1.ListFilterValuesResponse, error) {
+	r.listed = append(r.listed, run{connectionID: connectionID, sql: sql + " " + target})
+	return &glintv1.ListFilterValuesResponse{Values: []string{"Leeds", "York"}, FromColumn: true}, nil
 }
 
 func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
@@ -71,7 +78,15 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
 	store := auth.NewStore(f.pool)
-	token, err := store.SignIn(t.Context(), auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject})
+	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	token, err := store.SignIn(t.Context(), id)
+	if errors.Is(err, auth.ErrNotInvited) {
+		// Glint is invitation only, so add them first.
+		if _, err := store.AddUser(t.Context(), id, auth.RoleEditor); err != nil {
+			t.Fatal(err)
+		}
+		token, err = store.SignIn(t.Context(), id)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +118,10 @@ func (f *fixture) folder(t *testing.T, ctx context.Context, parentID, name strin
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An organization folder everyone can edit, as before folders had permissions.
+	if parentID == "" {
+		testdb.ShareWithEveryone(t, f.pool, res.Msg.Folder.Id, testdb.Editor)
+	}
 	return res.Msg.Folder.Id
 }
 
@@ -114,6 +133,11 @@ func (f *fixture) connection(t *testing.T, name string) string {
 		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode)
 		VALUES (gen_random_uuid(), $1, 'db', 5432, 'shop', 'reader', '\x00', 'disable') RETURNING id`, name).Scan(&id)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Everyone can query it, as on an install from before connections had permissions.
+	if _, err := f.pool.Exec(t.Context(), `
+		INSERT INTO connection_grants (connection_id, group_id) SELECT $1, id FROM groups WHERE everyone`, id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -209,8 +233,8 @@ func TestChartsInMyFolderArePrivate(t *testing.T) {
 	_, err = f.MoveChart(ada, connect.NewRequest(&glintv1.MoveChartRequest{Id: chart.Id, FolderId: f.myFolder(t, bob)}))
 	wantCode(t, err, connect.CodeNotFound)
 
-	// Moving the folder out of My Folder shares the chart in it.
-	if _, err := f.folders.MoveFolder(ada, connect.NewRequest(&glintv1.MoveFolderRequest{Id: drafts})); err != nil {
+	// Moving the folder out of My Folder, into a shared folder, shares the chart in it.
+	if _, err := f.folders.MoveFolder(ada, connect.NewRequest(&glintv1.MoveFolderRequest{Id: drafts, ParentId: shared})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.get(bob, chart.Id); err != nil {
@@ -520,5 +544,85 @@ func TestRunningAChartUsesItsOwnSQLAndFilters(t *testing.T) {
 	}
 	if _, err := runChart(ada); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a chart without a database gave %v", err)
+	}
+}
+
+func TestViewersNeverGetTheSQL(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	finance := f.folder(t, ada, "", "Finance")
+	conn := f.connection(t, "Shop")
+	in := filtered(conn, &glintv1.ChartFilter{
+		Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"},
+	})
+	in.Sql = "SELECT count(*) AS n FROM orders WHERE status = 'paid'"
+	chart := f.create(t, ada, finance, in)
+	if chart.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || chart.Sql == "" {
+		t.Fatalf("Ada's chart: %v", chart)
+	}
+
+	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	cy := f.signIn(t, "cy")
+	got, err := f.get(cy, chart.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Finance is shared with Everyone as Editor, but Cy is a Viewer.
+	if got.Sql != "" || got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || len(got.Filters) != 1 {
+		t.Fatalf("Cy got %v", got)
+	}
+
+	// The filter still offers its values, from the SQL the server has.
+	res, err := f.ListChartFilterValues(cy, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "main/where/status"}))
+	if err != nil || len(res.Msg.Values) != 2 || !res.Msg.FromColumn {
+		t.Fatalf("got %v, %v", res, err)
+	}
+	if want := (run{connectionID: conn, sql: in.Sql + " main/where/status"}); len(f.runner.listed) != 1 || f.runner.listed[0].sql != want.sql {
+		t.Fatalf("listed %v", f.runner.listed)
+	}
+	// But only for its filters' targets.
+	_, err = f.ListChartFilterValues(cy, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "main/where/created_at"}))
+	wantCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestWithoutCanQueryTheSQLCantChange(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	ben := f.signIn(t, "ben")
+	finance := f.folder(t, ada, "", "Finance")
+	conn := f.connection(t, "Shop")
+	chart := f.create(t, ada, finance, filtered(conn))
+	// Only admins can query Shop now.
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connection_grants`); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := f.get(ben, chart.Id)
+	if err != nil || got.CanQuery || got.Sql == "" {
+		t.Fatalf("Ben got %v, %v", got, err)
+	}
+	// He can still change how it's drawn, and it still runs.
+	redrawn := filtered(conn)
+	redrawn.Name = "Orders by day"
+	saved, err := f.UpdateChart(ben, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: redrawn}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.RunChart(ben, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id})); err != nil {
+		t.Fatal(err)
+	}
+	// But not its SQL, nor make a chart with SQL of his own.
+	rewritten := filtered(conn)
+	rewritten.Sql = "SELECT * FROM customers"
+	_, err = f.UpdateChart(ben, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: saved.Msg.Chart.Version, Input: rewritten}))
+	wantCode(t, err, connect.CodePermissionDenied)
+	_, err = f.CreateChart(ben, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: finance, Input: rewritten}))
+	wantCode(t, err, connect.CodePermissionDenied)
+
+	// Ada, an Admin, can query every connection.
+	if got, err := f.get(ada, chart.Id); err != nil || !got.CanQuery {
+		t.Fatalf("Ada got %v, %v", got, err)
 	}
 }

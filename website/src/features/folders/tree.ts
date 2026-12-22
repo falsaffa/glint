@@ -1,13 +1,24 @@
-import type { Folder } from './foldersSlice';
+import { atLeast, type Folder } from './foldersSlice';
 
 const byName = (a: Folder, b: Folder) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
 
-/** The folders directly inside a folder, or at the top for null, in alphabetical order. My Folder comes first. */
+const rank = (folder: Folder) => (folder.myFolder ? 0 : folder.sharedMyFolder ? 1 : 2);
+
+/**
+ * The folders directly inside a folder, or at the top for null, in alphabetical
+ * order. My Folder comes first, then other people's shared with the user.
+ */
 export function childrenOf(folders: Folder[], parentId: string | null): Folder[] {
-  return folders
-    .filter((folder) => folder.parentId === parentId)
-    .sort((a, b) => Number(b.myFolder) - Number(a.myFolder) || byName(a, b));
+  return folders.filter((folder) => folder.parentId === parentId).sort((a, b) => rank(a) - rank(b) || byName(a, b));
+}
+
+/** Whether a folder is a My Folder, the user's own or someone else's, rather than the organization's. */
+export const isPersonal = (folder: Folder) => folder.myFolder || folder.sharedMyFolder;
+
+/** Folders the user can't put things in, because they can only view them, if that. */
+export function readOnly(folders: Folder[]): Set<string> {
+  return new Set(folders.filter((folder) => !atLeast(folder.access, 'editor')).map((folder) => folder.id));
 }
 
 /** The folders from the top down to this one, inclusive. Empty if it isn't there. */

@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 
 import type { Folder } from './foldersSlice';
 import { FolderIcon } from '../../components/icons';
-import { childrenOf, pathTo } from './tree';
+import { childrenOf, isPersonal, pathTo } from './tree';
 
 interface Props {
   folders: Folder[];
@@ -15,7 +15,7 @@ interface Props {
   linkTo?: (id: string) => string;
   /** A folder to show open before anything is selected, such as where the item being moved is now. */
   reveal?: string | null;
-  /** Folders that can't be chosen, along with everything inside them. */
+  /** Folders that can't be chosen. They still open, to choose what's inside. */
   disabled?: Set<string>;
   /** Makes the Organization heading a choice too, for the top of the organization's folders. */
   topLevel?: { selected: boolean; onSelect: () => void };
@@ -27,7 +27,7 @@ interface Props {
   organizationProps?: Record<string, unknown>;
 }
 
-/** My Folder, then the organization's folders, each opening to show what's inside. */
+/** My Folder, then other people's shared with the user, then the organization's folders, each opening to show what's inside. */
 export function FolderTree({
   folders,
   selected,
@@ -50,8 +50,8 @@ export function FolderTree({
   }
   const navigate = useNavigate();
   const top = childrenOf(folders, null);
-  const mine = top.filter((folder) => folder.myFolder);
-  const shared = top.filter((folder) => !folder.myFolder);
+  const mine = top.filter(isPersonal);
+  const shared = top.filter((folder) => !isPersonal(folder));
 
   function toggle(id: string, opened: boolean) {
     const next = new Set(open);
@@ -80,6 +80,7 @@ export function FolderTree({
       onClick: (event: MouseEvent) => {
         if (off) {
           event.preventDefault();
+          toggle(folder.id, !open.has(folder.id));
           return;
         }
         toggle(folder.id, folder.id !== selected || !open.has(folder.id));

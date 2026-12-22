@@ -1,6 +1,6 @@
 import { sql, type SQLNamespace } from '@codemirror/lang-sql';
-import { Prec } from '@codemirror/state';
-import { keymap, type EditorView } from '@codemirror/view';
+import { EditorState, Prec } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
 import { useMemo } from 'react';
 
 import { CodeEditor, type TextSpan } from '../../components/CodeEditor';
@@ -16,6 +16,8 @@ interface Props {
   onRun: () => void;
   /** Parts of the SQL to point out. */
   highlighted?: TextSpan[] | null;
+  /** Shows the SQL without letting it change, such as for someone who can't query its database. */
+  readOnly?: boolean;
 }
 
 function language(tables: SchemaTable[], dialect: Dialect) {
@@ -42,8 +44,11 @@ function format(view: EditorView, dialect: Dialect) {
 }
 
 /** A SQL editor that suggests the connection's tables and columns. ⌘ or Ctrl + Shift + F formats it. */
-export function SqlEditor({ value, tables, dialect, onChange, onRun, highlighted }: Props) {
-  const extensions = useMemo(() => language(tables, dialect), [tables, dialect]);
+export function SqlEditor({ value, tables, dialect, onChange, onRun, highlighted, readOnly = false }: Props) {
+  const extensions = useMemo(
+    () => [language(tables, dialect), readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []],
+    [tables, dialect, readOnly],
+  );
   return (
     <CodeEditor
       label="SQL"

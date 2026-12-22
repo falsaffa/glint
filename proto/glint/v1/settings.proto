@@ -1,0 +1,340 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+import "glint/v1/session.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// SettingsService is Glint's administration: its own settings, its users, and
+// invitations. Only admins may use it.
+service SettingsService {
+  // GetGeneral returns Glint's general settings.
+  rpc GetGeneral(GetGeneralRequest) returns (GetGeneralResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateGeneral replaces Glint's general settings.
+  rpc UpdateGeneral(UpdateGeneralRequest) returns (UpdateGeneralResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
+  // GetAiSettings says whether AI apps can use Glint.
+  rpc GetAiSettings(GetAiSettingsRequest) returns (GetAiSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateAiSettings turns AI apps on or off. Off takes effect at once, for
+  // those already connected too.
+  rpc UpdateAiSettings(UpdateAiSettingsRequest) returns (UpdateAiSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
+  // Lists users, and invitations not yet used.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateUser changes a user's role.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // Signs the user out everywhere, and refuses their next sign-in.
+  rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // ReactivateUser lets a deactivated user sign in again.
+  rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
+  // Sets up the person's PocketID account and emails them a link.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateInvitation changes the role and groups an invitation gives.
+  rpc UpdateInvitation(UpdateInvitationRequest) returns (UpdateInvitationResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // Emails a new link. The old one stops working.
+  rpc ResendInvitation(ResendInvitationRequest) returns (ResendInvitationResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // Makes a new link to send another way. The old one stops working.
+  rpc CreateInvitationLink(CreateInvitationLinkRequest) returns (CreateInvitationLinkResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // RevokeInvitation makes an invitation's link stop working.
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
+  // Sets the groups a user is in, other than Everyone.
+  rpc SetUserGroups(SetUserGroupsRequest) returns (SetUserGroupsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
+  // ListGroups returns every group.
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // Returns a group with its members. Everyone's members are every user.
+  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // CreateGroup makes an empty group.
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // RenameGroup changes a group's name.
+  rpc RenameGroup(RenameGroupRequest) returns (RenameGroupResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // DeleteGroup deletes a group, and what it was granted.
+  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // AddGroupMembers adds users to a group.
+  rpc AddGroupMembers(AddGroupMembersRequest) returns (AddGroupMembersResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // RemoveGroupMember takes a user out of a group.
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+}
+
+// Who can create folders at the top level.
+enum TopLevelFolders {
+  TOP_LEVEL_FOLDERS_UNSPECIFIED = 0;
+  TOP_LEVEL_FOLDERS_EDITORS = 1;
+  TOP_LEVEL_FOLDERS_ADMINS = 2;
+}
+
+message General {
+  TopLevelFolders top_level_folders = 1;
+}
+
+message GetGeneralRequest {}
+
+message GetGeneralResponse {
+  General general = 1;
+}
+
+message UpdateGeneralRequest {
+  General general = 1;
+}
+
+message UpdateGeneralResponse {
+  General general = 1;
+}
+
+message AiSettings {
+  // Whether AI apps can use Glint through its MCP server.
+  bool mcp_enabled = 1;
+}
+
+message GetAiSettingsRequest {}
+
+message GetAiSettingsResponse {
+  AiSettings settings = 1;
+}
+
+message UpdateAiSettingsRequest {
+  AiSettings settings = 1;
+}
+
+message UpdateAiSettingsResponse {
+  AiSettings settings = 1;
+}
+
+message Account {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  Role role = 4;
+  google.protobuf.Timestamp last_sign_in_at = 5;
+  bool deactivated = 6;
+  // The groups they're in, other than Everyone, by name.
+  repeated GroupRef groups = 7;
+}
+
+// A group's ID and name.
+message GroupRef {
+  string id = 1;
+  string name = 2;
+}
+
+message Group {
+  string id = 1;
+  string name = 2;
+  // The built-in group every user is in. It can't be renamed, deleted, or have
+  // its members changed.
+  bool everyone = 3;
+  uint32 member_count = 4;
+}
+
+message Invitation {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  Role role = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // Empty when the admin who sent it is gone.
+  string invited_by = 7;
+  // The groups they join on accepting it.
+  repeated GroupRef groups = 8;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated Account users = 1;
+  repeated Invitation invitations = 2;
+  // Without email, admins send invitation links themselves.
+  bool email_configured = 3;
+  // Without PocketID's API key, Glint can't invite anyone.
+  bool invitations_configured = 4;
+}
+
+message UpdateUserRequest {
+  string id = 1;
+  Role role = 2;
+}
+
+message UpdateUserResponse {
+  Account user = 1;
+}
+
+message DeactivateUserRequest {
+  string id = 1;
+}
+
+message DeactivateUserResponse {
+  Account user = 1;
+}
+
+message ReactivateUserRequest {
+  string id = 1;
+}
+
+message ReactivateUserResponse {
+  Account user = 1;
+}
+
+message CreateInvitationRequest {
+  string name = 1;
+  string email = 2;
+  Role role = 3;
+  repeated string group_ids = 4;
+}
+
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+  // The link, which is shown only now. Without email, the admin sends it.
+  string link = 2;
+  bool emailed = 3;
+  // Why the email wasn't sent, when email is set up but sending failed. The
+  // invitation is still made, and the link still works.
+  string email_error = 4;
+}
+
+// Sets both the role and the groups.
+message UpdateInvitationRequest {
+  string id = 1;
+  Role role = 2;
+  repeated string group_ids = 3;
+}
+
+message UpdateInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message ResendInvitationRequest {
+  string id = 1;
+}
+
+message ResendInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message CreateInvitationLinkRequest {
+  string id = 1;
+}
+
+message CreateInvitationLinkResponse {
+  Invitation invitation = 1;
+  string link = 2;
+}
+
+message RevokeInvitationRequest {
+  string id = 1;
+}
+
+message RevokeInvitationResponse {}
+
+message SetUserGroupsRequest {
+  string user_id = 1;
+  repeated string group_ids = 2;
+}
+
+message SetUserGroupsResponse {
+  Account user = 1;
+}
+
+message ListGroupsRequest {}
+
+message ListGroupsResponse {
+  // Everyone first, then the rest by name.
+  repeated Group groups = 1;
+}
+
+message GetGroupRequest {
+  string id = 1;
+}
+
+message GetGroupResponse {
+  Group group = 1;
+  repeated Account members = 2;
+}
+
+message CreateGroupRequest {
+  string name = 1;
+}
+
+message CreateGroupResponse {
+  Group group = 1;
+}
+
+message RenameGroupRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenameGroupResponse {
+  Group group = 1;
+}
+
+message DeleteGroupRequest {
+  string id = 1;
+}
+
+message DeleteGroupResponse {}
+
+message AddGroupMembersRequest {
+  string group_id = 1;
+  repeated string user_ids = 2;
+}
+
+message AddGroupMembersResponse {
+  Group group = 1;
+}
+
+message RemoveGroupMemberRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message RemoveGroupMemberResponse {
+  Group group = 1;
+}

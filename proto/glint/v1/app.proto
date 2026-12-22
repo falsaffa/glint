@@ -21,4 +21,6 @@ message GetAppSetupResponse {
   string mcp_url = 1;
   // For apps on someone's own computer, which may not be able to identify themselves.
   string client_id = 2;
+  // Whether an admin has turned AI apps on. While they're off, none can connect.
+  bool enabled = 3;
 }

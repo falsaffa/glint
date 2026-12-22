@@ -46,6 +46,7 @@ type SchemaServiceClient interface {
 	// database, as of its last sync.
 	GetSchema(context.Context, *connect.Request[v1.GetSchemaRequest]) (*connect.Response[v1.GetSchemaResponse], error)
 	// SyncSchema starts a sync in the background. Follow it with GetConnection.
+	// For admins.
 	SyncSchema(context.Context, *connect.Request[v1.SyncSchemaRequest]) (*connect.Response[v1.SyncSchemaResponse], error)
 }
 
@@ -97,6 +98,7 @@ type SchemaServiceHandler interface {
 	// database, as of its last sync.
 	GetSchema(context.Context, *connect.Request[v1.GetSchemaRequest]) (*connect.Response[v1.GetSchemaResponse], error)
 	// SyncSchema starts a sync in the background. Follow it with GetConnection.
+	// For admins.
 	SyncSchema(context.Context, *connect.Request[v1.SyncSchemaRequest]) (*connect.Response[v1.SyncSchemaResponse], error)
 }
 

@@ -1,9 +1,12 @@
 package database_test
 
 import (
+	"slices"
 	"sync"
 	"testing"
+	"testing/fstest"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
@@ -32,6 +35,34 @@ func TestMigrateTwiceMakesNoFurtherChanges(t *testing.T) {
 	}
 	if second != 0 {
 		t.Fatalf("expected no migrations on the second run, got %d", second)
+	}
+}
+
+// A migration from a branch that merged second can sort before one a database
+// already has. It still runs.
+func TestMigrateAppliesOutOfOrder(t *testing.T) {
+	pool, err := database.Open(t.Context(), testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	sql := func(table string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE " + table + " (id int);\n")}
+	}
+	files := fstest.MapFS{
+		"00001_first.sql":              sql("first"),
+		"20261222120000_from_main.sql": sql("from_main"),
+	}
+	if n, err := database.Migrate(t.Context(), pool, files); err != nil || n != 2 {
+		t.Fatalf("ran %d: %v", n, err)
+	}
+	files["20261222090000_from_a_branch.sql"] = sql("from_a_branch")
+	if n, err := database.Migrate(t.Context(), pool, files); err != nil || n != 1 {
+		t.Fatalf("ran %d: %v", n, err)
+	}
+	if _, err := pool.Exec(t.Context(), "SELECT * FROM from_a_branch"); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -106,5 +137,130 @@ func TestDashboardGridDoublesPlaces(t *testing.T) {
 	}
 	if got := place(); got != [4]int{8, 3, 8, 6} {
 		t.Fatalf("after going back to 16 columns: %v", got)
+	}
+}
+
+// On an existing install, the first user becomes the Admin and everyone else an
+// Editor, so nobody loses what they could do.
+func TestExistingUsersGetRoles(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO users (provider, subject, email, name, created_at) VALUES
+			('pocketid', 'b', 'ben@example.com', 'Ben', now() - interval '1 day'),
+			('pocketid', 'a', 'ada@example.com', 'Ada', now() - interval '2 days'),
+			('pocketid', 'c', 'cy@example.com', 'Cy', now())`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `SELECT name || ':' || role FROM users ORDER BY name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Ada:admin", "Ben:editor", "Cy:editor"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestExistingFoldersKeepTheirAccess(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 12); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO users (id, provider, subject, email, name, role) VALUES
+			('00000000-0000-0000-0000-00000000000a', 'pocketid', 'a', 'ada@example.com', 'Ada', 'admin');
+		INSERT INTO folders (id, name, parent_id, owner_id, my_folder, created_by) VALUES
+			('00000000-0000-0000-0000-000000000001', 'Finance', NULL, NULL, false, '00000000-0000-0000-0000-00000000000a'),
+			('00000000-0000-0000-0000-000000000002', 'Payroll', '00000000-0000-0000-0000-000000000001', NULL, false, NULL),
+			('00000000-0000-0000-0000-000000000003', 'My Folder', NULL, '00000000-0000-0000-0000-00000000000a', true, '00000000-0000-0000-0000-00000000000a')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `
+		SELECT f.name || ':' || coalesce(u.name, gr.name) || ':' || g.level
+		FROM folder_grants g JOIN folders f ON f.id = g.folder_id
+		LEFT JOIN users u ON u.id = g.user_id LEFT JOIN groups gr ON gr.id = g.group_id
+		ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Everyone edits the top folder and so what's in it, its creator is its
+	// Admin, and My Folder stays its owner's alone.
+	if want := []string{"Finance:Ada:3", "Finance:Everyone:2"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestExistingConnectionsStayQueryable(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 13); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode)
+		VALUES (gen_random_uuid(), 'Shop', 'db', 5432, 'shop', 'reader', '\x00', 'disable')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var who string
+	if err := pool.QueryRow(ctx, `
+		SELECT c.name || ':' || g.name FROM connection_grants cg
+		JOIN connections c ON c.id = cg.connection_id JOIN groups g ON g.id = cg.group_id`).Scan(&who); err != nil {
+		t.Fatal(err)
+	}
+	if who != "Shop:Everyone" {
+		t.Fatalf("got %s", who)
 	}
 }

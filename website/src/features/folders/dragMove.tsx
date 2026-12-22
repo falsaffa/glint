@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 
 import { organizationTop } from './FolderPicker';
-import type { Folder } from './foldersSlice';
+import { atLeast, type Folder } from './foldersSlice';
 import { withDescendants } from './tree';
 
 /*
@@ -18,7 +18,6 @@ export interface Dragged {
   name: string;
   /** Where it is now: a folder's id, or `organizationTop`. */
   from: string;
-  private: boolean;
 }
 
 interface DragMove {
@@ -38,12 +37,14 @@ const type = 'application/x-glint-item';
 
 interface ProviderProps {
   folders: Folder[];
+  /** Whether folders can go at the top level. */
+  canCreateTopLevel: boolean;
   /** Called with a valid move. */
   onMove: (item: Dragged, target: string) => void;
   children: ReactNode;
 }
 
-export function DragMoveProvider({ folders, onMove, children }: ProviderProps) {
+export function DragMoveProvider({ folders, canCreateTopLevel, onMove, children }: ProviderProps) {
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
@@ -51,12 +52,16 @@ export function DragMoveProvider({ folders, onMove, children }: ProviderProps) {
     if (!item || target === item.from) {
       return false;
     }
-    if (item.kind !== 'folder') {
-      // A chart or dashboard goes in a folder.
-      return target !== organizationTop;
+    if (target === organizationTop) {
+      // Only folders go at the top, and only if the setting allows it.
+      return item.kind === 'folder' && canCreateTopLevel;
+    }
+    const folder = folders.find((f) => f.id === target);
+    if (!folder || !atLeast(folder.access, 'editor')) {
+      return false;
     }
     // A folder can't go inside itself.
-    return target === organizationTop || !withDescendants(folders, item.id).has(target);
+    return item.kind !== 'folder' || !withDescendants(folders, item.id).has(target);
   };
 
   const value: DragMove = {

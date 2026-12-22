@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
+import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { Workspace } from '../query/QueryPage';
 import { connectionChanged, dashboardChartOpened, editorSnapshot, newChartStarted } from '../query/querySlice';
@@ -145,14 +146,14 @@ export function DashboardChartPage() {
   if (items === null || !open) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
   }
-  if (items.length === 0) {
+  const locked = chart?.canQuery === false && chart.connectionId !== null;
+  // A new chart needs a database the user can query.
+  if (items.length === 0 && !locked) {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
           <Text>Connect a Postgres database to make a chart.</Text>
-          <Button component={Link} to="/connections/new">
-            Add connection
-          </Button>
+          <AddConnection />
         </Stack>
       </Card>
     );
@@ -164,6 +165,7 @@ export function DashboardChartPage() {
         connection={items.find((c) => c.id === connectionId) ?? null}
         connections={items}
         onConnectionChange={(id) => dispatch(connectionChanged(id))}
+        locked={locked}
         above={
           <Group gap={6} wrap="nowrap" mb={-6}>
             <Tooltip label="Back to the dashboard">

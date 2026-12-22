@@ -17,6 +17,7 @@ Read before starting work:
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434) |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, or the chart config |
+| `make migration name=add_widgets` | Add a migration named by the current time |
 | `make image` | Build the Docker image |
 
 ## Layout
@@ -24,6 +25,9 @@ Read before starting work:
 - `proto/`: API definitions. Never edit the generated code in `backend/gen` or `website/src/gen`.
 - `backend/`: Go server. `cmd/glint` wires it together; packages live in `internal/`.
 - `backend/migrations/`: goose SQL files, run on startup. Never edit one that has been merged; add a new one.
+  - Name new migrations by the time they were made, in UTC, never with the next serial number: `20261222153000_add_widgets.sql`, made with `make migration`. Several branches can then add migrations at once without clashing. `00001` to `00014` keep their names, and a test enforces the rest.
+  - Glint applies a migration even when it sorts before one a database already has, so merge order doesn't matter.
+  - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
@@ -40,7 +44,8 @@ Read before starting work:
 - `/playground/charts` is public, so it must never call the API.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
-- MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/009-mcp.md`.
+- MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/010-mcp.md`.
+- An AI app acts as the person who connected it, with their current role and access. Methods that change who has access, and all of Settings, stay hidden from AI apps. Admins turn MCP on or off in Settings › AI, which is checked on every request.
 - AI apps can read and add connections, but never change or delete them. No other method that takes or returns a password or token may be exposed over MCP.
 - AI apps get their access tokens, which are JWTs, from PocketID. Glint only checks them (`backend/internal/auth/apps.go`). The website still uses session tokens.
 - All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.

@@ -7,6 +7,7 @@ import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
 import { columnLabel, utf16Positions } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
+import type { Access } from '../folders/foldersSlice';
 
 export interface QueryResult {
   columns: { name: string; type: string }[];
@@ -48,9 +49,14 @@ export interface SavedChart {
   description: string;
   /** Null if its connection was deleted. */
   connectionId: string | null;
+  /** Empty for a Viewer, who never gets a chart's SQL. */
   sql: string;
   draft: ChartDraft;
   filters: ChartFilter[];
+  /** The user's access to the chart's folder. Below Editor, the chart opens read-only. */
+  access: Access;
+  /** Whether the user can query its database, and so change its SQL. */
+  canQuery: boolean;
 }
 
 /** A Chart Filter: a name for some conditions in the SQL, whose value can be changed. */

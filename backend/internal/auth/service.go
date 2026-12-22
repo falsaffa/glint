@@ -19,7 +19,7 @@ type SessionService struct {
 func (s *SessionService) GetCurrentUser(ctx context.Context, _ *connect.Request[glintv1.GetCurrentUserRequest]) (*connect.Response[glintv1.GetCurrentUserResponse], error) {
 	user := CurrentUser(ctx)
 	return connect.NewResponse(&glintv1.GetCurrentUserResponse{
-		User: &glintv1.User{Id: user.ID, Email: user.Email, Name: user.Name},
+		User: &glintv1.User{Id: user.ID, Email: user.Email, Name: user.Name, Role: RoleToProto(user.Role)},
 	}), nil
 }
 

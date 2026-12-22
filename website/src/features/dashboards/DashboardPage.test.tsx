@@ -5,6 +5,7 @@ import { createStore } from '../../store';
 import { renderRoutes } from '../../test-utils';
 import { DashboardPage } from './DashboardPage';
 import { openDashboard } from './dashboardSlice';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
@@ -48,7 +49,7 @@ const result = (rows: string[][]) => ({
 });
 
 const sales = (charts: object[]) => ({
-  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, charts, filters: [] },
+  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, access: FolderAccess.ADMIN, charts, filters: [] },
 });
 
 beforeEach(() => {
@@ -56,8 +57,8 @@ beforeEach(() => {
   api.createDashboard.mockReset();
   api.listFolders.mockReset().mockResolvedValue({
     folders: [
-      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
-      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false, access: FolderAccess.ADMIN },
     ],
   });
   api.getDashboard
@@ -370,4 +371,19 @@ test('a new dashboard opens in edit mode', async () => {
     state: { edit: true },
   });
   expect(await screen.findByRole('textbox', { name: 'Dashboard name' })).toBeTruthy();
+});
+
+test('with Viewer access, Edit says why it’s off, and E does nothing', async () => {
+  const viewing = sales([chart('a', 'Revenue', 0, 0)]);
+  viewing.dashboard.access = FolderAccess.VIEWER;
+  api.getDashboard.mockResolvedValue(viewing);
+  renderPage();
+  await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
+  const edit = screen.getByRole('button', { name: 'Edit' });
+  expect(edit.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(edit);
+  fireEvent.keyDown(document.body, { key: 'e' });
+  expect(screen.queryByRole('button', { name: 'Move Revenue' })).toBeNull();
+  fireEvent.mouseEnter(edit);
+  expect(await screen.findByText('You can only view this dashboard.')).toBeTruthy();
 });

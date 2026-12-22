@@ -56,6 +56,7 @@ export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE_
 export const StatusService: GenService<{
   /**
    * GetStatus reports whether Glint's own database and job queue are working.
+   * For admins.
    *
    * @generated from rpc glint.v1.StatusService.GetStatus
    */

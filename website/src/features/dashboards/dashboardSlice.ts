@@ -23,6 +23,7 @@ import {
   type Kind,
 } from '../filters/value';
 import type { ChartFilter, QueryResult } from '../query/querySlice';
+import { accessFromProto, type Access } from '../folders/foldersSlice';
 import { arrange, floatUp, placeAtBottom, type Place } from './layout';
 
 export interface DashboardChart {
@@ -37,6 +38,11 @@ export interface DashboardChart {
   place: Place;
   /** Its own filters, as a saved chart has. */
   filters: ChartFilter[];
+  /**
+   * False when the user can't query its database, so its SQL can't change.
+   * Unset for a chart made or changed here, which they could query.
+   */
+  canQuery?: boolean;
 }
 
 /** One of a dashboard chart's filters. */
@@ -66,6 +72,8 @@ export interface Dashboard {
   charts: DashboardChart[];
   /** In the order the filter bar shows them. */
   filters: DashboardFilter[];
+  /** The user's access to the dashboard's folder. Below Editor, it can't be edited. */
+  access: Access;
 }
 
 /** Where one chart's query is. Results are kept only while the dashboard is open. */
@@ -185,6 +193,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
         height: c.place?.height ?? 2,
       },
       filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
+      canQuery: c.canQuery,
     })),
     filters: d.filters.map((f) => ({
       id: f.id,
@@ -193,6 +202,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
       links: f.links.map((l) => ({ chartId: l.chartId, filterId: l.filterId })),
       startsAs: f.startsAs ? choiceFromProto(f.startsAs.value) : null,
     })),
+    access: accessFromProto(d.access),
   };
 }
 

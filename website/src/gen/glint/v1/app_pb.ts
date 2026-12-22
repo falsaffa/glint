@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/app.proto.
  */
 export const file_glint_v1_app: GenFile = /*@__PURE__*/
-  fileDesc("ChJnbGludC92MS9hcHAucHJvdG8SCGdsaW50LnYxIhQKEkdldEFwcFNldHVwUmVxdWVzdCI5ChNHZXRBcHBTZXR1cFJlc3BvbnNlEg8KB21jcF91cmwYASABKAkSEQoJY2xpZW50X2lkGAIgASgJMpEBCgpBcHBTZXJ2aWNlEoIBCgtHZXRBcHBTZXR1cBIcLmdsaW50LnYxLkdldEFwcFNldHVwUmVxdWVzdBodLmdsaW50LnYxLkdldEFwcFNldHVwUmVzcG9uc2UiNoq1GDISMEFuIEFJIGFwcCB0aGF0IGNhbiBjYWxsIGl0IGlzIGFscmVhZHkgY29ubmVjdGVkLkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_mcp]);
+  fileDesc("ChJnbGludC92MS9hcHAucHJvdG8SCGdsaW50LnYxIhQKEkdldEFwcFNldHVwUmVxdWVzdCJKChNHZXRBcHBTZXR1cFJlc3BvbnNlEg8KB21jcF91cmwYASABKAkSEQoJY2xpZW50X2lkGAIgASgJEg8KB2VuYWJsZWQYAyABKAgykQEKCkFwcFNlcnZpY2USggEKC0dldEFwcFNldHVwEhwuZ2xpbnQudjEuR2V0QXBwU2V0dXBSZXF1ZXN0Gh0uZ2xpbnQudjEuR2V0QXBwU2V0dXBSZXNwb25zZSI2irUYMhIwQW4gQUkgYXBwIHRoYXQgY2FuIGNhbGwgaXQgaXMgYWxyZWFkeSBjb25uZWN0ZWQuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.GetAppSetupRequest
@@ -43,6 +43,13 @@ export type GetAppSetupResponse = Message<"glint.v1.GetAppSetupResponse"> & {
    * @generated from field: string client_id = 2;
    */
   clientId: string;
+
+  /**
+   * Whether an admin has turned AI apps on. While they're off, none can connect.
+   *
+   * @generated from field: bool enabled = 3;
+   */
+  enabled: boolean;
 };
 
 /**

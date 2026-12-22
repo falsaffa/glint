@@ -8,9 +8,10 @@ import {
   type MantineColorScheme,
 } from '@mantine/core';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { useAppDispatch } from '../../store';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { fetchAppsEnabled } from './appsSlice';
 import { ConnectAppDialog } from './ConnectAppDialog';
 import { signOut, type CurrentUser } from './sessionSlice';
 
@@ -30,9 +31,13 @@ export function UserMenu({ user }: { user: CurrentUser }) {
   // since the pointer has usually opened them by hovering on its way.
   const [themesOpen, setThemesOpen] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const appsEnabled = useAppSelector((state) => state.apps.enabled);
+  useEffect(() => {
+    void dispatch(fetchAppsEnabled());
+  }, [dispatch]);
   return (
     <>
-      <Menu position="bottom-end" onClose={() => setThemesOpen(false)}>
+      <Menu position="bottom-end" onOpen={() => void dispatch(fetchAppsEnabled())} onClose={() => setThemesOpen(false)}>
         <Menu.Target>
           <UnstyledButton aria-label={name} title={name} style={{ borderRadius: '50%' }}>
             <Avatar name={name} color="initials" size={34} />
@@ -80,8 +85,13 @@ export function UserMenu({ user }: { user: CurrentUser }) {
             </Menu.Sub.Dropdown>
           </Menu.Sub>
           <Menu.Divider />
-          <Menu.Item onClick={() => setConnecting(true)}>Connect AI apps (MCP)</Menu.Item>
-          <Menu.Divider />
+          {/* Only while an admin has AI apps turned on, in Settings › AI. */}
+          {appsEnabled && (
+            <>
+              <Menu.Item onClick={() => setConnecting(true)}>Connect AI apps (MCP)</Menu.Item>
+              <Menu.Divider />
+            </>
+          )}
           <Menu.Item onClick={() => void dispatch(signOut())}>Sign out</Menu.Item>
         </Menu.Dropdown>
       </Menu>

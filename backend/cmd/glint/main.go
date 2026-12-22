@@ -20,13 +20,16 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/pocketid"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
+	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/migrations"
 )
 
@@ -90,12 +93,29 @@ func run(ctx context.Context) error {
 
 		IssuesAppTokens: true,
 	}})
+	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL}
+	if cfg.PocketIDAPIKey != "" {
+		client, err := pocketid.New(cfg.PocketID.IssuerURL, cfg.PocketIDAPIKey)
+		if err != nil {
+			return err
+		}
+		admin.PocketID = client
+	} else {
+		slog.Warn("GLINT_POCKETID_API_KEY isn't set, so Glint can't invite anyone")
+	}
+	if cfg.Email == nil {
+		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
+	}
+	signIn.Invites = admin
+	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
 	services := server.Services{
 		Connections: conns,
-		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
+		Folders:     &folders.Service{Store: folderStore},
+		Charts:      &charts.Service{Store: chartStore, Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
 		AppAddress:  cfg.MCPURL,
+		Settings:    admin,
+		Content:     &content.Service{Folders: folderStore, Charts: chartStore},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

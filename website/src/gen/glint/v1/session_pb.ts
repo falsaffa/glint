@@ -2,8 +2,8 @@
 // @generated from file glint/v1/session.proto (package glint.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/session.proto.
  */
 export const file_glint_v1_session: GenFile = /*@__PURE__*/
-  fileDesc("ChZnbGludC92MS9zZXNzaW9uLnByb3RvEghnbGludC52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFwoVR2V0Q3VycmVudFVzZXJSZXF1ZXN0IjYKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USHAoEdXNlchgBIAEoCzIOLmdsaW50LnYxLlVzZXIiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlMu0BCg5TZXNzaW9uU2VydmljZRJbCg5HZXRDdXJyZW50VXNlchIfLmdsaW50LnYxLkdldEN1cnJlbnRVc2VyUmVxdWVzdBogLmdsaW50LnYxLkdldEN1cnJlbnRVc2VyUmVzcG9uc2UiBoq1GAIIARJ+CgdTaWduT3V0EhguZ2xpbnQudjEuU2lnbk91dFJlcXVlc3QaGS5nbGludC52MS5TaWduT3V0UmVzcG9uc2UiPoq1GDoSOEl0IGVuZHMgYSBicm93c2VyJ3Mgc2Vzc2lvbiwgYW5kIEFJIGFwcHMgZG9uJ3QgaGF2ZSBvbmUuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp]);
+  fileDesc("ChZnbGludC92MS9zZXNzaW9uLnByb3RvEghnbGludC52MSJNCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkSHAoEcm9sZRgEIAEoDjIOLmdsaW50LnYxLlJvbGUiFwoVR2V0Q3VycmVudFVzZXJSZXF1ZXN0IjYKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USHAoEdXNlchgBIAEoCzIOLmdsaW50LnYxLlVzZXIiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlKk4KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg4KClJPTEVfQURNSU4QARIPCgtST0xFX0VESVRPUhACEg8KC1JPTEVfVklFV0VSEAMy7QEKDlNlc3Npb25TZXJ2aWNlElsKDkdldEN1cnJlbnRVc2VyEh8uZ2xpbnQudjEuR2V0Q3VycmVudFVzZXJSZXF1ZXN0GiAuZ2xpbnQudjEuR2V0Q3VycmVudFVzZXJSZXNwb25zZSIGirUYAggBEn4KB1NpZ25PdXQSGC5nbGludC52MS5TaWduT3V0UmVxdWVzdBoZLmdsaW50LnYxLlNpZ25PdXRSZXNwb25zZSI+irUYOhI4SXQgZW5kcyBhIGJyb3dzZXIncyBzZXNzaW9uLCBhbmQgQUkgYXBwcyBkb24ndCBoYXZlIG9uZS5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.User
@@ -31,6 +31,11 @@ export type User = Message<"glint.v1.User"> & {
    * @generated from field: string name = 3;
    */
   name: string;
+
+  /**
+   * @generated from field: glint.v1.Role role = 4;
+   */
+  role: Role;
 };
 
 /**
@@ -95,6 +100,39 @@ export type SignOutResponse = Message<"glint.v1.SignOutResponse"> & {
  */
 export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
   messageDesc(file_glint_v1_session, 4);
+
+/**
+ * A role is the most a user can ever do.
+ *
+ * @generated from enum glint.v1.Role
+ */
+export enum Role {
+  /**
+   * @generated from enum value: ROLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ROLE_ADMIN = 1;
+   */
+  ADMIN = 1,
+
+  /**
+   * @generated from enum value: ROLE_EDITOR = 2;
+   */
+  EDITOR = 2,
+
+  /**
+   * @generated from enum value: ROLE_VIEWER = 3;
+   */
+  VIEWER = 3,
+}
+
+/**
+ * Describes the enum glint.v1.Role.
+ */
+export const RoleSchema: GenEnum<Role> = /*@__PURE__*/
+  enumDesc(file_glint_v1_session, 0);
 
 /**
  * SessionService describes and ends the caller's session. Signing in happens

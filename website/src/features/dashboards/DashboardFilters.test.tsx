@@ -5,13 +5,14 @@ import { FilterKind } from '../../gen/glint/v1/filter_pb';
 import { renderRoutes } from '../../test-utils';
 import { toProto } from '../filters/time';
 import { DashboardPage } from './DashboardPage';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
   runDashboardChart: vi.fn(),
   updateDashboard: vi.fn(),
   listFolders: vi.fn(),
-  listFilterValues: vi.fn(),
+  listDashboardFilterValues: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, filterClient: api }));
 vi.mock('../../charts/EChart', () => ({
@@ -52,7 +53,7 @@ const sales = (filters: object[]) => ({
     folderId: 'f',
     name: 'Sales',
     description: '',
-    version: 2n,
+    version: 2n, access: FolderAccess.ADMIN,
     charts: [revenue, orders],
     filters,
   },
@@ -78,7 +79,7 @@ beforeEach(() => {
   api.listFolders.mockReset().mockResolvedValue({ folders: [] });
   api.getDashboard.mockReset().mockResolvedValue(sales([statusFilter]));
   api.runDashboardChart.mockReset().mockResolvedValue(result);
-  api.listFilterValues.mockReset().mockResolvedValue({ values: ['paid', 'sent'], more: false, fromColumn: true });
+  api.listDashboardFilterValues.mockReset().mockResolvedValue({ values: ['paid', 'sent'], more: false, fromColumn: true });
   api.updateDashboard
     .mockReset()
     .mockImplementation(({ id, version, input }) =>
@@ -107,9 +108,10 @@ test('changing a filter’s value runs only its linked charts again, and is kept
 
   fireEvent.click(await screen.findByRole('button', { name: 'Status: Each chart’s own' }));
   await waitFor(() =>
-    expect(api.listFilterValues).toHaveBeenCalledWith({
-      connectionId: 'c1',
-      sql: "SELECT 'Revenue'",
+    // Through the saved dashboard, so it works for someone who can't see the SQL.
+    expect(api.listDashboardFilterValues).toHaveBeenCalledWith({
+      dashboardId: 'b1',
+      chartId: 'a',
       target: 'main/where/status',
     }),
   );

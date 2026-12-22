@@ -1,11 +1,12 @@
-import { Alert, Button, Group, Modal, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { Alert, Button, Group, List, Modal, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
+import { useEffect, useState } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import type { Folder } from './foldersSlice';
 import { FolderPicker, organizationTop } from './FolderPicker';
 import { FolderTree } from './FolderTree';
-import { pathTo, withDescendants } from './tree';
+import { describeChange, previewMove, principalKey, type AccessChange, type Moving } from './sharing';
+import { pathTo, readOnly, withDescendants } from './tree';
 
 /** Runs an action for a dialog, keeping it open with the error if it fails. */
 function useAction(onDone: () => void) {
@@ -139,25 +140,64 @@ export function CreateFolderDialog({
 /** Where a folder can move to: the top of the organization's folders, or a folder. */
 const topLevel = organizationTop;
 
+/** Says who gains or loses access through a move. */
+export function AccessChanges({ name, changes }: { name: string; changes: AccessChange[] }) {
+  return (
+    <Alert color="yellow" title={`Moving ${name} changes who has access`}>
+      <List size="sm">
+        {changes.map((change) => (
+          <List.Item key={principalKey(change.principal)}>{describeChange(change)}</List.Item>
+        ))}
+      </List>
+    </Alert>
+  );
+}
+
+type Preview = { to: string; changes: AccessChange[] | null; error: string | null };
+
+/** Asks the server who a move to `to` would give or take access from. */
+function usePreview(moving: Moving, to: string | null) {
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const { folderId, from } = moving;
+  useEffect(() => {
+    if (to === null) {
+      return;
+    }
+    let current = true;
+    previewMove({ folderId, from }, to).then(
+      (changes) => current && setPreview({ to, changes, error: null }),
+      (failure: unknown) => current && setPreview({ to, changes: null, error: errorMessage(failure) }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [folderId, from, to]);
+  return preview?.to === to ? preview : null;
+}
+
 interface MoveDialogProps {
   folders: Folder[];
   /** What's moving. For a folder, it can't move into itself. */
-  item: { name: string; folderId?: string; parentId: string | null; private: boolean };
-  /** Whether it can go at the top level. Only folders can. */
+  item: { name: string; folderId?: string; parentId: string | null };
+  /** Whether it can go at the top level. Only folders can, and only if the top-level setting allows it. */
   allowTop: boolean;
   onSubmit: (parentId: string) => Promise<unknown>;
   onClose: () => void;
 }
 
-/** Chooses where to move a folder or chart, and warns if that changes who can see it. */
+/** Chooses where to move a folder or chart, and warns if that changes who has access to it. */
 export function MoveDialog({ folders, item, allowTop, onSubmit, onClose }: MoveDialogProps) {
   const [target, setTarget] = useState<string | null>(null);
   const { busy, error, run } = useAction(onClose);
-  const disabled = item.folderId ? withDescendants(folders, item.folderId) : new Set<string>();
-  const destination =
-    target === null ? null : target === topLevel ? null : folders.find((folder) => folder.id === target);
-  const becomesPrivate = destination?.private ?? false;
+  const disabled = new Set([
+    ...readOnly(folders),
+    ...(item.folderId ? withDescendants(folders, item.folderId) : []),
+  ]);
   const unchanged = target !== null && (target === topLevel ? item.parentId === null : target === item.parentId);
+  const preview = usePreview(
+    { folderId: item.folderId, from: item.parentId ?? organizationTop },
+    target === null || unchanged ? null : target,
+  );
 
   return (
     <Modal opened onClose={onClose} title={`Move ${item.name}`}>
@@ -172,26 +212,18 @@ export function MoveDialog({ folders, item, allowTop, onSubmit, onClose }: MoveD
             topLevel={allowTop ? { selected: target === topLevel, onSelect: () => setTarget(topLevel) } : undefined}
           />
         </ScrollArea.Autosize>
-        {target !== null && !unchanged && item.private && !becomesPrivate && (
-          <Alert color="yellow">
-            Everyone in your organization will be able to see {item.name}
-            {item.folderId && ' and everything in it'}.
-          </Alert>
+        {preview?.changes && preview.changes.length > 0 && (
+          <AccessChanges name={item.folderId ? `${item.name} and everything in it` : item.name} changes={preview.changes} />
         )}
-        {target !== null && !unchanged && !item.private && becomesPrivate && (
-          <Alert color="yellow">
-            Only you will be able to see {item.name}
-            {item.folderId && ' and everything in it'}.
-          </Alert>
-        )}
+        {preview?.error && <Alert color="red">{preview.error}</Alert>}
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
           <Button
-            loading={busy}
-            disabled={target === null || unchanged}
+            loading={busy || (target !== null && !unchanged && preview === null)}
+            disabled={target === null || unchanged || !!preview?.error}
             onClick={() => void run(() => onSubmit(target!))}
           >
             Move here
@@ -240,33 +272,21 @@ interface ConfirmMoveDialogProps {
   name: string;
   /** Where it goes, as a sentence would say it. */
   to: string;
-  /** Whether it becomes private, or else shared with everyone. */
-  becomesPrivate: boolean;
+  /** Who gains or loses access. */
+  changes: AccessChange[];
   /** For a folder, whose contents move with it. */
   withContents: boolean;
   onSubmit: () => Promise<unknown>;
   onClose: () => void;
 }
 
-/** Asks before a move that changes who can see something. */
-export function ConfirmMoveDialog({
-  name,
-  to,
-  becomesPrivate,
-  withContents,
-  onSubmit,
-  onClose,
-}: ConfirmMoveDialogProps) {
+/** Asks before a move that changes who has access to something. */
+export function ConfirmMoveDialog({ name, to, changes, withContents, onSubmit, onClose }: ConfirmMoveDialogProps) {
   const { busy, error, run } = useAction(onClose);
-  const what = withContents ? `${name} and everything in it` : name;
   return (
     <Modal opened onClose={onClose} title={`Move ${name} to ${to}?`}>
       <Stack>
-        <Alert color="yellow">
-          {becomesPrivate
-            ? `Only you will be able to see ${what}.`
-            : `Everyone in your organization will be able to see ${what}.`}
-        </Alert>
+        <AccessChanges name={withContents ? `${name} and everything in it` : name} changes={changes} />
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>

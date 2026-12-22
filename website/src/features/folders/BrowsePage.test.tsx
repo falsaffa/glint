@@ -3,8 +3,12 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
+import { Role } from '../../gen/glint/v1/session_pb';
 import { BrowsePage } from './BrowsePage';
+import { createStore } from '../../store';
 import { renderRoutes } from '../../test-utils';
+import { fetchCurrentUser } from '../session/sessionSlice';
 
 const api = vi.hoisted(() => ({
   listFolders: vi.fn(),
@@ -12,6 +16,10 @@ const api = vi.hoisted(() => ({
   renameFolder: vi.fn(),
   moveFolder: vi.fn(),
   deleteFolder: vi.fn(),
+  previewMove: vi.fn(),
+  getFolderGrants: vi.fn(),
+  setFolderGrants: vi.fn(),
+  searchPrincipals: vi.fn(),
   listCharts: vi.fn(),
   renameChart: vi.fn(),
   moveChart: vi.fn(),
@@ -29,9 +37,18 @@ const wire = (id: string, name: string, parentId = '', extra = {}) => ({
   parentId,
   private: false,
   myFolder: false,
+  sharedMyFolder: false,
+  access: FolderAccess.ADMIN,
   ...extra,
 });
 let folders: ReturnType<typeof wire>[];
+let canCreateTopLevel: boolean;
+const everyone = { who: { case: 'groupId', value: 'e' }, name: 'Everyone', email: '', role: 0, everyone: true };
+const ben = { who: { case: 'userId', value: 'u2' }, name: 'Ben', email: 'ben@example.com', role: Role.VIEWER, everyone: false };
+/** Who a move gains or loses, as the server says. */
+const changes = (...list: [object, FolderAccess, FolderAccess][]) => ({
+  changes: list.map(([principal, before, after]) => ({ principal, before, after })),
+});
 let charts: Record<string, object[]>;
 let dashboards: Record<string, object[]>;
 const chart = (id: string, name: string, folderId: string, extra = {}) => ({
@@ -52,7 +69,10 @@ beforeEach(() => {
     wire('f', 'Finance'),
     wire('r', 'Revenue', 'f'),
   ];
-  api.listFolders.mockReset().mockImplementation(() => Promise.resolve({ folders }));
+  canCreateTopLevel = true;
+  api.listFolders.mockReset().mockImplementation(() => Promise.resolve({ folders, canCreateTopLevel }));
+  api.previewMove.mockReset().mockResolvedValue({ changes: [] });
+  api.searchPrincipals.mockReset().mockResolvedValue({ principals: [] });
   charts = {};
   dashboards = {};
   api.listCharts
@@ -72,10 +92,18 @@ beforeEach(() => {
     api.renameDashboard,
     api.moveDashboard,
     api.deleteDashboard,
+    api.setFolderGrants,
   ]) {
     method.mockReset().mockResolvedValue({});
   }
 });
+
+/** Clicks Move here once the server has said who the move gains or loses. */
+async function moveHere(dialog: HTMLElement) {
+  const button = within(dialog).getByRole('button', { name: 'Move here' });
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(button);
+}
 
 function renderBrowse(path = '/browse') {
   return renderRoutes([{ path: '/browse/:folderId?', element: <BrowsePage /> }], path);
@@ -84,21 +112,23 @@ function renderBrowse(path = '/browse') {
 test('opens on My Folder, with the organization folders below it', async () => {
   renderBrowse();
   expect(await screen.findByRole('heading', { name: 'My Folder' })).toBeTruthy();
-  expect(screen.getByText('Only you can see this folder.')).toBeTruthy();
+  expect(screen.getByText('Only you can see this folder, unless you share it.')).toBeTruthy();
   const tree = screen.getByRole('navigation', { name: 'Folders' });
   const names = within(tree)
     .getAllByRole('link')
     .map((item) => item.querySelector('.mantine-NavLink-label')?.textContent);
   expect(names).toEqual(['My Folder', 'Drafts', 'Finance']);
   expect(within(tree).getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/browse/f');
-  // My Folder can't be renamed, moved, or deleted.
-  expect(screen.queryByRole('button', { name: 'Actions for My Folder' })).toBeNull();
+  // My Folder can be shared, but not renamed, moved, or deleted.
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for My Folder' }));
+  const menu = await screen.findByRole('menu');
+  expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Share…']);
 });
 
 test('shows a nested folder with its path', async () => {
   renderBrowse('/browse/r');
   expect(await screen.findByRole('heading', { name: 'Revenue' })).toBeTruthy();
-  expect(screen.getByText('Everyone in your organization can see this folder.')).toBeTruthy();
+  expect(screen.getByText('You can change this folder, what’s in it, and who has access to it.')).toBeTruthy();
   expect(screen.getByText('This folder is empty.')).toBeTruthy();
   const crumbs = screen.getAllByRole('link', { name: 'Finance' });
   expect(crumbs.length).toBeGreaterThan(0);
@@ -159,7 +189,10 @@ test('keeps the dialog open with the reason when the server refuses', async () =
   expect(api.renameFolder).toHaveBeenCalledWith({ id: 'r', name: 'Costs' });
 });
 
-test('warns when a move makes a private folder visible to everyone', async () => {
+test('warns when a move changes who has access', async () => {
+  api.previewMove.mockImplementation(({ toFolderId }) =>
+    Promise.resolve(toFolderId === 'f' ? changes([everyone, FolderAccess.UNSPECIFIED, FolderAccess.EDITOR]) : { changes: [] }),
+  );
   renderBrowse('/browse/m');
   fireEvent.click(await screen.findByRole('button', { name: 'Actions for Drafts' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
@@ -170,8 +203,10 @@ test('warns when a move makes a private folder visible to everyone', async () =>
   fireEvent.click(drafts);
   expect(within(dialog).getByRole('button', { name: 'Move here' }).hasAttribute('disabled')).toBe(true);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Finance' }));
-  expect(within(dialog).getByText(/Everyone in your organization will be able to see Drafts/)).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
+  expect(await within(dialog).findByText('Everyone gains Editor access')).toBeTruthy();
+  expect(within(dialog).getByText('Moving Drafts and everything in it changes who has access')).toBeTruthy();
+  expect(api.previewMove).toHaveBeenLastCalledWith({ folderId: 'd', fromFolderId: 'm', toFolderId: 'f' });
+  await moveHere(dialog);
   await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'd', parentId: 'f' }));
 });
 
@@ -181,7 +216,7 @@ test('moves a folder to the top of the organization folders', async () => {
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: /^Organization/ }));
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
+  await moveHere(dialog);
   await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'r', parentId: '' }));
 });
 
@@ -216,6 +251,7 @@ test('lists the charts in a folder after its folders', async () => {
 
 test('renames, moves, and deletes a chart', async () => {
   charts.f = [chart('k1', 'Shares', 'f')];
+  api.previewMove.mockResolvedValue(changes([everyone, FolderAccess.EDITOR, FolderAccess.UNSPECIFIED]));
   renderBrowse('/browse/f');
   fireEvent.click(await screen.findByRole('button', { name: 'Actions for Shares' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
@@ -229,8 +265,9 @@ test('renames, moves, and deletes a chart', async () => {
   // A chart goes in a folder, not at the top.
   expect(within(dialog).queryByRole('button', { name: /^Organization/ })).toBeNull();
   fireEvent.click(within(dialog).getByRole('button', { name: 'My Folder' }));
-  expect(within(dialog).getByText(/Only you will be able to see Shares\./)).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
+  expect(await within(dialog).findByText('Everyone loses access')).toBeTruthy();
+  expect(api.previewMove).toHaveBeenLastCalledWith({ folderId: '', fromFolderId: 'f', toFolderId: 'm' });
+  await moveHere(dialog);
   await waitFor(() => expect(api.moveChart).toHaveBeenCalledWith({ id: 'k1', folderId: 'm' }));
 
   fireEvent.click(await screen.findByRole('button', { name: 'Actions for Shares' }));
@@ -257,17 +294,21 @@ test('drags a chart onto a folder in the list', async () => {
   renderBrowse('/browse/f');
   await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
   drag(row('Shares'), row('Revenue'));
-  // Both are shared, so it moves without asking.
+  // Nobody gains or loses access, so it moves without asking.
   await waitFor(() => expect(api.moveChart).toHaveBeenCalledWith({ id: 'k1', folderId: 'r' }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('asks before a drag makes a folder private', async () => {
+test('asks before a drag changes who has access', async () => {
+  api.previewMove.mockResolvedValue(
+    changes([everyone, FolderAccess.EDITOR, FolderAccess.UNSPECIFIED], [ben, FolderAccess.VIEWER, FolderAccess.EDITOR]),
+  );
   renderBrowse('/browse/f');
   await screen.findByRole('table');
   drag(row('Revenue'), inTree('My Folder'));
   const dialog = await screen.findByRole('dialog', { name: 'Move Revenue to My Folder?' });
-  expect(within(dialog).getByText('Only you will be able to see Revenue and everything in it.')).toBeTruthy();
+  expect(within(dialog).getByText('Everyone loses access')).toBeTruthy();
+  expect(within(dialog).getByText('Ben goes from Viewer to Editor')).toBeTruthy();
   expect(api.moveFolder).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
   await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'r', parentId: 'm' }));
@@ -383,7 +424,7 @@ test('renames, moves, drags, and deletes a dashboard', async () => {
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'My Folder' }));
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Move here' }));
+  await moveHere(dialog);
   await waitFor(() => expect(api.moveDashboard).toHaveBeenCalledWith({ id: 'b1', folderId: 'm' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -399,4 +440,133 @@ test('renames, moves, drags, and deletes a dashboard', async () => {
   expect(api.renameChart).not.toHaveBeenCalled();
   expect(api.moveChart).not.toHaveBeenCalled();
   expect(api.deleteChart).not.toHaveBeenCalled();
+});
+
+test('lists My Folder, then folders shared from others’ My Folders, then the organization’s', async () => {
+  folders = [
+    ...folders,
+    wire('z', 'Zoe’s Folder', '', { sharedMyFolder: true, access: FolderAccess.EDITOR }),
+    wire('a', 'Ada’s Folder', '', { sharedMyFolder: true, access: FolderAccess.VIEWER }),
+  ];
+  renderBrowse('/browse/z');
+  expect(await screen.findByRole('heading', { name: 'Zoe’s Folder' })).toBeTruthy();
+  const tree = screen.getByRole('navigation', { name: 'Folders' });
+  expect(
+    within(tree)
+      .getAllByRole('link')
+      .map((item) => item.querySelector('.mantine-NavLink-label')?.textContent),
+  ).toEqual(['My Folder', 'Ada’s Folder', 'Zoe’s Folder', 'Finance']);
+  // An Editor there can add to it, but not move, rename, or share it.
+  expect(screen.getByRole('button', { name: 'New folder' }).hasAttribute('data-disabled')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Actions for Zoe’s Folder' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Share…' })).toBeNull();
+});
+
+test('a folder shown on the way to another shows nothing else', async () => {
+  folders = [
+    wire('f', 'Finance', '', { access: FolderAccess.UNSPECIFIED }),
+    wire('p', 'Payroll', 'f', { access: FolderAccess.VIEWER }),
+  ];
+  charts.f = [chart('k1', 'Secret', 'f')];
+  renderBrowse('/browse/f');
+  expect(await screen.findByText(/only on the way to folders inside it/)).toBeTruthy();
+  expect(within(screen.getByRole('table')).getByRole('link', { name: 'Payroll' })).toBeTruthy();
+  expect(screen.queryByText('Secret')).toBeNull();
+  expect(api.listCharts).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'New folder' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+});
+
+test('with Viewer access, nothing can be changed, and New says why', async () => {
+  folders = [wire('f', 'Finance', '', { access: FolderAccess.VIEWER }), wire('r', 'Revenue', 'f', { access: FolderAccess.VIEWER })];
+  charts.f = [chart('k1', 'Shares', 'f')];
+  renderBrowse('/browse/f');
+  await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
+  expect(screen.getByText('You can view what’s in this folder.')).toBeTruthy();
+  const button = screen.getByRole('button', { name: 'New folder' });
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(button);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+  expect(row('Shares').getAttribute('draggable')).toBeNull();
+  expect(row('Revenue').getAttribute('draggable')).toBeNull();
+});
+
+test('an Editor can delete a folder inside, but not rename, move, or share it', async () => {
+  folders = [wire('f', 'Finance', '', { access: FolderAccess.EDITOR }), wire('r', 'Revenue', 'f', { access: FolderAccess.EDITOR })];
+  renderBrowse('/browse/f');
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Revenue' }));
+  const menu = await screen.findByRole('menu');
+  expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Delete']);
+  // Finance is at the top, and deleting it there needs Admin.
+  expect(screen.queryByRole('button', { name: 'Actions for Finance' })).toBeNull();
+});
+
+test('no + by Organization when the top-level setting doesn’t allow it', async () => {
+  canCreateTopLevel = false;
+  renderBrowse('/browse/f');
+  await screen.findByRole('heading', { name: 'Finance' });
+  expect(screen.queryByRole('button', { name: 'New organization folder' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).queryByRole('button', { name: /^Organization/ })).toBeNull();
+});
+
+test('a Viewer with no My Folder opens on the first folder shared with them, with no New', async () => {
+  folders = [wire('f', 'Finance', '', { access: FolderAccess.VIEWER })];
+  const store = createStore();
+  store.dispatch(fetchCurrentUser.fulfilled({ id: 'u', email: 'c@example.com', name: 'Cy', role: 'viewer' }, ''));
+  renderRoutes([{ path: '/browse/:folderId?', element: <BrowsePage /> }], '/browse', store);
+  expect(await screen.findByRole('heading', { name: 'Finance' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'New folder' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New dashboard' })).toBeNull();
+});
+
+test('shares a folder', async () => {
+  api.getFolderGrants.mockResolvedValue({
+    grants: [{ principal: ben, level: FolderAccess.EDITOR }],
+    inherited: [{ principal: everyone, level: FolderAccess.VIEWER, folderId: 'x', folderName: 'Top' }],
+    myFolder: false,
+  });
+  const sales = { who: { case: 'groupId', value: 'g1' }, name: 'Sales', email: '', role: 0, everyone: false };
+  api.searchPrincipals.mockImplementation(({ query }) => Promise.resolve({ principals: query === 'sa' ? [sales] : [] }));
+  renderBrowse('/browse/f');
+  fireEvent.click(await screen.findByRole('button', { name: 'Share…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Share Finance' });
+  await within(dialog).findByText('Ben');
+  // Ben is a Viewer, so the Editor grant can only let him view.
+  expect(within(dialog).getByText('Viewer role: can only view')).toBeTruthy();
+  expect(within(dialog).getByText('From Top')).toBeTruthy();
+
+  const search = within(dialog).getByRole('combobox', { name: 'Add people or groups' });
+  // Mantine takes a change to an input without focus for autofill, not typing.
+  search.focus();
+  fireEvent.change(search, { target: { value: 'sa' } });
+  // The search offers groups apart from users, each saying which it is.
+  expect(await screen.findByText('Groups')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('option', { name: /^Sales/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+
+  // Groups come first, then a divider, then users, each with its avatar and kind.
+  const table = within(dialog).getByRole('table', { name: 'Access to this folder' });
+  const rows = within(table).getAllByRole('row', { hidden: true });
+  expect(rows.map((row) => row.textContent)).toEqual([
+    expect.stringContaining('SalesGroup'),
+    '',
+    expect.stringContaining('BenUser · ben@example.com'),
+  ]);
+  expect(rows[1]!.querySelector('.mantine-Divider-root')).toBeTruthy();
+  expect(rows[0]!.querySelector('svg')).toBeTruthy();
+  expect(within(rows[2]!).getByText('BE')).toBeTruthy();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Ben' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.setFolderGrants).toHaveBeenCalled());
+  const { folderId, grants } = api.setFolderGrants.mock.calls[0]![0];
+  expect(folderId).toBe('f');
+  expect(grants.map((g: { principal: { who: object }; level: FolderAccess }) => [g.principal.who, g.level])).toEqual([
+    [{ case: 'groupId', value: 'g1' }, FolderAccess.VIEWER],
+  ]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

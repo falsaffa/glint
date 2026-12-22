@@ -62,7 +62,9 @@ type GetAppSetupResponse struct {
 	// Where AI apps reach Glint's MCP server, such as https://mcp.glint.example/mcp.
 	McpUrl string `protobuf:"bytes,1,opt,name=mcp_url,json=mcpUrl,proto3" json:"mcp_url,omitempty"`
 	// For apps on someone's own computer, which may not be able to identify themselves.
-	ClientId      string `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId string `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// Whether an admin has turned AI apps on. While they're off, none can connect.
+	Enabled       bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -111,15 +113,23 @@ func (x *GetAppSetupResponse) GetClientId() string {
 	return ""
 }
 
+func (x *GetAppSetupResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
 var File_glint_v1_app_proto protoreflect.FileDescriptor
 
 const file_glint_v1_app_proto_rawDesc = "" +
 	"\n" +
 	"\x12glint/v1/app.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\x14\n" +
-	"\x12GetAppSetupRequest\"K\n" +
+	"\x12GetAppSetupRequest\"e\n" +
 	"\x13GetAppSetupResponse\x12\x17\n" +
 	"\amcp_url\x18\x01 \x01(\tR\x06mcpUrl\x12\x1b\n" +
-	"\tclient_id\x18\x02 \x01(\tR\bclientId2\x91\x01\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled2\x91\x01\n" +
 	"\n" +
 	"AppService\x12\x82\x01\n" +
 	"\vGetAppSetup\x12\x1c.glint.v1.GetAppSetupRequest\x1a\x1d.glint.v1.GetAppSetupResponse\"6\x8a\xb5\x182\x120An AI app that can call it is already connected.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"

@@ -94,6 +94,24 @@ func (h scopeHint) WriteHeader(status int) {
 	h.ResponseWriter.WriteHeader(status)
 }
 
+// whileEnabled refuses everything unless AI apps are turned on. It isn't a 401,
+// which would make apps ask the user to sign in again.
+func whileEnabled(enabled func(context.Context) (bool, error), next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		on, err := enabled(r.Context())
+		if err != nil {
+			slog.Error("couldn't check whether AI apps are on", "error", err)
+			http.Error(w, "something went wrong in Glint", http.StatusInternalServerError)
+			return
+		}
+		if !on {
+			http.Error(w, "An admin has turned off AI apps in this Glint.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func canChange(token *sdkauth.TokenInfo) bool {
 	return token != nil && slices.Contains(token.Scopes, scopeChange)
 }

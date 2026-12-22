@@ -32,6 +32,7 @@ const (
 // Runner reads and runs SQL on a chart's database. connections.Service is one.
 type Runner interface {
 	charts.TargetFinder
+	charts.ValueLister
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
 }
 
@@ -58,6 +59,55 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 	return out
 }
 
+// present writes a dashboard for the API, with the caller's access to it.
+// Viewers never get its charts' SQL.
+func (s *Service) present(ctx context.Context, d Dashboard) (*glintv1.Dashboard, error) {
+	level, err := s.Store.Level(ctx, d.FolderID)
+	if err != nil {
+		return nil, err
+	}
+	out := toProto(d)
+	out.Access = level.ToProto()
+	viewer := auth.CurrentUser(ctx).Role == auth.RoleViewer
+	for _, c := range out.Charts {
+		if viewer {
+			c.Sql = ""
+		}
+		if c.CanQuery, err = s.Store.CanQuery(ctx, c.ConnectionId); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// requireQuery refuses charts whose SQL is new or changed, on connections the
+// user can't query. old is the dashboard as saved, or nil for a new one.
+// Saved SQL runs without Can query, but writing SQL needs it.
+func (s *Service) requireQuery(ctx context.Context, old *Dashboard, in Input) error {
+	saved := map[string]Chart{}
+	if old != nil {
+		for _, c := range old.Charts {
+			saved[c.ID] = c
+		}
+	}
+	for _, c := range in.Charts {
+		if was, ok := saved[c.ID]; ok && was.SQL == c.SQL && was.ConnectionID == c.ConnectionID {
+			continue
+		}
+		if c.ConnectionID == "" {
+			continue
+		}
+		ok, err := s.Store.CanQuery(ctx, c.ConnectionID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return tell(connect.CodePermissionDenied, fmt.Sprintf("You can't query the database of “%s”, so its SQL can't be new or change. Ask an admin for Can query on it.", c.Title))
+		}
+	}
+	return nil
+}
+
 func (s *Service) GetDashboard(ctx context.Context, req *connect.Request[glintv1.GetDashboardRequest]) (*connect.Response[glintv1.GetDashboardResponse], error) {
 	if !validID(req.Msg.Id) {
 		return nil, fail("get dashboard", ErrNotFound)
@@ -66,7 +116,11 @@ func (s *Service) GetDashboard(ctx context.Context, req *connect.Request[glintv1
 	if err != nil {
 		return nil, fail("get dashboard", err)
 	}
-	return connect.NewResponse(&glintv1.GetDashboardResponse{Dashboard: toProto(d)}), nil
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.GetDashboardResponse{Dashboard: out}), nil
 }
 
 func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glintv1.CreateDashboardRequest]) (*connect.Response[glintv1.CreateDashboardResponse], error) {
@@ -80,11 +134,18 @@ func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glin
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("create dashboard", folders.ErrNotFound)
 	}
+	if err := s.requireQuery(ctx, nil, in); err != nil {
+		return nil, fail("create dashboard", err)
+	}
 	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
 	if err != nil {
 		return nil, fail("create dashboard", err)
 	}
-	return connect.NewResponse(&glintv1.CreateDashboardResponse{Dashboard: toProto(d)}), nil
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.CreateDashboardResponse{Dashboard: out}), nil
 }
 
 func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glintv1.UpdateDashboardRequest]) (*connect.Response[glintv1.UpdateDashboardResponse], error) {
@@ -98,11 +159,22 @@ func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glin
 	if !validID(req.Msg.Id) {
 		return nil, fail("update dashboard", ErrNotFound)
 	}
+	old, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id)
+	if err != nil {
+		return nil, fail("update dashboard", err)
+	}
+	if err := s.requireQuery(ctx, &old, in); err != nil {
+		return nil, fail("update dashboard", err)
+	}
 	d, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, in)
 	if err != nil {
 		return nil, fail("update dashboard", err)
 	}
-	return connect.NewResponse(&glintv1.UpdateDashboardResponse{Dashboard: toProto(d)}), nil
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateDashboardResponse{Dashboard: out}), nil
 }
 
 func (s *Service) RenameDashboard(ctx context.Context, req *connect.Request[glintv1.RenameDashboardRequest]) (*connect.Response[glintv1.RenameDashboardResponse], error) {
@@ -117,7 +189,11 @@ func (s *Service) RenameDashboard(ctx context.Context, req *connect.Request[glin
 	if err != nil {
 		return nil, fail("rename dashboard", err)
 	}
-	return connect.NewResponse(&glintv1.RenameDashboardResponse{Dashboard: toProto(d)}), nil
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.RenameDashboardResponse{Dashboard: out}), nil
 }
 
 func (s *Service) MoveDashboard(ctx context.Context, req *connect.Request[glintv1.MoveDashboardRequest]) (*connect.Response[glintv1.MoveDashboardResponse], error) {
@@ -131,7 +207,11 @@ func (s *Service) MoveDashboard(ctx context.Context, req *connect.Request[glintv
 	if err != nil {
 		return nil, fail("move dashboard", err)
 	}
-	return connect.NewResponse(&glintv1.MoveDashboardResponse{Dashboard: toProto(d)}), nil
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.MoveDashboardResponse{Dashboard: out}), nil
 }
 
 func (s *Service) DeleteDashboard(ctx context.Context, req *connect.Request[glintv1.DeleteDashboardRequest]) (*connect.Response[glintv1.DeleteDashboardResponse], error) {
@@ -317,6 +397,8 @@ func fail(action string, err error) error {
 		return tell(connect.CodeNotFound, "This chart isn't on the dashboard any more. Open the dashboard again.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, folders.ErrDenied):
+		return tell(connect.CodePermissionDenied, "You can only view this folder. Ask someone who manages it for Editor access.")
 	case errors.Is(err, ErrConflict):
 		return tell(connect.CodeAborted, "Someone else saved this dashboard since you opened it.")
 	case errors.Is(err, ErrNoConnection):
@@ -336,4 +418,31 @@ func tell(code connect.Code, message string) error {
 
 func invalid(message string) error {
 	return tell(connect.CodeInvalidArgument, message)
+}
+
+// ListDashboardFilterValues lists the values a text filter on one of a saved
+// dashboard's charts can offer, from its saved SQL. Viewing the dashboard is
+// enough: it reads only columns the chart's filters name.
+func (s *Service) ListDashboardFilterValues(ctx context.Context, req *connect.Request[glintv1.ListDashboardFilterValuesRequest]) (*connect.Response[glintv1.ListDashboardFilterValuesResponse], error) {
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail("list dashboard filter values", ErrNotFound)
+	}
+	if !validID(req.Msg.ChartId) {
+		return nil, fail("list dashboard filter values", ErrChartNotFound)
+	}
+	c, _, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
+	if err != nil {
+		return nil, fail("list dashboard filter values", err)
+	}
+	if c.ConnectionID == "" {
+		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
+	}
+	if !charts.HasTarget(c.Filters, req.Msg.Target) {
+		return nil, invalid("This chart doesn't have that filter any more. Open the dashboard again to see its filters.")
+	}
+	res, err := s.Runner.ListValues(ctx, c.ConnectionID, c.SQL, req.Msg.Target)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&glintv1.ListDashboardFilterValuesResponse{Values: res.Values, More: res.More, FromColumn: res.FromColumn}), nil
 }

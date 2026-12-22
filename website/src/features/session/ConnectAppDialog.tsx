@@ -44,7 +44,8 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
     <Modal opened onClose={onClose} title="Connect AI apps (MCP)" size="lg">
       <Stack>
         <Text size="sm">
-          Apps such as Claude and Cursor can use Glint as you, to explore your data and build charts and dashboards.
+          Apps such as Claude and Cursor can use Glint as you, to explore your data and build charts and dashboards. An
+          app can never do more than you can.
         </Text>
         <Radio.Group
           label="What should the app be allowed to do?"
@@ -60,7 +61,7 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
             <Radio
               value="change"
               label="Read and make changes"
-              description="Also create, edit, and delete charts, dashboards, and folders, and add connections. Apps can never change or delete a connection."
+              description="Also create, edit, and delete charts, dashboards, and folders. Apps of admins can also add connections. Apps can never change or delete a connection."
             />
           </Stack>
         </Radio.Group>

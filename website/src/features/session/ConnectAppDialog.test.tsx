@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { renderRoutes } from '../../test-utils';
@@ -12,6 +12,7 @@ beforeEach(() => {
   api.getAppSetup.mockReset().mockResolvedValue({
     mcpUrl: 'http://localhost:1230/mcp',
     clientId: 'glint-mcp',
+    enabled: true,
   });
 });
 
@@ -20,7 +21,7 @@ async function open() {
     [
       {
         path: '*',
-        element: <UserMenu user={{ id: '1', name: 'Tess Ting', email: '' }} />,
+        element: <UserMenu user={{ id: '1', name: 'Tess Ting', email: '', role: 'editor' }} />,
       },
     ],
     '/',
@@ -50,8 +51,22 @@ test('says when apps in the cloud can’t reach Glint', async () => {
   expect(reachableFromCloud('https://localhost:1230/mcp')).toBe(false);
 });
 
+test('the menu doesn’t offer AI apps while an admin has them off', async () => {
+  api.getAppSetup.mockResolvedValue({ mcpUrl: '', clientId: '', enabled: false });
+  renderRoutes(
+    [{ path: '*', element: <UserMenu user={{ id: '1', name: 'Tess Ting', email: '', role: 'admin' }} /> }],
+    '/',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Tess Ting' }));
+  await screen.findByRole('menuitem', { name: 'Sign out' });
+  await waitFor(() => expect(api.getAppSetup).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('menuitem', { name: 'Connect AI apps (MCP)' })).toBeNull();
+});
+
 test('shows why the steps couldn’t be loaded', async () => {
-  api.getAppSetup.mockRejectedValue(new Error('offline'));
+  const setup = { mcpUrl: '', clientId: '', enabled: true };
+  // Once for the page, and once for opening the menu.
+  api.getAppSetup.mockResolvedValueOnce(setup).mockResolvedValueOnce(setup).mockRejectedValue(new Error('offline'));
   await open();
   expect(await screen.findByRole('alert')).toBeTruthy();
 });

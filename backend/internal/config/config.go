@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/falsaffa/glint/backend/internal/email"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
 )
@@ -40,6 +41,11 @@ type Config struct {
 	QueryLimits source.Limits
 	// PocketID is nil when it isn't configured.
 	PocketID *OIDCClient
+	// PocketIDAPIKey lets Glint set up the PocketID accounts of people it
+	// invites. Without it, Glint can't invite anyone.
+	PocketIDAPIKey string
+	// Email is nil when Glint sends no email.
+	Email email.Sender
 }
 
 // OIDCClient is how Glint is registered with an OpenID Connect provider.
@@ -121,5 +127,11 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	cfg.PocketID = &pocketID
+	cfg.PocketIDAPIKey = getenv("GLINT_POCKETID_API_KEY")
+
+	cfg.Email, err = email.Parse(getenv("GLINT_EMAIL"), getenv("GLINT_EMAIL_PASSWORD"), getenv("GLINT_EMAIL_FROM"))
+	if err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }

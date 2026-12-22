@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
@@ -138,7 +140,7 @@ func read(ctx context.Context, q folders.Querier, id string) (Chart, error) {
 
 // open locks a chart for the rest of the transaction, and checks that the user
 // can see its folder. It returns the chart's folder and version.
-func open(ctx context.Context, tx pgx.Tx, userID, id, lock string) (folderID string, version int64, err error) {
+func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock string) (folderID string, version int64, err error) {
 	err = tx.QueryRow(ctx, `SELECT folder_id, version FROM charts WHERE id = $1`+lock, id).Scan(&folderID, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", 0, ErrNotFound
@@ -147,7 +149,7 @@ func open(ctx context.Context, tx pgx.Tx, userID, id, lock string) (folderID str
 		return "", 0, err
 	}
 	// A chart in a folder the user can't see doesn't exist, as far as they know.
-	if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
+	if _, err := folders.CanAccess(ctx, tx, folderID, need, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
 		return "", 0, ErrNotFound
 	} else if err != nil {
 		return "", 0, err
@@ -155,11 +157,24 @@ func open(ctx context.Context, tx pgx.Tx, userID, id, lock string) (folderID str
 	return folderID, version, nil
 }
 
+// CanQuery says whether the user can query a connection, and so write SQL on it.
+func (s *Store) CanQuery(ctx context.Context, connectionID string) (bool, error) {
+	if connectionID == "" {
+		return false, nil
+	}
+	return access.CanQuery(ctx, s.pool, auth.CurrentUser(ctx), connectionID)
+}
+
+// Level is the user's access to a folder, for the charts in it.
+func (s *Store) Level(ctx context.Context, folderID string) (access.Level, error) {
+	return access.Folder(ctx, s.pool, auth.CurrentUser(ctx), folderID)
+}
+
 func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the chart from moving between the check and the read.
-		if _, _, err := open(ctx, tx, userID, id, " FOR SHARE"); err != nil {
+		if _, _, err := open(ctx, tx, id, access.Viewer, " FOR SHARE"); err != nil {
 			return err
 		}
 		var err error
@@ -176,40 +191,62 @@ func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, [
 		dashboards []DashboardSummary
 	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+		if _, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `
-			SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.config->>'type', ''), coalesce(u.name, ''), c.updated_at
-			FROM charts c LEFT JOIN users u ON u.id = c.updated_by
-			WHERE c.folder_id = $1
-			ORDER BY lower(c.name), c.created_at`, folderID)
-		if err != nil {
-			return err
-		}
-		list, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
-			var c Summary
-			err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
-			return c, err
-		})
-		if err != nil {
-			return err
-		}
-		rows, err = tx.Query(ctx, `
-			SELECT d.id, d.folder_id, d.name, d.description,
-				(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
-			FROM dashboards d LEFT JOIN users u ON u.id = d.updated_by
-			WHERE d.folder_id = $1
-			ORDER BY lower(d.name), d.created_at`, folderID)
-		if err != nil {
-			return err
-		}
-		dashboards, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
-			var d DashboardSummary
-			err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
-			return d, err
-		})
+		var err error
+		list, dashboards, err = listIn(ctx, tx, folderID)
 		return err
+	})
+	return list, dashboards, err
+}
+
+// ListAsAdmin is List for an admin in Settings › Content, on any folder.
+func (s *Store) ListAsAdmin(ctx context.Context, folderID string) ([]Summary, []DashboardSummary, error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, nil, err
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM folders WHERE id = $1)`, folderID).Scan(&exists); err != nil {
+		return nil, nil, err
+	}
+	if !exists {
+		return nil, nil, folders.ErrNotFound
+	}
+	return listIn(ctx, s.pool, folderID)
+}
+
+// listIn returns the charts and dashboards in a folder, without checking access.
+func listIn(ctx context.Context, q folders.Querier, folderID string) ([]Summary, []DashboardSummary, error) {
+	rows, err := q.Query(ctx, `
+		SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.config->>'type', ''), coalesce(u.name, ''), c.updated_at
+		FROM charts c LEFT JOIN users u ON u.id = c.updated_by
+		WHERE c.folder_id = $1
+		ORDER BY lower(c.name), c.created_at`, folderID)
+	if err != nil {
+		return nil, nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
+		var c Summary
+		err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
+		return c, err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err = q.Query(ctx, `
+		SELECT d.id, d.folder_id, d.name, d.description,
+			(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
+		FROM dashboards d LEFT JOIN users u ON u.id = d.updated_by
+		WHERE d.folder_id = $1
+		ORDER BY lower(d.name), d.created_at`, folderID)
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboards, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
+		var d DashboardSummary
+		err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
+		return d, err
 	})
 	return list, dashboards, err
 }
@@ -218,7 +255,7 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the folder from going away meanwhile.
-		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
 		var id string
@@ -263,7 +300,7 @@ func (s *Store) Rename(ctx context.Context, userID, id, name string) (Chart, err
 // Move puts a chart in another folder. Its contents stay as they are, so its version does too.
 func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, error) {
 	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
-		if _, err := folders.CanAccess(ctx, tx, userID, folderID, folders.LockShare); err != nil {
+		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE charts SET folder_id = $2 WHERE id = $1`, id, folderID)
@@ -274,7 +311,7 @@ func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, e
 func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, version int64) error) (Chart, error) {
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		_, version, err := open(ctx, tx, userID, id, " FOR UPDATE")
+		_, version, err := open(ctx, tx, id, access.Editor, " FOR UPDATE")
 		if err != nil {
 			return err
 		}
@@ -289,7 +326,7 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, _, err := open(ctx, tx, userID, id, " FOR UPDATE"); err != nil {
+		if _, _, err := open(ctx, tx, id, access.Editor, " FOR UPDATE"); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `DELETE FROM charts WHERE id = $1`, id)

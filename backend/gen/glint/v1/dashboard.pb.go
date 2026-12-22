@@ -101,13 +101,17 @@ type DashboardChart struct {
 	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// Empty if its connection was deleted.
 	ConnectionId string `protobuf:"bytes,4,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql          string `protobuf:"bytes,5,opt,name=sql,proto3" json:"sql,omitempty"`
+	// Empty for Viewers, who never get a chart's SQL.
+	Sql string `protobuf:"bytes,5,opt,name=sql,proto3" json:"sql,omitempty"`
 	// The chart config as JSON, in any version from 1 to the latest.
 	Config string     `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
 	Place  *GridPlace `protobuf:"bytes,7,opt,name=place,proto3" json:"place,omitempty"`
 	// Names for conditions in its SQL whose values can change, as a saved
 	// chart's are. A copy of a saved chart keeps them.
-	Filters       []*ChartFilter `protobuf:"bytes,8,rep,name=filters,proto3" json:"filters,omitempty"`
+	Filters []*ChartFilter `protobuf:"bytes,8,rep,name=filters,proto3" json:"filters,omitempty"`
+	// Whether the caller can query its connection, and so change its SQL.
+	// Ignored when saving.
+	CanQuery      bool `protobuf:"varint,9,opt,name=can_query,json=canQuery,proto3" json:"can_query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -198,6 +202,13 @@ func (x *DashboardChart) GetFilters() []*ChartFilter {
 	return nil
 }
 
+func (x *DashboardChart) GetCanQuery() bool {
+	if x != nil {
+		return x.CanQuery
+	}
+	return false
+}
+
 type Dashboard struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -213,7 +224,9 @@ type Dashboard struct {
 	UpdatedBy string                 `protobuf:"bytes,9,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// In the order the filter bar shows them.
-	Filters       []*DashboardFilter `protobuf:"bytes,11,rep,name=filters,proto3" json:"filters,omitempty"`
+	Filters []*DashboardFilter `protobuf:"bytes,11,rep,name=filters,proto3" json:"filters,omitempty"`
+	// The caller's access to the dashboard's folder, after their role caps it.
+	Access        FolderAccess `protobuf:"varint,12,opt,name=access,proto3,enum=glint.v1.FolderAccess" json:"access,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -323,6 +336,13 @@ func (x *Dashboard) GetFilters() []*DashboardFilter {
 		return x.Filters
 	}
 	return nil
+}
+
+func (x *Dashboard) GetAccess() FolderAccess {
+	if x != nil {
+		return x.Access
+	}
+	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
 }
 
 // DashboardFilter changes some of the dashboard's Chart Filters at once,
@@ -1385,16 +1405,138 @@ func (*RunDashboardChartResponse_Result) isRunDashboardChartResponse_Outcome() {
 
 func (*RunDashboardChartResponse_Error) isRunDashboardChartResponse_Outcome() {}
 
+type ListDashboardFilterValuesRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	DashboardId string                 `protobuf:"bytes,1,opt,name=dashboard_id,json=dashboardId,proto3" json:"dashboard_id,omitempty"`
+	ChartId     string                 `protobuf:"bytes,2,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
+	// The target, as FilterTarget.target gives it.
+	Target        string `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDashboardFilterValuesRequest) Reset() {
+	*x = ListDashboardFilterValuesRequest{}
+	mi := &file_glint_v1_dashboard_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDashboardFilterValuesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDashboardFilterValuesRequest) ProtoMessage() {}
+
+func (x *ListDashboardFilterValuesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_dashboard_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDashboardFilterValuesRequest.ProtoReflect.Descriptor instead.
+func (*ListDashboardFilterValuesRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_dashboard_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListDashboardFilterValuesRequest) GetDashboardId() string {
+	if x != nil {
+		return x.DashboardId
+	}
+	return ""
+}
+
+func (x *ListDashboardFilterValuesRequest) GetChartId() string {
+	if x != nil {
+		return x.ChartId
+	}
+	return ""
+}
+
+func (x *ListDashboardFilterValuesRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+// As ListFilterValuesResponse.
+type ListDashboardFilterValuesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Values        []string               `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty"`
+	More          bool                   `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	FromColumn    bool                   `protobuf:"varint,3,opt,name=from_column,json=fromColumn,proto3" json:"from_column,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDashboardFilterValuesResponse) Reset() {
+	*x = ListDashboardFilterValuesResponse{}
+	mi := &file_glint_v1_dashboard_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDashboardFilterValuesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDashboardFilterValuesResponse) ProtoMessage() {}
+
+func (x *ListDashboardFilterValuesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_dashboard_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDashboardFilterValuesResponse.ProtoReflect.Descriptor instead.
+func (*ListDashboardFilterValuesResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_dashboard_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListDashboardFilterValuesResponse) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+func (x *ListDashboardFilterValuesResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
+}
+
+func (x *ListDashboardFilterValuesResponse) GetFromColumn() bool {
+	if x != nil {
+		return x.FromColumn
+	}
+	return false
+}
+
 var File_glint_v1_dashboard_proto protoreflect.FileDescriptor
 
 const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\n" +
-	"\x18glint/v1/dashboard.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"c\n" +
+	"\x18glint/v1/dashboard.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"c\n" +
 	"\tGridPlace\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\x05R\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\x05R\x03row\x12\x14\n" +
 	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
-	"\x06height\x18\x04 \x01(\x05R\x06height\"\x89\x02\n" +
+	"\x06height\x18\x04 \x01(\x05R\x06height\"\xa6\x02\n" +
 	"\x0eDashboardChart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1403,7 +1545,8 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\x03sql\x18\x05 \x01(\tR\x03sql\x12\x1c\n" +
 	"\x06config\x18\x06 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12)\n" +
 	"\x05place\x18\a \x01(\v2\x13.glint.v1.GridPlaceR\x05place\x12/\n" +
-	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\"\xa3\x03\n" +
+	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12\x1b\n" +
+	"\tcan_query\x18\t \x01(\bR\bcanQuery\"\xd3\x03\n" +
 	"\tDashboard\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x12\n" +
@@ -1420,7 +1563,8 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x123\n" +
-	"\afilters\x18\v \x03(\v2\x19.glint.v1.DashboardFilterR\afilters\"\xbf\x01\n" +
+	"\afilters\x18\v \x03(\v2\x19.glint.v1.DashboardFilterR\afilters\x12.\n" +
+	"\x06access\x18\f \x01(\x0e2\x16.glint.v1.FolderAccessR\x06access\"\xbf\x01\n" +
 	"\x0fDashboardFilter\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12(\n" +
@@ -1485,7 +1629,16 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\x19RunDashboardChartResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
-	"\aoutcome2\xa9\x05\n" +
+	"\aoutcome\"x\n" +
+	" ListDashboardFilterValuesRequest\x12!\n" +
+	"\fdashboard_id\x18\x01 \x01(\tR\vdashboardId\x12\x19\n" +
+	"\bchart_id\x18\x02 \x01(\tR\achartId\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\"p\n" +
+	"!ListDashboardFilterValuesResponse\x12\x16\n" +
+	"\x06values\x18\x01 \x03(\tR\x06values\x12\x12\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more\x12\x1f\n" +
+	"\vfrom_column\x18\x03 \x01(\bR\n" +
+	"fromColumn2\xa7\x06\n" +
 	"\x10DashboardService\x12U\n" +
 	"\fGetDashboard\x12\x1d.glint.v1.GetDashboardRequest\x1a\x1e.glint.v1.GetDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12^\n" +
 	"\x0fCreateDashboard\x12 .glint.v1.CreateDashboardRequest\x1a!.glint.v1.CreateDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12^\n" +
@@ -1493,7 +1646,8 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\x0fRenameDashboard\x12 .glint.v1.RenameDashboardRequest\x1a!.glint.v1.RenameDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12X\n" +
 	"\rMoveDashboard\x12\x1e.glint.v1.MoveDashboardRequest\x1a\x1f.glint.v1.MoveDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12^\n" +
 	"\x0fDeleteDashboard\x12 .glint.v1.DeleteDashboardRequest\x1a!.glint.v1.DeleteDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12d\n" +
-	"\x11RunDashboardChart\x12\".glint.v1.RunDashboardChartRequest\x1a#.glint.v1.RunDashboardChartResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x11RunDashboardChart\x12\".glint.v1.RunDashboardChartRequest\x1a#.glint.v1.RunDashboardChartResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12|\n" +
+	"\x19ListDashboardFilterValues\x12*.glint.v1.ListDashboardFilterValuesRequest\x1a+.glint.v1.ListDashboardFilterValuesResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_dashboard_proto_rawDescOnce sync.Once
@@ -1507,80 +1661,86 @@ func file_glint_v1_dashboard_proto_rawDescGZIP() []byte {
 	return file_glint_v1_dashboard_proto_rawDescData
 }
 
-var file_glint_v1_dashboard_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_glint_v1_dashboard_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_glint_v1_dashboard_proto_goTypes = []any{
-	(*GridPlace)(nil),                 // 0: glint.v1.GridPlace
-	(*DashboardChart)(nil),            // 1: glint.v1.DashboardChart
-	(*Dashboard)(nil),                 // 2: glint.v1.Dashboard
-	(*DashboardFilter)(nil),           // 3: glint.v1.DashboardFilter
-	(*FilterLink)(nil),                // 4: glint.v1.FilterLink
-	(*DashboardFilterValue)(nil),      // 5: glint.v1.DashboardFilterValue
-	(*DashboardSummary)(nil),          // 6: glint.v1.DashboardSummary
-	(*DashboardInput)(nil),            // 7: glint.v1.DashboardInput
-	(*GetDashboardRequest)(nil),       // 8: glint.v1.GetDashboardRequest
-	(*GetDashboardResponse)(nil),      // 9: glint.v1.GetDashboardResponse
-	(*CreateDashboardRequest)(nil),    // 10: glint.v1.CreateDashboardRequest
-	(*CreateDashboardResponse)(nil),   // 11: glint.v1.CreateDashboardResponse
-	(*UpdateDashboardRequest)(nil),    // 12: glint.v1.UpdateDashboardRequest
-	(*UpdateDashboardResponse)(nil),   // 13: glint.v1.UpdateDashboardResponse
-	(*RenameDashboardRequest)(nil),    // 14: glint.v1.RenameDashboardRequest
-	(*RenameDashboardResponse)(nil),   // 15: glint.v1.RenameDashboardResponse
-	(*MoveDashboardRequest)(nil),      // 16: glint.v1.MoveDashboardRequest
-	(*MoveDashboardResponse)(nil),     // 17: glint.v1.MoveDashboardResponse
-	(*DeleteDashboardRequest)(nil),    // 18: glint.v1.DeleteDashboardRequest
-	(*DeleteDashboardResponse)(nil),   // 19: glint.v1.DeleteDashboardResponse
-	(*RunDashboardChartRequest)(nil),  // 20: glint.v1.RunDashboardChartRequest
-	(*RunDashboardChartResponse)(nil), // 21: glint.v1.RunDashboardChartResponse
-	(*ChartFilter)(nil),               // 22: glint.v1.ChartFilter
-	(*timestamppb.Timestamp)(nil),     // 23: google.protobuf.Timestamp
-	(FilterKind)(0),                   // 24: glint.v1.FilterKind
-	(*FilterValue)(nil),               // 25: glint.v1.FilterValue
-	(*QueryResult)(nil),               // 26: glint.v1.QueryResult
-	(*QueryError)(nil),                // 27: glint.v1.QueryError
+	(*GridPlace)(nil),                         // 0: glint.v1.GridPlace
+	(*DashboardChart)(nil),                    // 1: glint.v1.DashboardChart
+	(*Dashboard)(nil),                         // 2: glint.v1.Dashboard
+	(*DashboardFilter)(nil),                   // 3: glint.v1.DashboardFilter
+	(*FilterLink)(nil),                        // 4: glint.v1.FilterLink
+	(*DashboardFilterValue)(nil),              // 5: glint.v1.DashboardFilterValue
+	(*DashboardSummary)(nil),                  // 6: glint.v1.DashboardSummary
+	(*DashboardInput)(nil),                    // 7: glint.v1.DashboardInput
+	(*GetDashboardRequest)(nil),               // 8: glint.v1.GetDashboardRequest
+	(*GetDashboardResponse)(nil),              // 9: glint.v1.GetDashboardResponse
+	(*CreateDashboardRequest)(nil),            // 10: glint.v1.CreateDashboardRequest
+	(*CreateDashboardResponse)(nil),           // 11: glint.v1.CreateDashboardResponse
+	(*UpdateDashboardRequest)(nil),            // 12: glint.v1.UpdateDashboardRequest
+	(*UpdateDashboardResponse)(nil),           // 13: glint.v1.UpdateDashboardResponse
+	(*RenameDashboardRequest)(nil),            // 14: glint.v1.RenameDashboardRequest
+	(*RenameDashboardResponse)(nil),           // 15: glint.v1.RenameDashboardResponse
+	(*MoveDashboardRequest)(nil),              // 16: glint.v1.MoveDashboardRequest
+	(*MoveDashboardResponse)(nil),             // 17: glint.v1.MoveDashboardResponse
+	(*DeleteDashboardRequest)(nil),            // 18: glint.v1.DeleteDashboardRequest
+	(*DeleteDashboardResponse)(nil),           // 19: glint.v1.DeleteDashboardResponse
+	(*RunDashboardChartRequest)(nil),          // 20: glint.v1.RunDashboardChartRequest
+	(*RunDashboardChartResponse)(nil),         // 21: glint.v1.RunDashboardChartResponse
+	(*ListDashboardFilterValuesRequest)(nil),  // 22: glint.v1.ListDashboardFilterValuesRequest
+	(*ListDashboardFilterValuesResponse)(nil), // 23: glint.v1.ListDashboardFilterValuesResponse
+	(*ChartFilter)(nil),                       // 24: glint.v1.ChartFilter
+	(*timestamppb.Timestamp)(nil),             // 25: google.protobuf.Timestamp
+	(FolderAccess)(0),                         // 26: glint.v1.FolderAccess
+	(FilterKind)(0),                           // 27: glint.v1.FilterKind
+	(*FilterValue)(nil),                       // 28: glint.v1.FilterValue
+	(*QueryResult)(nil),                       // 29: glint.v1.QueryResult
+	(*QueryError)(nil),                        // 30: glint.v1.QueryError
 }
 var file_glint_v1_dashboard_proto_depIdxs = []int32{
 	0,  // 0: glint.v1.DashboardChart.place:type_name -> glint.v1.GridPlace
-	22, // 1: glint.v1.DashboardChart.filters:type_name -> glint.v1.ChartFilter
+	24, // 1: glint.v1.DashboardChart.filters:type_name -> glint.v1.ChartFilter
 	1,  // 2: glint.v1.Dashboard.charts:type_name -> glint.v1.DashboardChart
-	23, // 3: glint.v1.Dashboard.created_at:type_name -> google.protobuf.Timestamp
-	23, // 4: glint.v1.Dashboard.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 3: glint.v1.Dashboard.created_at:type_name -> google.protobuf.Timestamp
+	25, // 4: glint.v1.Dashboard.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 5: glint.v1.Dashboard.filters:type_name -> glint.v1.DashboardFilter
-	24, // 6: glint.v1.DashboardFilter.kind:type_name -> glint.v1.FilterKind
-	4,  // 7: glint.v1.DashboardFilter.links:type_name -> glint.v1.FilterLink
-	25, // 8: glint.v1.DashboardFilter.starts_as:type_name -> glint.v1.FilterValue
-	25, // 9: glint.v1.DashboardFilterValue.value:type_name -> glint.v1.FilterValue
-	23, // 10: glint.v1.DashboardSummary.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 11: glint.v1.DashboardInput.charts:type_name -> glint.v1.DashboardChart
-	3,  // 12: glint.v1.DashboardInput.filters:type_name -> glint.v1.DashboardFilter
-	2,  // 13: glint.v1.GetDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
-	7,  // 14: glint.v1.CreateDashboardRequest.input:type_name -> glint.v1.DashboardInput
-	2,  // 15: glint.v1.CreateDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
-	7,  // 16: glint.v1.UpdateDashboardRequest.input:type_name -> glint.v1.DashboardInput
-	2,  // 17: glint.v1.UpdateDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
-	2,  // 18: glint.v1.RenameDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
-	2,  // 19: glint.v1.MoveDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
-	5,  // 20: glint.v1.RunDashboardChartRequest.filters:type_name -> glint.v1.DashboardFilterValue
-	26, // 21: glint.v1.RunDashboardChartResponse.result:type_name -> glint.v1.QueryResult
-	27, // 22: glint.v1.RunDashboardChartResponse.error:type_name -> glint.v1.QueryError
-	8,  // 23: glint.v1.DashboardService.GetDashboard:input_type -> glint.v1.GetDashboardRequest
-	10, // 24: glint.v1.DashboardService.CreateDashboard:input_type -> glint.v1.CreateDashboardRequest
-	12, // 25: glint.v1.DashboardService.UpdateDashboard:input_type -> glint.v1.UpdateDashboardRequest
-	14, // 26: glint.v1.DashboardService.RenameDashboard:input_type -> glint.v1.RenameDashboardRequest
-	16, // 27: glint.v1.DashboardService.MoveDashboard:input_type -> glint.v1.MoveDashboardRequest
-	18, // 28: glint.v1.DashboardService.DeleteDashboard:input_type -> glint.v1.DeleteDashboardRequest
-	20, // 29: glint.v1.DashboardService.RunDashboardChart:input_type -> glint.v1.RunDashboardChartRequest
-	9,  // 30: glint.v1.DashboardService.GetDashboard:output_type -> glint.v1.GetDashboardResponse
-	11, // 31: glint.v1.DashboardService.CreateDashboard:output_type -> glint.v1.CreateDashboardResponse
-	13, // 32: glint.v1.DashboardService.UpdateDashboard:output_type -> glint.v1.UpdateDashboardResponse
-	15, // 33: glint.v1.DashboardService.RenameDashboard:output_type -> glint.v1.RenameDashboardResponse
-	17, // 34: glint.v1.DashboardService.MoveDashboard:output_type -> glint.v1.MoveDashboardResponse
-	19, // 35: glint.v1.DashboardService.DeleteDashboard:output_type -> glint.v1.DeleteDashboardResponse
-	21, // 36: glint.v1.DashboardService.RunDashboardChart:output_type -> glint.v1.RunDashboardChartResponse
-	30, // [30:37] is the sub-list for method output_type
-	23, // [23:30] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	26, // 6: glint.v1.Dashboard.access:type_name -> glint.v1.FolderAccess
+	27, // 7: glint.v1.DashboardFilter.kind:type_name -> glint.v1.FilterKind
+	4,  // 8: glint.v1.DashboardFilter.links:type_name -> glint.v1.FilterLink
+	28, // 9: glint.v1.DashboardFilter.starts_as:type_name -> glint.v1.FilterValue
+	28, // 10: glint.v1.DashboardFilterValue.value:type_name -> glint.v1.FilterValue
+	25, // 11: glint.v1.DashboardSummary.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 12: glint.v1.DashboardInput.charts:type_name -> glint.v1.DashboardChart
+	3,  // 13: glint.v1.DashboardInput.filters:type_name -> glint.v1.DashboardFilter
+	2,  // 14: glint.v1.GetDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
+	7,  // 15: glint.v1.CreateDashboardRequest.input:type_name -> glint.v1.DashboardInput
+	2,  // 16: glint.v1.CreateDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
+	7,  // 17: glint.v1.UpdateDashboardRequest.input:type_name -> glint.v1.DashboardInput
+	2,  // 18: glint.v1.UpdateDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
+	2,  // 19: glint.v1.RenameDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
+	2,  // 20: glint.v1.MoveDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
+	5,  // 21: glint.v1.RunDashboardChartRequest.filters:type_name -> glint.v1.DashboardFilterValue
+	29, // 22: glint.v1.RunDashboardChartResponse.result:type_name -> glint.v1.QueryResult
+	30, // 23: glint.v1.RunDashboardChartResponse.error:type_name -> glint.v1.QueryError
+	8,  // 24: glint.v1.DashboardService.GetDashboard:input_type -> glint.v1.GetDashboardRequest
+	10, // 25: glint.v1.DashboardService.CreateDashboard:input_type -> glint.v1.CreateDashboardRequest
+	12, // 26: glint.v1.DashboardService.UpdateDashboard:input_type -> glint.v1.UpdateDashboardRequest
+	14, // 27: glint.v1.DashboardService.RenameDashboard:input_type -> glint.v1.RenameDashboardRequest
+	16, // 28: glint.v1.DashboardService.MoveDashboard:input_type -> glint.v1.MoveDashboardRequest
+	18, // 29: glint.v1.DashboardService.DeleteDashboard:input_type -> glint.v1.DeleteDashboardRequest
+	20, // 30: glint.v1.DashboardService.RunDashboardChart:input_type -> glint.v1.RunDashboardChartRequest
+	22, // 31: glint.v1.DashboardService.ListDashboardFilterValues:input_type -> glint.v1.ListDashboardFilterValuesRequest
+	9,  // 32: glint.v1.DashboardService.GetDashboard:output_type -> glint.v1.GetDashboardResponse
+	11, // 33: glint.v1.DashboardService.CreateDashboard:output_type -> glint.v1.CreateDashboardResponse
+	13, // 34: glint.v1.DashboardService.UpdateDashboard:output_type -> glint.v1.UpdateDashboardResponse
+	15, // 35: glint.v1.DashboardService.RenameDashboard:output_type -> glint.v1.RenameDashboardResponse
+	17, // 36: glint.v1.DashboardService.MoveDashboard:output_type -> glint.v1.MoveDashboardResponse
+	19, // 37: glint.v1.DashboardService.DeleteDashboard:output_type -> glint.v1.DeleteDashboardResponse
+	21, // 38: glint.v1.DashboardService.RunDashboardChart:output_type -> glint.v1.RunDashboardChartResponse
+	23, // 39: glint.v1.DashboardService.ListDashboardFilterValues:output_type -> glint.v1.ListDashboardFilterValuesResponse
+	32, // [32:40] is the sub-list for method output_type
+	24, // [24:32] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_dashboard_proto_init() }
@@ -1589,6 +1749,7 @@ func file_glint_v1_dashboard_proto_init() {
 		return
 	}
 	file_glint_v1_filter_proto_init()
+	file_glint_v1_folder_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_query_proto_init()
 	file_glint_v1_dashboard_proto_msgTypes[21].OneofWrappers = []any{
@@ -1601,7 +1762,7 @@ func file_glint_v1_dashboard_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_dashboard_proto_rawDesc), len(file_glint_v1_dashboard_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

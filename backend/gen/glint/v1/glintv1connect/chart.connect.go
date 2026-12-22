@@ -56,6 +56,9 @@ const (
 	ChartServiceCountChartsProcedure = "/glint.v1.ChartService/CountCharts"
 	// ChartServiceRunChartProcedure is the fully-qualified name of the ChartService's RunChart RPC.
 	ChartServiceRunChartProcedure = "/glint.v1.ChartService/RunChart"
+	// ChartServiceListChartFilterValuesProcedure is the fully-qualified name of the ChartService's
+	// ListChartFilterValues RPC.
+	ChartServiceListChartFilterValuesProcedure = "/glint.v1.ChartService/ListChartFilterValues"
 )
 
 // ChartServiceClient is a client for the glint.v1.ChartService service.
@@ -71,17 +74,20 @@ type ChartServiceClient interface {
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
 	// RenameChart changes only a chart's name.
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
-	// MoveChart moves a chart to another folder. Everyone can see what's in a
-	// folder that isn't private.
+	// MoveChart moves a chart to another folder. Who can see it changes with
+	// the folder, so PreviewMove says who first.
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
 	// DeleteChart deletes a saved chart for good.
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's and those
-	// on dashboards included.
+	// on dashboards included. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
 	// what the SQL says. Abandoning the call cancels it.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
+	// ListChartFilterValues lists the values a text filter on a saved chart can
+	// offer, from the SQL the server has, for anyone who can view the chart.
+	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
 }
 
 // NewChartServiceClient constructs a client for the glint.v1.ChartService service. By default, it
@@ -149,20 +155,27 @@ func NewChartServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(chartServiceMethods.ByName("RunChart")),
 			connect.WithClientOptions(opts...),
 		),
+		listChartFilterValues: connect.NewClient[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse](
+			httpClient,
+			baseURL+ChartServiceListChartFilterValuesProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("ListChartFilterValues")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // chartServiceClient implements ChartServiceClient.
 type chartServiceClient struct {
-	getChart    *connect.Client[v1.GetChartRequest, v1.GetChartResponse]
-	listCharts  *connect.Client[v1.ListChartsRequest, v1.ListChartsResponse]
-	createChart *connect.Client[v1.CreateChartRequest, v1.CreateChartResponse]
-	updateChart *connect.Client[v1.UpdateChartRequest, v1.UpdateChartResponse]
-	renameChart *connect.Client[v1.RenameChartRequest, v1.RenameChartResponse]
-	moveChart   *connect.Client[v1.MoveChartRequest, v1.MoveChartResponse]
-	deleteChart *connect.Client[v1.DeleteChartRequest, v1.DeleteChartResponse]
-	countCharts *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
-	runChart    *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
+	getChart              *connect.Client[v1.GetChartRequest, v1.GetChartResponse]
+	listCharts            *connect.Client[v1.ListChartsRequest, v1.ListChartsResponse]
+	createChart           *connect.Client[v1.CreateChartRequest, v1.CreateChartResponse]
+	updateChart           *connect.Client[v1.UpdateChartRequest, v1.UpdateChartResponse]
+	renameChart           *connect.Client[v1.RenameChartRequest, v1.RenameChartResponse]
+	moveChart             *connect.Client[v1.MoveChartRequest, v1.MoveChartResponse]
+	deleteChart           *connect.Client[v1.DeleteChartRequest, v1.DeleteChartResponse]
+	countCharts           *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
+	runChart              *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
+	listChartFilterValues *connect.Client[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse]
 }
 
 // GetChart calls glint.v1.ChartService.GetChart.
@@ -210,6 +223,11 @@ func (c *chartServiceClient) RunChart(ctx context.Context, req *connect.Request[
 	return c.runChart.CallUnary(ctx, req)
 }
 
+// ListChartFilterValues calls glint.v1.ChartService.ListChartFilterValues.
+func (c *chartServiceClient) ListChartFilterValues(ctx context.Context, req *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {
+	return c.listChartFilterValues.CallUnary(ctx, req)
+}
+
 // ChartServiceHandler is an implementation of the glint.v1.ChartService service.
 type ChartServiceHandler interface {
 	// GetChart returns a saved chart's SQL, config, and filters, but no data.
@@ -223,17 +241,20 @@ type ChartServiceHandler interface {
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
 	// RenameChart changes only a chart's name.
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
-	// MoveChart moves a chart to another folder. Everyone can see what's in a
-	// folder that isn't private.
+	// MoveChart moves a chart to another folder. Who can see it changes with
+	// the folder, so PreviewMove says who first.
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
 	// DeleteChart deletes a saved chart for good.
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's and those
-	// on dashboards included.
+	// on dashboards included. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
 	// what the SQL says. Abandoning the call cancels it.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
+	// ListChartFilterValues lists the values a text filter on a saved chart can
+	// offer, from the SQL the server has, for anyone who can view the chart.
+	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
 }
 
 // NewChartServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -297,6 +318,12 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(chartServiceMethods.ByName("RunChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chartServiceListChartFilterValuesHandler := connect.NewUnaryHandler(
+		ChartServiceListChartFilterValuesProcedure,
+		svc.ListChartFilterValues,
+		connect.WithSchema(chartServiceMethods.ByName("ListChartFilterValues")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.ChartService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChartServiceGetChartProcedure:
@@ -317,6 +344,8 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 			chartServiceCountChartsHandler.ServeHTTP(w, r)
 		case ChartServiceRunChartProcedure:
 			chartServiceRunChartHandler.ServeHTTP(w, r)
+		case ChartServiceListChartFilterValuesProcedure:
+			chartServiceListChartFilterValuesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -360,4 +389,8 @@ func (UnimplementedChartServiceHandler) CountCharts(context.Context, *connect.Re
 
 func (UnimplementedChartServiceHandler) RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.RunChart is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.ListChartFilterValues is not implemented"))
 }

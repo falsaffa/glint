@@ -90,10 +90,11 @@ func TestToolDescriptions(t *testing.T) {
 		total += len(text)
 		switch tool.definition.Name {
 		case "sync_schema":
-			if want := "Starts a sync in the background. Follow it with get_connection."; tool.definition.Description != want {
+			if want := "Starts a sync in the background. Follow it with get_connection. For admins."; tool.definition.Description != want {
 				t.Errorf("got %q, want %q", tool.definition.Description, want)
 			}
-		case "update_connection", "delete_connection", "test_connection", "sign_out":
+		case "update_connection", "delete_connection", "test_connection", "sign_out",
+			"set_folder_grants", "set_connection_grants", "set_content_grants", "update_user", "update_ai_settings", "create_invitation_link":
 			t.Errorf("%s should be hidden", tool.definition.Name)
 		}
 	}

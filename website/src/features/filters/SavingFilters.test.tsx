@@ -7,6 +7,7 @@ import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { QueryPage, SavedChartPage } from '../query/QueryPage';
 import { toProto, type TimeValue } from './time';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   listConnections: vi.fn(),
@@ -73,7 +74,7 @@ const stored = (changes = {}) => ({
   connectionId: 'c1',
   sql,
   config: '{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}',
-  version: 3n,
+  version: 3n, access: FolderAccess.ADMIN,
   filters: [{ id: filterId, name: 'Order date', targets: ['main/where/created_at'] }],
   ...changes,
 });
@@ -101,7 +102,7 @@ beforeEach(() => {
   api.runChart.mockReset().mockResolvedValue(result);
   api.findFilters.mockReset().mockResolvedValue({ targets: [main], unreadable: '' });
   api.listFolders.mockReset().mockResolvedValue({
-    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true }],
+    folders: [{ id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN }],
   });
   api.getChart.mockReset().mockResolvedValue({ chart: stored() });
   api.createChart.mockReset();
@@ -126,7 +127,7 @@ const saveButton = () => screen.findByRole('button', { name: 'Save' });
 
 test('a new chart saves the filters found in its SQL', async () => {
   api.createChart.mockImplementation(({ folderId, input }) =>
-    Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n } }),
+    Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n, access: FolderAccess.ADMIN } }),
   );
   renderPage('/query/c1');
   fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: sql } });
@@ -181,7 +182,7 @@ test('a link chooses the period', async () => {
 
 test('changing a filter is a change to save, and Save sends it', async () => {
   api.updateChart.mockImplementation(({ id, input }) =>
-    Promise.resolve({ chart: { ...stored(), ...input, id, version: 4n } }),
+    Promise.resolve({ chart: { ...stored(), ...input, id, version: 4n, access: FolderAccess.ADMIN } }),
   );
   renderPage('/charts/k1');
   await screen.findByRole('button', { name: 'Saved' });

@@ -269,6 +269,7 @@ export const SchemaService: GenService<{
   },
   /**
    * SyncSchema starts a sync in the background. Follow it with GetConnection.
+   * For admins.
    *
    * @generated from rpc glint.v1.SchemaService.SyncSchema
    */

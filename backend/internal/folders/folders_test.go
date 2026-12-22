@@ -2,6 +2,7 @@ package folders_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -40,7 +41,15 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
 	store := auth.NewStore(f.pool)
-	token, err := store.SignIn(t.Context(), auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject})
+	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	token, err := store.SignIn(t.Context(), id)
+	if errors.Is(err, auth.ErrNotInvited) {
+		// Glint is invitation only, so add them first.
+		if _, err := store.AddUser(t.Context(), id, auth.RoleEditor); err != nil {
+			t.Fatal(err)
+		}
+		token, err = store.SignIn(t.Context(), id)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +111,8 @@ func TestMyFolderIsPrivate(t *testing.T) {
 	if !drafts.Private || drafts.ParentId != mine.Id {
 		t.Fatalf("drafts: %v", drafts)
 	}
-	f.create(t, ada, "", "Finance")
+	finance := f.create(t, ada, "", "Finance")
+	testdb.ShareWithEveryone(t, f.pool, finance.Id, testdb.Editor)
 
 	if got := names(f.list(t, bob)); !slices.Equal(got, []string{"Finance", "My Folder"}) {
 		t.Errorf("Bob sees %v", got)
@@ -188,6 +198,7 @@ func TestMovingAFolder(t *testing.T) {
 	drafts := f.create(t, ada, mine.Id, "Drafts")
 	inner := f.create(t, ada, drafts.Id, "Inner")
 	finance := f.create(t, ada, "", "Finance")
+	testdb.ShareWithEveryone(t, f.pool, finance.Id, testdb.Admin)
 
 	move := func(ctx context.Context, id, parent string) (*glintv1.Folder, error) {
 		res, err := f.MoveFolder(ctx, connect.NewRequest(&glintv1.MoveFolderRequest{Id: id, ParentId: parent}))
@@ -211,14 +222,13 @@ func TestMovingAFolder(t *testing.T) {
 		t.Errorf("Bob sees %v", got)
 	}
 
-	// To the top, then into Bob's My Folder: private to Bob from then on.
-	if moved, err = move(bob, drafts.Id, ""); err != nil || moved.ParentId != "" {
-		t.Fatalf("to the top: %v %v", moved, err)
-	}
+	// Into Bob's My Folder: Bob is its Admin, as the owner. Everyone loses
+	// access, but Ada keeps hers, as Drafts' creator, so she sees it on the
+	// way through Bob's Folder.
 	if moved, err = move(bob, drafts.Id, f.myFolder(t, bob).Id); err != nil || !moved.Private {
 		t.Fatalf("into Bob's: %v %v", moved, err)
 	}
-	if got := names(f.list(t, ada)); !slices.Equal(got, []string{"Finance", "My Folder"}) {
+	if got := names(f.list(t, ada)); !slices.Equal(got, []string{"Drafts", "Finance", "Inner", "My Folder", "bob’s Folder"}) {
 		t.Errorf("Ada sees %v", got)
 	}
 

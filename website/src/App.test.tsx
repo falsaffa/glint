@@ -3,7 +3,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from './App';
+import { Role } from './gen/glint/v1/session_pb';
 import { renderRoutes } from './test-utils';
+import { FolderAccess } from './gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -108,11 +110,14 @@ test('opens the playground without a session or any API call', async () => {
 });
 
 test('the header has Browse but no Query tab, and New makes a chart or a dashboard', async () => {
-  api.getCurrentUser.mockResolvedValue({ user });
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listConnections.mockResolvedValue({
+    connections: [{ id: 'c1', name: 'Shop', host: 'db', port: 5432, database: 'shop', username: 'reader' }],
+  });
   api.listFolders.mockResolvedValue({
     folders: [
-      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true },
-      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false },
+      { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
+      { id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false, access: FolderAccess.ADMIN },
     ],
   });
   api.createDashboard.mockResolvedValue({ dashboard: { id: 'd1' } });
@@ -137,4 +142,61 @@ test('the header has Browse but no Query tab, and New makes a chart or a dashboa
     folderId: 'm',
     input: { name: 'Sales', description: '', charts: [] },
   });
+});
+
+test('the header has Settings for admins, in place of Connections and Status', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.ADMIN } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  const nav = await screen.findByRole('navigation', { name: 'Main' });
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse', 'Settings']);
+});
+
+test('the header has no Settings for anyone else', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  const nav = await screen.findByRole('navigation', { name: 'Main' });
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse']);
+});
+
+test('New › Chart says why it’s off when there’s no database to query', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  fireEvent.click(await screen.findByRole('button', { name: 'New' }));
+  const chart = await screen.findByRole('menuitem', { name: 'Chart' });
+  expect(chart.hasAttribute('data-disabled')).toBe(true);
+  fireEvent.mouseEnter(chart);
+  expect(await screen.findByText(/Ask an admin for Can query on one/)).toBeTruthy();
+});
+
+test('Viewers get no New, since they can’t create anything', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.VIEWER } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  await screen.findByRole('navigation', { name: 'Main' });
+  expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
+});
+
+test('old Connections and Status addresses open in Settings', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.ADMIN } });
+  const { router } = renderApp('/connections/new');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/settings/connections/new'));
+  await router.navigate('/status');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
+});
+
+test('tells someone uninvited the email they signed in with', async () => {
+  window.history.replaceState(null, '', '/?sign_in_error=not_invited&email=eve%40example.com');
+  renderApp();
+  expect(await screen.findByText("You haven't been invited")).toBeTruthy();
+  expect(screen.getByText('eve@example.com')).toBeTruthy();
+});
+
+test('explains an invitation link that no longer works', async () => {
+  window.history.replaceState(null, '', '/?invite_error=expired');
+  renderApp();
+  expect(await screen.findByText('This invitation has expired')).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Sign in with PocketID' })).toBeTruthy();
 });

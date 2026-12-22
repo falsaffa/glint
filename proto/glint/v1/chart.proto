@@ -4,6 +4,7 @@ package glint.v1;
 
 import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
+import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
@@ -34,8 +35,8 @@ service ChartService {
   rpc RenameChart(RenameChartRequest) returns (RenameChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
-  // MoveChart moves a chart to another folder. Everyone can see what's in a
-  // folder that isn't private.
+  // MoveChart moves a chart to another folder. Who can see it changes with
+  // the folder, so PreviewMove says who first.
   rpc MoveChart(MoveChartRequest) returns (MoveChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
@@ -44,13 +45,18 @@ service ChartService {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // CountCharts counts the charts that use a connection, everyone's and those
-  // on dashboards included.
+  // on dashboards included. For admins, who manage connections.
   rpc CountCharts(CountChartsRequest) returns (CountChartsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
   // what the SQL says. Abandoning the call cancels it.
   rpc RunChart(RunChartRequest) returns (RunChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListChartFilterValues lists the values a text filter on a saved chart can
+  // offer, from the SQL the server has, for anyone who can view the chart.
+  rpc ListChartFilterValues(ListChartFilterValuesRequest) returns (ListChartFilterValuesResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
 }
@@ -62,6 +68,7 @@ message Chart {
   string description = 4;
   // Empty if its connection was deleted.
   string connection_id = 5;
+  // Empty for Viewers, who never get a chart's SQL.
   string sql = 6;
   // The chart config as JSON, in any version from 1 to the latest.
   string config = 7 [(chart_config) = true];
@@ -72,6 +79,11 @@ message Chart {
   string updated_by = 11;
   google.protobuf.Timestamp updated_at = 12;
   repeated ChartFilter filters = 13;
+  // The caller's access to the chart's folder, after their role caps it.
+  FolderAccess access = 14;
+  // Whether the caller can query its connection, and so change its SQL.
+  // Viewing and running it don't need that.
+  bool can_query = 15;
 }
 
 // What a folder shows about a chart.
@@ -191,4 +203,17 @@ message RunChartResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
+}
+
+message ListChartFilterValuesRequest {
+  string chart_id = 1;
+  // The target, as FilterTarget.target gives it.
+  string target = 2;
+}
+
+// As ListFilterValuesResponse.
+message ListChartFilterValuesResponse {
+  repeated string values = 1;
+  bool more = 2;
+  bool from_column = 3;
 }

@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -37,8 +38,11 @@ import (
 // fakeProvider approves every sign-in as the same person, and checks the
 // client secret, code, and PKCE verifier as a real provider would.
 type fakeProvider struct {
-	url   string
-	email string
+	url     string
+	email   string
+	subject string
+	// loginCodes counts visits to the login code page.
+	loginCodes int
 	// deny makes it refuse access.
 	deny bool
 	// nonce replaces the requested nonce when set.
@@ -53,7 +57,7 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeProvider{email: "tess@example.com"}
+	f := &fakeProvider{email: "tess@example.com", subject: "subject-1"}
 	f.sign = func(claims map[string]any) string {
 		data, _ := json.Marshal(claims)
 		return oidctest.SignIDToken(key, "k", oidc.RS256, string(data))
@@ -93,13 +97,24 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 			nonce = f.nonce
 		}
 		token := f.sign(map[string]any{
-			"iss": f.url, "aud": "glint", "sub": "subject-1", "exp": time.Now().Add(time.Hour).Unix(),
+			"iss": f.url, "aud": "glint", "sub": f.subject, "exp": time.Now().Add(time.Hour).Unix(),
 			"nonce": nonce, "email": f.email, "name": "Tess Ting",
 		})
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
 			"access_token": "a", "token_type": "Bearer", "id_token": token,
 		})
+	})
+	// The login code page: the person adds a passkey, then PocketID goes on
+	// to the redirect, which must be one of its own paths.
+	mux.HandleFunc("/lc/{code}", func(w http.ResponseWriter, r *http.Request) {
+		f.loginCodes++
+		next := r.URL.Query().Get("redirect")
+		if r.PathValue("code") != "the-login-code" || !strings.HasPrefix(next, "/authorize?") {
+			http.Error(w, "bad login code link", http.StatusBadRequest)
+			return
+		}
+		http.Redirect(w, r, next, http.StatusFound)
 	})
 	mux.Handle("/", keys)
 	srv := httptest.NewServer(mux)
@@ -113,6 +128,7 @@ type app struct {
 	url      string
 	pool     *pgxpool.Pool
 	provider *fakeProvider
+	auth     *auth.Auth
 }
 
 func newApp(t *testing.T) *app {
@@ -138,7 +154,7 @@ func newApp(t *testing.T) *app {
 	srv := server.New("", server.WithWebsite(server.API(a, server.Services{}, ok, broken), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })
-	return &app{url: base.String(), pool: pool, provider: provider}
+	return &app{url: base.String(), pool: pool, provider: provider, auth: a}
 }
 
 // browser returns an HTTP client with its own cookies.
@@ -338,5 +354,90 @@ func TestTokenIsNotStored(t *testing.T) {
 	}
 	if want := sha256.Sum256([]byte(token)); string(stored) != string(want[:]) {
 		t.Fatal("expected only the token's hash to be stored")
+	}
+}
+
+func TestUninvitedPeopleAreRefused(t *testing.T) {
+	a := newApp(t)
+	// The first person on a new Glint becomes its Admin.
+	first := browser(t)
+	a.signIn(t, first)
+	if user, err := a.currentUser(t, first); err != nil || user.Role != glintv1.Role_ROLE_ADMIN {
+		t.Fatalf("got %v, %v", user, err)
+	}
+
+	a.provider.subject, a.provider.email = "subject-2", "stranger@example.com"
+	end := a.signIn(t, browser(t))
+	if end.Query().Get("sign_in_error") != "not_invited" || end.Query().Get("email") != "stranger@example.com" {
+		t.Fatalf("ended at %s", end)
+	}
+	if a.count(t, "users") != 1 || a.count(t, "sessions") != 1 {
+		t.Fatal("a user or session was created")
+	}
+}
+
+// invites stands in for the settings service, which opens invitation links.
+type invites map[string]error
+
+func (i invites) Open(_ context.Context, token string) (string, error) {
+	err, ok := i[token]
+	if !ok {
+		return "", auth.ErrInviteUnknown
+	}
+	if token == "new-person" {
+		return "the-login-code", err
+	}
+	return "", err
+}
+
+func TestInvitationLinksSignPeopleIn(t *testing.T) {
+	a := newApp(t)
+	a.auth.Invites = invites{"new-person": nil, "has-passkey": nil, "old": auth.ErrInviteExpired, "done": auth.ErrInviteUsed}
+	a.signIn(t, browser(t))
+	_, err := a.pool.Exec(t.Context(), `
+		INSERT INTO invitations (name, email, role, provider, subject, subject_created, token_hash, expires_at)
+		VALUES ('Ada', 'ada@example.com', 'viewer', 'pocketid', 'subject-ada', true, 'x', now() + interval '1 day'),
+		       ('Ben', 'ben@example.com', 'editor', 'pocketid', 'subject-ben', false, 'y', now() + interval '1 day')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Someone new goes through PocketID's login code page, and arrives signed in.
+	a.provider.subject, a.provider.email = "subject-ada", "ada@example.com"
+	client := browser(t)
+	res, err := client.Get(a.url + "/invite/new-person")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.Request.URL.Path != "/" || res.Request.URL.RawQuery != "" || a.provider.loginCodes != 1 {
+		t.Fatalf("ended at %s after %d login codes", res.Request.URL, a.provider.loginCodes)
+	}
+	if user, err := a.currentUser(t, client); err != nil || user.Role != glintv1.Role_ROLE_VIEWER {
+		t.Fatalf("got %v, %v", user, err)
+	}
+
+	// Someone with a passkey signs in without a login code.
+	a.provider.subject, a.provider.email = "subject-ben", "ben@example.com"
+	client = browser(t)
+	res, err = client.Get(a.url + "/invite/has-passkey")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if user, err := a.currentUser(t, client); err != nil || user.Role != glintv1.Role_ROLE_EDITOR || a.provider.loginCodes != 1 {
+		t.Fatalf("got %v, %v", user, err)
+	}
+
+	// A link mangled in copying, with more after the token, says so rather than asking to sign in.
+	for token, reason := range map[string]string{"old": "expired", "done": "used", "unknown": "invalid", "new-person/n/nIf": "invalid", "": "invalid"} {
+		res, err := browser(t).Get(a.url + "/invite/" + token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if got := res.Request.URL.Query().Get("invite_error"); got != reason {
+			t.Errorf("%s: got %q, want %q", token, got, reason)
+		}
 	}
 }

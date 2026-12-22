@@ -10,6 +10,7 @@ import type { Chart, ChartInputSchema } from '../../gen/glint/v1/chart_pb';
 import type { RootState } from '../../store';
 import { missingTargets } from '../filters/request';
 import { kindFromProto, kindToProto } from '../filters/value';
+import { accessFromProto } from '../folders/foldersSlice';
 import type { SavedChart } from './querySlice';
 
 /*
@@ -65,6 +66,8 @@ export function savedFrom(chart: Chart, draft: ChartDraft): SavedChart {
       kind: kindFromProto(kind),
       targets: [...targets],
     })),
+    access: accessFromProto(chart.access),
+    canQuery: chart.canQuery,
   };
 }
 

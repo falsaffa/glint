@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+import "glint/v1/chart.proto";
+import "glint/v1/dashboard.proto";
+import "glint/v1/folder.proto";
+import "glint/v1/mcp.proto";
+
+// ContentService is how admins reach every folder, including ones no one has
+// access to and every user's My Folder. It is read-only, except for grants:
+// an admin can give anyone, themselves included, access to a folder, and then
+// work on it from Browse like anyone else. Admins only.
+service ContentService {
+  // Every folder.
+  rpc ListContentFolders(ListContentFoldersRequest) returns (ListContentFoldersResponse) {
+    option (mcp) = {hidden_because: "Reaching everyone's content is only for admins, in Settings."};
+  }
+  // The charts and dashboards in a folder.
+  rpc ListContentItems(ListContentItemsRequest) returns (ListContentItemsResponse) {
+    option (mcp) = {hidden_because: "Reaching everyone's content is only for admins, in Settings."};
+  }
+  // A folder's grants and those it inherits.
+  rpc GetContentGrants(GetContentGrantsRequest) returns (GetContentGrantsResponse) {
+    option (mcp) = {hidden_because: "Reaching everyone's content is only for admins, in Settings."};
+  }
+  // Replaces a folder's grants, under the same rules as SetFolderGrants.
+  rpc SetContentGrants(SetContentGrantsRequest) returns (SetContentGrantsResponse) {
+    option (mcp) = {hidden_because: "Reaching everyone's content is only for admins, in Settings."};
+  }
+}
+
+message ContentFolder {
+  string id = 1;
+  // A My Folder's own name, such as "My Folder"; owner_name says whose.
+  string name = 2;
+  // Empty at the top.
+  string parent_id = 3;
+  bool my_folder = 4;
+  // Who owns the My Folder this folder is in, or empty for the organization's.
+  string owner_name = 5;
+  // The admin's own access, as Browse gives it. Unspecified if they have none.
+  FolderAccess access = 6;
+  // How many users and groups this folder grants access to directly.
+  int32 grant_count = 7;
+}
+
+message ListContentFoldersRequest {}
+
+message ListContentFoldersResponse {
+  repeated ContentFolder folders = 1;
+}
+
+message ListContentItemsRequest {
+  string folder_id = 1;
+}
+
+message ListContentItemsResponse {
+  repeated ChartSummary charts = 1;
+  repeated DashboardSummary dashboards = 2;
+}
+
+message GetContentGrantsRequest {
+  string folder_id = 1;
+}
+
+message GetContentGrantsResponse {
+  repeated FolderGrant grants = 1;
+  repeated InheritedGrant inherited = 2;
+  // Set when the folder is in someone's My Folder: they're its Admin.
+  Principal owner = 3;
+  // Whether this is a My Folder itself, which can't grant Admin.
+  bool my_folder = 4;
+}
+
+message SetContentGrantsRequest {
+  string folder_id = 1;
+  repeated FolderGrant grants = 2;
+}
+
+message SetContentGrantsResponse {}
