@@ -14,6 +14,7 @@ import (
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -94,6 +95,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	granted := false
 	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}}
 	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}}
+	all := &content.Service{Folders: f.Store, Charts: c.Store}
 
 	created, err := f.CreateFolder(ada, connect.NewRequest(&glintv1.CreateFolderRequest{Name: "Finance"}))
 	if err != nil {
@@ -258,13 +260,32 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			_, err := d.RunDashboardChart(ben, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: dashboard.Id, ChartId: dashboard.Charts[0].Id}))
 			return err
 		},
+
+		// Content, for the Admin role whatever folders grant.
+		"ListContentFolders": func() error {
+			_, err := all.ListContentFolders(ben, connect.NewRequest(&glintv1.ListContentFoldersRequest{}))
+			return err
+		},
+		"ListContentItems": func() error {
+			_, err := all.ListContentItems(ben, connect.NewRequest(&glintv1.ListContentItemsRequest{FolderId: finance}))
+			return err
+		},
+		"GetContentGrants": func() error {
+			_, err := all.GetContentGrants(ben, connect.NewRequest(&glintv1.GetContentGrantsRequest{FolderId: finance}))
+			return err
+		},
+		"SetContentGrants": func() error {
+			_, err := all.SetContentGrants(ben, connect.NewRequest(&glintv1.SetContentGrantsRequest{FolderId: finance, Grants: bensGrant}))
+			return err
+		},
 	}
 
-	var all []string
-	all = append(all, methods[glintv1connect.FolderServiceHandler]()...)
-	all = append(all, methods[glintv1connect.ChartServiceHandler]()...)
-	all = append(all, methods[glintv1connect.DashboardServiceHandler]()...)
-	for _, name := range all {
+	var names []string
+	names = append(names, methods[glintv1connect.FolderServiceHandler]()...)
+	names = append(names, methods[glintv1connect.ChartServiceHandler]()...)
+	names = append(names, methods[glintv1connect.DashboardServiceHandler]()...)
+	names = append(names, methods[glintv1connect.ContentServiceHandler]()...)
+	for _, name := range names {
 		if check, ok := open[name]; ok {
 			check()
 			continue
@@ -285,12 +306,12 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	granted = true
-	// CountCharts is for the Admin role, which no folder grant gives.
-	roleOnly := []string{"CountCharts"}
-	slices.SortStableFunc(all, func(a, b string) int {
+	// These are for the Admin role, which no folder grant gives.
+	roleOnly := []string{"CountCharts", "ListContentFolders", "ListContentItems", "GetContentGrants", "SetContentGrants"}
+	slices.SortStableFunc(names, func(a, b string) int {
 		return boolInt(strings.HasPrefix(a, "Delete")) - boolInt(strings.HasPrefix(b, "Delete"))
 	})
-	for _, name := range all {
+	for _, name := range names {
 		if call, ok := calls[name]; ok && !slices.Contains(roleOnly, name) {
 			if err := call(); refused(err) {
 				t.Errorf("%s with access: %v", name, err)

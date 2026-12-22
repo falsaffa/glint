@@ -197,33 +197,51 @@ func (s *Service) GetFolderGrants(ctx context.Context, req *connect.Request[glin
 		return nil, fail("get grants", err)
 	}
 	out := &glintv1.GetFolderGrantsResponse{MyFolder: g.MyFolder}
+	out.Grants, out.Inherited, out.Owner = GrantsToProto(g)
+	return connect.NewResponse(out), nil
+}
+
+// GrantsToProto describes a folder's grants.
+func GrantsToProto(g Grants) (grants []*glintv1.FolderGrant, inherited []*glintv1.InheritedGrant, owner *glintv1.Principal) {
 	for _, grant := range g.Grants {
-		out.Grants = append(out.Grants, &glintv1.FolderGrant{Principal: principalToProto(grant.Principal), Level: grant.Level.ToProto()})
+		grants = append(grants, &glintv1.FolderGrant{Principal: principalToProto(grant.Principal), Level: grant.Level.ToProto()})
 	}
 	for _, grant := range g.Inherited {
-		out.Inherited = append(out.Inherited, &glintv1.InheritedGrant{
+		inherited = append(inherited, &glintv1.InheritedGrant{
 			Principal: principalToProto(grant.Principal), Level: grant.Level.ToProto(),
 			FolderId: grant.FolderID, FolderName: grant.FolderName,
 		})
 	}
 	if g.Owner != nil {
-		out.Owner = principalToProto(*g.Owner)
+		owner = principalToProto(*g.Owner)
 	}
-	return connect.NewResponse(out), nil
+	return grants, inherited, owner
 }
 
 func (s *Service) SetFolderGrants(ctx context.Context, req *connect.Request[glintv1.SetFolderGrantsRequest]) (*connect.Response[glintv1.SetFolderGrantsResponse], error) {
 	if !validID(req.Msg.FolderId, false) {
 		return nil, fail("set grants", ErrNotFound)
 	}
+	list, err := GrantsFromProto(req.Msg.Grants)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Store.SetGrants(ctx, req.Msg.FolderId, list); err != nil {
+		return nil, fail("set grants", err)
+	}
+	return connect.NewResponse(&glintv1.SetFolderGrantsResponse{}), nil
+}
+
+// GrantsFromProto checks the grants a request asks for. Its errors are ready to return.
+func GrantsFromProto(in []*glintv1.FolderGrant) ([]access.Grant, error) {
 	seen := map[string]bool{}
 	var list []access.Grant
-	for _, in := range req.Msg.Grants {
-		level, ok := access.FromProto(in.GetLevel())
+	for _, g := range in {
+		level, ok := access.FromProto(g.GetLevel())
 		if !ok {
 			return nil, invalid("Choose Viewer, Editor, or Admin for each person and group.")
 		}
-		p := access.Principal{UserID: in.GetPrincipal().GetUserId(), GroupID: in.GetPrincipal().GetGroupId()}
+		p := access.Principal{UserID: g.GetPrincipal().GetUserId(), GroupID: g.GetPrincipal().GetGroupId()}
 		if (p.UserID == "") == (p.GroupID == "") || !validID(p.UserID+p.GroupID, false) {
 			return nil, fail("set grants", access.ErrUnknownPrincipal)
 		}
@@ -233,10 +251,17 @@ func (s *Service) SetFolderGrants(ctx context.Context, req *connect.Request[glin
 		seen[p.Key()] = true
 		list = append(list, access.Grant{Principal: p, Level: level})
 	}
-	if err := s.Store.SetGrants(ctx, req.Msg.FolderId, list); err != nil {
-		return nil, fail("set grants", err)
-	}
-	return connect.NewResponse(&glintv1.SetFolderGrantsResponse{}), nil
+	return list, nil
+}
+
+// ValidID reports whether id could name a folder.
+func ValidID(id string) bool {
+	return validID(id, false)
+}
+
+// Fail turns a folder error into one that is safe to show.
+func Fail(action string, err error) error {
+	return fail(action, err)
 }
 
 func (s *Service) PreviewMove(ctx context.Context, req *connect.Request[glintv1.PreviewMoveRequest]) (*connect.Response[glintv1.PreviewMoveResponse], error) {

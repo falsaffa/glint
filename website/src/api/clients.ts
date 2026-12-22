@@ -3,6 +3,7 @@ import { createConnectTransport } from '@connectrpc/connect-web';
 
 import { ChartService } from '../gen/glint/v1/chart_pb';
 import { ConnectionService } from '../gen/glint/v1/connection_pb';
+import { ContentService } from '../gen/glint/v1/content_pb';
 import { DashboardService } from '../gen/glint/v1/dashboard_pb';
 import { FilterService } from '../gen/glint/v1/filter_pb';
 import { FolderService } from '../gen/glint/v1/folder_pb';
@@ -37,6 +38,7 @@ const transport = createConnectTransport({
 
 export const chartClient = createClient(ChartService, transport);
 export const connectionClient = createClient(ConnectionService, transport);
+export const contentClient = createClient(ContentService, transport);
 export const dashboardClient = createClient(DashboardService, transport);
 export const filterClient = createClient(FilterService, transport);
 export const folderClient = createClient(FolderService, transport);

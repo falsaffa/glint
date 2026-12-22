@@ -194,37 +194,59 @@ func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, [
 		if _, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `
-			SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.config->>'type', ''), coalesce(u.name, ''), c.updated_at
-			FROM charts c LEFT JOIN users u ON u.id = c.updated_by
-			WHERE c.folder_id = $1
-			ORDER BY lower(c.name), c.created_at`, folderID)
-		if err != nil {
-			return err
-		}
-		list, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
-			var c Summary
-			err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
-			return c, err
-		})
-		if err != nil {
-			return err
-		}
-		rows, err = tx.Query(ctx, `
-			SELECT d.id, d.folder_id, d.name, d.description,
-				(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
-			FROM dashboards d LEFT JOIN users u ON u.id = d.updated_by
-			WHERE d.folder_id = $1
-			ORDER BY lower(d.name), d.created_at`, folderID)
-		if err != nil {
-			return err
-		}
-		dashboards, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
-			var d DashboardSummary
-			err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
-			return d, err
-		})
+		var err error
+		list, dashboards, err = listIn(ctx, tx, folderID)
 		return err
+	})
+	return list, dashboards, err
+}
+
+// ListAsAdmin is List for an admin in Settings › Content, on any folder.
+func (s *Store) ListAsAdmin(ctx context.Context, folderID string) ([]Summary, []DashboardSummary, error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, nil, err
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM folders WHERE id = $1)`, folderID).Scan(&exists); err != nil {
+		return nil, nil, err
+	}
+	if !exists {
+		return nil, nil, folders.ErrNotFound
+	}
+	return listIn(ctx, s.pool, folderID)
+}
+
+// listIn returns the charts and dashboards in a folder, without checking access.
+func listIn(ctx context.Context, q folders.Querier, folderID string) ([]Summary, []DashboardSummary, error) {
+	rows, err := q.Query(ctx, `
+		SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.config->>'type', ''), coalesce(u.name, ''), c.updated_at
+		FROM charts c LEFT JOIN users u ON u.id = c.updated_by
+		WHERE c.folder_id = $1
+		ORDER BY lower(c.name), c.created_at`, folderID)
+	if err != nil {
+		return nil, nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
+		var c Summary
+		err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
+		return c, err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err = q.Query(ctx, `
+		SELECT d.id, d.folder_id, d.name, d.description,
+			(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
+		FROM dashboards d LEFT JOIN users u ON u.id = d.updated_by
+		WHERE d.folder_id = $1
+		ORDER BY lower(d.name), d.created_at`, folderID)
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboards, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
+		var d DashboardSummary
+		err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
+		return d, err
 	})
 	return list, dashboards, err
 }

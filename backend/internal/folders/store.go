@@ -101,6 +101,42 @@ func (s *Store) List(ctx context.Context) ([]Folder, error) {
 	return list, err
 }
 
+// Counted is a folder with how many users and groups it grants access to directly.
+type Counted struct {
+	Folder
+	Grants int
+}
+
+// ListAll returns every folder, for an admin in Settings › Content, with the
+// admin's own access to each.
+func (s *Store) ListAll(ctx context.Context) ([]Counted, error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	var list []Counted
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		levels, err := access.Levels(ctx, tx, auth.CurrentUser(ctx))
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT `+columns+`,
+				(SELECT count(*) FROM folder_grants g WHERE g.folder_id = folders.id)::int
+			FROM folders ORDER BY lower(name), id`)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Counted, error) {
+			var c Counted
+			f := &c.Folder
+			err := row.Scan(&f.ID, &f.Name, &f.ParentID, &f.OwnerID, &f.MyFolder, &f.OwnerName, &c.Grants)
+			f.Level = levels[f.ID]
+			return c, err
+		})
+		return err
+	})
+	return list, err
+}
+
 // Get returns a folder if the user has access to it.
 func (s *Store) Get(ctx context.Context, id string) (Folder, error) {
 	return CanAccess(ctx, s.pool, id, access.Viewer, NoLock)

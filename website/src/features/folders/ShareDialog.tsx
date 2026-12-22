@@ -14,7 +14,7 @@ import {
 } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
-import { folderClient } from '../../api/clients';
+import { contentClient, folderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { AddPrincipal } from './AddPrincipal';
 import { accessFromProto, accessName, accessToProto, atLeast, type Access } from './foldersSlice';
@@ -41,17 +41,20 @@ const levels: Access[] = ['viewer', 'editor', 'admin'];
 interface Props {
   folder: { id: string; name: string };
   onClose: () => void;
+  /** Reach the folder through Settings › Content, as an admin, whatever access they have to it. */
+  asAdmin?: boolean;
 }
 
 /** Shows who has access to a folder, and lets its Admins change that. */
-export function ShareDialog({ folder, onClose }: Props) {
+export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    folderClient.getFolderGrants({ folderId: folder.id }).then(
+    const get = asAdmin ? contentClient.getContentGrants : folderClient.getFolderGrants;
+    get({ folderId: folder.id }).then(
       (res) =>
         setLoaded({
           grants: res.grants.map((g) => ({ principal: principalFromProto(g.principal), level: accessFromProto(g.level) })),
@@ -65,7 +68,7 @@ export function ShareDialog({ folder, onClose }: Props) {
         }),
       (failure: unknown) => setLoadError(errorMessage(failure)),
     );
-  }, [folder.id]);
+  }, [folder.id, asAdmin]);
 
   // A grant here can't be lower than one from above, and My Folder itself has only its owner as Admin.
   const offered = (principal: Principal): Access[] => {
@@ -81,10 +84,11 @@ export function ShareDialog({ folder, onClose }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await folderClient.setFolderGrants({
+      const request = {
         folderId: folder.id,
         grants: loaded.grants.map((g) => ({ principal: principalToProto(g.principal), level: accessToProto(g.level) })),
-      });
+      };
+      await (asAdmin ? contentClient.setContentGrants(request) : folderClient.setFolderGrants(request));
       onClose();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -103,6 +107,11 @@ export function ShareDialog({ folder, onClose }: Props) {
         )
       ) : (
         <Stack>
+          {asAdmin && (
+            <Alert color="gray">
+              You’re changing this as an admin. To work on the folder yourself, give yourself access here.
+            </Alert>
+          )}
           <AddPrincipal
             taken={new Set([
               ...loaded.grants.map((g) => principalKey(g.principal)),

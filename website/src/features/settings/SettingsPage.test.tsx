@@ -3,6 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import { Role } from '../../gen/glint/v1/session_pb';
 import { TopLevelFolders } from '../../gen/glint/v1/settings_pb';
 import { createStore } from '../../store';
@@ -33,6 +34,12 @@ const api = vi.hoisted(() => ({
   removeGroupMember: vi.fn(),
   listConnections: vi.fn(),
   getStatus: vi.fn(),
+  listContentFolders: vi.fn(),
+  listContentItems: vi.fn(),
+  getContentGrants: vi.fn(),
+  setContentGrants: vi.fn(),
+  searchPrincipals: vi.fn(),
+  listFolders: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({
   sessionClient: api,
@@ -41,6 +48,8 @@ vi.mock('../../api/clients', () => ({
   schemaClient: api,
   chartClient: api,
   statusClient: api,
+  contentClient: api,
+  folderClient: api,
 }));
 
 const day = 24 * 60 * 60 * 1000;
@@ -103,11 +112,11 @@ test('is only for admins', async () => {
   expect(api.listUsers).not.toHaveBeenCalled();
 });
 
-test('has General, Users, Groups, Connections, and Status tabs, and opens General first', async () => {
+test('has General, Users, Groups, Connections, Content, and Status tabs, and opens General first', async () => {
   const { router } = await renderSettings('/settings');
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/general'));
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Connections', 'Status']);
+  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Connections', 'Content', 'Status']);
   fireEvent.click(screen.getByRole('tab', { name: 'Status' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
   expect(await screen.findByText('System status')).toBeTruthy();
@@ -266,4 +275,73 @@ test('Everyone can’t be changed', async () => {
   expect(await screen.findByText(/Every user is in Everyone/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Actions for Everyone' })).toBeNull();
   expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+});
+
+test('Content lists every folder, says it’s viewed as an admin, and opens one read-only', async () => {
+  api.listContentFolders.mockResolvedValue({
+    folders: [
+      { id: 'f1', name: 'Finance', parentId: '', myFolder: false, ownerName: '', access: FolderAccess.ADMIN, grantCount: 2 },
+      { id: 'f2', name: 'Payroll', parentId: 'f1', myFolder: false, ownerName: '', access: FolderAccess.ADMIN, grantCount: 0 },
+      { id: 'f3', name: 'Archive', parentId: '', myFolder: false, ownerName: '', access: 0, grantCount: 0 },
+      { id: 'm1', name: 'My Folder', parentId: '', myFolder: true, ownerName: 'Ben', access: 0, grantCount: 0 },
+      { id: 'm2', name: 'Plans', parentId: 'm1', myFolder: false, ownerName: 'Ben', access: 0, grantCount: 1 },
+    ],
+  });
+  api.listContentItems.mockResolvedValue({
+    charts: [{ id: 'c1', folderId: 'm2', name: 'Ideas', updatedBy: 'Ben' }],
+    dashboards: [],
+  });
+  await renderSettings('/settings/content');
+  expect(await screen.findByText('You’re viewing all content as an admin')).toBeTruthy();
+
+  const organization = await screen.findByRole('table', { name: 'Organization folders' });
+  const names = within(organization)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => row.querySelector('td')?.textContent);
+  expect(names).toEqual(['Archive', 'Finance', 'Payroll']);
+  // Archive grants nobody, and Ada has no access to it, so it's not a link to Browse.
+  const archive = within(organization).getByText('Archive').closest('tr')!;
+  expect(within(archive).getByText('Nobody')).toBeTruthy();
+  expect(within(archive).getByText('No access')).toBeTruthy();
+  expect(within(archive).queryByRole('link')).toBeNull();
+  expect(within(organization).getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/browse/f1');
+
+  const personal = screen.getByRole('table', { name: 'My Folders' });
+  expect(within(personal).getByText('Ben’s Folder')).toBeTruthy();
+  fireEvent.click(within(personal).getByRole('button', { name: 'Open Plans' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Inside Plans' });
+  expect(await within(dialog).findByText('Ideas')).toBeTruthy();
+  expect(api.listContentItems).toHaveBeenCalledWith({ folderId: 'm2' });
+});
+
+test('Content lets an admin give themselves access to any folder', async () => {
+  api.listContentFolders.mockResolvedValue({
+    folders: [{ id: 'f3', name: 'Archive', parentId: '', myFolder: false, ownerName: '', access: 0, grantCount: 0 }],
+  });
+  api.getContentGrants.mockResolvedValue({ grants: [], inherited: [], myFolder: false });
+  const me = { who: { case: 'userId', value: 'u1' }, name: 'Ada', email: 'ada@example.com', role: Role.ADMIN, everyone: false };
+  api.searchPrincipals.mockResolvedValue({ principals: [me] });
+  api.listFolders.mockResolvedValue({ folders: [], canCreateTopLevel: true });
+  await renderSettings('/settings/content');
+  fireEvent.click(await screen.findByRole('button', { name: 'Access to Archive' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Share Archive' });
+  expect(await within(dialog).findByText(/You’re changing this as an admin/)).toBeTruthy();
+  expect(api.getContentGrants).toHaveBeenCalledWith({ folderId: 'f3' });
+  const search = within(dialog).getByRole('combobox', { name: 'Add people or groups' });
+  // Mantine takes a change to an input without focus for autofill, not typing.
+  search.focus();
+  fireEvent.change(search, { target: { value: 'ada' } });
+  fireEvent.click(await screen.findByRole('option', { name: 'Ada (ada@example.com)' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.setContentGrants).toHaveBeenCalled());
+  const { folderId, grants } = api.setContentGrants.mock.calls[0]![0];
+  expect(folderId).toBe('f3');
+  expect(grants.map((g: { principal: { who: object }; level: FolderAccess }) => [g.principal.who, g.level])).toEqual([
+    [{ case: 'userId', value: 'u1' }, FolderAccess.VIEWER],
+  ]);
+  // The list reloads, and Browse learns of the new access.
+  await waitFor(() => expect(api.listContentFolders).toHaveBeenCalledTimes(2));
+  expect(api.listFolders).toHaveBeenCalled();
 });

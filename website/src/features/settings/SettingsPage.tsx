@@ -5,6 +5,7 @@ import { ConnectionFormPage } from '../connections/ConnectionFormPage';
 import { ConnectionsPage } from '../connections/ConnectionsPage';
 import { useIsAdmin } from '../session/useIsAdmin';
 import { StatusCard } from '../status/StatusCard';
+import { ContentTab } from './ContentTab';
 import { GeneralTab } from './GeneralTab';
 import { GroupsTab } from './GroupsTab';
 import { UsersTab } from './UsersTab';
@@ -14,10 +15,11 @@ const tabs = [
   { value: 'users', label: 'Users' },
   { value: 'groups', label: 'Groups' },
   { value: 'connections', label: 'Connections' },
+  { value: 'content', label: 'Content' },
   { value: 'status', label: 'Status' },
 ];
 
-/** Settings, for admins: Glint's settings, users, connections, and status. */
+/** Settings, for admins: Glint's settings, users, connections, all content, and status. */
 export function SettingsPage() {
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
@@ -61,6 +63,9 @@ export function SettingsPage() {
             <Route path="connections/new" element={<ConnectionFormPage key="new" />} />
             <Route path="connections/:connectionId" element={<ConnectionFormPage key="edit" />} />
           </Routes>
+        </Tabs.Panel>
+        <Tabs.Panel value="content" pt="md">
+          <ContentTab />
         </Tabs.Panel>
         <Tabs.Panel value="status" pt="md">
           <StatusCard />

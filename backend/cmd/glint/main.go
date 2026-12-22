@@ -20,6 +20,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -104,12 +105,14 @@ func run(ctx context.Context) error {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
 	signIn.Invites = admin
+	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
 	services := server.Services{
 		Connections: conns,
-		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
+		Folders:     &folders.Service{Store: folderStore},
+		Charts:      &charts.Service{Store: chartStore, Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
 		Settings:    admin,
+		Content:     &content.Service{Folders: folderStore, Charts: chartStore},
 	}
 	api := server.API(signIn, services, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

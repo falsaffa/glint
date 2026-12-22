@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
 var (
@@ -27,11 +28,37 @@ type Grants struct {
 	MyFolder bool
 }
 
+// loader finds a folder, and checks that the user may manage its grants.
+type loader func(ctx context.Context, tx pgx.Tx, id, lock string) (Folder, error)
+
+// asFolderAdmin needs Admin on the folder.
+func asFolderAdmin(ctx context.Context, tx pgx.Tx, id, lock string) (Folder, error) {
+	return CanAccess(ctx, tx, id, access.Admin, lock)
+}
+
+// asAdmin needs the Admin role, and no access to the folder: it's how
+// Settings › Content reaches every folder.
+func asAdmin(ctx context.Context, tx pgx.Tx, id, lock string) (Folder, error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return Folder{}, err
+	}
+	return scan(tx.QueryRow(ctx, `SELECT `+columns+` FROM folders WHERE id = $1`+lock, id))
+}
+
 // Grants returns a folder's grants and those it inherits. It needs Admin.
 func (s *Store) Grants(ctx context.Context, id string) (Grants, error) {
+	return s.grants(ctx, id, asFolderAdmin)
+}
+
+// GrantsAsAdmin is Grants for an admin, on any folder.
+func (s *Store) GrantsAsAdmin(ctx context.Context, id string) (Grants, error) {
+	return s.grants(ctx, id, asAdmin)
+}
+
+func (s *Store) grants(ctx context.Context, id string, load loader) (Grants, error) {
 	var out Grants
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		folder, err := CanAccess(ctx, tx, id, access.Admin, NoLock)
+		folder, err := load(ctx, tx, id, NoLock)
 		if err != nil {
 			return err
 		}
@@ -65,8 +92,17 @@ func grants(ctx context.Context, tx pgx.Tx, folder Folder) (Grants, error) {
 // can't grant Admin. A grant to the owner of the My Folder it's in adds
 // nothing, so it is dropped.
 func (s *Store) SetGrants(ctx context.Context, id string, list []access.Grant) error {
+	return s.setGrants(ctx, id, list, asFolderAdmin)
+}
+
+// SetGrantsAsAdmin is SetGrants for an admin, on any folder.
+func (s *Store) SetGrantsAsAdmin(ctx context.Context, id string, list []access.Grant) error {
+	return s.setGrants(ctx, id, list, asAdmin)
+}
+
+func (s *Store) setGrants(ctx context.Context, id string, list []access.Grant, load loader) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		folder, err := CanAccess(ctx, tx, id, access.Admin, LockUpdate)
+		folder, err := load(ctx, tx, id, LockUpdate)
 		if err != nil {
 			return err
 		}
