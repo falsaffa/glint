@@ -1,4 +1,4 @@
-import { Alert, Select, Stack } from '@mantine/core';
+import { Alert, Divider, Select, Stack } from '@mantine/core';
 
 import { useAppSelector } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
@@ -27,6 +27,8 @@ export function ConnectionPanel({ connection, connections, onConnectionChange }:
         allowDeselect={false}
         onChange={(id) => id && onConnectionChange(id)}
       />
+      {/* Between the database and what's in it. */}
+      <Divider />
       {schema.error && <Alert color="red">{schema.error}</Alert>}
       {tables && connection?.syncedAt !== null && <SchemaBrowser tables={tables} />}
     </Stack>
