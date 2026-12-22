@@ -1,10 +1,11 @@
-import { Box, Group, Pagination, Stack, Table, Text, UnstyledButton, useComputedColorScheme } from '@mantine/core';
+import { Box, Group, Pagination, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import { useMemo, useState, type CSSProperties } from 'react';
 
+import { useChartTheme } from './ChartColorsProvider';
 import { lightestShade, mix, parseColor, readableText, toCss } from './colors';
 import type { TableChartConfig } from './config';
 import { sortRows, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell } from './resolve';
-import { chartThemes, type ChartTheme } from './theme';
+import type { ChartTheme } from './theme';
 
 type Sort = ResolvedTable['sort'];
 
@@ -13,7 +14,7 @@ type Sort = ResolvedTable['sort'];
  * readers read it cell by cell. Every value is a text node.
  */
 export function TableChart({ chart }: { chart: ResolvedTable }) {
-  const theme = chartThemes[useComputedColorScheme('light')];
+  const theme = useChartTheme();
   const { config, columns } = chart;
 
   // Sorting by a heading changes only this view. A new starting sort in the config starts over.
@@ -171,7 +172,7 @@ function Heading({ value }: { value: string | null }) {
  * another's across the top, and a value where they meet.
  */
 export function MatrixChart({ chart }: { chart: ResolvedMatrix }) {
-  const theme = chartThemes[useComputedColorScheme('light')];
+  const theme = useChartTheme();
   const { config, totals } = chart;
   const shadeColor = config.shading?.color ?? null;
   const style = (cell: MatrixCell) =>

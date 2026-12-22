@@ -14,11 +14,11 @@ import {
   Stack,
   Switch,
   Text,
-  useComputedColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, type ReactNode } from 'react';
 
+import { useChartTheme, useHasOwnColors } from '../ChartColorsProvider';
 import {
   textTests,
   type ChartConfig,
@@ -33,7 +33,7 @@ import {
 import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
 import type { Path } from '../jsonSchema';
 import { resolveChart, type ChartData } from '../resolve';
-import { chartThemes, seriesColors } from '../theme';
+import { seriesColors } from '../theme';
 import { validateConfig, type Problem } from '../validate';
 import {
   addAxis,
@@ -96,7 +96,7 @@ function useSeriesChart() {
  * has several, and shifts the colors of the series after it.
  */
 function useSeriesColors(config: SeriesChartConfig, data: ChartData): string[][] {
-  const theme = chartThemes[useComputedColorScheme('light')];
+  const theme = useChartTheme();
   return useMemo(() => {
     const checked = validateConfig(config);
     const resolved = checked.ok ? resolveChart(checked.value, data) : null;
@@ -626,7 +626,8 @@ function ColorSection() {
 
 function ColorFields() {
   const { config, change } = useChartForm();
-  const { palette } = chartThemes[useComputedColorScheme('light')];
+  const { palette } = useChartTheme();
+  const hasOwn = useHasOwnColors();
   const colors = 'colors' in config ? config.colors : undefined;
   return (
     <>
@@ -642,7 +643,7 @@ function ColorFields() {
       <Text size="sm" c="dimmed">
         {colors
           ? 'Taken in order. They stay the same in light and dark mode.'
-          : 'Glint’s own colors, which adapt to light and dark mode.'}
+          : `${hasOwn ? 'Your organization’s colors' : 'Glint’s own colors'}, which adapt to light and dark mode.`}
       </Text>
       {colors?.map((_, i) => (
         <Group key={i} align="flex-end" wrap="nowrap">

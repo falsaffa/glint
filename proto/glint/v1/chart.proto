@@ -59,6 +59,32 @@ service ChartService {
   rpc ListChartFilterValues(ListChartFilterValuesRequest) returns (ListChartFilterValuesResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
+  // GetChartColors returns the organization's chart colors, which charts use
+  // unless they set their own. For anyone signed in. Admins change them with
+  // SettingsService.UpdateChartColors.
+  rpc GetChartColors(GetChartColorsRequest) returns (GetChartColorsResponse) {
+    option (mcp) = {hidden_because: "Charts use these colors without being told, so an AI app never needs them."};
+  }
+}
+
+// The organization's chart colors.
+message ChartColors {
+  ChartColorSet light = 1;
+  // Unset when Glint adjusts the light colors for dark mode.
+  ChartColorSet dark = 2;
+}
+
+// The chart colors for one mode. Each is hex, such as "#12355b", or empty for
+// Glint's own.
+message ChartColorSet {
+  // Exactly 8, in the order that series take them.
+  repeated string palette = 1;
+}
+
+message GetChartColorsRequest {}
+
+message GetChartColorsResponse {
+  ChartColors colors = 1;
 }
 
 message Chart {

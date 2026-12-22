@@ -8,6 +8,7 @@ import { foldersReducer } from './features/folders/foldersSlice';
 import { queryReducer } from './features/query/querySlice';
 import { schemaReducer } from './features/query/schemaSlice';
 import { appsReducer } from './features/session/appsSlice';
+import { chartColorsReducer } from './features/session/chartColorsSlice';
 import { sessionReducer } from './features/session/sessionSlice';
 import { usersReducer } from './features/settings/usersSlice';
 import { statusReducer } from './features/status/statusSlice';
@@ -17,6 +18,7 @@ export function createStore() {
     reducer: {
       apps: appsReducer,
       bookmarks: bookmarksReducer,
+      chartColors: chartColorsReducer,
       connections: connectionsReducer,
       dashboard: dashboardReducer,
       folders: foldersReducer,

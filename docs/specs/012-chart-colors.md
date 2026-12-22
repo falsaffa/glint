@@ -46,6 +46,7 @@ Preview                                    ( Light | Dark )
 - The preview uses made-up data and changes as colors are chosen, before saving. It can show light and dark mode, whichever the admin is using.
 - Nothing changes for anyone until **Save**. Other settings save at once, but a color is often tried several times, and this one changes every chart.
 - **Use Glint's colors** sets every color back, in both modes. It also waits for Save.
+- Leaving the page with unsaved colors asks first.
 - Colors are entered as hex, such as `#12355b`, or picked. Transparency isn't allowed.
 
 ### Which charts change
@@ -175,7 +176,7 @@ Both are `jsonb`. An empty color means Glint's. Storing that, rather than a copy
 - `website/src/charts/theme.ts` gets a function that builds the light and dark `ChartTheme` from the organization's colors, adjusting them where needed. `ChartTheme` gains `positive` and `negative`.
 - Charts and the form read the theme from a React context whose default is Glint's colors. The chart engine then needs neither the store nor the API, and the playground works without special handling. This replaces the direct uses of `chartThemes` in `Chart.tsx`, `TableChart.tsx`, and `form/`.
 - One function in `theme.ts` turns a config color into a real one. Every config color goes through it, so the names never reach ECharts or CSS.
-- The adjusting, and the contrast and likeness tests, go in `colors.ts`, beside the color arithmetic there.
+- The adjusting, and the measures of contrast and likeness, go in `colors.ts`, beside the color arithmetic there. The warnings are in `colorWarnings.ts`.
 
 ## Acceptance Criteria
 

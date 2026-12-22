@@ -59,6 +59,9 @@ const (
 	// ChartServiceListChartFilterValuesProcedure is the fully-qualified name of the ChartService's
 	// ListChartFilterValues RPC.
 	ChartServiceListChartFilterValuesProcedure = "/glint.v1.ChartService/ListChartFilterValues"
+	// ChartServiceGetChartColorsProcedure is the fully-qualified name of the ChartService's
+	// GetChartColors RPC.
+	ChartServiceGetChartColorsProcedure = "/glint.v1.ChartService/GetChartColors"
 )
 
 // ChartServiceClient is a client for the glint.v1.ChartService service.
@@ -88,6 +91,10 @@ type ChartServiceClient interface {
 	// ListChartFilterValues lists the values a text filter on a saved chart can
 	// offer, from the SQL the server has, for anyone who can view the chart.
 	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
+	// GetChartColors returns the organization's chart colors, which charts use
+	// unless they set their own. For anyone signed in. Admins change them with
+	// SettingsService.UpdateChartColors.
+	GetChartColors(context.Context, *connect.Request[v1.GetChartColorsRequest]) (*connect.Response[v1.GetChartColorsResponse], error)
 }
 
 // NewChartServiceClient constructs a client for the glint.v1.ChartService service. By default, it
@@ -161,6 +168,12 @@ func NewChartServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(chartServiceMethods.ByName("ListChartFilterValues")),
 			connect.WithClientOptions(opts...),
 		),
+		getChartColors: connect.NewClient[v1.GetChartColorsRequest, v1.GetChartColorsResponse](
+			httpClient,
+			baseURL+ChartServiceGetChartColorsProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("GetChartColors")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -176,6 +189,7 @@ type chartServiceClient struct {
 	countCharts           *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
 	runChart              *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
 	listChartFilterValues *connect.Client[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse]
+	getChartColors        *connect.Client[v1.GetChartColorsRequest, v1.GetChartColorsResponse]
 }
 
 // GetChart calls glint.v1.ChartService.GetChart.
@@ -228,6 +242,11 @@ func (c *chartServiceClient) ListChartFilterValues(ctx context.Context, req *con
 	return c.listChartFilterValues.CallUnary(ctx, req)
 }
 
+// GetChartColors calls glint.v1.ChartService.GetChartColors.
+func (c *chartServiceClient) GetChartColors(ctx context.Context, req *connect.Request[v1.GetChartColorsRequest]) (*connect.Response[v1.GetChartColorsResponse], error) {
+	return c.getChartColors.CallUnary(ctx, req)
+}
+
 // ChartServiceHandler is an implementation of the glint.v1.ChartService service.
 type ChartServiceHandler interface {
 	// GetChart returns a saved chart's SQL, config, and filters, but no data.
@@ -255,6 +274,10 @@ type ChartServiceHandler interface {
 	// ListChartFilterValues lists the values a text filter on a saved chart can
 	// offer, from the SQL the server has, for anyone who can view the chart.
 	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
+	// GetChartColors returns the organization's chart colors, which charts use
+	// unless they set their own. For anyone signed in. Admins change them with
+	// SettingsService.UpdateChartColors.
+	GetChartColors(context.Context, *connect.Request[v1.GetChartColorsRequest]) (*connect.Response[v1.GetChartColorsResponse], error)
 }
 
 // NewChartServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -324,6 +347,12 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(chartServiceMethods.ByName("ListChartFilterValues")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chartServiceGetChartColorsHandler := connect.NewUnaryHandler(
+		ChartServiceGetChartColorsProcedure,
+		svc.GetChartColors,
+		connect.WithSchema(chartServiceMethods.ByName("GetChartColors")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.ChartService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChartServiceGetChartProcedure:
@@ -346,6 +375,8 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 			chartServiceRunChartHandler.ServeHTTP(w, r)
 		case ChartServiceListChartFilterValuesProcedure:
 			chartServiceListChartFilterValuesHandler.ServeHTTP(w, r)
+		case ChartServiceGetChartColorsProcedure:
+			chartServiceGetChartColorsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -393,4 +424,8 @@ func (UnimplementedChartServiceHandler) RunChart(context.Context, *connect.Reque
 
 func (UnimplementedChartServiceHandler) ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.ListChartFilterValues is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) GetChartColors(context.Context, *connect.Request[v1.GetChartColorsRequest]) (*connect.Response[v1.GetChartColorsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.GetChartColors is not implemented"))
 }

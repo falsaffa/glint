@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ChartColors } from "./chart_pb";
+import { file_glint_v1_chart } from "./chart_pb";
 import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Role } from "./session_pb";
 import { file_glint_v1_session } from "./session_pb";
@@ -15,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/settings.proto.
  */
 export const file_glint_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("ChdnbGludC92MS9zZXR0aW5ncy5wcm90bxIIZ2xpbnQudjEiPwoHR2VuZXJhbBI0ChF0b3BfbGV2ZWxfZm9sZGVycxgBIAEoDjIZLmdsaW50LnYxLlRvcExldmVsRm9sZGVycyITChFHZXRHZW5lcmFsUmVxdWVzdCI4ChJHZXRHZW5lcmFsUmVzcG9uc2USIgoHZ2VuZXJhbBgBIAEoCzIRLmdsaW50LnYxLkdlbmVyYWwiOgoUVXBkYXRlR2VuZXJhbFJlcXVlc3QSIgoHZ2VuZXJhbBgBIAEoCzIRLmdsaW50LnYxLkdlbmVyYWwiOwoVVXBkYXRlR2VuZXJhbFJlc3BvbnNlEiIKB2dlbmVyYWwYASABKAsyES5nbGludC52MS5HZW5lcmFsIiEKCkFpU2V0dGluZ3MSEwoLbWNwX2VuYWJsZWQYASABKAgiFgoUR2V0QWlTZXR0aW5nc1JlcXVlc3QiPwoVR2V0QWlTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQuZ2xpbnQudjEuQWlTZXR0aW5ncyJBChdVcGRhdGVBaVNldHRpbmdzUmVxdWVzdBImCghzZXR0aW5ncxgBIAEoCzIULmdsaW50LnYxLkFpU2V0dGluZ3MiQgoYVXBkYXRlQWlTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQuZ2xpbnQudjEuQWlTZXR0aW5ncyK+AQoHQWNjb3VudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEhwKBHJvbGUYBCABKA4yDi5nbGludC52MS5Sb2xlEjMKD2xhc3Rfc2lnbl9pbl9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZGVhY3RpdmF0ZWQYBiABKAgSIgoGZ3JvdXBzGAcgAygLMhIuZ2xpbnQudjEuR3JvdXBSZWYiJAoIR3JvdXBSZWYSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSJJCgVHcm91cBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGV2ZXJ5b25lGAMgASgIEhQKDG1lbWJlcl9jb3VudBgEIAEoDSLrAQoKSW52aXRhdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEhwKBHJvbGUYBCABKA4yDi5nbGludC52MS5Sb2xlEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmludml0ZWRfYnkYByABKAkSIgoGZ3JvdXBzGAggAygLMhIuZ2xpbnQudjEuR3JvdXBSZWYiEgoQTGlzdFVzZXJzUmVxdWVzdCKaAQoRTGlzdFVzZXJzUmVzcG9uc2USIAoFdXNlcnMYASADKAsyES5nbGludC52MS5BY2NvdW50EikKC2ludml0YXRpb25zGAIgAygLMhQuZ2xpbnQudjEuSW52aXRhdGlvbhIYChBlbWFpbF9jb25maWd1cmVkGAMgASgIEh4KFmludml0YXRpb25zX2NvbmZpZ3VyZWQYBCABKAgiPQoRVXBkYXRlVXNlclJlcXVlc3QSCgoCaWQYASABKAkSHAoEcm9sZRgCIAEoDjIOLmdsaW50LnYxLlJvbGUiNQoSVXBkYXRlVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50IiMKFURlYWN0aXZhdGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSI5ChZEZWFjdGl2YXRlVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50IiMKFVJlYWN0aXZhdGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSI5ChZSZWFjdGl2YXRlVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50ImcKF0NyZWF0ZUludml0YXRpb25SZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFZW1haWwYAiABKAkSHAoEcm9sZRgDIAEoDjIOLmdsaW50LnYxLlJvbGUSEQoJZ3JvdXBfaWRzGAQgAygJIngKGENyZWF0ZUludml0YXRpb25SZXNwb25zZRIoCgppbnZpdGF0aW9uGAEgASgLMhQuZ2xpbnQudjEuSW52aXRhdGlvbhIMCgRsaW5rGAIgASgJEg8KB2VtYWlsZWQYAyABKAgSEwoLZW1haWxfZXJyb3IYBCABKAkiVgoXVXBkYXRlSW52aXRhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSHAoEcm9sZRgCIAEoDjIOLmdsaW50LnYxLlJvbGUSEQoJZ3JvdXBfaWRzGAMgAygJIkQKGFVwZGF0ZUludml0YXRpb25SZXNwb25zZRIoCgppbnZpdGF0aW9uGAEgASgLMhQuZ2xpbnQudjEuSW52aXRhdGlvbiIlChdSZXNlbmRJbnZpdGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJEChhSZXNlbmRJbnZpdGF0aW9uUmVzcG9uc2USKAoKaW52aXRhdGlvbhgBIAEoCzIULmdsaW50LnYxLkludml0YXRpb24iKQobQ3JlYXRlSW52aXRhdGlvbkxpbmtSZXF1ZXN0EgoKAmlkGAEgASgJIlYKHENyZWF0ZUludml0YXRpb25MaW5rUmVzcG9uc2USKAoKaW52aXRhdGlvbhgBIAEoCzIULmdsaW50LnYxLkludml0YXRpb24SDAoEbGluaxgCIAEoCSIlChdSZXZva2VJbnZpdGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhSZXZva2VJbnZpdGF0aW9uUmVzcG9uc2UiOgoUU2V0VXNlckdyb3Vwc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIRCglncm91cF9pZHMYAiADKAkiOAoVU2V0VXNlckdyb3Vwc1Jlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50IhMKEUxpc3RHcm91cHNSZXF1ZXN0IjUKEkxpc3RHcm91cHNSZXNwb25zZRIfCgZncm91cHMYASADKAsyDy5nbGludC52MS5Hcm91cCIdCg9HZXRHcm91cFJlcXVlc3QSCgoCaWQYASABKAkiVgoQR2V0R3JvdXBSZXNwb25zZRIeCgVncm91cBgBIAEoCzIPLmdsaW50LnYxLkdyb3VwEiIKB21lbWJlcnMYAiADKAsyES5nbGludC52MS5BY2NvdW50IiIKEkNyZWF0ZUdyb3VwUmVxdWVzdBIMCgRuYW1lGAEgASgJIjUKE0NyZWF0ZUdyb3VwUmVzcG9uc2USHgoFZ3JvdXAYASABKAsyDy5nbGludC52MS5Hcm91cCIuChJSZW5hbWVHcm91cFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSI1ChNSZW5hbWVHcm91cFJlc3BvbnNlEh4KBWdyb3VwGAEgASgLMg8uZ2xpbnQudjEuR3JvdXAiIAoSRGVsZXRlR3JvdXBSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE0RlbGV0ZUdyb3VwUmVzcG9uc2UiPAoWQWRkR3JvdXBNZW1iZXJzUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCSI5ChdBZGRHcm91cE1lbWJlcnNSZXNwb25zZRIeCgVncm91cBgBIAEoCzIPLmdsaW50LnYxLkdyb3VwIj0KGFJlbW92ZUdyb3VwTWVtYmVyUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIjsKGVJlbW92ZUdyb3VwTWVtYmVyUmVzcG9uc2USHgoFZ3JvdXAYASABKAsyDy5nbGludC52MS5Hcm91cCpxCg9Ub3BMZXZlbEZvbGRlcnMSIQodVE9QX0xFVkVMX0ZPTERFUlNfVU5TUEVDSUZJRUQQABIdChlUT1BfTEVWRUxfRk9MREVSU19FRElUT1JTEAESHAoYVE9QX0xFVkVMX0ZPTERFUlNfQURNSU5TEAIy6BMKD1NldHRpbmdzU2VydmljZRJsCgpHZXRHZW5lcmFsEhsuZ2xpbnQudjEuR2V0R2VuZXJhbFJlcXVlc3QaHC5nbGludC52MS5HZXRHZW5lcmFsUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEnUKDVVwZGF0ZUdlbmVyYWwSHi5nbGludC52MS5VcGRhdGVHZW5lcmFsUmVxdWVzdBofLmdsaW50LnYxLlVwZGF0ZUdlbmVyYWxSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SdQoNR2V0QWlTZXR0aW5ncxIeLmdsaW50LnYxLkdldEFpU2V0dGluZ3NSZXF1ZXN0Gh8uZ2xpbnQudjEuR2V0QWlTZXR0aW5nc1Jlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ+ChBVcGRhdGVBaVNldHRpbmdzEiEuZ2xpbnQudjEuVXBkYXRlQWlTZXR0aW5nc1JlcXVlc3QaIi5nbGludC52MS5VcGRhdGVBaVNldHRpbmdzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEmkKCUxpc3RVc2VycxIaLmdsaW50LnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5nbGludC52MS5MaXN0VXNlcnNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SbAoKVXBkYXRlVXNlchIbLmdsaW50LnYxLlVwZGF0ZVVzZXJSZXF1ZXN0GhwuZ2xpbnQudjEuVXBkYXRlVXNlclJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ4Cg5EZWFjdGl2YXRlVXNlchIfLmdsaW50LnYxLkRlYWN0aXZhdGVVc2VyUmVxdWVzdBogLmdsaW50LnYxLkRlYWN0aXZhdGVVc2VyUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEngKDlJlYWN0aXZhdGVVc2VyEh8uZ2xpbnQudjEuUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0GiAuZ2xpbnQudjEuUmVhY3RpdmF0ZVVzZXJSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SfgoQQ3JlYXRlSW52aXRhdGlvbhIhLmdsaW50LnYxLkNyZWF0ZUludml0YXRpb25SZXF1ZXN0GiIuZ2xpbnQudjEuQ3JlYXRlSW52aXRhdGlvblJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ+ChBVcGRhdGVJbnZpdGF0aW9uEiEuZ2xpbnQudjEuVXBkYXRlSW52aXRhdGlvblJlcXVlc3QaIi5nbGludC52MS5VcGRhdGVJbnZpdGF0aW9uUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEn4KEFJlc2VuZEludml0YXRpb24SIS5nbGludC52MS5SZXNlbmRJbnZpdGF0aW9uUmVxdWVzdBoiLmdsaW50LnYxLlJlc2VuZEludml0YXRpb25SZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SigEKFENyZWF0ZUludml0YXRpb25MaW5rEiUuZ2xpbnQudjEuQ3JlYXRlSW52aXRhdGlvbkxpbmtSZXF1ZXN0GiYuZ2xpbnQudjEuQ3JlYXRlSW52aXRhdGlvbkxpbmtSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SfgoQUmV2b2tlSW52aXRhdGlvbhIhLmdsaW50LnYxLlJldm9rZUludml0YXRpb25SZXF1ZXN0GiIuZ2xpbnQudjEuUmV2b2tlSW52aXRhdGlvblJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ1Cg1TZXRVc2VyR3JvdXBzEh4uZ2xpbnQudjEuU2V0VXNlckdyb3Vwc1JlcXVlc3QaHy5nbGludC52MS5TZXRVc2VyR3JvdXBzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEmwKCkxpc3RHcm91cHMSGy5nbGludC52MS5MaXN0R3JvdXBzUmVxdWVzdBocLmdsaW50LnYxLkxpc3RHcm91cHNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SZgoIR2V0R3JvdXASGS5nbGludC52MS5HZXRHcm91cFJlcXVlc3QaGi5nbGludC52MS5HZXRHcm91cFJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJvCgtDcmVhdGVHcm91cBIcLmdsaW50LnYxLkNyZWF0ZUdyb3VwUmVxdWVzdBodLmdsaW50LnYxLkNyZWF0ZUdyb3VwUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEm8KC1JlbmFtZUdyb3VwEhwuZ2xpbnQudjEuUmVuYW1lR3JvdXBSZXF1ZXN0Gh0uZ2xpbnQudjEuUmVuYW1lR3JvdXBSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SbwoLRGVsZXRlR3JvdXASHC5nbGludC52MS5EZWxldGVHcm91cFJlcXVlc3QaHS5nbGludC52MS5EZWxldGVHcm91cFJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ7Cg9BZGRHcm91cE1lbWJlcnMSIC5nbGludC52MS5BZGRHcm91cE1lbWJlcnNSZXF1ZXN0GiEuZ2xpbnQudjEuQWRkR3JvdXBNZW1iZXJzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEoEBChFSZW1vdmVHcm91cE1lbWJlchIiLmdsaW50LnYxLlJlbW92ZUdyb3VwTWVtYmVyUmVxdWVzdBojLmdsaW50LnYxLlJlbW92ZUdyb3VwTWVtYmVyUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp, file_glint_v1_session, file_google_protobuf_timestamp]);
+  fileDesc("ChdnbGludC92MS9zZXR0aW5ncy5wcm90bxIIZ2xpbnQudjEiPwoHR2VuZXJhbBI0ChF0b3BfbGV2ZWxfZm9sZGVycxgBIAEoDjIZLmdsaW50LnYxLlRvcExldmVsRm9sZGVycyITChFHZXRHZW5lcmFsUmVxdWVzdCI4ChJHZXRHZW5lcmFsUmVzcG9uc2USIgoHZ2VuZXJhbBgBIAEoCzIRLmdsaW50LnYxLkdlbmVyYWwiOgoUVXBkYXRlR2VuZXJhbFJlcXVlc3QSIgoHZ2VuZXJhbBgBIAEoCzIRLmdsaW50LnYxLkdlbmVyYWwiOwoVVXBkYXRlR2VuZXJhbFJlc3BvbnNlEiIKB2dlbmVyYWwYASABKAsyES5nbGludC52MS5HZW5lcmFsIiEKCkFpU2V0dGluZ3MSEwoLbWNwX2VuYWJsZWQYASABKAgiFgoUR2V0QWlTZXR0aW5nc1JlcXVlc3QiPwoVR2V0QWlTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQuZ2xpbnQudjEuQWlTZXR0aW5ncyJBChdVcGRhdGVBaVNldHRpbmdzUmVxdWVzdBImCghzZXR0aW5ncxgBIAEoCzIULmdsaW50LnYxLkFpU2V0dGluZ3MiQgoYVXBkYXRlQWlTZXR0aW5nc1Jlc3BvbnNlEiYKCHNldHRpbmdzGAEgASgLMhQuZ2xpbnQudjEuQWlTZXR0aW5ncyJBChhVcGRhdGVDaGFydENvbG9yc1JlcXVlc3QSJQoGY29sb3JzGAEgASgLMhUuZ2xpbnQudjEuQ2hhcnRDb2xvcnMiQgoZVXBkYXRlQ2hhcnRDb2xvcnNSZXNwb25zZRIlCgZjb2xvcnMYASABKAsyFS5nbGludC52MS5DaGFydENvbG9ycyK+AQoHQWNjb3VudBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEhwKBHJvbGUYBCABKA4yDi5nbGludC52MS5Sb2xlEjMKD2xhc3Rfc2lnbl9pbl9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZGVhY3RpdmF0ZWQYBiABKAgSIgoGZ3JvdXBzGAcgAygLMhIuZ2xpbnQudjEuR3JvdXBSZWYiJAoIR3JvdXBSZWYSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSJJCgVHcm91cBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGV2ZXJ5b25lGAMgASgIEhQKDG1lbWJlcl9jb3VudBgEIAEoDSLrAQoKSW52aXRhdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEhwKBHJvbGUYBCABKA4yDi5nbGludC52MS5Sb2xlEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmludml0ZWRfYnkYByABKAkSIgoGZ3JvdXBzGAggAygLMhIuZ2xpbnQudjEuR3JvdXBSZWYiEgoQTGlzdFVzZXJzUmVxdWVzdCKaAQoRTGlzdFVzZXJzUmVzcG9uc2USIAoFdXNlcnMYASADKAsyES5nbGludC52MS5BY2NvdW50EikKC2ludml0YXRpb25zGAIgAygLMhQuZ2xpbnQudjEuSW52aXRhdGlvbhIYChBlbWFpbF9jb25maWd1cmVkGAMgASgIEh4KFmludml0YXRpb25zX2NvbmZpZ3VyZWQYBCABKAgiPQoRVXBkYXRlVXNlclJlcXVlc3QSCgoCaWQYASABKAkSHAoEcm9sZRgCIAEoDjIOLmdsaW50LnYxLlJvbGUiNQoSVXBkYXRlVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50IiMKFURlYWN0aXZhdGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSI5ChZEZWFjdGl2YXRlVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50IiMKFVJlYWN0aXZhdGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSI5ChZSZWFjdGl2YXRlVXNlclJlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50ImcKF0NyZWF0ZUludml0YXRpb25SZXF1ZXN0EgwKBG5hbWUYASABKAkSDQoFZW1haWwYAiABKAkSHAoEcm9sZRgDIAEoDjIOLmdsaW50LnYxLlJvbGUSEQoJZ3JvdXBfaWRzGAQgAygJIngKGENyZWF0ZUludml0YXRpb25SZXNwb25zZRIoCgppbnZpdGF0aW9uGAEgASgLMhQuZ2xpbnQudjEuSW52aXRhdGlvbhIMCgRsaW5rGAIgASgJEg8KB2VtYWlsZWQYAyABKAgSEwoLZW1haWxfZXJyb3IYBCABKAkiVgoXVXBkYXRlSW52aXRhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSHAoEcm9sZRgCIAEoDjIOLmdsaW50LnYxLlJvbGUSEQoJZ3JvdXBfaWRzGAMgAygJIkQKGFVwZGF0ZUludml0YXRpb25SZXNwb25zZRIoCgppbnZpdGF0aW9uGAEgASgLMhQuZ2xpbnQudjEuSW52aXRhdGlvbiIlChdSZXNlbmRJbnZpdGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJEChhSZXNlbmRJbnZpdGF0aW9uUmVzcG9uc2USKAoKaW52aXRhdGlvbhgBIAEoCzIULmdsaW50LnYxLkludml0YXRpb24iKQobQ3JlYXRlSW52aXRhdGlvbkxpbmtSZXF1ZXN0EgoKAmlkGAEgASgJIlYKHENyZWF0ZUludml0YXRpb25MaW5rUmVzcG9uc2USKAoKaW52aXRhdGlvbhgBIAEoCzIULmdsaW50LnYxLkludml0YXRpb24SDAoEbGluaxgCIAEoCSIlChdSZXZva2VJbnZpdGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhSZXZva2VJbnZpdGF0aW9uUmVzcG9uc2UiOgoUU2V0VXNlckdyb3Vwc1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCRIRCglncm91cF9pZHMYAiADKAkiOAoVU2V0VXNlckdyb3Vwc1Jlc3BvbnNlEh8KBHVzZXIYASABKAsyES5nbGludC52MS5BY2NvdW50IhMKEUxpc3RHcm91cHNSZXF1ZXN0IjUKEkxpc3RHcm91cHNSZXNwb25zZRIfCgZncm91cHMYASADKAsyDy5nbGludC52MS5Hcm91cCIdCg9HZXRHcm91cFJlcXVlc3QSCgoCaWQYASABKAkiVgoQR2V0R3JvdXBSZXNwb25zZRIeCgVncm91cBgBIAEoCzIPLmdsaW50LnYxLkdyb3VwEiIKB21lbWJlcnMYAiADKAsyES5nbGludC52MS5BY2NvdW50IiIKEkNyZWF0ZUdyb3VwUmVxdWVzdBIMCgRuYW1lGAEgASgJIjUKE0NyZWF0ZUdyb3VwUmVzcG9uc2USHgoFZ3JvdXAYASABKAsyDy5nbGludC52MS5Hcm91cCIuChJSZW5hbWVHcm91cFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSI1ChNSZW5hbWVHcm91cFJlc3BvbnNlEh4KBWdyb3VwGAEgASgLMg8uZ2xpbnQudjEuR3JvdXAiIAoSRGVsZXRlR3JvdXBSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE0RlbGV0ZUdyb3VwUmVzcG9uc2UiPAoWQWRkR3JvdXBNZW1iZXJzUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIQCgh1c2VyX2lkcxgCIAMoCSI5ChdBZGRHcm91cE1lbWJlcnNSZXNwb25zZRIeCgVncm91cBgBIAEoCzIPLmdsaW50LnYxLkdyb3VwIj0KGFJlbW92ZUdyb3VwTWVtYmVyUmVxdWVzdBIQCghncm91cF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIjsKGVJlbW92ZUdyb3VwTWVtYmVyUmVzcG9uc2USHgoFZ3JvdXAYASABKAsyDy5nbGludC52MS5Hcm91cCpxCg9Ub3BMZXZlbEZvbGRlcnMSIQodVE9QX0xFVkVMX0ZPTERFUlNfVU5TUEVDSUZJRUQQABIdChlUT1BfTEVWRUxfRk9MREVSU19FRElUT1JTEAESHAoYVE9QX0xFVkVMX0ZPTERFUlNfQURNSU5TEAIy7BQKD1NldHRpbmdzU2VydmljZRJsCgpHZXRHZW5lcmFsEhsuZ2xpbnQudjEuR2V0R2VuZXJhbFJlcXVlc3QaHC5nbGludC52MS5HZXRHZW5lcmFsUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEnUKDVVwZGF0ZUdlbmVyYWwSHi5nbGludC52MS5VcGRhdGVHZW5lcmFsUmVxdWVzdBofLmdsaW50LnYxLlVwZGF0ZUdlbmVyYWxSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SdQoNR2V0QWlTZXR0aW5ncxIeLmdsaW50LnYxLkdldEFpU2V0dGluZ3NSZXF1ZXN0Gh8uZ2xpbnQudjEuR2V0QWlTZXR0aW5nc1Jlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ+ChBVcGRhdGVBaVNldHRpbmdzEiEuZ2xpbnQudjEuVXBkYXRlQWlTZXR0aW5nc1JlcXVlc3QaIi5nbGludC52MS5VcGRhdGVBaVNldHRpbmdzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEoEBChFVcGRhdGVDaGFydENvbG9ycxIiLmdsaW50LnYxLlVwZGF0ZUNoYXJ0Q29sb3JzUmVxdWVzdBojLmdsaW50LnYxLlVwZGF0ZUNoYXJ0Q29sb3JzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEmkKCUxpc3RVc2VycxIaLmdsaW50LnYxLkxpc3RVc2Vyc1JlcXVlc3QaGy5nbGludC52MS5MaXN0VXNlcnNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SbAoKVXBkYXRlVXNlchIbLmdsaW50LnYxLlVwZGF0ZVVzZXJSZXF1ZXN0GhwuZ2xpbnQudjEuVXBkYXRlVXNlclJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ4Cg5EZWFjdGl2YXRlVXNlchIfLmdsaW50LnYxLkRlYWN0aXZhdGVVc2VyUmVxdWVzdBogLmdsaW50LnYxLkRlYWN0aXZhdGVVc2VyUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEngKDlJlYWN0aXZhdGVVc2VyEh8uZ2xpbnQudjEuUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0GiAuZ2xpbnQudjEuUmVhY3RpdmF0ZVVzZXJSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SfgoQQ3JlYXRlSW52aXRhdGlvbhIhLmdsaW50LnYxLkNyZWF0ZUludml0YXRpb25SZXF1ZXN0GiIuZ2xpbnQudjEuQ3JlYXRlSW52aXRhdGlvblJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ+ChBVcGRhdGVJbnZpdGF0aW9uEiEuZ2xpbnQudjEuVXBkYXRlSW52aXRhdGlvblJlcXVlc3QaIi5nbGludC52MS5VcGRhdGVJbnZpdGF0aW9uUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEn4KEFJlc2VuZEludml0YXRpb24SIS5nbGludC52MS5SZXNlbmRJbnZpdGF0aW9uUmVxdWVzdBoiLmdsaW50LnYxLlJlc2VuZEludml0YXRpb25SZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SigEKFENyZWF0ZUludml0YXRpb25MaW5rEiUuZ2xpbnQudjEuQ3JlYXRlSW52aXRhdGlvbkxpbmtSZXF1ZXN0GiYuZ2xpbnQudjEuQ3JlYXRlSW52aXRhdGlvbkxpbmtSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SfgoQUmV2b2tlSW52aXRhdGlvbhIhLmdsaW50LnYxLlJldm9rZUludml0YXRpb25SZXF1ZXN0GiIuZ2xpbnQudjEuUmV2b2tlSW52aXRhdGlvblJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ1Cg1TZXRVc2VyR3JvdXBzEh4uZ2xpbnQudjEuU2V0VXNlckdyb3Vwc1JlcXVlc3QaHy5nbGludC52MS5TZXRVc2VyR3JvdXBzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEmwKCkxpc3RHcm91cHMSGy5nbGludC52MS5MaXN0R3JvdXBzUmVxdWVzdBocLmdsaW50LnYxLkxpc3RHcm91cHNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SZgoIR2V0R3JvdXASGS5nbGludC52MS5HZXRHcm91cFJlcXVlc3QaGi5nbGludC52MS5HZXRHcm91cFJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJvCgtDcmVhdGVHcm91cBIcLmdsaW50LnYxLkNyZWF0ZUdyb3VwUmVxdWVzdBodLmdsaW50LnYxLkNyZWF0ZUdyb3VwUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEm8KC1JlbmFtZUdyb3VwEhwuZ2xpbnQudjEuUmVuYW1lR3JvdXBSZXF1ZXN0Gh0uZ2xpbnQudjEuUmVuYW1lR3JvdXBSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SbwoLRGVsZXRlR3JvdXASHC5nbGludC52MS5EZWxldGVHcm91cFJlcXVlc3QaHS5nbGludC52MS5EZWxldGVHcm91cFJlc3BvbnNlIiOKtRgfEh1Pbmx5IHBlb3BsZSBhZG1pbmlzdGVyIEdsaW50LhJ7Cg9BZGRHcm91cE1lbWJlcnMSIC5nbGludC52MS5BZGRHcm91cE1lbWJlcnNSZXF1ZXN0GiEuZ2xpbnQudjEuQWRkR3JvdXBNZW1iZXJzUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuEoEBChFSZW1vdmVHcm91cE1lbWJlchIiLmdsaW50LnYxLlJlbW92ZUdyb3VwTWVtYmVyUmVxdWVzdBojLmdsaW50LnYxLlJlbW92ZUdyb3VwTWVtYmVyUmVzcG9uc2UiI4q1GB8SHU9ubHkgcGVvcGxlIGFkbWluaXN0ZXIgR2xpbnQuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_chart, file_glint_v1_mcp, file_glint_v1_session, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.General
@@ -182,6 +184,40 @@ export const UpdateAiSettingsResponseSchema: GenMessage<UpdateAiSettingsResponse
   messageDesc(file_glint_v1_settings, 9);
 
 /**
+ * @generated from message glint.v1.UpdateChartColorsRequest
+ */
+export type UpdateChartColorsRequest = Message<"glint.v1.UpdateChartColorsRequest"> & {
+  /**
+   * @generated from field: glint.v1.ChartColors colors = 1;
+   */
+  colors?: ChartColors | undefined;
+};
+
+/**
+ * Describes the message glint.v1.UpdateChartColorsRequest.
+ * Use `create(UpdateChartColorsRequestSchema)` to create a new message.
+ */
+export const UpdateChartColorsRequestSchema: GenMessage<UpdateChartColorsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_settings, 10);
+
+/**
+ * @generated from message glint.v1.UpdateChartColorsResponse
+ */
+export type UpdateChartColorsResponse = Message<"glint.v1.UpdateChartColorsResponse"> & {
+  /**
+   * @generated from field: glint.v1.ChartColors colors = 1;
+   */
+  colors?: ChartColors | undefined;
+};
+
+/**
+ * Describes the message glint.v1.UpdateChartColorsResponse.
+ * Use `create(UpdateChartColorsResponseSchema)` to create a new message.
+ */
+export const UpdateChartColorsResponseSchema: GenMessage<UpdateChartColorsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_settings, 11);
+
+/**
  * @generated from message glint.v1.Account
  */
 export type Account = Message<"glint.v1.Account"> & {
@@ -228,7 +264,7 @@ export type Account = Message<"glint.v1.Account"> & {
  * Use `create(AccountSchema)` to create a new message.
  */
 export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 10);
+  messageDesc(file_glint_v1_settings, 12);
 
 /**
  * A group's ID and name.
@@ -252,7 +288,7 @@ export type GroupRef = Message<"glint.v1.GroupRef"> & {
  * Use `create(GroupRefSchema)` to create a new message.
  */
 export const GroupRefSchema: GenMessage<GroupRef> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 11);
+  messageDesc(file_glint_v1_settings, 13);
 
 /**
  * @generated from message glint.v1.Group
@@ -287,7 +323,7 @@ export type Group = Message<"glint.v1.Group"> & {
  * Use `create(GroupSchema)` to create a new message.
  */
 export const GroupSchema: GenMessage<Group> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 12);
+  messageDesc(file_glint_v1_settings, 14);
 
 /**
  * @generated from message glint.v1.Invitation
@@ -343,7 +379,7 @@ export type Invitation = Message<"glint.v1.Invitation"> & {
  * Use `create(InvitationSchema)` to create a new message.
  */
 export const InvitationSchema: GenMessage<Invitation> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 13);
+  messageDesc(file_glint_v1_settings, 15);
 
 /**
  * @generated from message glint.v1.ListUsersRequest
@@ -356,7 +392,7 @@ export type ListUsersRequest = Message<"glint.v1.ListUsersRequest"> & {
  * Use `create(ListUsersRequestSchema)` to create a new message.
  */
 export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 14);
+  messageDesc(file_glint_v1_settings, 16);
 
 /**
  * @generated from message glint.v1.ListUsersResponse
@@ -392,7 +428,7 @@ export type ListUsersResponse = Message<"glint.v1.ListUsersResponse"> & {
  * Use `create(ListUsersResponseSchema)` to create a new message.
  */
 export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 15);
+  messageDesc(file_glint_v1_settings, 17);
 
 /**
  * @generated from message glint.v1.UpdateUserRequest
@@ -414,7 +450,7 @@ export type UpdateUserRequest = Message<"glint.v1.UpdateUserRequest"> & {
  * Use `create(UpdateUserRequestSchema)` to create a new message.
  */
 export const UpdateUserRequestSchema: GenMessage<UpdateUserRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 16);
+  messageDesc(file_glint_v1_settings, 18);
 
 /**
  * @generated from message glint.v1.UpdateUserResponse
@@ -431,7 +467,7 @@ export type UpdateUserResponse = Message<"glint.v1.UpdateUserResponse"> & {
  * Use `create(UpdateUserResponseSchema)` to create a new message.
  */
 export const UpdateUserResponseSchema: GenMessage<UpdateUserResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 17);
+  messageDesc(file_glint_v1_settings, 19);
 
 /**
  * @generated from message glint.v1.DeactivateUserRequest
@@ -448,7 +484,7 @@ export type DeactivateUserRequest = Message<"glint.v1.DeactivateUserRequest"> & 
  * Use `create(DeactivateUserRequestSchema)` to create a new message.
  */
 export const DeactivateUserRequestSchema: GenMessage<DeactivateUserRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 18);
+  messageDesc(file_glint_v1_settings, 20);
 
 /**
  * @generated from message glint.v1.DeactivateUserResponse
@@ -465,7 +501,7 @@ export type DeactivateUserResponse = Message<"glint.v1.DeactivateUserResponse"> 
  * Use `create(DeactivateUserResponseSchema)` to create a new message.
  */
 export const DeactivateUserResponseSchema: GenMessage<DeactivateUserResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 19);
+  messageDesc(file_glint_v1_settings, 21);
 
 /**
  * @generated from message glint.v1.ReactivateUserRequest
@@ -482,7 +518,7 @@ export type ReactivateUserRequest = Message<"glint.v1.ReactivateUserRequest"> & 
  * Use `create(ReactivateUserRequestSchema)` to create a new message.
  */
 export const ReactivateUserRequestSchema: GenMessage<ReactivateUserRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 20);
+  messageDesc(file_glint_v1_settings, 22);
 
 /**
  * @generated from message glint.v1.ReactivateUserResponse
@@ -499,7 +535,7 @@ export type ReactivateUserResponse = Message<"glint.v1.ReactivateUserResponse"> 
  * Use `create(ReactivateUserResponseSchema)` to create a new message.
  */
 export const ReactivateUserResponseSchema: GenMessage<ReactivateUserResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 21);
+  messageDesc(file_glint_v1_settings, 23);
 
 /**
  * @generated from message glint.v1.CreateInvitationRequest
@@ -531,7 +567,7 @@ export type CreateInvitationRequest = Message<"glint.v1.CreateInvitationRequest"
  * Use `create(CreateInvitationRequestSchema)` to create a new message.
  */
 export const CreateInvitationRequestSchema: GenMessage<CreateInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 22);
+  messageDesc(file_glint_v1_settings, 24);
 
 /**
  * @generated from message glint.v1.CreateInvitationResponse
@@ -568,7 +604,7 @@ export type CreateInvitationResponse = Message<"glint.v1.CreateInvitationRespons
  * Use `create(CreateInvitationResponseSchema)` to create a new message.
  */
 export const CreateInvitationResponseSchema: GenMessage<CreateInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 23);
+  messageDesc(file_glint_v1_settings, 25);
 
 /**
  * Sets both the role and the groups.
@@ -597,7 +633,7 @@ export type UpdateInvitationRequest = Message<"glint.v1.UpdateInvitationRequest"
  * Use `create(UpdateInvitationRequestSchema)` to create a new message.
  */
 export const UpdateInvitationRequestSchema: GenMessage<UpdateInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 24);
+  messageDesc(file_glint_v1_settings, 26);
 
 /**
  * @generated from message glint.v1.UpdateInvitationResponse
@@ -614,7 +650,7 @@ export type UpdateInvitationResponse = Message<"glint.v1.UpdateInvitationRespons
  * Use `create(UpdateInvitationResponseSchema)` to create a new message.
  */
 export const UpdateInvitationResponseSchema: GenMessage<UpdateInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 25);
+  messageDesc(file_glint_v1_settings, 27);
 
 /**
  * @generated from message glint.v1.ResendInvitationRequest
@@ -631,7 +667,7 @@ export type ResendInvitationRequest = Message<"glint.v1.ResendInvitationRequest"
  * Use `create(ResendInvitationRequestSchema)` to create a new message.
  */
 export const ResendInvitationRequestSchema: GenMessage<ResendInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 26);
+  messageDesc(file_glint_v1_settings, 28);
 
 /**
  * @generated from message glint.v1.ResendInvitationResponse
@@ -648,7 +684,7 @@ export type ResendInvitationResponse = Message<"glint.v1.ResendInvitationRespons
  * Use `create(ResendInvitationResponseSchema)` to create a new message.
  */
 export const ResendInvitationResponseSchema: GenMessage<ResendInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 27);
+  messageDesc(file_glint_v1_settings, 29);
 
 /**
  * @generated from message glint.v1.CreateInvitationLinkRequest
@@ -665,7 +701,7 @@ export type CreateInvitationLinkRequest = Message<"glint.v1.CreateInvitationLink
  * Use `create(CreateInvitationLinkRequestSchema)` to create a new message.
  */
 export const CreateInvitationLinkRequestSchema: GenMessage<CreateInvitationLinkRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 28);
+  messageDesc(file_glint_v1_settings, 30);
 
 /**
  * @generated from message glint.v1.CreateInvitationLinkResponse
@@ -687,7 +723,7 @@ export type CreateInvitationLinkResponse = Message<"glint.v1.CreateInvitationLin
  * Use `create(CreateInvitationLinkResponseSchema)` to create a new message.
  */
 export const CreateInvitationLinkResponseSchema: GenMessage<CreateInvitationLinkResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 29);
+  messageDesc(file_glint_v1_settings, 31);
 
 /**
  * @generated from message glint.v1.RevokeInvitationRequest
@@ -704,7 +740,7 @@ export type RevokeInvitationRequest = Message<"glint.v1.RevokeInvitationRequest"
  * Use `create(RevokeInvitationRequestSchema)` to create a new message.
  */
 export const RevokeInvitationRequestSchema: GenMessage<RevokeInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 30);
+  messageDesc(file_glint_v1_settings, 32);
 
 /**
  * @generated from message glint.v1.RevokeInvitationResponse
@@ -717,7 +753,7 @@ export type RevokeInvitationResponse = Message<"glint.v1.RevokeInvitationRespons
  * Use `create(RevokeInvitationResponseSchema)` to create a new message.
  */
 export const RevokeInvitationResponseSchema: GenMessage<RevokeInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 31);
+  messageDesc(file_glint_v1_settings, 33);
 
 /**
  * @generated from message glint.v1.SetUserGroupsRequest
@@ -739,7 +775,7 @@ export type SetUserGroupsRequest = Message<"glint.v1.SetUserGroupsRequest"> & {
  * Use `create(SetUserGroupsRequestSchema)` to create a new message.
  */
 export const SetUserGroupsRequestSchema: GenMessage<SetUserGroupsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 32);
+  messageDesc(file_glint_v1_settings, 34);
 
 /**
  * @generated from message glint.v1.SetUserGroupsResponse
@@ -756,7 +792,7 @@ export type SetUserGroupsResponse = Message<"glint.v1.SetUserGroupsResponse"> & 
  * Use `create(SetUserGroupsResponseSchema)` to create a new message.
  */
 export const SetUserGroupsResponseSchema: GenMessage<SetUserGroupsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 33);
+  messageDesc(file_glint_v1_settings, 35);
 
 /**
  * @generated from message glint.v1.ListGroupsRequest
@@ -769,7 +805,7 @@ export type ListGroupsRequest = Message<"glint.v1.ListGroupsRequest"> & {
  * Use `create(ListGroupsRequestSchema)` to create a new message.
  */
 export const ListGroupsRequestSchema: GenMessage<ListGroupsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 34);
+  messageDesc(file_glint_v1_settings, 36);
 
 /**
  * @generated from message glint.v1.ListGroupsResponse
@@ -788,7 +824,7 @@ export type ListGroupsResponse = Message<"glint.v1.ListGroupsResponse"> & {
  * Use `create(ListGroupsResponseSchema)` to create a new message.
  */
 export const ListGroupsResponseSchema: GenMessage<ListGroupsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 35);
+  messageDesc(file_glint_v1_settings, 37);
 
 /**
  * @generated from message glint.v1.GetGroupRequest
@@ -805,7 +841,7 @@ export type GetGroupRequest = Message<"glint.v1.GetGroupRequest"> & {
  * Use `create(GetGroupRequestSchema)` to create a new message.
  */
 export const GetGroupRequestSchema: GenMessage<GetGroupRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 36);
+  messageDesc(file_glint_v1_settings, 38);
 
 /**
  * @generated from message glint.v1.GetGroupResponse
@@ -827,7 +863,7 @@ export type GetGroupResponse = Message<"glint.v1.GetGroupResponse"> & {
  * Use `create(GetGroupResponseSchema)` to create a new message.
  */
 export const GetGroupResponseSchema: GenMessage<GetGroupResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 37);
+  messageDesc(file_glint_v1_settings, 39);
 
 /**
  * @generated from message glint.v1.CreateGroupRequest
@@ -844,7 +880,7 @@ export type CreateGroupRequest = Message<"glint.v1.CreateGroupRequest"> & {
  * Use `create(CreateGroupRequestSchema)` to create a new message.
  */
 export const CreateGroupRequestSchema: GenMessage<CreateGroupRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 38);
+  messageDesc(file_glint_v1_settings, 40);
 
 /**
  * @generated from message glint.v1.CreateGroupResponse
@@ -861,7 +897,7 @@ export type CreateGroupResponse = Message<"glint.v1.CreateGroupResponse"> & {
  * Use `create(CreateGroupResponseSchema)` to create a new message.
  */
 export const CreateGroupResponseSchema: GenMessage<CreateGroupResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 39);
+  messageDesc(file_glint_v1_settings, 41);
 
 /**
  * @generated from message glint.v1.RenameGroupRequest
@@ -883,7 +919,7 @@ export type RenameGroupRequest = Message<"glint.v1.RenameGroupRequest"> & {
  * Use `create(RenameGroupRequestSchema)` to create a new message.
  */
 export const RenameGroupRequestSchema: GenMessage<RenameGroupRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 40);
+  messageDesc(file_glint_v1_settings, 42);
 
 /**
  * @generated from message glint.v1.RenameGroupResponse
@@ -900,7 +936,7 @@ export type RenameGroupResponse = Message<"glint.v1.RenameGroupResponse"> & {
  * Use `create(RenameGroupResponseSchema)` to create a new message.
  */
 export const RenameGroupResponseSchema: GenMessage<RenameGroupResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 41);
+  messageDesc(file_glint_v1_settings, 43);
 
 /**
  * @generated from message glint.v1.DeleteGroupRequest
@@ -917,7 +953,7 @@ export type DeleteGroupRequest = Message<"glint.v1.DeleteGroupRequest"> & {
  * Use `create(DeleteGroupRequestSchema)` to create a new message.
  */
 export const DeleteGroupRequestSchema: GenMessage<DeleteGroupRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 42);
+  messageDesc(file_glint_v1_settings, 44);
 
 /**
  * @generated from message glint.v1.DeleteGroupResponse
@@ -930,7 +966,7 @@ export type DeleteGroupResponse = Message<"glint.v1.DeleteGroupResponse"> & {
  * Use `create(DeleteGroupResponseSchema)` to create a new message.
  */
 export const DeleteGroupResponseSchema: GenMessage<DeleteGroupResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 43);
+  messageDesc(file_glint_v1_settings, 45);
 
 /**
  * @generated from message glint.v1.AddGroupMembersRequest
@@ -952,7 +988,7 @@ export type AddGroupMembersRequest = Message<"glint.v1.AddGroupMembersRequest"> 
  * Use `create(AddGroupMembersRequestSchema)` to create a new message.
  */
 export const AddGroupMembersRequestSchema: GenMessage<AddGroupMembersRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 44);
+  messageDesc(file_glint_v1_settings, 46);
 
 /**
  * @generated from message glint.v1.AddGroupMembersResponse
@@ -969,7 +1005,7 @@ export type AddGroupMembersResponse = Message<"glint.v1.AddGroupMembersResponse"
  * Use `create(AddGroupMembersResponseSchema)` to create a new message.
  */
 export const AddGroupMembersResponseSchema: GenMessage<AddGroupMembersResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 45);
+  messageDesc(file_glint_v1_settings, 47);
 
 /**
  * @generated from message glint.v1.RemoveGroupMemberRequest
@@ -991,7 +1027,7 @@ export type RemoveGroupMemberRequest = Message<"glint.v1.RemoveGroupMemberReques
  * Use `create(RemoveGroupMemberRequestSchema)` to create a new message.
  */
 export const RemoveGroupMemberRequestSchema: GenMessage<RemoveGroupMemberRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 46);
+  messageDesc(file_glint_v1_settings, 48);
 
 /**
  * @generated from message glint.v1.RemoveGroupMemberResponse
@@ -1008,7 +1044,7 @@ export type RemoveGroupMemberResponse = Message<"glint.v1.RemoveGroupMemberRespo
  * Use `create(RemoveGroupMemberResponseSchema)` to create a new message.
  */
 export const RemoveGroupMemberResponseSchema: GenMessage<RemoveGroupMemberResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_settings, 47);
+  messageDesc(file_glint_v1_settings, 49);
 
 /**
  * Who can create folders at the top level.
@@ -1085,6 +1121,18 @@ export const SettingsService: GenService<{
     methodKind: "unary";
     input: typeof UpdateAiSettingsRequestSchema;
     output: typeof UpdateAiSettingsResponseSchema;
+  },
+  /**
+   * UpdateChartColors replaces the organization's chart colors. Every chart
+   * that doesn't set its own is drawn with them from then on. Leaving out the
+   * dark colors has Glint adjust the light ones for dark mode.
+   *
+   * @generated from rpc glint.v1.SettingsService.UpdateChartColors
+   */
+  updateChartColors: {
+    methodKind: "unary";
+    input: typeof UpdateChartColorsRequestSchema;
+    output: typeof UpdateChartColorsResponseSchema;
   },
   /**
    * Lists users, and invitations not yet used.

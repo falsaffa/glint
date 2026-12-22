@@ -1,0 +1,79 @@
+package settings_test
+
+import (
+	"slices"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/charts"
+)
+
+func TestChartColors(t *testing.T) {
+	f := newFixture(t)
+	reader := &charts.Service{Store: charts.NewStore(f.pool)}
+	viewer := f.add(t, "vic", auth.RoleViewer)
+	get := func() *glintv1.ChartColors {
+		t.Helper()
+		// Everyone reads them, since everyone sees charts.
+		res, err := reader.GetChartColors(viewer, connect.NewRequest(&glintv1.GetChartColorsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Colors
+	}
+	set := func(colors *glintv1.ChartColors) error {
+		_, err := f.UpdateChartColors(f.admin, connect.NewRequest(&glintv1.UpdateChartColorsRequest{Colors: colors}))
+		return err
+	}
+	palette := func(colors ...string) *glintv1.ChartColorSet {
+		return &glintv1.ChartColorSet{Palette: append(colors, make([]string, 8-len(colors))...)}
+	}
+
+	glints := &glintv1.ChartColors{Light: palette()}
+	if got := get(); !proto.Equal(got, glints) {
+		t.Fatalf("at first: %v", got)
+	}
+
+	// One set, that Glint adjusts, then one for each mode, then back.
+	for _, want := range []*glintv1.ChartColors{
+		{Light: palette("#12355b", "", "#AABBCC")},
+		{Light: palette("#12355b"), Dark: palette("#88aacc")},
+		{Light: palette("#12355b"), Dark: palette()},
+		glints,
+	} {
+		if err := set(want); err != nil {
+			t.Fatal(err)
+		}
+		if got := get(); !proto.Equal(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	}
+
+	kept := &glintv1.ChartColors{Light: palette("#12355b")}
+	if err := set(kept); err != nil {
+		t.Fatal(err)
+	}
+	short := &glintv1.ChartColorSet{Palette: slices.Repeat([]string{""}, 7)}
+	for name, bad := range map[string]*glintv1.ChartColors{
+		"nothing":         nil,
+		"no light":        {Dark: palette()},
+		"seven":           {Light: short},
+		"seven dark":      {Light: palette(), Dark: short},
+		"a name":          {Light: palette("teal")},
+		"short hex":       {Light: palette("#abc")},
+		"transparent":     {Light: palette("#12355b80")},
+		"a line after it": {Light: palette("#12355b\n")},
+		"a bad dark one":  {Light: palette(), Dark: palette("url(x)")},
+	} {
+		if err := set(bad); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got := get(); !proto.Equal(got, kept) {
+		t.Errorf("a refused change was kept: %v", got)
+	}
+}

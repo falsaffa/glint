@@ -1,11 +1,11 @@
-import { Alert, Box, Center, List, Loader, Stack, useComputedColorScheme } from '@mantine/core';
+import { Alert, Box, Center, List, Loader, Stack } from '@mantine/core';
 import { lazy, Suspense, useMemo } from 'react';
 
+import { useChartTheme } from './ChartColorsProvider';
 import { compileChart } from './compile';
 import type { ChartConfig } from './config';
 import { resolveChart, type ChartData, type DrawnChart } from './resolve';
 import { MatrixChart, TableChart } from './TableChart';
-import { chartThemes } from './theme';
 import { formatPath, type Problem } from './validate';
 
 const EChart = lazy(() => import('./EChart'));
@@ -21,14 +21,14 @@ interface Props {
 
 /** Draws a chart from its config and data, or explains why it can't. */
 export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
-  const scheme = useComputedColorScheme('light');
+  const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data), [config, data]);
   const option = useMemo(
     () =>
       resolved.ok && resolved.value.type !== 'table' && resolved.value.type !== 'matrix'
-        ? compileChart(resolved.value, chartThemes[scheme])
+        ? compileChart(resolved.value, theme)
         : null,
-    [resolved, scheme],
+    [resolved, theme],
   );
 
   if (!resolved.ok) {

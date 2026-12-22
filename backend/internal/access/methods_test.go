@@ -152,6 +152,12 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		// For finding people to share one's own folders with.
 		"SearchPrincipals": func() {},
+		// Everyone who sees charts needs their colors.
+		"GetChartColors": func() {
+			if _, err := c.GetChartColors(ben, connect.NewRequest(&glintv1.GetChartColorsRequest{})); err != nil {
+				t.Errorf("GetChartColors: %v", err)
+			}
+		},
 	}
 	calls := map[string]func() error{
 		// Folders.

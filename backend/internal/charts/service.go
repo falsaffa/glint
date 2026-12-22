@@ -241,6 +241,15 @@ func (s *Service) CountCharts(ctx context.Context, req *connect.Request[glintv1.
 	return connect.NewResponse(&glintv1.CountChartsResponse{Count: n}), nil
 }
 
+// GetChartColors is for anyone signed in, since everyone sees charts.
+func (s *Service) GetChartColors(ctx context.Context, _ *connect.Request[glintv1.GetChartColorsRequest]) (*connect.Response[glintv1.GetChartColorsResponse], error) {
+	colors, err := s.Store.Colors(ctx)
+	if err != nil {
+		return nil, fail("get chart colors", err)
+	}
+	return connect.NewResponse(&glintv1.GetChartColorsResponse{Colors: colors.ToProto()}), nil
+}
+
 func validID(id string) bool {
 	return uuid.Validate(id) == nil
 }

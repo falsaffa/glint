@@ -18,7 +18,7 @@ Glint has one color of its own, a violet, for what Glint itself does. Everything
 ## Why
 
 - One color of its own makes Glint recognizable, and makes the main action on a page easy to find.
-- Charts start with the same violet, so a chart looks like Glint's from its first series, and a one-series chart, the most common kind, is in Glint's color.
+- Charts start with the same violet, unless an admin gives the organization [chart colors of its own](../specs/012-chart-colors.md), so a chart looks like Glint's from its first series, and a one-series chart, the most common kind, is in Glint's color.
 - Few colors, each with one meaning, let color say something. A red button means removing, every time.
 
 ## Rules
@@ -31,7 +31,7 @@ Glint has one color of its own, a violet, for what Glint itself does. Everything
 
 ## Charts
 
-Eight colors, in a fixed order, starting with Glint's violet. A series takes the next one; they're never cycled, and past eight, series are gray unless the config names a color.
+Eight colors, in a fixed order, starting with Glint's violet. These are the defaults: an admin can replace any of them in Settings › Charts, and Glint warns about colors that are hard to see or tell apart. A series takes the next one; they're never cycled, and past eight, series are gray unless the config names a color.
 
 | Slot | Hue | Light | Dark |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Eight colors, in a fixed order, starting with Glint's violet. A series takes the
 
 - `website/src/design/theme.ts` defines the `glint` palette, ten shades, and makes it the primary color. Filled things use shade 6 in light mode and 5 in dark.
 - Its `cssVariablesResolver`, passed to `MantineProvider` in `main.tsx`, sets the link color on a dark page.
-- `website/src/charts/theme.ts` holds the chart palette above, for each mode.
+- `website/src/charts/theme.ts` holds the chart palette above, for each mode. Components read it with `useChartTheme`, which gives the organization's colors where it has any.
 - Use `color="glint"` only where Glint's color must be named. Leaving `color` out gives it, as the primary color.
 
 ## Still open

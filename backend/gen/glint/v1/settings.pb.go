@@ -497,6 +497,94 @@ func (x *UpdateAiSettingsResponse) GetSettings() *AiSettings {
 	return nil
 }
 
+type UpdateChartColorsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Colors        *ChartColors           `protobuf:"bytes,1,opt,name=colors,proto3" json:"colors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChartColorsRequest) Reset() {
+	*x = UpdateChartColorsRequest{}
+	mi := &file_glint_v1_settings_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChartColorsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChartColorsRequest) ProtoMessage() {}
+
+func (x *UpdateChartColorsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_settings_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChartColorsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateChartColorsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpdateChartColorsRequest) GetColors() *ChartColors {
+	if x != nil {
+		return x.Colors
+	}
+	return nil
+}
+
+type UpdateChartColorsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Colors        *ChartColors           `protobuf:"bytes,1,opt,name=colors,proto3" json:"colors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChartColorsResponse) Reset() {
+	*x = UpdateChartColorsResponse{}
+	mi := &file_glint_v1_settings_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChartColorsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChartColorsResponse) ProtoMessage() {}
+
+func (x *UpdateChartColorsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_settings_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChartColorsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateChartColorsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpdateChartColorsResponse) GetColors() *ChartColors {
+	if x != nil {
+		return x.Colors
+	}
+	return nil
+}
+
 type Account struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -513,7 +601,7 @@ type Account struct {
 
 func (x *Account) Reset() {
 	*x = Account{}
-	mi := &file_glint_v1_settings_proto_msgTypes[10]
+	mi := &file_glint_v1_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -525,7 +613,7 @@ func (x *Account) String() string {
 func (*Account) ProtoMessage() {}
 
 func (x *Account) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[10]
+	mi := &file_glint_v1_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -538,7 +626,7 @@ func (x *Account) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Account.ProtoReflect.Descriptor instead.
 func (*Account) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Account) GetId() string {
@@ -601,7 +689,7 @@ type GroupRef struct {
 
 func (x *GroupRef) Reset() {
 	*x = GroupRef{}
-	mi := &file_glint_v1_settings_proto_msgTypes[11]
+	mi := &file_glint_v1_settings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +701,7 @@ func (x *GroupRef) String() string {
 func (*GroupRef) ProtoMessage() {}
 
 func (x *GroupRef) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[11]
+	mi := &file_glint_v1_settings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +714,7 @@ func (x *GroupRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupRef.ProtoReflect.Descriptor instead.
 func (*GroupRef) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GroupRef) GetId() string {
@@ -657,7 +745,7 @@ type Group struct {
 
 func (x *Group) Reset() {
 	*x = Group{}
-	mi := &file_glint_v1_settings_proto_msgTypes[12]
+	mi := &file_glint_v1_settings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -669,7 +757,7 @@ func (x *Group) String() string {
 func (*Group) ProtoMessage() {}
 
 func (x *Group) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[12]
+	mi := &file_glint_v1_settings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -682,7 +770,7 @@ func (x *Group) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Group.ProtoReflect.Descriptor instead.
 func (*Group) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Group) GetId() string {
@@ -731,7 +819,7 @@ type Invitation struct {
 
 func (x *Invitation) Reset() {
 	*x = Invitation{}
-	mi := &file_glint_v1_settings_proto_msgTypes[13]
+	mi := &file_glint_v1_settings_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +831,7 @@ func (x *Invitation) String() string {
 func (*Invitation) ProtoMessage() {}
 
 func (x *Invitation) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[13]
+	mi := &file_glint_v1_settings_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +844,7 @@ func (x *Invitation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Invitation.ProtoReflect.Descriptor instead.
 func (*Invitation) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Invitation) GetId() string {
@@ -823,7 +911,7 @@ type ListUsersRequest struct {
 
 func (x *ListUsersRequest) Reset() {
 	*x = ListUsersRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[14]
+	mi := &file_glint_v1_settings_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -835,7 +923,7 @@ func (x *ListUsersRequest) String() string {
 func (*ListUsersRequest) ProtoMessage() {}
 
 func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[14]
+	mi := &file_glint_v1_settings_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -848,7 +936,7 @@ func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{14}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{16}
 }
 
 type ListUsersResponse struct {
@@ -865,7 +953,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[15]
+	mi := &file_glint_v1_settings_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +965,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[15]
+	mi := &file_glint_v1_settings_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +978,7 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{15}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListUsersResponse) GetUsers() []*Account {
@@ -931,7 +1019,7 @@ type UpdateUserRequest struct {
 
 func (x *UpdateUserRequest) Reset() {
 	*x = UpdateUserRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[16]
+	mi := &file_glint_v1_settings_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -943,7 +1031,7 @@ func (x *UpdateUserRequest) String() string {
 func (*UpdateUserRequest) ProtoMessage() {}
 
 func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[16]
+	mi := &file_glint_v1_settings_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -956,7 +1044,7 @@ func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{16}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateUserRequest) GetId() string {
@@ -982,7 +1070,7 @@ type UpdateUserResponse struct {
 
 func (x *UpdateUserResponse) Reset() {
 	*x = UpdateUserResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[17]
+	mi := &file_glint_v1_settings_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +1082,7 @@ func (x *UpdateUserResponse) String() string {
 func (*UpdateUserResponse) ProtoMessage() {}
 
 func (x *UpdateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[17]
+	mi := &file_glint_v1_settings_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +1095,7 @@ func (x *UpdateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserResponse.ProtoReflect.Descriptor instead.
 func (*UpdateUserResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{17}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdateUserResponse) GetUser() *Account {
@@ -1026,7 +1114,7 @@ type DeactivateUserRequest struct {
 
 func (x *DeactivateUserRequest) Reset() {
 	*x = DeactivateUserRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[18]
+	mi := &file_glint_v1_settings_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1038,7 +1126,7 @@ func (x *DeactivateUserRequest) String() string {
 func (*DeactivateUserRequest) ProtoMessage() {}
 
 func (x *DeactivateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[18]
+	mi := &file_glint_v1_settings_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1051,7 +1139,7 @@ func (x *DeactivateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateUserRequest.ProtoReflect.Descriptor instead.
 func (*DeactivateUserRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{18}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeactivateUserRequest) GetId() string {
@@ -1070,7 +1158,7 @@ type DeactivateUserResponse struct {
 
 func (x *DeactivateUserResponse) Reset() {
 	*x = DeactivateUserResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[19]
+	mi := &file_glint_v1_settings_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1082,7 +1170,7 @@ func (x *DeactivateUserResponse) String() string {
 func (*DeactivateUserResponse) ProtoMessage() {}
 
 func (x *DeactivateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[19]
+	mi := &file_glint_v1_settings_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1095,7 +1183,7 @@ func (x *DeactivateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateUserResponse.ProtoReflect.Descriptor instead.
 func (*DeactivateUserResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{19}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DeactivateUserResponse) GetUser() *Account {
@@ -1114,7 +1202,7 @@ type ReactivateUserRequest struct {
 
 func (x *ReactivateUserRequest) Reset() {
 	*x = ReactivateUserRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[20]
+	mi := &file_glint_v1_settings_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1126,7 +1214,7 @@ func (x *ReactivateUserRequest) String() string {
 func (*ReactivateUserRequest) ProtoMessage() {}
 
 func (x *ReactivateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[20]
+	mi := &file_glint_v1_settings_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1139,7 +1227,7 @@ func (x *ReactivateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateUserRequest.ProtoReflect.Descriptor instead.
 func (*ReactivateUserRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{20}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReactivateUserRequest) GetId() string {
@@ -1158,7 +1246,7 @@ type ReactivateUserResponse struct {
 
 func (x *ReactivateUserResponse) Reset() {
 	*x = ReactivateUserResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[21]
+	mi := &file_glint_v1_settings_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1170,7 +1258,7 @@ func (x *ReactivateUserResponse) String() string {
 func (*ReactivateUserResponse) ProtoMessage() {}
 
 func (x *ReactivateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[21]
+	mi := &file_glint_v1_settings_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1183,7 +1271,7 @@ func (x *ReactivateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateUserResponse.ProtoReflect.Descriptor instead.
 func (*ReactivateUserResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{21}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReactivateUserResponse) GetUser() *Account {
@@ -1205,7 +1293,7 @@ type CreateInvitationRequest struct {
 
 func (x *CreateInvitationRequest) Reset() {
 	*x = CreateInvitationRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[22]
+	mi := &file_glint_v1_settings_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1217,7 +1305,7 @@ func (x *CreateInvitationRequest) String() string {
 func (*CreateInvitationRequest) ProtoMessage() {}
 
 func (x *CreateInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[22]
+	mi := &file_glint_v1_settings_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1230,7 +1318,7 @@ func (x *CreateInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvitationRequest.ProtoReflect.Descriptor instead.
 func (*CreateInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{22}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateInvitationRequest) GetName() string {
@@ -1276,7 +1364,7 @@ type CreateInvitationResponse struct {
 
 func (x *CreateInvitationResponse) Reset() {
 	*x = CreateInvitationResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[23]
+	mi := &file_glint_v1_settings_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1376,7 @@ func (x *CreateInvitationResponse) String() string {
 func (*CreateInvitationResponse) ProtoMessage() {}
 
 func (x *CreateInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[23]
+	mi := &file_glint_v1_settings_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1389,7 @@ func (x *CreateInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvitationResponse.ProtoReflect.Descriptor instead.
 func (*CreateInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{23}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateInvitationResponse) GetInvitation() *Invitation {
@@ -1344,7 +1432,7 @@ type UpdateInvitationRequest struct {
 
 func (x *UpdateInvitationRequest) Reset() {
 	*x = UpdateInvitationRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[24]
+	mi := &file_glint_v1_settings_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1356,7 +1444,7 @@ func (x *UpdateInvitationRequest) String() string {
 func (*UpdateInvitationRequest) ProtoMessage() {}
 
 func (x *UpdateInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[24]
+	mi := &file_glint_v1_settings_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1369,7 +1457,7 @@ func (x *UpdateInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInvitationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{24}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateInvitationRequest) GetId() string {
@@ -1402,7 +1490,7 @@ type UpdateInvitationResponse struct {
 
 func (x *UpdateInvitationResponse) Reset() {
 	*x = UpdateInvitationResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[25]
+	mi := &file_glint_v1_settings_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1414,7 +1502,7 @@ func (x *UpdateInvitationResponse) String() string {
 func (*UpdateInvitationResponse) ProtoMessage() {}
 
 func (x *UpdateInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[25]
+	mi := &file_glint_v1_settings_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1427,7 +1515,7 @@ func (x *UpdateInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateInvitationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{25}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateInvitationResponse) GetInvitation() *Invitation {
@@ -1446,7 +1534,7 @@ type ResendInvitationRequest struct {
 
 func (x *ResendInvitationRequest) Reset() {
 	*x = ResendInvitationRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[26]
+	mi := &file_glint_v1_settings_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1546,7 @@ func (x *ResendInvitationRequest) String() string {
 func (*ResendInvitationRequest) ProtoMessage() {}
 
 func (x *ResendInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[26]
+	mi := &file_glint_v1_settings_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1559,7 @@ func (x *ResendInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResendInvitationRequest.ProtoReflect.Descriptor instead.
 func (*ResendInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{26}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ResendInvitationRequest) GetId() string {
@@ -1490,7 +1578,7 @@ type ResendInvitationResponse struct {
 
 func (x *ResendInvitationResponse) Reset() {
 	*x = ResendInvitationResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[27]
+	mi := &file_glint_v1_settings_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1502,7 +1590,7 @@ func (x *ResendInvitationResponse) String() string {
 func (*ResendInvitationResponse) ProtoMessage() {}
 
 func (x *ResendInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[27]
+	mi := &file_glint_v1_settings_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1515,7 +1603,7 @@ func (x *ResendInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResendInvitationResponse.ProtoReflect.Descriptor instead.
 func (*ResendInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{27}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ResendInvitationResponse) GetInvitation() *Invitation {
@@ -1534,7 +1622,7 @@ type CreateInvitationLinkRequest struct {
 
 func (x *CreateInvitationLinkRequest) Reset() {
 	*x = CreateInvitationLinkRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[28]
+	mi := &file_glint_v1_settings_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1634,7 @@ func (x *CreateInvitationLinkRequest) String() string {
 func (*CreateInvitationLinkRequest) ProtoMessage() {}
 
 func (x *CreateInvitationLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[28]
+	mi := &file_glint_v1_settings_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1647,7 @@ func (x *CreateInvitationLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvitationLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateInvitationLinkRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{28}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateInvitationLinkRequest) GetId() string {
@@ -1579,7 +1667,7 @@ type CreateInvitationLinkResponse struct {
 
 func (x *CreateInvitationLinkResponse) Reset() {
 	*x = CreateInvitationLinkResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[29]
+	mi := &file_glint_v1_settings_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +1679,7 @@ func (x *CreateInvitationLinkResponse) String() string {
 func (*CreateInvitationLinkResponse) ProtoMessage() {}
 
 func (x *CreateInvitationLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[29]
+	mi := &file_glint_v1_settings_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +1692,7 @@ func (x *CreateInvitationLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvitationLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateInvitationLinkResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{29}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateInvitationLinkResponse) GetInvitation() *Invitation {
@@ -1630,7 +1718,7 @@ type RevokeInvitationRequest struct {
 
 func (x *RevokeInvitationRequest) Reset() {
 	*x = RevokeInvitationRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[30]
+	mi := &file_glint_v1_settings_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1642,7 +1730,7 @@ func (x *RevokeInvitationRequest) String() string {
 func (*RevokeInvitationRequest) ProtoMessage() {}
 
 func (x *RevokeInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[30]
+	mi := &file_glint_v1_settings_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +1743,7 @@ func (x *RevokeInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInvitationRequest.ProtoReflect.Descriptor instead.
 func (*RevokeInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{30}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RevokeInvitationRequest) GetId() string {
@@ -1673,7 +1761,7 @@ type RevokeInvitationResponse struct {
 
 func (x *RevokeInvitationResponse) Reset() {
 	*x = RevokeInvitationResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[31]
+	mi := &file_glint_v1_settings_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1773,7 @@ func (x *RevokeInvitationResponse) String() string {
 func (*RevokeInvitationResponse) ProtoMessage() {}
 
 func (x *RevokeInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[31]
+	mi := &file_glint_v1_settings_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1786,7 @@ func (x *RevokeInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInvitationResponse.ProtoReflect.Descriptor instead.
 func (*RevokeInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{31}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{33}
 }
 
 type SetUserGroupsRequest struct {
@@ -1711,7 +1799,7 @@ type SetUserGroupsRequest struct {
 
 func (x *SetUserGroupsRequest) Reset() {
 	*x = SetUserGroupsRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[32]
+	mi := &file_glint_v1_settings_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1723,7 +1811,7 @@ func (x *SetUserGroupsRequest) String() string {
 func (*SetUserGroupsRequest) ProtoMessage() {}
 
 func (x *SetUserGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[32]
+	mi := &file_glint_v1_settings_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1736,7 +1824,7 @@ func (x *SetUserGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserGroupsRequest.ProtoReflect.Descriptor instead.
 func (*SetUserGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{32}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetUserGroupsRequest) GetUserId() string {
@@ -1762,7 +1850,7 @@ type SetUserGroupsResponse struct {
 
 func (x *SetUserGroupsResponse) Reset() {
 	*x = SetUserGroupsResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[33]
+	mi := &file_glint_v1_settings_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1774,7 +1862,7 @@ func (x *SetUserGroupsResponse) String() string {
 func (*SetUserGroupsResponse) ProtoMessage() {}
 
 func (x *SetUserGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[33]
+	mi := &file_glint_v1_settings_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1787,7 +1875,7 @@ func (x *SetUserGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserGroupsResponse.ProtoReflect.Descriptor instead.
 func (*SetUserGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{33}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetUserGroupsResponse) GetUser() *Account {
@@ -1805,7 +1893,7 @@ type ListGroupsRequest struct {
 
 func (x *ListGroupsRequest) Reset() {
 	*x = ListGroupsRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[34]
+	mi := &file_glint_v1_settings_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +1905,7 @@ func (x *ListGroupsRequest) String() string {
 func (*ListGroupsRequest) ProtoMessage() {}
 
 func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[34]
+	mi := &file_glint_v1_settings_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +1918,7 @@ func (x *ListGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsRequest.ProtoReflect.Descriptor instead.
 func (*ListGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{34}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{36}
 }
 
 type ListGroupsResponse struct {
@@ -1843,7 +1931,7 @@ type ListGroupsResponse struct {
 
 func (x *ListGroupsResponse) Reset() {
 	*x = ListGroupsResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[35]
+	mi := &file_glint_v1_settings_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1855,7 +1943,7 @@ func (x *ListGroupsResponse) String() string {
 func (*ListGroupsResponse) ProtoMessage() {}
 
 func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[35]
+	mi := &file_glint_v1_settings_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1868,7 +1956,7 @@ func (x *ListGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGroupsResponse.ProtoReflect.Descriptor instead.
 func (*ListGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{35}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListGroupsResponse) GetGroups() []*Group {
@@ -1887,7 +1975,7 @@ type GetGroupRequest struct {
 
 func (x *GetGroupRequest) Reset() {
 	*x = GetGroupRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[36]
+	mi := &file_glint_v1_settings_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +1987,7 @@ func (x *GetGroupRequest) String() string {
 func (*GetGroupRequest) ProtoMessage() {}
 
 func (x *GetGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[36]
+	mi := &file_glint_v1_settings_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +2000,7 @@ func (x *GetGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupRequest.ProtoReflect.Descriptor instead.
 func (*GetGroupRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{36}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetGroupRequest) GetId() string {
@@ -1932,7 +2020,7 @@ type GetGroupResponse struct {
 
 func (x *GetGroupResponse) Reset() {
 	*x = GetGroupResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[37]
+	mi := &file_glint_v1_settings_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1944,7 +2032,7 @@ func (x *GetGroupResponse) String() string {
 func (*GetGroupResponse) ProtoMessage() {}
 
 func (x *GetGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[37]
+	mi := &file_glint_v1_settings_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1957,7 +2045,7 @@ func (x *GetGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupResponse.ProtoReflect.Descriptor instead.
 func (*GetGroupResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{37}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetGroupResponse) GetGroup() *Group {
@@ -1983,7 +2071,7 @@ type CreateGroupRequest struct {
 
 func (x *CreateGroupRequest) Reset() {
 	*x = CreateGroupRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[38]
+	mi := &file_glint_v1_settings_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1995,7 +2083,7 @@ func (x *CreateGroupRequest) String() string {
 func (*CreateGroupRequest) ProtoMessage() {}
 
 func (x *CreateGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[38]
+	mi := &file_glint_v1_settings_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2008,7 +2096,7 @@ func (x *CreateGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroupRequest.ProtoReflect.Descriptor instead.
 func (*CreateGroupRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{38}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CreateGroupRequest) GetName() string {
@@ -2027,7 +2115,7 @@ type CreateGroupResponse struct {
 
 func (x *CreateGroupResponse) Reset() {
 	*x = CreateGroupResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[39]
+	mi := &file_glint_v1_settings_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2039,7 +2127,7 @@ func (x *CreateGroupResponse) String() string {
 func (*CreateGroupResponse) ProtoMessage() {}
 
 func (x *CreateGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[39]
+	mi := &file_glint_v1_settings_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2052,7 +2140,7 @@ func (x *CreateGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGroupResponse.ProtoReflect.Descriptor instead.
 func (*CreateGroupResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{39}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CreateGroupResponse) GetGroup() *Group {
@@ -2072,7 +2160,7 @@ type RenameGroupRequest struct {
 
 func (x *RenameGroupRequest) Reset() {
 	*x = RenameGroupRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[40]
+	mi := &file_glint_v1_settings_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2084,7 +2172,7 @@ func (x *RenameGroupRequest) String() string {
 func (*RenameGroupRequest) ProtoMessage() {}
 
 func (x *RenameGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[40]
+	mi := &file_glint_v1_settings_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2097,7 +2185,7 @@ func (x *RenameGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameGroupRequest.ProtoReflect.Descriptor instead.
 func (*RenameGroupRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{40}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RenameGroupRequest) GetId() string {
@@ -2123,7 +2211,7 @@ type RenameGroupResponse struct {
 
 func (x *RenameGroupResponse) Reset() {
 	*x = RenameGroupResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[41]
+	mi := &file_glint_v1_settings_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2223,7 @@ func (x *RenameGroupResponse) String() string {
 func (*RenameGroupResponse) ProtoMessage() {}
 
 func (x *RenameGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[41]
+	mi := &file_glint_v1_settings_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2236,7 @@ func (x *RenameGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameGroupResponse.ProtoReflect.Descriptor instead.
 func (*RenameGroupResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{41}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RenameGroupResponse) GetGroup() *Group {
@@ -2167,7 +2255,7 @@ type DeleteGroupRequest struct {
 
 func (x *DeleteGroupRequest) Reset() {
 	*x = DeleteGroupRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[42]
+	mi := &file_glint_v1_settings_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2179,7 +2267,7 @@ func (x *DeleteGroupRequest) String() string {
 func (*DeleteGroupRequest) ProtoMessage() {}
 
 func (x *DeleteGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[42]
+	mi := &file_glint_v1_settings_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2192,7 +2280,7 @@ func (x *DeleteGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGroupRequest.ProtoReflect.Descriptor instead.
 func (*DeleteGroupRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{42}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DeleteGroupRequest) GetId() string {
@@ -2210,7 +2298,7 @@ type DeleteGroupResponse struct {
 
 func (x *DeleteGroupResponse) Reset() {
 	*x = DeleteGroupResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[43]
+	mi := &file_glint_v1_settings_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2222,7 +2310,7 @@ func (x *DeleteGroupResponse) String() string {
 func (*DeleteGroupResponse) ProtoMessage() {}
 
 func (x *DeleteGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[43]
+	mi := &file_glint_v1_settings_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2235,7 +2323,7 @@ func (x *DeleteGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGroupResponse.ProtoReflect.Descriptor instead.
 func (*DeleteGroupResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{43}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{45}
 }
 
 type AddGroupMembersRequest struct {
@@ -2248,7 +2336,7 @@ type AddGroupMembersRequest struct {
 
 func (x *AddGroupMembersRequest) Reset() {
 	*x = AddGroupMembersRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[44]
+	mi := &file_glint_v1_settings_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2260,7 +2348,7 @@ func (x *AddGroupMembersRequest) String() string {
 func (*AddGroupMembersRequest) ProtoMessage() {}
 
 func (x *AddGroupMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[44]
+	mi := &file_glint_v1_settings_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2273,7 +2361,7 @@ func (x *AddGroupMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGroupMembersRequest.ProtoReflect.Descriptor instead.
 func (*AddGroupMembersRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{44}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *AddGroupMembersRequest) GetGroupId() string {
@@ -2299,7 +2387,7 @@ type AddGroupMembersResponse struct {
 
 func (x *AddGroupMembersResponse) Reset() {
 	*x = AddGroupMembersResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[45]
+	mi := &file_glint_v1_settings_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2311,7 +2399,7 @@ func (x *AddGroupMembersResponse) String() string {
 func (*AddGroupMembersResponse) ProtoMessage() {}
 
 func (x *AddGroupMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[45]
+	mi := &file_glint_v1_settings_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2324,7 +2412,7 @@ func (x *AddGroupMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddGroupMembersResponse.ProtoReflect.Descriptor instead.
 func (*AddGroupMembersResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{45}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AddGroupMembersResponse) GetGroup() *Group {
@@ -2344,7 +2432,7 @@ type RemoveGroupMemberRequest struct {
 
 func (x *RemoveGroupMemberRequest) Reset() {
 	*x = RemoveGroupMemberRequest{}
-	mi := &file_glint_v1_settings_proto_msgTypes[46]
+	mi := &file_glint_v1_settings_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2356,7 +2444,7 @@ func (x *RemoveGroupMemberRequest) String() string {
 func (*RemoveGroupMemberRequest) ProtoMessage() {}
 
 func (x *RemoveGroupMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[46]
+	mi := &file_glint_v1_settings_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2369,7 +2457,7 @@ func (x *RemoveGroupMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveGroupMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveGroupMemberRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{46}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RemoveGroupMemberRequest) GetGroupId() string {
@@ -2395,7 +2483,7 @@ type RemoveGroupMemberResponse struct {
 
 func (x *RemoveGroupMemberResponse) Reset() {
 	*x = RemoveGroupMemberResponse{}
-	mi := &file_glint_v1_settings_proto_msgTypes[47]
+	mi := &file_glint_v1_settings_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2407,7 +2495,7 @@ func (x *RemoveGroupMemberResponse) String() string {
 func (*RemoveGroupMemberResponse) ProtoMessage() {}
 
 func (x *RemoveGroupMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_settings_proto_msgTypes[47]
+	mi := &file_glint_v1_settings_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2420,7 +2508,7 @@ func (x *RemoveGroupMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveGroupMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveGroupMemberResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_settings_proto_rawDescGZIP(), []int{47}
+	return file_glint_v1_settings_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *RemoveGroupMemberResponse) GetGroup() *Group {
@@ -2434,7 +2522,7 @@ var File_glint_v1_settings_proto protoreflect.FileDescriptor
 
 const file_glint_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x17glint/v1/settings.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x16glint/v1/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"P\n" +
+	"\x17glint/v1/settings.proto\x12\bglint.v1\x1a\x14glint/v1/chart.proto\x1a\x12glint/v1/mcp.proto\x1a\x16glint/v1/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"P\n" +
 	"\aGeneral\x12E\n" +
 	"\x11top_level_folders\x18\x01 \x01(\x0e2\x19.glint.v1.TopLevelFoldersR\x0ftopLevelFolders\"\x13\n" +
 	"\x11GetGeneralRequest\"A\n" +
@@ -2454,7 +2542,11 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\x17UpdateAiSettingsRequest\x120\n" +
 	"\bsettings\x18\x01 \x01(\v2\x14.glint.v1.AiSettingsR\bsettings\"L\n" +
 	"\x18UpdateAiSettingsResponse\x120\n" +
-	"\bsettings\x18\x01 \x01(\v2\x14.glint.v1.AiSettingsR\bsettings\"\xf8\x01\n" +
+	"\bsettings\x18\x01 \x01(\v2\x14.glint.v1.AiSettingsR\bsettings\"I\n" +
+	"\x18UpdateChartColorsRequest\x12-\n" +
+	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"J\n" +
+	"\x19UpdateChartColorsResponse\x12-\n" +
+	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xf8\x01\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -2578,13 +2670,14 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\x0fTopLevelFolders\x12!\n" +
 	"\x1dTOP_LEVEL_FOLDERS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19TOP_LEVEL_FOLDERS_EDITORS\x10\x01\x12\x1c\n" +
-	"\x18TOP_LEVEL_FOLDERS_ADMINS\x10\x022\xe8\x13\n" +
+	"\x18TOP_LEVEL_FOLDERS_ADMINS\x10\x022\xec\x14\n" +
 	"\x0fSettingsService\x12l\n" +
 	"\n" +
 	"GetGeneral\x12\x1b.glint.v1.GetGeneralRequest\x1a\x1c.glint.v1.GetGeneralResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12u\n" +
 	"\rUpdateGeneral\x12\x1e.glint.v1.UpdateGeneralRequest\x1a\x1f.glint.v1.UpdateGeneralResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12u\n" +
 	"\rGetAiSettings\x12\x1e.glint.v1.GetAiSettingsRequest\x1a\x1f.glint.v1.GetAiSettingsResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12~\n" +
-	"\x10UpdateAiSettings\x12!.glint.v1.UpdateAiSettingsRequest\x1a\".glint.v1.UpdateAiSettingsResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12i\n" +
+	"\x10UpdateAiSettings\x12!.glint.v1.UpdateAiSettingsRequest\x1a\".glint.v1.UpdateAiSettingsResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12\x81\x01\n" +
+	"\x11UpdateChartColors\x12\".glint.v1.UpdateChartColorsRequest\x1a#.glint.v1.UpdateChartColorsResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12i\n" +
 	"\tListUsers\x12\x1a.glint.v1.ListUsersRequest\x1a\x1b.glint.v1.ListUsersResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12l\n" +
 	"\n" +
 	"UpdateUser\x12\x1b.glint.v1.UpdateUserRequest\x1a\x1c.glint.v1.UpdateUserResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12x\n" +
@@ -2618,7 +2711,7 @@ func file_glint_v1_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_glint_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_glint_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_glint_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_glint_v1_settings_proto_goTypes = []any{
 	(TopLevelFolders)(0),                 // 0: glint.v1.TopLevelFolders
 	(*General)(nil),                      // 1: glint.v1.General
@@ -2631,46 +2724,49 @@ var file_glint_v1_settings_proto_goTypes = []any{
 	(*GetAiSettingsResponse)(nil),        // 8: glint.v1.GetAiSettingsResponse
 	(*UpdateAiSettingsRequest)(nil),      // 9: glint.v1.UpdateAiSettingsRequest
 	(*UpdateAiSettingsResponse)(nil),     // 10: glint.v1.UpdateAiSettingsResponse
-	(*Account)(nil),                      // 11: glint.v1.Account
-	(*GroupRef)(nil),                     // 12: glint.v1.GroupRef
-	(*Group)(nil),                        // 13: glint.v1.Group
-	(*Invitation)(nil),                   // 14: glint.v1.Invitation
-	(*ListUsersRequest)(nil),             // 15: glint.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),            // 16: glint.v1.ListUsersResponse
-	(*UpdateUserRequest)(nil),            // 17: glint.v1.UpdateUserRequest
-	(*UpdateUserResponse)(nil),           // 18: glint.v1.UpdateUserResponse
-	(*DeactivateUserRequest)(nil),        // 19: glint.v1.DeactivateUserRequest
-	(*DeactivateUserResponse)(nil),       // 20: glint.v1.DeactivateUserResponse
-	(*ReactivateUserRequest)(nil),        // 21: glint.v1.ReactivateUserRequest
-	(*ReactivateUserResponse)(nil),       // 22: glint.v1.ReactivateUserResponse
-	(*CreateInvitationRequest)(nil),      // 23: glint.v1.CreateInvitationRequest
-	(*CreateInvitationResponse)(nil),     // 24: glint.v1.CreateInvitationResponse
-	(*UpdateInvitationRequest)(nil),      // 25: glint.v1.UpdateInvitationRequest
-	(*UpdateInvitationResponse)(nil),     // 26: glint.v1.UpdateInvitationResponse
-	(*ResendInvitationRequest)(nil),      // 27: glint.v1.ResendInvitationRequest
-	(*ResendInvitationResponse)(nil),     // 28: glint.v1.ResendInvitationResponse
-	(*CreateInvitationLinkRequest)(nil),  // 29: glint.v1.CreateInvitationLinkRequest
-	(*CreateInvitationLinkResponse)(nil), // 30: glint.v1.CreateInvitationLinkResponse
-	(*RevokeInvitationRequest)(nil),      // 31: glint.v1.RevokeInvitationRequest
-	(*RevokeInvitationResponse)(nil),     // 32: glint.v1.RevokeInvitationResponse
-	(*SetUserGroupsRequest)(nil),         // 33: glint.v1.SetUserGroupsRequest
-	(*SetUserGroupsResponse)(nil),        // 34: glint.v1.SetUserGroupsResponse
-	(*ListGroupsRequest)(nil),            // 35: glint.v1.ListGroupsRequest
-	(*ListGroupsResponse)(nil),           // 36: glint.v1.ListGroupsResponse
-	(*GetGroupRequest)(nil),              // 37: glint.v1.GetGroupRequest
-	(*GetGroupResponse)(nil),             // 38: glint.v1.GetGroupResponse
-	(*CreateGroupRequest)(nil),           // 39: glint.v1.CreateGroupRequest
-	(*CreateGroupResponse)(nil),          // 40: glint.v1.CreateGroupResponse
-	(*RenameGroupRequest)(nil),           // 41: glint.v1.RenameGroupRequest
-	(*RenameGroupResponse)(nil),          // 42: glint.v1.RenameGroupResponse
-	(*DeleteGroupRequest)(nil),           // 43: glint.v1.DeleteGroupRequest
-	(*DeleteGroupResponse)(nil),          // 44: glint.v1.DeleteGroupResponse
-	(*AddGroupMembersRequest)(nil),       // 45: glint.v1.AddGroupMembersRequest
-	(*AddGroupMembersResponse)(nil),      // 46: glint.v1.AddGroupMembersResponse
-	(*RemoveGroupMemberRequest)(nil),     // 47: glint.v1.RemoveGroupMemberRequest
-	(*RemoveGroupMemberResponse)(nil),    // 48: glint.v1.RemoveGroupMemberResponse
-	(Role)(0),                            // 49: glint.v1.Role
-	(*timestamppb.Timestamp)(nil),        // 50: google.protobuf.Timestamp
+	(*UpdateChartColorsRequest)(nil),     // 11: glint.v1.UpdateChartColorsRequest
+	(*UpdateChartColorsResponse)(nil),    // 12: glint.v1.UpdateChartColorsResponse
+	(*Account)(nil),                      // 13: glint.v1.Account
+	(*GroupRef)(nil),                     // 14: glint.v1.GroupRef
+	(*Group)(nil),                        // 15: glint.v1.Group
+	(*Invitation)(nil),                   // 16: glint.v1.Invitation
+	(*ListUsersRequest)(nil),             // 17: glint.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),            // 18: glint.v1.ListUsersResponse
+	(*UpdateUserRequest)(nil),            // 19: glint.v1.UpdateUserRequest
+	(*UpdateUserResponse)(nil),           // 20: glint.v1.UpdateUserResponse
+	(*DeactivateUserRequest)(nil),        // 21: glint.v1.DeactivateUserRequest
+	(*DeactivateUserResponse)(nil),       // 22: glint.v1.DeactivateUserResponse
+	(*ReactivateUserRequest)(nil),        // 23: glint.v1.ReactivateUserRequest
+	(*ReactivateUserResponse)(nil),       // 24: glint.v1.ReactivateUserResponse
+	(*CreateInvitationRequest)(nil),      // 25: glint.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),     // 26: glint.v1.CreateInvitationResponse
+	(*UpdateInvitationRequest)(nil),      // 27: glint.v1.UpdateInvitationRequest
+	(*UpdateInvitationResponse)(nil),     // 28: glint.v1.UpdateInvitationResponse
+	(*ResendInvitationRequest)(nil),      // 29: glint.v1.ResendInvitationRequest
+	(*ResendInvitationResponse)(nil),     // 30: glint.v1.ResendInvitationResponse
+	(*CreateInvitationLinkRequest)(nil),  // 31: glint.v1.CreateInvitationLinkRequest
+	(*CreateInvitationLinkResponse)(nil), // 32: glint.v1.CreateInvitationLinkResponse
+	(*RevokeInvitationRequest)(nil),      // 33: glint.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),     // 34: glint.v1.RevokeInvitationResponse
+	(*SetUserGroupsRequest)(nil),         // 35: glint.v1.SetUserGroupsRequest
+	(*SetUserGroupsResponse)(nil),        // 36: glint.v1.SetUserGroupsResponse
+	(*ListGroupsRequest)(nil),            // 37: glint.v1.ListGroupsRequest
+	(*ListGroupsResponse)(nil),           // 38: glint.v1.ListGroupsResponse
+	(*GetGroupRequest)(nil),              // 39: glint.v1.GetGroupRequest
+	(*GetGroupResponse)(nil),             // 40: glint.v1.GetGroupResponse
+	(*CreateGroupRequest)(nil),           // 41: glint.v1.CreateGroupRequest
+	(*CreateGroupResponse)(nil),          // 42: glint.v1.CreateGroupResponse
+	(*RenameGroupRequest)(nil),           // 43: glint.v1.RenameGroupRequest
+	(*RenameGroupResponse)(nil),          // 44: glint.v1.RenameGroupResponse
+	(*DeleteGroupRequest)(nil),           // 45: glint.v1.DeleteGroupRequest
+	(*DeleteGroupResponse)(nil),          // 46: glint.v1.DeleteGroupResponse
+	(*AddGroupMembersRequest)(nil),       // 47: glint.v1.AddGroupMembersRequest
+	(*AddGroupMembersResponse)(nil),      // 48: glint.v1.AddGroupMembersResponse
+	(*RemoveGroupMemberRequest)(nil),     // 49: glint.v1.RemoveGroupMemberRequest
+	(*RemoveGroupMemberResponse)(nil),    // 50: glint.v1.RemoveGroupMemberResponse
+	(*ChartColors)(nil),                  // 51: glint.v1.ChartColors
+	(Role)(0),                            // 52: glint.v1.Role
+	(*timestamppb.Timestamp)(nil),        // 53: google.protobuf.Timestamp
 }
 var file_glint_v1_settings_proto_depIdxs = []int32{
 	0,  // 0: glint.v1.General.top_level_folders:type_name -> glint.v1.TopLevelFolders
@@ -2680,80 +2776,84 @@ var file_glint_v1_settings_proto_depIdxs = []int32{
 	6,  // 4: glint.v1.GetAiSettingsResponse.settings:type_name -> glint.v1.AiSettings
 	6,  // 5: glint.v1.UpdateAiSettingsRequest.settings:type_name -> glint.v1.AiSettings
 	6,  // 6: glint.v1.UpdateAiSettingsResponse.settings:type_name -> glint.v1.AiSettings
-	49, // 7: glint.v1.Account.role:type_name -> glint.v1.Role
-	50, // 8: glint.v1.Account.last_sign_in_at:type_name -> google.protobuf.Timestamp
-	12, // 9: glint.v1.Account.groups:type_name -> glint.v1.GroupRef
-	49, // 10: glint.v1.Invitation.role:type_name -> glint.v1.Role
-	50, // 11: glint.v1.Invitation.created_at:type_name -> google.protobuf.Timestamp
-	50, // 12: glint.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
-	12, // 13: glint.v1.Invitation.groups:type_name -> glint.v1.GroupRef
-	11, // 14: glint.v1.ListUsersResponse.users:type_name -> glint.v1.Account
-	14, // 15: glint.v1.ListUsersResponse.invitations:type_name -> glint.v1.Invitation
-	49, // 16: glint.v1.UpdateUserRequest.role:type_name -> glint.v1.Role
-	11, // 17: glint.v1.UpdateUserResponse.user:type_name -> glint.v1.Account
-	11, // 18: glint.v1.DeactivateUserResponse.user:type_name -> glint.v1.Account
-	11, // 19: glint.v1.ReactivateUserResponse.user:type_name -> glint.v1.Account
-	49, // 20: glint.v1.CreateInvitationRequest.role:type_name -> glint.v1.Role
-	14, // 21: glint.v1.CreateInvitationResponse.invitation:type_name -> glint.v1.Invitation
-	49, // 22: glint.v1.UpdateInvitationRequest.role:type_name -> glint.v1.Role
-	14, // 23: glint.v1.UpdateInvitationResponse.invitation:type_name -> glint.v1.Invitation
-	14, // 24: glint.v1.ResendInvitationResponse.invitation:type_name -> glint.v1.Invitation
-	14, // 25: glint.v1.CreateInvitationLinkResponse.invitation:type_name -> glint.v1.Invitation
-	11, // 26: glint.v1.SetUserGroupsResponse.user:type_name -> glint.v1.Account
-	13, // 27: glint.v1.ListGroupsResponse.groups:type_name -> glint.v1.Group
-	13, // 28: glint.v1.GetGroupResponse.group:type_name -> glint.v1.Group
-	11, // 29: glint.v1.GetGroupResponse.members:type_name -> glint.v1.Account
-	13, // 30: glint.v1.CreateGroupResponse.group:type_name -> glint.v1.Group
-	13, // 31: glint.v1.RenameGroupResponse.group:type_name -> glint.v1.Group
-	13, // 32: glint.v1.AddGroupMembersResponse.group:type_name -> glint.v1.Group
-	13, // 33: glint.v1.RemoveGroupMemberResponse.group:type_name -> glint.v1.Group
-	2,  // 34: glint.v1.SettingsService.GetGeneral:input_type -> glint.v1.GetGeneralRequest
-	4,  // 35: glint.v1.SettingsService.UpdateGeneral:input_type -> glint.v1.UpdateGeneralRequest
-	7,  // 36: glint.v1.SettingsService.GetAiSettings:input_type -> glint.v1.GetAiSettingsRequest
-	9,  // 37: glint.v1.SettingsService.UpdateAiSettings:input_type -> glint.v1.UpdateAiSettingsRequest
-	15, // 38: glint.v1.SettingsService.ListUsers:input_type -> glint.v1.ListUsersRequest
-	17, // 39: glint.v1.SettingsService.UpdateUser:input_type -> glint.v1.UpdateUserRequest
-	19, // 40: glint.v1.SettingsService.DeactivateUser:input_type -> glint.v1.DeactivateUserRequest
-	21, // 41: glint.v1.SettingsService.ReactivateUser:input_type -> glint.v1.ReactivateUserRequest
-	23, // 42: glint.v1.SettingsService.CreateInvitation:input_type -> glint.v1.CreateInvitationRequest
-	25, // 43: glint.v1.SettingsService.UpdateInvitation:input_type -> glint.v1.UpdateInvitationRequest
-	27, // 44: glint.v1.SettingsService.ResendInvitation:input_type -> glint.v1.ResendInvitationRequest
-	29, // 45: glint.v1.SettingsService.CreateInvitationLink:input_type -> glint.v1.CreateInvitationLinkRequest
-	31, // 46: glint.v1.SettingsService.RevokeInvitation:input_type -> glint.v1.RevokeInvitationRequest
-	33, // 47: glint.v1.SettingsService.SetUserGroups:input_type -> glint.v1.SetUserGroupsRequest
-	35, // 48: glint.v1.SettingsService.ListGroups:input_type -> glint.v1.ListGroupsRequest
-	37, // 49: glint.v1.SettingsService.GetGroup:input_type -> glint.v1.GetGroupRequest
-	39, // 50: glint.v1.SettingsService.CreateGroup:input_type -> glint.v1.CreateGroupRequest
-	41, // 51: glint.v1.SettingsService.RenameGroup:input_type -> glint.v1.RenameGroupRequest
-	43, // 52: glint.v1.SettingsService.DeleteGroup:input_type -> glint.v1.DeleteGroupRequest
-	45, // 53: glint.v1.SettingsService.AddGroupMembers:input_type -> glint.v1.AddGroupMembersRequest
-	47, // 54: glint.v1.SettingsService.RemoveGroupMember:input_type -> glint.v1.RemoveGroupMemberRequest
-	3,  // 55: glint.v1.SettingsService.GetGeneral:output_type -> glint.v1.GetGeneralResponse
-	5,  // 56: glint.v1.SettingsService.UpdateGeneral:output_type -> glint.v1.UpdateGeneralResponse
-	8,  // 57: glint.v1.SettingsService.GetAiSettings:output_type -> glint.v1.GetAiSettingsResponse
-	10, // 58: glint.v1.SettingsService.UpdateAiSettings:output_type -> glint.v1.UpdateAiSettingsResponse
-	16, // 59: glint.v1.SettingsService.ListUsers:output_type -> glint.v1.ListUsersResponse
-	18, // 60: glint.v1.SettingsService.UpdateUser:output_type -> glint.v1.UpdateUserResponse
-	20, // 61: glint.v1.SettingsService.DeactivateUser:output_type -> glint.v1.DeactivateUserResponse
-	22, // 62: glint.v1.SettingsService.ReactivateUser:output_type -> glint.v1.ReactivateUserResponse
-	24, // 63: glint.v1.SettingsService.CreateInvitation:output_type -> glint.v1.CreateInvitationResponse
-	26, // 64: glint.v1.SettingsService.UpdateInvitation:output_type -> glint.v1.UpdateInvitationResponse
-	28, // 65: glint.v1.SettingsService.ResendInvitation:output_type -> glint.v1.ResendInvitationResponse
-	30, // 66: glint.v1.SettingsService.CreateInvitationLink:output_type -> glint.v1.CreateInvitationLinkResponse
-	32, // 67: glint.v1.SettingsService.RevokeInvitation:output_type -> glint.v1.RevokeInvitationResponse
-	34, // 68: glint.v1.SettingsService.SetUserGroups:output_type -> glint.v1.SetUserGroupsResponse
-	36, // 69: glint.v1.SettingsService.ListGroups:output_type -> glint.v1.ListGroupsResponse
-	38, // 70: glint.v1.SettingsService.GetGroup:output_type -> glint.v1.GetGroupResponse
-	40, // 71: glint.v1.SettingsService.CreateGroup:output_type -> glint.v1.CreateGroupResponse
-	42, // 72: glint.v1.SettingsService.RenameGroup:output_type -> glint.v1.RenameGroupResponse
-	44, // 73: glint.v1.SettingsService.DeleteGroup:output_type -> glint.v1.DeleteGroupResponse
-	46, // 74: glint.v1.SettingsService.AddGroupMembers:output_type -> glint.v1.AddGroupMembersResponse
-	48, // 75: glint.v1.SettingsService.RemoveGroupMember:output_type -> glint.v1.RemoveGroupMemberResponse
-	55, // [55:76] is the sub-list for method output_type
-	34, // [34:55] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	51, // 7: glint.v1.UpdateChartColorsRequest.colors:type_name -> glint.v1.ChartColors
+	51, // 8: glint.v1.UpdateChartColorsResponse.colors:type_name -> glint.v1.ChartColors
+	52, // 9: glint.v1.Account.role:type_name -> glint.v1.Role
+	53, // 10: glint.v1.Account.last_sign_in_at:type_name -> google.protobuf.Timestamp
+	14, // 11: glint.v1.Account.groups:type_name -> glint.v1.GroupRef
+	52, // 12: glint.v1.Invitation.role:type_name -> glint.v1.Role
+	53, // 13: glint.v1.Invitation.created_at:type_name -> google.protobuf.Timestamp
+	53, // 14: glint.v1.Invitation.expires_at:type_name -> google.protobuf.Timestamp
+	14, // 15: glint.v1.Invitation.groups:type_name -> glint.v1.GroupRef
+	13, // 16: glint.v1.ListUsersResponse.users:type_name -> glint.v1.Account
+	16, // 17: glint.v1.ListUsersResponse.invitations:type_name -> glint.v1.Invitation
+	52, // 18: glint.v1.UpdateUserRequest.role:type_name -> glint.v1.Role
+	13, // 19: glint.v1.UpdateUserResponse.user:type_name -> glint.v1.Account
+	13, // 20: glint.v1.DeactivateUserResponse.user:type_name -> glint.v1.Account
+	13, // 21: glint.v1.ReactivateUserResponse.user:type_name -> glint.v1.Account
+	52, // 22: glint.v1.CreateInvitationRequest.role:type_name -> glint.v1.Role
+	16, // 23: glint.v1.CreateInvitationResponse.invitation:type_name -> glint.v1.Invitation
+	52, // 24: glint.v1.UpdateInvitationRequest.role:type_name -> glint.v1.Role
+	16, // 25: glint.v1.UpdateInvitationResponse.invitation:type_name -> glint.v1.Invitation
+	16, // 26: glint.v1.ResendInvitationResponse.invitation:type_name -> glint.v1.Invitation
+	16, // 27: glint.v1.CreateInvitationLinkResponse.invitation:type_name -> glint.v1.Invitation
+	13, // 28: glint.v1.SetUserGroupsResponse.user:type_name -> glint.v1.Account
+	15, // 29: glint.v1.ListGroupsResponse.groups:type_name -> glint.v1.Group
+	15, // 30: glint.v1.GetGroupResponse.group:type_name -> glint.v1.Group
+	13, // 31: glint.v1.GetGroupResponse.members:type_name -> glint.v1.Account
+	15, // 32: glint.v1.CreateGroupResponse.group:type_name -> glint.v1.Group
+	15, // 33: glint.v1.RenameGroupResponse.group:type_name -> glint.v1.Group
+	15, // 34: glint.v1.AddGroupMembersResponse.group:type_name -> glint.v1.Group
+	15, // 35: glint.v1.RemoveGroupMemberResponse.group:type_name -> glint.v1.Group
+	2,  // 36: glint.v1.SettingsService.GetGeneral:input_type -> glint.v1.GetGeneralRequest
+	4,  // 37: glint.v1.SettingsService.UpdateGeneral:input_type -> glint.v1.UpdateGeneralRequest
+	7,  // 38: glint.v1.SettingsService.GetAiSettings:input_type -> glint.v1.GetAiSettingsRequest
+	9,  // 39: glint.v1.SettingsService.UpdateAiSettings:input_type -> glint.v1.UpdateAiSettingsRequest
+	11, // 40: glint.v1.SettingsService.UpdateChartColors:input_type -> glint.v1.UpdateChartColorsRequest
+	17, // 41: glint.v1.SettingsService.ListUsers:input_type -> glint.v1.ListUsersRequest
+	19, // 42: glint.v1.SettingsService.UpdateUser:input_type -> glint.v1.UpdateUserRequest
+	21, // 43: glint.v1.SettingsService.DeactivateUser:input_type -> glint.v1.DeactivateUserRequest
+	23, // 44: glint.v1.SettingsService.ReactivateUser:input_type -> glint.v1.ReactivateUserRequest
+	25, // 45: glint.v1.SettingsService.CreateInvitation:input_type -> glint.v1.CreateInvitationRequest
+	27, // 46: glint.v1.SettingsService.UpdateInvitation:input_type -> glint.v1.UpdateInvitationRequest
+	29, // 47: glint.v1.SettingsService.ResendInvitation:input_type -> glint.v1.ResendInvitationRequest
+	31, // 48: glint.v1.SettingsService.CreateInvitationLink:input_type -> glint.v1.CreateInvitationLinkRequest
+	33, // 49: glint.v1.SettingsService.RevokeInvitation:input_type -> glint.v1.RevokeInvitationRequest
+	35, // 50: glint.v1.SettingsService.SetUserGroups:input_type -> glint.v1.SetUserGroupsRequest
+	37, // 51: glint.v1.SettingsService.ListGroups:input_type -> glint.v1.ListGroupsRequest
+	39, // 52: glint.v1.SettingsService.GetGroup:input_type -> glint.v1.GetGroupRequest
+	41, // 53: glint.v1.SettingsService.CreateGroup:input_type -> glint.v1.CreateGroupRequest
+	43, // 54: glint.v1.SettingsService.RenameGroup:input_type -> glint.v1.RenameGroupRequest
+	45, // 55: glint.v1.SettingsService.DeleteGroup:input_type -> glint.v1.DeleteGroupRequest
+	47, // 56: glint.v1.SettingsService.AddGroupMembers:input_type -> glint.v1.AddGroupMembersRequest
+	49, // 57: glint.v1.SettingsService.RemoveGroupMember:input_type -> glint.v1.RemoveGroupMemberRequest
+	3,  // 58: glint.v1.SettingsService.GetGeneral:output_type -> glint.v1.GetGeneralResponse
+	5,  // 59: glint.v1.SettingsService.UpdateGeneral:output_type -> glint.v1.UpdateGeneralResponse
+	8,  // 60: glint.v1.SettingsService.GetAiSettings:output_type -> glint.v1.GetAiSettingsResponse
+	10, // 61: glint.v1.SettingsService.UpdateAiSettings:output_type -> glint.v1.UpdateAiSettingsResponse
+	12, // 62: glint.v1.SettingsService.UpdateChartColors:output_type -> glint.v1.UpdateChartColorsResponse
+	18, // 63: glint.v1.SettingsService.ListUsers:output_type -> glint.v1.ListUsersResponse
+	20, // 64: glint.v1.SettingsService.UpdateUser:output_type -> glint.v1.UpdateUserResponse
+	22, // 65: glint.v1.SettingsService.DeactivateUser:output_type -> glint.v1.DeactivateUserResponse
+	24, // 66: glint.v1.SettingsService.ReactivateUser:output_type -> glint.v1.ReactivateUserResponse
+	26, // 67: glint.v1.SettingsService.CreateInvitation:output_type -> glint.v1.CreateInvitationResponse
+	28, // 68: glint.v1.SettingsService.UpdateInvitation:output_type -> glint.v1.UpdateInvitationResponse
+	30, // 69: glint.v1.SettingsService.ResendInvitation:output_type -> glint.v1.ResendInvitationResponse
+	32, // 70: glint.v1.SettingsService.CreateInvitationLink:output_type -> glint.v1.CreateInvitationLinkResponse
+	34, // 71: glint.v1.SettingsService.RevokeInvitation:output_type -> glint.v1.RevokeInvitationResponse
+	36, // 72: glint.v1.SettingsService.SetUserGroups:output_type -> glint.v1.SetUserGroupsResponse
+	38, // 73: glint.v1.SettingsService.ListGroups:output_type -> glint.v1.ListGroupsResponse
+	40, // 74: glint.v1.SettingsService.GetGroup:output_type -> glint.v1.GetGroupResponse
+	42, // 75: glint.v1.SettingsService.CreateGroup:output_type -> glint.v1.CreateGroupResponse
+	44, // 76: glint.v1.SettingsService.RenameGroup:output_type -> glint.v1.RenameGroupResponse
+	46, // 77: glint.v1.SettingsService.DeleteGroup:output_type -> glint.v1.DeleteGroupResponse
+	48, // 78: glint.v1.SettingsService.AddGroupMembers:output_type -> glint.v1.AddGroupMembersResponse
+	50, // 79: glint.v1.SettingsService.RemoveGroupMember:output_type -> glint.v1.RemoveGroupMemberResponse
+	58, // [58:80] is the sub-list for method output_type
+	36, // [36:58] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_settings_proto_init() }
@@ -2761,6 +2861,7 @@ func file_glint_v1_settings_proto_init() {
 	if File_glint_v1_settings_proto != nil {
 		return
 	}
+	file_glint_v1_chart_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_session_proto_init()
 	type x struct{}
@@ -2769,7 +2870,7 @@ func file_glint_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_settings_proto_rawDesc), len(file_glint_v1_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   48,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

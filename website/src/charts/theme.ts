@@ -1,3 +1,4 @@
+import { parseColor, toHex, withContrast } from './colors';
 import type { ResolvedFunnelChart, ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart } from './resolve';
 
 export interface ChartTheme {
@@ -37,6 +38,61 @@ export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
     extra: '#8a8a8a',
   },
 };
+
+export type Mode = 'light' | 'dark';
+export const modes: Mode[] = ['light', 'dark'];
+
+/** The colors chosen for one mode, each as #rrggbb, or empty for Glint's own. */
+export interface ColorSet {
+  palette: string[];
+}
+
+/** An organization's chart colors, which charts use unless they set their own. See docs/specs/012-chart-colors.md. */
+export interface ChartColors {
+  light: ColorSet;
+  /** Null when Glint adjusts the light colors for dark mode. */
+  dark: ColorSet | null;
+}
+
+export const glintSet: ColorSet = { palette: chartThemes.light.palette.map(() => '') };
+export const glintColors: ChartColors = { light: glintSet, dark: null };
+
+/** The least contrast an adjusted color has with the page. Glint's own colors all have at least this. */
+export const leastContrast: Record<Mode, number> = { light: 2, dark: 3 };
+
+const allOf = (set: ColorSet) => set.palette;
+
+/** Whether an organization has chosen any color of its own. */
+export function isCustomized({ light, dark }: ChartColors): boolean {
+  return [...allOf(light), ...(dark ? allOf(dark) : [])].some((color) => color !== '');
+}
+
+/** The chart theme for each mode, with an organization's colors in place of Glint's. */
+export function themesFor(colors: ChartColors): Record<Mode, ChartTheme> {
+  const themeFor = (mode: Mode): ChartTheme => {
+    const base = chartThemes[mode];
+    const chosen = colors[mode] ?? colors.light;
+    const pick = (color: string, own: string) => {
+      const parsed = color === '' ? null : parseColor(color);
+      if (!parsed) {
+        return own;
+      }
+      // Colors chosen for each mode are used exactly.
+      return colors.dark ? color : toHex(withContrast(parsed, parseColor(base.surface)!, leastContrast[mode]));
+    };
+    return { ...base, palette: base.palette.map((own, i) => pick(chosen.palette[i] ?? '', own)) };
+  };
+  return { light: themeFor('light'), dark: themeFor('dark') };
+}
+
+/** Gives each mode its own colors, starting from those Glint adjusted, so nothing looks different yet. */
+export function separateModes(colors: ChartColors): ChartColors {
+  const themes = themesFor(colors);
+  const drawn = (mode: Mode): ColorSet => ({
+    palette: colors.light.palette.map((color, i) => (color === '' ? '' : themes[mode].palette[i]!)),
+  });
+  return { light: drawn('light'), dark: drawn('dark') };
+}
 
 /** The color of each series, in the order they're drawn. */
 export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): string[] {

@@ -16,8 +16,10 @@ const api = vi.hoisted(() => ({
   listFolders: vi.fn(),
   createDashboard: vi.fn(),
   getDashboard: vi.fn(),
+  getChartColors: vi.fn(),
 }));
 vi.mock('./api/clients', () => ({
+  chartClient: api,
   connectionClient: api,
   dashboardClient: api,
   folderClient: api,
@@ -39,6 +41,7 @@ beforeEach(() => {
   api.signOut.mockReset().mockResolvedValue({});
   api.getStatus.mockReset().mockResolvedValue({ databaseOk: true, queueOk: true });
   api.listConnections.mockReset().mockResolvedValue({ connections: [] });
+  api.getChartColors.mockReset().mockResolvedValue({});
   api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'pocketid', label: 'PocketID' }]);
 });
 
@@ -99,6 +102,18 @@ test('says so when the server is unreachable', async () => {
   api.getCurrentUser.mockRejectedValue(new Error('network'));
   renderApp();
   expect(await screen.findByText("Can't reach the Glint server")).toBeTruthy();
+});
+
+test('waits for the organization’s chart colors, but not if they can’t be had', async () => {
+  api.getCurrentUser.mockResolvedValue({ user });
+  let fail: (error: Error) => void = () => {};
+  api.getChartColors.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  renderApp();
+  await waitFor(() => expect(api.getChartColors).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByRole('button', { name: 'Tess Ting' })).toBeNull();
+  fail(new Error('offline'));
+  expect(await screen.findByRole('button', { name: 'Tess Ting' })).toBeTruthy();
 });
 
 test('opens the playground without a session or any API call', async () => {

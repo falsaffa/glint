@@ -45,6 +45,9 @@ const (
 	// SettingsServiceUpdateAiSettingsProcedure is the fully-qualified name of the SettingsService's
 	// UpdateAiSettings RPC.
 	SettingsServiceUpdateAiSettingsProcedure = "/glint.v1.SettingsService/UpdateAiSettings"
+	// SettingsServiceUpdateChartColorsProcedure is the fully-qualified name of the SettingsService's
+	// UpdateChartColors RPC.
+	SettingsServiceUpdateChartColorsProcedure = "/glint.v1.SettingsService/UpdateChartColors"
 	// SettingsServiceListUsersProcedure is the fully-qualified name of the SettingsService's ListUsers
 	// RPC.
 	SettingsServiceListUsersProcedure = "/glint.v1.SettingsService/ListUsers"
@@ -109,6 +112,10 @@ type SettingsServiceClient interface {
 	// UpdateAiSettings turns AI apps on or off. Off takes effect at once, for
 	// those already connected too.
 	UpdateAiSettings(context.Context, *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error)
+	// UpdateChartColors replaces the organization's chart colors. Every chart
+	// that doesn't set its own is drawn with them from then on. Leaving out the
+	// dark colors has Glint adjust the light ones for dark mode.
+	UpdateChartColors(context.Context, *connect.Request[v1.UpdateChartColorsRequest]) (*connect.Response[v1.UpdateChartColorsResponse], error)
 	// Lists users, and invitations not yet used.
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
 	// UpdateUser changes a user's role.
@@ -178,6 +185,12 @@ func NewSettingsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+SettingsServiceUpdateAiSettingsProcedure,
 			connect.WithSchema(settingsServiceMethods.ByName("UpdateAiSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateChartColors: connect.NewClient[v1.UpdateChartColorsRequest, v1.UpdateChartColorsResponse](
+			httpClient,
+			baseURL+SettingsServiceUpdateChartColorsProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("UpdateChartColors")),
 			connect.WithClientOptions(opts...),
 		),
 		listUsers: connect.NewClient[v1.ListUsersRequest, v1.ListUsersResponse](
@@ -291,6 +304,7 @@ type settingsServiceClient struct {
 	updateGeneral        *connect.Client[v1.UpdateGeneralRequest, v1.UpdateGeneralResponse]
 	getAiSettings        *connect.Client[v1.GetAiSettingsRequest, v1.GetAiSettingsResponse]
 	updateAiSettings     *connect.Client[v1.UpdateAiSettingsRequest, v1.UpdateAiSettingsResponse]
+	updateChartColors    *connect.Client[v1.UpdateChartColorsRequest, v1.UpdateChartColorsResponse]
 	listUsers            *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
 	updateUser           *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
 	deactivateUser       *connect.Client[v1.DeactivateUserRequest, v1.DeactivateUserResponse]
@@ -328,6 +342,11 @@ func (c *settingsServiceClient) GetAiSettings(ctx context.Context, req *connect.
 // UpdateAiSettings calls glint.v1.SettingsService.UpdateAiSettings.
 func (c *settingsServiceClient) UpdateAiSettings(ctx context.Context, req *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error) {
 	return c.updateAiSettings.CallUnary(ctx, req)
+}
+
+// UpdateChartColors calls glint.v1.SettingsService.UpdateChartColors.
+func (c *settingsServiceClient) UpdateChartColors(ctx context.Context, req *connect.Request[v1.UpdateChartColorsRequest]) (*connect.Response[v1.UpdateChartColorsResponse], error) {
+	return c.updateChartColors.CallUnary(ctx, req)
 }
 
 // ListUsers calls glint.v1.SettingsService.ListUsers.
@@ -426,6 +445,10 @@ type SettingsServiceHandler interface {
 	// UpdateAiSettings turns AI apps on or off. Off takes effect at once, for
 	// those already connected too.
 	UpdateAiSettings(context.Context, *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error)
+	// UpdateChartColors replaces the organization's chart colors. Every chart
+	// that doesn't set its own is drawn with them from then on. Leaving out the
+	// dark colors has Glint adjust the light ones for dark mode.
+	UpdateChartColors(context.Context, *connect.Request[v1.UpdateChartColorsRequest]) (*connect.Response[v1.UpdateChartColorsResponse], error)
 	// Lists users, and invitations not yet used.
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
 	// UpdateUser changes a user's role.
@@ -491,6 +514,12 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 		SettingsServiceUpdateAiSettingsProcedure,
 		svc.UpdateAiSettings,
 		connect.WithSchema(settingsServiceMethods.ByName("UpdateAiSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceUpdateChartColorsHandler := connect.NewUnaryHandler(
+		SettingsServiceUpdateChartColorsProcedure,
+		svc.UpdateChartColors,
+		connect.WithSchema(settingsServiceMethods.ByName("UpdateChartColors")),
 		connect.WithHandlerOptions(opts...),
 	)
 	settingsServiceListUsersHandler := connect.NewUnaryHandler(
@@ -605,6 +634,8 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 			settingsServiceGetAiSettingsHandler.ServeHTTP(w, r)
 		case SettingsServiceUpdateAiSettingsProcedure:
 			settingsServiceUpdateAiSettingsHandler.ServeHTTP(w, r)
+		case SettingsServiceUpdateChartColorsProcedure:
+			settingsServiceUpdateChartColorsHandler.ServeHTTP(w, r)
 		case SettingsServiceListUsersProcedure:
 			settingsServiceListUsersHandler.ServeHTTP(w, r)
 		case SettingsServiceUpdateUserProcedure:
@@ -662,6 +693,10 @@ func (UnimplementedSettingsServiceHandler) GetAiSettings(context.Context, *conne
 
 func (UnimplementedSettingsServiceHandler) UpdateAiSettings(context.Context, *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.UpdateAiSettings is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) UpdateChartColors(context.Context, *connect.Request[v1.UpdateChartColorsRequest]) (*connect.Response[v1.UpdateChartColorsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.UpdateChartColors is not implemented"))
 }
 
 func (UnimplementedSettingsServiceHandler) ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {

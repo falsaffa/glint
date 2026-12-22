@@ -14,6 +14,7 @@ import (
 
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
@@ -342,6 +343,11 @@ func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 		SELECT (SELECT count(*) FROM charts WHERE connection_id = $1)
 			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
 	return n, err
+}
+
+// Colors returns the organization's chart colors.
+func (s *Store) Colors(ctx context.Context) (chartcolors.Colors, error) {
+	return chartcolors.Get(ctx, s.pool)
 }
 
 // constraint turns a broken database constraint into an error that says why.

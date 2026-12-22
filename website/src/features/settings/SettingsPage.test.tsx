@@ -18,6 +18,8 @@ const api = vi.hoisted(() => ({
   updateGeneral: vi.fn(),
   getAiSettings: vi.fn(),
   updateAiSettings: vi.fn(),
+  getChartColors: vi.fn(),
+  updateChartColors: vi.fn(),
   listUsers: vi.fn(),
   updateUser: vi.fn(),
   deactivateUser: vi.fn(),
@@ -115,11 +117,11 @@ test('is only for admins', async () => {
   expect(api.listUsers).not.toHaveBeenCalled();
 });
 
-test('has General, Users, Groups, Connections, Content, AI, and Status tabs, and opens General first', async () => {
+test('has General, Users, Groups, Connections, Content, Charts, AI, and Status tabs, and opens General first', async () => {
   const { router } = await renderSettings('/settings');
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/general'));
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Connections', 'Content', 'AI', 'Status']);
+  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Connections', 'Content', 'Charts', 'AI', 'Status']);
   fireEvent.click(screen.getByRole('tab', { name: 'Status' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
   expect(await screen.findByText('System status')).toBeTruthy();

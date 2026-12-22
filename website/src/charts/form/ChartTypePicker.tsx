@@ -1,9 +1,9 @@
-import { Group, Modal, Radio, SimpleGrid, Stack, Text, UnstyledButton, useComputedColorScheme } from '@mantine/core';
+import { Group, Modal, Radio, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 
 import { ChartPicture, type PictureColors } from '../../components/chartPictures';
+import { useChartTheme } from '../ChartColorsProvider';
 import type { ChartType } from '../config';
-import { chartThemes } from '../theme';
 
 /** Each type of chart, in the order they're offered, with what it's for. */
 export const chartTypes: { value: ChartType; label: string; description: string }[] = [
@@ -17,7 +17,7 @@ export const chartTypes: { value: ChartType; label: string; description: string 
 
 /** The colors chart pictures are drawn in, from the chart theme for light or dark mode. */
 export function usePictureColors(): PictureColors {
-  const theme = chartThemes[useComputedColorScheme('light')];
+  const theme = useChartTheme();
   return { palette: theme.palette, line: theme.axisLine, muted: theme.gridLine };
 }
 

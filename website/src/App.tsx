@@ -1,13 +1,15 @@
 import { Alert, Anchor, AppShell, Button, Center, Group, Loader, Stack, Title } from '@mantine/core';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
+import { ChartColorsProvider } from './charts/ChartColorsProvider';
 import { BookmarksMenu } from './features/bookmarks/BookmarksMenu';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
 import { QueryPage, SavedChartPage } from './features/query/QueryPage';
+import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { NewMenu } from './features/shell/NewMenu';
 import { SignInPage } from './features/session/SignInPage';
@@ -44,9 +46,22 @@ export function App() {
           </Suspense>
         }
       />
-      <Route path="*" element={<SignedInApp />} />
+      <Route
+        path="*"
+        element={
+          <OrganizationColors>
+            <SignedInApp />
+          </OrganizationColors>
+        }
+      />
     </Routes>
   );
+}
+
+/** Draws every chart in the organization's colors, unless it sets its own. */
+function OrganizationColors({ children }: { children: ReactNode }) {
+  const colors = useAppSelector((state) => state.chartColors.colors);
+  return <ChartColorsProvider colors={colors}>{children}</ChartColorsProvider>;
 }
 
 function Loading() {
@@ -61,12 +76,14 @@ function SignedInApp() {
   const dispatch = useAppDispatch();
   const { pathname } = useLocation();
   const session = useAppSelector((state) => state.session);
+  const colorsSettled = useAppSelector((state) => state.chartColors.settled);
 
   useEffect(() => {
     void dispatch(fetchCurrentUser());
+    void dispatch(fetchChartColors());
   }, [dispatch]);
 
-  if (session.phase === 'loading') {
+  if (session.phase === 'loading' || (session.phase === 'signedIn' && !colorsSettled)) {
     return <Loading />;
   }
   if (session.phase === 'failed') {
@@ -75,7 +92,12 @@ function SignedInApp() {
         <Alert color="red" title="Can't reach the Glint server">
           <Stack align="flex-start">
             Check that the server is running, then try again.
-            <Button size="xs" onClick={() => void dispatch(fetchCurrentUser())}>
+            <Button size="xs" 
+              onClick={() => {
+                void dispatch(fetchCurrentUser());
+                void dispatch(fetchChartColors());
+              }}
+            >
               Try again
             </Button>
           </Stack>

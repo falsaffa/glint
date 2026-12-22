@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/chart.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/session.proto";
 import "google/protobuf/timestamp.proto";
@@ -27,6 +28,13 @@ service SettingsService {
   // UpdateAiSettings turns AI apps on or off. Off takes effect at once, for
   // those already connected too.
   rpc UpdateAiSettings(UpdateAiSettingsRequest) returns (UpdateAiSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
+  // UpdateChartColors replaces the organization's chart colors. Every chart
+  // that doesn't set its own is drawn with them from then on. Leaving out the
+  // dark colors has Glint adjust the light ones for dark mode.
+  rpc UpdateChartColors(UpdateChartColorsRequest) returns (UpdateChartColorsResponse) {
     option (mcp) = {hidden_because: "Only people administer Glint."};
   }
 
@@ -145,6 +153,14 @@ message UpdateAiSettingsRequest {
 
 message UpdateAiSettingsResponse {
   AiSettings settings = 1;
+}
+
+message UpdateChartColorsRequest {
+  ChartColors colors = 1;
+}
+
+message UpdateChartColorsResponse {
+  ChartColors colors = 1;
 }
 
 message Account {

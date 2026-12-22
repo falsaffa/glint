@@ -1,0 +1,94 @@
+// Package chartcolors keeps the organization's chart colors: admins set them,
+// and everyone's charts use them.
+package chartcolors
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+)
+
+// PaletteSize is how many colors a palette has. It must match the website's
+// paletteSize, in website/src/charts/resolve.ts.
+const PaletteSize = 8
+
+// Set is the colors for one mode, each as #rrggbb, or empty for Glint's own.
+// It's stored as JSON.
+type Set struct {
+	Palette []string `json:"palette"`
+}
+
+// Colors is the organization's chart colors.
+type Colors struct {
+	Light Set
+	// Dark is nil when Glint adjusts the light colors for dark mode.
+	Dark *Set
+}
+
+// Get returns the organization's colors, which are all empty until an admin sets some.
+func Get(ctx context.Context, pool *pgxpool.Pool) (Colors, error) {
+	var light, dark *Set
+	if err := pool.QueryRow(ctx, `SELECT chart_colors_light, chart_colors_dark FROM settings`).Scan(&light, &dark); err != nil {
+		return Colors{}, fmt.Errorf("read chart colors: %w", err)
+	}
+	if light == nil {
+		light = &Set{Palette: make([]string, PaletteSize)}
+	}
+	return Colors{Light: *light, Dark: dark}, nil
+}
+
+// Save replaces the organization's colors.
+func Save(ctx context.Context, pool *pgxpool.Pool, c Colors) error {
+	if _, err := pool.Exec(ctx, `UPDATE settings SET chart_colors_light = $1, chart_colors_dark = $2`, c.Light, c.Dark); err != nil {
+		return fmt.Errorf("save chart colors: %w", err)
+	}
+	return nil
+}
+
+func (s Set) toProto() *glintv1.ChartColorSet {
+	return &glintv1.ChartColorSet{Palette: s.Palette}
+}
+
+// ToProto writes the colors for the API.
+func (c Colors) ToProto() *glintv1.ChartColors {
+	out := &glintv1.ChartColors{Light: c.Light.toProto()}
+	if c.Dark != nil {
+		out.Dark = c.Dark.toProto()
+	}
+	return out
+}
+
+var hex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func setFromProto(p *glintv1.ChartColorSet) (Set, string) {
+	if len(p.GetPalette()) != PaletteSize {
+		return Set{}, fmt.Sprintf("Send exactly %d chart colors, leaving those that stay Glint's empty.", PaletteSize)
+	}
+	s := Set{Palette: p.Palette}
+	for _, color := range s.Palette {
+		if color != "" && !hex.MatchString(color) {
+			return Set{}, fmt.Sprintf("%q isn't a color. Use hex, such as #12355b.", color)
+		}
+	}
+	return s, ""
+}
+
+// FromProto reads colors from a request. If they can't be used, it returns
+// what's wrong, to tell the user.
+func FromProto(p *glintv1.ChartColors) (c Colors, problem string) {
+	if c.Light, problem = setFromProto(p.GetLight()); problem != "" {
+		return Colors{}, problem
+	}
+	if p.Dark != nil {
+		dark, problem := setFromProto(p.Dark)
+		if problem != "" {
+			return Colors{}, problem
+		}
+		c.Dark = &dark
+	}
+	return c, ""
+}

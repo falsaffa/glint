@@ -21,7 +21,85 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/chart.proto.
  */
 export const file_glint_v1_chart: GenFile = /*@__PURE__*/
-  fileDesc("ChRnbGludC92MS9jaGFydC5wcm90bxIIZ2xpbnQudjEi/wIKBUNoYXJ0EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEhUKDWNvbm5lY3Rpb25faWQYBSABKAkSCwoDc3FsGAYgASgJEhQKBmNvbmZpZxgHIAEoCUIEiLUYARIPCgd2ZXJzaW9uGAggASgDEhIKCmNyZWF0ZWRfYnkYCSABKAkSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgLIAEoCRIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgdmaWx0ZXJzGA0gAygLMhUuZ2xpbnQudjEuQ2hhcnRGaWx0ZXISJgoGYWNjZXNzGA4gASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEhEKCWNhbl9xdWVyeRgPIAEoCCKiAQoMQ2hhcnRTdW1tYXJ5EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEgwKBHR5cGUYBSABKAkSEgoKdXBkYXRlZF9ieRgGIAEoCRIuCgp1cGRhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKRAQoKQ2hhcnRJbnB1dBIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhUKDWNvbm5lY3Rpb25faWQYAyABKAkSCwoDc3FsGAQgASgJEhQKBmNvbmZpZxgFIAEoCUIEiLUYARImCgdmaWx0ZXJzGAYgAygLMhUuZ2xpbnQudjEuQ2hhcnRGaWx0ZXIiHQoPR2V0Q2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIjIKEEdldENoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCImChFMaXN0Q2hhcnRzUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkibAoSTGlzdENoYXJ0c1Jlc3BvbnNlEiYKBmNoYXJ0cxgBIAMoCzIWLmdsaW50LnYxLkNoYXJ0U3VtbWFyeRIuCgpkYXNoYm9hcmRzGAIgAygLMhouZ2xpbnQudjEuRGFzaGJvYXJkU3VtbWFyeSJMChJDcmVhdGVDaGFydFJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEiMKBWlucHV0GAIgASgLMhQuZ2xpbnQudjEuQ2hhcnRJbnB1dCI1ChNDcmVhdGVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiVgoSVXBkYXRlQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAMSIwoFaW5wdXQYAyABKAsyFC5nbGludC52MS5DaGFydElucHV0IjUKE1VwZGF0ZUNoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCIuChJSZW5hbWVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSI1ChNSZW5hbWVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiMQoQTW92ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkiMwoRTW92ZUNoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCIgChJEZWxldGVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkiFQoTRGVsZXRlQ2hhcnRSZXNwb25zZSIrChJDb3VudENoYXJ0c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSIkChNDb3VudENoYXJ0c1Jlc3BvbnNlEg0KBWNvdW50GAEgASgDIlAKD1J1bkNoYXJ0UmVxdWVzdBIQCghjaGFydF9pZBgBIAEoCRIrCgdmaWx0ZXJzGAIgAygLMhouZ2xpbnQudjEuQ2hhcnRGaWx0ZXJWYWx1ZSLtAQoQQ2hhcnRGaWx0ZXJWYWx1ZRIRCglmaWx0ZXJfaWQYASABKAkSIwoEdGltZRgCIAEoCzITLmdsaW50LnYxLlRpbWVSYW5nZUgAEiQKBHRleHQYAyABKAsyFC5nbGludC52MS5UZXh0VmFsdWVzSAASJwoGbnVtYmVyGAQgASgLMhUuZ2xpbnQudjEuTnVtYmVyUmFuZ2VIABImCgdib29sZWFuGAUgASgLMhMuZ2xpbnQudjEuQm9vbFZhbHVlSAASIQoDYW55GAYgASgLMhIuZ2xpbnQudjEuQW55VmFsdWVIAEIHCgV2YWx1ZSJtChBSdW5DaGFydFJlc3BvbnNlEicKBnJlc3VsdBgBIAEoCzIVLmdsaW50LnYxLlF1ZXJ5UmVzdWx0SAASJQoFZXJyb3IYAiABKAsyFC5nbGludC52MS5RdWVyeUVycm9ySABCCQoHb3V0Y29tZSJAChxMaXN0Q2hhcnRGaWx0ZXJWYWx1ZXNSZXF1ZXN0EhAKCGNoYXJ0X2lkGAEgASgJEg4KBnRhcmdldBgCIAEoCSJSCh1MaXN0Q2hhcnRGaWx0ZXJWYWx1ZXNSZXNwb25zZRIOCgZ2YWx1ZXMYASADKAkSDAoEbW9yZRgCIAEoCBITCgtmcm9tX2NvbHVtbhgDIAEoCDLZBgoMQ2hhcnRTZXJ2aWNlEkkKCEdldENoYXJ0EhkuZ2xpbnQudjEuR2V0Q2hhcnRSZXF1ZXN0GhouZ2xpbnQudjEuR2V0Q2hhcnRSZXNwb25zZSIGirUYAggBEk8KCkxpc3RDaGFydHMSGy5nbGludC52MS5MaXN0Q2hhcnRzUmVxdWVzdBocLmdsaW50LnYxLkxpc3RDaGFydHNSZXNwb25zZSIGirUYAggBElIKC0NyZWF0ZUNoYXJ0EhwuZ2xpbnQudjEuQ3JlYXRlQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuQ3JlYXRlQ2hhcnRSZXNwb25zZSIGirUYAggCElIKC1VwZGF0ZUNoYXJ0EhwuZ2xpbnQudjEuVXBkYXRlQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuVXBkYXRlQ2hhcnRSZXNwb25zZSIGirUYAggDElIKC1JlbmFtZUNoYXJ0EhwuZ2xpbnQudjEuUmVuYW1lQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuUmVuYW1lQ2hhcnRSZXNwb25zZSIGirUYAggDEkwKCU1vdmVDaGFydBIaLmdsaW50LnYxLk1vdmVDaGFydFJlcXVlc3QaGy5nbGludC52MS5Nb3ZlQ2hhcnRSZXNwb25zZSIGirUYAggDElIKC0RlbGV0ZUNoYXJ0EhwuZ2xpbnQudjEuRGVsZXRlQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuRGVsZXRlQ2hhcnRSZXNwb25zZSIGirUYAggDElIKC0NvdW50Q2hhcnRzEhwuZ2xpbnQudjEuQ291bnRDaGFydHNSZXF1ZXN0Gh0uZ2xpbnQudjEuQ291bnRDaGFydHNSZXNwb25zZSIGirUYAggBEkkKCFJ1bkNoYXJ0EhkuZ2xpbnQudjEuUnVuQ2hhcnRSZXF1ZXN0GhouZ2xpbnQudjEuUnVuQ2hhcnRSZXNwb25zZSIGirUYAggBEnAKFUxpc3RDaGFydEZpbHRlclZhbHVlcxImLmdsaW50LnYxLkxpc3RDaGFydEZpbHRlclZhbHVlc1JlcXVlc3QaJy5nbGludC52MS5MaXN0Q2hhcnRGaWx0ZXJWYWx1ZXNSZXNwb25zZSIGirUYAggBQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
+  fileDesc("ChRnbGludC92MS9jaGFydC5wcm90bxIIZ2xpbnQudjEiXAoLQ2hhcnRDb2xvcnMSJgoFbGlnaHQYASABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0EiUKBGRhcmsYAiABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0IiAKDUNoYXJ0Q29sb3JTZXQSDwoHcGFsZXR0ZRgBIAMoCSIXChVHZXRDaGFydENvbG9yc1JlcXVlc3QiPwoWR2V0Q2hhcnRDb2xvcnNSZXNwb25zZRIlCgZjb2xvcnMYASABKAsyFS5nbGludC52MS5DaGFydENvbG9ycyL/AgoFQ2hhcnQSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRILCgNzcWwYBiABKAkSFAoGY29uZmlnGAcgASgJQgSItRgBEg8KB3ZlcnNpb24YCCABKAMSEgoKY3JlYXRlZF9ieRgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1cGRhdGVkX2J5GAsgASgJEi4KCnVwZGF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKB2ZpbHRlcnMYDSADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchImCgZhY2Nlc3MYDiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSEQoJY2FuX3F1ZXJ5GA8gASgIIqIBCgxDaGFydFN1bW1hcnkSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEdHlwZRgFIAEoCRISCgp1cGRhdGVkX2J5GAYgASgJEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpEBCgpDaGFydElucHV0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFQoNY29ubmVjdGlvbl9pZBgDIAEoCRILCgNzcWwYBCABKAkSFAoGY29uZmlnGAUgASgJQgSItRgBEiYKB2ZpbHRlcnMYBiADKAsyFS5nbGludC52MS5DaGFydEZpbHRlciIdCg9HZXRDaGFydFJlcXVlc3QSCgoCaWQYASABKAkiMgoQR2V0Q2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IiYKEUxpc3RDaGFydHNSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCSJsChJMaXN0Q2hhcnRzUmVzcG9uc2USJgoGY2hhcnRzGAEgAygLMhYuZ2xpbnQudjEuQ2hhcnRTdW1tYXJ5Ei4KCmRhc2hib2FyZHMYAiADKAsyGi5nbGludC52MS5EYXNoYm9hcmRTdW1tYXJ5IkwKEkNyZWF0ZUNoYXJ0UmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSIwoFaW5wdXQYAiABKAsyFC5nbGludC52MS5DaGFydElucHV0IjUKE0NyZWF0ZUNoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCJWChJVcGRhdGVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxIjCgVpbnB1dBgDIAEoCzIULmdsaW50LnYxLkNoYXJ0SW5wdXQiNQoTVXBkYXRlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0Ii4KElJlbmFtZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIjUKE1JlbmFtZUNoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCIxChBNb3ZlQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCSIzChFNb3ZlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IiAKEkRlbGV0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCSIVChNEZWxldGVDaGFydFJlc3BvbnNlIisKEkNvdW50Q2hhcnRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJIiQKE0NvdW50Q2hhcnRzUmVzcG9uc2USDQoFY291bnQYASABKAMiUAoPUnVuQ2hhcnRSZXF1ZXN0EhAKCGNoYXJ0X2lkGAEgASgJEisKB2ZpbHRlcnMYAiADKAsyGi5nbGludC52MS5DaGFydEZpbHRlclZhbHVlIu0BChBDaGFydEZpbHRlclZhbHVlEhEKCWZpbHRlcl9pZBgBIAEoCRIjCgR0aW1lGAIgASgLMhMuZ2xpbnQudjEuVGltZVJhbmdlSAASJAoEdGV4dBgDIAEoCzIULmdsaW50LnYxLlRleHRWYWx1ZXNIABInCgZudW1iZXIYBCABKAsyFS5nbGludC52MS5OdW1iZXJSYW5nZUgAEiYKB2Jvb2xlYW4YBSABKAsyEy5nbGludC52MS5Cb29sVmFsdWVIABIhCgNhbnkYBiABKAsyEi5nbGludC52MS5BbnlWYWx1ZUgAQgcKBXZhbHVlIm0KEFJ1bkNoYXJ0UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHRIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lIkAKHExpc3RDaGFydEZpbHRlclZhbHVlc1JlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSDgoGdGFyZ2V0GAIgASgJIlIKHUxpc3RDaGFydEZpbHRlclZhbHVlc1Jlc3BvbnNlEg4KBnZhbHVlcxgBIAMoCRIMCgRtb3JlGAIgASgIEhMKC2Zyb21fY29sdW1uGAMgASgIMoEICgxDaGFydFNlcnZpY2USSQoIR2V0Q2hhcnQSGS5nbGludC52MS5HZXRDaGFydFJlcXVlc3QaGi5nbGludC52MS5HZXRDaGFydFJlc3BvbnNlIgaKtRgCCAESTwoKTGlzdENoYXJ0cxIbLmdsaW50LnYxLkxpc3RDaGFydHNSZXF1ZXN0GhwuZ2xpbnQudjEuTGlzdENoYXJ0c1Jlc3BvbnNlIgaKtRgCCAESUgoLQ3JlYXRlQ2hhcnQSHC5nbGludC52MS5DcmVhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5DcmVhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAISUgoLVXBkYXRlQ2hhcnQSHC5nbGludC52MS5VcGRhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5VcGRhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLUmVuYW1lQ2hhcnQSHC5nbGludC52MS5SZW5hbWVDaGFydFJlcXVlc3QaHS5nbGludC52MS5SZW5hbWVDaGFydFJlc3BvbnNlIgaKtRgCCAMSTAoJTW92ZUNoYXJ0EhouZ2xpbnQudjEuTW92ZUNoYXJ0UmVxdWVzdBobLmdsaW50LnYxLk1vdmVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLRGVsZXRlQ2hhcnQSHC5nbGludC52MS5EZWxldGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5EZWxldGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLQ291bnRDaGFydHMSHC5nbGludC52MS5Db3VudENoYXJ0c1JlcXVlc3QaHS5nbGludC52MS5Db3VudENoYXJ0c1Jlc3BvbnNlIgaKtRgCCAESSQoIUnVuQ2hhcnQSGS5nbGludC52MS5SdW5DaGFydFJlcXVlc3QaGi5nbGludC52MS5SdW5DaGFydFJlc3BvbnNlIgaKtRgCCAEScAoVTGlzdENoYXJ0RmlsdGVyVmFsdWVzEiYuZ2xpbnQudjEuTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVxdWVzdBonLmdsaW50LnYxLkxpc3RDaGFydEZpbHRlclZhbHVlc1Jlc3BvbnNlIgaKtRgCCAESpQEKDkdldENoYXJ0Q29sb3JzEh8uZ2xpbnQudjEuR2V0Q2hhcnRDb2xvcnNSZXF1ZXN0GiAuZ2xpbnQudjEuR2V0Q2hhcnRDb2xvcnNSZXNwb25zZSJQirUYTBJKQ2hhcnRzIHVzZSB0aGVzZSBjb2xvcnMgd2l0aG91dCBiZWluZyB0b2xkLCBzbyBhbiBBSSBhcHAgbmV2ZXIgbmVlZHMgdGhlbS5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
+
+/**
+ * The organization's chart colors.
+ *
+ * @generated from message glint.v1.ChartColors
+ */
+export type ChartColors = Message<"glint.v1.ChartColors"> & {
+  /**
+   * @generated from field: glint.v1.ChartColorSet light = 1;
+   */
+  light?: ChartColorSet | undefined;
+
+  /**
+   * Unset when Glint adjusts the light colors for dark mode.
+   *
+   * @generated from field: glint.v1.ChartColorSet dark = 2;
+   */
+  dark?: ChartColorSet | undefined;
+};
+
+/**
+ * Describes the message glint.v1.ChartColors.
+ * Use `create(ChartColorsSchema)` to create a new message.
+ */
+export const ChartColorsSchema: GenMessage<ChartColors> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 0);
+
+/**
+ * The chart colors for one mode. Each is hex, such as "#12355b", or empty for
+ * Glint's own.
+ *
+ * @generated from message glint.v1.ChartColorSet
+ */
+export type ChartColorSet = Message<"glint.v1.ChartColorSet"> & {
+  /**
+   * Exactly 8, in the order that series take them.
+   *
+   * @generated from field: repeated string palette = 1;
+   */
+  palette: string[];
+};
+
+/**
+ * Describes the message glint.v1.ChartColorSet.
+ * Use `create(ChartColorSetSchema)` to create a new message.
+ */
+export const ChartColorSetSchema: GenMessage<ChartColorSet> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 1);
+
+/**
+ * @generated from message glint.v1.GetChartColorsRequest
+ */
+export type GetChartColorsRequest = Message<"glint.v1.GetChartColorsRequest"> & {
+};
+
+/**
+ * Describes the message glint.v1.GetChartColorsRequest.
+ * Use `create(GetChartColorsRequestSchema)` to create a new message.
+ */
+export const GetChartColorsRequestSchema: GenMessage<GetChartColorsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 2);
+
+/**
+ * @generated from message glint.v1.GetChartColorsResponse
+ */
+export type GetChartColorsResponse = Message<"glint.v1.GetChartColorsResponse"> & {
+  /**
+   * @generated from field: glint.v1.ChartColors colors = 1;
+   */
+  colors?: ChartColors | undefined;
+};
+
+/**
+ * Describes the message glint.v1.GetChartColorsResponse.
+ * Use `create(GetChartColorsResponseSchema)` to create a new message.
+ */
+export const GetChartColorsResponseSchema: GenMessage<GetChartColorsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 3);
 
 /**
  * @generated from message glint.v1.Chart
@@ -121,7 +199,7 @@ export type Chart = Message<"glint.v1.Chart"> & {
  * Use `create(ChartSchema)` to create a new message.
  */
 export const ChartSchema: GenMessage<Chart> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 0);
+  messageDesc(file_glint_v1_chart, 4);
 
 /**
  * What a folder shows about a chart.
@@ -174,7 +252,7 @@ export type ChartSummary = Message<"glint.v1.ChartSummary"> & {
  * Use `create(ChartSummarySchema)` to create a new message.
  */
 export const ChartSummarySchema: GenMessage<ChartSummary> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 1);
+  messageDesc(file_glint_v1_chart, 5);
 
 /**
  * What a chart holds, as saved by CreateChart and UpdateChart.
@@ -222,7 +300,7 @@ export type ChartInput = Message<"glint.v1.ChartInput"> & {
  * Use `create(ChartInputSchema)` to create a new message.
  */
 export const ChartInputSchema: GenMessage<ChartInput> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 2);
+  messageDesc(file_glint_v1_chart, 6);
 
 /**
  * @generated from message glint.v1.GetChartRequest
@@ -239,7 +317,7 @@ export type GetChartRequest = Message<"glint.v1.GetChartRequest"> & {
  * Use `create(GetChartRequestSchema)` to create a new message.
  */
 export const GetChartRequestSchema: GenMessage<GetChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 3);
+  messageDesc(file_glint_v1_chart, 7);
 
 /**
  * @generated from message glint.v1.GetChartResponse
@@ -256,7 +334,7 @@ export type GetChartResponse = Message<"glint.v1.GetChartResponse"> & {
  * Use `create(GetChartResponseSchema)` to create a new message.
  */
 export const GetChartResponseSchema: GenMessage<GetChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 4);
+  messageDesc(file_glint_v1_chart, 8);
 
 /**
  * @generated from message glint.v1.ListChartsRequest
@@ -273,7 +351,7 @@ export type ListChartsRequest = Message<"glint.v1.ListChartsRequest"> & {
  * Use `create(ListChartsRequestSchema)` to create a new message.
  */
 export const ListChartsRequestSchema: GenMessage<ListChartsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 5);
+  messageDesc(file_glint_v1_chart, 9);
 
 /**
  * @generated from message glint.v1.ListChartsResponse
@@ -295,7 +373,7 @@ export type ListChartsResponse = Message<"glint.v1.ListChartsResponse"> & {
  * Use `create(ListChartsResponseSchema)` to create a new message.
  */
 export const ListChartsResponseSchema: GenMessage<ListChartsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 6);
+  messageDesc(file_glint_v1_chart, 10);
 
 /**
  * @generated from message glint.v1.CreateChartRequest
@@ -317,7 +395,7 @@ export type CreateChartRequest = Message<"glint.v1.CreateChartRequest"> & {
  * Use `create(CreateChartRequestSchema)` to create a new message.
  */
 export const CreateChartRequestSchema: GenMessage<CreateChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 7);
+  messageDesc(file_glint_v1_chart, 11);
 
 /**
  * @generated from message glint.v1.CreateChartResponse
@@ -334,7 +412,7 @@ export type CreateChartResponse = Message<"glint.v1.CreateChartResponse"> & {
  * Use `create(CreateChartResponseSchema)` to create a new message.
  */
 export const CreateChartResponseSchema: GenMessage<CreateChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 8);
+  messageDesc(file_glint_v1_chart, 12);
 
 /**
  * @generated from message glint.v1.UpdateChartRequest
@@ -363,7 +441,7 @@ export type UpdateChartRequest = Message<"glint.v1.UpdateChartRequest"> & {
  * Use `create(UpdateChartRequestSchema)` to create a new message.
  */
 export const UpdateChartRequestSchema: GenMessage<UpdateChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 9);
+  messageDesc(file_glint_v1_chart, 13);
 
 /**
  * @generated from message glint.v1.UpdateChartResponse
@@ -380,7 +458,7 @@ export type UpdateChartResponse = Message<"glint.v1.UpdateChartResponse"> & {
  * Use `create(UpdateChartResponseSchema)` to create a new message.
  */
 export const UpdateChartResponseSchema: GenMessage<UpdateChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 10);
+  messageDesc(file_glint_v1_chart, 14);
 
 /**
  * @generated from message glint.v1.RenameChartRequest
@@ -402,7 +480,7 @@ export type RenameChartRequest = Message<"glint.v1.RenameChartRequest"> & {
  * Use `create(RenameChartRequestSchema)` to create a new message.
  */
 export const RenameChartRequestSchema: GenMessage<RenameChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 11);
+  messageDesc(file_glint_v1_chart, 15);
 
 /**
  * @generated from message glint.v1.RenameChartResponse
@@ -419,7 +497,7 @@ export type RenameChartResponse = Message<"glint.v1.RenameChartResponse"> & {
  * Use `create(RenameChartResponseSchema)` to create a new message.
  */
 export const RenameChartResponseSchema: GenMessage<RenameChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 12);
+  messageDesc(file_glint_v1_chart, 16);
 
 /**
  * @generated from message glint.v1.MoveChartRequest
@@ -441,7 +519,7 @@ export type MoveChartRequest = Message<"glint.v1.MoveChartRequest"> & {
  * Use `create(MoveChartRequestSchema)` to create a new message.
  */
 export const MoveChartRequestSchema: GenMessage<MoveChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 13);
+  messageDesc(file_glint_v1_chart, 17);
 
 /**
  * @generated from message glint.v1.MoveChartResponse
@@ -458,7 +536,7 @@ export type MoveChartResponse = Message<"glint.v1.MoveChartResponse"> & {
  * Use `create(MoveChartResponseSchema)` to create a new message.
  */
 export const MoveChartResponseSchema: GenMessage<MoveChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 14);
+  messageDesc(file_glint_v1_chart, 18);
 
 /**
  * @generated from message glint.v1.DeleteChartRequest
@@ -475,7 +553,7 @@ export type DeleteChartRequest = Message<"glint.v1.DeleteChartRequest"> & {
  * Use `create(DeleteChartRequestSchema)` to create a new message.
  */
 export const DeleteChartRequestSchema: GenMessage<DeleteChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 15);
+  messageDesc(file_glint_v1_chart, 19);
 
 /**
  * @generated from message glint.v1.DeleteChartResponse
@@ -488,7 +566,7 @@ export type DeleteChartResponse = Message<"glint.v1.DeleteChartResponse"> & {
  * Use `create(DeleteChartResponseSchema)` to create a new message.
  */
 export const DeleteChartResponseSchema: GenMessage<DeleteChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 16);
+  messageDesc(file_glint_v1_chart, 20);
 
 /**
  * @generated from message glint.v1.CountChartsRequest
@@ -505,7 +583,7 @@ export type CountChartsRequest = Message<"glint.v1.CountChartsRequest"> & {
  * Use `create(CountChartsRequestSchema)` to create a new message.
  */
 export const CountChartsRequestSchema: GenMessage<CountChartsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 17);
+  messageDesc(file_glint_v1_chart, 21);
 
 /**
  * @generated from message glint.v1.CountChartsResponse
@@ -522,7 +600,7 @@ export type CountChartsResponse = Message<"glint.v1.CountChartsResponse"> & {
  * Use `create(CountChartsResponseSchema)` to create a new message.
  */
 export const CountChartsResponseSchema: GenMessage<CountChartsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 18);
+  messageDesc(file_glint_v1_chart, 22);
 
 /**
  * @generated from message glint.v1.RunChartRequest
@@ -544,7 +622,7 @@ export type RunChartRequest = Message<"glint.v1.RunChartRequest"> & {
  * Use `create(RunChartRequestSchema)` to create a new message.
  */
 export const RunChartRequestSchema: GenMessage<RunChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 19);
+  messageDesc(file_glint_v1_chart, 23);
 
 /**
  * ChartFilterValue gives one of a chart's filters a value for one run, of
@@ -599,7 +677,7 @@ export type ChartFilterValue = Message<"glint.v1.ChartFilterValue"> & {
  * Use `create(ChartFilterValueSchema)` to create a new message.
  */
 export const ChartFilterValueSchema: GenMessage<ChartFilterValue> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 20);
+  messageDesc(file_glint_v1_chart, 24);
 
 /**
  * @generated from message glint.v1.RunChartResponse
@@ -628,7 +706,7 @@ export type RunChartResponse = Message<"glint.v1.RunChartResponse"> & {
  * Use `create(RunChartResponseSchema)` to create a new message.
  */
 export const RunChartResponseSchema: GenMessage<RunChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 21);
+  messageDesc(file_glint_v1_chart, 25);
 
 /**
  * @generated from message glint.v1.ListChartFilterValuesRequest
@@ -652,7 +730,7 @@ export type ListChartFilterValuesRequest = Message<"glint.v1.ListChartFilterValu
  * Use `create(ListChartFilterValuesRequestSchema)` to create a new message.
  */
 export const ListChartFilterValuesRequestSchema: GenMessage<ListChartFilterValuesRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 22);
+  messageDesc(file_glint_v1_chart, 26);
 
 /**
  * As ListFilterValuesResponse.
@@ -681,7 +759,7 @@ export type ListChartFilterValuesResponse = Message<"glint.v1.ListChartFilterVal
  * Use `create(ListChartFilterValuesResponseSchema)` to create a new message.
  */
 export const ListChartFilterValuesResponseSchema: GenMessage<ListChartFilterValuesResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 23);
+  messageDesc(file_glint_v1_chart, 27);
 
 /**
  * ChartService keeps saved charts: a database connection, SQL, and a chart
@@ -794,6 +872,18 @@ export const ChartService: GenService<{
     methodKind: "unary";
     input: typeof ListChartFilterValuesRequestSchema;
     output: typeof ListChartFilterValuesResponseSchema;
+  },
+  /**
+   * GetChartColors returns the organization's chart colors, which charts use
+   * unless they set their own. For anyone signed in. Admins change them with
+   * SettingsService.UpdateChartColors.
+   *
+   * @generated from rpc glint.v1.ChartService.GetChartColors
+   */
+  getChartColors: {
+    methodKind: "unary";
+    input: typeof GetChartColorsRequestSchema;
+    output: typeof GetChartColorsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_glint_v1_chart, 0);

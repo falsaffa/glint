@@ -6,6 +6,7 @@ import { ConnectionsPage } from '../connections/ConnectionsPage';
 import { useIsAdmin } from '../session/useIsAdmin';
 import { StatusCard } from '../status/StatusCard';
 import { AITab } from './AITab';
+import { ChartsTab } from './ChartsTab';
 import { ContentTab } from './ContentTab';
 import { GeneralTab } from './GeneralTab';
 import { GroupsTab } from './GroupsTab';
@@ -17,11 +18,12 @@ const tabs = [
   { value: 'groups', label: 'Groups' },
   { value: 'connections', label: 'Connections' },
   { value: 'content', label: 'Content' },
+  { value: 'charts', label: 'Charts' },
   { value: 'ai', label: 'AI' },
   { value: 'status', label: 'Status' },
 ];
 
-/** Settings, for admins: Glint's settings, users, connections, all content, AI apps, and status. */
+/** Settings, for admins: Glint's settings, users, connections, all content, chart colors, AI apps, and status. */
 export function SettingsPage() {
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
@@ -68,6 +70,9 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="content" pt="md">
           <ContentTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="charts" pt="md">
+          <ChartsTab />
         </Tabs.Panel>
         <Tabs.Panel value="ai" pt="md">
           <AITab />
