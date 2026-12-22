@@ -554,7 +554,7 @@ var File_glint_v1_folder_proto protoreflect.FileDescriptor
 
 const file_glint_v1_folder_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/folder.proto\x12\bglint.v1\"\x80\x01\n" +
+	"\x15glint/v1/folder.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\x80\x01\n" +
 	"\x06Folder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -581,14 +581,14 @@ const file_glint_v1_folder_proto_rawDesc = "" +
 	"\x06folder\x18\x01 \x01(\v2\x10.glint.v1.FolderR\x06folder\"%\n" +
 	"\x13DeleteFolderRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14DeleteFolderResponse2\x91\x03\n" +
-	"\rFolderService\x12J\n" +
-	"\vListFolders\x12\x1c.glint.v1.ListFoldersRequest\x1a\x1d.glint.v1.ListFoldersResponse\x12M\n" +
-	"\fCreateFolder\x12\x1d.glint.v1.CreateFolderRequest\x1a\x1e.glint.v1.CreateFolderResponse\x12M\n" +
-	"\fRenameFolder\x12\x1d.glint.v1.RenameFolderRequest\x1a\x1e.glint.v1.RenameFolderResponse\x12G\n" +
+	"\x14DeleteFolderResponse2\xb9\x03\n" +
+	"\rFolderService\x12R\n" +
+	"\vListFolders\x12\x1c.glint.v1.ListFoldersRequest\x1a\x1d.glint.v1.ListFoldersResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12U\n" +
+	"\fCreateFolder\x12\x1d.glint.v1.CreateFolderRequest\x1a\x1e.glint.v1.CreateFolderResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12U\n" +
+	"\fRenameFolder\x12\x1d.glint.v1.RenameFolderRequest\x1a\x1e.glint.v1.RenameFolderResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12O\n" +
 	"\n" +
-	"MoveFolder\x12\x1b.glint.v1.MoveFolderRequest\x1a\x1c.glint.v1.MoveFolderResponse\x12M\n" +
-	"\fDeleteFolder\x12\x1d.glint.v1.DeleteFolderRequest\x1a\x1e.glint.v1.DeleteFolderResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"MoveFolder\x12\x1b.glint.v1.MoveFolderRequest\x1a\x1c.glint.v1.MoveFolderResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12U\n" +
+	"\fDeleteFolder\x12\x1d.glint.v1.DeleteFolderRequest\x1a\x1e.glint.v1.DeleteFolderResponse\"\x06\x8a\xb5\x18\x02\b\x03B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_folder_proto_rawDescOnce sync.Once
@@ -643,6 +643,7 @@ func file_glint_v1_folder_proto_init() {
 	if File_glint_v1_folder_proto != nil {
 		return
 	}
+	file_glint_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -28,8 +28,9 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Host != "127.0.0.1" || cfg.ClientPort != "1228" || cfg.RPCPort != "1229" || cfg.BaseURL.String() != "http://localhost:1228" {
-		t.Fatalf("unexpected defaults: host=%s client=%s rpc=%s base=%s", cfg.Host, cfg.ClientPort, cfg.RPCPort, cfg.BaseURL)
+	if cfg.Host != "127.0.0.1" || cfg.ClientPort != "1228" || cfg.RPCPort != "1229" || cfg.BaseURL.String() != "http://localhost:1228" ||
+		cfg.MCPPort != "1230" || cfg.MCPURL.String() != "http://localhost:1230" {
+		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 }
 
@@ -43,6 +44,7 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"bad query timeout":   with("GLINT_QUERY_TIMEOUT", "30"),
 		"bad row limit":       with("GLINT_QUERY_MAX_ROWS", "0"),
 		"bad base URL":        with("GLINT_BASE_URL", "localhost:1228"),
+		"MCP URL with a path": with("GLINT_MCP_URL", "https://glint.example/mcp"),
 	}
 	for name, values := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -897,7 +897,7 @@ var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe7\x02\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe7\x02\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -964,14 +964,14 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\x12SYNC_STATE_PENDING\x10\x01\x12\x16\n" +
 	"\x12SYNC_STATE_RUNNING\x10\x02\x12\x18\n" +
 	"\x14SYNC_STATE_SUCCEEDED\x10\x03\x12\x15\n" +
-	"\x11SYNC_STATE_FAILED\x10\x042\xa3\x04\n" +
-	"\x11ConnectionService\x12S\n" +
-	"\x0eTestConnection\x12\x1f.glint.v1.TestConnectionRequest\x1a .glint.v1.TestConnectionResponse\x12Y\n" +
-	"\x10CreateConnection\x12!.glint.v1.CreateConnectionRequest\x1a\".glint.v1.CreateConnectionResponse\x12P\n" +
-	"\rGetConnection\x12\x1e.glint.v1.GetConnectionRequest\x1a\x1f.glint.v1.GetConnectionResponse\x12V\n" +
-	"\x0fListConnections\x12 .glint.v1.ListConnectionsRequest\x1a!.glint.v1.ListConnectionsResponse\x12Y\n" +
-	"\x10UpdateConnection\x12!.glint.v1.UpdateConnectionRequest\x1a\".glint.v1.UpdateConnectionResponse\x12Y\n" +
-	"\x10DeleteConnection\x12!.glint.v1.DeleteConnectionRequest\x1a\".glint.v1.DeleteConnectionResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x11SYNC_STATE_FAILED\x10\x042\x8b\x06\n" +
+	"\x11ConnectionService\x12\x82\x01\n" +
+	"\x0eTestConnection\x12\x1f.glint.v1.TestConnectionRequest\x1a .glint.v1.TestConnectionResponse\"-\x8a\xb5\x18)\x12'Creating a connection already tests it.\x12a\n" +
+	"\x10CreateConnection\x12!.glint.v1.CreateConnectionRequest\x1a\".glint.v1.CreateConnectionResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12X\n" +
+	"\rGetConnection\x12\x1e.glint.v1.GetConnectionRequest\x1a\x1f.glint.v1.GetConnectionResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12^\n" +
+	"\x0fListConnections\x12 .glint.v1.ListConnectionsRequest\x1a!.glint.v1.ListConnectionsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\xa8\x01\n" +
+	"\x10UpdateConnection\x12!.glint.v1.UpdateConnectionRequest\x1a\".glint.v1.UpdateConnectionResponse\"M\x8a\xb5\x18I\x12GAI apps can add connections, but only people can change or delete them.\x12\xa8\x01\n" +
+	"\x10DeleteConnection\x12!.glint.v1.DeleteConnectionRequest\x1a\".glint.v1.DeleteConnectionResponse\"M\x8a\xb5\x18I\x12GAI apps can add connections, but only people can change or delete them.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_connection_proto_rawDescOnce sync.Once
@@ -1042,6 +1042,7 @@ func file_glint_v1_connection_proto_init() {
 	if File_glint_v1_connection_proto != nil {
 		return
 	}
+	file_glint_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

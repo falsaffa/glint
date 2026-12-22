@@ -13,10 +13,12 @@ dev: ## Run Glint at http://localhost:1228
 stop: ## Stop the Docker services, keeping the development data
 	docker compose --profile dev --profile test down
 
-generate: ## Regenerate code from proto/, and the JSON Schema for chart configs
+generate: ## Regenerate code and MCP tools from proto/, and the JSON Schema for chart configs
 	website/node_modules/.bin/buf lint proto
 	website/node_modules/.bin/buf generate proto --template proto/buf.gen.yaml
+	website/node_modules/.bin/buf build proto --exclude-imports -o backend/internal/mcpserver/api.binpb
 	cd website && npx vitest run src/charts/schema.test.ts --update
+	cp schemas/chart-config.v1.json backend/internal/mcpserver/chart-config.v1.json
 
 test: ## Run all tests
 	docker compose --profile test up --detach --wait postgres-test source-test

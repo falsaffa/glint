@@ -54,7 +54,9 @@ const (
 type FolderServiceClient interface {
 	// ListFolders returns every folder the caller can see, in no particular order.
 	ListFolders(context.Context, *connect.Request[v1.ListFoldersRequest]) (*connect.Response[v1.ListFoldersResponse], error)
+	// CreateFolder makes a new folder.
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
+	// RenameFolder changes a folder's name.
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
 	// MoveFolder moves a folder and everything in it. Moving it out of My Folder
 	// shares it with everyone, and moving it in makes it private.
@@ -145,7 +147,9 @@ func (c *folderServiceClient) DeleteFolder(ctx context.Context, req *connect.Req
 type FolderServiceHandler interface {
 	// ListFolders returns every folder the caller can see, in no particular order.
 	ListFolders(context.Context, *connect.Request[v1.ListFoldersRequest]) (*connect.Response[v1.ListFoldersResponse], error)
+	// CreateFolder makes a new folder.
 	CreateFolder(context.Context, *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error)
+	// RenameFolder changes a folder's name.
 	RenameFolder(context.Context, *connect.Request[v1.RenameFolderRequest]) (*connect.Response[v1.RenameFolderResponse], error)
 	// MoveFolder moves a folder and everything in it. Moving it out of My Folder
 	// shares it with everyone, and moving it in makes it private.

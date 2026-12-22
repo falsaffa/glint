@@ -2,20 +2,34 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/mcp.proto";
+
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // FolderService organizes saved work. Each user has a private My Folder, and
 // every other folder is shared by the organization.
 service FolderService {
   // ListFolders returns every folder the caller can see, in no particular order.
-  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse);
-  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
-  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
+  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // CreateFolder makes a new folder.
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse) {
+    option (mcp) = {effect: MCP_EFFECT_ADDS};
+  }
+  // RenameFolder changes a folder's name.
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
   // MoveFolder moves a folder and everything in it. Moving it out of My Folder
   // shares it with everyone, and moving it in makes it private.
-  rpc MoveFolder(MoveFolderRequest) returns (MoveFolderResponse);
+  rpc MoveFolder(MoveFolderRequest) returns (MoveFolderResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
   // DeleteFolder deletes an empty folder.
-  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
 }
 
 message Folder {

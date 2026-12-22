@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// AppService tells people how to connect AI apps to Glint.
+service AppService {
+  // GetAppSetup returns what an AI app needs to connect to Glint. None of it is secret.
+  rpc GetAppSetup(GetAppSetupRequest) returns (GetAppSetupResponse) {
+    option (mcp) = {hidden_because: "An AI app that can call it is already connected."};
+  }
+}
+
+message GetAppSetupRequest {}
+
+message GetAppSetupResponse {
+  // Where AI apps reach Glint's MCP server, such as https://mcp.glint.example/mcp.
+  string mcp_url = 1;
+  // For apps on someone's own computer, which may not be able to identify themselves.
+  string client_id = 2;
+}

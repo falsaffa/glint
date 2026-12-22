@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// These options say how AI apps can use the API through MCP. Glint makes one
+// MCP tool from each method, named after it: ListCharts becomes list_charts.
+// The comments on methods and fields become the descriptions AI apps read.
+
+extend google.protobuf.MethodOptions {
+  // Every method must set this. A test fails if one doesn't.
+  McpAccess mcp = 50001;
+}
+
+extend google.protobuf.FieldOptions {
+  // Marks a string that holds a chart config as JSON. MCP tools take and
+  // return it as an object, and check it against the published JSON Schema.
+  bool chart_config = 50001;
+}
+
+message McpAccess {
+  oneof access {
+    // What the method does to what Glint keeps.
+    McpEffect effect = 1;
+    // Why AI apps can't use the method.
+    string hidden_because = 2;
+  }
+}
+
+enum McpEffect {
+  MCP_EFFECT_UNSPECIFIED = 0;
+  // Changes nothing. The only kind an app with read-only access can use.
+  MCP_EFFECT_READS = 1;
+  // Only adds something new.
+  MCP_EFFECT_ADDS = 2;
+  // Changes or deletes something that exists.
+  MCP_EFFECT_CHANGES = 3;
+}

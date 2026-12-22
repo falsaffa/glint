@@ -60,15 +60,21 @@ const (
 
 // ChartServiceClient is a client for the glint.v1.ChartService service.
 type ChartServiceClient interface {
+	// GetChart returns a saved chart's SQL, config, and filters, but no data.
 	GetChart(context.Context, *connect.Request[v1.GetChartRequest]) (*connect.Response[v1.GetChartResponse], error)
 	// ListCharts returns the charts and dashboards directly inside a folder.
 	ListCharts(context.Context, *connect.Request[v1.ListChartsRequest]) (*connect.Response[v1.ListChartsResponse], error)
+	// CreateChart saves a new chart in a folder.
 	CreateChart(context.Context, *connect.Request[v1.CreateChartRequest]) (*connect.Response[v1.CreateChartResponse], error)
 	// UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
 	// since the given version.
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
+	// RenameChart changes only a chart's name.
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
+	// MoveChart moves a chart to another folder. Everyone can see what's in a
+	// folder that isn't private.
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
+	// DeleteChart deletes a saved chart for good.
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's and those
 	// on dashboards included.
@@ -206,15 +212,21 @@ func (c *chartServiceClient) RunChart(ctx context.Context, req *connect.Request[
 
 // ChartServiceHandler is an implementation of the glint.v1.ChartService service.
 type ChartServiceHandler interface {
+	// GetChart returns a saved chart's SQL, config, and filters, but no data.
 	GetChart(context.Context, *connect.Request[v1.GetChartRequest]) (*connect.Response[v1.GetChartResponse], error)
 	// ListCharts returns the charts and dashboards directly inside a folder.
 	ListCharts(context.Context, *connect.Request[v1.ListChartsRequest]) (*connect.Response[v1.ListChartsResponse], error)
+	// CreateChart saves a new chart in a folder.
 	CreateChart(context.Context, *connect.Request[v1.CreateChartRequest]) (*connect.Response[v1.CreateChartResponse], error)
 	// UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
 	// since the given version.
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
+	// RenameChart changes only a chart's name.
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
+	// MoveChart moves a chart to another folder. Everyone can see what's in a
+	// folder that isn't private.
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
+	// DeleteChart deletes a saved chart for good.
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's and those
 	// on dashboards included.

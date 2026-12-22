@@ -4,13 +4,14 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/session.proto.
  */
 export const file_glint_v1_session: GenFile = /*@__PURE__*/
-  fileDesc("ChZnbGludC92MS9zZXNzaW9uLnByb3RvEghnbGludC52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFwoVR2V0Q3VycmVudFVzZXJSZXF1ZXN0IjYKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USHAoEdXNlchgBIAEoCzIOLmdsaW50LnYxLlVzZXIiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlMqUBCg5TZXNzaW9uU2VydmljZRJTCg5HZXRDdXJyZW50VXNlchIfLmdsaW50LnYxLkdldEN1cnJlbnRVc2VyUmVxdWVzdBogLmdsaW50LnYxLkdldEN1cnJlbnRVc2VyUmVzcG9uc2USPgoHU2lnbk91dBIYLmdsaW50LnYxLlNpZ25PdXRSZXF1ZXN0GhkuZ2xpbnQudjEuU2lnbk91dFJlc3BvbnNlQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
+  fileDesc("ChZnbGludC92MS9zZXNzaW9uLnByb3RvEghnbGludC52MSIvCgRVc2VyEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkiFwoVR2V0Q3VycmVudFVzZXJSZXF1ZXN0IjYKFkdldEN1cnJlbnRVc2VyUmVzcG9uc2USHAoEdXNlchgBIAEoCzIOLmdsaW50LnYxLlVzZXIiEAoOU2lnbk91dFJlcXVlc3QiEQoPU2lnbk91dFJlc3BvbnNlMu0BCg5TZXNzaW9uU2VydmljZRJbCg5HZXRDdXJyZW50VXNlchIfLmdsaW50LnYxLkdldEN1cnJlbnRVc2VyUmVxdWVzdBogLmdsaW50LnYxLkdldEN1cnJlbnRVc2VyUmVzcG9uc2UiBoq1GAIIARJ+CgdTaWduT3V0EhguZ2xpbnQudjEuU2lnbk91dFJlcXVlc3QaGS5nbGludC52MS5TaWduT3V0UmVzcG9uc2UiPoq1GDoSOEl0IGVuZHMgYSBicm93c2VyJ3Mgc2Vzc2lvbiwgYW5kIEFJIGFwcHMgZG9uJ3QgaGF2ZSBvbmUuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.User
@@ -103,6 +104,8 @@ export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
  */
 export const SessionService: GenService<{
   /**
+   * GetCurrentUser returns the person Glint is being used as.
+   *
    * @generated from rpc glint.v1.SessionService.GetCurrentUser
    */
   getCurrentUser: {
@@ -111,6 +114,8 @@ export const SessionService: GenService<{
     output: typeof GetCurrentUserResponseSchema;
   },
   /**
+   * SignOut ends the caller's session.
+   *
    * @generated from rpc glint.v1.SessionService.SignOut
    */
   signOut: {

@@ -22,6 +22,8 @@ type ProviderConfig struct {
 	IssuerURL    string
 	ClientID     string
 	ClientSecret string
+	// IssuesAppTokens says it can give AI apps access tokens for Glint.
+	IssuesAppTokens bool
 }
 
 type provider struct {

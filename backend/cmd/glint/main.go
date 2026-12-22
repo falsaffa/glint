@@ -87,18 +87,29 @@ func run(ctx context.Context) error {
 		IssuerURL:    cfg.PocketID.IssuerURL,
 		ClientID:     cfg.PocketID.ClientID,
 		ClientSecret: cfg.PocketID.ClientSecret,
+
+		IssuesAppTokens: true,
 	}})
 	services := server.Services{
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
+		AppAddress:  cfg.MCPURL,
 	}
-	api := server.API(signIn, services, pool.Ping, func(ctx context.Context) error {
+	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
 		return err
-	})
-	servers := []*http.Server{server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api)}
+	}
+	api := server.API(signIn, services, pool.Ping, queueCheck)
+	mcp, err := server.MCP(signIn, services, pool.Ping, queueCheck)
+	if err != nil {
+		return err
+	}
+	servers := []*http.Server{
+		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api),
+		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), mcp),
+	}
 	if cfg.WebDir != "" {
 		site := server.WithWebsite(api, os.DirFS(cfg.WebDir))
 		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site))

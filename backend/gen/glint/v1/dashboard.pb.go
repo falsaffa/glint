@@ -1389,19 +1389,19 @@ var File_glint_v1_dashboard_proto protoreflect.FileDescriptor
 
 const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\n" +
-	"\x18glint/v1/dashboard.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"c\n" +
+	"\x18glint/v1/dashboard.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"c\n" +
 	"\tGridPlace\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\x05R\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\x05R\x03row\x12\x14\n" +
 	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
-	"\x06height\x18\x04 \x01(\x05R\x06height\"\x83\x02\n" +
+	"\x06height\x18\x04 \x01(\x05R\x06height\"\x89\x02\n" +
 	"\x0eDashboardChart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12#\n" +
 	"\rconnection_id\x18\x04 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x05 \x01(\tR\x03sql\x12\x16\n" +
-	"\x06config\x18\x06 \x01(\tR\x06config\x12)\n" +
+	"\x03sql\x18\x05 \x01(\tR\x03sql\x12\x1c\n" +
+	"\x06config\x18\x06 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12)\n" +
 	"\x05place\x18\a \x01(\v2\x13.glint.v1.GridPlaceR\x05place\x12/\n" +
 	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\"\xa3\x03\n" +
 	"\tDashboard\x12\x0e\n" +
@@ -1485,15 +1485,15 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\x19RunDashboardChartResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
-	"\aoutcome2\xf1\x04\n" +
-	"\x10DashboardService\x12M\n" +
-	"\fGetDashboard\x12\x1d.glint.v1.GetDashboardRequest\x1a\x1e.glint.v1.GetDashboardResponse\x12V\n" +
-	"\x0fCreateDashboard\x12 .glint.v1.CreateDashboardRequest\x1a!.glint.v1.CreateDashboardResponse\x12V\n" +
-	"\x0fUpdateDashboard\x12 .glint.v1.UpdateDashboardRequest\x1a!.glint.v1.UpdateDashboardResponse\x12V\n" +
-	"\x0fRenameDashboard\x12 .glint.v1.RenameDashboardRequest\x1a!.glint.v1.RenameDashboardResponse\x12P\n" +
-	"\rMoveDashboard\x12\x1e.glint.v1.MoveDashboardRequest\x1a\x1f.glint.v1.MoveDashboardResponse\x12V\n" +
-	"\x0fDeleteDashboard\x12 .glint.v1.DeleteDashboardRequest\x1a!.glint.v1.DeleteDashboardResponse\x12\\\n" +
-	"\x11RunDashboardChart\x12\".glint.v1.RunDashboardChartRequest\x1a#.glint.v1.RunDashboardChartResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\aoutcome2\xa9\x05\n" +
+	"\x10DashboardService\x12U\n" +
+	"\fGetDashboard\x12\x1d.glint.v1.GetDashboardRequest\x1a\x1e.glint.v1.GetDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12^\n" +
+	"\x0fCreateDashboard\x12 .glint.v1.CreateDashboardRequest\x1a!.glint.v1.CreateDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12^\n" +
+	"\x0fUpdateDashboard\x12 .glint.v1.UpdateDashboardRequest\x1a!.glint.v1.UpdateDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12^\n" +
+	"\x0fRenameDashboard\x12 .glint.v1.RenameDashboardRequest\x1a!.glint.v1.RenameDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12X\n" +
+	"\rMoveDashboard\x12\x1e.glint.v1.MoveDashboardRequest\x1a\x1f.glint.v1.MoveDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12^\n" +
+	"\x0fDeleteDashboard\x12 .glint.v1.DeleteDashboardRequest\x1a!.glint.v1.DeleteDashboardResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12d\n" +
+	"\x11RunDashboardChart\x12\".glint.v1.RunDashboardChartRequest\x1a#.glint.v1.RunDashboardChartResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_dashboard_proto_rawDescOnce sync.Once
@@ -1589,6 +1589,7 @@ func file_glint_v1_dashboard_proto_init() {
 		return
 	}
 	file_glint_v1_filter_proto_init()
+	file_glint_v1_mcp_proto_init()
 	file_glint_v1_query_proto_init()
 	file_glint_v1_dashboard_proto_msgTypes[21].OneofWrappers = []any{
 		(*RunDashboardChartResponse_Result)(nil),

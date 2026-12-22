@@ -2,13 +2,21 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/mcp.proto";
+
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // SessionService describes and ends the caller's session. Signing in happens
 // through browser redirects at /auth/{provider}/login.
 service SessionService {
-  rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse);
-  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+  // GetCurrentUser returns the person Glint is being used as.
+  rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // SignOut ends the caller's session.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse) {
+    option (mcp) = {hidden_because: "It ends a browser's session, and AI apps don't have one."};
+  }
 }
 
 message User {

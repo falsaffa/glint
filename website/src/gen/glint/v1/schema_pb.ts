@@ -4,13 +4,14 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/schema.proto.
  */
 export const file_glint_v1_schema: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zY2hlbWEucHJvdG8SCGdsaW50LnYxIrQBCgVUYWJsZRIKCgJpZBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEbmFtZRgDIAEoCRIhCgRraW5kGAQgASgOMhMuZ2xpbnQudjEuVGFibGVLaW5kEg8KB2NvbW1lbnQYBSABKAkSIQoHY29sdW1ucxgGIAMoCzIQLmdsaW50LnYxLkNvbHVtbhIqCgxmb3JlaWduX2tleXMYByADKAsyFC5nbGludC52MS5Gb3JlaWduS2V5IlwKBkNvbHVtbhIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSEwoLcHJpbWFyeV9rZXkYBCABKAgSDwoHY29tbWVudBgFIAEoCSJwCgpGb3JlaWduS2V5EgwKBG5hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRIVCg10YXJnZXRfc2NoZW1hGAMgASgJEhQKDHRhcmdldF90YWJsZRgEIAEoCRIWCg50YXJnZXRfY29sdW1ucxgFIAMoCSIpChBHZXRTY2hlbWFSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiNAoRR2V0U2NoZW1hUmVzcG9uc2USHwoGdGFibGVzGAEgAygLMg8uZ2xpbnQudjEuVGFibGUiKgoRU3luY1NjaGVtYVJlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSIUChJTeW5jU2NoZW1hUmVzcG9uc2UqkgEKCVRhYmxlS2luZBIaChZUQUJMRV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQVEFCTEVfS0lORF9UQUJMRRABEhMKD1RBQkxFX0tJTkRfVklFVxACEiAKHFRBQkxFX0tJTkRfTUFURVJJQUxJWkVEX1ZJRVcQAxIcChhUQUJMRV9LSU5EX0ZPUkVJR05fVEFCTEUQBDKeAQoNU2NoZW1hU2VydmljZRJECglHZXRTY2hlbWESGi5nbGludC52MS5HZXRTY2hlbWFSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U2NoZW1hUmVzcG9uc2USRwoKU3luY1NjaGVtYRIbLmdsaW50LnYxLlN5bmNTY2hlbWFSZXF1ZXN0GhwuZ2xpbnQudjEuU3luY1NjaGVtYVJlc3BvbnNlQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
+  fileDesc("ChVnbGludC92MS9zY2hlbWEucHJvdG8SCGdsaW50LnYxIrQBCgVUYWJsZRIKCgJpZBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEbmFtZRgDIAEoCRIhCgRraW5kGAQgASgOMhMuZ2xpbnQudjEuVGFibGVLaW5kEg8KB2NvbW1lbnQYBSABKAkSIQoHY29sdW1ucxgGIAMoCzIQLmdsaW50LnYxLkNvbHVtbhIqCgxmb3JlaWduX2tleXMYByADKAsyFC5nbGludC52MS5Gb3JlaWduS2V5IlwKBkNvbHVtbhIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSEwoLcHJpbWFyeV9rZXkYBCABKAgSDwoHY29tbWVudBgFIAEoCSJwCgpGb3JlaWduS2V5EgwKBG5hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRIVCg10YXJnZXRfc2NoZW1hGAMgASgJEhQKDHRhcmdldF90YWJsZRgEIAEoCRIWCg50YXJnZXRfY29sdW1ucxgFIAMoCSJNChBHZXRTY2hlbWFSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSDgoGdGFibGVzGAIgAygJEhIKCm5hbWVzX29ubHkYAyABKAgiNAoRR2V0U2NoZW1hUmVzcG9uc2USHwoGdGFibGVzGAEgAygLMg8uZ2xpbnQudjEuVGFibGUiKgoRU3luY1NjaGVtYVJlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSIUChJTeW5jU2NoZW1hUmVzcG9uc2UqkgEKCVRhYmxlS2luZBIaChZUQUJMRV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQVEFCTEVfS0lORF9UQUJMRRABEhMKD1RBQkxFX0tJTkRfVklFVxACEiAKHFRBQkxFX0tJTkRfTUFURVJJQUxJWkVEX1ZJRVcQAxIcChhUQUJMRV9LSU5EX0ZPUkVJR05fVEFCTEUQBDKuAQoNU2NoZW1hU2VydmljZRJMCglHZXRTY2hlbWESGi5nbGludC52MS5HZXRTY2hlbWFSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U2NoZW1hUmVzcG9uc2UiBoq1GAIIARJPCgpTeW5jU2NoZW1hEhsuZ2xpbnQudjEuU3luY1NjaGVtYVJlcXVlc3QaHC5nbGludC52MS5TeW5jU2NoZW1hUmVzcG9uc2UiBoq1GAIIAkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.Table
@@ -141,6 +142,22 @@ export type GetSchemaRequest = Message<"glint.v1.GetSchemaRequest"> & {
    * @generated from field: string connection_id = 1;
    */
   connectionId: string;
+
+  /**
+   * Return only these tables, each written as "orders" or "public.orders".
+   * Empty means every table. Names the schema doesn't have are left out.
+   *
+   * @generated from field: repeated string tables = 2;
+   */
+  tables: string[];
+
+  /**
+   * Leave out columns and foreign keys, which is a good way to start with a
+   * large database.
+   *
+   * @generated from field: bool names_only = 3;
+   */
+  namesOnly: boolean;
 };
 
 /**
@@ -240,6 +257,9 @@ export const TableKindSchema: GenEnum<TableKind> = /*@__PURE__*/
  */
 export const SchemaService: GenService<{
   /**
+   * GetSchema returns the tables, columns, and foreign keys of a customer
+   * database, as of its last sync.
+   *
    * @generated from rpc glint.v1.SchemaService.GetSchema
    */
   getSchema: {

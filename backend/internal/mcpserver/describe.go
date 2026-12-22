@@ -1,0 +1,155 @@
+package mcpserver
+
+import (
+	_ "embed"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+)
+
+// api describes everything in proto/ with its comments, which the generated Go
+// code leaves out. `make generate` writes it.
+//
+//go:embed api.binpb
+var api []byte
+
+// comments are what proto/ says about each method, message, field, and enum value.
+type comments map[protoreflect.FullName]string
+
+func loadComments() (comments, error) {
+	var set descriptorpb.FileDescriptorSet
+	if err := proto.Unmarshal(api, &set); err != nil {
+		return nil, fmt.Errorf("read api.binpb: %w", err)
+	}
+	docs := comments{}
+	for _, f := range set.File {
+		file, err := protodesc.NewFile(f, protoregistry.GlobalFiles)
+		if err != nil {
+			return nil, fmt.Errorf("read api.binpb: %w", err)
+		}
+		add := func(d protoreflect.Descriptor) {
+			at := file.SourceLocations().ByDescriptor(d)
+			text := strings.Join(strings.Fields(at.LeadingComments+" "+at.TrailingComments), " ")
+			if text != "" {
+				docs[d.FullName()] = text
+			}
+		}
+		for i := range file.Services().Len() {
+			methods := file.Services().Get(i).Methods()
+			for j := range methods.Len() {
+				add(methods.Get(j))
+			}
+		}
+		for i := range file.Messages().Len() {
+			message := file.Messages().Get(i)
+			add(message)
+			for j := range message.Fields().Len() {
+				add(message.Fields().Get(j))
+			}
+		}
+		for i := range file.Enums().Len() {
+			values := file.Enums().Get(i).Values()
+			for j := range values.Len() {
+				add(values.Get(j))
+			}
+		}
+	}
+	return docs, nil
+}
+
+var methodMention = regexp.MustCompile(`\b[A-Z][a-z]+[A-Z][A-Za-z]+\b`)
+
+// describe turns "ListCharts returns the charts…" into "Returns the charts…",
+// and the names of other methods into those of their tools.
+func (c comments) describe(method protoreflect.MethodDescriptor, all []protoreflect.MethodDescriptor) string {
+	text := strings.TrimPrefix(c[method.FullName()], string(method.Name())+" ")
+	if text == "" {
+		return ""
+	}
+	text = strings.ToUpper(text[:1]) + text[1:]
+	return methodMention.ReplaceAllStringFunc(text, func(word string) string {
+		for _, m := range all {
+			if string(m.Name()) == word {
+				return toolName(m)
+			}
+		}
+		return word
+	})
+}
+
+type schema = map[string]any
+
+// inputSchema describes a message as JSON Schema. It writes nested messages in
+// place, since some AI apps can't follow references. No request nests a
+// message in itself.
+func (c comments) inputSchema(message protoreflect.MessageDescriptor) schema {
+	properties := schema{}
+	for i := range message.Fields().Len() {
+		field := message.Fields().Get(i)
+		value := c.valueSchema(field)
+		if field.IsList() {
+			value = schema{"type": "array", "items": value}
+		}
+		text := c[field.FullName()]
+		if text == "" && field.Message() != nil {
+			text = c[field.Message().FullName()]
+		}
+		if isChartConfig(field) {
+			text = "The chart config, as get_chart_config_schema describes it."
+		}
+		if oneof := field.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
+			text = strings.TrimSpace(text + " Set only one of " + names(oneof.Fields()) + ".")
+		}
+		if text != "" {
+			value["description"] = text
+		}
+		properties[string(field.Name())] = value
+	}
+	return schema{"type": "object", "properties": properties, "additionalProperties": false}
+}
+
+func (c comments) valueSchema(field protoreflect.FieldDescriptor) schema {
+	if isChartConfig(field) {
+		return schema{"type": "object"}
+	}
+	switch field.Kind() {
+	case protoreflect.MessageKind:
+		return c.inputSchema(field.Message())
+	case protoreflect.EnumKind:
+		var values []string
+		for i := range field.Enum().Values().Len() {
+			values = append(values, string(field.Enum().Values().Get(i).Name()))
+		}
+		return schema{"type": "string", "enum": values}
+	case protoreflect.BoolKind:
+		return schema{"type": "boolean"}
+	case protoreflect.StringKind:
+		return schema{"type": "string"}
+	case protoreflect.DoubleKind, protoreflect.FloatKind:
+		return schema{"type": "number"}
+	case protoreflect.BytesKind:
+		return schema{"type": "string", "contentEncoding": "base64"}
+	}
+	return schema{"type": "integer"}
+}
+
+func names(fields protoreflect.FieldDescriptors) string {
+	var out []string
+	for i := range fields.Len() {
+		out = append(out, string(fields.Get(i).Name()))
+	}
+	return strings.Join(out, ", ")
+}
+
+func isChartConfig(field protoreflect.FieldDescriptor) bool {
+	marked, _ := proto.GetExtension(field.Options(), glintv1.E_ChartConfig).(bool)
+	return marked
+}

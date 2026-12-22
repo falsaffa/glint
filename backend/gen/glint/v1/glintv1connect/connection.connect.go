@@ -57,10 +57,20 @@ const (
 type ConnectionServiceClient interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
+	// CreateConnection saves a connection, if Glint can connect with it, and
+	// starts a schema sync. AI apps: the password becomes part of the
+	// conversation, so first offer that the user adds the connection in Glint
+	// instead. Never look for a password the user didn't give you.
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
+	// GetConnection returns a connection's details, and how its last schema sync
+	// went.
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.GetConnectionResponse], error)
+	// ListConnections returns every customer database Glint can query.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// UpdateConnection replaces a connection's details and starts a schema sync.
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
+	// DeleteConnection deletes a connection and its synced schema for good. The
+	// database itself isn't touched. Charts that used it stay, but can't run.
 	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
 }
 
@@ -158,10 +168,20 @@ func (c *connectionServiceClient) DeleteConnection(ctx context.Context, req *con
 type ConnectionServiceHandler interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
+	// CreateConnection saves a connection, if Glint can connect with it, and
+	// starts a schema sync. AI apps: the password becomes part of the
+	// conversation, so first offer that the user adds the connection in Glint
+	// instead. Never look for a password the user didn't give you.
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
+	// GetConnection returns a connection's details, and how its last schema sync
+	// went.
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.GetConnectionResponse], error)
+	// ListConnections returns every customer database Glint can query.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
+	// UpdateConnection replaces a connection's details and starts a schema sync.
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
+	// DeleteConnection deletes a connection and its synced schema for good. The
+	// database itself isn't touched. Charts that used it stay, but can't run.
 	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
 }
 

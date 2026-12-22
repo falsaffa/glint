@@ -450,7 +450,7 @@ var File_glint_v1_query_proto protoreflect.FileDescriptor
 
 const file_glint_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\"y\n" +
+	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"y\n" +
 	"\x0fRunQueryRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12/\n" +
@@ -478,9 +478,9 @@ const file_glint_v1_query_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x12\n" +
 	"\x04hint\x18\x03 \x01(\tR\x04hint\x12\x1a\n" +
-	"\bposition\x18\x04 \x01(\x05R\bposition2Q\n" +
-	"\fQueryService\x12A\n" +
-	"\bRunQuery\x12\x19.glint.v1.RunQueryRequest\x1a\x1a.glint.v1.RunQueryResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\bposition\x18\x04 \x01(\x05R\bposition2Y\n" +
+	"\fQueryService\x12I\n" +
+	"\bRunQuery\x12\x19.glint.v1.RunQueryRequest\x1a\x1a.glint.v1.RunQueryResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_query_proto_rawDescOnce sync.Once
@@ -527,6 +527,7 @@ func file_glint_v1_query_proto_init() {
 		return
 	}
 	file_glint_v1_filter_proto_init()
+	file_glint_v1_mcp_proto_init()
 	file_glint_v1_query_proto_msgTypes[1].OneofWrappers = []any{
 		(*RunQueryResponse_Result)(nil),
 		(*RunQueryResponse_Error)(nil),

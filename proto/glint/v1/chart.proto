@@ -4,6 +4,7 @@ package glint.v1;
 
 import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
+import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -12,22 +13,46 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // ChartService keeps saved charts: a database connection, SQL, and a chart
 // config. Query results are never saved.
 service ChartService {
-  rpc GetChart(GetChartRequest) returns (GetChartResponse);
+  // GetChart returns a saved chart's SQL, config, and filters, but no data.
+  rpc GetChart(GetChartRequest) returns (GetChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
   // ListCharts returns the charts and dashboards directly inside a folder.
-  rpc ListCharts(ListChartsRequest) returns (ListChartsResponse);
-  rpc CreateChart(CreateChartRequest) returns (CreateChartResponse);
+  rpc ListCharts(ListChartsRequest) returns (ListChartsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // CreateChart saves a new chart in a folder.
+  rpc CreateChart(CreateChartRequest) returns (CreateChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_ADDS};
+  }
   // UpdateChart replaces a chart. It fails with ABORTED if the chart was saved
   // since the given version.
-  rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
-  rpc RenameChart(RenameChartRequest) returns (RenameChartResponse);
-  rpc MoveChart(MoveChartRequest) returns (MoveChartResponse);
-  rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
+  rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // RenameChart changes only a chart's name.
+  rpc RenameChart(RenameChartRequest) returns (RenameChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // MoveChart moves a chart to another folder. Everyone can see what's in a
+  // folder that isn't private.
+  rpc MoveChart(MoveChartRequest) returns (MoveChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // DeleteChart deletes a saved chart for good.
+  rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
   // CountCharts counts the charts that use a connection, everyone's and those
   // on dashboards included.
-  rpc CountCharts(CountChartsRequest) returns (CountChartsResponse);
+  rpc CountCharts(CountChartsRequest) returns (CountChartsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
   // what the SQL says. Abandoning the call cancels it.
-  rpc RunChart(RunChartRequest) returns (RunChartResponse);
+  rpc RunChart(RunChartRequest) returns (RunChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
 }
 
 message Chart {
@@ -39,7 +64,7 @@ message Chart {
   string connection_id = 5;
   string sql = 6;
   // The chart config as JSON, in any version from 1 to the latest.
-  string config = 7;
+  string config = 7 [(chart_config) = true];
   // Goes up by one with each save.
   int64 version = 8;
   string created_by = 9;
@@ -69,7 +94,7 @@ message ChartInput {
   // May be empty, for a chart that has no database yet.
   string connection_id = 3;
   string sql = 4;
-  string config = 5;
+  string config = 5 [(chart_config) = true];
   // Each filter's targets must be in the SQL.
   repeated ChartFilter filters = 6;
 }

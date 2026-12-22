@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/mcp.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -10,12 +11,34 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // never include a password.
 service ConnectionService {
   // TestConnection fails with a message for the user if Glint can't connect.
-  rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse);
-  rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse);
-  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
-  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
-  rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse);
-  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+  rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse) {
+    option (mcp) = {hidden_because: "Creating a connection already tests it."};
+  }
+  // CreateConnection saves a connection, if Glint can connect with it, and
+  // starts a schema sync. AI apps: the password becomes part of the
+  // conversation, so first offer that the user adds the connection in Glint
+  // instead. Never look for a password the user didn't give you.
+  rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse) {
+    option (mcp) = {effect: MCP_EFFECT_ADDS};
+  }
+  // GetConnection returns a connection's details, and how its last schema sync
+  // went.
+  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListConnections returns every customer database Glint can query.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // UpdateConnection replaces a connection's details and starts a schema sync.
+  rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse) {
+    option (mcp) = {hidden_because: "AI apps can add connections, but only people can change or delete them."};
+  }
+  // DeleteConnection deletes a connection and its synced schema for good. The
+  // database itself isn't touched. Charts that used it stay, but can't run.
+  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse) {
+    option (mcp) = {hidden_because: "AI apps can add connections, but only people can change or delete them."};
+  }
 }
 
 enum SslMode {

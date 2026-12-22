@@ -4,13 +4,14 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/status.proto.
  */
 export const file_glint_v1_status: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zdGF0dXMucHJvdG8SCGdsaW50LnYxIhIKEEdldFN0YXR1c1JlcXVlc3QiOgoRR2V0U3RhdHVzUmVzcG9uc2USEwoLZGF0YWJhc2Vfb2sYASABKAgSEAoIcXVldWVfb2sYAiABKAgyVQoNU3RhdHVzU2VydmljZRJECglHZXRTdGF0dXMSGi5nbGludC52MS5HZXRTdGF0dXNSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U3RhdHVzUmVzcG9uc2VCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM");
+  fileDesc("ChVnbGludC92MS9zdGF0dXMucHJvdG8SCGdsaW50LnYxIhIKEEdldFN0YXR1c1JlcXVlc3QiOgoRR2V0U3RhdHVzUmVzcG9uc2USEwoLZGF0YWJhc2Vfb2sYASABKAgSEAoIcXVldWVfb2sYAiABKAgyXQoNU3RhdHVzU2VydmljZRJMCglHZXRTdGF0dXMSGi5nbGludC52MS5HZXRTdGF0dXNSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U3RhdHVzUmVzcG9uc2UiBoq1GAIIAUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.GetStatusRequest
@@ -54,6 +55,8 @@ export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE_
  */
 export const StatusService: GenService<{
   /**
+   * GetStatus reports whether Glint's own database and job queue are working.
+   *
    * @generated from rpc glint.v1.StatusService.GetStatus
    */
   getStatus: {

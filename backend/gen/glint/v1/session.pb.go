@@ -237,7 +237,7 @@ var File_glint_v1_session_proto protoreflect.FileDescriptor
 
 const file_glint_v1_session_proto_rawDesc = "" +
 	"\n" +
-	"\x16glint/v1/session.proto\x12\bglint.v1\"@\n" +
+	"\x16glint/v1/session.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"@\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
@@ -246,10 +246,10 @@ const file_glint_v1_session_proto_rawDesc = "" +
 	"\x16GetCurrentUserResponse\x12\"\n" +
 	"\x04user\x18\x01 \x01(\v2\x0e.glint.v1.UserR\x04user\"\x10\n" +
 	"\x0eSignOutRequest\"\x11\n" +
-	"\x0fSignOutResponse2\xa5\x01\n" +
-	"\x0eSessionService\x12S\n" +
-	"\x0eGetCurrentUser\x12\x1f.glint.v1.GetCurrentUserRequest\x1a .glint.v1.GetCurrentUserResponse\x12>\n" +
-	"\aSignOut\x12\x18.glint.v1.SignOutRequest\x1a\x19.glint.v1.SignOutResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x0fSignOutResponse2\xed\x01\n" +
+	"\x0eSessionService\x12[\n" +
+	"\x0eGetCurrentUser\x12\x1f.glint.v1.GetCurrentUserRequest\x1a .glint.v1.GetCurrentUserResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12~\n" +
+	"\aSignOut\x12\x18.glint.v1.SignOutRequest\x1a\x19.glint.v1.SignOutResponse\">\x8a\xb5\x18:\x128It ends a browser's session, and AI apps don't have one.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_session_proto_rawDescOnce sync.Once
@@ -289,6 +289,7 @@ func file_glint_v1_session_proto_init() {
 	if File_glint_v1_session_proto != nil {
 		return
 	}
+	file_glint_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

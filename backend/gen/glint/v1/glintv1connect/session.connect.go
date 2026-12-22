@@ -42,7 +42,9 @@ const (
 
 // SessionServiceClient is a client for the glint.v1.SessionService service.
 type SessionServiceClient interface {
+	// GetCurrentUser returns the person Glint is being used as.
 	GetCurrentUser(context.Context, *connect.Request[v1.GetCurrentUserRequest]) (*connect.Response[v1.GetCurrentUserResponse], error)
+	// SignOut ends the caller's session.
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
 }
 
@@ -90,7 +92,9 @@ func (c *sessionServiceClient) SignOut(ctx context.Context, req *connect.Request
 
 // SessionServiceHandler is an implementation of the glint.v1.SessionService service.
 type SessionServiceHandler interface {
+	// GetCurrentUser returns the person Glint is being used as.
 	GetCurrentUser(context.Context, *connect.Request[v1.GetCurrentUserRequest]) (*connect.Response[v1.GetCurrentUserResponse], error)
+	// SignOut ends the caller's session.
 	SignOut(context.Context, *connect.Request[v1.SignOutRequest]) (*connect.Response[v1.SignOutResponse], error)
 }
 

@@ -321,8 +321,14 @@ func (x *ForeignKey) GetTargetColumns() []string {
 }
 
 type GetSchemaRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ConnectionId  string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	// Return only these tables, each written as "orders" or "public.orders".
+	// Empty means every table. Names the schema doesn't have are left out.
+	Tables []string `protobuf:"bytes,2,rep,name=tables,proto3" json:"tables,omitempty"`
+	// Leave out columns and foreign keys, which is a good way to start with a
+	// large database.
+	NamesOnly     bool `protobuf:"varint,3,opt,name=names_only,json=namesOnly,proto3" json:"names_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -362,6 +368,20 @@ func (x *GetSchemaRequest) GetConnectionId() string {
 		return x.ConnectionId
 	}
 	return ""
+}
+
+func (x *GetSchemaRequest) GetTables() []string {
+	if x != nil {
+		return x.Tables
+	}
+	return nil
+}
+
+func (x *GetSchemaRequest) GetNamesOnly() bool {
+	if x != nil {
+		return x.NamesOnly
+	}
+	return false
 }
 
 type GetSchemaResponse struct {
@@ -492,7 +512,7 @@ var File_glint_v1_schema_proto protoreflect.FileDescriptor
 
 const file_glint_v1_schema_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/schema.proto\x12\bglint.v1\"\xeb\x01\n" +
+	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\xeb\x01\n" +
 	"\x05Table\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +
@@ -514,9 +534,12 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\acolumns\x18\x02 \x03(\tR\acolumns\x12#\n" +
 	"\rtarget_schema\x18\x03 \x01(\tR\ftargetSchema\x12!\n" +
 	"\ftarget_table\x18\x04 \x01(\tR\vtargetTable\x12%\n" +
-	"\x0etarget_columns\x18\x05 \x03(\tR\rtargetColumns\"7\n" +
+	"\x0etarget_columns\x18\x05 \x03(\tR\rtargetColumns\"n\n" +
 	"\x10GetSchemaRequest\x12#\n" +
-	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\"<\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
+	"\x06tables\x18\x02 \x03(\tR\x06tables\x12\x1d\n" +
+	"\n" +
+	"names_only\x18\x03 \x01(\bR\tnamesOnly\"<\n" +
 	"\x11GetSchemaResponse\x12'\n" +
 	"\x06tables\x18\x01 \x03(\v2\x0f.glint.v1.TableR\x06tables\"8\n" +
 	"\x11SyncSchemaRequest\x12#\n" +
@@ -527,11 +550,11 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\x10TABLE_KIND_TABLE\x10\x01\x12\x13\n" +
 	"\x0fTABLE_KIND_VIEW\x10\x02\x12 \n" +
 	"\x1cTABLE_KIND_MATERIALIZED_VIEW\x10\x03\x12\x1c\n" +
-	"\x18TABLE_KIND_FOREIGN_TABLE\x10\x042\x9e\x01\n" +
-	"\rSchemaService\x12D\n" +
-	"\tGetSchema\x12\x1a.glint.v1.GetSchemaRequest\x1a\x1b.glint.v1.GetSchemaResponse\x12G\n" +
+	"\x18TABLE_KIND_FOREIGN_TABLE\x10\x042\xae\x01\n" +
+	"\rSchemaService\x12L\n" +
+	"\tGetSchema\x12\x1a.glint.v1.GetSchemaRequest\x1a\x1b.glint.v1.GetSchemaResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
-	"SyncSchema\x12\x1b.glint.v1.SyncSchemaRequest\x1a\x1c.glint.v1.SyncSchemaResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"SyncSchema\x12\x1b.glint.v1.SyncSchemaRequest\x1a\x1c.glint.v1.SyncSchemaResponse\"\x06\x8a\xb5\x18\x02\b\x02B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_schema_proto_rawDescOnce sync.Once
@@ -578,6 +601,7 @@ func file_glint_v1_schema_proto_init() {
 	if File_glint_v1_schema_proto != nil {
 		return
 	}
+	file_glint_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

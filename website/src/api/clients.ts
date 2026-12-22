@@ -1,6 +1,7 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
+import { AppService } from '../gen/glint/v1/app_pb';
 import { ChartService } from '../gen/glint/v1/chart_pb';
 import { ConnectionService } from '../gen/glint/v1/connection_pb';
 import { DashboardService } from '../gen/glint/v1/dashboard_pb';
@@ -34,6 +35,7 @@ const transport = createConnectTransport({
   interceptors: [watchSession],
 });
 
+export const appClient = createClient(AppService, transport);
 export const chartClient = createClient(ChartService, transport);
 export const connectionClient = createClient(ConnectionService, transport);
 export const dashboardClient = createClient(DashboardService, transport);

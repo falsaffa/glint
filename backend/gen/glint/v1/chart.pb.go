@@ -1370,15 +1370,15 @@ var File_glint_v1_chart_proto protoreflect.FileDescriptor
 
 const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb8\x03\n" +
+	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbe\x03\n" +
 	"\x05Chart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12#\n" +
 	"\rconnection_id\x18\x05 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x06 \x01(\tR\x03sql\x12\x16\n" +
-	"\x06config\x18\a \x01(\tR\x06config\x12\x18\n" +
+	"\x03sql\x18\x06 \x01(\tR\x03sql\x12\x1c\n" +
+	"\x06config\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12\x18\n" +
 	"\aversion\x18\b \x01(\x03R\aversion\x12\x1d\n" +
 	"\n" +
 	"created_by\x18\t \x01(\tR\tcreatedBy\x129\n" +
@@ -1399,14 +1399,14 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
 	"updated_by\x18\x06 \x01(\tR\tupdatedBy\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc2\x01\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc8\x01\n" +
 	"\n" +
 	"ChartInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12#\n" +
 	"\rconnection_id\x18\x03 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x04 \x01(\tR\x03sql\x12\x16\n" +
-	"\x06config\x18\x05 \x01(\tR\x06config\x12/\n" +
+	"\x03sql\x18\x04 \x01(\tR\x03sql\x12\x1c\n" +
+	"\x06config\x18\x05 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12/\n" +
 	"\afilters\x18\x06 \x03(\v2\x15.glint.v1.ChartFilterR\afilters\"!\n" +
 	"\x0fGetChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"9\n" +
@@ -1461,18 +1461,18 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x10RunChartResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
-	"\aoutcome2\x9f\x05\n" +
-	"\fChartService\x12A\n" +
-	"\bGetChart\x12\x19.glint.v1.GetChartRequest\x1a\x1a.glint.v1.GetChartResponse\x12G\n" +
+	"\aoutcome2\xe7\x05\n" +
+	"\fChartService\x12I\n" +
+	"\bGetChart\x12\x19.glint.v1.GetChartRequest\x1a\x1a.glint.v1.GetChartResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
-	"ListCharts\x12\x1b.glint.v1.ListChartsRequest\x1a\x1c.glint.v1.ListChartsResponse\x12J\n" +
-	"\vCreateChart\x12\x1c.glint.v1.CreateChartRequest\x1a\x1d.glint.v1.CreateChartResponse\x12J\n" +
-	"\vUpdateChart\x12\x1c.glint.v1.UpdateChartRequest\x1a\x1d.glint.v1.UpdateChartResponse\x12J\n" +
-	"\vRenameChart\x12\x1c.glint.v1.RenameChartRequest\x1a\x1d.glint.v1.RenameChartResponse\x12D\n" +
-	"\tMoveChart\x12\x1a.glint.v1.MoveChartRequest\x1a\x1b.glint.v1.MoveChartResponse\x12J\n" +
-	"\vDeleteChart\x12\x1c.glint.v1.DeleteChartRequest\x1a\x1d.glint.v1.DeleteChartResponse\x12J\n" +
-	"\vCountCharts\x12\x1c.glint.v1.CountChartsRequest\x1a\x1d.glint.v1.CountChartsResponse\x12A\n" +
-	"\bRunChart\x12\x19.glint.v1.RunChartRequest\x1a\x1a.glint.v1.RunChartResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"ListCharts\x12\x1b.glint.v1.ListChartsRequest\x1a\x1c.glint.v1.ListChartsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12R\n" +
+	"\vCreateChart\x12\x1c.glint.v1.CreateChartRequest\x1a\x1d.glint.v1.CreateChartResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12R\n" +
+	"\vUpdateChart\x12\x1c.glint.v1.UpdateChartRequest\x1a\x1d.glint.v1.UpdateChartResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12R\n" +
+	"\vRenameChart\x12\x1c.glint.v1.RenameChartRequest\x1a\x1d.glint.v1.RenameChartResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12L\n" +
+	"\tMoveChart\x12\x1a.glint.v1.MoveChartRequest\x1a\x1b.glint.v1.MoveChartResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12R\n" +
+	"\vDeleteChart\x12\x1c.glint.v1.DeleteChartRequest\x1a\x1d.glint.v1.DeleteChartResponse\"\x06\x8a\xb5\x18\x02\b\x03\x12R\n" +
+	"\vCountCharts\x12\x1c.glint.v1.CountChartsRequest\x1a\x1d.glint.v1.CountChartsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12I\n" +
+	"\bRunChart\x12\x19.glint.v1.RunChartRequest\x1a\x1a.glint.v1.RunChartResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_chart_proto_rawDescOnce sync.Once
@@ -1576,6 +1576,7 @@ func file_glint_v1_chart_proto_init() {
 	}
 	file_glint_v1_dashboard_proto_init()
 	file_glint_v1_filter_proto_init()
+	file_glint_v1_mcp_proto_init()
 	file_glint_v1_query_proto_init()
 	file_glint_v1_chart_proto_msgTypes[20].OneofWrappers = []any{
 		(*ChartFilterValue_Time)(nil),

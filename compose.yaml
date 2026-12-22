@@ -24,6 +24,8 @@ services:
       ENCRYPTION_KEY: ${DEV_POCKETID_ENCRYPTION_KEY:-}
       # Lets scripts/setup-secrets.sh register Glint.
       STATIC_API_KEY: ${DEV_POCKETID_API_KEY:-}
+      # The AI apps that may ask for access to Glint through MCP.
+      CIMD_URL_ALLOWLIST: '["https://claude.ai/oauth/*","https://chatgpt.com/oauth/*","https://vscode.dev/oauth/*"]'
       ANALYTICS_DISABLED: "true"
       VERSION_CHECK_DISABLED: "true"
     ports: ["127.0.0.1:1411:1411"]

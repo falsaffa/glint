@@ -9,7 +9,7 @@
 - Auth:
   - PocketID natively supported
   - Should support Google auth (postponed; PocketID comes first)
-  - Session token for client authentication, not JWT
+  - Session token for client authentication, not JWT. AI apps are the exception: they use JWTs that PocketID issues.
 
 ## Backend
 

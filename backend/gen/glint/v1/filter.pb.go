@@ -1403,7 +1403,7 @@ var File_glint_v1_filter_proto protoreflect.FileDescriptor
 
 const file_glint_v1_filter_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/filter.proto\x12\bglint.v1\"h\n" +
+	"\x15glint/v1/filter.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"h\n" +
 	"\x17ListFilterValuesRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x16\n" +
@@ -1502,10 +1502,10 @@ const file_glint_v1_filter_proto_rawDesc = "" +
 	"\x0eTIME_UNIT_WEEK\x10\x02\x12\x13\n" +
 	"\x0fTIME_UNIT_MONTH\x10\x03\x12\x15\n" +
 	"\x11TIME_UNIT_QUARTER\x10\x04\x12\x12\n" +
-	"\x0eTIME_UNIT_YEAR\x10\x052\xb6\x01\n" +
-	"\rFilterService\x12J\n" +
-	"\vFindFilters\x12\x1c.glint.v1.FindFiltersRequest\x1a\x1d.glint.v1.FindFiltersResponse\x12Y\n" +
-	"\x10ListFilterValues\x12!.glint.v1.ListFilterValuesRequest\x1a\".glint.v1.ListFilterValuesResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x0eTIME_UNIT_YEAR\x10\x052\xc6\x01\n" +
+	"\rFilterService\x12R\n" +
+	"\vFindFilters\x12\x1c.glint.v1.FindFiltersRequest\x1a\x1d.glint.v1.FindFiltersResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12a\n" +
+	"\x10ListFilterValues\x12!.glint.v1.ListFilterValuesRequest\x1a\".glint.v1.ListFilterValuesResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_filter_proto_rawDescOnce sync.Once
@@ -1583,6 +1583,7 @@ func file_glint_v1_filter_proto_init() {
 	if File_glint_v1_filter_proto != nil {
 		return
 	}
+	file_glint_v1_mcp_proto_init()
 	file_glint_v1_filter_proto_msgTypes[7].OneofWrappers = []any{
 		(*FilterValue_Time)(nil),
 		(*FilterValue_Text)(nil),

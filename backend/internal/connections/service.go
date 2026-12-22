@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -278,7 +279,14 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 	}
 	res := &glintv1.GetSchemaResponse{}
 	for _, t := range tables {
+		if len(req.Msg.Tables) > 0 && !slices.Contains(req.Msg.Tables, t.Name) && !slices.Contains(req.Msg.Tables, t.Schema+"."+t.Name) {
+			continue
+		}
 		out := &glintv1.Table{Id: t.ID, Schema: t.Schema, Name: t.Name, Kind: tableKinds[t.Kind], Comment: t.Comment}
+		if req.Msg.NamesOnly {
+			res.Tables = append(res.Tables, out)
+			continue
+		}
 		for _, c := range t.Columns {
 			out.Columns = append(out.Columns, &glintv1.Column{
 				Name: c.Name, Type: c.Type, Nullable: c.Nullable, PrimaryKey: c.PrimaryKeyPosition != nil, Comment: c.Comment,

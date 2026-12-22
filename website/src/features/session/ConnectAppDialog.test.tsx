@@ -1,0 +1,68 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { renderRoutes } from '../../test-utils';
+import { reachableFromCloud } from './appSetup';
+import { UserMenu } from './UserMenu';
+
+const api = vi.hoisted(() => ({ getAppSetup: vi.fn() }));
+vi.mock('../../api/clients', () => ({ appClient: api, sessionClient: api }));
+
+beforeEach(() => {
+  api.getAppSetup.mockReset().mockResolvedValue({
+    mcpUrl: 'http://localhost:1230/mcp',
+    clientId: 'glint-mcp',
+  });
+});
+
+async function open() {
+  renderRoutes(
+    [
+      {
+        path: '*',
+        element: <UserMenu user={{ id: '1', name: 'Tess Ting', email: '' }} />,
+      },
+    ],
+    '/',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Tess Ting' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Connect AI apps (MCP)' }));
+  await screen.findByRole('dialog', { name: 'Connect AI apps (MCP)' });
+}
+
+test('the commands ask only for reading until making changes is chosen', async () => {
+  await open();
+  expect(await screen.findByText(/"scopes":"read"/)).toBeTruthy();
+  expect(screen.getByText(/untick it/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Read and make changes' }));
+  expect(screen.getByText(/^claude mcp add-json/).textContent).toBe(
+    `claude mcp add-json glint '{"type":"http","url":"http://localhost:1230/mcp","oauth":{"clientId":"glint-mcp","scopes":"read change"}}'\nclaude mcp login glint`,
+  );
+  expect(screen.getByText(/Leave “Make changes” ticked/)).toBeTruthy();
+});
+
+test('says when apps in the cloud can’t reach Glint', async () => {
+  await open();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Claude and ChatGPT' }));
+  expect(screen.getByText('These apps can’t reach this Glint')).toBeTruthy();
+  expect(reachableFromCloud('https://mcp.glint.example/mcp')).toBe(true);
+  expect(reachableFromCloud('http://mcp.glint.example/mcp')).toBe(false);
+  expect(reachableFromCloud('https://localhost:1230/mcp')).toBe(false);
+});
+
+test('shows why the steps couldn’t be loaded', async () => {
+  api.getAppSetup.mockRejectedValue(new Error('offline'));
+  await open();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+});
+
+test('the icon copies the text, and says so', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+  await open();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Other' }));
+  fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[0]!);
+  expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+  expect(writeText).toHaveBeenCalledWith('http://localhost:1230/mcp');
+  vi.unstubAllGlobals();
+});

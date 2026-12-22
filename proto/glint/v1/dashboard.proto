@@ -3,6 +3,7 @@ syntax = "proto3";
 package glint.v1;
 
 import "glint/v1/filter.proto";
+import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -12,18 +13,37 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // A dashboard's charts are copies, never links to saved charts. Query results
 // are never saved.
 service DashboardService {
-  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse);
-  rpc CreateDashboard(CreateDashboardRequest) returns (CreateDashboardResponse);
+  // GetDashboard returns a dashboard's charts, layout, and filters, but no data.
+  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // CreateDashboard saves a new dashboard in a folder.
+  rpc CreateDashboard(CreateDashboardRequest) returns (CreateDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_ADDS};
+  }
   // UpdateDashboard replaces a dashboard and all of its charts. It fails with
   // ABORTED if the dashboard was saved since the given version.
-  rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse);
-  rpc RenameDashboard(RenameDashboardRequest) returns (RenameDashboardResponse);
-  rpc MoveDashboard(MoveDashboardRequest) returns (MoveDashboardResponse);
+  rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // RenameDashboard changes only a dashboard's name.
+  rpc RenameDashboard(RenameDashboardRequest) returns (RenameDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // MoveDashboard moves a dashboard to another folder. Everyone can see what's
+  // in a folder that isn't private.
+  rpc MoveDashboard(MoveDashboardRequest) returns (MoveDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
   // DeleteDashboard deletes a dashboard and its charts.
-  rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse);
+  rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
   // RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
   // server has. Abandoning the call cancels it.
-  rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse);
+  rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
 }
 
 // The grid is 32 columns wide, with no limit on rows.
@@ -45,7 +65,7 @@ message DashboardChart {
   string connection_id = 4;
   string sql = 5;
   // The chart config as JSON, in any version from 1 to the latest.
-  string config = 6;
+  string config = 6 [(chart_config) = true];
   GridPlace place = 7;
   // Names for conditions in its SQL whose values can change, as a saved
   // chart's are. A copy of a saved chart keeps them.

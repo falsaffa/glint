@@ -42,6 +42,8 @@ const (
 
 // SchemaServiceClient is a client for the glint.v1.SchemaService service.
 type SchemaServiceClient interface {
+	// GetSchema returns the tables, columns, and foreign keys of a customer
+	// database, as of its last sync.
 	GetSchema(context.Context, *connect.Request[v1.GetSchemaRequest]) (*connect.Response[v1.GetSchemaResponse], error)
 	// SyncSchema starts a sync in the background. Follow it with GetConnection.
 	SyncSchema(context.Context, *connect.Request[v1.SyncSchemaRequest]) (*connect.Response[v1.SyncSchemaResponse], error)
@@ -91,6 +93,8 @@ func (c *schemaServiceClient) SyncSchema(ctx context.Context, req *connect.Reque
 
 // SchemaServiceHandler is an implementation of the glint.v1.SchemaService service.
 type SchemaServiceHandler interface {
+	// GetSchema returns the tables, columns, and foreign keys of a customer
+	// database, as of its last sync.
 	GetSchema(context.Context, *connect.Request[v1.GetSchemaRequest]) (*connect.Response[v1.GetSchemaResponse], error)
 	// SyncSchema starts a sync in the background. Follow it with GetConnection.
 	SyncSchema(context.Context, *connect.Request[v1.SyncSchemaRequest]) (*connect.Response[v1.SyncSchemaResponse], error)

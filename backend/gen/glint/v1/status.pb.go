@@ -113,14 +113,14 @@ var File_glint_v1_status_proto protoreflect.FileDescriptor
 
 const file_glint_v1_status_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/status.proto\x12\bglint.v1\"\x12\n" +
+	"\x15glint/v1/status.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\x12\n" +
 	"\x10GetStatusRequest\"O\n" +
 	"\x11GetStatusResponse\x12\x1f\n" +
 	"\vdatabase_ok\x18\x01 \x01(\bR\n" +
 	"databaseOk\x12\x19\n" +
-	"\bqueue_ok\x18\x02 \x01(\bR\aqueueOk2U\n" +
-	"\rStatusService\x12D\n" +
-	"\tGetStatus\x12\x1a.glint.v1.GetStatusRequest\x1a\x1b.glint.v1.GetStatusResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\bqueue_ok\x18\x02 \x01(\bR\aqueueOk2]\n" +
+	"\rStatusService\x12L\n" +
+	"\tGetStatus\x12\x1a.glint.v1.GetStatusRequest\x1a\x1b.glint.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_status_proto_rawDescOnce sync.Once
@@ -154,6 +154,7 @@ func file_glint_v1_status_proto_init() {
 	if File_glint_v1_status_proto != nil {
 		return
 	}
+	file_glint_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

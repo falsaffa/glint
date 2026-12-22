@@ -43,6 +43,8 @@ type fakeProvider struct {
 	deny bool
 	// nonce replaces the requested nonce when set.
 	nonce string
+	// sign makes a token from claims, as the provider would.
+	sign func(claims map[string]any) string
 }
 
 func newFakeProvider(t *testing.T) *fakeProvider {
@@ -52,14 +54,20 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 		t.Fatal(err)
 	}
 	f := &fakeProvider{email: "tess@example.com"}
+	f.sign = func(claims map[string]any) string {
+		data, _ := json.Marshal(claims)
+		return oidctest.SignIDToken(key, "k", oidc.RS256, string(data))
+	}
 	keys := &oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: key.Public(), KeyID: "k", Algorithm: oidc.RS256}}}
 	var challenge, nonce string
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
 			"issuer": f.url, "authorization_endpoint": f.url + "/authorize", "token_endpoint": f.url + "/token",
 			"jwks_uri": f.url + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"},
+			"response_types_supported": []string{"code"}, "code_challenge_methods_supported": []string{"S256"},
 		})
 	})
 	mux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
@@ -84,13 +92,13 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 		if f.nonce != "" {
 			nonce = f.nonce
 		}
-		claims, _ := json.Marshal(map[string]any{
+		token := f.sign(map[string]any{
 			"iss": f.url, "aud": "glint", "sub": "subject-1", "exp": time.Now().Add(time.Hour).Unix(),
 			"nonce": nonce, "email": f.email, "name": "Tess Ting",
 		})
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
-			"access_token": "a", "token_type": "Bearer", "id_token": oidctest.SignIDToken(key, "k", oidc.RS256, string(claims)),
+			"access_token": "a", "token_type": "Bearer", "id_token": token,
 		})
 	})
 	mux.Handle("/", keys)

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/mcp.proto";
+
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // FilterService finds the conditions in a query's SQL that a Chart Filter can
@@ -9,10 +11,14 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // PostgreSQL parser and doesn't run it.
 service FilterService {
   // FindFilters lists the conditions in sql that can be filtered.
-  rpc FindFilters(FindFiltersRequest) returns (FindFiltersResponse);
+  rpc FindFilters(FindFiltersRequest) returns (FindFiltersResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
   // ListFilterValues reads the values a text target's column holds, so a
   // picker can offer them. It runs a read-only query on the database.
-  rpc ListFilterValues(ListFilterValuesRequest) returns (ListFilterValuesResponse);
+  rpc ListFilterValues(ListFilterValuesRequest) returns (ListFilterValuesResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
 }
 
 message ListFilterValuesRequest {

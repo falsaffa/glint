@@ -12,11 +12,11 @@ Read before starting work:
 | Command | Does |
 |---|---|
 | `make install` | Install dependencies |
-| `make secrets` | Create any missing local secrets in 1Password, and register Glint with the local PocketID. Safe to repeat |
+| `make secrets` | Create any missing local secrets in 1Password, and register Glint and its MCP server with the local PocketID. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434) |
 | `make lint` | Formatting, types, and static checks |
-| `make generate` | Regenerate code after changing `proto/`, or the chart config |
+| `make generate` | Regenerate code and MCP tools after changing `proto/`, or the chart config |
 | `make image` | Build the Docker image |
 
 ## Layout
@@ -29,7 +29,7 @@ Read before starting work:
 
 ## Ports
 
-1228 website (and API on the same origin), 1229 API only, 1230 reserved for MCP. Local development also uses 5432 (Postgres) and 1411 (PocketID).
+1228 website (and API on the same origin), 1229 API only, 1230 MCP. Local development also uses 5432 (Postgres) and 1411 (PocketID).
 
 ## Rules
 
@@ -40,6 +40,9 @@ Read before starting work:
 - `/playground/charts` is public, so it must never call the API.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
+- MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/009-mcp.md`.
+- AI apps can read and add connections, but never change or delete them. No other method that takes or returns a password or token may be exposed over MCP.
+- AI apps get their access tokens, which are JWTs, from PocketID. Glint only checks them (`backend/internal/auth/apps.go`). The website still uses session tokens.
 - All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
 - Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Never store or log rows from a customer's database.

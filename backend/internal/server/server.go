@@ -4,6 +4,7 @@ package server
 import (
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/mcpserver"
 )
 
 // Services implement the API. Tests can leave out those they don't use.
@@ -24,17 +26,20 @@ type Services struct {
 	Folders     *folders.Service
 	Charts      *charts.Service
 	Dashboards  *dashboards.Service
+	// AppAddress is where AI apps reach the MCP server. It has no path.
+	AppAddress *url.URL
 }
 
 // maxRequestBytes is far more than any real query needs.
 const maxRequestBytes = 1 << 20
 
-// API serves ConnectRPC, gRPC, and gRPC-Web, plus sign-in and a health check.
-func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux {
-	// Everything on rpc needs a session.
+// methods serves every API method, for a user that is already in the request's
+// context. Never serve it without a check in front.
+func methods(a *auth.Auth, services Services, database, queue Check) http.Handler {
 	rpc := http.NewServeMux()
 	limit := connect.WithReadMaxBytes(maxRequestBytes)
 	rpc.Handle(glintv1connect.NewSessionServiceHandler(&auth.SessionService{Auth: a}, limit))
+	rpc.Handle(glintv1connect.NewAppServiceHandler(&appService{address: services.AppAddress}, limit))
 	conns := services.Connections
 	rpc.Handle(glintv1connect.NewConnectionServiceHandler(conns, limit))
 	rpc.Handle(glintv1connect.NewSchemaServiceHandler(conns, limit))
@@ -44,9 +49,20 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
+	return rpc
+}
 
+// MCP serves AI apps at services.AppAddress. Its tools call the same methods as
+// API, and need an access token in place of a session.
+func MCP(a *auth.Auth, services Services, database, queue Check) (http.Handler, error) {
+	return mcpserver.New(methods(a, services, database, queue), a, services.AppAddress)
+}
+
+// API serves ConnectRPC, gRPC, and gRPC-Web, plus sign-in and a health check.
+func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.Handle("/", a.Require(rpc))
+	// Every method needs a session.
+	mux.Handle("/", a.Require(methods(a, services, database, queue)))
 	a.Register(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if !passes(r.Context(), "database", database) || !passes(r.Context(), "queue", queue) {

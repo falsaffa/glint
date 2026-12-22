@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -25,10 +26,14 @@ type Config struct {
 	ClientPort string
 	// RPCPort serves only the API.
 	RPCPort string
+	// MCPPort serves AI apps.
+	MCPPort string
 	// WebDir holds the built website. When empty, ClientPort is not opened.
 	WebDir string
 	// BaseURL is the address people open Glint at. Sign-in redirects back to it.
 	BaseURL *url.URL
+	// MCPURL is the address AI apps reach MCPPort at, without a path.
+	MCPURL *url.URL
 	// EncryptionKey protects stored connection passwords.
 	EncryptionKey string
 	// QueryLimits apply to every query on a customer's database.
@@ -61,6 +66,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Host:             or("GLINT_HOST", "127.0.0.1"),
 		ClientPort:       or("GLINT_CLIENT_PORT", "1228"),
 		RPCPort:          or("GLINT_RPC_PORT", "1229"),
+		MCPPort:          or("GLINT_MCP_PORT", "1230"),
 		WebDir:           getenv("GLINT_WEB_DIR"),
 	}
 	if cfg.DatabaseURL == "" {
@@ -71,6 +77,12 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.BaseURL, err = url.Parse(or("GLINT_BASE_URL", "http://localhost:1228"))
 	if err != nil || cfg.BaseURL.Host == "" || (cfg.BaseURL.Scheme != "http" && cfg.BaseURL.Scheme != "https") {
 		return Config{}, errors.New("GLINT_BASE_URL must be a full http or https address")
+	}
+
+	cfg.MCPURL, err = url.Parse(or("GLINT_MCP_URL", "http://localhost:1230"))
+	if err != nil || cfg.MCPURL.Host == "" || strings.Trim(cfg.MCPURL.Path, "/") != "" || cfg.MCPURL.RawQuery != "" ||
+		(cfg.MCPURL.Scheme != "http" && cfg.MCPURL.Scheme != "https") {
+		return Config{}, errors.New("GLINT_MCP_URL must be a full http or https address without a path")
 	}
 
 	cfg.EncryptionKey = getenv("GLINT_ENCRYPTION_KEY")

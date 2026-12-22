@@ -225,3 +225,11 @@ export function CollapseAllIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m5 13 4.5 4.5L19 7" />
+    </Icon>
+  );
+}
