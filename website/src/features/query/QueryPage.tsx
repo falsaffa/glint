@@ -314,7 +314,6 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   // results are drawn. All stay mounted, so switching keeps what's open in each.
   const leftPane = (
     <Tabs
-      variant="outline"
       value={tab}
       onChange={(value) => value && setTab(value as LeftTab)}
       h="100%"
