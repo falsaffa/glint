@@ -31,7 +31,8 @@ export function ChartHeading() {
         minRows={1}
         maxRows={4}
         onChange={(event) => dispatch(descriptionChanged(event.currentTarget.value))}
-        styles={{ input: { paddingBlock: 0, color: 'var(--mantine-color-dimmed)' } }}
+        // No room kept below the text, so the chart editor sits close under it.
+        styles={{ input: { paddingBlock: 0, minHeight: 0, color: 'var(--mantine-color-dimmed)' } }}
       />
     </Stack>
   );
