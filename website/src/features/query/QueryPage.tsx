@@ -304,7 +304,8 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       justify="space-between"
       wrap="nowrap"
       h={36}
-      px={4}
+      pl={4}
+      pr={6}
       style={{
         border: '1px solid var(--mantine-color-default-border)',
         borderRadius: sqlHidden ? 'var(--mantine-radius-sm)' : 'var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0',
@@ -330,18 +331,27 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       </Tooltip>
       {/* A chart whose database was deleted needs one chosen, even with the SQL hidden. */}
       {(!sqlHidden || !connection) && (
-        <Select
-          size="xs"
-          variant="filled"
-          w={220}
-          aria-label="Database"
-          data={connections.map((c) => ({ value: c.id, label: c.name }))}
-          value={connectionId}
-          placeholder="Choose a database"
-          error={!connection}
-          allowDeselect={false}
-          onChange={(id) => id && onConnectionChange(id)}
-        />
+        <Group gap={6} wrap="nowrap">
+          <Text component="label" htmlFor="database" size="xs" c="dimmed">
+            Database:
+          </Text>
+          <Select
+            id="database"
+            // Read out without the colon.
+            aria-label="Database"
+            size="xs"
+            variant="filled"
+            w={200}
+            // Shorter than the header, so it has room around it.
+            styles={{ input: { height: 24, minHeight: 24 } }}
+            data={connections.map((c) => ({ value: c.id, label: c.name }))}
+            value={connectionId}
+            placeholder="Choose a database"
+            error={!connection}
+            allowDeselect={false}
+            onChange={(id) => id && onConnectionChange(id)}
+          />
+        </Group>
       )}
     </Group>
   );
