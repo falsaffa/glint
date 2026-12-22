@@ -15,6 +15,7 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 | Idea | Status | In short |
 |---|---|---|
 | [Lift](lift.md) | Trying | What you're about to use comes off the page. |
+| [Corners](corners.md) | Trying | No sharp corners: every surface, even a highlight, is rounded. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
 

@@ -253,6 +253,21 @@ test('lists the charts in a folder after its folders', async () => {
   expect(within(table).getAllByText(/^Ada, /)).toHaveLength(2);
 });
 
+test('a row opens what it lists when clicked anywhere, but its menu stays its own', async () => {
+  charts.f = [chart('k1', 'Shares', 'f', { type: 'pie' })];
+  const { router } = renderBrowse('/browse/f');
+  const row = (await screen.findByRole('link', { name: 'Shares' })).closest('tr')!;
+
+  // The menu's button and items do their own thing.
+  fireEvent.click(within(row).getByRole('button', { name: 'Actions for Shares' }));
+  expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeTruthy();
+  expect(router.state.location.pathname).toBe('/browse/f');
+
+  // Anywhere else on the row opens the chart, as its name does.
+  fireEvent.click(within(row).getByText('Pie chart'));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/charts/k1'));
+});
+
 test('renames, moves, and deletes a chart', async () => {
   charts.f = [chart('k1', 'Shares', 'f')];
   api.previewMove.mockResolvedValue(changes([everyone, FolderAccess.EDITOR, FolderAccess.UNSPECIFIED]));

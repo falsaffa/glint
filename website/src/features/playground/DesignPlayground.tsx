@@ -7,6 +7,7 @@ import {
   Container,
   Group,
   Menu,
+  NavLink,
   Paper,
   Radio,
   SegmentedControl,
@@ -197,6 +198,41 @@ function Lift() {
           <ChartCard type="table" name="Top customers" saved="Ada, in March" />
           <ChartCard type="series" name="Active users" saved="Cy, in March" />
         </SimpleGrid>
+      </Section>
+
+      <Section
+        title="Rows and lists"
+        intro="As in Browse: a folder in the tree, or a row that opens a chart, is highlighted and lifts as one rounded piece. Nothing here has sharp corners, not even a highlight. The open folder is marked by its color."
+      >
+        <Group align="flex-start" gap="xl" wrap="nowrap">
+          <Stack gap={2} w={220} style={{ flexShrink: 0 }}>
+            <NavLink component="button" type="button" label="Finance" active />
+            <NavLink component="button" type="button" label="Operations" data-lift="lifted" />
+            <NavLink component="button" type="button" label="Marketing" />
+          </Stack>
+          <Table verticalSpacing="sm" withRowBorders={false} style={{ flex: 1 }}>
+            <Table.Tbody>
+              {[
+                { name: 'Revenue by month', kind: 'Bar and line chart', lift: undefined },
+                { name: 'Sales by city', kind: 'Pie chart', lift: 'lifted' },
+                { name: 'Top customers', kind: 'Table', lift: undefined },
+              ].map((row) => (
+                <Table.Tr key={row.name} className="glint-lift-row" data-lift={row.lift}>
+                  <Table.Td>
+                    <Text size="sm" c="blue">
+                      {row.name}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {row.kind}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Group>
       </Section>
 
       <Section

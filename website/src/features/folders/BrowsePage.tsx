@@ -18,7 +18,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { chartClient, dashboardClient, folderClient } from '../../api/clients';
@@ -401,7 +401,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
           </Text>
         </Card>
       ) : (
-        <Table verticalSpacing="sm" highlightOnHover>
+        <Table verticalSpacing="sm" withRowBorders={false}>
           <Table.Thead>
             <Table.Tr>
               <SortHeader by="name" sort={sort} onSort={setSort}>
@@ -420,6 +420,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
             {inside.map((child) => (
               <Row
                 key={child.id}
+                to={`/browse/${child.id}`}
                 icon={<FolderIcon />}
                 name={
                   <Anchor component={Link} to={`/browse/${child.id}`}>
@@ -438,6 +439,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
             {chartRows.map((chart) => (
               <Row
                 key={chart.id}
+                to={`/${chart.kind === 'dashboard' ? 'dashboards' : 'charts'}/${chart.id}`}
                 icon={(() => {
                   const Icon = chart.kind === 'dashboard' ? DashboardIcon : chartIconOf(chart.type);
                   return <Icon />;
@@ -537,6 +539,8 @@ function SortHeader({ by, sort, onSort, children }: SortHeaderProps) {
 }
 
 interface RowProps {
+  /** Where the row goes: clicking anywhere on it opens this, as its name's link does. */
+  to: string;
   icon: ReactNode;
   name: ReactNode;
   kind: string;
@@ -548,12 +552,34 @@ interface RowProps {
   children: ReactNode;
 }
 
-function Row({ icon, name, kind, saved, bookmark, rowProps, children }: RowProps) {
+/** Clicks on these do their own thing, not the row's. Menus count, though they're in a portal, since React passes their clicks up. */
+const ownClicks = 'a, button, input, [role="menu"], [role="menuitem"], [role="dialog"]';
+
+/**
+ * A folder, chart, or dashboard. It lifts when the pointer or keyboard is on
+ * it, and opens when clicked anywhere, so lifting keeps its promise.
+ */
+function Row({ to, icon, name, kind, saved, bookmark, rowProps, children }: RowProps) {
+  const navigate = useNavigate();
   // The bookmark icon shows on the row being looked at, and on those bookmarked.
   const [active, setActive] = useState(false);
+  const open = (event: MouseEvent<HTMLTableRowElement>) => {
+    const target = event.target as HTMLElement;
+    // Leave selecting text alone, and a click meant for something in the row.
+    if (target.closest(ownClicks) || !window.getSelection()?.isCollapsed) {
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) {
+      window.open(to, '_blank', 'noopener');
+      return;
+    }
+    void navigate(to);
+  };
   return (
     <Table.Tr
       {...rowProps}
+      className="glint-lift-row"
+      onClick={open}
       onMouseEnter={() => setActive(true)}
       onMouseLeave={() => setActive(false)}
       onFocus={() => setActive(true)}

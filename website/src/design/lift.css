@@ -21,6 +21,8 @@
   --glint-lift-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   /* How far it rises. Small: it should feel like a card coming up, not jumping. */
   --glint-lift-rise: -2px;
+  /* No sharp corners: see docs/design-system/corners.md. A highlighted row or list item uses this. */
+  --glint-radius-item: var(--mantine-radius-md);
   /* Pressed stays just off the page, so the press is felt without landing. */
   --glint-lift-rise-pressed: -1px;
   --glint-lift-rise-floating: -4px;
@@ -35,6 +37,9 @@
   --glint-shadow-pressed: 0 1px 2px rgb(16 24 40 / 20%), 0 3px 8px -2px rgb(16 24 40 / 26%);
   --glint-shadow-pressed-card: 0 1px 3px rgb(16 24 40 / 18%), 0 6px 14px -4px rgb(16 24 40 / 30%);
   --glint-shadow-floating: 0 2px 6px rgb(16 24 40 / 8%), 0 18px 36px -8px rgb(16 24 40 / 22%);
+  /* The same levels as filters, for table rows, whose shadow must follow the rounded ends their cells draw. */
+  --glint-drop-lifted: drop-shadow(0 1px 1px rgb(16 24 40 / 8%)) drop-shadow(0 6px 8px rgb(16 24 40 / 12%));
+  --glint-drop-pressed: drop-shadow(0 1px 1px rgb(16 24 40 / 20%)) drop-shadow(0 2px 4px rgb(16 24 40 / 18%));
 }
 
 /* Shadows barely show on a dark page, so there a lifted element also lightens,
@@ -47,6 +52,8 @@
   --glint-shadow-pressed-card: 0 1px 3px rgb(0 0 0 / 60%), 0 6px 14px -4px rgb(0 0 0 / 75%), var(--glint-lit);
   --glint-shadow-floating:
     0 4px 10px rgb(0 0 0 / 45%), 0 24px 48px -8px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 7%);
+  --glint-drop-lifted: drop-shadow(0 1px 1px rgb(0 0 0 / 40%)) drop-shadow(0 6px 10px rgb(0 0 0 / 55%));
+  --glint-drop-pressed: drop-shadow(0 1px 1px rgb(0 0 0 / 55%)) drop-shadow(0 2px 4px rgb(0 0 0 / 60%));
 }
 
 /* A card-sized surface, such as a chart card or a dashboard box. */
@@ -86,12 +93,65 @@
   transform: none;
 }
 
+/* Mantine highlights a list item only on a real hover. Held lifted, as in the playground, it matches. */
+.mantine-NavLink-root.glint-lift[data-lift='lifted']:not([data-active]) {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/*
+ * Rows: a table row that opens something lifts as one piece, with rounded ends.
+ * A row can't round its own corners, so its first and last cells do, the
+ * cells carry the highlight, and the shadow is a filter that follows them.
+ * Keyboard focus anywhere in the row lifts it too.
+ */
+.glint-lift-row {
+  cursor: pointer;
+  transition-property: transform, filter;
+  transition-duration: var(--glint-lift-duration);
+  transition-timing-function: var(--glint-lift-ease);
+}
+.glint-lift-row > td {
+  transition: background-color var(--glint-lift-duration) var(--glint-lift-ease);
+}
+.glint-lift-row > td:first-child {
+  border-start-start-radius: var(--glint-radius-item);
+  border-end-start-radius: var(--glint-radius-item);
+}
+.glint-lift-row > td:last-child {
+  border-start-end-radius: var(--glint-radius-item);
+  border-end-end-radius: var(--glint-radius-item);
+}
+.glint-lift-row:where(:hover, :has(:focus-visible), [data-lift='lifted'], [data-lift='pressed']) {
+  /* Mantine's hover highlight is on the row, with square corners: the cells take it over. */
+  background-color: transparent !important;
+}
+.glint-lift-row:where(:hover, :has(:focus-visible), [data-lift='lifted'], [data-lift='pressed']) > td {
+  background-color: var(--glint-row-surface);
+}
+.glint-lift-row:where(:hover, :has(:focus-visible), [data-lift='lifted']) {
+  filter: var(--glint-drop-lifted);
+  transform: translateY(var(--glint-lift-rise));
+}
+.glint-lift-row:where(:active, [data-lift='pressed']) {
+  filter: var(--glint-drop-pressed);
+  transform: translateY(var(--glint-lift-rise-pressed));
+}
+
+/* The same highlight a lifted list item has, so rows and the folder tree match. */
+.glint-lift-row {
+  --glint-row-surface: var(--mantine-color-default-hover);
+}
+
 /* Motion is a nicety. Without it, the shadow alone says what's lifted. */
 @media (prefers-reduced-motion: reduce) {
   .glint-lift {
     transition-duration: 0ms;
   }
-  .glint-lift:where(:hover, :focus-visible, :active, [data-lift]) {
+  .glint-lift:where(:hover, :focus-visible, :active, [data-lift]),
+  .glint-lift-row:where(:hover, :has(:focus-visible), :active, [data-lift]) {
     transform: none !important;
+  }
+  .glint-lift-row {
+    transition-duration: 0ms;
   }
 }

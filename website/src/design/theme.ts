@@ -1,4 +1,15 @@
-import { ActionIcon, Button, Combobox, createTheme, HoverCard, Menu, Modal, Popover, RadioCard } from '@mantine/core';
+import {
+  ActionIcon,
+  Button,
+  Combobox,
+  createTheme,
+  HoverCard,
+  Menu,
+  Modal,
+  NavLink,
+  Popover,
+  RadioCard,
+} from '@mantine/core';
 
 /**
  * Glint's Mantine theme. See docs/design-system/ for the reasoning behind it.
@@ -26,6 +37,11 @@ export const theme = createTheme({
       classNames: (_theme, props) => ({ root: lifts(props.variant) }),
     }),
     RadioCard: RadioCard.extend({ classNames: { card: 'glint-lift glint-card' } }),
+    // A folder in a tree, or any item in a list of links: it lifts, with rounded corners, like a row.
+    NavLink: NavLink.extend({
+      classNames: { root: 'glint-lift' },
+      styles: { root: { borderRadius: 'var(--glint-radius-item)' } },
+    }),
     // Already off the page: only their shadow says so.
     Menu: Menu.extend({ classNames: { dropdown: 'glint-floating' } }),
     Popover: Popover.extend({ classNames: { dropdown: 'glint-floating' } }),
