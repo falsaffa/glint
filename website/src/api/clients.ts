@@ -2,6 +2,7 @@ import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/
 import { createConnectTransport } from '@connectrpc/connect-web';
 
 import { AppService } from '../gen/glint/v1/app_pb';
+import { BookmarkService } from '../gen/glint/v1/bookmark_pb';
 import { ChartService } from '../gen/glint/v1/chart_pb';
 import { ConnectionService } from '../gen/glint/v1/connection_pb';
 import { ContentService } from '../gen/glint/v1/content_pb';
@@ -38,6 +39,7 @@ const transport = createConnectTransport({
 });
 
 export const appClient = createClient(AppService, transport);
+export const bookmarkClient = createClient(BookmarkService, transport);
 export const chartClient = createClient(ChartService, transport);
 export const connectionClient = createClient(ConnectionService, transport);
 export const contentClient = createClient(ContentService, transport);

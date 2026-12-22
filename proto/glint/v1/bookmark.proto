@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// BookmarkService keeps each user's own list of bookmarks, in the order they
+// choose. Nobody else sees it.
+service BookmarkService {
+  // ListBookmarks returns what the user bookmarked, in their order. It leaves
+  // out what they can't see any more.
+  rpc ListBookmarks(ListBookmarksRequest) returns (ListBookmarksResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // AddBookmark bookmarks a chart, dashboard, or folder, at the end of the
+  // list. Something already bookmarked stays where it is.
+  rpc AddBookmark(AddBookmarkRequest) returns (AddBookmarkResponse) {
+    option (mcp) = {effect: MCP_EFFECT_ADDS};
+  }
+  // RemoveBookmark removes a bookmark. What it was for isn't changed.
+  rpc RemoveBookmark(RemoveBookmarkRequest) returns (RemoveBookmarkResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // ReorderBookmarks puts bookmarks in the order given. Any left out keep
+  // their places.
+  rpc ReorderBookmarks(ReorderBookmarksRequest) returns (ReorderBookmarksResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+}
+
+enum BookmarkKind {
+  BOOKMARK_KIND_UNSPECIFIED = 0;
+  BOOKMARK_KIND_CHART = 1;
+  BOOKMARK_KIND_DASHBOARD = 2;
+  BOOKMARK_KIND_FOLDER = 3;
+}
+
+// Something that can be bookmarked.
+message BookmarkItem {
+  BookmarkKind kind = 1;
+  // The chart's, dashboard's, or folder's ID.
+  string id = 2;
+}
+
+message Bookmark {
+  BookmarkItem item = 1;
+  string name = 2;
+  // A chart config's type, such as "series". Empty for anything else.
+  string chart_type = 3;
+  // The folder it's in. Empty for a folder at the top.
+  string folder_name = 4;
+}
+
+message ListBookmarksRequest {}
+
+message ListBookmarksResponse {
+  repeated Bookmark bookmarks = 1;
+}
+
+message AddBookmarkRequest {
+  BookmarkItem item = 1;
+}
+
+message AddBookmarkResponse {
+  // The whole list, as it is now.
+  repeated Bookmark bookmarks = 1;
+}
+
+message RemoveBookmarkRequest {
+  BookmarkItem item = 1;
+}
+
+message RemoveBookmarkResponse {
+  // The whole list, as it is now.
+  repeated Bookmark bookmarks = 1;
+}
+
+message ReorderBookmarksRequest {
+  repeated BookmarkItem items = 1;
+}
+
+message ReorderBookmarksResponse {
+  // The whole list, as it is now.
+  repeated Bookmark bookmarks = 1;
+}

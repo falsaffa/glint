@@ -233,3 +233,21 @@ export function CheckIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A ribbon, filled in for something that's bookmarked. */
+export function BookmarkIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <Icon {...props}>
+      <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4.5L6 21z" fill={filled ? 'currentColor' : 'none'} />
+    </Icon>
+  );
+}
+
+/** Two columns of dots, for a handle that drags. */
+export function GripIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01" strokeWidth={3} />
+    </Icon>
+  );
+}

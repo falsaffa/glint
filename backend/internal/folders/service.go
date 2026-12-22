@@ -22,17 +22,24 @@ type Service struct {
 	Store *Store
 }
 
-// toProto describes a folder to the signed-in user. Someone else's My Folder
-// goes by their name.
+// NameFor is what a folder is called for a user. Someone else's My Folder goes
+// by its owner's name.
+func (f Folder) NameFor(userID string) string {
+	if f.MyFolder && f.OwnerID != userID {
+		return cmp.Or(f.OwnerName, "Someone") + "’s Folder"
+	}
+	return f.Name
+}
+
+// toProto describes a folder to the signed-in user.
 func toProto(ctx context.Context, f Folder) *glintv1.Folder {
 	me := auth.CurrentUser(ctx).ID
 	out := &glintv1.Folder{
-		Id: f.ID, Name: f.Name, ParentId: f.ParentID, Private: f.OwnerID == me,
+		Id: f.ID, Name: f.NameFor(me), ParentId: f.ParentID, Private: f.OwnerID == me,
 		MyFolder: f.MyFolder && f.OwnerID == me, Access: f.Level.ToProto(),
 	}
 	if f.MyFolder && f.OwnerID != me {
 		out.SharedMyFolder = true
-		out.Name = cmp.Or(f.OwnerName, "Someone") + "’s Folder"
 	}
 	return out
 }

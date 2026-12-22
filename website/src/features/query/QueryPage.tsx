@@ -26,6 +26,7 @@ import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
+import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { atLeast } from '../folders/foldersSlice';
 import { useRole } from '../session/useRole';
 import { AddConnection } from '../connections/AddConnection';
@@ -509,9 +510,12 @@ export function Workspace({
         <ChartHeading />
         <Group gap="xs" wrap="nowrap">
           {dashboardControls ?? (
-            <Suspense fallback={<Button disabled>Save</Button>}>
-              <SaveControls connectionId={connectionId} />
-            </Suspense>
+            <>
+              {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+              <Suspense fallback={<Button disabled>Save</Button>}>
+                <SaveControls connectionId={connectionId} />
+              </Suspense>
+            </>
           )}
         </Group>
       </Group>
@@ -612,7 +616,10 @@ function ChartViewer() {
   return (
     <Stack gap="sm">
       <div>
-        <Title order={3}>{saved.name || 'Untitled chart'}</Title>
+        <Group gap="xs" wrap="nowrap">
+          <Title order={3}>{saved.name || 'Untitled chart'}</Title>
+          <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />
+        </Group>
         {saved.description && (
           <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
             {saved.description}

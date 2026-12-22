@@ -8,6 +8,8 @@ import { Role } from '../../gen/glint/v1/session_pb';
 import { BrowsePage } from './BrowsePage';
 import { createStore } from '../../store';
 import { renderRoutes } from '../../test-utils';
+import { fetchBookmarks } from '../bookmarks/bookmarksSlice';
+import { BookmarkKind } from '../../gen/glint/v1/bookmark_pb';
 import { fetchCurrentUser } from '../session/sessionSlice';
 
 const api = vi.hoisted(() => ({
@@ -28,8 +30,10 @@ const api = vi.hoisted(() => ({
   renameDashboard: vi.fn(),
   moveDashboard: vi.fn(),
   deleteDashboard: vi.fn(),
+  listBookmarks: vi.fn(),
+  addBookmark: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ folderClient: api, chartClient: api, dashboardClient: api }));
+vi.mock('../../api/clients', () => ({ folderClient: api, chartClient: api, dashboardClient: api, bookmarkClient: api }));
 
 const wire = (id: string, name: string, parentId = '', extra = {}) => ({
   id,
@@ -569,4 +573,40 @@ test('shares a folder', async () => {
     [{ case: 'groupId', value: 'g1' }, FolderAccess.VIEWER],
   ]);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('bookmarks from a row’s icon or menu, for Viewers too', async () => {
+  folders = [
+    wire('f', 'Finance', '', { access: FolderAccess.VIEWER }),
+    wire('r', 'Revenue', 'f', { access: FolderAccess.VIEWER }),
+  ];
+  charts.f = [chart('k1', 'Shares', 'f')];
+  const list: object[] = [];
+  api.listBookmarks.mockReset().mockResolvedValue({ bookmarks: list });
+  api.addBookmark.mockReset().mockImplementation(({ item }: { item: object }) => {
+    list.push({ item, name: 'Some name', chartType: '', folderName: '' });
+    return Promise.resolve({ bookmarks: [...list] });
+  });
+  const { store } = renderBrowse('/browse/f');
+  await store.dispatch(fetchBookmarks());
+  await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
+
+  // The icon shows while pointing at the row, and stays once it's bookmarked.
+  const icon = within(row('Shares')).getByRole('button', { name: 'Bookmark Shares' });
+  expect(icon.style.opacity).toBe('0');
+  fireEvent.mouseEnter(row('Shares'));
+  expect(icon.style.opacity).toBe('1');
+  fireEvent.click(icon);
+  fireEvent.mouseLeave(row('Shares'));
+  expect(icon.style.opacity).toBe('1');
+  expect(api.addBookmark).toHaveBeenLastCalledWith({ item: { kind: BookmarkKind.CHART, id: 'k1' } });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Revenue' }));
+  const menu = await screen.findByRole('menu');
+  expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Bookmark']);
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Bookmark' }));
+  await waitFor(() => expect(api.addBookmark).toHaveBeenLastCalledWith({ item: { kind: BookmarkKind.FOLDER, id: 'r' } }));
+
+  // The folder that's open has one too.
+  expect(screen.getByRole('button', { name: 'Bookmark Finance' }).getAttribute('aria-pressed')).toBe('false');
 });

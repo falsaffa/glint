@@ -13,6 +13,7 @@ import (
 
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/bookmarks"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
@@ -32,6 +33,7 @@ type Services struct {
 	AppAddress *url.URL
 	Settings   *settings.Service
 	Content    *content.Service
+	Bookmarks  *bookmarks.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -53,6 +55,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
+	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 	return rpc

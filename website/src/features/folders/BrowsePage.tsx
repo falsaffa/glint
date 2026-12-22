@@ -27,17 +27,10 @@ import { useRole } from '../session/useRole';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
-import {
-  BarLineChartIcon,
-  ChartIcon,
-  DashboardIcon,
-  FolderIcon,
-  FunnelChartIcon,
-  MatrixChartIcon,
-  PieChartIcon,
-  ScatterChartIcon,
-  TableChartIcon,
-} from '../../components/icons';
+import { chartIconOf } from '../../components/chartIcons';
+import { DashboardIcon, FolderIcon } from '../../components/icons';
+import { BookmarkButton, useBookmark } from '../bookmarks/BookmarkButton';
+import type { BookmarkTarget } from '../bookmarks/bookmarksSlice';
 import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
@@ -55,15 +48,6 @@ type Dialog =
   | { kind: 'rename' | 'move' | 'delete' | 'share'; folder: Folder }
   | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string; changes: AccessChange[] };
-
-const chartIcons: Record<string, typeof ChartIcon> = {
-  series: BarLineChartIcon,
-  pie: PieChartIcon,
-  scatter: ScatterChartIcon,
-  funnel: FunnelChartIcon,
-  table: TableChartIcon,
-  matrix: MatrixChartIcon,
-};
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -317,6 +301,10 @@ const draggedItem = (row: ChartRow): Dragged => ({
   from: row.folderId,
 });
 
+const folderTarget = ({ id, name }: Folder): BookmarkTarget => ({ kind: 'folder', id, name });
+
+const itemTarget = ({ kind, id, name, type }: ChartRow): BookmarkTarget => ({ kind, id, name, chartType: type });
+
 /** Moving or renaming a folder needs Admin on it. My Folders stay where they are. */
 const canMove = (folder: Folder) => atLeast(folder.access, 'admin') && !folder.myFolder && !folder.sharedMyFolder;
 
@@ -386,6 +374,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
         <div>
           <Group gap="xs">
             <Title order={2}>{folder.name}</Title>
+            {!pathOnly && <BookmarkButton target={folderTarget(folder)} />}
             <FolderMenu folder={folder} folders={folders} onAction={onAction} />
           </Group>
           <Text size="sm" c="dimmed">
@@ -438,6 +427,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                   </Anchor>
                 }
                 kind="Folder"
+                bookmark={child.access === 'none' ? undefined : folderTarget(child)}
                 rowProps={
                   canMove(child) ? mergeDragProps(source(draggedFolder(child)), target(child.id)) : target(child.id)
                 }
@@ -449,7 +439,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
               <Row
                 key={chart.id}
                 icon={(() => {
-                  const Icon = chart.kind === 'dashboard' ? DashboardIcon : (chartIcons[chart.type] ?? ChartIcon);
+                  const Icon = chart.kind === 'dashboard' ? DashboardIcon : chartIconOf(chart.type);
                   return <Icon />;
                 })()}
                 rowProps={canEdit ? source(draggedItem(chart)) : undefined}
@@ -469,16 +459,15 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                   </div>
                 }
                 kind={itemKind(chart)}
+                bookmark={itemTarget(chart)}
                 saved={[chart.updatedBy, chart.updatedAt && when.format(chart.updatedAt)].filter(Boolean).join(', ')}
               >
-                {canEdit && (
-                  <ItemMenu
-                    name={chart.name}
-                    onRename={() => onAction({ kind: 'rename-chart', chart })}
-                    onMove={() => onAction({ kind: 'move-chart', chart })}
-                    onDelete={() => onAction({ kind: 'delete-chart', chart })}
-                  />
-                )}
+                <ItemMenu
+                  target={itemTarget(chart)}
+                  onRename={canEdit ? () => onAction({ kind: 'rename-chart', chart }) : undefined}
+                  onMove={canEdit ? () => onAction({ kind: 'move-chart', chart }) : undefined}
+                  onDelete={canEdit ? () => onAction({ kind: 'delete-chart', chart }) : undefined}
+                />
               </Row>
             ))}
           </Table.Tbody>
@@ -552,14 +541,24 @@ interface RowProps {
   name: ReactNode;
   kind: string;
   saved?: string;
+  /** What its bookmark icon is for, if it has one. */
+  bookmark?: BookmarkTarget;
   /** For dragging the row, and dropping on it. */
   rowProps?: Record<string, unknown>;
   children: ReactNode;
 }
 
-function Row({ icon, name, kind, saved, rowProps, children }: RowProps) {
+function Row({ icon, name, kind, saved, bookmark, rowProps, children }: RowProps) {
+  // The bookmark icon shows on the row being looked at, and on those bookmarked.
+  const [active, setActive] = useState(false);
   return (
-    <Table.Tr {...rowProps}>
+    <Table.Tr
+      {...rowProps}
+      onMouseEnter={() => setActive(true)}
+      onMouseLeave={() => setActive(false)}
+      onFocus={() => setActive(true)}
+      onBlur={() => setActive(false)}
+    >
       <Table.Td>
         <Group gap="sm" wrap="nowrap" align="flex-start">
           <Text component="span" c="dimmed" mt={3} style={{ display: 'flex' }}>
@@ -578,7 +577,12 @@ function Row({ icon, name, kind, saved, rowProps, children }: RowProps) {
           {saved}
         </Text>
       </Table.Td>
-      <Table.Td w={1}>{children}</Table.Td>
+      <Table.Td w={1}>
+        <Group gap={4} wrap="nowrap" justify="flex-end">
+          {bookmark && <BookmarkButton target={bookmark} quiet={!active} />}
+          {children}
+        </Group>
+      </Table.Td>
     </Table.Tr>
   );
 }
@@ -594,12 +598,10 @@ function FolderMenu({ folder, folders, onAction }: FolderMenuProps) {
   const admin = atLeast(folder.access, 'admin');
   const movable = canMove(folder);
   const deletable = canDelete(folders, folder);
-  if (!admin && !deletable) {
-    return null;
-  }
   return (
     <ItemMenu
-      name={folder.name}
+      target={folderTarget(folder)}
+      canBookmark={folder.access !== 'none'}
       onShare={admin ? () => onAction({ kind: 'share', folder }) : undefined}
       onRename={movable ? () => onAction({ kind: 'rename', folder }) : undefined}
       onMove={movable ? () => onAction({ kind: 'move', folder }) : undefined}
@@ -609,23 +611,30 @@ function FolderMenu({ folder, folders, onAction }: FolderMenuProps) {
 }
 
 interface ItemMenuProps {
-  name: string;
+  target: BookmarkTarget;
+  canBookmark?: boolean;
   onShare?: () => void;
   onRename?: () => void;
   onMove?: () => void;
   onDelete?: () => void;
 }
 
-/** Share…, Rename, Move…, and Delete, for a folder or a chart: those the user may do. */
-function ItemMenu({ name, onShare, onRename, onMove, onDelete }: ItemMenuProps) {
+/** Bookmark, Share…, Rename, Move…, and Delete, for a folder or a chart: those the user may do. */
+function ItemMenu({ target, canBookmark = true, onShare, onRename, onMove, onDelete }: ItemMenuProps) {
+  const found = useBookmark(target);
+  const bookmark = canBookmark ? found : null;
+  if (!bookmark && !onShare && !onRename && !onMove && !onDelete) {
+    return null;
+  }
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${name}`}>
+        <ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${target.name}`}>
           ⋯
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
+        {bookmark && <Menu.Item onClick={bookmark.toggle}>{bookmark.on ? 'Remove bookmark' : 'Bookmark'}</Menu.Item>}
         {onShare && <Menu.Item onClick={onShare}>Share…</Menu.Item>}
         {onRename && <Menu.Item onClick={onRename}>Rename</Menu.Item>}
         {onMove && <Menu.Item onClick={onMove}>Move…</Menu.Item>}

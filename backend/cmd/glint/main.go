@@ -17,6 +17,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/bookmarks"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
@@ -116,6 +117,7 @@ func run(ctx context.Context) error {
 		AppAddress:  cfg.MCPURL,
 		Settings:    admin,
 		Content:     &content.Service{Folders: folderStore, Charts: chartStore},
+		Bookmarks:   &bookmarks.Service{Store: bookmarks.NewStore(pool)},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

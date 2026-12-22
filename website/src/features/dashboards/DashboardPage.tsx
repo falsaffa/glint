@@ -19,6 +19,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { kindNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
@@ -233,7 +234,10 @@ export function DashboardPage() {
           </Stack>
         ) : (
           <div>
-            <Title order={2}>{saved.name}</Title>
+            <Group gap="xs" wrap="nowrap">
+              <Title order={2}>{saved.name}</Title>
+              <BookmarkButton target={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
+            </Group>
             {saved.description && (
               <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
                 {saved.description}

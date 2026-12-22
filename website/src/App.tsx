@@ -2,6 +2,7 @@ import { Alert, Anchor, AppShell, Button, Center, Group, Loader, Stack, Title } 
 import { lazy, Suspense, useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 
+import { BookmarksMenu } from './features/bookmarks/BookmarksMenu';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
@@ -87,6 +88,7 @@ function SignedInApp() {
               </Title>
             </Anchor>
             <Group component="nav" gap={4} aria-label="Main">
+              <BookmarksMenu />
               {navigation
                 .filter(({ adminOnly }) => !adminOnly || session.user.role === 'admin')
                 .map(({ label, path }) => {
