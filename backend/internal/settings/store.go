@@ -21,7 +21,17 @@ var (
 	ErrInvited = errors.New("already invited")
 	// ErrHasAccount means someone with the email already uses Glint.
 	ErrHasAccount = errors.New("already has an account")
+	// ErrGroupNameTaken means another group has the name.
+	ErrGroupNameTaken = errors.New("group name taken")
+	// ErrEveryone means a change to Everyone, which can't be changed.
+	ErrEveryone = errors.New("everyone can't be changed")
 )
+
+// GroupRef names a group.
+type GroupRef struct {
+	ID   string
+	Name string
+}
 
 // Who can create folders at the top level.
 const (
@@ -42,6 +52,8 @@ type Account struct {
 	Role        auth.Role
 	LastSignIn  time.Time
 	Deactivated bool
+	// Groups are those they're in, other than Everyone.
+	Groups []GroupRef
 }
 
 // Invitation is an invitation not yet used.
@@ -58,6 +70,8 @@ type Invitation struct {
 	ExpiresAt      time.Time
 	InvitedBy      string
 	UsedAt         *time.Time
+	// Groups are those they join on accepting it.
+	Groups []GroupRef
 }
 
 // Store keeps settings, accounts, and invitations in the Glint database.
@@ -85,20 +99,38 @@ func (s *Store) SetGeneral(ctx context.Context, g General) error {
 	return nil
 }
 
-const accountColumns = `id, name, email, role, last_sign_in_at, deactivated_at IS NOT NULL`
+// accountColumns reads a row of users, with the groups they're in.
+const accountColumns = `users.id, users.name, users.email, users.role, users.last_sign_in_at,
+	users.deactivated_at IS NOT NULL,
+	ARRAY(SELECT g.id::text FROM group_members m JOIN groups g ON g.id = m.group_id
+		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id),
+	ARRAY(SELECT g.name FROM group_members m JOIN groups g ON g.id = m.group_id
+		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id)`
 
 func scanAccount(row pgx.Row) (Account, error) {
-	var a Account
-	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated)
+	var (
+		a          Account
+		ids, names []string
+	)
+	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, ErrNotFound
 	}
+	a.Groups = refs(ids, names)
 	return a, err
+}
+
+func refs(ids, names []string) []GroupRef {
+	out := make([]GroupRef, len(ids))
+	for i := range ids {
+		out[i] = GroupRef{ID: ids[i], Name: names[i]}
+	}
+	return out
 }
 
 // Accounts lists every user, by name.
 func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+accountColumns+` FROM users ORDER BY lower(name), lower(email), id`)
+	rows, err := s.pool.Query(ctx, `SELECT `+accountColumns+` FROM users ORDER BY lower(users.name), lower(users.email), users.id`)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -179,17 +211,25 @@ func (s *Store) IsInvited(ctx context.Context, email string) (bool, error) {
 const invitationColumns = `
 	invitations.id, invitations.name, invitations.email, invitations.role, invitations.provider,
 	invitations.subject, invitations.subject_created, invitations.created_at, invitations.expires_at,
-	coalesce(inviter.name, ''), invitations.used_at`
+	coalesce(inviter.name, ''), invitations.used_at,
+	ARRAY(SELECT g.id::text FROM invitation_groups ig JOIN groups g ON g.id = ig.group_id
+		WHERE ig.invitation_id = invitations.id ORDER BY lower(g.name), g.id),
+	ARRAY(SELECT g.name FROM invitation_groups ig JOIN groups g ON g.id = ig.group_id
+		WHERE ig.invitation_id = invitations.id ORDER BY lower(g.name), g.id)`
 
 const invitationFrom = ` FROM invitations LEFT JOIN users inviter ON inviter.id = invitations.invited_by`
 
 func scanInvitation(row pgx.Row) (Invitation, error) {
-	var i Invitation
+	var (
+		i          Invitation
+		ids, names []string
+	)
 	err := row.Scan(&i.ID, &i.Name, &i.Email, &i.Role, &i.Provider, &i.Subject, &i.SubjectCreated,
-		&i.CreatedAt, &i.ExpiresAt, &i.InvitedBy, &i.UsedAt)
+		&i.CreatedAt, &i.ExpiresAt, &i.InvitedBy, &i.UsedAt, &ids, &names)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Invitation{}, ErrNotFound
 	}
+	i.Groups = refs(ids, names)
 	return i, err
 }
 
@@ -220,14 +260,20 @@ func (s *Store) InvitationByToken(ctx context.Context, tokenHash []byte) (Invita
 }
 
 // CreateInvitation saves an invitation, whose link lasts until expires.
-func (s *Store) CreateInvitation(ctx context.Context, i Invitation, invitedBy string, tokenHash []byte, expires time.Time) (Invitation, error) {
+func (s *Store) CreateInvitation(ctx context.Context, i Invitation, groupIDs []string, invitedBy string, tokenHash []byte, expires time.Time) (Invitation, error) {
 	var id string
-	err := s.pool.QueryRow(ctx, `
-		INSERT INTO invitations (name, email, role, provider, subject, subject_created, token_hash, expires_at, invited_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		RETURNING id`,
-		i.Name, i.Email, i.Role, i.Provider, i.Subject, i.SubjectCreated, tokenHash, expires, invitedBy,
-	).Scan(&id)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+			INSERT INTO invitations (name, email, role, provider, subject, subject_created, token_hash, expires_at, invited_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			RETURNING id`,
+			i.Name, i.Email, i.Role, i.Provider, i.Subject, i.SubjectCreated, tokenHash, expires, invitedBy,
+		).Scan(&id)
+		if err != nil {
+			return err
+		}
+		return setInvitationGroups(ctx, tx, id, groupIDs)
+	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return Invitation{}, ErrInvited
@@ -238,16 +284,54 @@ func (s *Store) CreateInvitation(ctx context.Context, i Invitation, invitedBy st
 	return s.Invitation(ctx, id)
 }
 
-// SetInvitationRole changes the role an open invitation gives.
-func (s *Store) SetInvitationRole(ctx context.Context, id string, role auth.Role) (Invitation, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE invitations SET role = $2 WHERE id = $1 AND used_at IS NULL`, id, role)
+// UpdateInvitation changes the role and groups an open invitation gives.
+func (s *Store) UpdateInvitation(ctx context.Context, id string, role auth.Role, groupIDs []string) (Invitation, error) {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE invitations SET role = $2 WHERE id = $1 AND used_at IS NULL`, id, role)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return setInvitationGroups(ctx, tx, id, groupIDs)
+	})
 	if err != nil {
-		return Invitation{}, fmt.Errorf("change invitation: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return Invitation{}, ErrNotFound
+		return Invitation{}, err
 	}
 	return s.Invitation(ctx, id)
+}
+
+func setInvitationGroups(ctx context.Context, tx pgx.Tx, id string, groupIDs []string) error {
+	if err := checkGroups(ctx, tx, groupIDs); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM invitation_groups WHERE invitation_id = $1`, id); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO invitation_groups (invitation_id, group_id)
+		SELECT $1, g FROM unnest($2::uuid[]) g ON CONFLICT DO NOTHING`, id, groupIDs)
+	return err
+}
+
+// checkGroups makes sure each group exists and isn't Everyone, whose
+// membership isn't stored.
+func checkGroups(ctx context.Context, tx pgx.Tx, groupIDs []string) error {
+	var found int
+	err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM groups WHERE id = ANY($1::uuid[]) AND NOT everyone`, groupIDs).Scan(&found)
+	if err != nil {
+		return err
+	}
+	unique := map[string]bool{}
+	for _, id := range groupIDs {
+		unique[id] = true
+	}
+	if found != len(unique) {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // RenewInvitation gives an open invitation a new link, and the old one stops working.

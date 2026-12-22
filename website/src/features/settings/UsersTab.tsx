@@ -8,6 +8,7 @@ import {
   Loader,
   Menu,
   Modal,
+  MultiSelect,
   Select,
   Stack,
   Table,
@@ -23,7 +24,7 @@ import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { roleToProto, type UserRole } from '../session/sessionSlice';
-import { fetchUsers, type Account, type Invitation } from './usersSlice';
+import { fetchGroups, fetchUsers, type Account, type GroupRef, type Invitation } from './usersSlice';
 
 const roles: { value: UserRole; label: string }[] = [
   { value: 'admin', label: 'Admin' },
@@ -54,7 +55,11 @@ export function UsersTab() {
 
   useEffect(() => {
     void dispatch(fetchUsers());
+    void dispatch(fetchGroups());
   }, [dispatch]);
+
+  // Groups people can be put in: all but Everyone, which has every user.
+  const groupOptions = (state.groups ?? []).filter((g) => !g.everyone).map((g) => ({ value: g.id, label: g.name }));
 
   async function act(action: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -124,6 +129,7 @@ export function UsersTab() {
               <Table.Th>Name</Table.Th>
               <Table.Th>Email</Table.Th>
               <Table.Th>Role</Table.Th>
+              <Table.Th>Groups</Table.Th>
               <Table.Th>Last signed in</Table.Th>
               <Table.Th aria-label="Actions" />
             </Table.Tr>
@@ -135,6 +141,8 @@ export function UsersTab() {
                 user={user}
                 isMe={user.id === me}
                 busy={busy}
+                groupOptions={groupOptions}
+                onGroups={(groupIds) => act(() => settingsClient.setUserGroups({ userId: user.id, groupIds }))}
                 onRole={(role) =>
                   void act(() => settingsClient.updateUser({ id: user.id, role: roleToProto(role) }))
                 }
@@ -148,7 +156,7 @@ export function UsersTab() {
             ))}
             {users.length === 0 && (
               <Table.Tr>
-                <Table.Td colSpan={5}>
+                <Table.Td colSpan={6}>
                   <Text c="dimmed" size="sm">
                     No users match.
                   </Text>
@@ -171,6 +179,7 @@ export function UsersTab() {
                   <Table.Th>Name</Table.Th>
                   <Table.Th>Email</Table.Th>
                   <Table.Th>Role</Table.Th>
+                  <Table.Th>Groups</Table.Th>
                   <Table.Th>Link</Table.Th>
                   <Table.Th aria-label="Actions" />
                 </Table.Tr>
@@ -183,11 +192,12 @@ export function UsersTab() {
                     emailConfigured={state.emailConfigured}
                     busy={busy}
                     act={act}
+                    groupOptions={groupOptions}
                   />
                 ))}
                 {invitations.length === 0 && (
                   <Table.Tr>
-                    <Table.Td colSpan={5}>
+                    <Table.Td colSpan={6}>
                       <Text c="dimmed" size="sm">
                         No invitations match.
                       </Text>
@@ -203,6 +213,7 @@ export function UsersTab() {
       <InviteDialog
         opened={inviting}
         emailConfigured={state.emailConfigured}
+        groupOptions={groupOptions}
         onClose={() => {
           setInviting(false);
           void dispatch(fetchUsers());
@@ -238,22 +249,88 @@ function RoleSelect({
   );
 }
 
+type GroupOption = { value: string; label: string };
+
+function GroupNames({ groups }: { groups: GroupRef[] }) {
+  return groups.length ? (
+    <Text size="sm">{groups.map((g) => g.name).join(', ')}</Text>
+  ) : (
+    <Text size="sm" c="dimmed">
+      None
+    </Text>
+  );
+}
+
+/** Chooses groups for someone. Everyone isn't offered: every user is in it already. */
+function GroupsDialog({
+  opened,
+  title,
+  initial,
+  options,
+  onClose,
+  onSave,
+}: {
+  opened: boolean;
+  title: string;
+  initial: string[];
+  options: GroupOption[];
+  onClose: () => void;
+  onSave: (groupIds: string[]) => Promise<void>;
+}) {
+  const [chosen, setChosen] = useState(initial);
+  return (
+    <Modal opened={opened} onClose={onClose} title={title}>
+      <Stack>
+        <MultiSelect
+          label="Groups"
+          description="Everyone is in the Everyone group as well."
+          data={options}
+          value={chosen}
+          onChange={setChosen}
+          searchable
+          placeholder={options.length ? 'Choose groups' : 'There are no groups yet'}
+          disabled={options.length === 0}
+          comboboxProps={{ withinPortal: true }}
+        />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => {
+              onClose();
+              void onSave(chosen);
+            }}
+          >
+            Save
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
 function UserRow({
   user,
   isMe,
   busy,
+  groupOptions,
   onRole,
+  onGroups,
   onDeactivate,
   onReactivate,
 }: {
   user: Account;
   isMe: boolean;
   busy: boolean;
+  groupOptions: GroupOption[];
   onRole: (role: UserRole) => void;
+  onGroups: (groupIds: string[]) => Promise<void>;
   onDeactivate: () => void;
   onReactivate: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [choosingGroups, setChoosingGroups] = useState(false);
   const name = user.name || user.email;
   return (
     <Table.Tr c={user.deactivated ? 'dimmed' : undefined}>
@@ -279,6 +356,9 @@ function UserRow({
         <RoleSelect label={`Role of ${name}`} value={user.role} onChange={onRole} disabled={busy || user.deactivated} />
       </Table.Td>
       <Table.Td>
+        <GroupNames groups={user.groups} />
+      </Table.Td>
+      <Table.Td>
         <Text size="sm">{formatDate(user.lastSignInAt)}</Text>
       </Table.Td>
       <Table.Td>
@@ -290,6 +370,7 @@ function UserRow({
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              <Menu.Item onClick={() => setChoosingGroups(true)}>Change groups…</Menu.Item>
               {user.deactivated ? (
                 <Menu.Item onClick={onReactivate}>Reactivate</Menu.Item>
               ) : (
@@ -300,6 +381,15 @@ function UserRow({
             </Menu.Dropdown>
           </Menu>
         </Group>
+        <GroupsDialog
+          key={String(choosingGroups)}
+          opened={choosingGroups}
+          title={`Groups for ${name}`}
+          initial={user.groups.map((g) => g.id)}
+          options={groupOptions}
+          onClose={() => setChoosingGroups(false)}
+          onSave={onGroups}
+        />
         <Modal opened={confirming} onClose={() => setConfirming(false)} title={`Deactivate ${name}?`}>
           <Stack>
             <Text size="sm">
@@ -332,13 +422,16 @@ function InvitationRow({
   emailConfigured,
   busy,
   act,
+  groupOptions,
 }: {
   invitation: Invitation;
   emailConfigured: boolean;
   busy: boolean;
   act: (action: () => Promise<unknown>, done?: string) => Promise<void>;
+  groupOptions: GroupOption[];
 }) {
-  const [confirm, setConfirm] = useState<'copy' | 'revoke' | null>(null);
+  const [confirm, setConfirm] = useState<'copy' | 'revoke' | 'groups' | null>(null);
+  const groupIds = invitation.groups.map((g) => g.id);
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const name = invitation.name || invitation.email;
@@ -372,9 +465,12 @@ function InvitationRow({
           value={invitation.role}
           disabled={busy}
           onChange={(role) =>
-            void act(() => settingsClient.updateInvitation({ id: invitation.id, role: roleToProto(role) }))
+            void act(() => settingsClient.updateInvitation({ id: invitation.id, role: roleToProto(role), groupIds }))
           }
         />
+      </Table.Td>
+      <Table.Td>
+        <GroupNames groups={invitation.groups} />
       </Table.Td>
       <Table.Td>
         {invitation.expired ? (
@@ -410,6 +506,7 @@ function InvitationRow({
                 </div>
               </Tooltip>
               <Menu.Item onClick={() => setConfirm('copy')}>Copy link…</Menu.Item>
+              <Menu.Item onClick={() => setConfirm('groups')}>Change groups…</Menu.Item>
               <Menu.Divider />
               <Menu.Item color="red" onClick={() => setConfirm('revoke')}>
                 Revoke…
@@ -447,6 +544,19 @@ function InvitationRow({
           )}
         </Modal>
 
+        <GroupsDialog
+          key={String(confirm === 'groups')}
+          opened={confirm === 'groups'}
+          title={`Groups for ${name}`}
+          initial={groupIds}
+          options={groupOptions}
+          onClose={() => setConfirm(null)}
+          onSave={(chosen) =>
+            act(() =>
+              settingsClient.updateInvitation({ id: invitation.id, role: roleToProto(invitation.role), groupIds: chosen }),
+            )
+          }
+        />
         <Modal opened={confirm === 'revoke'} onClose={() => setConfirm(null)} title={`Revoke the invitation to ${name}?`}>
           <Stack>
             <Text size="sm">Its link will stop working.</Text>
@@ -495,12 +605,15 @@ function InvitationLink({ link }: { link: string }) {
 function InviteDialog({
   opened,
   emailConfigured,
+  groupOptions,
   onClose,
 }: {
   opened: boolean;
   emailConfigured: boolean;
+  groupOptions: GroupOption[];
   onClose: () => void;
 }) {
+  const [groupIds, setGroupIds] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [role, setRole] = useState<UserRole>('editor');
@@ -513,6 +626,7 @@ function InviteDialog({
     setName('');
     setAddress('');
     setRole('editor');
+    setGroupIds([]);
     setError(null);
     setSent(null);
     onClose();
@@ -523,7 +637,12 @@ function InviteDialog({
     setSaving(true);
     setError(null);
     try {
-      const res = await settingsClient.createInvitation({ name, email: address, role: roleToProto(role) });
+      const res = await settingsClient.createInvitation({
+        name,
+        email: address,
+        role: roleToProto(role),
+        groupIds,
+      });
       if (res.emailed) {
         notifications.show({ message: `Sent an invitation to ${address}` });
         close();
@@ -568,6 +687,17 @@ function InviteDialog({
               onChange={(next) => next && setRole(next as UserRole)}
               allowDeselect={false}
             />
+            {groupOptions.length > 0 && (
+              <MultiSelect
+                label="Groups"
+                description="Optional. Everyone is in the Everyone group as well."
+                data={groupOptions}
+                value={groupIds}
+                onChange={setGroupIds}
+                searchable
+                comboboxProps={{ withinPortal: true }}
+              />
+            )}
             {error && <Alert color="red">{error}</Alert>}
             <Group justify="flex-end">
               <Button variant="default" onClick={close}>

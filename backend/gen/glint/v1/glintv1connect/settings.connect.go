@@ -66,6 +66,30 @@ const (
 	// SettingsServiceRevokeInvitationProcedure is the fully-qualified name of the SettingsService's
 	// RevokeInvitation RPC.
 	SettingsServiceRevokeInvitationProcedure = "/glint.v1.SettingsService/RevokeInvitation"
+	// SettingsServiceSetUserGroupsProcedure is the fully-qualified name of the SettingsService's
+	// SetUserGroups RPC.
+	SettingsServiceSetUserGroupsProcedure = "/glint.v1.SettingsService/SetUserGroups"
+	// SettingsServiceListGroupsProcedure is the fully-qualified name of the SettingsService's
+	// ListGroups RPC.
+	SettingsServiceListGroupsProcedure = "/glint.v1.SettingsService/ListGroups"
+	// SettingsServiceGetGroupProcedure is the fully-qualified name of the SettingsService's GetGroup
+	// RPC.
+	SettingsServiceGetGroupProcedure = "/glint.v1.SettingsService/GetGroup"
+	// SettingsServiceCreateGroupProcedure is the fully-qualified name of the SettingsService's
+	// CreateGroup RPC.
+	SettingsServiceCreateGroupProcedure = "/glint.v1.SettingsService/CreateGroup"
+	// SettingsServiceRenameGroupProcedure is the fully-qualified name of the SettingsService's
+	// RenameGroup RPC.
+	SettingsServiceRenameGroupProcedure = "/glint.v1.SettingsService/RenameGroup"
+	// SettingsServiceDeleteGroupProcedure is the fully-qualified name of the SettingsService's
+	// DeleteGroup RPC.
+	SettingsServiceDeleteGroupProcedure = "/glint.v1.SettingsService/DeleteGroup"
+	// SettingsServiceAddGroupMembersProcedure is the fully-qualified name of the SettingsService's
+	// AddGroupMembers RPC.
+	SettingsServiceAddGroupMembersProcedure = "/glint.v1.SettingsService/AddGroupMembers"
+	// SettingsServiceRemoveGroupMemberProcedure is the fully-qualified name of the SettingsService's
+	// RemoveGroupMember RPC.
+	SettingsServiceRemoveGroupMemberProcedure = "/glint.v1.SettingsService/RemoveGroupMember"
 )
 
 // SettingsServiceClient is a client for the glint.v1.SettingsService service.
@@ -86,6 +110,16 @@ type SettingsServiceClient interface {
 	// Makes a new link to send another way. The old one stops working.
 	CreateInvitationLink(context.Context, *connect.Request[v1.CreateInvitationLinkRequest]) (*connect.Response[v1.CreateInvitationLinkResponse], error)
 	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// Sets the groups a user is in, other than Everyone.
+	SetUserGroups(context.Context, *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error)
+	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
+	// Returns a group with its members. Everyone's members are every user.
+	GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error)
+	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
+	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
+	DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error)
+	AddGroupMembers(context.Context, *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error)
+	RemoveGroupMember(context.Context, *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error)
 }
 
 // NewSettingsServiceClient constructs a client for the glint.v1.SettingsService service. By
@@ -165,6 +199,54 @@ func NewSettingsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(settingsServiceMethods.ByName("RevokeInvitation")),
 			connect.WithClientOptions(opts...),
 		),
+		setUserGroups: connect.NewClient[v1.SetUserGroupsRequest, v1.SetUserGroupsResponse](
+			httpClient,
+			baseURL+SettingsServiceSetUserGroupsProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("SetUserGroups")),
+			connect.WithClientOptions(opts...),
+		),
+		listGroups: connect.NewClient[v1.ListGroupsRequest, v1.ListGroupsResponse](
+			httpClient,
+			baseURL+SettingsServiceListGroupsProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("ListGroups")),
+			connect.WithClientOptions(opts...),
+		),
+		getGroup: connect.NewClient[v1.GetGroupRequest, v1.GetGroupResponse](
+			httpClient,
+			baseURL+SettingsServiceGetGroupProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("GetGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		createGroup: connect.NewClient[v1.CreateGroupRequest, v1.CreateGroupResponse](
+			httpClient,
+			baseURL+SettingsServiceCreateGroupProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("CreateGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		renameGroup: connect.NewClient[v1.RenameGroupRequest, v1.RenameGroupResponse](
+			httpClient,
+			baseURL+SettingsServiceRenameGroupProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("RenameGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteGroup: connect.NewClient[v1.DeleteGroupRequest, v1.DeleteGroupResponse](
+			httpClient,
+			baseURL+SettingsServiceDeleteGroupProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("DeleteGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		addGroupMembers: connect.NewClient[v1.AddGroupMembersRequest, v1.AddGroupMembersResponse](
+			httpClient,
+			baseURL+SettingsServiceAddGroupMembersProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("AddGroupMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		removeGroupMember: connect.NewClient[v1.RemoveGroupMemberRequest, v1.RemoveGroupMemberResponse](
+			httpClient,
+			baseURL+SettingsServiceRemoveGroupMemberProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("RemoveGroupMember")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -181,6 +263,14 @@ type settingsServiceClient struct {
 	resendInvitation     *connect.Client[v1.ResendInvitationRequest, v1.ResendInvitationResponse]
 	createInvitationLink *connect.Client[v1.CreateInvitationLinkRequest, v1.CreateInvitationLinkResponse]
 	revokeInvitation     *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	setUserGroups        *connect.Client[v1.SetUserGroupsRequest, v1.SetUserGroupsResponse]
+	listGroups           *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
+	getGroup             *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
+	createGroup          *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
+	renameGroup          *connect.Client[v1.RenameGroupRequest, v1.RenameGroupResponse]
+	deleteGroup          *connect.Client[v1.DeleteGroupRequest, v1.DeleteGroupResponse]
+	addGroupMembers      *connect.Client[v1.AddGroupMembersRequest, v1.AddGroupMembersResponse]
+	removeGroupMember    *connect.Client[v1.RemoveGroupMemberRequest, v1.RemoveGroupMemberResponse]
 }
 
 // GetGeneral calls glint.v1.SettingsService.GetGeneral.
@@ -238,6 +328,46 @@ func (c *settingsServiceClient) RevokeInvitation(ctx context.Context, req *conne
 	return c.revokeInvitation.CallUnary(ctx, req)
 }
 
+// SetUserGroups calls glint.v1.SettingsService.SetUserGroups.
+func (c *settingsServiceClient) SetUserGroups(ctx context.Context, req *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error) {
+	return c.setUserGroups.CallUnary(ctx, req)
+}
+
+// ListGroups calls glint.v1.SettingsService.ListGroups.
+func (c *settingsServiceClient) ListGroups(ctx context.Context, req *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error) {
+	return c.listGroups.CallUnary(ctx, req)
+}
+
+// GetGroup calls glint.v1.SettingsService.GetGroup.
+func (c *settingsServiceClient) GetGroup(ctx context.Context, req *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error) {
+	return c.getGroup.CallUnary(ctx, req)
+}
+
+// CreateGroup calls glint.v1.SettingsService.CreateGroup.
+func (c *settingsServiceClient) CreateGroup(ctx context.Context, req *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error) {
+	return c.createGroup.CallUnary(ctx, req)
+}
+
+// RenameGroup calls glint.v1.SettingsService.RenameGroup.
+func (c *settingsServiceClient) RenameGroup(ctx context.Context, req *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error) {
+	return c.renameGroup.CallUnary(ctx, req)
+}
+
+// DeleteGroup calls glint.v1.SettingsService.DeleteGroup.
+func (c *settingsServiceClient) DeleteGroup(ctx context.Context, req *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error) {
+	return c.deleteGroup.CallUnary(ctx, req)
+}
+
+// AddGroupMembers calls glint.v1.SettingsService.AddGroupMembers.
+func (c *settingsServiceClient) AddGroupMembers(ctx context.Context, req *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error) {
+	return c.addGroupMembers.CallUnary(ctx, req)
+}
+
+// RemoveGroupMember calls glint.v1.SettingsService.RemoveGroupMember.
+func (c *settingsServiceClient) RemoveGroupMember(ctx context.Context, req *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error) {
+	return c.removeGroupMember.CallUnary(ctx, req)
+}
+
 // SettingsServiceHandler is an implementation of the glint.v1.SettingsService service.
 type SettingsServiceHandler interface {
 	GetGeneral(context.Context, *connect.Request[v1.GetGeneralRequest]) (*connect.Response[v1.GetGeneralResponse], error)
@@ -256,6 +386,16 @@ type SettingsServiceHandler interface {
 	// Makes a new link to send another way. The old one stops working.
 	CreateInvitationLink(context.Context, *connect.Request[v1.CreateInvitationLinkRequest]) (*connect.Response[v1.CreateInvitationLinkResponse], error)
 	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// Sets the groups a user is in, other than Everyone.
+	SetUserGroups(context.Context, *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error)
+	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
+	// Returns a group with its members. Everyone's members are every user.
+	GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error)
+	CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error)
+	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
+	DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error)
+	AddGroupMembers(context.Context, *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error)
+	RemoveGroupMember(context.Context, *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error)
 }
 
 // NewSettingsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -331,6 +471,54 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(settingsServiceMethods.ByName("RevokeInvitation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	settingsServiceSetUserGroupsHandler := connect.NewUnaryHandler(
+		SettingsServiceSetUserGroupsProcedure,
+		svc.SetUserGroups,
+		connect.WithSchema(settingsServiceMethods.ByName("SetUserGroups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceListGroupsHandler := connect.NewUnaryHandler(
+		SettingsServiceListGroupsProcedure,
+		svc.ListGroups,
+		connect.WithSchema(settingsServiceMethods.ByName("ListGroups")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceGetGroupHandler := connect.NewUnaryHandler(
+		SettingsServiceGetGroupProcedure,
+		svc.GetGroup,
+		connect.WithSchema(settingsServiceMethods.ByName("GetGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceCreateGroupHandler := connect.NewUnaryHandler(
+		SettingsServiceCreateGroupProcedure,
+		svc.CreateGroup,
+		connect.WithSchema(settingsServiceMethods.ByName("CreateGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceRenameGroupHandler := connect.NewUnaryHandler(
+		SettingsServiceRenameGroupProcedure,
+		svc.RenameGroup,
+		connect.WithSchema(settingsServiceMethods.ByName("RenameGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceDeleteGroupHandler := connect.NewUnaryHandler(
+		SettingsServiceDeleteGroupProcedure,
+		svc.DeleteGroup,
+		connect.WithSchema(settingsServiceMethods.ByName("DeleteGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceAddGroupMembersHandler := connect.NewUnaryHandler(
+		SettingsServiceAddGroupMembersProcedure,
+		svc.AddGroupMembers,
+		connect.WithSchema(settingsServiceMethods.ByName("AddGroupMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceRemoveGroupMemberHandler := connect.NewUnaryHandler(
+		SettingsServiceRemoveGroupMemberProcedure,
+		svc.RemoveGroupMember,
+		connect.WithSchema(settingsServiceMethods.ByName("RemoveGroupMember")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.SettingsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SettingsServiceGetGeneralProcedure:
@@ -355,6 +543,22 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 			settingsServiceCreateInvitationLinkHandler.ServeHTTP(w, r)
 		case SettingsServiceRevokeInvitationProcedure:
 			settingsServiceRevokeInvitationHandler.ServeHTTP(w, r)
+		case SettingsServiceSetUserGroupsProcedure:
+			settingsServiceSetUserGroupsHandler.ServeHTTP(w, r)
+		case SettingsServiceListGroupsProcedure:
+			settingsServiceListGroupsHandler.ServeHTTP(w, r)
+		case SettingsServiceGetGroupProcedure:
+			settingsServiceGetGroupHandler.ServeHTTP(w, r)
+		case SettingsServiceCreateGroupProcedure:
+			settingsServiceCreateGroupHandler.ServeHTTP(w, r)
+		case SettingsServiceRenameGroupProcedure:
+			settingsServiceRenameGroupHandler.ServeHTTP(w, r)
+		case SettingsServiceDeleteGroupProcedure:
+			settingsServiceDeleteGroupHandler.ServeHTTP(w, r)
+		case SettingsServiceAddGroupMembersProcedure:
+			settingsServiceAddGroupMembersHandler.ServeHTTP(w, r)
+		case SettingsServiceRemoveGroupMemberProcedure:
+			settingsServiceRemoveGroupMemberHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -406,4 +610,36 @@ func (UnimplementedSettingsServiceHandler) CreateInvitationLink(context.Context,
 
 func (UnimplementedSettingsServiceHandler) RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.RevokeInvitation is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) SetUserGroups(context.Context, *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.SetUserGroups is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.ListGroups is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.GetGroup is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.CreateGroup is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.RenameGroup is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) DeleteGroup(context.Context, *connect.Request[v1.DeleteGroupRequest]) (*connect.Response[v1.DeleteGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.DeleteGroup is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) AddGroupMembers(context.Context, *connect.Request[v1.AddGroupMembersRequest]) (*connect.Response[v1.AddGroupMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.AddGroupMembers is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) RemoveGroupMember(context.Context, *connect.Request[v1.RemoveGroupMemberRequest]) (*connect.Response[v1.RemoveGroupMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.RemoveGroupMember is not implemented"))
 }

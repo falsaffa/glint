@@ -6,11 +6,13 @@ import { ConnectionsPage } from '../connections/ConnectionsPage';
 import { useIsAdmin } from '../session/useIsAdmin';
 import { StatusCard } from '../status/StatusCard';
 import { GeneralTab } from './GeneralTab';
+import { GroupsTab } from './GroupsTab';
 import { UsersTab } from './UsersTab';
 
 const tabs = [
   { value: 'general', label: 'General' },
   { value: 'users', label: 'Users' },
+  { value: 'groups', label: 'Groups' },
   { value: 'connections', label: 'Connections' },
   { value: 'status', label: 'Status' },
 ];
@@ -47,6 +49,11 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="users" pt="md">
           <UsersTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="groups" pt="md">
+          <Routes>
+            <Route path="groups/:groupId?" element={<GroupsTab />} />
+          </Routes>
         </Tabs.Panel>
         <Tabs.Panel value="connections" pt="md">
           <Routes>

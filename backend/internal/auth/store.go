@@ -145,6 +145,14 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
 		return "", err
 	}
 	_, err = tx.Exec(ctx, `UPDATE invitations SET used_at = now(), used_by = $2 WHERE id = $1`, invitationID, userID)
+	if err != nil {
+		return "", err
+	}
+	// They join the groups the invitation names.
+	_, err = tx.Exec(ctx, `
+		INSERT INTO group_members (group_id, user_id)
+		SELECT group_id, $2 FROM invitation_groups WHERE invitation_id = $1
+		ON CONFLICT DO NOTHING`, invitationID, userID)
 	return userID, err
 }
 

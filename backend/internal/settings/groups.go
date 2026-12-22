@@ -1,0 +1,186 @@
+package settings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// Group is a group of users. Everyone is built in, and every user is in it.
+type Group struct {
+	ID          string
+	Name        string
+	Everyone    bool
+	MemberCount int
+}
+
+const groupColumns = `groups.id, groups.name, groups.everyone,
+	CASE WHEN groups.everyone THEN (SELECT count(*) FROM users)
+	     ELSE (SELECT count(*) FROM group_members m WHERE m.group_id = groups.id) END`
+
+func scanGroup(row pgx.Row) (Group, error) {
+	var g Group
+	err := row.Scan(&g.ID, &g.Name, &g.Everyone, &g.MemberCount)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Group{}, ErrNotFound
+	}
+	return g, err
+}
+
+// Groups lists Everyone, then the rest by name.
+func (s *Store) Groups(ctx context.Context) ([]Group, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+groupColumns+` FROM groups ORDER BY everyone DESC, lower(name), id`)
+	if err != nil {
+		return nil, fmt.Errorf("list groups: %w", err)
+	}
+	groups, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Group, error) { return scanGroup(row) })
+	if err != nil {
+		return nil, fmt.Errorf("list groups: %w", err)
+	}
+	return groups, nil
+}
+
+func (s *Store) Group(ctx context.Context, id string) (Group, error) {
+	return scanGroup(s.pool.QueryRow(ctx, `SELECT `+groupColumns+` FROM groups WHERE id = $1`, id))
+}
+
+// Members lists a group's members by name. Everyone's are every user.
+func (s *Store) Members(ctx context.Context, g Group) ([]Account, error) {
+	if g.Everyone {
+		return s.Accounts(ctx)
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+accountColumns+` FROM users
+		JOIN group_members m ON m.user_id = users.id AND m.group_id = $1
+		ORDER BY lower(users.name), lower(users.email), users.id`, g.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list members: %w", err)
+	}
+	members, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Account, error) { return scanAccount(row) })
+	if err != nil {
+		return nil, fmt.Errorf("list members: %w", err)
+	}
+	return members, nil
+}
+
+func nameTaken(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+func (s *Store) CreateGroup(ctx context.Context, name string) (Group, error) {
+	var id string
+	err := s.pool.QueryRow(ctx, `INSERT INTO groups (name) VALUES ($1) RETURNING id`, name).Scan(&id)
+	if nameTaken(err) {
+		return Group{}, ErrGroupNameTaken
+	}
+	if err != nil {
+		return Group{}, fmt.Errorf("create group: %w", err)
+	}
+	return s.Group(ctx, id)
+}
+
+// changeGroup runs a change on a group other than Everyone.
+func (s *Store) changeGroup(ctx context.Context, id string, change func(tx pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var everyone bool
+		err := tx.QueryRow(ctx, `SELECT everyone FROM groups WHERE id = $1 FOR UPDATE`, id).Scan(&everyone)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if everyone {
+			return ErrEveryone
+		}
+		return change(tx)
+	})
+}
+
+func (s *Store) RenameGroup(ctx context.Context, id, name string) (Group, error) {
+	err := s.changeGroup(ctx, id, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE groups SET name = $2 WHERE id = $1`, id, name)
+		if nameTaken(err) {
+			return ErrGroupNameTaken
+		}
+		return err
+	})
+	if err != nil {
+		return Group{}, err
+	}
+	return s.Group(ctx, id)
+}
+
+// DeleteGroup removes a group, and with it its members and what it was granted.
+func (s *Store) DeleteGroup(ctx context.Context, id string) error {
+	return s.changeGroup(ctx, id, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM groups WHERE id = $1`, id)
+		return err
+	})
+}
+
+func (s *Store) AddMembers(ctx context.Context, id string, userIDs []string) (Group, error) {
+	err := s.changeGroup(ctx, id, func(tx pgx.Tx) error {
+		var found int
+		if err := tx.QueryRow(ctx, `SELECT count(DISTINCT id) FROM users WHERE id = ANY($1::uuid[])`, userIDs).Scan(&found); err != nil {
+			return err
+		}
+		unique := map[string]bool{}
+		for _, u := range userIDs {
+			unique[u] = true
+		}
+		if found != len(unique) {
+			return ErrNotFound
+		}
+		_, err := tx.Exec(ctx, `
+			INSERT INTO group_members (group_id, user_id)
+			SELECT $1, u FROM unnest($2::uuid[]) u ON CONFLICT DO NOTHING`, id, userIDs)
+		return err
+	})
+	if err != nil {
+		return Group{}, err
+	}
+	return s.Group(ctx, id)
+}
+
+func (s *Store) RemoveMember(ctx context.Context, id, userID string) (Group, error) {
+	err := s.changeGroup(ctx, id, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM group_members WHERE group_id = $1 AND user_id = $2`, id, userID)
+		return err
+	})
+	if err != nil {
+		return Group{}, err
+	}
+	return s.Group(ctx, id)
+}
+
+// SetUserGroups sets the groups a user is in, other than Everyone.
+func (s *Store) SetUserGroups(ctx context.Context, userID string, groupIDs []string) (Account, error) {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM users WHERE id = $1)`, userID).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return ErrNotFound
+		}
+		if err := checkGroups(ctx, tx, groupIDs); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM group_members WHERE user_id = $1`, userID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `
+			INSERT INTO group_members (group_id, user_id)
+			SELECT g, $1 FROM unnest($2::uuid[]) g ON CONFLICT DO NOTHING`, userID, groupIDs)
+		return err
+	})
+	if err != nil {
+		return Account{}, err
+	}
+	return scanAccount(s.pool.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1`, userID))
+}

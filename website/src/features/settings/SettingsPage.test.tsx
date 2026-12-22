@@ -23,6 +23,14 @@ const api = vi.hoisted(() => ({
   resendInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
   updateInvitation: vi.fn(),
+  setUserGroups: vi.fn(),
+  listGroups: vi.fn(),
+  getGroup: vi.fn(),
+  createGroup: vi.fn(),
+  renameGroup: vi.fn(),
+  deleteGroup: vi.fn(),
+  addGroupMembers: vi.fn(),
+  removeGroupMember: vi.fn(),
   listConnections: vi.fn(),
   getStatus: vi.fn(),
 }));
@@ -36,8 +44,26 @@ vi.mock('../../api/clients', () => ({
 }));
 
 const day = 24 * 60 * 60 * 1000;
-const ada = { id: 'u1', name: 'Ada', email: 'ada@example.com', role: Role.ADMIN, lastSignInAt: timestampFromMs(0), deactivated: false };
-const ben = { id: 'u2', name: 'Ben', email: 'ben@example.com', role: Role.EDITOR, lastSignInAt: timestampFromMs(0), deactivated: false };
+const everyone = { id: 'g0', name: 'Everyone', everyone: true, memberCount: 2 };
+const finance = { id: 'g1', name: 'Finance', everyone: false, memberCount: 1 };
+const ada = {
+  id: 'u1',
+  name: 'Ada',
+  email: 'ada@example.com',
+  role: Role.ADMIN,
+  lastSignInAt: timestampFromMs(0),
+  deactivated: false,
+  groups: [],
+};
+const ben = {
+  id: 'u2',
+  name: 'Ben',
+  email: 'ben@example.com',
+  role: Role.EDITOR,
+  lastSignInAt: timestampFromMs(0),
+  deactivated: false,
+  groups: [{ id: 'g1', name: 'Finance' }],
+};
 const cy = {
   id: 'i1',
   name: 'Cy',
@@ -46,6 +72,7 @@ const cy = {
   createdAt: timestampFromMs(Date.now()),
   expiresAt: timestampFromMs(Date.now() + 7 * day),
   invitedBy: 'Ada',
+  groups: [],
 };
 
 beforeEach(() => {
@@ -56,6 +83,10 @@ beforeEach(() => {
   api.getGeneral.mockResolvedValue({ general: { topLevelFolders: TopLevelFolders.EDITORS } });
   api.listUsers.mockResolvedValue({ users: [ada, ben], invitations: [cy], emailConfigured: true, invitationsConfigured: true });
   api.listConnections.mockResolvedValue({ connections: [] });
+  api.listGroups.mockResolvedValue({ groups: [everyone, finance] });
+  api.getGroup.mockImplementation(({ id }: { id: string }) =>
+    Promise.resolve(id === 'g0' ? { group: everyone, members: [ada, ben] } : { group: finance, members: [ben] }),
+  );
   api.getStatus.mockResolvedValue({ databaseOk: true, queueOk: true });
 });
 
@@ -72,11 +103,11 @@ test('is only for admins', async () => {
   expect(api.listUsers).not.toHaveBeenCalled();
 });
 
-test('has General, Users, Connections, and Status tabs, and opens General first', async () => {
+test('has General, Users, Groups, Connections, and Status tabs, and opens General first', async () => {
   const { router } = await renderSettings('/settings');
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/general'));
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-  expect(tabs).toEqual(['General', 'Users', 'Connections', 'Status']);
+  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Connections', 'Status']);
   fireEvent.click(screen.getByRole('tab', { name: 'Status' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
   expect(await screen.findByText('System status')).toBeTruthy();
@@ -138,7 +169,12 @@ test('inviting without email shows the link to send', async () => {
   fireEvent.click(await screen.findByRole('option', { name: 'Viewer' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Invite' }));
   await waitFor(() =>
-    expect(api.createInvitation).toHaveBeenCalledWith({ name: 'Cy', email: 'cy@example.com', role: Role.VIEWER }),
+    expect(api.createInvitation).toHaveBeenCalledWith({
+      name: 'Cy',
+      email: 'cy@example.com',
+      role: Role.VIEWER,
+      groupIds: [],
+    }),
   );
   const link = await screen.findByRole('textbox', { name: 'Invitation link' });
   expect((link as HTMLInputElement).value).toBe('https://glint.example.com/invite/abc');
@@ -171,4 +207,63 @@ test('without the PocketID API key, nobody can be invited', async () => {
   await renderSettings('/settings/users');
   expect(await screen.findByText("Inviting isn't set up")).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Invite' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test('Users shows and changes the groups people are in', async () => {
+  await renderSettings('/settings/users');
+  const users = await screen.findByRole('table', { name: 'Users' });
+  const benRow = within(users).getByText('Ben').closest('tr')!;
+  expect(within(benRow).getByText('Finance')).toBeTruthy();
+  fireEvent.click(within(benRow).getByRole('button', { name: 'Actions for Ben' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Change groups…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Groups for Ben' });
+  // Everyone isn't offered, since everyone is in it.
+  fireEvent.click(within(dialog).getByRole('combobox', { name: /^Groups/ }));
+  expect(screen.queryByRole('option', { name: 'Everyone' })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.setUserGroups).toHaveBeenCalledWith({ userId: 'u2', groupIds: ['g1'] }));
+});
+
+test('changing an invitation’s role keeps its groups', async () => {
+  api.listUsers.mockResolvedValue({
+    users: [ada],
+    invitations: [{ ...cy, groups: [{ id: 'g1', name: 'Finance' }] }],
+    emailConfigured: true,
+    invitationsConfigured: true,
+  });
+  await renderSettings('/settings/users');
+  fireEvent.click(await screen.findByRole('combobox', { name: 'Role for Cy' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Editor' }));
+  await waitFor(() =>
+    expect(api.updateInvitation).toHaveBeenCalledWith({ id: 'i1', role: Role.EDITOR, groupIds: ['g1'] }),
+  );
+});
+
+test('Groups lists groups, and makes a new one', async () => {
+  api.createGroup.mockResolvedValue({ group: { id: 'g2', name: 'Sales', everyone: false, memberCount: 0 } });
+  const { router } = await renderSettings('/settings/groups');
+  const table = await screen.findByRole('table', { name: 'Groups' });
+  expect(within(table).getByText('Built in: every user is in it')).toBeTruthy();
+  expect(within(table).getByText('1 member')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New group' });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Sales' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create group' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/settings/groups/g2'));
+  expect(api.createGroup).toHaveBeenCalledWith({ name: 'Sales' });
+});
+
+test('a group lists its members, who can be removed', async () => {
+  await renderSettings('/settings/groups/g1');
+  const members = await screen.findByRole('table', { name: 'Members' });
+  expect(within(members).getByText('ben@example.com')).toBeTruthy();
+  fireEvent.click(within(members).getByRole('button', { name: 'Remove Ben' }));
+  await waitFor(() => expect(api.removeGroupMember).toHaveBeenCalledWith({ groupId: 'g1', userId: 'u2' }));
+});
+
+test('Everyone can’t be changed', async () => {
+  await renderSettings('/settings/groups/g0');
+  expect(await screen.findByText(/Every user is in Everyone/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Actions for Everyone' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
 });

@@ -61,10 +61,18 @@ func generalToProto(g General) *glintv1.General {
 	return &glintv1.General{TopLevelFolders: topLevel[g.TopLevelFolders]}
 }
 
+func refsToProto(refs []GroupRef) []*glintv1.GroupRef {
+	out := make([]*glintv1.GroupRef, len(refs))
+	for i, r := range refs {
+		out[i] = &glintv1.GroupRef{Id: r.ID, Name: r.Name}
+	}
+	return out
+}
+
 func accountToProto(a Account) *glintv1.Account {
 	return &glintv1.Account{
 		Id: a.ID, Name: a.Name, Email: a.Email, Role: auth.RoleToProto(a.Role),
-		LastSignInAt: timestamppb.New(a.LastSignIn), Deactivated: a.Deactivated,
+		LastSignInAt: timestamppb.New(a.LastSignIn), Deactivated: a.Deactivated, Groups: refsToProto(a.Groups),
 	}
 }
 
@@ -72,7 +80,12 @@ func invitationToProto(i Invitation) *glintv1.Invitation {
 	return &glintv1.Invitation{
 		Id: i.ID, Name: i.Name, Email: i.Email, Role: auth.RoleToProto(i.Role),
 		CreatedAt: timestamppb.New(i.CreatedAt), ExpiresAt: timestamppb.New(i.ExpiresAt), InvitedBy: i.InvitedBy,
+		Groups: refsToProto(i.Groups),
 	}
+}
+
+func groupToProto(g Group) *glintv1.Group {
+	return &glintv1.Group{Id: g.ID, Name: g.Name, Everyone: g.Everyone, MemberCount: uint32(g.MemberCount)}
 }
 
 // fail turns an error into one that is safe to show. Unexpected errors are
@@ -90,6 +103,10 @@ func fail(action string, err error) error {
 		return auth.Tell(connect.CodeAlreadyExists, "This email already has an invitation. Resend it instead.")
 	case errors.Is(err, ErrHasAccount):
 		return auth.Tell(connect.CodeAlreadyExists, "Someone with this email already uses Glint.")
+	case errors.Is(err, ErrGroupNameTaken):
+		return auth.Tell(connect.CodeAlreadyExists, "Another group already has this name.")
+	case errors.Is(err, ErrEveryone):
+		return auth.Tell(connect.CodeFailedPrecondition, "Everyone is built in: every user is in it, and it can't be changed.")
 	case errors.Is(err, context.Canceled):
 		return auth.Tell(connect.CodeCanceled, "Cancelled.")
 	}
@@ -120,6 +137,18 @@ func id(value string) (string, error) {
 		return "", ErrNotFound
 	}
 	return value, nil
+}
+
+// ids checks a list of IDs from a request.
+func ids(values []string) ([]string, error) {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if _, err := id(v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
 }
 
 func (s *Service) GetGeneral(ctx context.Context, _ *connect.Request[glintv1.GetGeneralRequest]) (*connect.Response[glintv1.GetGeneralResponse], error) {
@@ -263,10 +292,14 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[gli
 	if err != nil {
 		return nil, err
 	}
+	groupIDs, err := ids(req.Msg.GetGroupIds())
+	if err != nil {
+		return nil, fail("invite", err)
+	}
 	if err := s.requirePocketID(); err != nil {
 		return nil, err
 	}
-	invitation, token, err := s.invite(ctx, name, address, r)
+	invitation, token, err := s.invite(ctx, name, address, r, groupIDs)
 	if err != nil {
 		return nil, fail("invite", err)
 	}
@@ -284,7 +317,7 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[gli
 
 // invite sets up the person's PocketID account, if they have none, and saves
 // the invitation.
-func (s *Service) invite(ctx context.Context, name, address string, r auth.Role) (Invitation, string, error) {
+func (s *Service) invite(ctx context.Context, name, address string, r auth.Role, groupIDs []string) (Invitation, string, error) {
 	if invited, err := s.Store.IsInvited(ctx, address); err != nil {
 		return Invitation{}, "", err
 	} else if invited {
@@ -317,7 +350,7 @@ func (s *Service) invite(ctx context.Context, name, address string, r auth.Role)
 	token, tokenHash := newToken()
 	invitation, err := s.Store.CreateInvitation(ctx, Invitation{
 		Name: name, Email: address, Role: r, Provider: Provider, Subject: user.ID, SubjectCreated: !found,
-	}, auth.CurrentUser(ctx).ID, tokenHash, time.Now().Add(InvitationDuration))
+	}, groupIDs, auth.CurrentUser(ctx).ID, tokenHash, time.Now().Add(InvitationDuration))
 	if err != nil && !found {
 		// Don't leave behind a PocketID account no invitation points to.
 		if cleanup := s.PocketID.Delete(context.WithoutCancel(ctx), user.ID); cleanup != nil {
@@ -339,7 +372,11 @@ func (s *Service) UpdateInvitation(ctx context.Context, req *connect.Request[gli
 	if err != nil {
 		return nil, fail("change invitation", err)
 	}
-	invitation, err := s.Store.SetInvitationRole(ctx, invitationID, r)
+	groupIDs, err := ids(req.Msg.GetGroupIds())
+	if err != nil {
+		return nil, fail("change invitation", err)
+	}
+	invitation, err := s.Store.UpdateInvitation(ctx, invitationID, r, groupIDs)
 	if err != nil {
 		return nil, fail("change invitation", err)
 	}
