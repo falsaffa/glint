@@ -20,6 +20,9 @@ const PaletteSize = 8
 // It's stored as JSON.
 type Set struct {
 	Palette []string `json:"palette"`
+	// Positive and Negative are for good and bad values.
+	Positive string `json:"positive"`
+	Negative string `json:"negative"`
 }
 
 // Colors is the organization's chart colors.
@@ -50,7 +53,7 @@ func Save(ctx context.Context, pool *pgxpool.Pool, c Colors) error {
 }
 
 func (s Set) toProto() *glintv1.ChartColorSet {
-	return &glintv1.ChartColorSet{Palette: s.Palette}
+	return &glintv1.ChartColorSet{Palette: s.Palette, Positive: s.Positive, Negative: s.Negative}
 }
 
 // ToProto writes the colors for the API.
@@ -68,8 +71,8 @@ func setFromProto(p *glintv1.ChartColorSet) (Set, string) {
 	if len(p.GetPalette()) != PaletteSize {
 		return Set{}, fmt.Sprintf("Send exactly %d chart colors, leaving those that stay Glint's empty.", PaletteSize)
 	}
-	s := Set{Palette: p.Palette}
-	for _, color := range s.Palette {
+	s := Set{Palette: p.Palette, Positive: p.Positive, Negative: p.Negative}
+	for _, color := range append([]string{s.Positive, s.Negative}, s.Palette...) {
 		if color != "" && !hex.MatchString(color) {
 			return Set{}, fmt.Sprintf("%q isn't a color. Use hex, such as #12355b.", color)
 		}

@@ -5,7 +5,11 @@ import { glintColors, glintSet, type ChartColors, type ColorSet } from '../../ch
 import type { ChartColors as ChartColorsMessage, ChartColorSet } from '../../gen/glint/v1/chart_pb';
 
 const setFromProto = (set: ChartColorSet | undefined): ColorSet =>
-  set ? { palette: glintSet.palette.map((_, i) => set.palette[i] ?? '') } : glintSet;
+  set ? {
+        palette: glintSet.palette.map((_, i) => set.palette[i] ?? ''),
+        positive: set.positive ?? '',
+        negative: set.negative ?? '',
+      } : glintSet;
 
 export function colorsFromProto(colors: ChartColorsMessage | undefined): ChartColors {
   return { light: setFromProto(colors?.light), dark: colors?.dark ? setFromProto(colors.dark) : null };

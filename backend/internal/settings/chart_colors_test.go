@@ -43,6 +43,10 @@ func TestChartColors(t *testing.T) {
 		{Light: palette("#12355b", "", "#AABBCC")},
 		{Light: palette("#12355b"), Dark: palette("#88aacc")},
 		{Light: palette("#12355b"), Dark: palette()},
+		{
+			Light: &glintv1.ChartColorSet{Palette: palette().Palette, Positive: "#1971c2", Negative: "#e8590c"},
+			Dark:  &glintv1.ChartColorSet{Palette: palette().Palette, Negative: "#ff922b"},
+		},
 		glints,
 	} {
 		if err := set(want); err != nil {
@@ -67,6 +71,8 @@ func TestChartColors(t *testing.T) {
 		"short hex":       {Light: palette("#abc")},
 		"transparent":     {Light: palette("#12355b80")},
 		"a line after it": {Light: palette("#12355b\n")},
+		"a bad positive":  {Light: &glintv1.ChartColorSet{Palette: palette().Palette, Positive: "green"}},
+		"a bad negative":  {Light: &glintv1.ChartColorSet{Palette: palette().Palette, Negative: "red"}},
 		"a bad dark one":  {Light: palette(), Dark: palette("url(x)")},
 	} {
 		if err := set(bad); connect.CodeOf(err) != connect.CodeInvalidArgument {

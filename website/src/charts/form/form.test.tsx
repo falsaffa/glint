@@ -305,6 +305,13 @@ describe('the form', () => {
     expect(latest.config).toEqual(base);
   });
 
+  test('offers the positive and negative colors by name', async () => {
+    const { latest } = show({ version: 1, type: 'funnel', stages: { column: 'quarter' }, value: { column: 'revenue' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Good or bad color for Color of every stage', hidden: true }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Negative', hidden: true }));
+    expect(latest.config).toHaveProperty('color', 'negative');
+  });
+
   test('switches the type of chart, keeping what carries over', () => {
     const { latest } = show({ ...base, title: { text: 'Sales' } });
     const choose = (label: string) => {

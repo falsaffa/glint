@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 
 import { Chart } from './Chart';
-import { parseColor, readableText } from './colors';
+import { contrast, parseColor, readableText, toCss } from './colors';
 import type { ChartConfig } from './config';
 import type { ChartData, TableCell } from './resolve';
 import { cellStyle } from './TableChart';
@@ -129,6 +129,17 @@ describe('cell colors', () => {
     expect(cellStyle(cell({ background: 'rgb(255, 240, 0)' }), null, chartThemes.light)?.color).toBe('#000000');
     expect(cellStyle(cell({ background: '#111111', color: 'red' }), null, chartThemes.light)?.color).toBe('red');
     expect(cellStyle(cell({ color: 'red' }), null, chartThemes.light)).toEqual({ background: undefined, color: 'red' });
+  });
+
+  test('can be the positive and negative ones, which are readable as text', () => {
+    for (const theme of [chartThemes.light, chartThemes.dark]) {
+      expect(cellStyle(cell({ background: 'negative' }), null, theme)?.background).toBe(theme.negative);
+      expect(cellStyle(cell({ shade: 1 }), 'positive', theme)?.background).toBe(toCss(parseColor(theme.positive)!));
+      const text = cellStyle(cell({ color: 'negative' }), null, theme)!.color as string;
+      expect(contrast(parseColor(text)!, parseColor(theme.surface)!)).toBeGreaterThanOrEqual(4.5);
+      const both = cellStyle(cell({ background: '#ffe3e3', color: 'negative' }), null, theme)!.color as string;
+      expect(contrast(parseColor(both)!, parseColor('#ffe3e3')!)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   test('shade from nearly the surface to the full color', () => {

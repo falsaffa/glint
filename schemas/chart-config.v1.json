@@ -396,7 +396,7 @@
                     "additionalProperties": {
                       "type": "string",
                       "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                      "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                      "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
                     }
                   }
                 },
@@ -408,7 +408,7 @@
               "color": {
                 "type": "string",
                 "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
               },
               "stack": {
                 "description": "Series with the same value here are stacked.",
@@ -614,7 +614,7 @@
           "items": {
             "type": "string",
             "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-            "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+            "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
           }
         },
         "referenceLines": {
@@ -640,7 +640,7 @@
               "color": {
                 "type": "string",
                 "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
               }
             },
             "required": [
@@ -741,7 +741,7 @@
               "additionalProperties": {
                 "type": "string",
                 "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
               }
             }
           },
@@ -902,7 +902,7 @@
           "items": {
             "type": "string",
             "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-            "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+            "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
           }
         }
       },
@@ -1359,7 +1359,7 @@
               "additionalProperties": {
                 "type": "string",
                 "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
               }
             }
           },
@@ -1395,7 +1395,7 @@
           "items": {
             "type": "string",
             "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-            "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+            "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
           }
         }
       },
@@ -1471,7 +1471,7 @@
               "additionalProperties": {
                 "type": "string",
                 "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
               }
             }
           },
@@ -1869,7 +1869,7 @@
               "background": {
                 "type": "string",
                 "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
-                "description": "A CSS color, such as \"#257de0\" or \"teal\"."
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
               },
               "textColor": {
                 "description": "The default is black or white, whichever is easier to read on the background.",

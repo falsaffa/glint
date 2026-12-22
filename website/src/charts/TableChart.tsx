@@ -2,10 +2,10 @@ import { Box, Group, Pagination, Stack, Table, Text, UnstyledButton } from '@man
 import { useMemo, useState, type CSSProperties } from 'react';
 
 import { useChartTheme } from './ChartColorsProvider';
-import { lightestShade, mix, parseColor, readableText, toCss } from './colors';
+import { lightestShade, mix, parseColor, readableText, toCss, toHex, withContrast, type Rgb } from './colors';
 import type { TableChartConfig } from './config';
 import { sortRows, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell } from './resolve';
-import type { ChartTheme } from './theme';
+import { configColor, type ChartTheme } from './theme';
 
 type Sort = ResolvedTable['sort'];
 
@@ -111,22 +111,31 @@ export function TableChart({ chart }: { chart: ResolvedTable }) {
 /** A cell's colors: from a rule, or else from its column's shade. */
 export function cellStyle(cell: TableCell, shadeColor: string | null, theme: ChartTheme): CSSProperties | undefined {
   if (cell.background !== null || cell.color !== null) {
-    const parsed = cell.background === null ? null : parseColor(cell.background);
+    const background = cell.background === null ? undefined : configColor(cell.background, theme);
+    const parsed = background === undefined ? null : parseColor(background);
     return {
-      background: cell.background ?? undefined,
-      color: cell.color ?? (parsed ? readableText(parsed) : undefined),
+      background,
+      color: cell.color === null ? (parsed ? readableText(parsed) : undefined) : textColor(cell.color, parsed, theme),
     };
   }
   if (cell.shade === null) {
     return undefined;
   }
-  const color = parseColor(shadeColor ?? theme.palette[0]!);
+  const color = parseColor(shadeColor === null ? theme.palette[0]! : configColor(shadeColor, theme));
   const surface = parseColor(theme.surface);
   if (!color || !surface) {
     return undefined;
   }
   const background = mix(surface, color, lightestShade + (1 - lightestShade) * cell.shade);
   return { background: toCss(background), color: readableText(background) };
+}
+
+/** The positive and negative colors are made readable as text. Any other color is used as the config says. */
+function textColor(color: string, background: Rgb | null, theme: ChartTheme): string {
+  const real = configColor(color, theme);
+  const parsed = parseColor(real);
+  const behind = background ?? parseColor(theme.surface);
+  return real === color || !parsed || !behind ? real : toHex(withContrast(parsed, behind, 4.5));
 }
 
 function ChartTitle({ title }: { title: TableChartConfig['title'] }) {

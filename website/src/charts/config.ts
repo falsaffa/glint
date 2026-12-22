@@ -19,7 +19,9 @@ const color = z
   .regex(/^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([\d\s.,%/]+\)|[a-z]+)$/i, {
     error: 'Use a color such as "#257de0" or "teal".',
   })
-  .describe('A CSS color, such as "#257de0" or "teal".');
+  .describe(
+    'A CSS color, such as "#257de0" or "teal". Or "positive" or "negative", the colors this organization has chosen for good and bad values.',
+  );
 
 const decimals = z.int().min(0).max(10).describe('How many digits to show after the decimal point.');
 const compact = z.boolean().describe('Shorten large numbers, such as 12K.');

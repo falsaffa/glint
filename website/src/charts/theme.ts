@@ -14,6 +14,9 @@ export interface ChartTheme {
   palette: string[];
   /** For series beyond the palette. Repeating colors would make two series look like one. */
   extra: string;
+  /** For good and bad values. Configs name them, as "positive" and "negative". */
+  positive: string;
+  negative: string;
 }
 
 export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
@@ -26,6 +29,8 @@ export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
     // violet (Glint 6), orange, aqua, yellow, pink, green, sky, red
     palette: ['#7a45e0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#0a9bc4', '#ec4647'],
     extra: '#9c9c9c',
+    positive: '#008a17',
+    negative: '#ec4647',
   },
   dark: {
     surface: '#242424',
@@ -36,6 +41,8 @@ export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
     // The same hues, stepped for the dark surface. Violet is Glint 4.
     palette: ['#9669ea', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#1aa6d0', '#eb6263'],
     extra: '#8a8a8a',
+    positive: '#0aac23',
+    negative: '#eb6263',
   },
 };
 
@@ -45,6 +52,8 @@ export const modes: Mode[] = ['light', 'dark'];
 /** The colors chosen for one mode, each as #rrggbb, or empty for Glint's own. */
 export interface ColorSet {
   palette: string[];
+  positive: string;
+  negative: string;
 }
 
 /** An organization's chart colors, which charts use unless they set their own. See docs/specs/012-chart-colors.md. */
@@ -54,13 +63,13 @@ export interface ChartColors {
   dark: ColorSet | null;
 }
 
-export const glintSet: ColorSet = { palette: chartThemes.light.palette.map(() => '') };
+export const glintSet: ColorSet = { palette: chartThemes.light.palette.map(() => ''), positive: '', negative: '' };
 export const glintColors: ChartColors = { light: glintSet, dark: null };
 
 /** The least contrast an adjusted color has with the page. Glint's own colors all have at least this. */
 export const leastContrast: Record<Mode, number> = { light: 2, dark: 3 };
 
-const allOf = (set: ColorSet) => set.palette;
+const allOf = (set: ColorSet) => [...set.palette, set.positive, set.negative];
 
 /** Whether an organization has chosen any color of its own. */
 export function isCustomized({ light, dark }: ChartColors): boolean {
@@ -80,7 +89,12 @@ export function themesFor(colors: ChartColors): Record<Mode, ChartTheme> {
       // Colors chosen for each mode are used exactly.
       return colors.dark ? color : toHex(withContrast(parsed, parseColor(base.surface)!, leastContrast[mode]));
     };
-    return { ...base, palette: base.palette.map((own, i) => pick(chosen.palette[i] ?? '', own)) };
+    return {
+      ...base,
+      palette: base.palette.map((own, i) => pick(chosen.palette[i] ?? '', own)),
+      positive: pick(chosen.positive, base.positive),
+      negative: pick(chosen.negative, base.negative),
+    };
   };
   return { light: themeFor('light'), dark: themeFor('dark') };
 }
@@ -90,26 +104,40 @@ export function separateModes(colors: ChartColors): ChartColors {
   const themes = themesFor(colors);
   const drawn = (mode: Mode): ColorSet => ({
     palette: colors.light.palette.map((color, i) => (color === '' ? '' : themes[mode].palette[i]!)),
+    positive: colors.light.positive && themes[mode].positive,
+    negative: colors.light.negative && themes[mode].negative,
   });
   return { light: drawn('light'), dark: drawn('dark') };
 }
 
+/** A color from a config as a real one. It can name the positive and negative colors, which the theme has. */
+export function configColor(color: string, theme: ChartTheme): string {
+  const name = color.toLowerCase();
+  return name === 'positive' || name === 'negative' ? theme[name] : color;
+}
+
+/** The first color a config gives, or else the theme's own for that place. */
+export function colorAt(i: number, own: string | null, colors: string[] | undefined, theme: ChartTheme): string {
+  const chosen = own ?? colors?.[i];
+  return chosen ? configColor(chosen, theme) : (theme.palette[i] ?? theme.extra);
+}
+
 /** The color of each series, in the order they're drawn. */
 export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): string[] {
-  return chart.series.map((series, i) => series.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+  return chart.series.map((series, i) => colorAt(i, series.color, chart.config.colors, theme));
 }
 
 /** The color of each slice. */
 export function sliceColors(chart: ResolvedPieChart, theme: ChartTheme): string[] {
-  return chart.slices.map((slice, i) => slice.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+  return chart.slices.map((slice, i) => colorAt(i, slice.color, chart.config.colors, theme));
 }
 
 /** The color of each stage: one color for all, since they're steps of one thing. */
 export function stageColors(chart: ResolvedFunnelChart, theme: ChartTheme): string[] {
-  return chart.stages.map((stage) => stage.color ?? chart.config.color ?? theme.palette[0]!);
+  return chart.stages.map((stage) => colorAt(0, stage.color ?? chart.config.color ?? null, undefined, theme));
 }
 
 /** The color of each group of points. */
 export function groupColors(chart: ResolvedScatterChart, theme: ChartTheme): string[] {
-  return chart.groups.map((group, i) => group.color ?? chart.config.colors?.[i] ?? theme.palette[i] ?? theme.extra);
+  return chart.groups.map((group, i) => colorAt(i, group.color, chart.config.colors, theme));
 }

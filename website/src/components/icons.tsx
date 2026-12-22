@@ -28,6 +28,15 @@ function Icon({ size = 16, children, ...props }: IconProps & { children: ReactNo
   );
 }
 
+/** A plus over a minus, for the positive and negative colors. */
+export function PlusMinusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 4v10M7 9h10M7 20h10" />
+    </Icon>
+  );
+}
+
 export function FolderIcon(props: IconProps) {
   return (
     <Icon {...props}>

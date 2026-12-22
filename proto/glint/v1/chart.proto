@@ -79,6 +79,10 @@ message ChartColors {
 message ChartColorSet {
   // Exactly 8, in the order that series take them.
   repeated string palette = 1;
+  // For good values, wherever a chart config says "positive".
+  string positive = 2;
+  // For bad values, wherever a chart config says "negative".
+  string negative = 3;
 }
 
 message GetChartColorsRequest {}

@@ -27,6 +27,7 @@ import {
   separateModes,
   themesFor,
   type ChartColors,
+  type ColorSet,
   type Mode,
 } from '../../charts/theme';
 import { useAppDispatch } from '../../store';
@@ -39,10 +40,12 @@ const same = (a: ChartColors, b: ChartColors) => JSON.stringify(a) === JSON.stri
 /** The same colors, with any that are still being typed left as Glint's. */
 function finished(colors: ChartColors): ChartColors {
   const finish = (color: string) => (isHex(color) ? color : '');
-  return {
-    light: { palette: colors.light.palette.map(finish) },
-    dark: colors.dark && { palette: colors.dark.palette.map(finish) },
-  };
+  const finishSet = (set: ColorSet): ColorSet => ({
+    palette: set.palette.map(finish),
+    positive: finish(set.positive),
+    negative: finish(set.negative),
+  });
+  return { light: finishSet(colors.light), dark: colors.dark && finishSet(colors.dark) };
 }
 
 /** Settings › Charts: the colors of every chart that doesn't set its own. */
@@ -78,7 +81,7 @@ export function ChartsTab() {
   // With separate colors, the fields show those of the mode being previewed.
   const edited: Mode = draft.dark && mode === 'dark' ? 'dark' : 'light';
   const colors = draft[edited] ?? draft.light;
-  const change = (palette: string[]) => setDraft({ ...draft, [edited]: { ...colors, palette } });
+  const change = (part: Partial<ColorSet>) => setDraft({ ...draft, [edited]: { ...colors, ...part } });
 
   /** What Glint does to a color to keep it visible, when it looks after both modes. */
   const note = (own: string, shown: (mode: Mode) => string) => {
@@ -146,10 +149,28 @@ export function ChartsTab() {
             own={chartThemes[edited].palette[i]!}
             note={note(color, (item) => themes[item].palette[i]!)}
             disabled={saving}
-            onChange={(next) => change(colors.palette.with(i, next))}
+            onChange={(next) => change({ palette: colors.palette.with(i, next) })}
           />
         ))}
       </SimpleGrid>
+      <div>
+        <Text size="sm" c="dimmed" mb="xs">
+          For good and bad values, wherever a chart asks for them.
+        </Text>
+        <SimpleGrid cols={{ base: 2, sm: 4 }}>
+          {(['positive', 'negative'] as const).map((name) => (
+            <ColorField
+              key={name}
+              label={name === 'positive' ? 'Positive' : 'Negative'}
+              value={colors[name]}
+              own={chartThemes[edited][name]}
+              note={note(colors[name], (item) => themes[item][name])}
+              disabled={saving}
+              onChange={(next) => change({ [name]: next })}
+            />
+          ))}
+        </SimpleGrid>
+      </div>
 
       {warnings.length > 0 && (
         <Alert color="yellow" title="Some colors may be hard to see or tell apart">

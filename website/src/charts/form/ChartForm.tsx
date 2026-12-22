@@ -33,7 +33,7 @@ import {
 import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
 import type { Path } from '../jsonSchema';
 import { resolveChart, type ChartData } from '../resolve';
-import { seriesColors } from '../theme';
+import { colorAt, seriesColors } from '../theme';
 import { validateConfig, type Problem } from '../validate';
 import {
   addAxis,
@@ -105,7 +105,7 @@ function useSeriesColors(config: SeriesChartConfig, data: ChartData): string[][]
     return config.series.map((series, i) => {
       const own = chart ? drawn.filter((_, j) => chart.series[j]!.config === chart.config.series[i]) : [];
       // Until the chart can be drawn, each series has the color its place gives it.
-      return own.length > 0 ? own : [series.color ?? config.colors?.[i] ?? theme.palette[i] ?? theme.extra];
+      return own.length > 0 ? own : [colorAt(i, series.color ?? null, config.colors, theme)];
     });
   }, [config, data, theme]);
 }

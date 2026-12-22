@@ -22,23 +22,31 @@ export function colorWarnings(colors: ChartColors): string[] {
       own: chosen.palette[i] !== '',
       color: parseColor(color)!,
     }));
-    for (const { name, own, color } of items) {
+    const positive = { name: 'Positive', own: chosen.positive !== '', color: parseColor(themes[mode].positive)! };
+    const negative = { name: 'Negative', own: chosen.negative !== '', color: parseColor(themes[mode].negative)! };
+    for (const { name, own, color } of [...items, positive, negative]) {
       if (own && contrast(color, surface) < leastContrast[mode]) {
-        warn(`Color ${name} is hard to see`, mode);
+        warn(`${/\d/.test(name) ? `Color ${name}` : name} is hard to see`, mode);
       }
     }
-    for (const [i, a] of items.slice(0, -1).entries()) {
-      const b = items[i + 1]!;
+    // Neighbors touch, in stacks and pies. Positive and negative are always compared.
+    const pairs = [...items.slice(0, -1).map((item, i) => [item, items[i + 1]!] as const), [positive, negative] as const];
+    for (const [a, b] of pairs) {
       if (!a.own && !b.own) {
         continue;
       }
+      const names = a === positive ? 'Positive and negative' : `Colors ${a.name} and ${b.name}`;
       const { typical, colorBlind } = difference(a.color, b.color);
       if (typical < leastDifference.typical) {
-        warn(`Colors ${a.name} and ${b.name} look alike`, mode);
+        warn(`${names} look alike`, mode);
       } else if (colorBlind < leastDifference.colorBlind) {
-        warn(`Colors ${a.name} and ${b.name} look alike to some people with color blindness`, mode);
+        warn(`${names} look alike to some people with color blindness`, mode);
       }
     }
   }
-  return [...found].map(([message, where]) => `${message}${where.length === 1 ? ` in ${where[0]} mode` : ''}.`);
+  return [...found].map(([message, where]) => {
+    // Nearly everyone can tell blue and orange apart.
+    const advice = message.startsWith('Positive and') ? ' Blue and orange are easier to tell apart.' : '';
+    return `${message}${where.length === 1 ? ` in ${where[0]} mode` : ''}.${advice}`;
+  });
 }

@@ -27,7 +27,7 @@ Glint has one color of its own, a violet, for what Glint itself does. Everything
 - **One main action per page** is drawn in Glint's color, filled. Others are default or quiet.
 - **Neutrals are Mantine's own** gray and dark. Charts draw their surfaces to match them, so changing them means changing the chart theme too.
 - **Text on a color reads.** White on Glint's filled shade is 5.6:1 in light mode and 4.7:1 in dark. Links on a dark page use a lighter shade, 3, at 5.8:1, since Mantine's shade 4 is too dark there.
-- **Chart colors are the chart's.** Past the first, a chart's colors come from its own palette, below, never from these meanings: a red series doesn't mean an error.
+- **Chart colors are the chart's.** Past the first, a chart's colors come from its own palette, below, never from these meanings: a red series doesn't mean an error. The exceptions are [positive and negative](#positive-and-negative), which a chart has to ask for.
 
 ## Charts
 
@@ -48,6 +48,19 @@ Eight colors, in a fixed order, starting with Glint's violet. These are the defa
 - **Sky, not blue,** in slot 7. Slot 7 meets slot 1 around a pie of seven slices, and blue and violet are too alike there, to anyone. Sky is clearly apart from violet, at 14.6 in light mode and 9.3 in dark.
 - **A scatter chart's groups** all appear together, not only beside their neighbors. The first three colors are clearly apart from each other in both modes; more than three groups are harder to tell apart.
 - **Some colors are light on a white page.** Orange, aqua, yellow, and pink are below 3:1 against white, so a chart must never rely on color alone: a legend, labels, or a tooltip names each series.
+
+### Positive and negative
+
+For good and bad values, such as profit and loss. A chart uses them only where its config names them.
+
+| | Light | Dark |
+|---|---|---|
+| Positive | `#008a17` | `#0aac23` |
+| Negative | `#ec4647` | `#eb6263` |
+
+- They're the green and red of slots 6 and 8, and admins can change them apart from the slots.
+- **Never by color alone.** In dark mode, these two are only 4.7 apart for people with green color blindness, below the target of 8. Whatever uses them also shows a number, label, or icon.
+- As text, they're darkened or lightened until they reach 4.5:1 against what's behind them.
 
 ## In the code
 

@@ -1,11 +1,11 @@
-import { Autocomplete, ColorInput, NumberInput, Select, Switch, TextInput } from '@mantine/core';
+import { Autocomplete, NumberInput, Select, Switch, TextInput } from '@mantine/core';
 import { createContext, useContext } from 'react';
 
-import { useChartTheme } from '../ChartColorsProvider';
 import { chartJsonSchema, type ChartConfig } from '../config';
 import { schemasAt, type JsonSchema, type Path } from '../jsonSchema';
 import type { ChartData } from '../resolve';
 import type { Problem } from '../validate';
+import { ConfigColorInput } from './ConfigColorInput';
 import { getAt, isNumeric, setValue } from './edit';
 
 const schema = chartJsonSchema() as JsonSchema;
@@ -77,7 +77,6 @@ export function Field({
   choiceLabels,
 }: FieldProps) {
   const { config, data, problems, change } = useChartForm();
-  const { palette } = useChartTheme();
   const schemas = schemasAt(schemaFor(config.type), path);
   const value = getAt(config, path);
   const inList = typeof path.at(-1) === 'number';
@@ -121,15 +120,11 @@ export function Field({
   }
   if (kind === 'color') {
     return (
-      <ColorInput
+      <ConfigColorInput
         {...common}
         placeholder={placeholder ?? 'Automatic'}
         value={(value as string | undefined) ?? ''}
         onChange={set}
-        // The config also takes names, such as "teal", which this would erase.
-        fixOnBlur={false}
-        swatches={palette}
-        swatchesPerRow={8}
       />
     );
   }

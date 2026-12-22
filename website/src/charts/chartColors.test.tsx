@@ -5,9 +5,13 @@ import { describe, expect, test } from 'vitest';
 import { ChartColorsProvider, useChartTheme, useHasOwnColors } from './ChartColorsProvider';
 import { contrast, difference, parseColor, withContrast } from './colors';
 import { colorWarnings } from './colorWarnings';
-import { chartThemes, glintColors, modes, separateModes, themesFor, type ChartColors, type ColorSet } from './theme';
+import { compileChart } from './compile';
+import { validateConfig } from './validate';
+import { resolveChart, type ChartData, type DrawnChart } from './resolve';
+import { chartThemes, configColor, glintColors, glintSet, modes, separateModes, themesFor, type ChartColors, type ColorSet } from './theme';
 
 const set = (...palette: string[]): ColorSet => ({
+  ...glintSet,
   palette: [...palette, ...Array<string>(8 - palette.length).fill('')],
 });
 const on = (color: string, surface: string) => contrast(parseColor(color)!, parseColor(surface)!);
@@ -78,6 +82,65 @@ describe('an organization’s colors', () => {
   });
 });
 
+describe('positive and negative', () => {
+  const colors: ChartColors = { light: { ...glintSet, positive: '#1971c2', negative: '#d9480f' }, dark: null };
+  const theme = themesFor(colors).light;
+  const data: ChartData = {
+    columns: [
+      { name: 'k', type: 'text' },
+      { name: 'n', type: 'int4' },
+    ],
+    rows: [
+      ['a', '1'],
+      ['b', '2'],
+    ],
+  };
+  const drawn = (config: unknown) => {
+    const checked = validateConfig(config);
+    const resolved = checked.ok ? resolveChart(checked.value, data) : checked;
+    if (!resolved.ok) {
+      throw new Error(JSON.stringify(resolved.problems));
+    }
+    return JSON.stringify(compileChart(resolved.value as DrawnChart, theme));
+  };
+
+  test('are Glint’s green and red until an organization chooses', () => {
+    expect([chartThemes.light.positive, chartThemes.light.negative]).toEqual([
+      chartThemes.light.palette[5],
+      chartThemes.light.palette[7],
+    ]);
+    expect([chartThemes.dark.positive, chartThemes.dark.negative]).toEqual([
+      chartThemes.dark.palette[5],
+      chartThemes.dark.palette[7],
+    ]);
+    expect(theme.positive).toBe('#1971c2');
+    expect(configColor('Negative', theme)).toBe('#d9480f');
+    expect(configColor('teal', theme)).toBe('teal');
+  });
+
+  test.each([
+    ['a series', { type: 'series', x: { column: 'k' }, series: [{ type: 'bar', column: 'n', color: 'positive' }] }],
+    ['the colors in order', { type: 'series', x: { column: 'k' }, series: [{ type: 'line', column: 'n' }], colors: ['positive'] }],
+    [
+      'a split value',
+      { type: 'series', x: { column: 'k' }, series: [{ type: 'bar', column: 'n', splitBy: { column: 'k', colors: { a: 'positive' } } }] },
+    ],
+    [
+      'a reference line',
+      { type: 'series', x: { column: 'k' }, series: [{ type: 'bar', column: 'n' }], referenceLines: [{ value: 1, color: 'positive' }] },
+    ],
+    ['a slice', { type: 'pie', slices: { column: 'k', colors: { a: 'positive' } }, value: { column: 'n' } }],
+    ['every stage', { type: 'funnel', stages: { column: 'k' }, value: { column: 'n' }, color: 'positive' }],
+    ['one stage', { type: 'funnel', stages: { column: 'k', colors: { a: 'positive' } }, value: { column: 'n' } }],
+    ['every point', { type: 'scatter', x: { column: 'n' }, y: { column: 'n' }, color: 'positive' }],
+    ['a group', { type: 'scatter', x: { column: 'n' }, y: { column: 'n' }, colorBy: { column: 'k', colors: { a: 'positive' } } }],
+  ])('can color %s, and never reach ECharts as names', (_, config) => {
+    const option = drawn({ version: 1, ...config });
+    expect(option).toContain('#1971c2');
+    expect(option).not.toContain('positive');
+  });
+});
+
 describe('warnings', () => {
   test('there are none about Glint’s own colors', () => {
     expect(colorWarnings(glintColors)).toEqual([]);
@@ -100,6 +163,16 @@ describe('warnings', () => {
     ]);
     // Next to one of Glint's own.
     expect(colorWarnings({ light: set('#f47230'), dark: set() })).toEqual(['Colors 1 and 2 look alike in light mode.']);
+  });
+
+  test('compare positive and negative with each other', () => {
+    const warnings = colorWarnings({ light: { ...glintSet, positive: '#74b816', negative: '#fd7e14' }, dark: null });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^Positive and negative look alike to some people .*Blue and orange are easier/);
+    expect(colorWarnings({ light: { ...glintSet, positive: '#1971c2', negative: '#e8590c' }, dark: null })).toEqual([]);
+    expect(colorWarnings({ light: glintSet, dark: { ...glintSet, positive: '#12355b' } })).toContain(
+      'Positive is hard to see in dark mode.',
+    );
   });
 
   test('say what’s hard to see only when Glint doesn’t adjust it', () => {

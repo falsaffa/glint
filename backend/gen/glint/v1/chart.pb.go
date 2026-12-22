@@ -81,7 +81,11 @@ func (x *ChartColors) GetDark() *ChartColorSet {
 type ChartColorSet struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Exactly 8, in the order that series take them.
-	Palette       []string `protobuf:"bytes,1,rep,name=palette,proto3" json:"palette,omitempty"`
+	Palette []string `protobuf:"bytes,1,rep,name=palette,proto3" json:"palette,omitempty"`
+	// For good values, wherever a chart config says "positive".
+	Positive string `protobuf:"bytes,2,opt,name=positive,proto3" json:"positive,omitempty"`
+	// For bad values, wherever a chart config says "negative".
+	Negative      string `protobuf:"bytes,3,opt,name=negative,proto3" json:"negative,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -121,6 +125,20 @@ func (x *ChartColorSet) GetPalette() []string {
 		return x.Palette
 	}
 	return nil
+}
+
+func (x *ChartColorSet) GetPositive() string {
+	if x != nil {
+		return x.Positive
+	}
+	return ""
+}
+
+func (x *ChartColorSet) GetNegative() string {
+	if x != nil {
+		return x.Negative
+	}
+	return ""
 }
 
 type GetChartColorsRequest struct {
@@ -1688,9 +1706,11 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"i\n" +
 	"\vChartColors\x12-\n" +
 	"\x05light\x18\x01 \x01(\v2\x17.glint.v1.ChartColorSetR\x05light\x12+\n" +
-	"\x04dark\x18\x02 \x01(\v2\x17.glint.v1.ChartColorSetR\x04dark\")\n" +
+	"\x04dark\x18\x02 \x01(\v2\x17.glint.v1.ChartColorSetR\x04dark\"a\n" +
 	"\rChartColorSet\x12\x18\n" +
-	"\apalette\x18\x01 \x03(\tR\apalette\"\x17\n" +
+	"\apalette\x18\x01 \x03(\tR\apalette\x12\x1a\n" +
+	"\bpositive\x18\x02 \x01(\tR\bpositive\x12\x1a\n" +
+	"\bnegative\x18\x03 \x01(\tR\bnegative\"\x17\n" +
 	"\x15GetChartColorsRequest\"G\n" +
 	"\x16GetChartColorsResponse\x12-\n" +
 	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\x8b\x04\n" +

@@ -15,10 +15,11 @@ vi.mock('./ColorPreview', () => ({
 }));
 
 const none = Array<string>(8).fill('');
+const set = (palette: string[], positive = '', negative = '') => ({ palette, positive, negative });
 const only = (...colors: string[]) => [...colors, ...none.slice(colors.length)];
 
 beforeEach(() => {
-  api.getChartColors.mockReset().mockResolvedValue({ colors: { light: { palette: none } } });
+  api.getChartColors.mockReset().mockResolvedValue({ colors: { light: set(none) } });
   api.updateChartColors.mockReset().mockResolvedValue({});
 });
 
@@ -49,7 +50,7 @@ test('previews a color, and changes nothing until it’s saved', async () => {
   fireEvent.click(button('Save'));
   await waitFor(() =>
     expect(api.updateChartColors).toHaveBeenCalledWith({
-      colors: { light: { palette: only('#12355b') }, dark: undefined },
+      colors: { light: set(only('#12355b')), dark: undefined },
     }),
   );
   await waitFor(() => expect(store.getState().chartColors.colors.light.palette[0]).toBe('#12355b'));
@@ -69,7 +70,7 @@ test('keeps the changes when saving fails, and says why', async () => {
 
 test('goes back to Glint’s colors, one at a time or all at once', async () => {
   api.getChartColors.mockResolvedValue({
-    colors: { light: { palette: only('#12355b', '#0b7285') }, dark: { palette: only('#88aacc') } },
+    colors: { light: set(only('#12355b', '#0b7285')), dark: set(only('#88aacc')) },
   });
   show();
   await color(1);
@@ -82,7 +83,7 @@ test('goes back to Glint’s colors, one at a time or all at once', async () => 
   fireEvent.click(button('Use Glint’s colors'));
   fireEvent.click(button('Save'));
   await waitFor(() =>
-    expect(api.updateChartColors).toHaveBeenCalledWith({ colors: { light: { palette: none }, dark: undefined } }),
+    expect(api.updateChartColors).toHaveBeenCalledWith({ colors: { light: set(none), dark: undefined } }),
   );
 });
 
@@ -101,7 +102,7 @@ test('gives each mode its own colors, starting from the adjusted ones', async ()
   fireEvent.click(button('Save'));
   await waitFor(() =>
     expect(api.updateChartColors).toHaveBeenCalledWith({
-      colors: { light: { palette: only('#12355b') }, dark: { palette: only(lighter, '#ff8787') } },
+      colors: { light: set(only('#12355b')), dark: set(only(lighter, '#ff8787')) },
     }),
   );
   await waitFor(() => expect(button('Save').disabled).toBe(true));
@@ -111,9 +112,23 @@ test('gives each mode its own colors, starting from the adjusted ones', async ()
   fireEvent.click(button('Save'));
   await waitFor(() =>
     expect(api.updateChartColors).toHaveBeenLastCalledWith({
-      colors: { light: { palette: only('#12355b') }, dark: undefined },
+      colors: { light: set(only('#12355b')), dark: undefined },
     }),
   );
+});
+
+test('sets the positive and negative colors', async () => {
+  const { store } = show();
+  await color(1);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Positive' }), { target: { value: '#1971c2' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Negative' }), { target: { value: '#e8590c' } });
+  fireEvent.click(button('Save'));
+  await waitFor(() =>
+    expect(api.updateChartColors).toHaveBeenCalledWith({
+      colors: { light: set(none, '#1971c2', '#e8590c'), dark: undefined },
+    }),
+  );
+  await waitFor(() => expect(store.getState().chartColors.colors.light.negative).toBe('#e8590c'));
 });
 
 test('takes only hex, and warns without refusing', async () => {

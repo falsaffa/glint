@@ -1,6 +1,7 @@
 import type { BarSeriesOption, LineSeriesOption, PieSeriesOption, ScatterSeriesOption } from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
+import { contrast, parseColor } from './colors';
 import type { SeriesChartConfig, YAxisConfig } from './config';
 import { numberFormatter } from './format';
 import {
@@ -13,7 +14,7 @@ import {
   type ResolvedSeries,
   type ResolvedSeriesChart,
 } from './resolve';
-import { groupColors, seriesColors, sliceColors, stageColors, type ChartTheme } from './theme';
+import { configColor, groupColors, seriesColors, sliceColors, stageColors, type ChartTheme } from './theme';
 import { funnelTooltipContent, pieTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
 
 type SeriesOption = BarSeriesOption | LineSeriesOption;
@@ -214,6 +215,12 @@ function compileZoom(horizontal: boolean, theme: ChartTheme, below: number, righ
   ];
 }
 
+/** White, as long as it can be read on the bar. */
+function labelOnBar(bar: string): string {
+  const color = parseColor(bar);
+  return color && contrast(color, [255, 255, 255]) < 2 ? '#000000' : '#ffffff';
+}
+
 function compileSeries(chart: ResolvedSeriesChart, colors: string[], theme: ChartTheme, horizontal: boolean): SeriesOption[] {
   const slots = chart.x.type === 'category' ? chart.x.labels.length : null;
   const ends = stackEnds(chart);
@@ -231,7 +238,7 @@ function compileSeries(chart: ResolvedSeriesChart, colors: string[], theme: Char
       label: {
         show: config.labels?.show ?? false,
         position: stacked && config.type === 'bar' ? ('inside' as const) : horizontal ? ('right' as const) : ('top' as const),
-        color: stacked && config.type === 'bar' ? '#ffffff' : theme.text,
+        color: stacked && config.type === 'bar' ? labelOnBar(color) : theme.text,
         formatter: ({ dataIndex }: { dataIndex: number }) => {
           const text = pointsByIndex[dataIndex]?.text;
           return text == null ? '' : labelFormat(text);
@@ -354,7 +361,7 @@ function compileReferenceLines(chart: ResolvedSeriesChart, theme: ChartTheme, ho
         silent: true,
         symbol: 'none',
         data: [horizontal ? { xAxis: line.value } : { yAxis: line.value }],
-        lineStyle: { color: line.color ?? theme.mutedText, width: 1.5, type: [6, 4] },
+        lineStyle: { color: line.color ? configColor(line.color, theme) : theme.mutedText, width: 1.5, type: [6, 4] },
         label: {
           position: horizontal ? 'start' : 'insideEndTop',
           color: theme.text,
