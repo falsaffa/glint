@@ -117,6 +117,27 @@ test('gives each mode its own colors, starting from the adjusted ones', async ()
   );
 });
 
+test('adds colors past the eighth, which can be removed but not left empty', async () => {
+  show();
+  await color(8);
+  fireEvent.click(button('Add a color'));
+  fireEvent.click(button('Add a color'));
+  expect((await color(9)).value).toMatch(/^#[0-9a-f]{6}$/);
+  await type(9, '');
+  expect(button('Save').disabled).toBe(true);
+  await type(10, '#0b7285');
+  fireEvent.click(button('Remove Color 9'));
+  expect((await color(9)).value).toBe('#0b7285');
+  expect(screen.queryByRole('textbox', { name: 'Color 10' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Remove Color 8' })).toBeNull();
+  fireEvent.click(button('Save'));
+  await waitFor(() =>
+    expect(api.updateChartColors).toHaveBeenCalledWith({
+      colors: { light: set([...none, '#0b7285']), dark: undefined },
+    }),
+  );
+});
+
 test('sets the positive and negative colors', async () => {
   const { store } = show();
   await color(1);

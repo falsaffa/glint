@@ -6,7 +6,7 @@ import type { ChartColors as ChartColorsMessage, ChartColorSet } from '../../gen
 
 const setFromProto = (set: ChartColorSet | undefined): ColorSet =>
   set ? {
-        palette: glintSet.palette.map((_, i) => set.palette[i] ?? ''),
+        palette: [...set.palette, ...glintSet.palette.slice(set.palette.length)],
         positive: set.positive ?? '',
         negative: set.negative ?? '',
       } : glintSet;

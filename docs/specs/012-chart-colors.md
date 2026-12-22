@@ -10,7 +10,7 @@ Some colors also carry a meaning: profit or loss, above or below target. The org
 
 ## Terms
 
-- **Chart colors:** the 8 colors that series, slices, and groups take in order. The first is also the color of funnels, single-color scatter plots, and shading.
+- **Chart colors:** the colors that series, slices, and groups take in order. There are 8, unless an admin adds more. The first is also the color of funnels, single-color scatter plots, and shading.
 - **Positive** and **negative:** the colors for good and bad values. They're set separately from the 8, so changing one doesn't change the other.
 - **Glint's colors:** the built-in ones, listed in the [design system](../design-system/color.md#charts), used wherever the organization hasn't chosen.
 
@@ -29,6 +29,7 @@ Light and dark mode
 
  1 [■ #12355b]   2 [■ #7a2e5d]   3 [■ #00b894]   4 [■ #f2a600]
  5 [■ #ee7fac]   6 [■ #008a17]   7 [■ #0a9bc4]   8 [■ #ec4647]
+[Add a color]
 
 Positive [■ #008a17]    Negative [■ #ec4647]
 
@@ -43,7 +44,8 @@ Preview                                    ( Light | Dark )
 ```
 
 - Each color is Glint's until an admin changes it, and can be set back on its own. An organization with 3 brand colors sets the first 3 and keeps Glint's for the rest.
-- The preview uses made-up data and changes as colors are chosen, before saving. It can show light and dark mode, whichever the admin is using.
+- **Add a color** adds a ninth and later, up to 50, the most series a chart can have. Each starts as a color unlike the others. Glint has no color of its own for these, so they can't be left empty, only removed. Those after a removed one move up. With **Choose each**, both modes always have the same number.
+- The preview uses made-up data, with as many series as there are colors, and changes as colors are chosen, before saving. It can show light and dark mode, whichever the admin is using.
 - Nothing changes for anyone until **Save**. Other settings save at once, but a color is often tried several times, and this one changes every chart.
 - **Use Glint's colors** sets every color back, in both modes. It also waits for Save.
 - Leaving the page with unsaved colors asks first.
@@ -62,7 +64,7 @@ Preview                                    ( Light | Dark )
 
 - Colors are applied when a chart is drawn. Saved charts aren't edited, so setting the colors back restores every chart exactly.
 - People see new colors the next time they load Glint. The admin who saved sees them at once.
-- Series past the eighth stay gray, with the same warning as now.
+- Series past the last chart color are gray, with a warning. That's the ninth, unless an admin added colors.
 - In the chart form, **Default** says "Your organization's colors" once any is set. **Custom** starts with a copy of the current colors, which then no longer follows the setting.
 - The color picker's swatches and the chart type pictures use the organization's colors too.
 - `/playground/charts` and `/playground/design` always use Glint's colors, since they're public and can't call the API.
@@ -74,7 +76,7 @@ The admin chooses how the two modes get their colors:
 | Choice | What happens |
 |---|---|
 | **Same colors, adjusted by Glint**, the default | Each color is chosen once, and Glint adjusts it for each mode where it needs to |
-| **Choose each** | Light and dark each have their own 8 colors, positive, and negative, used exactly as chosen |
+| **Choose each** | Light and dark each have their own chart colors, positive, and negative, used exactly as chosen |
 
 - **How Glint adjusts:** a color is used as chosen wherever it's clear enough against the page. Otherwise it's darkened in light mode, or lightened in dark mode, keeping its hue, just until it is: 2:1 on a light page, and 3:1 on a dark one. A navy brand color, which would disappear in dark mode, is lightened there and exact in light mode.
 - The preview shows the adjusted colors, and an adjusted color says so beside its field, such as "Lighter in dark mode".
@@ -154,7 +156,7 @@ The color format already accepts any word, so `"positive"` passes today's check 
 
 A migration adds to the single-row `settings` table:
 
-- `chart_colors_light`: the 8 colors in order, positive, and negative
+- `chart_colors_light`: the 8 or more colors in order, positive, and negative
 - `chart_colors_dark`: the same, or null when Glint adjusts the light ones
 
 Both are `jsonb`. An empty color means Glint's. Storing that, rather than a copy of the hex value, means later improvements to Glint's colors reach everyone who didn't choose their own. Adjusted colors aren't stored, only worked out when charts are drawn.
@@ -167,7 +169,7 @@ Both are `jsonb`. An empty color means Glint's. Storing that, rather than a copy
 | `SettingsService.UpdateChartColors` | Admins | Replaces them all. Leaving out the dark colors means Glint adjusts the light ones |
 
 - Reading is outside `SettingsService` because everyone's charts need it, and everything in that service is for admins.
-- The server requires exactly 8 chart colors in each set, and each value to be empty or `#rrggbb`. It doesn't check contrast or likeness.
+- The server requires 8 to 50 chart colors, as many for dark mode as for light, and each value to be `#rrggbb`. Only the first 8, positive, and negative can be empty. It doesn't check contrast or likeness.
 - Both are hidden from AI apps. Settings always are, and an AI app doesn't need the values: charts it makes use the organization's colors when it sets none, and it can write `"positive"`.
 
 ### Website
@@ -214,5 +216,5 @@ Specs 002 and 007, and the design system's color page, describe the default colo
 - **Admins choose between one set of colors that Glint adjusts, and separate light and dark sets** (confirmed). Adjusting is the default, since most organizations have one set of brand colors.
 - **Existing charts change as soon as the colors are saved** (confirmed). Applying them only to new charts would leave dashboards with two sets of colors.
 - **Positive and negative are the design system's green and red by default** (confirmed). Blue and orange would be clearer to people with color blindness, but less familiar.
-- **Always 8 colors, with Glint's filling the gaps.** With a list of any length, a brand with 3 colors would get gray from the fourth series on.
+- **At least 8 colors, with Glint's filling the gaps.** With a list of any length, a brand with 3 colors would get gray from the fourth series on.
 - **The positive and negative scale is chosen for each chart,** never turned on automatically.

@@ -218,7 +218,7 @@ export interface ScatterPoint {
 }
 
 export const maxSeries = 50;
-/** How many series get their own color by default. */
+/** How many chart colors there are, unless an organization adds more. */
 export const paletteSize = 8;
 /** Postgres types that hold dates, and those that hold numbers. */
 export const timeTypes = new Set(['date', 'timestamp', 'timestamptz']);
@@ -233,16 +233,19 @@ class Unresolvable extends Error {
   }
 }
 
-/** Step 2: matches a config to the data. It never sums, drops, or fills in rows silently. */
-export function resolveChart(config: ChartConfig, data: ChartData): Checked<ResolvedChart> {
+/**
+ * Step 2: matches a config to the data. It never sums, drops, or fills in rows
+ * silently. Things past the number of chart colors are gray, with a warning.
+ */
+export function resolveChart(config: ChartConfig, data: ChartData, colorCount = paletteSize): Checked<ResolvedChart> {
   try {
     switch (config.type) {
       case 'series':
-        return { ok: true, value: resolve(config, data) };
+        return { ok: true, value: resolve(config, data, colorCount) };
       case 'pie':
-        return { ok: true, value: resolvePie(config, data) };
+        return { ok: true, value: resolvePie(config, data, colorCount) };
       case 'scatter':
-        return { ok: true, value: resolveScatter(config, data) };
+        return { ok: true, value: resolveScatter(config, data, colorCount) };
       case 'funnel':
         return { ok: true, value: resolveFunnel(config, data) };
       case 'table':
@@ -275,7 +278,7 @@ function columnFinder(data: ChartData, problems: Problem[]) {
   };
 }
 
-function resolve(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChart {
+function resolve(config: SeriesChartConfig, data: ChartData, colorCount: number): ResolvedSeriesChart {
   const problems: Problem[] = [];
   const find = columnFinder(data, problems);
   const xColumn = find(config.x.column, ['x', 'column']);
@@ -344,7 +347,7 @@ function resolve(config: SeriesChartConfig, data: ChartData): ResolvedSeriesChar
     }
   });
 
-  warnAboutGray(series, config.colors, 'series', 'series', warnings);
+  warnAboutGray(series, config.colors, 'series', 'series', colorCount, warnings);
   series.forEach((item) => checkRepeats(item, x, config, warnings));
   return { type: 'series', config, x, axes, series, warnings };
 }
@@ -472,16 +475,23 @@ function initialWarnings(data: ChartData): string[] {
 }
 
 /** Things beyond the palette are gray, unless the config gives them colors. */
-function warnAboutGray(items: { color: string | null }[], colors: string[] | undefined, one: string, many: string, warnings: string[]) {
-  const plain = items.filter((item, i) => i >= paletteSize && !item.color && !colors?.[i]).length;
+function warnAboutGray(
+  items: { color: string | null }[],
+  colors: string[] | undefined,
+  one: string,
+  many: string,
+  colorCount: number,
+  warnings: string[],
+) {
+  const plain = items.filter((item, i) => i >= colorCount && !item.color && !colors?.[i]).length;
   if (plain > 0) {
     warnings.push(
-      `${count(plain, one, many)} beyond the first ${paletteSize} ${plain === 1 ? 'is' : 'are'} gray, because more colors would be hard to tell apart. Set "colors" to choose your own.`,
+      `${count(plain, one, many)} beyond the first ${colorCount} ${plain === 1 ? 'is' : 'are'} gray, because more colors would be hard to tell apart. Set "colors" to choose your own.`,
     );
   }
 }
 
-function resolvePie(config: PieChartConfig, data: ChartData): ResolvedPieChart {
+function resolvePie(config: PieChartConfig, data: ChartData, colorCount: number): ResolvedPieChart {
   const problems: Problem[] = [];
   const find = columnFinder(data, problems);
   const nameColumn = find(config.slices.column, ['slices', 'column']);
@@ -546,7 +556,7 @@ function resolvePie(config: PieChartConfig, data: ChartData): ResolvedPieChart {
     const direction = config.sort === 'descending' ? -1 : 1;
     slices.sort((a, b) => direction * (a.value - b.value));
   }
-  warnAboutGray(slices, config.colors, 'slice', 'slices', warnings);
+  warnAboutGray(slices, config.colors, 'slice', 'slices', colorCount, warnings);
   return { type: 'pie', config, slices, total, warnings };
 }
 
@@ -1029,7 +1039,7 @@ export function stageShares(
   return { first: share(chart.stages[0]?.value), previous: index === 0 ? null : share(chart.stages[index - 1]?.value) };
 }
 
-function resolveScatter(config: ScatterChartConfig, data: ChartData): ResolvedScatterChart {
+function resolveScatter(config: ScatterChartConfig, data: ChartData, colorCount: number): ResolvedScatterChart {
   const problems: Problem[] = [];
   const find = columnFinder(data, problems);
   const xColumn = find(config.x.column, ['x', 'column']);
@@ -1135,7 +1145,7 @@ function resolveScatter(config: ScatterChartConfig, data: ChartData): ResolvedSc
     );
   }
   const list = [...groups.values()];
-  warnAboutGray(list, config.colors, 'group', 'groups', warnings);
+  warnAboutGray(list, config.colors, 'group', 'groups', colorCount, warnings);
 
   const format = config.x.format;
   let xLabel: (value: number) => string;

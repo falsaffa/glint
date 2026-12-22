@@ -19,11 +19,15 @@ import { useBlocker } from 'react-router';
 import { chartClient, settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { colorWarnings } from '../../charts/colorWarnings';
+import { maxSeries } from '../../charts/resolve';
+import { suggestColor } from '../../charts/suggestColor';
 import {
+  addColor,
   chartThemes,
   glintColors,
-  isCustomized,
+  glintSet,
   modes,
+  removeColor,
   separateModes,
   themesFor,
   type ChartColors,
@@ -47,6 +51,14 @@ function finished(colors: ChartColors): ChartColors {
   });
   return { light: finishSet(colors.light), dark: colors.dark && finishSet(colors.dark) };
 }
+
+/** Whether every color can be saved. Only those Glint has a color for can be empty. */
+const complete = ({ light, dark }: ChartColors) =>
+  [light, ...(dark ? [dark] : [])].every(
+    ({ palette, positive, negative }) =>
+      palette.every((color, i) => isHex(color) || (color === '' && i < glintSet.palette.length)) &&
+      [positive, negative].every((color) => color === '' || isHex(color)),
+  );
 
 /** Settings › Charts: the colors of every chart that doesn't set its own. */
 export function ChartsTab() {
@@ -146,13 +158,29 @@ export function ChartsTab() {
             key={i}
             label={`Color ${i + 1}`}
             value={color}
-            own={chartThemes[edited].palette[i]!}
+            own={chartThemes[edited].palette[i]}
+            onRemove={i < glintSet.palette.length ? undefined : () => setDraft(removeColor(draft, i))}
             note={note(color, (item) => themes[item].palette[i]!)}
             disabled={saving}
             onChange={(next) => change({ palette: colors.palette.with(i, next) })}
           />
         ))}
       </SimpleGrid>
+      {colors.palette.length < maxSeries && (
+        <Group gap="sm">
+          <Button
+            variant="default"
+            size="xs"
+            disabled={saving}
+            onClick={() => setDraft(addColor(draft, suggestColor(themes)))}
+          >
+            Add a color
+          </Button>
+          <Text size="sm" c="dimmed">
+            Series past the last color are gray.
+          </Text>
+        </Group>
+      )}
       <div>
         <Text size="sm" c="dimmed" mb="xs">
           For good and bad values, wherever a chart asks for them.
@@ -183,7 +211,7 @@ export function ChartsTab() {
       )}
       {error && <Alert color="red">{error}</Alert>}
       <Group>
-        <Button onClick={() => void save()} loading={saving} disabled={!changed || !same(drawn, draft)}>
+        <Button onClick={() => void save()} loading={saving} disabled={!changed || !complete(draft)}>
           Save
         </Button>
         <Button variant="default" onClick={() => setDraft(saved)} disabled={!changed || saving}>
@@ -194,7 +222,7 @@ export function ChartsTab() {
           color="gray"
           ml="auto"
           onClick={() => setDraft(glintColors)}
-          disabled={saving || (!isCustomized(draft) && !draft.dark)}
+          disabled={saving || same(draft, glintColors)}
         >
           Use Glint’s colors
         </Button>

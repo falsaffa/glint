@@ -8,7 +8,9 @@ import { colorWarnings } from './colorWarnings';
 import { compileChart } from './compile';
 import { validateConfig } from './validate';
 import { resolveChart, type ChartData, type DrawnChart } from './resolve';
-import { chartThemes, configColor, glintColors, glintSet, modes, separateModes, themesFor, type ChartColors, type ColorSet } from './theme';
+import { suggestColor } from './suggestColor';
+import type { ChartConfig } from './config';
+import { addColor, chartThemes, colorAt, configColor, glintColors, glintSet, modes, removeColor, separateModes, themesFor, type ChartColors, type ColorSet } from './theme';
 
 const set = (...palette: string[]): ColorSet => ({
   ...glintSet,
@@ -79,6 +81,46 @@ describe('an organization’s colors', () => {
     );
     expect(screen.getByText(`${chartThemes.light.palette[0]} false`)).toBeTruthy();
     expect(screen.getByText(`${navy} true`)).toBeTruthy();
+  });
+});
+
+describe('more than 8 colors', () => {
+  const nine = addColor({ light: set(navy!), dark: null }, '#0b7285');
+
+  test('are drawn in place of gray, which starts after the last', () => {
+    expect(themesFor(nine).light.palette).toHaveLength(9);
+    expect(colorAt(8, null, undefined, themesFor(nine).light)).toBe('#0b7285');
+    expect(colorAt(9, null, undefined, themesFor(nine).light)).toBe(chartThemes.light.extra);
+
+    const data = { columns: [{ name: 'k', type: 'text' }, { name: 'n', type: 'int4' }], rows: Array.from({ length: 10 }, (_, i) => [`s${i}`, '1']) };
+    const pie: ChartConfig = { version: 1, type: 'pie', slices: { column: 'k' }, value: { column: 'n' } };
+    const warnings = (count?: number) => {
+      const chart = resolveChart(pie, data, count);
+      return chart.ok ? chart.value.warnings : chart.problems;
+    };
+    expect(warnings()).toEqual([expect.stringMatching(/^2 slices beyond the first 8 are gray/)]);
+    expect(warnings(9)).toEqual([expect.stringMatching(/^1 slice beyond the first 9 is gray/)]);
+    expect(warnings(10)).toEqual([]);
+  });
+
+  test('stay in step between modes when added and removed', () => {
+    const each = addColor(separateModes(nine), '#fedcba');
+    expect(each.light.palette.slice(8)[1]).toBe('#fedcba');
+    expect(each.dark!.palette).toHaveLength(10);
+    const fewer = removeColor(each, 8);
+    expect(fewer.light.palette[8]).toBe('#fedcba');
+    expect(fewer.dark!.palette).toHaveLength(9);
+  });
+
+  test('start as colors that need no warning, for a good while', () => {
+    let colors: ChartColors = glintColors;
+    for (let i = 0; i < 12; i++) {
+      const color = suggestColor(themesFor(colors));
+      expect(colors.light.palette).not.toContain(color);
+      colors = addColor(colors, color);
+    }
+    expect(colorWarnings(colors)).toEqual([]);
+    expect(themesFor(colors).dark.palette.slice(8)).toEqual(colors.light.palette.slice(8));
   });
 });
 

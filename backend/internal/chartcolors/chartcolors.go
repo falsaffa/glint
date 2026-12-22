@@ -12,9 +12,15 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 )
 
-// PaletteSize is how many colors a palette has. It must match the website's
-// paletteSize, in website/src/charts/resolve.ts.
-const PaletteSize = 8
+const (
+	// PaletteSize is how many colors Glint's own palette has, and the fewest an
+	// organization's can. It must match the website's paletteSize, in
+	// website/src/charts/resolve.ts.
+	PaletteSize = 8
+	// MaxPaletteSize is the most colors a palette can have: as many as the
+	// website's maxSeries, since no chart draws more series than that.
+	MaxPaletteSize = 50
+)
 
 // Set is the colors for one mode, each as #rrggbb, or empty for Glint's own.
 // It's stored as JSON.
@@ -68,8 +74,13 @@ func (c Colors) ToProto() *glintv1.ChartColors {
 var hex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func setFromProto(p *glintv1.ChartColorSet) (Set, string) {
-	if len(p.GetPalette()) != PaletteSize {
-		return Set{}, fmt.Sprintf("Send exactly %d chart colors, leaving those that stay Glint's empty.", PaletteSize)
+	if n := len(p.GetPalette()); n < PaletteSize || n > MaxPaletteSize {
+		return Set{}, fmt.Sprintf("Send from %d to %d chart colors, leaving those that stay Glint's empty.", PaletteSize, MaxPaletteSize)
+	}
+	for i, color := range p.Palette[PaletteSize:] {
+		if color == "" {
+			return Set{}, fmt.Sprintf("Choose color %d, or remove it. Glint has only %d of its own.", PaletteSize+i+1, PaletteSize)
+		}
 	}
 	s := Set{Palette: p.Palette, Positive: p.Positive, Negative: p.Negative}
 	for _, color := range append([]string{s.Positive, s.Negative}, s.Palette...) {
@@ -90,6 +101,9 @@ func FromProto(p *glintv1.ChartColors) (c Colors, problem string) {
 		dark, problem := setFromProto(p.Dark)
 		if problem != "" {
 			return Colors{}, problem
+		}
+		if len(dark.Palette) != len(c.Light.Palette) {
+			return Colors{}, "Light and dark mode need the same number of chart colors."
 		}
 		c.Dark = &dark
 	}

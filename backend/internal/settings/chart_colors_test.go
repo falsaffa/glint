@@ -33,6 +33,11 @@ func TestChartColors(t *testing.T) {
 		return &glintv1.ChartColorSet{Palette: append(colors, make([]string, 8-len(colors))...)}
 	}
 
+	// longer is a palette with colors added after Glint's 8.
+	longer := func(color string, n int) *glintv1.ChartColorSet {
+		return &glintv1.ChartColorSet{Palette: append(make([]string, 8), slices.Repeat([]string{color}, n-8)...)}
+	}
+
 	glints := &glintv1.ChartColors{Light: palette()}
 	if got := get(); !proto.Equal(got, glints) {
 		t.Fatalf("at first: %v", got)
@@ -47,6 +52,8 @@ func TestChartColors(t *testing.T) {
 			Light: &glintv1.ChartColorSet{Palette: palette().Palette, Positive: "#1971c2", Negative: "#e8590c"},
 			Dark:  &glintv1.ChartColorSet{Palette: palette().Palette, Negative: "#ff922b"},
 		},
+		{Light: longer("#112233", 9)},
+		{Light: longer("#112233", 50), Dark: longer("#ddeeff", 50)},
 		glints,
 	} {
 		if err := set(want); err != nil {
@@ -67,6 +74,9 @@ func TestChartColors(t *testing.T) {
 		"no light":        {Dark: palette()},
 		"seven":           {Light: short},
 		"seven dark":      {Light: palette(), Dark: short},
+		"too many":        {Light: longer("#112233", 51)},
+		"an empty ninth":  {Light: longer("", 9)},
+		"uneven modes":    {Light: longer("#112233", 9), Dark: palette()},
 		"a name":          {Light: palette("teal")},
 		"short hex":       {Light: palette("#abc")},
 		"transparent":     {Light: palette("#12355b80")},

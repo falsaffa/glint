@@ -80,7 +80,8 @@ func (x *ChartColors) GetDark() *ChartColorSet {
 // Glint's own.
 type ChartColorSet struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Exactly 8, in the order that series take them.
+	// From 8 to 50, in the order that series take them. Glint has 8 of its own,
+	// so any after those can't be empty. Both modes have the same number.
 	Palette []string `protobuf:"bytes,1,rep,name=palette,proto3" json:"palette,omitempty"`
 	// For good values, wherever a chart config says "positive".
 	Positive string `protobuf:"bytes,2,opt,name=positive,proto3" json:"positive,omitempty"`

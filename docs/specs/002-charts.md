@@ -228,7 +228,7 @@ A wrong chart is worse than no chart, so Glint never sums, drops, or fills in ro
 - Charts follow Glint's light or dark mode, unless the config sets colors.
 - The default palette is Glint's, or the organization's own if an admin has set one: see [012](012-chart-colors.md).
 - Glint's palette stays distinguishable for people with color blindness, in both modes.
-- The first 8 series or slices get their own color. Any beyond that are gray, with a warning, unless the config sets colors.
+- The first 8 series or slices get their own color, or more if an admin added [chart colors](012-chart-colors.md). Any beyond that are gray, with a warning, unless the config sets colors.
 - The legend appears when there's more than one series.
 - Each chart has a text description for screen readers, and the data is always available as a table.
 

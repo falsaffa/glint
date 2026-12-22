@@ -22,7 +22,7 @@ interface Props {
 /** Draws a chart from its config and data, or explains why it can't. */
 export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
   const theme = useChartTheme();
-  const resolved = useMemo(() => resolveChart(config, data), [config, data]);
+  const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
   const option = useMemo(
     () =>
       resolved.ok && resolved.value.type !== 'table' && resolved.value.type !== 'matrix'

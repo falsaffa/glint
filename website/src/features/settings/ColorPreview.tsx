@@ -1,5 +1,5 @@
 import { Card, MantineProvider, mergeThemeOverrides, SimpleGrid, Table } from '@mantine/core';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 
 import { Chart } from '../../charts/Chart';
 import { ChartColorsProvider } from '../../charts/ChartColorsProvider';
@@ -12,23 +12,28 @@ import { growthData, stepData } from '../playground/samples';
 const products = ['Coffee', 'Tea', 'Juice', 'Soda', 'Water', 'Snacks', 'Cakes', 'Gifts'];
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
 
-/** Made-up sales of 8 products, so every color shows. */
-const sales: ChartData = {
+/** Made-up sales of as many products as there are colors, so every color shows. */
+const salesOf = (count: number): ChartData => ({
   columns: [
     { name: 'month', type: 'text' },
     { name: 'product', type: 'text' },
     { name: 'sales', type: 'int4' },
   ],
   rows: months.flatMap((month, m) =>
-    products.map((product, p) => [month, product, String(52 - p * 4 + m * (p % 3) * 3 + ((m * 7 + p * 5) % 11))]),
+    Array.from({ length: count }, (_, p) => [
+      month,
+      products[p] ?? `Product ${p + 1}`,
+      String(52 - (p % 8) * 4 + m * (p % 3) * 3 + ((m * 7 + p * 5) % 11)),
+    ]),
   ),
-};
-const latest: ChartData = { ...sales, rows: sales.rows.filter(([month]) => month === 'Jun') };
+});
 
-const charts: { name: string; config: ChartConfig; data: ChartData }[] = [
+const sales = salesOf(6);
+
+const chartsFor = (all: ChartData): { name: string; config: ChartConfig; data: ChartData }[] => [
   {
     name: 'bars',
-    data: sales,
+    data: all,
     config: {
       version: 1,
       type: 'series',
@@ -40,7 +45,7 @@ const charts: { name: string; config: ChartConfig; data: ChartData }[] = [
   },
   {
     name: 'lines',
-    data: sales,
+    data: all,
     config: {
       version: 1,
       type: 'series',
@@ -52,7 +57,7 @@ const charts: { name: string; config: ChartConfig; data: ChartData }[] = [
   },
   {
     name: 'pie',
-    data: latest,
+    data: { ...all, rows: all.rows.filter(([month]) => month === 'Jun') },
     config: {
       version: 1,
       type: 'pie',
@@ -64,7 +69,7 @@ const charts: { name: string; config: ChartConfig; data: ChartData }[] = [
   },
   {
     name: 'matrix',
-    data: { ...sales, rows: sales.rows.filter(([, product]) => products.indexOf(product!) < 6) },
+    data: sales,
     config: {
       version: 1,
       type: 'matrix',
@@ -116,6 +121,8 @@ const previewTheme = mergeThemeOverrides(theme, {
 
 /** Every kind of coloring on made-up data, in light or dark mode, whichever the page itself is in. */
 export function ColorPreview({ colors, mode }: { colors: ChartColors; mode: Mode }) {
+  const count = colors.light.palette.length;
+  const charts = useMemo(() => chartsFor(salesOf(count)), [count]);
   const id = `preview-${useId().replace(/\W/g, '')}`;
   return (
     <div id={id} data-testid="preview" data-mantine-color-scheme={mode}>

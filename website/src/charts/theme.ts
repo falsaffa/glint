@@ -51,6 +51,7 @@ export const modes: Mode[] = ['light', 'dark'];
 
 /** The colors chosen for one mode, each as #rrggbb, or empty for Glint's own. */
 export interface ColorSet {
+  /** At least as many as Glint has. Glint has none for those past its own, so they're never empty. */
   palette: string[];
   positive: string;
   negative: string;
@@ -91,12 +92,26 @@ export function themesFor(colors: ChartColors): Record<Mode, ChartTheme> {
     };
     return {
       ...base,
-      palette: base.palette.map((own, i) => pick(chosen.palette[i] ?? '', own)),
+      palette: Array.from({ length: Math.max(base.palette.length, chosen.palette.length) }, (_, i) =>
+        pick(chosen.palette[i] ?? '', base.palette[i] ?? base.extra),
+      ),
       positive: pick(chosen.positive, base.positive),
       negative: pick(chosen.negative, base.negative),
     };
   };
   return { light: themeFor('light'), dark: themeFor('dark') };
+}
+
+/** Adds a color at the end, in each mode that has colors of its own. */
+export function addColor(colors: ChartColors, color: string): ChartColors {
+  const add = (set: ColorSet) => ({ ...set, palette: [...set.palette, color] });
+  return { light: add(colors.light), dark: colors.dark && add(colors.dark) };
+}
+
+/** Removes a color. Those after it move up, in both modes, so that places keep matching. */
+export function removeColor(colors: ChartColors, index: number): ChartColors {
+  const remove = (set: ColorSet) => ({ ...set, palette: set.palette.filter((_, i) => i !== index) });
+  return { light: remove(colors.light), dark: colors.dark && remove(colors.dark) };
 }
 
 /** Gives each mode its own colors, starting from those Glint adjusted, so nothing looks different yet. */

@@ -7,17 +7,22 @@ interface Props {
   label: string;
   /** As chosen, or empty for Glint's own. */
   value: string;
-  /** Glint's own color, which it is until someone chooses another. */
-  own: string;
+  /** Glint's own color, which it is until someone chooses another. Those that were added have none. */
+  own?: string;
   /** What Glint does to it to keep it visible, if anything. */
   note?: string;
   disabled?: boolean;
   onChange: (value: string) => void;
+  /** For one that was added. */
+  onRemove?: () => void;
 }
 
-/** One of the organization's colors. Clearing it goes back to Glint's. */
-export function ColorField({ label, value, own, note, disabled, onChange }: Props) {
-  const wrong = value !== '' && !isHex(value);
+/** One of the organization's colors. Clearing it goes back to Glint's, if Glint has one for it. */
+export function ColorField({ label, value, own, note, disabled, onChange, onRemove }: Props) {
+  const wrong = !isHex(value) && (value !== '' || own === undefined);
+  const undo = onRemove
+    ? { label: `Remove ${label}`, tip: 'Remove', act: onRemove }
+    : { label: `Use Glint’s color for ${label}`, tip: 'Use Glint’s color', act: () => onChange('') };
   return (
     <ColorInput
       label={label}
@@ -33,12 +38,12 @@ export function ColorField({ label, value, own, note, disabled, onChange }: Prop
       fixOnBlur={false}
       withPreview={false}
       withEyeDropper={false}
-      leftSection={<ColorSwatch size={18} color={value !== '' && !wrong ? value : own} />}
+      leftSection={<ColorSwatch size={18} color={isHex(value) ? value : (own ?? 'transparent')} />}
       rightSection={
-        value !== '' &&
+        (value !== '' || onRemove) &&
         !disabled && (
-          <Tooltip label="Use Glint’s color">
-            <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`Use Glint’s color for ${label}`} onClick={() => onChange('')}>
+          <Tooltip label={undo.tip}>
+            <ActionIcon variant="subtle" color="gray" size="sm" aria-label={undo.label} onClick={undo.act}>
               <CloseIcon size="14" />
             </ActionIcon>
           </Tooltip>

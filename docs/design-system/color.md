@@ -31,7 +31,7 @@ Glint has one color of its own, a violet, for what Glint itself does. Everything
 
 ## Charts
 
-Eight colors, in a fixed order, starting with Glint's violet. These are the defaults: an admin can replace any of them in Settings › Charts, and Glint warns about colors that are hard to see or tell apart. A series takes the next one; they're never cycled, and past eight, series are gray unless the config names a color.
+Eight colors, in a fixed order, starting with Glint's violet. These are the defaults: an admin can replace any of them, or add more, in Settings › Charts, and Glint warns about colors that are hard to see or tell apart. A series takes the next one; they're never cycled, and past eight, series are gray unless the config names a color.
 
 | Slot | Hue | Light | Dark |
 |---|---|---|---|

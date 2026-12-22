@@ -77,7 +77,8 @@ message ChartColors {
 // The chart colors for one mode. Each is hex, such as "#12355b", or empty for
 // Glint's own.
 message ChartColorSet {
-  // Exactly 8, in the order that series take them.
+  // From 8 to 50, in the order that series take them. Glint has 8 of its own,
+  // so any after those can't be empty. Both modes have the same number.
   repeated string palette = 1;
   // For good values, wherever a chart config says "positive".
   string positive = 2;

@@ -2,7 +2,7 @@ import { contrast, difference, parseColor } from './colors';
 import { chartThemes, leastContrast, modes, themesFor, type ChartColors, type Mode } from './theme';
 
 /** The least difference between neighbors, to most people and to people with color blindness. */
-const leastDifference = { typical: 15, colorBlind: 8 };
+export const leastDifference = { typical: 15, colorBlind: 8 };
 
 /**
  * What's worth knowing about an organization's colors before using them. Only

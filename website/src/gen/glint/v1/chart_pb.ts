@@ -57,7 +57,8 @@ export const ChartColorsSchema: GenMessage<ChartColors> = /*@__PURE__*/
  */
 export type ChartColorSet = Message<"glint.v1.ChartColorSet"> & {
   /**
-   * Exactly 8, in the order that series take them.
+   * From 8 to 50, in the order that series take them. Glint has 8 of its own,
+   * so any after those can't be empty. Both modes have the same number.
    *
    * @generated from field: repeated string palette = 1;
    */
