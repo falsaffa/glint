@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 )
@@ -162,6 +163,10 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 }
 
 func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glintv1.TestConnectionRequest]) (*connect.Response[glintv1.TestConnectionResponse], error) {
+	// Connections are made, changed, and deleted only by admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	_, cfg, err := s.resolve(ctx, req.Msg.Id, req.Msg.Input)
 	if err != nil {
 		return nil, fail("test connection", err)
@@ -199,6 +204,10 @@ func (s *Service) save(ctx context.Context, existingID string, in *glintv1.Conne
 }
 
 func (s *Service) CreateConnection(ctx context.Context, req *connect.Request[glintv1.CreateConnectionRequest]) (*connect.Response[glintv1.CreateConnectionResponse], error) {
+	// Connections are made, changed, and deleted only by admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	conn, err := s.save(ctx, "", req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
 		id := uuid.NewString()
 		return id, s.Store.Create(ctx, id, d, cfg)
@@ -210,6 +219,10 @@ func (s *Service) CreateConnection(ctx context.Context, req *connect.Request[gli
 }
 
 func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[glintv1.UpdateConnectionRequest]) (*connect.Response[glintv1.UpdateConnectionResponse], error) {
+	// Connections are made, changed, and deleted only by admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	id := req.Msg.Id
 	if id == "" {
 		return nil, fail("update connection", ErrNotFound)
@@ -224,6 +237,10 @@ func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[gli
 }
 
 func (s *Service) GetConnection(ctx context.Context, req *connect.Request[glintv1.GetConnectionRequest]) (*connect.Response[glintv1.GetConnectionResponse], error) {
+	// Connections are made, changed, and deleted only by admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	conn, err := s.get(ctx, req.Msg.Id)
 	if err != nil {
 		return nil, fail("get connection", err)
@@ -244,6 +261,10 @@ func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv
 }
 
 func (s *Service) DeleteConnection(ctx context.Context, req *connect.Request[glintv1.DeleteConnectionRequest]) (*connect.Response[glintv1.DeleteConnectionResponse], error) {
+	// Connections are made, changed, and deleted only by admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	if uuid.Validate(req.Msg.Id) != nil {
 		return nil, fail("delete connection", ErrNotFound)
 	}
@@ -254,6 +275,10 @@ func (s *Service) DeleteConnection(ctx context.Context, req *connect.Request[gli
 }
 
 func (s *Service) SyncSchema(ctx context.Context, req *connect.Request[glintv1.SyncSchemaRequest]) (*connect.Response[glintv1.SyncSchemaResponse], error) {
+	// Connections are made, changed, and deleted only by admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	conn, err := s.get(ctx, req.Msg.ConnectionId)
 	if err != nil {
 		return nil, fail("sync schema", err)

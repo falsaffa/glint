@@ -16,6 +16,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/settings"
 )
 
 // Services implement the API. Tests can leave out those they don't use.
@@ -24,6 +25,7 @@ type Services struct {
 	Folders     *folders.Service
 	Charts      *charts.Service
 	Dashboards  *dashboards.Service
+	Settings    *settings.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -43,6 +45,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
+	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 
 	mux := http.NewServeMux()
@@ -63,7 +66,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" {
+		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/invite/") || r.URL.Path == "/healthz" {
 			api.ServeHTTP(w, r)
 			return
 		}

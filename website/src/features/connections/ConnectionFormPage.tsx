@@ -55,7 +55,7 @@ export function ConnectionFormPage() {
   if (!connection) {
     return (
       <Alert color="red" title="This connection doesn't exist">
-        <Anchor component={Link} to="/connections">
+        <Anchor component={Link} to="/settings/connections">
           See all connections
         </Anchor>
       </Alert>
@@ -122,7 +122,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
       return;
     }
     await dispatch(fetchConnections());
-    await navigate('/connections');
+    await navigate('/settings/connections');
   }
 
   return (
@@ -193,7 +193,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
             >
               Test connection
             </Button>
-            <Button variant="subtle" color="gray" component={Link} to="/connections">
+            <Button variant="subtle" color="gray" component={Link} to="/settings/connections">
               Cancel
             </Button>
           </Group>

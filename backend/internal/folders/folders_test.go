@@ -2,6 +2,7 @@ package folders_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -40,7 +41,15 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
 	store := auth.NewStore(f.pool)
-	token, err := store.SignIn(t.Context(), auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject})
+	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	token, err := store.SignIn(t.Context(), id)
+	if errors.Is(err, auth.ErrNotInvited) {
+		// Glint is invitation only, so add them first.
+		if _, err := store.AddUser(t.Context(), id, auth.RoleEditor); err != nil {
+			t.Fatal(err)
+		}
+		token, err = store.SignIn(t.Context(), id)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

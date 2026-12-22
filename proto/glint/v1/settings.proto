@@ -1,0 +1,160 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/session.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// SettingsService is Glint's administration: its own settings, its users, and
+// invitations. Only admins may use it.
+service SettingsService {
+  rpc GetGeneral(GetGeneralRequest) returns (GetGeneralResponse);
+  rpc UpdateGeneral(UpdateGeneralRequest) returns (UpdateGeneralResponse);
+
+  // Lists users, and invitations not yet used.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  // Signs the user out everywhere, and refuses their next sign-in.
+  rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse);
+  rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse);
+
+  // Sets up the person's PocketID account and emails them a link.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse);
+  rpc UpdateInvitation(UpdateInvitationRequest) returns (UpdateInvitationResponse);
+  // Emails a new link. The old one stops working.
+  rpc ResendInvitation(ResendInvitationRequest) returns (ResendInvitationResponse);
+  // Makes a new link to send another way. The old one stops working.
+  rpc CreateInvitationLink(CreateInvitationLinkRequest) returns (CreateInvitationLinkResponse);
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse);
+}
+
+// Who can create folders at the top level.
+enum TopLevelFolders {
+  TOP_LEVEL_FOLDERS_UNSPECIFIED = 0;
+  TOP_LEVEL_FOLDERS_EDITORS = 1;
+  TOP_LEVEL_FOLDERS_ADMINS = 2;
+}
+
+message General {
+  TopLevelFolders top_level_folders = 1;
+}
+
+message GetGeneralRequest {}
+
+message GetGeneralResponse {
+  General general = 1;
+}
+
+message UpdateGeneralRequest {
+  General general = 1;
+}
+
+message UpdateGeneralResponse {
+  General general = 1;
+}
+
+message Account {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  Role role = 4;
+  google.protobuf.Timestamp last_sign_in_at = 5;
+  bool deactivated = 6;
+}
+
+message Invitation {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+  Role role = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // Empty when the admin who sent it is gone.
+  string invited_by = 7;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated Account users = 1;
+  repeated Invitation invitations = 2;
+  // Without email, admins send invitation links themselves.
+  bool email_configured = 3;
+  // Without PocketID's API key, Glint can't invite anyone.
+  bool invitations_configured = 4;
+}
+
+message UpdateUserRequest {
+  string id = 1;
+  Role role = 2;
+}
+
+message UpdateUserResponse {
+  Account user = 1;
+}
+
+message DeactivateUserRequest {
+  string id = 1;
+}
+
+message DeactivateUserResponse {
+  Account user = 1;
+}
+
+message ReactivateUserRequest {
+  string id = 1;
+}
+
+message ReactivateUserResponse {
+  Account user = 1;
+}
+
+message CreateInvitationRequest {
+  string name = 1;
+  string email = 2;
+  Role role = 3;
+}
+
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+  // The link, which is shown only now. Without email, the admin sends it.
+  string link = 2;
+  bool emailed = 3;
+  // Why the email wasn't sent, when email is set up but sending failed. The
+  // invitation is still made, and the link still works.
+  string email_error = 4;
+}
+
+message UpdateInvitationRequest {
+  string id = 1;
+  Role role = 2;
+}
+
+message UpdateInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message ResendInvitationRequest {
+  string id = 1;
+}
+
+message ResendInvitationResponse {
+  Invitation invitation = 1;
+}
+
+message CreateInvitationLinkRequest {
+  string id = 1;
+}
+
+message CreateInvitationLinkResponse {
+  Invitation invitation = 1;
+  string link = 2;
+}
+
+message RevokeInvitationRequest {
+  string id = 1;
+}
+
+message RevokeInvitationResponse {}

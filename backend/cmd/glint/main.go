@@ -24,9 +24,11 @@ import (
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/pocketid"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
+	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/migrations"
 )
 
@@ -88,11 +90,26 @@ func run(ctx context.Context) error {
 		ClientID:     cfg.PocketID.ClientID,
 		ClientSecret: cfg.PocketID.ClientSecret,
 	}})
+	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL}
+	if cfg.PocketIDAPIKey != "" {
+		client, err := pocketid.New(cfg.PocketID.IssuerURL, cfg.PocketIDAPIKey)
+		if err != nil {
+			return err
+		}
+		admin.PocketID = client
+	} else {
+		slog.Warn("GLINT_POCKETID_API_KEY isn't set, so Glint can't invite anyone")
+	}
+	if cfg.Email == nil {
+		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
+	}
+	signIn.Invites = admin
 	services := server.Services{
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
+		Settings:    admin,
 	}
 	api := server.API(signIn, services, pool.Ping, func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

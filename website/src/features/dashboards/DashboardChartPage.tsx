@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
+import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { Workspace } from '../query/QueryPage';
 import { connectionChanged, dashboardChartOpened, editorSnapshot, newChartStarted } from '../query/querySlice';
@@ -150,9 +151,7 @@ export function DashboardChartPage() {
       <Card withBorder maw={560}>
         <Stack align="flex-start">
           <Text>Connect a Postgres database to make a chart.</Text>
-          <Button component={Link} to="/connections/new">
-            Add connection
-          </Button>
+          <AddConnection />
         </Stack>
       </Card>
     );

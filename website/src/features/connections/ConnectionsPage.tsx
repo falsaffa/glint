@@ -46,7 +46,7 @@ export function ConnectionsPage() {
       <Group justify="space-between">
         <Title order={2}>Connections</Title>
         {items !== null && items.length > 0 && (
-          <Button component={Link} to="/connections/new">
+          <Button component={Link} to="/settings/connections/new">
             Add connection
           </Button>
         )}
@@ -61,7 +61,7 @@ export function ConnectionsPage() {
         <Card withBorder>
           <Stack align="flex-start">
             <Text>Connect a Postgres database to browse its schema and run SQL on it.</Text>
-            <Button component={Link} to="/connections/new">
+            <Button component={Link} to="/settings/connections/new">
               Add connection
             </Button>
           </Stack>
@@ -104,7 +104,7 @@ export function ConnectionsPage() {
                       >
                         Refresh schema
                       </Button>
-                      <Button size="compact-sm" variant="subtle" component={Link} to={`/connections/${connection.id}`}>
+                      <Button size="compact-sm" variant="subtle" component={Link} to={`/settings/connections/${connection.id}`}>
                         Edit
                       </Button>
                       <Button size="compact-sm" variant="subtle" color="red" onClick={() => confirmDelete(connection)}>

@@ -21,11 +21,65 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// A role is the most a user can ever do.
+type Role int32
+
+const (
+	Role_ROLE_UNSPECIFIED Role = 0
+	Role_ROLE_ADMIN       Role = 1
+	Role_ROLE_EDITOR      Role = 2
+	Role_ROLE_VIEWER      Role = 3
+)
+
+// Enum value maps for Role.
+var (
+	Role_name = map[int32]string{
+		0: "ROLE_UNSPECIFIED",
+		1: "ROLE_ADMIN",
+		2: "ROLE_EDITOR",
+		3: "ROLE_VIEWER",
+	}
+	Role_value = map[string]int32{
+		"ROLE_UNSPECIFIED": 0,
+		"ROLE_ADMIN":       1,
+		"ROLE_EDITOR":      2,
+		"ROLE_VIEWER":      3,
+	}
+)
+
+func (x Role) Enum() *Role {
+	p := new(Role)
+	*p = x
+	return p
+}
+
+func (x Role) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Role) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_session_proto_enumTypes[0].Descriptor()
+}
+
+func (Role) Type() protoreflect.EnumType {
+	return &file_glint_v1_session_proto_enumTypes[0]
+}
+
+func (x Role) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Role.Descriptor instead.
+func (Role) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_session_proto_rawDescGZIP(), []int{0}
+}
+
 type User struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Role          Role                   `protobuf:"varint,4,opt,name=role,proto3,enum=glint.v1.Role" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -79,6 +133,13 @@ func (x *User) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *User) GetRole() Role {
+	if x != nil {
+		return x.Role
+	}
+	return Role_ROLE_UNSPECIFIED
 }
 
 type GetCurrentUserRequest struct {
@@ -237,16 +298,23 @@ var File_glint_v1_session_proto protoreflect.FileDescriptor
 
 const file_glint_v1_session_proto_rawDesc = "" +
 	"\n" +
-	"\x16glint/v1/session.proto\x12\bglint.v1\"@\n" +
+	"\x16glint/v1/session.proto\x12\bglint.v1\"d\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"\x17\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\"\n" +
+	"\x04role\x18\x04 \x01(\x0e2\x0e.glint.v1.RoleR\x04role\"\x17\n" +
 	"\x15GetCurrentUserRequest\"<\n" +
 	"\x16GetCurrentUserResponse\x12\"\n" +
 	"\x04user\x18\x01 \x01(\v2\x0e.glint.v1.UserR\x04user\"\x10\n" +
 	"\x0eSignOutRequest\"\x11\n" +
-	"\x0fSignOutResponse2\xa5\x01\n" +
+	"\x0fSignOutResponse*N\n" +
+	"\x04Role\x12\x14\n" +
+	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0e\n" +
+	"\n" +
+	"ROLE_ADMIN\x10\x01\x12\x0f\n" +
+	"\vROLE_EDITOR\x10\x02\x12\x0f\n" +
+	"\vROLE_VIEWER\x10\x032\xa5\x01\n" +
 	"\x0eSessionService\x12S\n" +
 	"\x0eGetCurrentUser\x12\x1f.glint.v1.GetCurrentUserRequest\x1a .glint.v1.GetCurrentUserResponse\x12>\n" +
 	"\aSignOut\x12\x18.glint.v1.SignOutRequest\x1a\x19.glint.v1.SignOutResponseB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
@@ -263,25 +331,28 @@ func file_glint_v1_session_proto_rawDescGZIP() []byte {
 	return file_glint_v1_session_proto_rawDescData
 }
 
+var file_glint_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_glint_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_glint_v1_session_proto_goTypes = []any{
-	(*User)(nil),                   // 0: glint.v1.User
-	(*GetCurrentUserRequest)(nil),  // 1: glint.v1.GetCurrentUserRequest
-	(*GetCurrentUserResponse)(nil), // 2: glint.v1.GetCurrentUserResponse
-	(*SignOutRequest)(nil),         // 3: glint.v1.SignOutRequest
-	(*SignOutResponse)(nil),        // 4: glint.v1.SignOutResponse
+	(Role)(0),                      // 0: glint.v1.Role
+	(*User)(nil),                   // 1: glint.v1.User
+	(*GetCurrentUserRequest)(nil),  // 2: glint.v1.GetCurrentUserRequest
+	(*GetCurrentUserResponse)(nil), // 3: glint.v1.GetCurrentUserResponse
+	(*SignOutRequest)(nil),         // 4: glint.v1.SignOutRequest
+	(*SignOutResponse)(nil),        // 5: glint.v1.SignOutResponse
 }
 var file_glint_v1_session_proto_depIdxs = []int32{
-	0, // 0: glint.v1.GetCurrentUserResponse.user:type_name -> glint.v1.User
-	1, // 1: glint.v1.SessionService.GetCurrentUser:input_type -> glint.v1.GetCurrentUserRequest
-	3, // 2: glint.v1.SessionService.SignOut:input_type -> glint.v1.SignOutRequest
-	2, // 3: glint.v1.SessionService.GetCurrentUser:output_type -> glint.v1.GetCurrentUserResponse
-	4, // 4: glint.v1.SessionService.SignOut:output_type -> glint.v1.SignOutResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0, // 0: glint.v1.User.role:type_name -> glint.v1.Role
+	1, // 1: glint.v1.GetCurrentUserResponse.user:type_name -> glint.v1.User
+	2, // 2: glint.v1.SessionService.GetCurrentUser:input_type -> glint.v1.GetCurrentUserRequest
+	4, // 3: glint.v1.SessionService.SignOut:input_type -> glint.v1.SignOutRequest
+	3, // 4: glint.v1.SessionService.GetCurrentUser:output_type -> glint.v1.GetCurrentUserResponse
+	5, // 5: glint.v1.SessionService.SignOut:output_type -> glint.v1.SignOutResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_session_proto_init() }
@@ -294,13 +365,14 @@ func file_glint_v1_session_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_session_proto_rawDesc), len(file_glint_v1_session_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_glint_v1_session_proto_goTypes,
 		DependencyIndexes: file_glint_v1_session_proto_depIdxs,
+		EnumInfos:         file_glint_v1_session_proto_enumTypes,
 		MessageInfos:      file_glint_v1_session_proto_msgTypes,
 	}.Build()
 	File_glint_v1_session_proto = out.File

@@ -24,6 +24,7 @@ import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
+import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
@@ -92,9 +93,7 @@ export function QueryPage() {
       <Card withBorder maw={560}>
         <Stack align="flex-start">
           <Text>Connect a Postgres database to start querying.</Text>
-          <Button component={Link} to="/connections/new">
-            Add connection
-          </Button>
+          <AddConnection />
         </Stack>
       </Card>
     );

@@ -12,6 +12,7 @@ export default defineConfig({
     proxy: {
       '^/glint\\.': 'http://127.0.0.1:1229',
       '/auth/': 'http://127.0.0.1:1229',
+      '/invite/': 'http://127.0.0.1:1229',
     },
   },
   test: {

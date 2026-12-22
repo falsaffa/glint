@@ -7,6 +7,7 @@ import { foldersReducer } from './features/folders/foldersSlice';
 import { queryReducer } from './features/query/querySlice';
 import { schemaReducer } from './features/query/schemaSlice';
 import { sessionReducer } from './features/session/sessionSlice';
+import { usersReducer } from './features/settings/usersSlice';
 import { statusReducer } from './features/status/statusSlice';
 
 export function createStore() {
@@ -19,6 +20,7 @@ export function createStore() {
       schema: schemaReducer,
       session: sessionReducer,
       status: statusReducer,
+      users: usersReducer,
     },
     // These development-only checks walk the whole state after every action,
     // which is too slow with thousands of result rows in it.

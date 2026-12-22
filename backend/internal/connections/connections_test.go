@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/queue"
@@ -30,6 +31,54 @@ import (
 )
 
 const key = "0123456789abcdef0123456789abcdef"
+
+// admin is a context for requests by an Admin, who alone manages connections.
+func admin(t *testing.T) context.Context {
+	return auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000001", Role: auth.RoleAdmin})
+}
+
+func TestOnlyAdminsManageConnections(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	for _, role := range []auth.Role{auth.RoleEditor, auth.RoleViewer} {
+		ctx := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: role})
+		calls := map[string]func() error{
+			"test": func() error {
+				_, err := f.TestConnection(ctx, connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
+				return err
+			},
+			"create": func() error {
+				_, err := f.CreateConnection(ctx, connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
+				return err
+			},
+			"get": func() error {
+				_, err := f.GetConnection(ctx, connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
+				return err
+			},
+			"update": func() error {
+				_, err := f.UpdateConnection(ctx, connect.NewRequest(&glintv1.UpdateConnectionRequest{Id: id, Input: f.input}))
+				return err
+			},
+			"delete": func() error {
+				_, err := f.DeleteConnection(ctx, connect.NewRequest(&glintv1.DeleteConnectionRequest{Id: id}))
+				return err
+			},
+			"sync": func() error {
+				_, err := f.SyncSchema(ctx, connect.NewRequest(&glintv1.SyncSchemaRequest{ConnectionId: id}))
+				return err
+			},
+		}
+		for name, call := range calls {
+			if err := call(); connect.CodeOf(err) != connect.CodePermissionDenied {
+				t.Errorf("%s as %s: %v", name, role, err)
+			}
+		}
+		// Anyone can still list them, for now.
+		if _, err := f.ListConnections(ctx, connect.NewRequest(&glintv1.ListConnectionsRequest{})); err != nil {
+			t.Errorf("list as %s: %v", role, err)
+		}
+	}
+}
 
 type fixture struct {
 	*connections.Service
@@ -108,7 +157,7 @@ func (f *fixture) exec(t *testing.T, sql string) {
 
 func (f *fixture) create(t *testing.T) string {
 	t.Helper()
-	res, err := f.CreateConnection(t.Context(), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
+	res, err := f.CreateConnection(admin(t), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +168,7 @@ func (f *fixture) create(t *testing.T) string {
 func (f *fixture) settle(t *testing.T, id string) *glintv1.Connection {
 	t.Helper()
 	for range 200 {
-		res, err := f.GetConnection(t.Context(), connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
+		res, err := f.GetConnection(admin(t), connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +184,7 @@ func (f *fixture) settle(t *testing.T, id string) *glintv1.Connection {
 
 func (f *fixture) sync(t *testing.T, id string) *glintv1.Connection {
 	t.Helper()
-	if _, err := f.SyncSchema(t.Context(), connect.NewRequest(&glintv1.SyncSchemaRequest{ConnectionId: id})); err != nil {
+	if _, err := f.SyncSchema(admin(t), connect.NewRequest(&glintv1.SyncSchemaRequest{ConnectionId: id})); err != nil {
 		t.Fatal(err)
 	}
 	return f.settle(t, id)
@@ -296,7 +345,7 @@ func TestConnectionFailuresAreExplained(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			in := proto.CloneOf(f.input)
 			tt.change(in)
-			_, err := f.CreateConnection(t.Context(), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: in}))
+			_, err := f.CreateConnection(admin(t), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: in}))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("got %v, want %q", err, tt.want)
 			}
@@ -358,11 +407,11 @@ func TestPasswordStaysSecret(t *testing.T) {
 	update := func(change func(*glintv1.ConnectionInput)) error {
 		in := &glintv1.ConnectionInput{Name: "Renamed", Host: f.input.Host, Port: f.input.Port, Database: f.input.Database, Username: role, SslMode: f.input.SslMode}
 		change(in)
-		_, err := f.UpdateConnection(t.Context(), connect.NewRequest(&glintv1.UpdateConnectionRequest{Id: id, Input: in}))
+		_, err := f.UpdateConnection(admin(t), connect.NewRequest(&glintv1.UpdateConnectionRequest{Id: id, Input: in}))
 		if err == nil {
 			return nil
 		}
-		_, testErr := f.TestConnection(t.Context(), connect.NewRequest(&glintv1.TestConnectionRequest{Id: id, Input: in}))
+		_, testErr := f.TestConnection(admin(t), connect.NewRequest(&glintv1.TestConnectionRequest{Id: id, Input: in}))
 		if testErr == nil {
 			t.Error("testing allowed what saving refused")
 		}
@@ -382,7 +431,7 @@ func TestWriteAccessIsReported(t *testing.T) {
 	f.exec(t, fmt.Sprintf(`CREATE TABLE things (id int); CREATE ROLE %s LOGIN PASSWORD 'p'; GRANT SELECT ON things TO %[1]s`, role))
 	t.Cleanup(func() { f.source.Exec(context.Background(), `DROP OWNED BY `+role+`; DROP ROLE `+role) })
 	canWrite := func() bool {
-		res, err := f.TestConnection(t.Context(), connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
+		res, err := f.TestConnection(admin(t), connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -541,7 +590,7 @@ func TestDeletingRemovesTheSchema(t *testing.T) {
 	f.exec(t, `CREATE TABLE things (id int)`)
 	id := f.create(t)
 	f.settle(t, id)
-	if _, err := f.DeleteConnection(t.Context(), connect.NewRequest(&glintv1.DeleteConnectionRequest{Id: id})); err != nil {
+	if _, err := f.DeleteConnection(admin(t), connect.NewRequest(&glintv1.DeleteConnectionRequest{Id: id})); err != nil {
 		t.Fatal(err)
 	}
 	var left int
@@ -549,7 +598,7 @@ func TestDeletingRemovesTheSchema(t *testing.T) {
 	if left != 0 {
 		t.Errorf("%d tables left", left)
 	}
-	_, err := f.GetConnection(t.Context(), connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
+	_, err := f.GetConnection(admin(t), connect.NewRequest(&glintv1.GetConnectionRequest{Id: id}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("got %v", err)
 	}
@@ -840,7 +889,7 @@ func TestListingATextFiltersValues(t *testing.T) {
 func TestTimeZonesAreChecked(t *testing.T) {
 	f := newFixture(t)
 	f.input.TimeZone = "Mars/Olympus_Mons"
-	_, err := f.CreateConnection(t.Context(), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
+	_, err := f.CreateConnection(admin(t), connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("an unknown time zone gave %v", err)
 	}

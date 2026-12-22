@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"golang.org/x/oauth2"
@@ -26,7 +27,26 @@ type Auth struct {
 	store     *Store
 	baseURL   *url.URL
 	providers []*provider
+	// Invites opens invitation links. Without it, they don't work.
+	Invites Invites
 }
+
+// Invites opens the link in an invitation.
+type Invites interface {
+	// Open checks an invitation's token. It returns a PocketID login code when
+	// the person has no passkey yet, or "" when they can sign in as usual.
+	Open(ctx context.Context, token string) (loginCode string, err error)
+}
+
+// Why an invitation link doesn't work. The page explains each one.
+var (
+	ErrInviteUnknown = errors.New("invalid")
+	ErrInviteExpired = errors.New("expired")
+	ErrInviteUsed    = errors.New("used")
+)
+
+// invitingProvider is the provider whose users Glint invites.
+const invitingProvider = "pocketid"
 
 // New sets up sign-in. baseURL is the address people open Glint at.
 func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
@@ -43,6 +63,7 @@ func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
 // Register adds the endpoints that work without a session.
 func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/providers", a.listProviders)
+	mux.HandleFunc("GET /invite/{token}", a.invite)
 	for _, p := range a.providers {
 		mux.HandleFunc("GET /auth/"+p.Name+"/login", func(w http.ResponseWriter, r *http.Request) { a.login(w, r, p) })
 		mux.HandleFunc("GET /auth/"+p.Name+"/callback", func(w http.ResponseWriter, r *http.Request) { a.callback(w, r, p) })
@@ -63,17 +84,87 @@ func (a *Auth) listProviders(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
-	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier()}
-	target, err := p.loginURL(try)
+	target, err := a.startAttempt(w, p, 10*time.Minute)
 	if err != nil {
 		a.fail(w, r, p, "unavailable", err)
 		return
 	}
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// startAttempt begins signing in, and returns the provider's address for it.
+func (a *Auth) startAttempt(w http.ResponseWriter, p *provider, lasts time.Duration) (string, error) {
+	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier()}
+	target, err := p.loginURL(try)
+	if err != nil {
+		return "", err
+	}
 	// None of these values contain a dot.
 	value := strings.Join([]string{try.state, try.nonce, try.verifier}, ".")
-	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/"+p.Name+"/", 10*60))
+	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/"+p.Name+"/", int(lasts.Seconds())))
 	w.Header().Set("Cache-Control", "no-store")
+	return target, nil
+}
+
+// invite opens an invitation link. Someone new gets a PocketID login code, adds
+// a passkey, and then signs in to Glint as usual, so they arrive signed in.
+func (a *Auth) invite(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	// The link carries the token in its path, so keep it out of the next page's Referer.
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	var p *provider
+	for _, candidate := range a.providers {
+		if candidate.Name == invitingProvider {
+			p = candidate
+		}
+	}
+	if p == nil || a.Invites == nil {
+		a.inviteFailed(w, r, ErrInviteUnknown)
+		return
+	}
+	code, err := a.Invites.Open(r.Context(), r.PathValue("token"))
+	if err != nil {
+		a.inviteFailed(w, r, err)
+		return
+	}
+	// Adding a passkey takes a while, so the attempt lasts as long as the login code.
+	target, err := a.startAttempt(w, p, 30*time.Minute)
+	if err != nil {
+		a.fail(w, r, p, "unavailable", err)
+		return
+	}
+	if code != "" {
+		target = loginCodeURL(p.IssuerURL, code, target)
+	}
 	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// loginCodeURL is PocketID's page for a login code. After it, PocketID goes on
+// to sign in to Glint, which it only does for a path on its own origin.
+func loginCodeURL(issuer, code, authorize string) string {
+	base, err := url.Parse(issuer)
+	if err != nil {
+		return authorize
+	}
+	target := base.JoinPath("lc", code)
+	if next, err := url.Parse(authorize); err == nil && next.Scheme == base.Scheme && next.Host == base.Host {
+		target.RawQuery = url.Values{"redirect": {next.RequestURI()}}.Encode()
+	}
+	return target.String()
+}
+
+func (a *Auth) inviteFailed(w http.ResponseWriter, r *http.Request, err error) {
+	var reason string
+	switch {
+	case errors.Is(err, ErrInviteExpired), errors.Is(err, ErrInviteUsed), errors.Is(err, ErrInviteUnknown):
+		reason = err.Error()
+	default:
+		slog.Error("opening an invitation failed", "error", err)
+		reason = "unavailable"
+	}
+	target := a.baseURL.JoinPath("/")
+	target.RawQuery = url.Values{"invite_error": {reason}}.Encode()
+	http.Redirect(w, r, target.String(), http.StatusFound)
 }
 
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
@@ -105,6 +196,18 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 		return
 	}
 	token, err := a.store.SignIn(r.Context(), identity)
+	if errors.Is(err, ErrNotInvited) {
+		// Shows the email they signed in with, so they can ask an admin.
+		slog.Warn("sign-in refused", "provider", p.Name, "reason", "not invited")
+		target := a.baseURL.JoinPath("/")
+		target.RawQuery = url.Values{"sign_in_error": {"not_invited"}, "email": {identity.Email}}.Encode()
+		http.Redirect(w, r, target.String(), http.StatusFound)
+		return
+	}
+	if errors.Is(err, ErrDeactivated) {
+		a.fail(w, r, p, "deactivated", err)
+		return
+	}
 	if err != nil {
 		a.fail(w, r, p, "failed", err)
 		return

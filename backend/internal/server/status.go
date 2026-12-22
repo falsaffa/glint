@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
 // Check reports whether a dependency is working.
@@ -19,6 +20,10 @@ type statusService struct {
 }
 
 func (s *statusService) GetStatus(ctx context.Context, _ *connect.Request[glintv1.GetStatusRequest]) (*connect.Response[glintv1.GetStatusResponse], error) {
+	// Status is in Settings, which is for admins.
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&glintv1.GetStatusResponse{
 		DatabaseOk: passes(ctx, "database", s.database),
 		QueueOk:    passes(ctx, "queue", s.queue),

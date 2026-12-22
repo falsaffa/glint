@@ -1,9 +1,11 @@
 package database_test
 
 import (
+	"slices"
 	"sync"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
@@ -106,5 +108,47 @@ func TestDashboardGridDoublesPlaces(t *testing.T) {
 	}
 	if got := place(); got != [4]int{8, 3, 8, 6} {
 		t.Fatalf("after going back to 16 columns: %v", got)
+	}
+}
+
+// On an existing install, the first user becomes the Admin and everyone else an
+// Editor, so nobody loses what they could do.
+func TestExistingUsersGetRoles(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 10); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO users (provider, subject, email, name, created_at) VALUES
+			('pocketid', 'b', 'ben@example.com', 'Ben', now() - interval '1 day'),
+			('pocketid', 'a', 'ada@example.com', 'Ada', now() - interval '2 days'),
+			('pocketid', 'c', 'cy@example.com', 'Cy', now())`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `SELECT name || ':' || role FROM users ORDER BY name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Ada:admin", "Ben:editor", "Cy:editor"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }

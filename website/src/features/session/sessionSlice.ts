@@ -2,11 +2,24 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import { sessionClient } from '../../api/clients';
+import { Role } from '../../gen/glint/v1/session_pb';
+
+export type UserRole = 'admin' | 'editor' | 'viewer';
 
 export interface CurrentUser {
   id: string;
   email: string;
   name: string;
+  /** The most the user can ever do. The server decides; pages only hide what it would refuse. */
+  role: UserRole;
+}
+
+export function roleFromProto(role: Role): UserRole {
+  return role === Role.ADMIN ? 'admin' : role === Role.EDITOR ? 'editor' : 'viewer';
+}
+
+export function roleToProto(role: UserRole): Role {
+  return role === 'admin' ? Role.ADMIN : role === 'editor' ? Role.EDITOR : Role.VIEWER;
 }
 
 type SessionState =
@@ -21,7 +34,7 @@ export const fetchCurrentUser = createAsyncThunk(
   async (): Promise<CurrentUser | null> => {
     try {
       const { user } = await sessionClient.getCurrentUser({});
-      return user ? { id: user.id, email: user.email, name: user.name } : null;
+      return user ? { id: user.id, email: user.email, name: user.name, role: roleFromProto(user.role) } : null;
     } catch (error) {
       if (ConnectError.from(error).code === Code.Unauthenticated) {
         return null;
