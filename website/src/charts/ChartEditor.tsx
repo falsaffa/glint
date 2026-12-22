@@ -62,7 +62,7 @@ export function ChartEditor({ draft, data, problems, onChange, withJson = true }
         </Alert>
       )}
       {view === 'form' && draft.configIsCurrent && (
-        <ScrollArea flex={1} mih={0} type="scroll" offsetScrollbars="y">
+        <ScrollArea flex={1} mih={0} type="scroll">
           <ChartForm config={draft.config} data={data} problems={problems} onChange={editForm} />
         </ScrollArea>
       )}

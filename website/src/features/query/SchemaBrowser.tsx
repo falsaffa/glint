@@ -62,7 +62,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
         onChange={(event) => setFilter(event.currentTarget.value)}
       />
       {/* Fills what's left of the pane. Its scrollbar shows only while scrolling, as the chart editor's does. */}
-      <ScrollArea flex={1} mih={0} type="scroll" offsetScrollbars="y">
+      <ScrollArea flex={1} mih={0} type="scroll">
         {matches.length === 0 && (
           <Text size="sm" c="dimmed">
             {tables.length === 0 ? 'This user can’t read any tables in this database.' : 'Nothing matches.'}
