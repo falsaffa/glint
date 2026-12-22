@@ -77,3 +77,19 @@ export function describeChange({ principal, before, after }: AccessChange): stri
 export function roleCap(principal: Principal, level: Access): string | null {
   return principal.role === 'viewer' && level !== 'viewer' && level !== 'none' ? 'Viewer role: can only view' : null;
 }
+
+/**
+ * Splits grants into groups, with Everyone first, then users, each by name, so
+ * lists of who has access read the same way everywhere.
+ */
+export function byKind<T extends { principal: Principal }>(items: T[]): { groups: T[]; users: T[] } {
+  const sorted = [...items].sort(
+    (a, b) =>
+      Number(b.principal.everyone) - Number(a.principal.everyone) ||
+      a.principal.name.localeCompare(b.principal.name, undefined, { sensitivity: 'base' }),
+  );
+  return {
+    groups: sorted.filter((item) => item.principal.kind === 'group'),
+    users: sorted.filter((item) => item.principal.kind === 'user'),
+  };
+}

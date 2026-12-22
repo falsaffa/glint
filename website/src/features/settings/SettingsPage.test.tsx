@@ -332,7 +332,7 @@ test('Content lets an admin give themselves access to any folder', async () => {
   // Mantine takes a change to an input without focus for autofill, not typing.
   search.focus();
   fireEvent.change(search, { target: { value: 'ada' } });
-  fireEvent.click(await screen.findByRole('option', { name: 'Ada (ada@example.com)' }));
+  fireEvent.click(await screen.findByRole('option', { name: /^Ada/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.setContentGrants).toHaveBeenCalled());

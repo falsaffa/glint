@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import { folderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { accessName, type Access } from './foldersSlice';
-import { principalFromProto, principalKey, type Principal } from './sharing';
+import { PrincipalAvatar } from './PrincipalAvatar';
+import { byKind, principalFromProto, principalKey, type Principal } from './sharing';
 
 interface Props {
   /** Those already listed, who aren't offered again. */
@@ -43,6 +44,16 @@ export function AddPrincipal({ taken, offered, onAdd }: Props) {
   const options = found.filter((p) => !taken.has(principalKey(p)));
   // Keep the chosen one in the list, so the box can still show its name after a new search.
   const data = [...(chosen && !options.some((p) => principalKey(p) === principalKey(chosen)) ? [chosen] : []), ...options];
+  // Groups first, then users, as in the list of who has access.
+  const { groups, users } = byKind(data.map((principal) => ({ principal })));
+  const option = ({ principal: p }: { principal: Principal }) => ({
+    value: principalKey(p),
+    label: p.email ? `${p.name} (${p.email})` : p.name,
+  });
+  const grouped = [
+    ...(groups.length ? [{ group: 'Groups', items: groups.map(option) }] : []),
+    ...(users.length ? [{ group: 'Users', items: users.map(option) }] : []),
+  ];
   const levelsOffered = chosen && offered ? offered(chosen) : ['viewer' as const];
   const levelShown = levelsOffered.includes(level) ? level : (levelsOffered[0] ?? 'viewer');
 
@@ -60,7 +71,21 @@ export function AddPrincipal({ taken, offered, onAdd }: Props) {
           // The server has searched already.
           filter={({ options: all }) => all}
           nothingFoundMessage="Nobody found"
-          data={data.map((p) => ({ value: principalKey(p), label: p.email ? `${p.name} (${p.email})` : p.name }))}
+          data={grouped}
+          renderOption={({ option: o }) => {
+            const p = data.find((d) => principalKey(d) === o.value);
+            return (
+              <Group gap="sm" wrap="nowrap">
+                {p && <PrincipalAvatar principal={p} size={26} />}
+                <div>
+                  <Text size="sm">{p?.name ?? o.label}</Text>
+                  <Text size="xs" c="dimmed">
+                    {p?.kind === 'group' ? 'Group' : p?.email ? `User · ${p.email}` : 'User'}
+                  </Text>
+                </div>
+              </Group>
+            );
+          }}
           value={chosen ? principalKey(chosen) : null}
           onChange={(key) => setChosen(data.find((p) => principalKey(p) === key) ?? null)}
         />

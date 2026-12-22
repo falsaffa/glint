@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Button,
+  Divider,
   Group,
   Loader,
   Modal,
@@ -12,13 +13,14 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { contentClient, folderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { AddPrincipal } from './AddPrincipal';
+import { PrincipalAvatar } from './PrincipalAvatar';
 import { accessFromProto, accessName, accessToProto, atLeast, type Access } from './foldersSlice';
-import { principalFromProto, principalKey, principalToProto, roleCap, type Principal } from './sharing';
+import { byKind, principalFromProto, principalKey, principalToProto, roleCap, type Principal } from './sharing';
 
 interface Grant {
   principal: Principal;
@@ -132,39 +134,46 @@ export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
               Nobody is granted access to this folder itself.
             </Text>
           ) : (
-            <Table aria-label="Access to this folder">
+            <Table aria-label="Access to this folder" withRowBorders={false} verticalSpacing="xs">
               <Table.Tbody>
-                {loaded.grants.map((grant, i) => (
-                  <Table.Tr key={principalKey(grant.principal)}>
-                    <Table.Td>
-                      <Who principal={grant.principal} level={grant.level} />
-                    </Table.Td>
-                    <Table.Td w={150}>
-                      <Select
-                        aria-label={`Access for ${grant.principal.name}`}
-                        data={offered(grant.principal).map((level) => ({ value: level, label: accessName[level] }))}
-                        value={grant.level}
-                        allowDeselect={false}
-                        onChange={(level) =>
-                          level &&
-                          change(loaded.grants.map((g, j) => (j === i ? { ...g, level: level as Access } : g)))
-                        }
-                      />
-                    </Table.Td>
-                    <Table.Td w={1}>
-                      <Tooltip label="Remove">
-                        <ActionIcon
-                          variant="subtle"
-                          color="gray"
-                          aria-label={`Remove ${grant.principal.name}`}
-                          onClick={() => change(loaded.grants.filter((_, j) => j !== i))}
-                        >
-                          ×
-                        </ActionIcon>
-                      </Tooltip>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
+                {groupsThenUsers(loaded.grants, 3, (grant) => {
+                  const key = principalKey(grant.principal);
+                  return (
+                    <Table.Tr key={key}>
+                      <Table.Td>
+                        <Who principal={grant.principal} level={grant.level} />
+                      </Table.Td>
+                      <Table.Td w={150}>
+                        <Select
+                          aria-label={`Access for ${grant.principal.name}`}
+                          data={offered(grant.principal).map((level) => ({ value: level, label: accessName[level] }))}
+                          value={grant.level}
+                          allowDeselect={false}
+                          onChange={(level) =>
+                            level &&
+                            change(
+                              loaded.grants.map((g) =>
+                                principalKey(g.principal) === key ? { ...g, level: level as Access } : g,
+                              ),
+                            )
+                          }
+                        />
+                      </Table.Td>
+                      <Table.Td w={1}>
+                        <Tooltip label="Remove">
+                          <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            aria-label={`Remove ${grant.principal.name}`}
+                            onClick={() => change(loaded.grants.filter((g) => principalKey(g.principal) !== key))}
+                          >
+                            ×
+                          </ActionIcon>
+                        </Tooltip>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
               </Table.Tbody>
             </Table>
           )}
@@ -174,9 +183,9 @@ export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
               <Text size="xs" c="dimmed">
                 These pass down to this folder, and can’t be lowered here.
               </Text>
-              <Table aria-label="Access from folders above">
+              <Table aria-label="Access from folders above" withRowBorders={false} verticalSpacing="xs">
                 <Table.Tbody>
-                  {loaded.inherited.map((grant) => (
+                  {groupsThenUsers(loaded.inherited, 3, (grant) => (
                     <Table.Tr key={principalKey(grant.principal)}>
                       <Table.Td>
                         <Who principal={grant.principal} level={grant.level} />
@@ -210,30 +219,45 @@ export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
   );
 }
 
-/** A user or group's name, with their email, and a note if their role keeps them lower than the grant. */
+/** Rows for the groups, then a divider, then rows for the users. */
+function groupsThenUsers<T extends Grant>(items: T[], columns: number, row: (item: T) => ReactNode) {
+  const { groups, users } = byKind(items);
+  return (
+    <>
+      {groups.map(row)}
+      {groups.length > 0 && users.length > 0 && (
+        <Table.Tr aria-hidden>
+          <Table.Td colSpan={columns} py={4}>
+            <Divider />
+          </Table.Td>
+        </Table.Tr>
+      )}
+      {users.map(row)}
+    </>
+  );
+}
+
+/**
+ * A user or group, with their avatar, a muted line saying which it is (and a
+ * user's email), and a note if their role keeps them lower than the grant.
+ */
 function Who({ principal, level }: { principal: Principal; level: Access }) {
   const cap = roleCap(principal, level);
+  const kind = principal.kind === 'group' ? 'Group' : 'User';
   return (
-    <div>
-      <Text size="sm">
-        {principal.name}
-        {principal.kind === 'group' && !principal.everyone && (
-          <Text span size="xs" c="dimmed">
-            {' '}
-            (group)
+    <Group gap="sm" wrap="nowrap">
+      <PrincipalAvatar principal={principal} />
+      <div>
+        <Text size="sm">{principal.name}</Text>
+        <Text size="xs" c="dimmed">
+          {principal.email ? `${kind} · ${principal.email}` : kind}
+        </Text>
+        {cap && (
+          <Text size="xs" c="orange">
+            {cap}
           </Text>
         )}
-      </Text>
-      {principal.email && (
-        <Text size="xs" c="dimmed">
-          {principal.email}
-        </Text>
-      )}
-      {cap && (
-        <Text size="xs" c="orange">
-          {cap}
-        </Text>
-      )}
-    </div>
+      </div>
+    </Group>
   );
 }

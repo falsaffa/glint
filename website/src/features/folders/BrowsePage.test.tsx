@@ -543,8 +543,23 @@ test('shares a folder', async () => {
   // Mantine takes a change to an input without focus for autofill, not typing.
   search.focus();
   fireEvent.change(search, { target: { value: 'sa' } });
-  fireEvent.click(await screen.findByRole('option', { name: 'Sales' }));
+  // The search offers groups apart from users, each saying which it is.
+  expect(await screen.findByText('Groups')).toBeTruthy();
+  fireEvent.click(await screen.findByRole('option', { name: /^Sales/ }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+
+  // Groups come first, then a divider, then users, each with its avatar and kind.
+  const table = within(dialog).getByRole('table', { name: 'Access to this folder' });
+  const rows = within(table).getAllByRole('row', { hidden: true });
+  expect(rows.map((row) => row.textContent)).toEqual([
+    expect.stringContaining('SalesGroup'),
+    '',
+    expect.stringContaining('BenUser · ben@example.com'),
+  ]);
+  expect(rows[1]!.querySelector('.mantine-Divider-root')).toBeTruthy();
+  expect(rows[0]!.querySelector('svg')).toBeTruthy();
+  expect(within(rows[2]!).getByText('BE')).toBeTruthy();
+
   fireEvent.click(within(dialog).getByRole('button', { name: 'Remove Ben' }));
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.setFolderGrants).toHaveBeenCalled());
