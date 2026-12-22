@@ -2,7 +2,6 @@ import {
   ActionIcon,
   Alert,
   Box,
-  Button,
   Group,
   Loader,
   NavLink,
@@ -11,6 +10,7 @@ import {
   Text,
   Tooltip,
   VisuallyHidden,
+  UnstyledButton,
 } from '@mantine/core';
 import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
@@ -64,15 +64,10 @@ export function BookmarksMenu() {
   return (
     <Popover opened={opened} onChange={setOpened} position="bottom-start" width={340} shadow="md" trapFocus>
       <Popover.Target>
-        <Button
-          size="compact-md"
-          variant={opened ? 'light' : 'subtle'}
-          color={opened ? undefined : 'gray'}
-          leftSection={<BookmarkIcon />}
-          onClick={toggle}
-        >
+        <UnstyledButton className="glint-nav-item" onClick={toggle}>
+          <BookmarkIcon />
           Bookmarks
-        </Button>
+        </UnstyledButton>
       </Popover.Target>
       <Popover.Dropdown p={6} aria-label="Bookmarks">
         {error && (

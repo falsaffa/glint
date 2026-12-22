@@ -13,7 +13,7 @@ Glint has no sharp corners. Anything that shows as a shape of its own, by a back
 
 - **Every surface is rounded.** Buttons, inputs, cards, menus, dialogs, badges, and highlights all have a radius.
 - **Highlights too.** A row or a list item highlighted on hover, or marked as chosen, such as the open folder in the folder tree, is rounded like a card, not drawn as a band from edge to edge.
-- **Size sets the radius.** Small controls, such as buttons and inputs, use Mantine's default radius, `sm`. Cards, menus, dialogs, rows, and list items use `md`. Nothing is rounded into a pill unless it is one, such as a badge or an avatar.
+- **Size sets the radius.** Small controls, such as buttons and inputs, use Mantine's default radius, `sm`. Cards, menus, dialogs, rows, and list items use `md`. Nothing is rounded into a pill unless it is one, such as a badge or an avatar, or sits in the header, whose pages are a pill-shaped track: see [navigation](navigation.md).
 - **Except where a surface meets the window.** The header and other bars that run the full width or height of the window keep square corners, since they're part of the window's edge, not shapes on the page.
 - **Lifting rows drop their lines.** A table whose rows lift, such as Browse's, has no lines between its rows, so a lifted row isn't cut by them. A simple table of one-line rows, which doesn't lift, keeps its lines. See [lift](lift.md).
 - **Nested shapes match.** A shape inside a rounded one keeps a radius no larger than its parent's, so their edges run parallel.

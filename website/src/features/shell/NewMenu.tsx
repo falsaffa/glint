@@ -47,7 +47,7 @@ export function NewMenu() {
     <>
       <Menu position="bottom-end">
         <Menu.Target>
-          <Button size="compact-md" rightSection={<span aria-hidden>▾</span>}>
+          <Button size="sm" radius="xl" rightSection={<span aria-hidden>▾</span>}>
             New
           </Button>
         </Menu.Target>

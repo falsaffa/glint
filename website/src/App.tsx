@@ -1,9 +1,8 @@
-import { Alert, Anchor, AppShell, Button, Center, Group, Loader, Stack, Title } from '@mantine/core';
+import { Alert, AppShell, Button, Center, Loader, Stack } from '@mantine/core';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ChartColorsProvider } from './charts/ChartColorsProvider';
-import { BookmarksMenu } from './features/bookmarks/BookmarksMenu';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
@@ -11,19 +10,13 @@ import { HomePage } from './features/home/HomePage';
 import { QueryPage, SavedChartPage } from './features/query/QueryPage';
 import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
-import { NewMenu } from './features/shell/NewMenu';
+import { Header } from './features/shell/Header';
 import { SignInPage } from './features/session/SignInPage';
-import { UserMenu } from './features/session/UserMenu';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
 
 const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground'));
 const DesignPlayground = lazy(() => import('./features/playground/DesignPlayground'));
-
-const navigation = [
-  { label: 'Browse', path: '/browse' },
-  { label: 'Settings', path: '/settings', adminOnly: true },
-];
 
 export function App() {
   return (
@@ -74,7 +67,6 @@ function Loading() {
 
 function SignedInApp() {
   const dispatch = useAppDispatch();
-  const { pathname } = useLocation();
   const session = useAppSelector((state) => state.session);
   const colorsSettled = useAppSelector((state) => state.chartColors.settled);
 
@@ -110,47 +102,8 @@ function SignedInApp() {
   }
 
   return (
-    <AppShell header={{ height: 56 }} padding="md">
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Group>
-            <Anchor component={Link} to="/" underline="never" c="inherit">
-              <Title order={1} size="h3">
-                Glint
-              </Title>
-            </Anchor>
-            <Group component="nav" gap={4} aria-label="Main">
-              <BookmarksMenu />
-              {navigation
-                .filter(({ adminOnly }) => !adminOnly || session.user.role === 'admin')
-                .map(({ label, path }) => {
-                // Saved charts and dashboards are found in Browse.
-                const active =
-                  pathname.startsWith(path) ||
-                  (path === '/browse' && (pathname.startsWith('/charts/') || pathname.startsWith('/dashboards/')));
-                return (
-                  <Button
-                    key={path}
-                    component={Link}
-                    to={path}
-                    size="compact-md"
-                    variant={active ? 'light' : 'subtle'}
-                    color={active ? undefined : 'gray'}
-                    aria-current={active ? 'page' : undefined}
-                  >
-                    {label}
-                  </Button>
-                );
-              })}
-            </Group>
-          </Group>
-          <Group gap="sm" wrap="nowrap">
-            {/* Viewers can't create anything. */}
-            {session.user.role !== 'viewer' && <NewMenu />}
-            <UserMenu user={session.user} />
-          </Group>
-        </Group>
-      </AppShell.Header>
+    <AppShell header={{ height: 60 }} padding="md">
+      <Header user={session.user} />
       <AppShell.Main>
         {session.signOutFailed && (
           <Alert color="red" title="You're still signed in" mb="md">

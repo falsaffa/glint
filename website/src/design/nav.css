@@ -1,0 +1,72 @@
+/*
+ * The header: see docs/design-system/navigation.md. Three parts: the name on
+ * the left, the pages in a rounded track in the middle, and the user's own
+ * things on the right. The page you're on sits in the track like the chosen
+ * segment of a segmented control.
+ */
+
+:root,
+[data-mantine-color-scheme='light'] {
+  --glint-nav-track: var(--mantine-color-gray-1);
+  --glint-nav-track-edge: var(--mantine-color-gray-2);
+  --glint-nav-chosen: var(--mantine-color-white);
+  /* At rest, not lifted: a chosen segment sits on its track, as Mantine's segmented control's does. */
+  --glint-shadow-segment: 0 1px 2px rgb(16 24 40 / 10%), 0 0 0 1px rgb(16 24 40 / 5%);
+}
+[data-mantine-color-scheme='dark'] {
+  --glint-nav-track: var(--mantine-color-dark-6);
+  --glint-nav-track-edge: var(--mantine-color-dark-5);
+  --glint-nav-chosen: var(--mantine-color-dark-4);
+  --glint-shadow-segment: 0 1px 2px rgb(0 0 0 / 40%), inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+.glint-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  height: 100%;
+  padding-inline: var(--mantine-spacing-md);
+}
+
+/* The header's line shows only once the page has scrolled under it. */
+.glint-header-root {
+  transition: border-color var(--glint-lift-duration) var(--glint-lift-ease);
+}
+.glint-header-root:not([data-scrolled]) {
+  border-bottom-color: transparent;
+}
+
+.glint-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: var(--glint-nav-track);
+  border: 1px solid var(--glint-nav-track-edge);
+}
+
+.glint-nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+  transition-property: color, background-color, box-shadow;
+  transition-duration: var(--glint-lift-duration);
+  transition-timing-function: var(--glint-lift-ease);
+}
+.glint-nav-item:where(:hover, [aria-expanded='true']) {
+  color: var(--mantine-color-text);
+  background-color: color-mix(in srgb, var(--glint-nav-chosen) 30%, transparent);
+}
+.glint-nav-item[aria-current='page'] {
+  color: var(--mantine-color-text);
+  background-color: var(--glint-nav-chosen);
+  box-shadow: var(--glint-shadow-segment);
+}
