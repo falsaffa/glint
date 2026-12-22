@@ -12,7 +12,7 @@ const lifts = (variant: string | undefined) => (flat.has(variant ?? 'filled') ? 
 
 export const theme = createTheme({
   shadows: {
-    xs: 'var(--glint-shadow-pressed)',
+    xs: 'var(--glint-shadow-lifted)',
     sm: 'var(--glint-shadow-lifted)',
     md: 'var(--glint-shadow-floating)',
     lg: 'var(--glint-shadow-floating)',

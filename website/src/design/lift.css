@@ -5,7 +5,8 @@
  * Elevation has four levels, and each is a token below:
  *   page     flat on the page. Everything at rest.
  *   lifted   hovered or focused, about to be used.
- *   pressed  being clicked: back down, nearly touching the page.
+ *   pressed  being clicked: pushed down a little, still off the page, with a
+ *            tight, strong shadow.
  *   floating menus, popovers, dialogs, and anything being dragged.
  *
  * `.glint-lift` puts an element on this scale. The theme in theme.ts gives it
@@ -20,6 +21,8 @@
   --glint-lift-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
   /* How far it rises. Small: it should feel like a card coming up, not jumping. */
   --glint-lift-rise: -2px;
+  /* Pressed stays just off the page, so the press is felt without landing. */
+  --glint-lift-rise-pressed: -1px;
   --glint-lift-rise-floating: -4px;
 }
 
@@ -28,7 +31,9 @@
   --glint-shadow-lifted: 0 1px 2px rgb(16 24 40 / 8%), 0 6px 16px -4px rgb(16 24 40 / 16%);
   /* A card is bigger than a button, so it needs a deeper shadow to read as lifted. */
   --glint-shadow-lifted-card: 0 2px 4px rgb(16 24 40 / 6%), 0 14px 28px -8px rgb(16 24 40 / 22%);
-  --glint-shadow-pressed: 0 1px 1px rgb(16 24 40 / 10%);
+  /* Close to the surface, so the shadow is short and dark. */
+  --glint-shadow-pressed: 0 1px 2px rgb(16 24 40 / 20%), 0 3px 8px -2px rgb(16 24 40 / 26%);
+  --glint-shadow-pressed-card: 0 1px 3px rgb(16 24 40 / 18%), 0 6px 14px -4px rgb(16 24 40 / 30%);
   --glint-shadow-floating: 0 2px 6px rgb(16 24 40 / 8%), 0 18px 36px -8px rgb(16 24 40 / 22%);
 }
 
@@ -38,7 +43,8 @@
   --glint-lit: inset 0 1px 0 rgb(255 255 255 / 6%), inset 0 0 0 100vmax rgb(255 255 255 / 3%);
   --glint-shadow-lifted: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 18px -4px rgb(0 0 0 / 55%), var(--glint-lit);
   --glint-shadow-lifted-card: 0 2px 4px rgb(0 0 0 / 40%), 0 16px 32px -8px rgb(0 0 0 / 65%), var(--glint-lit);
-  --glint-shadow-pressed: 0 1px 1px rgb(0 0 0 / 50%);
+  --glint-shadow-pressed: 0 1px 2px rgb(0 0 0 / 60%), 0 3px 8px -2px rgb(0 0 0 / 70%), var(--glint-lit);
+  --glint-shadow-pressed-card: 0 1px 3px rgb(0 0 0 / 60%), 0 6px 14px -4px rgb(0 0 0 / 75%), var(--glint-lit);
   --glint-shadow-floating:
     0 4px 10px rgb(0 0 0 / 45%), 0 24px 48px -8px rgb(0 0 0 / 65%), inset 0 1px 0 rgb(255 255 255 / 7%);
 }
@@ -46,6 +52,7 @@
 /* A card-sized surface, such as a chart card or a dashboard box. */
 .glint-card {
   --glint-lift-shadow: var(--glint-shadow-lifted-card);
+  --glint-press-shadow: var(--glint-shadow-pressed-card);
 }
 
 .glint-lift {
@@ -60,10 +67,11 @@
   transform: translateY(var(--glint-lift-rise));
 }
 
-/* Pressed: back down, so the click is felt. This replaces Mantine's own nudge. */
+/* Pressed: pushed down a little, with a stronger, tighter shadow, so the click is felt.
+   It replaces Mantine's own nudge. */
 .glint-lift:where(:active, [data-lift='pressed']):not(:disabled, [data-disabled], [data-loading]) {
-  box-shadow: var(--glint-shadow-pressed);
-  transform: translateY(0);
+  box-shadow: var(--glint-press-shadow, var(--glint-shadow-pressed));
+  transform: translateY(var(--glint-lift-rise-pressed));
 }
 
 /* Floating: off the page for as long as it's there. */

@@ -111,7 +111,7 @@ function Lift() {
     <Stack gap={48}>
       <Section
         title="Lift"
-        intro="What you’re about to use comes off the page. Hovering over it, or reaching it with the keyboard, lifts it with a shadow, so it’s clear what a click will do. Pressing puts it back down. Menus, dialogs, and anything being dragged float above the page for as long as they’re there."
+        intro="What you’re about to use comes off the page. Hovering over it, or reaching it with the keyboard, lifts it with a shadow, so it’s clear what a click will do. Pressing pushes it down a little, with a stronger shadow, but it stays off the page. Menus, dialogs, and anything being dragged float above the page for as long as they’re there."
       >
         <Table withRowBorders={false} verticalSpacing="sm" layout="fixed">
           <Table.Thead>

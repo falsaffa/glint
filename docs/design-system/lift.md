@@ -2,7 +2,7 @@
 
 **Status:** Trying. See it at `/playground/design`.
 
-What you're about to use comes off the page. Hovering over a button or a card, or reaching it with the keyboard, raises it with a shadow, so it stands apart from what's around it and it's clear what a click will do. Pressing it puts it back down.
+What you're about to use comes off the page. Hovering over a button or a card, or reaching it with the keyboard, raises it with a shadow, so it stands apart from what's around it and it's clear what a click will do. Pressing it pushes it down a little, but not back onto the page: it stays just off it, with a tighter, stronger shadow.
 
 ## Why
 
@@ -16,10 +16,10 @@ What you're about to use comes off the page. Hovering over a button or a card, o
 |---|---|---|
 | Page | At rest. Everything starts here. | none |
 | Lifted | Hovered, or focused from the keyboard. | `--glint-shadow-lifted`, and `--glint-shadow-lifted-card` for cards |
-| Pressed | While being clicked. | `--glint-shadow-pressed` |
+| Pressed | While being clicked. | `--glint-shadow-pressed`, and `--glint-shadow-pressed-card` for cards |
 | Floating | Menus, popovers, dialogs, and anything being dragged, for as long as they're there. | `--glint-shadow-floating` |
 
-- A lifted element rises 2px, and a dragged one 4px. A pressed one goes back to the page.
+- A lifted element rises 2px, and a dragged one 4px. A pressed one comes down to 1px, still off the page, and its shadow gets shorter and darker, as a shadow does when something nears the surface. So a press feels like pushing on something held up, not like it landing.
 - It takes 140ms, easing out, so it feels like a response, not an animation.
 - Cards get a deeper shadow than buttons: on a larger surface, a button's shadow is too faint to read.
 
@@ -39,7 +39,7 @@ What you're about to use comes off the page. Hovering over a button or a card, o
 - The theme lifts Mantine's buttons and action icons, except subtle and transparent ones, and radio cards. Menus, popovers, hover cards, dropdowns, and dialogs float.
 - Anything else that's clickable takes `className="glint-lift"`, plus `glint-card` if it's card-sized. For example, the chart type card in the chart editor, and the account button in the header.
 - `data-lift="floating"` holds an element at the floating level, as a dashboard box is while it's dragged. `data-lift="lifted"` and `"pressed"` hold the other levels, which the playground uses to show them side by side.
-- Mantine's `shadow` sizes map onto the levels: `xs` is pressed, `sm` lifted, and `md` and above floating.
+- Mantine's `shadow` sizes map onto the levels: `xs` and `sm` are lifted, and `md` and above floating.
 
 ## Still open
 
