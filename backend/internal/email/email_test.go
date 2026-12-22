@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"context"
 	"io"
-	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/mail"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -43,14 +43,17 @@ func TestParse(t *testing.T) {
 	}
 }
 
-func TestLogWritesTheEmail(t *testing.T) {
+func TestLogWritesTheEmailAsItIs(t *testing.T) {
 	var out bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-	err := Log{}.Send(context.Background(), Message{To: mail.Address{Address: "ada@example.com"}, Subject: "Hi", Text: "Open https://glint.example.com/invite/abc"})
-	if err != nil || !strings.Contains(out.String(), "https://glint.example.com/invite/abc") {
-		t.Fatalf("got %q, %v", out.String(), err)
+	text := "Open this link:\n\nhttps://glint.example.com/invite/abc\n\nIf you weren't expecting this, ignore it.\n"
+	err := Log{Out: &out}.Send(context.Background(), Message{To: mail.Address{Address: "ada@example.com"}, Subject: "Hi", Text: text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The link is on a line of its own, so a terminal can't run it on into the next.
+	lines := strings.Split(out.String(), "\n")
+	if !slices.Contains(lines, "https://glint.example.com/invite/abc") || !slices.Contains(lines, "To: <ada@example.com>") {
+		t.Fatalf("got %q", out.String())
 	}
 }
 

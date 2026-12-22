@@ -421,7 +421,8 @@ func TestInvitationLinksSignPeopleIn(t *testing.T) {
 		t.Fatalf("got %v, %v", user, err)
 	}
 
-	for token, reason := range map[string]string{"old": "expired", "done": "used", "unknown": "invalid"} {
+	// A link mangled in copying, with more after the token, says so rather than asking to sign in.
+	for token, reason := range map[string]string{"old": "expired", "done": "used", "unknown": "invalid", "new-person/n/nIf": "invalid", "": "invalid"} {
 		res, err := browser(t).Get(a.url + "/invite/" + token)
 		if err != nil {
 			t.Fatal(err)

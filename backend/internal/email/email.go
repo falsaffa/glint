@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
 	"mime/multipart"
@@ -17,6 +18,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -35,13 +37,24 @@ type Sender interface {
 	Send(ctx context.Context, m Message) error
 }
 
-// Log writes each email to the log instead of sending it, for development.
-type Log struct{}
+// Log writes each email to the terminal instead of sending it, for
+// development. The text goes out as it is, line by line, rather than as one
+// quoted log value: there a link runs on into the escaped line breaks after it,
+// and a click opens the wrong address.
+type Log struct {
+	// Out is where emails go. Nil means standard error, with Glint's other output.
+	Out io.Writer
+}
 
-func (Log) Send(_ context.Context, m Message) error {
-	slog.Info("email (GLINT_EMAIL=log, so it's written here instead of sent)",
-		"to", m.To.String(), "subject", m.Subject, "text", m.Text)
-	return nil
+func (l Log) Send(_ context.Context, m Message) error {
+	slog.Info("email written below instead of sent, since GLINT_EMAIL=log", "to", m.To.String(), "subject", m.Subject)
+	out := l.Out
+	if out == nil {
+		out = os.Stderr
+	}
+	rule := strings.Repeat("─", 60)
+	_, err := fmt.Fprintf(out, "%s\nTo: %s\nSubject: %s\n\n%s\n%s\n", rule, m.To.String(), m.Subject, strings.TrimRight(m.Text, "\n"), rule)
+	return err
 }
 
 // SMTP sends email through a mail server.

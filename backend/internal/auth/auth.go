@@ -64,6 +64,9 @@ func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
 func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/providers", a.listProviders)
 	mux.HandleFunc("GET /invite/{token}", a.invite)
+	// Anything else under /invite/ is a link broken in copying, such as one
+	// that ran on into the text after it.
+	mux.HandleFunc("GET /invite/", func(w http.ResponseWriter, r *http.Request) { a.inviteFailed(w, r, ErrInviteUnknown) })
 	for _, p := range a.providers {
 		mux.HandleFunc("GET /auth/"+p.Name+"/login", func(w http.ResponseWriter, r *http.Request) { a.login(w, r, p) })
 		mux.HandleFunc("GET /auth/"+p.Name+"/callback", func(w http.ResponseWriter, r *http.Request) { a.callback(w, r, p) })
