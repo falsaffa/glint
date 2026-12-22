@@ -84,7 +84,7 @@ test('browses a schema', async () => {
   expect(await screen.findByText('email')).toBeTruthy();
 });
 
-test('the Connection tab shows the database’s schema, and refreshes it', async () => {
+test('the Connection tab shows the database’s schema', async () => {
   api.getSchema.mockResolvedValue({
     tables: [
       {
@@ -97,7 +97,6 @@ test('the Connection tab shows the database’s schema, and refreshes it', async
       },
     ],
   });
-  api.syncSchema.mockReset().mockResolvedValue({});
   renderPage('/query/c1');
   // It opens on the chart's visualization, after the chart's own settings and its connection.
   const tabs = await screen.findAllByRole('tab');
@@ -106,12 +105,36 @@ test('the Connection tab shows the database’s schema, and refreshes it', async
 
   fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
   expect((screen.getByRole('combobox', { name: 'Database' }) as HTMLInputElement).value).toBe('Shop');
-  expect(screen.getByText('Synced')).toBeTruthy();
   fireEvent.click(await screen.findByText('orders'));
   expect(await screen.findByText('total')).toBeTruthy();
+  // Nothing about syncing: the Connections page has that.
+  expect(screen.queryByText('Synced')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refresh schema' })).toBeNull();
+});
 
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh schema' }));
-  await waitFor(() => expect(api.syncSchema).toHaveBeenCalledWith({ connectionId: 'c1' }));
+test('searching marks what matches, and opens tables found by a column', async () => {
+  const column = (name: string) => ({ name, type: 'text', primaryKey: false, comment: '', references: null });
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser
+        tables={[
+          { id: 't1', schema: 'public', name: 'orders', kind: 'table', comment: '', columns: [column('total')] },
+          { id: 't2', schema: 'public', name: 'totals', kind: 'view', comment: '', columns: [column('day')] },
+          { id: 't3', schema: 'public', name: 'shops', kind: 'table', comment: '', columns: [column('city')] },
+        ]}
+      />
+    </MantineProvider>,
+  );
+  fireEvent.change(screen.getByLabelText('Find a table or column'), { target: { value: 'TOT' } });
+  // The marks split names up, so they're matched whole.
+  const named = (name: string) => (_: string, element: Element | null) =>
+    element?.tagName === 'P' && element.textContent === name;
+  // Found by its column, so it's open with the column showing.
+  expect(await screen.findByText(named('total'))).toBeTruthy();
+  // Found by its own name, so it stays closed.
+  expect(screen.queryByText('day')).toBeNull();
+  expect(screen.queryByText('shops')).toBeNull();
+  expect([...document.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['tot', 'tot']);
 });
 
 test('tells null apart from empty text and warns about missing rows', async () => {

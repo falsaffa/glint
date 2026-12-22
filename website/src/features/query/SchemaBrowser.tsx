@@ -2,6 +2,7 @@ import {
   AccordionChevron,
   Box,
   Group,
+  Highlight,
   ScrollArea,
   Stack,
   Text,
@@ -12,7 +13,7 @@ import {
   type RenderTreeNodePayload,
   type TreeNodeData,
 } from '@mantine/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import { ColumnIcon, KeyIcon, TableIcon, ViewIcon } from '../../components/icons';
 import type { SchemaColumn, SchemaTable } from './schemaSlice';
@@ -30,7 +31,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
 
   const wanted = filter.trim().toLowerCase();
   // Made again only when the tables or the search change: Tree starts over with new data.
-  const { matches, data, items } = useMemo(() => {
+  const { matches, data, items, opened } = useMemo(() => {
     const matches = tables.filter(
       (table) =>
         `${table.schema}.${table.name}`.toLowerCase().includes(wanted) ||
@@ -50,8 +51,25 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
         }),
       };
     });
-    return { matches, data, items };
+    // Tables found by a column are opened, so the column shows.
+    const opened = wanted
+      ? Object.fromEntries(
+          matches
+            .slice(0, maxShown)
+            .filter((table) => table.columns.some((column) => column.name.toLowerCase().includes(wanted)))
+            .map((table) => [table.id, true]),
+        )
+      : null;
+    return { matches, data, items, opened };
   }, [tables, wanted]);
+
+  const openMatches = useEffectEvent(() => {
+    if (opened) {
+      tree.setExpandedState(opened);
+    }
+  });
+  // After Tree takes the new data, which closes everything.
+  useEffect(() => openMatches(), [opened]);
 
   return (
     <Stack gap="xs" flex={1} mih={0}>
@@ -75,9 +93,20 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
           renderNode={({ node, expanded, elementProps }) => {
             const item = items.get(node.value)!;
             return 'column' in item ? (
-              <ColumnRow column={item.column} label={String(node.label)} elementProps={elementProps} />
+              <ColumnRow
+                column={item.column}
+                label={String(node.label)}
+                highlight={wanted}
+                elementProps={elementProps}
+              />
             ) : (
-              <TableRow table={item.table} label={String(node.label)} expanded={expanded} elementProps={elementProps} />
+              <TableRow
+                table={item.table}
+                label={String(node.label)}
+                highlight={wanted}
+                expanded={expanded}
+                elementProps={elementProps}
+              />
             );
           }}
         />
@@ -96,11 +125,14 @@ type ElementProps = RenderTreeNodePayload['elementProps'];
 function TableRow({
   table,
   label,
+  highlight,
   expanded,
   elementProps,
 }: {
   table: SchemaTable;
   label: string;
+  /** The search, marked where it's found in the name. */
+  highlight: string;
   expanded: boolean;
   elementProps: ElementProps;
 }) {
@@ -118,9 +150,9 @@ function TableRow({
       <Box c="dimmed" display="flex" style={{ flexShrink: 0 }}>
         <Icon size={14} />
       </Box>
-      <Text size="sm" truncate flex={1}>
+      <Highlight highlight={highlight} size="sm" truncate flex={1}>
         {label}
-      </Text>
+      </Highlight>
       {table.kind === 'view' && (
         <Text size="xs" c="dimmed">
           View
@@ -133,10 +165,13 @@ function TableRow({
 function ColumnRow({
   column,
   label,
+  highlight,
   elementProps,
 }: {
   column: SchemaColumn;
   label: string;
+  /** The search, marked where it's found in the name. */
+  highlight: string;
   elementProps: ElementProps;
 }) {
   return (
@@ -145,10 +180,10 @@ function ColumnRow({
         <Box c="dimmed" display="flex" style={{ flexShrink: 0 }}>
           {column.primaryKey ? <KeyIcon size={13} /> : <ColumnIcon size={13} />}
         </Box>
-        <Text size="sm" truncate flex={1}>
+        <Highlight highlight={highlight} size="sm" truncate flex={1}>
           {label}
-          {column.primaryKey && <VisuallyHidden>, key</VisuallyHidden>}
-        </Text>
+        </Highlight>
+        {column.primaryKey && <VisuallyHidden>key</VisuallyHidden>}
         <Text size="xs" c="dimmed" truncate maw="50%">
           {column.type}
         </Text>
