@@ -1,5 +1,19 @@
 import { Code as ErrorCode, ConnectError } from '@connectrpc/connect';
-import { Alert, Button, Group, Loader, Menu, Modal, Stack, Text, Textarea, TextInput, Tooltip } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  CheckIcon,
+  Group,
+  Loader,
+  Menu,
+  Modal,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  Tooltip,
+} from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -14,6 +28,16 @@ import { changesDiscarded, chartSaved } from './querySlice';
 import { readyToSave, savedFrom } from './saving';
 
 type Dialog = 'new' | 'copy' | 'discard' | 'conflict' | { error: string } | null;
+
+/** Says, at the top of the page, that the chart was saved. */
+function notifySaved(name: string) {
+  notifications.show({
+    title: 'Chart saved',
+    message: name,
+    color: 'green',
+    icon: <CheckIcon size={12} />,
+  });
+}
 
 /** Save, Saved, or Save with Discard changes and Save as…, depending on the chart. */
 export default function SaveControls({ connectionId }: { connectionId: string | null }) {
@@ -42,6 +66,7 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
         input: ready.input,
       });
       dispatch(chartSaved(savedFrom(chart!, ready.draft)));
+      notifySaved(chart!.name);
     } catch (error) {
       setDialog(ConnectError.from(error).code === ErrorCode.Aborted ? 'conflict' : { error: errorMessage(error) });
     } finally {
@@ -196,6 +221,7 @@ function SaveDialog({ copy, connectionId, onClose }: SaveDialogProps) {
     try {
       const { chart } = await chartClient.createChart({ folderId, input: { ...ready.input, name, description } });
       dispatch(chartSaved(savedFrom(chart!, ready.draft)));
+      notifySaved(chart!.name);
       onClose();
       void navigate(`/charts/${chart!.id}`, { state: { justSaved: true } });
     } catch (failure) {

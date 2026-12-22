@@ -142,6 +142,7 @@ test('saves a new chart in My Folder, and then shows it as saved', async () => {
   // The suggested chart, as the format describes it.
   expect(JSON.parse(input.config)).toMatchObject({ version: 1, type: 'series', x: { column: 'city' } });
   expect(await screen.findByRole('button', { name: 'Saved' })).toBeTruthy();
+  expect(await screen.findByText('Chart saved')).toBeTruthy();
   // The results stay. It's already open, so it isn't fetched or run again.
   expect(screen.getByText('Oslo')).toBeTruthy();
   expect(api.getChart).not.toHaveBeenCalled();
@@ -179,6 +180,7 @@ test('saves changes over the saved chart, and discards them', async () => {
   fireEvent.change(sql, { target: { value: 'SELECT city, total FROM t2' } });
   fireEvent.click(await saveButton());
   await screen.findByRole('button', { name: 'Saved' });
+  expect(await screen.findByText('Chart saved')).toBeTruthy();
   expect(api.updateChart).toHaveBeenCalledTimes(1);
   const { id, version, input } = api.updateChart.mock.calls[0]![0];
   expect([id, version, input.sql, input.name]).toEqual(['k1', 3n, 'SELECT city, total FROM t2', 'Totals']);
@@ -204,6 +206,7 @@ test('offers Save as when someone else saved first', async () => {
   fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 2' } });
   fireEvent.click(await saveButton());
   const conflict = await screen.findByRole('dialog', { name: 'Someone else saved this chart' });
+  expect(screen.queryByText('Chart saved')).toBeNull();
   fireEvent.click(within(conflict).getByRole('button', { name: 'Save as…' }));
 
   const dialog = await screen.findByRole('dialog', { name: 'Save as a new chart' });

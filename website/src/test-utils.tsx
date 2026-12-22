@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
@@ -17,6 +18,7 @@ export function renderRoutes(
   render(
     <Provider store={store}>
       <MantineProvider env="test">
+        <Notifications />
         <RouterProvider router={router} />
       </MantineProvider>
     </Provider>,
