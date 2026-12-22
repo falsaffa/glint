@@ -422,8 +422,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
                 value={view}
                 onChange={(value) => dispatch(viewChanged(value as ResultView))}
               />
-              {/* Filters are made for the chart. The ones made apply to the table too. */}
-              {view === 'chart' && <FiltersButton onHighlight={setHighlight} />}
+              <FiltersButton onHighlight={setHighlight} />
               <Box ml="auto">
                 <FilterBar onChange={rerun} />
               </Box>
