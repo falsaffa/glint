@@ -242,7 +242,8 @@ describe('the form', () => {
     const managed = ['version', 'y.*.id'];
     expect(everything.length).toBeGreaterThan(40);
     expect(everything.filter((path) => !shown.has(path) && !managed.includes(path))).toEqual([]);
-  });
+    // It renders the form for every chart type, which takes nearly 5 seconds alone.
+  }, 20_000);
 
   test('changes the config, and removes settings at their default', () => {
     const { latest, container } = show(base);

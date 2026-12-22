@@ -38,7 +38,6 @@ import {
   findFilters,
   newChartStarted,
   runDiscarded,
-  runOnOpenHandled,
   runQuery,
   runRequested,
   sqlChanged,
@@ -126,15 +125,15 @@ export function SavedChartPage() {
       }
       return;
     }
-    let cancelled = false;
+    const opening = new AbortController();
     void (async () => {
       try {
         // The chart code checks and upgrades the config.
         const [{ chart }, { openChart }] = await Promise.all([
-          chartClient.getChart({ id: chartId }),
+          chartClient.getChart({ id: chartId }, { signal: opening.signal }),
           import('./saving'),
         ]);
-        if (cancelled) {
+        if (opening.signal.aborted) {
           return;
         }
         const opened = openChart(chart!);
@@ -146,14 +145,12 @@ export function SavedChartPage() {
           setFailure({ chartId, message: `This chart can’t be opened. ${opened.message}` });
         }
       } catch (problem) {
-        if (!cancelled) {
+        if (!opening.signal.aborted) {
           setFailure({ chartId, message: errorMessage(problem) });
         }
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => opening.abort();
     // A new visit to the same chart, such as from Browse, has a new key.
   }, [chartId, location.key, justSaved, store, dispatch]);
 
@@ -280,14 +277,17 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
     start();
   }
 
-  // A chart that has just opened runs once it has a database.
+  // A chart that has just opened runs once it has a database. Until a run
+  // finishes, leaving cancels it and coming back starts it again, as StrictMode
+  // does at once in development.
   const runOpened = useEffectEvent(() => {
-    dispatch(runOnOpenHandled());
-    run();
+    abort.current?.();
+    start();
   });
   useEffect(() => {
     if (runOnOpen && connectionId) {
       runOpened();
+      return () => abort.current?.();
     }
   }, [runOnOpen, connectionId]);
 

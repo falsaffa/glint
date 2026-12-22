@@ -10,6 +10,8 @@ export function renderRoutes(
   routes: RouteObject[],
   path: string | { pathname: string; state?: unknown },
   store = createStore(),
+  /** Mounts, unmounts, and mounts again at once, as the app does in development. */
+  { strict = false } = {},
 ) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
@@ -18,6 +20,7 @@ export function renderRoutes(
         <RouterProvider router={router} />
       </MantineProvider>
     </Provider>,
+    { reactStrictMode: strict },
   );
   return { router, store };
 }

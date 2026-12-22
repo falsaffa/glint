@@ -161,6 +161,13 @@ test('opens a saved chart and runs it as saved', async () => {
   expect(screen.getByRole('button', { name: 'Saved' }).hasAttribute('disabled')).toBe(true);
 });
 
+test('a saved chart runs when it opens in development, too', async () => {
+  // StrictMode cancels the first run as it unmounts, so the second mount runs it again.
+  renderRoutes([{ path: '/charts/:chartId', element: <SavedChartPage /> }], '/charts/k1', undefined, { strict: true });
+  expect(await screen.findByRole('img')).toBeTruthy();
+  expect(screen.queryByText('Query cancelled.')).toBeNull();
+});
+
 test('saves changes over the saved chart, and discards them', async () => {
   api.updateChart.mockImplementation(({ id, input }) =>
     Promise.resolve({ chart: { ...stored(), ...input, id, version: 4n } }),

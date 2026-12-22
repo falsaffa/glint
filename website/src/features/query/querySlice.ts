@@ -361,9 +361,6 @@ const querySlice = createSlice({
     runRequested: (state) => {
       state.runOnOpen = true;
     },
-    runOnOpenHandled: (state) => {
-      state.runOnOpen = false;
-    },
     /** After saving, what's on the page is the saved chart. The results stay. */
     chartSaved: (state, { payload }: PayloadAction<SavedChart>) => {
       restore(state, payload);
@@ -476,6 +473,8 @@ const querySlice = createSlice({
         if (state.running === meta.requestId) {
           state.running = null;
           state.outcome = payload;
+          // A run that was cancelled starts again; one that finished doesn't.
+          state.runOnOpen = false;
         }
       })
       // The thunk handles its own errors, so this only happens when aborted.
@@ -498,7 +497,6 @@ export const {
   connectionChanged,
   chartOpened,
   dashboardChartOpened,
-  runOnOpenHandled,
   runRequested,
   chartSaved,
   changesDiscarded,
