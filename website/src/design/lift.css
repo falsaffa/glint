@@ -98,24 +98,28 @@
 }
 
 /*
- * Icon buttons: see docs/design-system/icon-buttons.md. Each lifts, and
- * hovering adds an outline in its color, a little lighter.
+ * Icon buttons: see docs/design-system/icon-buttons.md. Hovering one lifts it
+ * over a soft, neutral background, which the theme sets as `--ai-hover`.
+ * Only keyboard focus draws a ring, in the button's own color, a little lighter.
  * `--glint-icon-color` is the button's color, which the theme sets.
  */
+/* Inside a row or card that's highlighted itself, the background is a step darker, so it still shows. */
+:root {
+  --glint-icon-hover: var(--mantine-color-default-hover);
+}
+:where(.glint-lift-row, .glint-card) {
+  --glint-icon-hover: var(--mantine-color-gray-2);
+}
+[data-mantine-color-scheme='dark'] :where(.glint-lift-row, .glint-card) {
+  --glint-icon-hover: var(--mantine-color-dark-4);
+}
 .glint-icon {
   --glint-icon-ring: color-mix(in srgb, var(--glint-icon-color) 70%, white);
-  border-width: 1px;
-  border-style: solid;
 }
-.glint-icon:where(
-    :hover,
-    :focus-visible,
-    [data-lift='lifted'],
-    [data-lift='pressed'],
-    [aria-haspopup][aria-expanded='true']
-  ):not(:disabled, [data-disabled], [data-loading]) {
-  border-color: var(--glint-icon-ring);
+.glint-icon:focus-visible {
+  outline-color: var(--glint-icon-ring);
 }
+/* Held lifted or pressed, as in the playground, or with its menu open, it has the hover background too. */
 .glint-icon:where([data-lift='lifted'], [data-lift='pressed'], [aria-haspopup][aria-expanded='true']):not(
     :disabled,
     [data-disabled],
@@ -133,29 +137,36 @@
  * Toggles: an icon button that's on or off, from ToggleIconButton.
  *   on        its icon filled in.
  *   off       its icon outlined, with nothing filled in.
- *   disabled  embedded: set into the page, never lifting, and its tooltip says why.
+ *   disabled  as any disabled icon button, still filled or outlined, and its tooltip says why.
+ * Hovering never fills it with color, so hovered can't be mistaken for on.
  * An icon for a toggle is drawn with both a fill and a stroke, so off can drop the fill.
  */
 .glint-toggle[aria-pressed='false'] svg :where(path, circle, rect, polygon) {
   fill: none;
 }
 .glint-toggle:where([data-disabled]) {
-  background-color: var(--glint-embedded-surface);
-  border-color: transparent;
-  box-shadow: var(--glint-shadow-embedded);
-  color: var(--mantine-color-dimmed);
-  transform: none;
   cursor: not-allowed;
 }
 
-:root,
-[data-mantine-color-scheme='light'] {
-  --glint-shadow-embedded: inset 0 1px 3px rgb(16 24 40 / 16%), inset 0 0 0 1px rgb(16 24 40 / 6%);
-  --glint-embedded-surface: var(--mantine-color-gray-1);
+/*
+ * One lift at a time. A button inside something that lifts, such as the ⋯ on a
+ * row or the handles on a dashboard box, doesn't lift again: it only gains its
+ * background, and the row or card around it lifts for both.
+ */
+:where(.glint-lift-row, .glint-card) .glint-lift.glint-lift {
+  box-shadow: none;
+  transform: none;
 }
-[data-mantine-color-scheme='dark'] {
-  --glint-shadow-embedded: inset 0 1px 3px rgb(0 0 0 / 60%), inset 0 0 0 1px rgb(255 255 255 / 4%);
-  --glint-embedded-surface: var(--mantine-color-dark-8);
+
+/*
+ * A link in a row that lifts is the row's name. The whole row is what you
+ * click, so the name is in the text's color, not a link's, and stays so on hover,
+ * without an underline.
+ */
+.glint-lift-row .mantine-Anchor-root {
+  color: var(--mantine-color-text);
+  font-weight: 500;
+  text-decoration: none;
 }
 
 /* Mantine highlights a list item only on a real hover. Held lifted, as in the playground, it matches. */

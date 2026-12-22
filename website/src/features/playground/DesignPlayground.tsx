@@ -1,5 +1,7 @@
 import {
   ActionIcon,
+  Alert,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -56,9 +58,120 @@ export default function DesignPlayground() {
             ]}
           />
         </Group>
+        <Foundations />
         <Lift />
       </Stack>
     </Container>
+  );
+}
+
+const swatches = ['glint', 'gray', 'red', 'yellow', 'green'] as const;
+const swatchUse: Record<(typeof swatches)[number], string> = {
+  glint: 'Glint itself: links, the main button, what’s chosen',
+  gray: 'Everything ordinary: text, lines, quiet buttons',
+  red: 'Removing or deleting, and errors',
+  yellow: 'Warnings, and favorites',
+  green: 'Success',
+};
+
+const typeScale = [
+  { order: 1, use: 'A page’s title', sample: 'Finance' },
+  { order: 2, use: 'A section of a page', sample: 'Charts in this folder' },
+  { order: 3, use: 'A group within a section', sample: 'Who can see it' },
+  { order: 4, use: 'A card or a dialog', sample: 'Revenue by month' },
+] as const;
+
+/** Color and type: what everything else is drawn with. */
+function Foundations() {
+  return (
+    <Stack gap={48}>
+      <Section
+        title="Color"
+        intro="One color of Glint’s own, a violet between Mantine’s violet and grape, for what Glint does: links, the main button, and what’s chosen. It’s far from the blue that starts the chart palette, so data never looks like a control. Everything else is gray, and the other colors each have one meaning."
+      >
+        <Stack gap="xs">
+          {swatches.map((name) => (
+            <Group key={name} gap="md" wrap="nowrap">
+              <Text size="sm" fw={500} w={70}>
+                {name}
+              </Text>
+              <Group gap={0} wrap="nowrap" style={{ borderRadius: 'var(--mantine-radius-md)', overflow: 'hidden' }}>
+                {Array.from({ length: 10 }, (_, shade) => (
+                  <Box key={shade} w={36} h={28} bg={`${name}.${shade}`} title={`${name}.${shade}`} />
+                ))}
+              </Group>
+              <Text size="xs" c="dimmed">
+                {swatchUse[name]}
+              </Text>
+            </Group>
+          ))}
+        </Stack>
+        <Group gap="sm">
+          <Button>Run</Button>
+          <Button variant="default">Cancel</Button>
+          <Button variant="light">Share…</Button>
+          <Anchor href="#color" size="sm">
+            A link
+          </Anchor>
+          <Badge>Chosen</Badge>
+        </Group>
+        <Alert color="glint" title="Use a read-only database user" maw={520}>
+          Glint only reads, but a read-only user makes sure of it.
+        </Alert>
+      </Section>
+
+      <Section
+        title="Type"
+        intro="Inter, served with Glint rather than fetched from elsewhere, so it looks the same everywhere and an instance calls no one else. Headings are semibold and a little tight. Figures in tables line up in columns."
+      >
+        <Stack gap="sm">
+          {typeScale.map((t) => (
+            <Group key={t.order} gap="xl" wrap="nowrap" align="baseline">
+              <Text size="xs" c="dimmed" w={170} style={{ flexShrink: 0 }}>
+                Heading {t.order}: {t.use}
+              </Text>
+              <Title order={t.order}>{t.sample}</Title>
+            </Group>
+          ))}
+          <Group gap="xl" wrap="nowrap" align="baseline">
+            <Text size="xs" c="dimmed" w={170} style={{ flexShrink: 0 }}>
+              Body
+            </Text>
+            <Text maw={560}>
+              Glint answers questions about your business from your own data. Ask in words, or write SQL.
+            </Text>
+          </Group>
+          <Group gap="xl" wrap="nowrap" align="baseline">
+            <Text size="xs" c="dimmed" w={170} style={{ flexShrink: 0 }}>
+              Small and muted
+            </Text>
+            <Text size="sm" c="dimmed">
+              Ada, Dec 22, 2026, 1:00 PM
+            </Text>
+          </Group>
+        </Stack>
+        <Table maw={360} withTableBorder>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>City</Table.Th>
+              <Table.Th ta="right">Sales</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {[
+              ['Riyadh', '1,111,980'],
+              ['Jeddah', '908,417'],
+              ['Dammam', '71,206'],
+            ].map(([city, sales]) => (
+              <Table.Tr key={city}>
+                <Table.Td>{city}</Table.Td>
+                <Table.Td ta="right">{sales}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Section>
+    </Stack>
   );
 }
 
@@ -180,7 +293,7 @@ function Lift() {
 
       <Section
         title="Icon buttons"
-        intro="Each lifts on hover, with an outline in its own color, a little lighter. One that opens a menu stays that way while the menu is open, so it’s clear which button the menu belongs to: open the ⋯ menu to see. Disabled, it looks as Mantine has it, and doesn’t lift."
+        intro="Each lifts on hover over a soft, neutral background: its color stays in the icon. Only keyboard focus draws a ring, in the button’s own color. One that opens a menu stays lifted while the menu is open, so it’s clear which button the menu belongs to: open the ⋯ menu to see. Disabled, it looks as Mantine has it, and doesn’t lift."
       >
         <Table withRowBorders={false} verticalSpacing="sm" layout="fixed">
           <Table.Thead>
@@ -249,7 +362,7 @@ function Lift() {
 
       <Section
         title="Toggles"
-        intro="An icon button that’s on or off is filled in when on, and outlined when off. It lifts on hover like any icon button. Disabled, it’s set into the page rather than lifted, and its tooltip always says why: hover over one to see."
+        intro="An icon button that’s on or off is filled in when on, and outlined when off. Hovering lifts it over the same neutral background as any icon button, and never fills it with color, so hovered can’t be mistaken for on. Disabled, it looks like any disabled icon button, and its tooltip always says why: hover over one to see."
       >
         <Table withRowBorders={false} verticalSpacing="sm" layout="fixed">
           <Table.Thead>
@@ -341,7 +454,7 @@ function Lift() {
 
       <Section
         title="Rows and lists"
-        intro="As in Browse: a folder in the tree, or a row that opens a chart, is highlighted and lifts as one rounded piece. Nothing here has sharp corners, not even a highlight. The open folder is marked by its color."
+        intro="As in Browse: a folder in the tree, or a row that opens a chart, is highlighted and lifts as one rounded piece. Its name is in the text’s color, at medium weight, since the whole row is what you click. The ⋯ on a row doesn’t lift again: only one thing lifts at a time. Open a row’s menu, and the row stays lifted until it closes. Nothing here has sharp corners, not even a highlight."
       >
         <Group align="flex-start" gap="xl" wrap="nowrap">
           <Stack gap={2} w={220} style={{ flexShrink: 0 }}>
@@ -358,14 +471,27 @@ function Lift() {
               ].map((row) => (
                 <Table.Tr key={row.name} className="glint-lift-row" data-lift={row.lift}>
                   <Table.Td>
-                    <Text size="sm" c="blue">
+                    <Anchor component="button" type="button" size="sm">
                       {row.name}
-                    </Text>
+                    </Anchor>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
                       {row.kind}
                     </Text>
+                  </Table.Td>
+                  <Table.Td w={48}>
+                    <Menu position="bottom-end" withinPortal={false}>
+                      <Menu.Target>
+                        <ActionIcon variant="subtle" color="gray" aria-label={`Actions for ${row.name}`}>
+                          <More />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item>Rename…</Menu.Item>
+                        <Menu.Item>Move…</Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -486,7 +612,7 @@ const iconSpecimens = [
     name: 'Primary',
     note: 'The main action, such as Run.',
     variant: 'filled',
-    color: 'blue',
+    color: 'glint',
     Glyph: Play,
     menu: false,
   },
@@ -496,7 +622,7 @@ const iconSpecimens = [
 
 const toggleSpecimens = [
   { label: 'Favorite', color: 'yellow', Glyph: Star, reason: 'Only Editors can mark favorites.' },
-  { label: 'Notify me', color: 'blue', Glyph: Bell, reason: 'Set up email in Settings to be notified.' },
+  { label: 'Notify me', color: 'glint', Glyph: Bell, reason: 'Set up email in Settings to be notified.' },
 ] as const;
 
 function LiveToggle({ specimen }: { specimen: (typeof toggleSpecimens)[number] }) {

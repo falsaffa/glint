@@ -6,7 +6,7 @@ Read before starting work:
 - `docs/project-overview.md` and `docs/business-case.md`: what we're building and for whom
 - `docs/technical-requirements.md`: stack choices, which are firm
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
-- `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Among them: what's clickable lifts on hover and stays lifted while its menu is open, only rows with several elements lift (simple tables don't), nothing has sharp corners, and toggle icon buttons are filled when on, outlined when off, and sunken with a tooltip saying why when disabled
+- `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Read it before changing the UI
 
 ## Commands
 

@@ -19,7 +19,7 @@ import { funnelTooltipContent, pieTooltipContent, scatterTooltipContent, tooltip
 type SeriesOption = BarSeriesOption | LineSeriesOption;
 
 const fontFamily =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 /** Above this many bars, details such as gaps and round ends only get in the way. */
 const maxDetailedBars = 1000;
 

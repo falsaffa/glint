@@ -1,0 +1,40 @@
+# Type
+
+**Status:** Trying. See it at `/playground/design`.
+
+Glint is set in Inter, served with the app. Headings are semibold and a little tight, and figures in tables line up in columns.
+
+## The scale
+
+| Style | Size | For |
+|---|---|---|
+| Heading 1 | 28px, semibold | A page's title, such as a folder's name in Browse. |
+| Heading 2 | 22px, semibold | A section of a page. |
+| Heading 3 | 18px, semibold | A group within a section. |
+| Heading 4 | 16px, semibold | A card or a dialog. |
+| Body | 16px, regular | Text. Mantine's default. |
+| Small | 14px or 12px | Table cells, notes, and what's muted, such as who saved something and when. |
+
+## Why
+
+- Inter is drawn for screens, stays clear at small sizes, and has figures of equal width, which an analytics app needs: numbers in a column should line up.
+- It's served with Glint, from the `@fontsource-variable/inter` package, rather than fetched from a font service. It looks the same on every computer, and a customer's instance never calls anyone else to show a page.
+- Mantine's default headings are large for an app made of tables and forms. A smaller scale leaves room for the content.
+
+## Rules
+
+- **Use `Title` with the right `order`** for headings, and `size` only to make one look smaller than its place, as the playground's own title does.
+- **Tables use tabular figures,** which the theme sets for every `Table`. Elsewhere, set `font-variant-numeric: tabular-nums` where numbers change in place, such as a running count.
+- **Medium weight, 500, marks a name** in a list, such as a row's name in Browse. Bold is for headings.
+- **Charts use Inter too.** `compile.ts` names it first, so a chart's labels match the page around it.
+
+## In the code
+
+- `website/src/main.tsx` imports `@fontsource-variable/inter`.
+- `website/src/design/theme.ts` sets `fontFamily`, the heading sizes and weight, a letter spacing of -0.011em on `Title`, and tabular figures on `Table`.
+
+## Still open
+
+- **A chart drawn before the font loads** keeps the fallback font until it's drawn again.
+- **Body size.** 16px is Mantine's default. Dense pages, such as Settings, might read better at 14px.
+- **Monospace.** SQL and JSON use Mantine's default monospace. A matching one, such as JetBrains Mono, would sit better beside Inter.

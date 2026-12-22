@@ -1,5 +1,6 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
+import '@fontsource-variable/inter';
 import './design/lift.css';
 
 import { MantineProvider } from '@mantine/core';
@@ -11,7 +12,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 
 import { setSessionEndedHandler } from './api/clients';
 import { App } from './App';
-import { theme } from './design/theme';
+import { cssVariablesResolver, theme } from './design/theme';
 import { sessionEnded } from './features/session/sessionSlice';
 import { createStore } from './store';
 
@@ -23,7 +24,7 @@ setSessionEndedHandler(() => store.dispatch(sessionEnded()));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
-      <MantineProvider theme={theme} defaultColorScheme="auto">
+      <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto">
         <Notifications position="top-center" />
         <RouterProvider router={router} />
       </MantineProvider>

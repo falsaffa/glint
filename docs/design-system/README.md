@@ -16,7 +16,9 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 |---|---|---|
 | [Lift](lift.md) | Trying | What you're about to use comes off the page. |
 | [Corners](corners.md) | Trying | No sharp corners: every surface, even a highlight, is rounded. |
-| [Icon buttons](icon-buttons.md) | Trying | An outline in their color on hover, and lifted while their menu is open. Toggles are filled when on, outlined when off, and sunken with a reason when disabled. |
+| [Icon buttons](icon-buttons.md) | Trying | Lift over a soft, neutral background, and stay lifted while their menu is open. Toggles are filled when on, outlined when off, and say why when disabled. |
+| [Color](color.md) | Trying | One violet of Glint's own for what Glint does. Everything else is gray, and other colors each have one meaning. |
+| [Type](type.md) | Trying | Inter, served with Glint, with semibold, slightly tight headings and figures that line up. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
 
@@ -24,8 +26,6 @@ Status is **Trying** while an idea is in the playground and the app, open to cha
 
 These come up as Glint grows. Each becomes its own file when it's taken up.
 
-- Color: Glint's own primary color and neutrals, beyond Mantine's defaults.
-- Type: the typeface, and the sizes of headings and body text.
 - Spacing and density: how tight tables, forms, and dashboards are.
 - Motion beyond lift: how dialogs, menus, and pages come and go.
 - Icons: Glint draws its own small pictures today, such as the chart pictures, and icon buttons use characters such as ⋯. See [icon buttons](icon-buttons.md).
