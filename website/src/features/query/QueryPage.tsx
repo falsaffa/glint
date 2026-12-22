@@ -298,91 +298,118 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       <QueryChartEditor />
     </Suspense>
   );
+  // The strip above the SQL stays when it's hidden, so it can be shown again.
+  const sqlStrip = (
+    <Group justify="space-between" wrap="nowrap" h={30}>
+      <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          aria-label="SQL editor"
+          aria-expanded={!sqlHidden}
+          aria-controls="sql"
+          onClick={() => splitter.current?.toggleCollapse(0)}
+        >
+          <AccordionChevron
+            size={16}
+            style={{
+              transform: sqlHidden ? undefined : 'rotate(180deg)',
+              transition: slide && 'transform 250ms ease',
+            }}
+          />
+        </ActionIcon>
+      </Tooltip>
+      {/* A chart whose database was deleted needs one chosen, even with the SQL hidden. */}
+      {(!sqlHidden || !connection) && (
+        <Select
+          size="xs"
+          w={220}
+          aria-label="Database"
+          data={connections.map((c) => ({ value: c.id, label: c.name }))}
+          value={connectionId}
+          placeholder="Choose a database"
+          error={!connection}
+          allowDeselect={false}
+          onChange={(id) => id && onConnectionChange(id)}
+        />
+      )}
+    </Group>
+  );
   const sqlAndResults = (
-    <Splitter
-      orientation="vertical"
+    <Stack
+      gap={4}
       // A narrow page scrolls, so this can't take its height from the page.
       h={wide ? '100%' : '85dvh'}
-      // Room on both sides of the handle, so the panes don't crowd it.
-      lineSize={24}
-      splitterRef={splitter}
-      onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
-      onResizeStart={() => setResizing(true)}
-      onResizeEnd={() => setResizing(false)}
-      getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
     >
-      {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
-      <Splitter.Pane
-        id="sql"
-        defaultSize={50}
-        min={15}
-        collapsible
-        inert={sqlHidden}
-        style={{ overflow: 'hidden', transition: slide }}
+      {sqlStrip}
+      <Splitter
+        orientation="vertical"
+        flex={1}
+        mih={0}
+        // Room on both sides of the handle, so the panes don't crowd it.
+        lineSize={24}
+        splitterRef={splitter}
+        onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
+        onResizeStart={() => setResizing(true)}
+        onResizeEnd={() => setResizing(false)}
+        getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
+        styles={handleStyles}
       >
-        <SqlEditor
-          value={sql}
-          tables={tables ?? noTables}
-          onChange={(value) => dispatch(sqlChanged(value))}
-          onRun={run}
-          highlighted={highlight}
-        />
-      </Splitter.Pane>
-      <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
-        <Stack gap="sm" h="100%">
-          <Group gap="sm">
-            <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
-              <ActionIcon
-                variant="default"
-                size="input-sm"
-                aria-label="SQL editor"
-                aria-expanded={!sqlHidden}
-                aria-controls="sql"
-                onClick={() => splitter.current?.toggleCollapse(0)}
-              >
-                <AccordionChevron
-                  size={16}
-                  style={{
-                    transform: sqlHidden ? undefined : 'rotate(180deg)',
-                    transition: slide && 'transform 250ms ease',
-                  }}
-                />
-              </ActionIcon>
-            </Tooltip>
-            <Button onClick={run} loading={running !== null} disabled={!sql.trim() || !connection}>
-              Run
-            </Button>
-            {running !== null && (
-              <Button variant="default" onClick={() => abort.current?.()}>
-                Cancel
+        {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
+        <Splitter.Pane
+          id="sql"
+          defaultSize={50}
+          min={15}
+          collapsible
+          inert={sqlHidden}
+          style={{ overflow: 'hidden', transition: slide }}
+        >
+          <SqlEditor
+            value={sql}
+            tables={tables ?? noTables}
+            onChange={(value) => dispatch(sqlChanged(value))}
+            onRun={run}
+            highlighted={highlight}
+          />
+        </Splitter.Pane>
+        <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
+          <Stack gap="sm" h="100%">
+            <Group gap="sm">
+              <Button onClick={run} loading={running !== null} disabled={!sql.trim() || !connection}>
+                Run
               </Button>
-            )}
-            <Text size="sm" c="dimmed">
-              {outcome?.kind === 'result' && running === null
-                ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
-                : '⌘ or Ctrl + Enter also runs the query'}
-            </Text>
-            <Box ml="auto">
-              <FiltersButton onHighlight={setHighlight} />
+              {running !== null && (
+                <Button variant="default" onClick={() => abort.current?.()}>
+                  Cancel
+                </Button>
+              )}
+              <Text size="sm" c="dimmed">
+                {outcome?.kind === 'result' && running === null
+                  ? `${countRows(outcome.result)} in ${(outcome.result.durationMs / 1000).toFixed(2)} s`
+                  : '⌘ or Ctrl + Enter also runs the query'}
+              </Text>
+              <Box ml="auto">
+                <FiltersButton onHighlight={setHighlight} />
+              </Box>
+              <SegmentedControl
+                aria-label="View results as"
+                data={[
+                  { value: 'table', label: 'Table' },
+                  { value: 'chart', label: 'Visualize' },
+                ]}
+                value={view}
+                onChange={(value) => dispatch(viewChanged(value as ResultView))}
+              />
+            </Group>
+            <FilterBar onChange={rerun} />
+            <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
+              {/* Until the effect above drops them. */}
+              {!otherDatabase && <Results />}
             </Box>
-            <SegmentedControl
-              aria-label="View results as"
-              data={[
-                { value: 'table', label: 'Table' },
-                { value: 'chart', label: 'Visualize' },
-              ]}
-              value={view}
-              onChange={(value) => dispatch(viewChanged(value as ResultView))}
-            />
-          </Group>
-          <FilterBar onChange={rerun} />
-          <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
-            {/* Until the effect above drops them. */}
-            {!otherDatabase && <Results />}
-          </Box>
-        </Stack>
-      </Splitter.Pane>
-    </Splitter>
+          </Stack>
+        </Splitter.Pane>
+      </Splitter>
+    </Stack>
   );
 
   return (
@@ -398,18 +425,6 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       <Group gap="md" align="flex-start" wrap="nowrap">
         <ChartHeading />
         <Group gap="xs" mt={6} wrap="nowrap">
-          <Text component="label" htmlFor="database" size="sm" fw={500}>
-            Database
-          </Text>
-          <Select
-            id="database"
-            data={connections.map((c) => ({ value: c.id, label: c.name }))}
-            value={connectionId}
-            placeholder="Choose a database"
-            error={!connection}
-            allowDeselect={false}
-            onChange={(id) => id && onConnectionChange(id)}
-          />
           {dashboardControls ?? (
             <Suspense fallback={<Button disabled>Save</Button>}>
               <SaveControls connectionId={connectionId} />
@@ -423,7 +438,13 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         </Alert>
       )}
       {wide ? (
-        <Splitter flex={1} mih={0} lineSize={24} getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}>
+        <Splitter
+          flex={1}
+          mih={0}
+          lineSize={24}
+          getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}
+          styles={handleStyles}
+        >
           <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
             {chartEditor}
           </Splitter.Pane>
@@ -441,6 +462,9 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
     </Stack>
   );
 }
+
+/** Handles show only their dots. */
+const handleStyles = { thumb: { border: 'none', background: 'none' } };
 
 function Results() {
   const { running, outcome, view } = useAppSelector((state) => state.query);
