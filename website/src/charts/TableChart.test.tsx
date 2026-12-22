@@ -142,6 +142,13 @@ describe('cell colors', () => {
     }
   });
 
+  test('shade in the color of the side a value is on', () => {
+    const theme = chartThemes.light;
+    expect(cellStyle(cell({ shade: 1, shadeColor: 'negative' }), null, theme)?.background).toBe(
+      toCss(parseColor(theme.negative)!),
+    );
+  });
+
   test('shade from nearly the surface to the full color', () => {
     const { palette, surface } = chartThemes.dark;
     const full = parseColor(palette[0]!)!;

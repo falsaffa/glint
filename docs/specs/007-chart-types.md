@@ -132,6 +132,7 @@ A table shows the query's rows as they are. It's drawn as a real table (Mantine'
 
 - A number column can also be shaded on a scale: the smallest value gets the lightest step of one color, and the largest gets the darkest, with values between in proportion. Empty cells aren't shaded.
 - A color rule that passes wins over the scale.
+- A scale can also have two colors, for values above and below a middle: see [012](012-chart-colors.md#positive-and-negative).
 
 ### Reading the table
 
@@ -148,7 +149,7 @@ A matrix is a pivot table: the values of one column become the rows, the values 
 - **Rows** and **Columns:** a column each. Their values become the headings, in the query's order, or sorted by name or by total.
 - **Value:** a column of numbers, with a format.
 - **Summary:** how to combine several rows that fall in one cell. It starts as **None**, which expects at most one row per cell. Choosing **Sum**, **Average**, **Count**, **Minimum**, or **Maximum** combines them, and the value's heading says so, such as "Sum of revenue".
-- **Shading:** cells are shaded on a scale of one color, light for small values and dark for large ones, so patterns stand out. It can be turned off. Empty cells aren't shaded and show as blank.
+- **Shading:** cells are shaded on a scale of one color, light for small values and dark for large ones, so patterns stand out. It can be turned off, or have two colors around a middle, as [012](012-chart-colors.md#positive-and-negative) says. Empty cells aren't shaded and show as blank.
 - **Totals**, optional: a last row and column that combine each row and column with the same summary, labeled with it, such as "Sum". With **None**, totals can't be turned on, because there would be nothing to say how to combine them.
 - On a dashboard, the matrix fills its box and scrolls inside it, with its headings in place.
 

@@ -28,6 +28,7 @@ import {
   type PieChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
+  type ShadeConfig,
   type TableChartConfig,
 } from '../config';
 import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
@@ -240,7 +241,7 @@ function MatrixChartSections() {
       </Section>
       <Section id="shading" title="Shading">
         <Field path={['shading', 'show']} label="Shade cells by value" fallback={true} />
-        {matrix.shading?.show !== false && <Field path={['shading', 'color']} label="Color" kind="color" />}
+        {matrix.shading?.show !== false && <ShadeFields path={['shading']} shade={matrix.shading} />}
       </Section>
       <TitleSection />
     </Accordion>
@@ -402,15 +403,45 @@ function ColumnCard({ index, name, count }: { index: number; name: string; count
           </Pair>
           <Switch
             label="Shade by value"
-            description="Light for the smallest number, dark for the largest."
+            description="Shows which numbers are large or small."
             size="sm"
             checked={item.shade !== undefined}
             onChange={(event) => change(setValue(table, path('shade'), event.currentTarget.checked ? {} : undefined))}
           />
-          {item.shade && <Field path={[...path('shade'), 'color']} label="Shade color" kind="color" />}
+          {item.shade && <ShadeFields path={path('shade')} shade={item.shade} />}
         </Stack>
       </Collapse>
     </Card>
+  );
+}
+
+const shadeScales = { 'one-color': 'One color', 'positive-negative': 'Positive and negative' };
+const betterWhen = { higher: 'Higher', lower: 'Lower' };
+
+/** How cells are shaded by value, in a matrix or a table's column. */
+function ShadeFields({ path, shade }: { path: Path; shade: ShadeConfig | undefined }) {
+  return (
+    <>
+      <Field
+        path={[...path, 'scale']}
+        label="Scale"
+        fallback="one-color"
+        choiceLabels={shadeScales}
+        description={
+          shade?.scale === 'positive-negative'
+            ? 'Stronger further from the middle, in your organization’s positive and negative colors.'
+            : 'Light for the smallest value, dark for the largest.'
+        }
+      />
+      {shade?.scale === 'positive-negative' ? (
+        <Pair>
+          <Field path={[...path, 'middle']} label="Middle" placeholder="0" />
+          <Field path={[...path, 'better']} label="Better when" fallback="higher" choiceLabels={betterWhen} />
+        </Pair>
+      ) : (
+        <Field path={[...path, 'color']} label="Shade color" kind="color" />
+      )}
+    </>
   );
 }
 

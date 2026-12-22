@@ -7,6 +7,7 @@ import type { ChartConfig } from '../../charts/config';
 import type { ChartData } from '../../charts/resolve';
 import type { ChartColors, Mode } from '../../charts/theme';
 import { cssVariablesResolver, theme } from '../../design/theme';
+import { growthData, stepData } from '../playground/samples';
 
 const products = ['Coffee', 'Tea', 'Juice', 'Soda', 'Water', 'Snacks', 'Cakes', 'Gifts'];
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
@@ -71,6 +72,30 @@ const charts: { name: string; config: ChartConfig; data: ChartData }[] = [
       rows: { column: 'product' },
       columns: { column: 'month' },
       value: { column: 'sales' },
+    },
+  },
+  {
+    name: 'good and bad',
+    data: growthData,
+    config: {
+      version: 1,
+      type: 'matrix',
+      title: { text: 'Positive and negative' },
+      rows: { column: 'region' },
+      columns: { column: 'quarter' },
+      value: { column: 'change', format: { type: 'percent', decimals: 1 } },
+      shading: { scale: 'positive-negative' },
+    },
+  },
+  {
+    name: 'funnel',
+    data: stepData,
+    config: {
+      version: 1,
+      type: 'funnel',
+      title: { text: 'Funnel' },
+      stages: { column: 'step' },
+      value: { column: 'visitors' },
     },
   },
 ];

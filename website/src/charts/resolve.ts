@@ -2,6 +2,7 @@ import {
   numberTests,
   type ChartConfig,
   type ColorRuleConfig,
+  type ShadeConfig,
   type FunnelChartConfig,
   type MatrixChartConfig,
   type PieChartConfig,
@@ -46,6 +47,7 @@ export interface ResolvedMatrix {
   cells: MatrixCell[][];
   /** With totals: one for each row, one for each column, and one for everything. */
   totals: { label: string; rows: MatrixCell[]; columns: MatrixCell[]; all: MatrixCell } | null;
+  shadeKey: ShadeKey | null;
   warnings: string[];
 }
 
@@ -53,8 +55,22 @@ export interface MatrixCell {
   /** As shown. Null for an empty cell, which is blank. */
   text: string | null;
   value: number | null;
-  /** From 0 for the smallest value to 1 for the largest, if shaded. */
+  /** How strongly it's shaded, from 0 to 1, if at all. */
   shade: number | null;
+  /** The color it's shaded in, if its scale has more than one. */
+  shadeColor?: ShadeColor;
+}
+
+export type ShadeColor = 'positive' | 'negative';
+
+/** Says what a two-color scale's colors mean, when the values' signs don't. */
+export interface ShadeKey {
+  /** The table column it's for. */
+  column?: string;
+  /** The middle, formatted as the values are. */
+  middle: string;
+  above: ShadeColor;
+  below: ShadeColor;
 }
 
 const summaryNames = { sum: 'Sum', average: 'Average', count: 'Count', min: 'Minimum', max: 'Maximum' } as const;
@@ -71,6 +87,7 @@ export interface ResolvedTable {
   rows: TableCell[][];
   /** The starting sort: a place in columns, or null for the query's order. */
   sort: { column: number; direction: 'ascending' | 'descending' } | null;
+  shadeKeys: ShadeKey[];
   warnings: string[];
 }
 
@@ -91,8 +108,10 @@ export interface TableCell {
   /** From the first color rule that passes for this cell. */
   background: string | null;
   color: string | null;
-  /** From 0 for the column's smallest value to 1 for its largest, if shaded and no rule colors it. */
+  /** How strongly it's shaded, from 0 to 1, if its column is and no rule colors it. */
   shade: number | null;
+  /** The color it's shaded in, if its scale has more than one. */
+  shadeColor?: ShadeColor;
 }
 
 export interface ResolvedSeriesChart {
@@ -712,26 +731,59 @@ function resolveTable(config: TableChartConfig, data: ChartData): ResolvedTable 
     });
   });
 
-  // Shades go from the smallest to the largest value in the column, skipping empty cells and cells a rule colors.
-  columns.forEach((column, i) => {
-    if (!column.shade) {
+  // Shades depend on every value in the column. Empty cells and cells a rule colors have none.
+  const shadeKeys: ShadeKey[] = [];
+  items.forEach((item, i) => {
+    if (!item.shade) {
       return;
     }
     const values = rows.map((row) => row[i]!.key).filter((key): key is number => typeof key === 'number');
-    if (values.length === 0) {
-      return;
-    }
-    const low = Math.min(...values);
-    const high = Math.max(...values);
+    const shadeOf = shader(item.shade, values);
     for (const row of rows) {
       const cell = row[i]!;
       if (typeof cell.key === 'number' && cell.background === null) {
-        cell.shade = high === low ? 1 : (cell.key - low) / (high - low);
+        Object.assign(cell, shadeOf(cell.key));
       }
+    }
+    const key = shadeKey(item.shade, (middle) => writers[i]!(String(middle)).text);
+    if (key) {
+      shadeKeys.push({ ...key, column: columns[i]!.heading });
     }
   });
 
-  return { type: 'table', config, columns, rows, sort, warnings: initialWarnings(data) };
+  return { type: 'table', config, columns, rows, sort, shadeKeys, warnings: initialWarnings(data) };
+}
+
+/**
+ * How to shade each value. With one color, the smallest is lightest and the
+ * largest darkest. With two, both sides of the middle use the same steps, so
+ * values equally far from it are equally strong, and the middle has none.
+ */
+function shader(settings: ShadeConfig, values: number[]): (value: number) => Pick<MatrixCell, 'shade' | 'shadeColor'> {
+  if (settings.scale === 'positive-negative') {
+    const middle = settings.middle ?? 0;
+    const furthest = Math.max(...values.map((value) => Math.abs(value - middle)));
+    const { above, below } = sides(settings);
+    return (value) =>
+      value === middle
+        ? { shade: null }
+        : { shade: Math.abs(value - middle) / furthest, shadeColor: value > middle ? above : below };
+  }
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return (value) => ({ shade: high === low ? 1 : (value - low) / (high - low) });
+}
+
+const sides = (settings: ShadeConfig): { above: ShadeColor; below: ShadeColor } =>
+  settings.better === 'lower'
+    ? { above: 'negative', below: 'positive' }
+    : { above: 'positive', below: 'negative' };
+
+/** With a middle of 0, each value's sign already says which side it's on. */
+function shadeKey(settings: ShadeConfig | undefined, write: (middle: number) => string): ShadeKey | null {
+  return settings?.scale === 'positive-negative' && settings.middle
+    ? { middle: write(settings.middle), ...sides(settings) }
+    : null;
 }
 
 /** The rows that fall in one cell of a matrix. */
@@ -879,11 +931,10 @@ function resolveMatrix(config: MatrixChartConfig, data: ChartData): ResolvedMatr
 
   if (config.shading?.show !== false) {
     const values = cells.flat().flatMap((cell) => (cell.value === null ? [] : [cell.value]));
-    const low = Math.min(...values);
-    const high = Math.max(...values);
+    const shadeOf = shader(config.shading ?? {}, values);
     for (const cell of cells.flat()) {
       if (cell.value !== null) {
-        cell.shade = high === low ? 1 : (cell.value - low) / (high - low);
+        Object.assign(cell, shadeOf(cell.value));
       }
     }
   }
@@ -907,6 +958,7 @@ function resolveMatrix(config: MatrixChartConfig, data: ChartData): ResolvedMatr
             all: combine([...buckets.values()]),
           }
         : null,
+    shadeKey: config.shading?.show === false ? null : shadeKey(config.shading, write),
     warnings: initialWarnings(data),
   };
 }

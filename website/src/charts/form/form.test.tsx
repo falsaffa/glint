@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 
 import { sampleData } from '../../features/playground/samples';
-import { chartJsonSchema, type ChartConfig, type SeriesChartConfig } from '../config';
+import {
+  chartJsonSchema,
+  type ChartConfig,
+  type MatrixChartConfig,
+  type SeriesChartConfig,
+  type TableChartConfig,
+} from '../config';
 import type { JsonSchema } from '../jsonSchema';
 import { resolveChart } from '../resolve';
 import { chartThemes } from '../theme';
@@ -228,6 +234,19 @@ describe('the form', () => {
         totals: true,
         shading: { show: true, color: 'red' },
       })),
+      {
+        version: 1,
+        type: 'matrix',
+        rows: { column: 'quarter' },
+        columns: { column: 'week_of_quarter' },
+        value: { column: 'revenue' },
+        shading: { scale: 'positive-negative', middle: 9, better: 'lower' },
+      },
+      {
+        version: 1,
+        type: 'table',
+        columns: [{ column: 'revenue', shade: { scale: 'positive-negative', middle: 9, better: 'lower' } }],
+      },
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -401,6 +420,44 @@ describe('the form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move week down' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move week up' }));
     expect(latest.config).toEqual({ version: 1, type: 'table' });
+  });
+
+  test('shades a column, and keeps it shaded when its settings are cleared', () => {
+    const { latest, container } = show({ version: 1, type: 'table', columns: [{ column: 'revenue' }] });
+    const shade = () => (latest.config as TableChartConfig).columns?.[0]?.shade;
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for revenue' }));
+    const toggle = () => screen.getByLabelText(/^Shade by value/);
+    fireEvent.click(toggle());
+    expect(shade()).toEqual({});
+    fireEvent.change(field(container, 'columns.*.shade.color'), { target: { value: '#12355b' } });
+    expect(shade()).toEqual({ color: '#12355b' });
+    fireEvent.change(field(container, 'columns.*.shade.color'), { target: { value: '' } });
+    expect(shade()).toEqual({});
+    fireEvent.click(toggle());
+    expect(latest.config).not.toHaveProperty('columns.0.shade');
+  });
+
+  test('switching the scale drops the settings of the other one', () => {
+    const table: TableChartConfig = { version: 1, type: 'table', columns: [{ column: 'revenue', shade: { color: 'red' } }] };
+    const two = setValue(table, ['columns', 0, 'shade', 'scale'], 'positive-negative');
+    expect(two.columns![0]!.shade).toEqual({ scale: 'positive-negative' });
+    const lower = setValue(setValue(two, ['columns', 0, 'shade', 'middle'], 5), ['columns', 0, 'shade', 'better'], 'lower');
+    expect(validateConfig(lower).ok).toBe(true);
+    expect(setValue(lower, ['columns', 0, 'shade', 'scale'], undefined).columns![0]!.shade).toEqual({});
+
+    const matrix: MatrixChartConfig = {
+      version: 1,
+      type: 'matrix',
+      rows: { column: 'quarter' },
+      columns: { column: 'week_of_quarter' },
+      value: { column: 'revenue' },
+      shading: { show: true, color: 'red' },
+    };
+    const shaded = setValue(matrix, ['shading', 'scale'], 'positive-negative');
+    expect(shaded.shading).toEqual({ show: true, scale: 'positive-negative' });
+    expect(setValue({ ...matrix, shading: { scale: 'positive-negative', middle: 3 } }, ['shading', 'scale'], undefined)).not.toHaveProperty(
+      'shading',
+    );
   });
 
   test('adds, moves, and removes color rules', () => {

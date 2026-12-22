@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useChartTheme } from './ChartColorsProvider';
 import { lightestShade, mix, parseColor, readableText, toCss, toHex, withContrast, type Rgb } from './colors';
 import type { TableChartConfig } from './config';
-import { sortRows, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell } from './resolve';
+import { sortRows, type ShadeKey, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell } from './resolve';
 import { configColor, type ChartTheme } from './theme';
 
 type Sort = ResolvedTable['sort'];
@@ -95,6 +95,7 @@ export function TableChart({ chart }: { chart: ResolvedTable }) {
           </Table.Tbody>
         </Table>
       </Box>
+      <ShadeKeys keys={chart.shadeKeys} />
       {pages > 1 && (
         <Group justify="space-between" gap="xs">
           <Text c="dimmed" fz="xs">
@@ -121,7 +122,8 @@ export function cellStyle(cell: TableCell, shadeColor: string | null, theme: Cha
   if (cell.shade === null) {
     return undefined;
   }
-  const color = parseColor(shadeColor === null ? theme.palette[0]! : configColor(shadeColor, theme));
+  const named = cell.shadeColor ?? shadeColor;
+  const color = parseColor(named === null ? theme.palette[0]! : configColor(named, theme));
   const surface = parseColor(theme.surface);
   if (!color || !surface) {
     return undefined;
@@ -156,6 +158,40 @@ function ChartTitle({ title }: { title: TableChartConfig['title'] }) {
   );
 }
 
+/** What the two colors of a scale mean, around a middle that isn't 0. */
+function ShadeKeys({ keys }: { keys: ShadeKey[] }) {
+  const theme = useChartTheme();
+  if (keys.length === 0) {
+    return null;
+  }
+  return (
+    <Group gap="md">
+      {keys.map(({ column, middle, above, below }, i) => (
+        <Group key={i} gap="xs">
+          {column !== undefined && (
+            <Text c="dimmed" fz="xs">
+              {column}:
+            </Text>
+          )}
+          {(
+            [
+              ['Below', below],
+              ['Above', above],
+            ] as const
+          ).map(([side, color]) => (
+            <Group key={side} gap={6} wrap="nowrap">
+              <Box w={10} h={10} bg={theme[color]} style={{ borderRadius: 2 }} aria-hidden />
+              <Text c="dimmed" fz="xs">
+                {side} {middle}
+              </Text>
+            </Group>
+          ))}
+        </Group>
+      ))}
+    </Group>
+  );
+}
+
 /** Row headings stay in place while the matrix scrolls sideways. */
 const stickyLeft: CSSProperties = {
   position: 'sticky',
@@ -185,7 +221,7 @@ export function MatrixChart({ chart }: { chart: ResolvedMatrix }) {
   const { config, totals } = chart;
   const shadeColor = config.shading?.color ?? null;
   const style = (cell: MatrixCell) =>
-    cellStyle({ text: cell.text, key: null, background: null, color: null, shade: cell.shade }, shadeColor, theme);
+    cellStyle({ ...cell, key: null, background: null, color: null }, shadeColor, theme);
   return (
     <Stack gap="xs" h="100%">
       <ChartTitle title={config.title} />
@@ -249,6 +285,7 @@ export function MatrixChart({ chart }: { chart: ResolvedMatrix }) {
           </Table.Tbody>
         </Table>
       </Box>
+      <ShadeKeys keys={chart.shadeKey ? [chart.shadeKey] : []} />
     </Stack>
   );
 }

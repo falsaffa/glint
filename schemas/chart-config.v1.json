@@ -1806,13 +1806,33 @@
                 "maximum": 1000
               },
               "shade": {
-                "description": "Shades number cells from light, for the smallest, to dark, for the largest.",
+                "description": "Shades number cells by value: by default from light, for the smallest, to dark, for the largest.",
                 "type": "object",
                 "properties": {
+                  "scale": {
+                    "description": "One color from light to dark, or the positive color above a middle and the negative color below it, darker further away. The default is one-color.",
+                    "type": "string",
+                    "enum": [
+                      "one-color",
+                      "positive-negative"
+                    ]
+                  },
                   "color": {
-                    "description": "The default is the first chart color.",
+                    "description": "For one-color. The default is the first chart color.",
                     "type": "string",
                     "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                  },
+                  "middle": {
+                    "description": "For positive-negative: the value that is neither good nor bad. The default is 0.",
+                    "type": "number"
+                  },
+                  "better": {
+                    "description": "For positive-negative: which values are good. Use lower for costs, for example. The default is higher.",
+                    "type": "string",
+                    "enum": [
+                      "higher",
+                      "lower"
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -2143,17 +2163,37 @@
           "type": "boolean"
         },
         "shading": {
-          "description": "Shades cells from light, for small values, to dark, for large ones.",
+          "description": "Shades cells by value: by default from light, for small values, to dark, for large ones.",
           "type": "object",
           "properties": {
             "show": {
               "description": "The default is true.",
               "type": "boolean"
             },
+            "scale": {
+              "description": "One color from light to dark, or the positive color above a middle and the negative color below it, darker further away. The default is one-color.",
+              "type": "string",
+              "enum": [
+                "one-color",
+                "positive-negative"
+              ]
+            },
             "color": {
-              "description": "The default is the first chart color.",
+              "description": "For one-color. The default is the first chart color.",
               "type": "string",
               "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+            },
+            "middle": {
+              "description": "For positive-negative: the value that is neither good nor bad. The default is 0.",
+              "type": "number"
+            },
+            "better": {
+              "description": "For positive-negative: which values are good. Use lower for costs, for example. The default is higher.",
+              "type": "string",
+              "enum": [
+                "higher",
+                "lower"
+              ]
             }
           },
           "additionalProperties": false

@@ -55,6 +55,33 @@ export const channelData: ChartData = {
   ],
 };
 
+/** Made-up growth, some of it negative, for colors around a middle. */
+export const growthData: ChartData = {
+  columns: [
+    { name: 'region', type: 'text' },
+    { name: 'quarter', type: 'text' },
+    { name: 'change', type: 'numeric' },
+  ],
+  rows: [
+    ['North', 'Q1', '0.082'],
+    ['North', 'Q2', '0.124'],
+    ['North', 'Q3', '0.031'],
+    ['North', 'Q4', '-0.015'],
+    ['South', 'Q1', '-0.064'],
+    ['South', 'Q2', '-0.021'],
+    ['South', 'Q3', '0'],
+    ['South', 'Q4', '0.047'],
+    ['East', 'Q1', '0.015'],
+    ['East', 'Q2', '-0.098'],
+    ['East', 'Q3', '-0.112'],
+    ['East', 'Q4', '-0.037'],
+    ['West', 'Q1', '0.053'],
+    ['West', 'Q2', '0.066'],
+    ['West', 'Q3', '0.105'],
+    ['West', 'Q4', '0.118'],
+  ],
+};
+
 /** Made-up stores: what each spent on ads, what it sold, and its size. */
 export const storeData: ChartData = {
   columns: [
@@ -262,6 +289,19 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       value: { column: 'revenue', label: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
       summary: 'sum',
       totals: true,
+    },
+  },
+  {
+    name: 'Matrix, good and bad',
+    data: growthData,
+    config: {
+      version: 1,
+      type: 'matrix',
+      title: { text: 'Change in revenue since last year' },
+      rows: { column: 'region', label: 'Region' },
+      columns: { column: 'quarter', label: 'Quarter' },
+      value: { column: 'change', label: 'Change', format: { type: 'percent', decimals: 1 } },
+      shading: { scale: 'positive-negative' },
     },
   },
   {

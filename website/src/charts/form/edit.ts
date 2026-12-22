@@ -7,6 +7,7 @@ import type {
   TableChartConfig,
   TableColumnConfig,
   ScatterChartConfig,
+  ShadeConfig,
   SeriesChartConfig,
   SeriesConfig,
   ValueFormat,
@@ -69,6 +70,24 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
           delete series.splitBy;
         }
       });
+    }
+  }
+  if (top === 'columns' && typeof index === 'number' && field === 'shade' && next.type === 'table' && next.columns) {
+    // An empty shade isn't nothing: it's shaded, with every setting at its default.
+    const column = { ...next.columns[index]! };
+    if (subfield === 'scale') {
+      column.shade = value === undefined ? {} : { scale: value as ShadeConfig['scale'] };
+    } else if (value !== undefined || subfield !== undefined) {
+      column.shade ??= {};
+    }
+    next = { ...next, columns: next.columns.with(index, column) };
+  }
+  if (top === 'shading' && index === 'scale' && next.type === 'matrix' && next.shading) {
+    // The two scales share no settings.
+    const { show, scale } = next.shading;
+    next = { ...next, shading: { ...(show !== undefined && { show }), ...(scale && { scale }) } };
+    if (Object.keys(next.shading!).length === 0) {
+      delete next.shading;
     }
   }
   if (top === 'title' && next.title) {

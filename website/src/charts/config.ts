@@ -379,6 +379,40 @@ const colorRule = z.strictObject({
     .describe('Color only the tested cell, or its whole row. The default is cell.'),
 });
 
+/** How cells are shaded by their values, in a matrix or a table's column. */
+const shadeSettings = {
+  scale: z
+    .enum(['one-color', 'positive-negative'])
+    .optional()
+    .describe(
+      'One color from light to dark, or the positive color above a middle and the negative color below it, darker further away. The default is one-color.',
+    ),
+  color: color.optional().describe('For one-color. The default is the first chart color.'),
+  middle: z.number().optional().describe('For positive-negative: the value that is neither good nor bad. The default is 0.'),
+  better: z
+    .enum(['higher', 'lower'])
+    .optional()
+    .describe('For positive-negative: which values are good. Use lower for costs, for example. The default is higher.'),
+};
+
+type Shade = { scale?: string; color?: string; middle?: number; better?: string };
+
+/** Settings of the other scale would do nothing, so they're mistakes. */
+function checkShade(shade: Shade | undefined, path: (string | number)[], context: z.RefinementCtx) {
+  const problem = (field: string, message: string) => context.addIssue({ code: 'custom', path: [...path, field], message });
+  if (shade?.scale === 'positive-negative') {
+    if (shade.color !== undefined) {
+      problem('color', 'The positive and negative scale has its own colors. Remove "color", or use the one-color scale.');
+    }
+    return;
+  }
+  for (const field of ['middle', 'better'] as const) {
+    if (shade?.[field] !== undefined) {
+      problem(field, `"${field}" only works with the scale "positive-negative".`);
+    }
+  }
+}
+
 const tableColumn = z.strictObject({
   column: columnName,
   heading: text.optional().describe("The default is the column's name."),
@@ -389,9 +423,9 @@ const tableColumn = z.strictObject({
     .describe('The default is right for numbers, and left for everything else.'),
   width: z.int().min(40).max(1000).optional().describe('In pixels. The default is to fit the contents.'),
   shade: z
-    .strictObject({ color: color.optional().describe('The default is the first chart color.') })
+    .strictObject(shadeSettings)
     .optional()
-    .describe('Shades number cells from light, for the smallest, to dark, for the largest.'),
+    .describe('Shades number cells by value: by default from light, for the smallest, to dark, for the largest.'),
 });
 
 /** The query's rows as a table, with formats and colors. */
@@ -421,6 +455,7 @@ const tableChart = z
   })
   .superRefine((config, context) => {
     const problem = (path: (string | number)[], message: string) => context.addIssue({ code: 'custom', path, message });
+    config.columns?.forEach((column, i) => checkShade(column.shade, ['columns', i, 'shade'], context));
     config.colorRules?.forEach((rule, i) => {
       const at = (field: string) => ['colorRules', i, field];
       if (rule.test === 'is' || rule.test === 'is-not' || rule.test === 'contains') {
@@ -475,12 +510,13 @@ const matrixChart = z
     shading: z
       .strictObject({
         show: z.boolean().optional().describe('The default is true.'),
-        color: color.optional().describe('The default is the first chart color.'),
+        ...shadeSettings,
       })
       .optional()
-      .describe('Shades cells from light, for small values, to dark, for large ones.'),
+      .describe('Shades cells by value: by default from light, for small values, to dark, for large ones.'),
   })
   .superRefine((config, context) => {
+    checkShade(config.shading, ['shading'], context);
     const none = (config.summary ?? 'none') === 'none';
     if (none && config.totals) {
       context.addIssue({
@@ -516,6 +552,7 @@ export type PieChartConfig = z.infer<typeof pieChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
 export type TableChartConfig = z.infer<typeof tableChart>;
 export type MatrixChartConfig = z.infer<typeof matrixChart>;
+export type ShadeConfig = NonNullable<z.infer<typeof tableColumn>['shade']>;
 export type TableColumnConfig = z.infer<typeof tableColumn>;
 export type ColorRuleConfig = z.infer<typeof colorRule>;
 export type ScatterChartConfig = z.infer<typeof scatterChart>;

@@ -314,6 +314,7 @@ describe('matrices', () => {
       'totals: Totals need a summary that says how to combine the rows, such as sum.',
     ]);
     expect(problemsOf({ ...matrix, rows: { column: 'r', sort: 'total' } })).toHaveLength(1);
+    expect(problemsOf({ ...matrix, shading: { middle: 1 } })[0]).toMatch(/^shading.middle/);
   });
 
   test('sorts by name or by largest total', () => {
@@ -334,6 +335,10 @@ describe('matrices', () => {
       [1, null],
     ]);
     expect(crossed({ shading: { show: false } }, rows).cells[1]![0]!.shade).toBeNull();
+    const two = crossed({ shading: { scale: 'positive-negative', middle: 20 } }, rows);
+    expect(two.shadeKey).toEqual({ middle: '20', above: 'positive', below: 'negative' });
+    expect(two.cells.flat().map((cell) => cell.shadeColor)).toContain('negative');
+    expect(crossed({ shading: { show: false, scale: 'positive-negative', middle: 20 } }, rows).shadeKey).toBeNull();
   });
 
   test.each([
@@ -462,6 +467,33 @@ describe('tables', () => {
     ['greater-than', { number: 1 }, null, false],
   ])('tests "%s"', (test, settings, value, expected) => {
     expect(passes({ column: 'x', test, background: 'red', ...settings } as ColorRuleConfig, value)).toBe(expected);
+  });
+
+  test('shades around a middle, evenly on both sides', () => {
+    const rows = table({ n: 'int8' }, ['-5'], ['5'], ['0'], ['100'], [null]);
+    const shades = (settings: object) => {
+      const chart = tabled(
+        { ...plain, columns: [{ column: 'n', shade: { scale: 'positive-negative', ...settings } }] },
+        rows,
+      );
+      return { cells: chart.rows.map((row) => [row[0]!.shade, row[0]!.shadeColor]), keys: chart.shadeKeys };
+    };
+    expect(shades({})).toEqual({
+      cells: [[0.05, 'negative'], [0.05, 'positive'], [null, undefined], [1, 'positive'], [null, undefined]],
+      keys: [],
+    });
+    // Lower is better swaps the colors, and a middle other than 0 is explained.
+    expect(shades({ better: 'lower', middle: 5 })).toEqual({
+      cells: [[10 / 95, 'positive'], [null, undefined], [5 / 95, 'positive'], [1, 'negative'], [null, undefined]],
+      keys: [{ column: 'n', middle: '5', above: 'negative', below: 'positive' }],
+    });
+  });
+
+  test('refuses settings of the other scale', () => {
+    const shaded = (shade: object) => problemsOf({ ...plain, columns: [{ column: 'n', shade }] });
+    expect(shaded({ scale: 'positive-negative', color: 'red' })[0]).toMatch(/^columns\[0\].shade.color: .*its own colors/);
+    expect(shaded({ middle: 1 })[0]).toMatch(/^columns\[0\].shade.middle: .*only works with/);
+    expect(shaded({ scale: 'one-color', better: 'lower' })).toHaveLength(1);
   });
 
   test('shades numbers from the smallest to the largest, leaving empty and ruled cells alone', () => {

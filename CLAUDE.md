@@ -41,6 +41,7 @@ Read before starting work:
 - Database models and queries are hand-written with pgx. No ORM or model generator.
 - UI uses Mantine components only, except CodeMirror for code editors and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
 - Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. After changing the config, run `make generate` and add the setting to the form in `website/src/charts/form/`; a test fails if a setting has no field.
+- Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.

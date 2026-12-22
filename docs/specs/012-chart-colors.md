@@ -1,6 +1,6 @@
 # 012: Chart colors
 
-Status: Proposed
+Status: Built
 
 ## Goal
 
@@ -121,7 +121,7 @@ Glint's own are the green and red of its chart palette, slots 6 and 8 in the [de
 - Totals and empty cells aren't shaded, as now. In a table, a color rule that passes still wins.
 - Charts never switch to this scale by themselves, even when values are negative. Glint can't know that below zero is bad.
 
-**Never by color alone.** Every shaded cell already shows its number. When the middle isn't 0, the number's sign doesn't say which side it's on, so the chart also shows a small key, such as "Middle: 100". Any later use must also show a number, label, or icon.
+**Never by color alone.** Every shaded cell already shows its number. When the middle isn't 0, the number's sign doesn't say which side it's on, so the chart also shows a small key, such as "Below 100" and "Above 100" beside their colors. Any later use must also show a number, label, or icon.
 
 **As text,** in a color rule, the color is darkened or lightened just enough to reach 4.5:1 against what's behind it.
 
@@ -180,17 +180,17 @@ Both are `jsonb`. An empty color means Glint's. Storing that, rather than a copy
 
 ## Acceptance Criteria
 
-- [ ] An admin can set, preview, save, and reset the colors. Others can't change them, through the website or the API.
-- [ ] Charts without colors use the organization's, for every chart type, on dashboards and in the editor. Charts with custom colors look the same as before.
-- [ ] Setting only some colors leaves the rest as Glint's.
-- [ ] Setting the colors back restores every chart, and no saved chart was modified.
-- [ ] With **Same colors**, a navy is lightened in dark mode and exact in light mode, and a pale yellow is darkened in light mode and exact in dark mode.
-- [ ] With **Choose each**, both modes use exactly what was chosen. Switching to it changes nothing until a color is edited.
-- [ ] Each warning appears when it should, and an organization that changes nothing sees none.
-- [ ] `"positive"` and `"negative"` work in every color setting, and follow the organization's colors.
-- [ ] The positive and negative scale is even on both sides of the middle, and **Lower** swaps the colors.
-- [ ] The playgrounds make no API calls and show Glint's colors.
-- [ ] Checked in a real browser, in light and dark mode.
+- [x] An admin can set, preview, save, and reset the colors. Others can't change them, through the website or the API.
+- [x] Charts without colors use the organization's, for every chart type, on dashboards and in the editor. Charts with custom colors look the same as before.
+- [x] Setting only some colors leaves the rest as Glint's.
+- [x] Setting the colors back restores every chart, and no saved chart was modified.
+- [x] With **Same colors**, a navy is lightened in dark mode and exact in light mode, and a pale yellow is darkened in light mode and exact in dark mode.
+- [x] With **Choose each**, both modes use exactly what was chosen. Switching to it changes nothing until a color is edited.
+- [x] Each warning appears when it should, and an organization that changes nothing sees none.
+- [x] `"positive"` and `"negative"` work in every color setting, and follow the organization's colors.
+- [x] The positive and negative scale is even on both sides of the middle, and **Lower** swaps the colors.
+- [x] The playgrounds make no API calls and show Glint's colors.
+- [x] Checked in a real browser, in light and dark mode.
 
 ## Build order
 
