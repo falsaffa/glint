@@ -16,7 +16,7 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 |---|---|---|
 | [Lift](lift.md) | Trying | What you're about to use comes off the page. |
 | [Corners](corners.md) | Trying | No sharp corners: every surface, even a highlight, is rounded. |
-| [Icon buttons](icon-buttons.md) | Trying | Filled in when they can be used, outlined when they can't, with an outline in their color on hover. |
+| [Icon buttons](icon-buttons.md) | Trying | An outline in their color on hover, and lifted while their menu is open. Toggles are filled when on, outlined when off, and sunken with a reason when disabled. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
 

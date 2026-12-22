@@ -24,6 +24,7 @@ import { useState, type ReactNode } from 'react';
 
 import { usePictureColors } from '../../charts/form/ChartTypePicker';
 import { ChartPicture, type PictureType } from '../../components/chartPictures';
+import { ToggleIconButton } from '../../components/ToggleIconButton';
 
 /**
  * A public page that shows Glint's design system at work, for deciding how it
@@ -179,7 +180,7 @@ function Lift() {
 
       <Section
         title="Icon buttons"
-        intro="An icon button is filled in while it can be used: its icon is solid, in its color. Hovering adds an outline in the same color, a little lighter, as it lifts. Disabled, it's only outlined, in gray, with nothing filled in."
+        intro="Each lifts on hover, with an outline in its own color, a little lighter. One that opens a menu stays that way while the menu is open, so it’s clear which button the menu belongs to: open the ⋯ menu to see. Disabled, it looks as Mantine has it, and doesn’t lift."
       >
         <Table withRowBorders={false} verticalSpacing="sm" layout="fixed">
           <Table.Thead>
@@ -201,7 +202,7 @@ function Lift() {
                     {specimen.note}
                   </Text>
                 </Table.Td>
-                {(['', 'lifted', 'pressed', 'disabled', 'live'] as const).map((state) => (
+                {(['', 'lifted', 'pressed', 'disabled'] as const).map((state) => (
                   <Table.Td key={state} py="md">
                     <ActionIcon
                       variant={specimen.variant}
@@ -215,6 +216,100 @@ function Lift() {
                     </ActionIcon>
                   </Table.Td>
                 ))}
+                <Table.Td py="md">
+                  {specimen.menu ? (
+                    <Menu position="bottom-end" withinPortal={false}>
+                      <Menu.Target>
+                        <ActionIcon variant={specimen.variant} color={specimen.color} size="lg" aria-label="Actions">
+                          <specimen.Glyph />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item>Rename…</Menu.Item>
+                        <Menu.Item>Move…</Menu.Item>
+                        <Menu.Item color="red">Delete…</Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  ) : (
+                    <ActionIcon
+                      variant={specimen.variant}
+                      color={specimen.color}
+                      size="lg"
+                      aria-label={`${specimen.name}, live`}
+                    >
+                      <specimen.Glyph />
+                    </ActionIcon>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Section>
+
+      <Section
+        title="Toggles"
+        intro="An icon button that’s on or off is filled in when on, and outlined when off. It lifts on hover like any icon button. Disabled, it’s set into the page rather than lifted, and its tooltip always says why: hover over one to see."
+      >
+        <Table withRowBorders={false} verticalSpacing="sm" layout="fixed">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th w={190} />
+              {['On', 'Off', 'Hovered', 'Disabled, on', 'Disabled, off', 'Try it'].map((label) => (
+                <Table.Th key={label}>{label}</Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {toggleSpecimens.map((specimen) => (
+              <Table.Tr key={specimen.label}>
+                <Table.Td>
+                  <Text size="sm" fw={500}>
+                    {specimen.label}
+                  </Text>
+                </Table.Td>
+                {[true, false].map((on) => (
+                  <Table.Td key={String(on)} py="md">
+                    <ActionIcon
+                      variant="subtle"
+                      color={specimen.color}
+                      size="lg"
+                      className="glint-toggle"
+                      aria-label={specimen.label}
+                      aria-pressed={on}
+                    >
+                      <specimen.Glyph />
+                    </ActionIcon>
+                  </Table.Td>
+                ))}
+                <Table.Td py="md">
+                  <ActionIcon
+                    variant="subtle"
+                    color={specimen.color}
+                    size="lg"
+                    className="glint-toggle"
+                    aria-label={specimen.label}
+                    aria-pressed={false}
+                    data-lift="lifted"
+                  >
+                    <specimen.Glyph />
+                  </ActionIcon>
+                </Table.Td>
+                {[true, false].map((on) => (
+                  <Table.Td key={String(on)} py="md">
+                    <ToggleIconButton
+                      label={specimen.label}
+                      on={on}
+                      onChange={() => {}}
+                      color={specimen.color}
+                      icon={<specimen.Glyph />}
+                      disabledReason={specimen.reason}
+                    />
+                  </Table.Td>
+                ))}
+                <Table.Td py="md">
+                  <LiveToggle specimen={specimen} />
+                </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -384,12 +479,38 @@ const More = glyph(
   </>,
 );
 
+const Bell = glyph(<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5h4" />);
+
 const iconSpecimens = [
-  { name: 'Primary', note: 'The main action, such as Run.', variant: 'filled', color: 'blue', Glyph: Play },
-  { name: 'Quiet, in color', note: 'Such as marking a favorite.', variant: 'subtle', color: 'blue', Glyph: Star },
-  { name: 'Quiet', note: 'Such as the ⋯ menu on a row.', variant: 'subtle', color: 'gray', Glyph: More },
-  { name: 'Danger', note: 'Such as removing something.', variant: 'subtle', color: 'red', Glyph: Trash },
+  {
+    name: 'Primary',
+    note: 'The main action, such as Run.',
+    variant: 'filled',
+    color: 'blue',
+    Glyph: Play,
+    menu: false,
+  },
+  { name: 'Menu', note: 'Such as the ⋯ on a row.', variant: 'subtle', color: 'gray', Glyph: More, menu: true },
+  { name: 'Danger', note: 'Such as removing something.', variant: 'subtle', color: 'red', Glyph: Trash, menu: false },
 ] as const;
+
+const toggleSpecimens = [
+  { label: 'Favorite', color: 'yellow', Glyph: Star, reason: 'Only Editors can mark favorites.' },
+  { label: 'Notify me', color: 'blue', Glyph: Bell, reason: 'Set up email in Settings to be notified.' },
+] as const;
+
+function LiveToggle({ specimen }: { specimen: (typeof toggleSpecimens)[number] }) {
+  const [on, setOn] = useState(false);
+  return (
+    <ToggleIconButton
+      label={specimen.label}
+      on={on}
+      onChange={setOn}
+      color={specimen.color}
+      icon={<specimen.Glyph />}
+    />
+  );
+}
 
 interface ChartCardProps {
   type: PictureType;

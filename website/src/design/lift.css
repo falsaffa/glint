@@ -68,8 +68,12 @@
   transition-timing-function: var(--glint-lift-ease);
 }
 
-/* Lifted: about to be used, by pointer or keyboard. */
-.glint-lift:where(:hover, :focus-visible, [data-lift='lifted']):not(:disabled, [data-disabled], [data-loading]) {
+/* Lifted: about to be used, by pointer or keyboard. Whatever opened a menu stays lifted while the menu is open. */
+.glint-lift:where(:hover, :focus-visible, [data-lift='lifted'], [aria-haspopup][aria-expanded='true']):not(
+    :disabled,
+    [data-disabled],
+    [data-loading]
+  ) {
   box-shadow: var(--glint-lift-shadow, var(--glint-shadow-lifted));
   transform: translateY(var(--glint-lift-rise));
 }
@@ -94,10 +98,8 @@
 }
 
 /*
- * Icon buttons: see docs/design-system/icon-buttons.md.
- *   enabled   filled in: a solid glyph, or a solid surface, in its color.
- *   hovered   an outline in its color, a little lighter, as it lifts.
- *   disabled  outlined only, in gray, with nothing filled in.
+ * Icon buttons: see docs/design-system/icon-buttons.md. Each lifts, and
+ * hovering adds an outline in its color, a little lighter.
  * `--glint-icon-color` is the button's color, which the theme sets.
  */
 .glint-icon {
@@ -105,29 +107,55 @@
   border-width: 1px;
   border-style: solid;
 }
-.glint-icon:where(:hover, :focus-visible, [data-lift='lifted'], [data-lift='pressed']):not(
+.glint-icon:where(
+    :hover,
+    :focus-visible,
+    [data-lift='lifted'],
+    [data-lift='pressed'],
+    [aria-haspopup][aria-expanded='true']
+  ):not(:disabled, [data-disabled], [data-loading]) {
+  border-color: var(--glint-icon-ring);
+}
+.glint-icon:where([data-lift='lifted'], [data-lift='pressed'], [aria-haspopup][aria-expanded='true']):not(
     :disabled,
     [data-disabled],
     [data-loading]
   ) {
-  border-color: var(--glint-icon-ring);
-}
-.glint-icon:where([data-lift='lifted'], [data-lift='pressed']):not(:disabled, [data-disabled], [data-loading]) {
   background-color: var(--ai-hover, var(--mantine-color-default-hover));
-}
-.glint-icon:where(:disabled, [data-disabled]):not([data-loading]) {
-  background: transparent;
-  border-color: var(--mantine-color-default-border);
-  color: var(--mantine-color-dimmed);
 }
 /* Mantine draws quiet icons almost white on a dark page. They keep their color, a little lighter. */
 [data-mantine-color-scheme='dark']
   .glint-icon:where([data-variant='subtle'], [data-variant='transparent']):not(:disabled, [data-disabled]) {
   color: var(--glint-icon-ink, color-mix(in srgb, var(--glint-icon-color) 75%, white));
 }
-/* A drawn icon shows its outline only, when disabled. */
-.glint-icon:where(:disabled, [data-disabled]) svg :where(path, circle, rect, polygon) {
+
+/*
+ * Toggles: an icon button that's on or off, from ToggleIconButton.
+ *   on        its icon filled in.
+ *   off       its icon outlined, with nothing filled in.
+ *   disabled  embedded: set into the page, never lifting, and its tooltip says why.
+ * An icon for a toggle is drawn with both a fill and a stroke, so off can drop the fill.
+ */
+.glint-toggle[aria-pressed='false'] svg :where(path, circle, rect, polygon) {
   fill: none;
+}
+.glint-toggle:where([data-disabled]) {
+  background-color: var(--glint-embedded-surface);
+  border-color: transparent;
+  box-shadow: var(--glint-shadow-embedded);
+  color: var(--mantine-color-dimmed);
+  transform: none;
+  cursor: not-allowed;
+}
+
+:root,
+[data-mantine-color-scheme='light'] {
+  --glint-shadow-embedded: inset 0 1px 3px rgb(16 24 40 / 16%), inset 0 0 0 1px rgb(16 24 40 / 6%);
+  --glint-embedded-surface: var(--mantine-color-gray-1);
+}
+[data-mantine-color-scheme='dark'] {
+  --glint-shadow-embedded: inset 0 1px 3px rgb(0 0 0 / 60%), inset 0 0 0 1px rgb(255 255 255 / 4%);
+  --glint-embedded-surface: var(--mantine-color-dark-8);
 }
 
 /* Mantine highlights a list item only on a real hover. Held lifted, as in the playground, it matches. */
@@ -158,14 +186,28 @@
   border-start-end-radius: var(--glint-radius-item);
   border-end-end-radius: var(--glint-radius-item);
 }
-.glint-lift-row:where(:hover, :has(:focus-visible), [data-lift='lifted'], [data-lift='pressed']) {
+.glint-lift-row:where(
+  :hover,
+  :has(:focus-visible),
+  :has([aria-haspopup][aria-expanded='true']),
+  [data-lift='lifted'],
+  [data-lift='pressed']
+) {
   /* Mantine's hover highlight is on the row, with square corners: the cells take it over. */
   background-color: transparent !important;
 }
-.glint-lift-row:where(:hover, :has(:focus-visible), [data-lift='lifted'], [data-lift='pressed']) > td {
+.glint-lift-row:where(
+    :hover,
+    :has(:focus-visible),
+    :has([aria-haspopup][aria-expanded='true']),
+    [data-lift='lifted'],
+    [data-lift='pressed']
+  )
+  > td {
   background-color: var(--glint-row-surface);
 }
-.glint-lift-row:where(:hover, :has(:focus-visible), [data-lift='lifted']) {
+/* A row whose menu is open stays lifted, so it's clear which one the menu is for. */
+.glint-lift-row:where(:hover, :has(:focus-visible), :has([aria-haspopup][aria-expanded='true']), [data-lift='lifted']) {
   filter: var(--glint-drop-lifted);
   transform: translateY(var(--glint-lift-rise));
 }
