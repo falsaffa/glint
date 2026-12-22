@@ -45,10 +45,21 @@ interface Props {
   extensions: Extension;
   /** Parts of the text to point out, such as the conditions a filter changes. */
   highlighted?: TextSpan[] | null;
+  /** Whether it sits under a header that draws its top edge, as one frame. */
+  underHeader?: boolean;
 }
 
 /** A code editor that matches the app's theme. */
-export function CodeEditor({ value, onChange, onSubmit, label, height, extensions, highlighted }: Props) {
+export function CodeEditor({
+  value,
+  onChange,
+  onSubmit,
+  label,
+  height,
+  extensions,
+  highlighted,
+  underHeader = false,
+}: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const handlers = useRef({ onChange, onSubmit });
@@ -140,7 +151,10 @@ export function CodeEditor({ value, onChange, onSubmit, label, height, extension
       h={height}
       style={{
         border: '1px solid var(--mantine-color-default-border)',
-        borderRadius: 'var(--mantine-radius-sm)',
+        borderTop: underHeader ? 'none' : undefined,
+        borderRadius: underHeader
+          ? '0 0 var(--mantine-radius-sm) var(--mantine-radius-sm)'
+          : 'var(--mantine-radius-sm)',
         overflow: 'hidden',
       }}
     />

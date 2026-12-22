@@ -298,9 +298,18 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       <QueryChartEditor />
     </Suspense>
   );
-  // The strip above the SQL stays when it's hidden, so it can be shown again.
+  // The SQL's header, inside its frame. It stays when the SQL is hidden, so it can be shown again.
   const sqlStrip = (
-    <Group justify="space-between" wrap="nowrap" h={30}>
+    <Group
+      justify="space-between"
+      wrap="nowrap"
+      h={36}
+      px={4}
+      style={{
+        border: '1px solid var(--mantine-color-default-border)',
+        borderRadius: sqlHidden ? 'var(--mantine-radius-sm)' : 'var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0',
+      }}
+    >
       <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
         <ActionIcon
           variant="subtle"
@@ -323,6 +332,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       {(!sqlHidden || !connection) && (
         <Select
           size="xs"
+          variant="filled"
           w={220}
           aria-label="Database"
           data={connections.map((c) => ({ value: c.id, label: c.name }))}
@@ -337,7 +347,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   );
   const sqlAndResults = (
     <Stack
-      gap={4}
+      gap={0}
       // A narrow page scrolls, so this can't take its height from the page.
       h={wide ? '100%' : '85dvh'}
     >

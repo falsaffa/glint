@@ -33,6 +33,7 @@ export function SqlEditor({ value, tables, onChange, onRun, highlighted }: Props
       onSubmit={onRun}
       extensions={extensions}
       highlighted={highlighted}
+      underHeader
     />
   );
 }
