@@ -27,7 +27,6 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
 
 - Fine-grained connection rules, such as which tables or rows a user may query. Connection access is all or nothing for now, but stored so finer rules can join it.
 - Permissions on a single chart or dashboard, separate from its folder.
-- Sending invitations by email. Glint doesn't send email; an admin tells the person to sign in.
 - Roles or groups taken from PocketID's own groups.
 - An audit log of who changed what.
 
@@ -59,12 +58,30 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
 
 ## Invitations
 
-- An admin invites someone in Settings › Users with their email, their role, and optionally the groups they join.
-- When someone signs in through PocketID for the first time, Glint looks for an invitation to the email PocketID gives, ignoring case. If there is one, their account is made with its role and groups, and the invitation is used up. If there isn't, they're refused with a page that says so and shows the email they signed in with, so they can ask an admin.
-- Invitations don't expire. Users lists those not yet used, and an admin can change or revoke them.
-- Glint doesn't send email: the admin tells the person to sign in at Glint's address.
-- This trusts PocketID's email for each user, which PocketID's admins set. Glint never lets someone choose the email it matches.
+- An admin invites someone in Settings › Users with their name, email, role, and optionally the groups they join.
+- Glint sets up their PocketID account itself, through PocketID's admin API, so admins never have to visit PocketID:
+  - If PocketID has no user with that email, Glint creates one. If it has one, which happens when the customer's PocketID serves other apps too, Glint uses it.
+  - The invitation remembers that PocketID user's ID, so signing in later matches on PocketID's ID, not on an email someone could change.
+- Glint emails the person an invitation with a link to Glint, such as `/invite/<token>`. The token is random, stored only as a hash, and lasts 7 days.
+- Opening the link:
+  - For a PocketID user that Glint created, Glint asks PocketID for a one-time login code, which lasts 15 minutes, and sends the person to PocketID's `/lc/<code>?redirect=…`, where the redirect is PocketID's own sign-in for Glint. They add a passkey there and land in Glint signed in. Step 1 checks in a real browser that PocketID keeps the redirect through adding a passkey; if it doesn't, Glint's welcome page says to come back and sign in.
+  - For a PocketID user that already existed, the link goes straight to signing in with their existing passkey.
+- On their first sign-in, Glint makes their account with the invitation's role and groups, and uses up the invitation.
+- Someone who signs in without an invitation is refused, with a page that shows the email they signed in with, so they can ask an admin.
+- Users lists invitations not yet used. An admin can change, resend, or revoke them, and **Copy link** gives the link so it can be sent another way.
+  - Resending makes a new link and the old one stops working.
+  - Revoking deletes the PocketID user too, if Glint created it and it has never signed in.
 - People who already use Glint keep their accounts; they don't need an invitation.
+- Deactivating someone in Glint leaves their PocketID account alone, since other apps may use it.
+
+### Email
+
+- `GLINT_EMAIL` says how Glint sends email:
+  - An `smtp://` or `smtps://` URL, with the password from 1Password, sends real email.
+  - `log` writes each email, link included, to Glint's terminal output instead. `dev.env` sets `log`, so invitations in development show up in the `make dev` output.
+  - Unset, Glint sends no email, and admins use **Copy link**. Settings › Users says email isn't set up.
+- Email is plain text and HTML from Glint's own templates. Names in it are escaped, never inserted as HTML.
+- Glint needs a PocketID API key that can read and create users and make login codes, in `GLINT_POCKETID_API_KEY`. In development it's the local PocketID's key that `make secrets` already creates.
 - **Deactivating** a user signs them out everywhere and refuses their next sign-in. Their content stays where it is. Their My Folder is kept and can be reached through Settings › Content.
 
 ## Groups
@@ -103,7 +120,7 @@ Charts and dashboards have the access of the folder they're in.
 | Create a folder at the top level | Allowed by the top-level setting |
 
 - Moving a folder can change who has access to it, because it gains the grants of its new parents. As in spec 004, Glint asks first and says who gains access.
-- Whoever creates a folder is granted Admin on it, so a folder never starts with no one to manage it. That only ever adds access, so it's allowed anywhere, except inside someone's My Folder, where the owner is already the only Admin.
+- Whoever creates a folder is granted Admin on it, so a folder never starts with no one to manage it. This applies everywhere, including inside someone's My Folder.
 - A folder at the top level with no grants is seen only by admins, through Settings › Content.
 
 ### The top level
@@ -112,8 +129,9 @@ Settings has one switch: **Who can create folders at the top level:** *Editors a
 
 ### My Folder
 
-- My Folder starts private to its owner, who is always its Admin, and the Admin of every folder inside it.
-- The owner can share My Folder, or any folder inside it, through Share…, as with any folder. They can grant users and groups Viewer or Editor there, but never Admin: no one else is ever an Admin anywhere in someone's My Folder.
+- My Folder starts private to its owner, who is always its Admin. Because access passes down, they're also the Admin of every folder inside it.
+- The owner can share My Folder through Share… as Viewer or Editor, but not Admin: My Folder itself always has one Admin.
+- Folders inside My Folder follow the same rules as everywhere else. If Ada shares her My Folder with Ben as Editor and Ben creates Q3 in it, Ben is Q3's Admin, and so is Ada. Either can share Q3, at any level.
 - Others see it in Browse as **Ada's Folder**, using the owner's name.
 - Editors there can add, change, and delete what's inside. It stays in the owner's My Folder.
 - Viewers can't create anything, so a Viewer's own My Folder is hidden until their role changes. Folders shared with them still show.
@@ -167,13 +185,14 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 | `group_members` | Group and user |
 | `folder_grants` | Folder, either a user or a group, and a level |
 | `connection_grants` | Connection, either a user or a group, and `query` as its only level for now |
-| `invitations` | Email, role, groups, who invited, when, and when it was used |
+| `invitations` | Name, email, role, groups, the PocketID user ID and whether Glint created it, the link's hash and expiry, who invited, when, and when it was used |
 | `settings` | One row: who can create top-level folders |
 
 - Each grant names a user or a group, never both, as a check constraint enforces. A user or group appears at most once on each folder or connection.
 - Everyone's membership is implied, not stored, so new users are in it without a write.
-- `folders.owner_id` stays for My Folders, and makes the owner their Admin. Grants on a My Folder tree are Viewer or Editor only, which `internal/access` enforces.
+- `folders.owner_id` stays for My Folders, and makes the owner their Admin. Grants on a My Folder itself are Viewer or Editor only, which `internal/access` enforces. Folders inside it take any grant.
 - An invitation's email is unique among those not yet used, ignoring case.
+- Signing in matches an invitation by PocketID's user ID, which is the OIDC subject.
 
 **Existing installs.** So nothing changes on the day this ships:
 
@@ -193,7 +212,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 
 ### API (ConnectRPC)
 
-- `SettingsService`: get and set General; list, update, deactivate, and reactivate users; create, change, and revoke invitations; create, rename, and delete groups, and change their members. Admins only.
+- `SettingsService`: get and set General; list, update, deactivate, and reactivate users; create, change, resend, and revoke invitations, and copy their links; create, rename, and delete groups, and change their members. Admins only.
 - Signing in refuses anyone without an account or an invitation, before a session is made.
 - The SQL of a chart is left out of what the API returns to a Viewer.
 - `FolderService.GetGrants` and `SetGrants`, for folder Admins. `GetGrants` also returns the inherited grants.
@@ -201,6 +220,10 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 - `ContentService`, for admins: every folder, and reading or regranting any of them.
 - `SessionService.GetCurrentUser` also returns the role, so the website knows what to show. The website only hides; the server always decides.
 - `ListConnections` returns only connections the user can query, except in Settings.
+
+- `internal/pocketid` is the only package that calls PocketID's admin API. It never logs the API key or login codes.
+- `internal/email` sends email, or logs it with `GLINT_EMAIL=log`.
+- `/invite/<token>` is the one page that works without a session. It shows an expired or used link as such, without saying whose it was.
 
 ### Website
 
@@ -212,6 +235,9 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 ## Acceptance Criteria
 
 - [ ] The first user to sign in to a new Glint is an Admin. After that, only invited people can sign in, and they get the role and groups they were invited with.
+- [ ] Inviting someone creates their PocketID user if there isn't one, and emails them a link that lasts 7 days. With `GLINT_EMAIL=log` the email, link included, appears in the terminal.
+- [ ] Opening the link lets a new person add a passkey in PocketID and arrive in Glint signed in, with no visit to PocketID's admin pages.
+- [ ] An admin can resend, copy, and revoke an invitation. A resent or revoked link no longer works.
 - [ ] Someone signing in without an invitation is refused, and told the email they signed in with.
 - [ ] An admin can change a user's role and groups, and deactivate them. The last Admin can't be demoted or deactivated. A deactivated user is signed out and can't sign in.
 - [ ] Admins can create, rename, and delete groups, and change their members. Everyone can't be changed, and includes every user.
@@ -220,7 +246,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 - [ ] Each action in the table above is refused, by the API as well as the page, without the access it needs.
 - [ ] A Viewer can't create or change anything anywhere, whatever they're granted.
 - [ ] Browse shows only folders the user has access to. A folder granted deep in a tree shows inside its parents, which show nothing else.
-- [ ] A user can share their My Folder, or folders in it, as Viewer or Editor but never Admin. Others see it as "Name's Folder".
+- [ ] A user can share their My Folder as Viewer or Editor but never Admin. Others see it as "Name's Folder". Someone who creates a folder inside it is that folder's Admin.
 - [ ] Viewers never get a chart's SQL, from the page or the API. Editors and Admins with Viewer access see it read-only.
 - [ ] The top-level setting decides who can create top-level folders.
 - [ ] The database picker lists only connections the user can query, and the API refuses queries, schemas, and filter values on others.
@@ -237,7 +263,7 @@ Access rules get table tests against a real Postgres: each role, each level, inh
 
 ## Build Order
 
-1. **Roles and Settings:** roles, the first admin, invitations, deactivating, the `settings` row, Settings with General, Users, Connections, and Status, and admin-only checks on connections. Existing users get their roles.
+1. **Roles and Settings:** roles, the first admin, invitations through PocketID's API, email, deactivating, the `settings` row, Settings with General, Users, Connections, and Status, and admin-only checks on connections. Existing users get their roles.
 2. **Groups:** groups, members, Everyone, Settings › Groups, and groups on invitations.
 3. **Folder permissions:** `internal/access`, grants, checks on every folder, chart, and dashboard method, Browse, Share…, sharing My Folders, the top-level setting, and the grants that keep existing installs as they were.
 4. **Roles on the pages:** Viewers see charts and dashboards read-only, and buttons say why they're unavailable.
@@ -247,9 +273,10 @@ Access rules get table tests against a real Postgres: each role, each level, inh
 ## Decisions
 
 1. Admins reach all content through Settings › Content.
-2. Glint is invitation only. An invitation sets the role, and optionally groups.
+2. Glint is invitation only. An invitation sets the role, and optionally groups. Glint creates the PocketID user and emails the invitation, or logs it in development.
 3. There's always at least one Admin. On an existing install, the first user becomes it, and everyone keeps what they can do today.
 4. A folder granted deep in a tree shows inside its parents, whose names show but nothing else in them.
 5. An Editor without Can query on a chart's connection can change the chart, but not its SQL.
 6. Viewers never see SQL. Editors and Admins see it wherever they have Viewer access.
-7. A My Folder can be shared, as Viewer or Editor. Its owner is always its only Admin, and others see it as "Name's Folder".
+7. A My Folder can be shared, as Viewer or Editor. Its owner is always its only Admin, and others see it as "Name's Folder". Folders inside it follow the usual rules: their creator is their Admin.
+8. Invitation links last 7 days, and can be resent.
