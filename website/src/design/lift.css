@@ -93,6 +93,43 @@
   transform: none;
 }
 
+/*
+ * Icon buttons: see docs/design-system/icon-buttons.md.
+ *   enabled   filled in: a solid glyph, or a solid surface, in its color.
+ *   hovered   an outline in its color, a little lighter, as it lifts.
+ *   disabled  outlined only, in gray, with nothing filled in.
+ * `--glint-icon-color` is the button's color, which the theme sets.
+ */
+.glint-icon {
+  --glint-icon-ring: color-mix(in srgb, var(--glint-icon-color) 70%, white);
+  border-width: 1px;
+  border-style: solid;
+}
+.glint-icon:where(:hover, :focus-visible, [data-lift='lifted'], [data-lift='pressed']):not(
+    :disabled,
+    [data-disabled],
+    [data-loading]
+  ) {
+  border-color: var(--glint-icon-ring);
+}
+.glint-icon:where([data-lift='lifted'], [data-lift='pressed']):not(:disabled, [data-disabled], [data-loading]) {
+  background-color: var(--ai-hover, var(--mantine-color-default-hover));
+}
+.glint-icon:where(:disabled, [data-disabled]):not([data-loading]) {
+  background: transparent;
+  border-color: var(--mantine-color-default-border);
+  color: var(--mantine-color-dimmed);
+}
+/* Mantine draws quiet icons almost white on a dark page. They keep their color, a little lighter. */
+[data-mantine-color-scheme='dark']
+  .glint-icon:where([data-variant='subtle'], [data-variant='transparent']):not(:disabled, [data-disabled]) {
+  color: var(--glint-icon-ink, color-mix(in srgb, var(--glint-icon-color) 75%, white));
+}
+/* A drawn icon shows its outline only, when disabled. */
+.glint-icon:where(:disabled, [data-disabled]) svg :where(path, circle, rect, polygon) {
+  fill: none;
+}
+
 /* Mantine highlights a list item only on a real hover. Held lifted, as in the playground, it matches. */
 .mantine-NavLink-root.glint-lift[data-lift='lifted']:not([data-active]) {
   background-color: var(--mantine-color-default-hover);

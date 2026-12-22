@@ -3,6 +3,7 @@ import {
   Button,
   Combobox,
   createTheme,
+  getThemeColor,
   HoverCard,
   Menu,
   Modal,
@@ -10,6 +11,7 @@ import {
   Popover,
   RadioCard,
 } from '@mantine/core';
+import type { CSSProperties } from 'react';
 
 /**
  * Glint's Mantine theme. See docs/design-system/ for the reasoning behind it.
@@ -33,8 +35,16 @@ export const theme = createTheme({
     Button: Button.extend({
       classNames: (_theme, props) => ({ root: lifts(props.variant) }),
     }),
+    // Icon buttons follow their own rule, whatever their variant: see docs/design-system/icon-buttons.md.
     ActionIcon: ActionIcon.extend({
-      classNames: (_theme, props) => ({ root: lifts(props.variant) }),
+      classNames: { root: 'glint-lift glint-icon' },
+      styles: (theme, props) => ({
+        root: {
+          '--glint-icon-color': getThemeColor(props.color ?? theme.primaryColor, theme),
+          // A gray icon is drawn in the text's color, which is clearer than gray on either page.
+          ...(props.color === 'gray' && { '--glint-icon-ink': 'var(--mantine-color-text)' }),
+        } as CSSProperties,
+      }),
     }),
     RadioCard: RadioCard.extend({ classNames: { card: 'glint-lift glint-card' } }),
     // A folder in a tree, or any item in a list of links: it lifts, with rounded corners, like a row.

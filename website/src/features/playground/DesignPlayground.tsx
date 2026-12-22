@@ -178,6 +178,50 @@ function Lift() {
       </Section>
 
       <Section
+        title="Icon buttons"
+        intro="An icon button is filled in while it can be used: its icon is solid, in its color. Hovering adds an outline in the same color, a little lighter, as it lifts. Disabled, it's only outlined, in gray, with nothing filled in."
+      >
+        <Table withRowBorders={false} verticalSpacing="sm" layout="fixed">
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th w={190} />
+              {['Enabled', 'Hovered', 'Pressed', 'Disabled', 'Try it'].map((label) => (
+                <Table.Th key={label}>{label}</Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {iconSpecimens.map((specimen) => (
+              <Table.Tr key={specimen.name}>
+                <Table.Td>
+                  <Text size="sm" fw={500}>
+                    {specimen.name}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {specimen.note}
+                  </Text>
+                </Table.Td>
+                {(['', 'lifted', 'pressed', 'disabled', 'live'] as const).map((state) => (
+                  <Table.Td key={state} py="md">
+                    <ActionIcon
+                      variant={specimen.variant}
+                      color={specimen.color}
+                      size="lg"
+                      aria-label={`${specimen.name}, ${state || 'enabled'}`}
+                      disabled={state === 'disabled'}
+                      data-lift={state === 'lifted' || state === 'pressed' ? state : undefined}
+                    >
+                      <specimen.Glyph />
+                    </ActionIcon>
+                  </Table.Td>
+                ))}
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Section>
+
+      <Section
         title="Cards on a page"
         intro="A grid of charts, as Browse could show them. Move the pointer across the grid: one card at a time comes up to meet it. A card that isn’t clickable, such as the note on the right, never lifts, so lifting is a promise that something will happen."
       >
@@ -310,6 +354,42 @@ function Lift() {
     </Stack>
   );
 }
+
+/** Small icons drawn both filled and outlined, so disabled can drop the fill and keep the outline. */
+const glyph = (paths: ReactNode) =>
+  function Glyph() {
+    return (
+      <svg
+        width={18}
+        height={18}
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        {paths}
+      </svg>
+    );
+  };
+const Play = glyph(<path d="M7 4.5v15l12-7.5z" />);
+const Star = glyph(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" />);
+const Trash = glyph(<path d="M5 7h14l-1.2 12.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3zM9 4h6l1 2H8z" />);
+const More = glyph(
+  <>
+    <circle cx="5.5" cy="12" r="1.8" />
+    <circle cx="12" cy="12" r="1.8" />
+    <circle cx="18.5" cy="12" r="1.8" />
+  </>,
+);
+
+const iconSpecimens = [
+  { name: 'Primary', note: 'The main action, such as Run.', variant: 'filled', color: 'blue', Glyph: Play },
+  { name: 'Quiet, in color', note: 'Such as marking a favorite.', variant: 'subtle', color: 'blue', Glyph: Star },
+  { name: 'Quiet', note: 'Such as the ⋯ menu on a row.', variant: 'subtle', color: 'gray', Glyph: More },
+  { name: 'Danger', note: 'Such as removing something.', variant: 'subtle', color: 'red', Glyph: Trash },
+] as const;
 
 interface ChartCardProps {
   type: PictureType;

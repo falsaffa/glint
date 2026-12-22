@@ -27,7 +27,8 @@ What you're about to use comes off the page. Hovering over a button, a card, a r
 
 - **Lifting is a promise.** Only what does something when clicked lifts, and all of it does: a row that lifts opens when clicked anywhere, not only on its name. A card that only shows something stays flat, with its border.
 - **Rows and list items lift too.** A table row that opens something, such as a folder or a chart in Browse, and an item in a list of links, such as the folder tree, are highlighted and lift as one rounded piece. See [corners](corners.md).
-- **Quiet buttons and links don't.** Subtle and transparent buttons, and links within text, only gain a background or an underline. They're small, secondary actions, often inside something that lifts itself, and lifting them too would make a page restless.
+- **Quiet buttons and links don't.** Subtle and transparent text buttons, and links within text, only gain a background or an underline. They're small, secondary actions, often inside something that lifts itself, and lifting them too would make a page restless.
+- **Icon buttons always do,** quiet ones included, with an outline in their color: see [icon buttons](icon-buttons.md).
 - **Disabled never lifts,** since nothing would happen. Nor does a button while it's loading.
 - **Chosen isn't lifted.** In a set of choices, such as chart types, the chosen one is marked by its color. Lift means about to, not already.
 - **What's already off the page doesn't move.** A menu or a dialog shows its height with its shadow alone.
@@ -37,7 +38,7 @@ What you're about to use comes off the page. Hovering over a button, a card, a r
 ## In the code
 
 - `website/src/design/lift.css` has the tokens and the rules. `website/src/design/theme.ts` applies them.
-- The theme lifts Mantine's buttons and action icons, except subtle and transparent ones, and radio cards. Menus, popovers, hover cards, dropdowns, and dialogs float.
+- The theme lifts Mantine's buttons, except subtle and transparent ones, every action icon, and radio cards. Menus, popovers, hover cards, dropdowns, and dialogs float.
 - The theme also lifts every `NavLink`, as in the folder tree.
 - Anything else that's clickable takes `className="glint-lift"`, plus `glint-card` if it's card-sized. For example, the chart type card in the chart editor, and the account button in the header.
 - A table row takes `className="glint-lift-row"`, and a click handler that opens it unless the click was on a link, a button, or a menu inside it, as Browse's rows do. Its shadow is a `filter`, `--glint-drop-lifted`, so it follows the row's rounded ends. Keyboard focus anywhere in the row lifts it.

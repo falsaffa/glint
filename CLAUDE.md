@@ -6,7 +6,7 @@ Read before starting work:
 - `docs/project-overview.md` and `docs/business-case.md`: what we're building and for whom
 - `docs/technical-requirements.md`: stack choices, which are firm
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
-- `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Among them: what's clickable lifts on hover, and nothing has sharp corners
+- `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Among them: what's clickable lifts on hover, nothing has sharp corners, and icon buttons are filled in when enabled and outlined when disabled
 
 ## Commands
 

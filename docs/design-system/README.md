@@ -16,6 +16,7 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 |---|---|---|
 | [Lift](lift.md) | Trying | What you're about to use comes off the page. |
 | [Corners](corners.md) | Trying | No sharp corners: every surface, even a highlight, is rounded. |
+| [Icon buttons](icon-buttons.md) | Trying | Filled in when they can be used, outlined when they can't, with an outline in their color on hover. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
 
@@ -27,4 +28,4 @@ These come up as Glint grows. Each becomes its own file when it's taken up.
 - Type: the typeface, and the sizes of headings and body text.
 - Spacing and density: how tight tables, forms, and dashboards are.
 - Motion beyond lift: how dialogs, menus, and pages come and go.
-- Icons: Glint draws its own small pictures today, such as the chart pictures.
+- Icons: Glint draws its own small pictures today, such as the chart pictures, and icon buttons use characters such as ⋯. See [icon buttons](icon-buttons.md).
