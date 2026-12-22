@@ -166,3 +166,43 @@ export function TrashIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A table in a database's schema: a grid with a header row. */
+export function TableIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h18M9 10v10M15 10v10" />
+    </Icon>
+  );
+}
+
+/** A view in a database's schema: an eye. */
+export function ViewIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </Icon>
+  );
+}
+
+/** A column of a table: one column of a grid, filled in. */
+export function ColumnIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <rect x="9" y="4" width="6" height="16" fill="currentColor" stroke="none" opacity={0.35} />
+    </Icon>
+  );
+}
+
+/** A column in a table's primary key. */
+export function KeyIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2" />
+    </Icon>
+  );
+}

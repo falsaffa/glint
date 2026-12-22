@@ -187,6 +187,7 @@ test('saves changes over the saved chart, and discards them', async () => {
   expect(JSON.parse(input.config)).toEqual(config);
 
   // The next save starts from the version just saved.
+  fireEvent.click(screen.getByRole('tab', { name: 'Chart' }));
   fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Changed' } });
   fireEvent.click(screen.getByRole('button', { name: 'More ways to save' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Discard changes' }));

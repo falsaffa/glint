@@ -99,8 +99,10 @@ test('the Connection tab shows the database’s schema, and refreshes it', async
   });
   api.syncSchema.mockReset().mockResolvedValue({});
   renderPage('/query/c1');
-  // It opens on the chart.
-  expect((await screen.findByRole('tab', { name: 'Chart' })).getAttribute('aria-selected')).toBe('true');
+  // It opens on the chart's visualization, after the chart's own settings and its connection.
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['Chart', 'Connection', 'Visualization']);
+  expect(screen.getByRole('tab', { name: 'Visualization' }).getAttribute('aria-selected')).toBe('true');
 
   fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
   expect((screen.getByRole('combobox', { name: 'Database' }) as HTMLInputElement).value).toBe('Shop');

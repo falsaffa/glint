@@ -1,31 +1,57 @@
-import { Badge, Box, Group, NavLink, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import {
+  AccordionChevron,
+  Box,
+  Group,
+  ScrollArea,
+  Stack,
+  Text,
+  TextInput,
+  Tree,
+  useTree,
+  VisuallyHidden,
+  type RenderTreeNodePayload,
+  type TreeNodeData,
+} from '@mantine/core';
+import { useMemo, useState } from 'react';
 
-import type { SchemaTable } from './schemaSlice';
+import { ColumnIcon, KeyIcon, TableIcon, ViewIcon } from '../../components/icons';
+import type { SchemaColumn, SchemaTable } from './schemaSlice';
 
 /** More than this is too slow to draw, and too long to scroll through. */
 const maxShown = 200;
 
+/** What each node in the tree stands for, by its value. */
+type Item = { table: SchemaTable } | { table: SchemaTable; column: SchemaColumn };
+
+/** The schema's tables, each opening to its columns and their types. */
 export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
   const [filter, setFilter] = useState('');
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const tree = useTree();
 
   const wanted = filter.trim().toLowerCase();
-  const matches = tables.filter(
-    (table) =>
-      `${table.schema}.${table.name}`.toLowerCase().includes(wanted) ||
-      table.columns.some((column) => column.name.toLowerCase().includes(wanted)),
-  );
-
-  function toggle(id: string, opened: boolean) {
-    const next = new Set(open);
-    if (opened) {
-      next.add(id);
-    } else {
-      next.delete(id);
-    }
-    setOpen(next);
-  }
+  // Made again only when the tables or the search change: Tree starts over with new data.
+  const { matches, data, items } = useMemo(() => {
+    const matches = tables.filter(
+      (table) =>
+        `${table.schema}.${table.name}`.toLowerCase().includes(wanted) ||
+        table.columns.some((column) => column.name.toLowerCase().includes(wanted)),
+    );
+    const items = new Map<string, Item>();
+    const data: TreeNodeData[] = matches.slice(0, maxShown).map((table) => {
+      items.set(table.id, { table });
+      return {
+        value: table.id,
+        label: table.schema === 'public' ? table.name : `${table.schema}.${table.name}`,
+        children: table.columns.map((column) => {
+          // Column names are unique within a table, and table IDs are unique.
+          const value = `${table.id}\u0000${column.name}`;
+          items.set(value, { table, column });
+          return { value, label: column.name };
+        }),
+      };
+    });
+    return { matches, data, items };
+  }, [tables, wanted]);
 
   return (
     <Stack gap="xs" flex={1} mih={0}>
@@ -42,26 +68,19 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
             {tables.length === 0 ? 'This user can’t read any tables in this database.' : 'Nothing matches.'}
           </Text>
         )}
-        {matches.slice(0, maxShown).map((table) => (
-          <NavLink
-            key={table.id}
-            component="button"
-            label={table.schema === 'public' ? table.name : `${table.schema}.${table.name}`}
-            title={table.comment || undefined}
-            rightSection={
-              table.kind === 'view' ? (
-                <Badge size="xs" variant="light" color="gray">
-                  View
-                </Badge>
-              ) : undefined
-            }
-            opened={open.has(table.id)}
-            onChange={(opened) => toggle(table.id, opened)}
-            childrenOffset="sm"
-          >
-            {open.has(table.id) ? <Columns table={table} /> : <></>}
-          </NavLink>
-        ))}
+        <Tree
+          data={data}
+          tree={tree}
+          levelOffset="md"
+          renderNode={({ node, expanded, elementProps }) => {
+            const item = items.get(node.value)!;
+            return 'column' in item ? (
+              <ColumnRow column={item.column} label={String(node.label)} elementProps={elementProps} />
+            ) : (
+              <TableRow table={item.table} label={String(node.label)} expanded={expanded} elementProps={elementProps} />
+            );
+          }}
+        />
         {matches.length > maxShown && (
           <Text size="xs" c="dimmed" p="xs">
             Showing {maxShown} of {matches.length}. Type above to narrow them down.
@@ -72,27 +91,73 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
   );
 }
 
-function Columns({ table }: { table: SchemaTable }) {
+type ElementProps = RenderTreeNodePayload['elementProps'];
+
+function TableRow({
+  table,
+  label,
+  expanded,
+  elementProps,
+}: {
+  table: SchemaTable;
+  label: string;
+  expanded: boolean;
+  elementProps: ElementProps;
+}) {
+  const Icon = table.kind === 'view' ? ViewIcon : TableIcon;
   return (
-    <Box pb="xs">
-      {table.columns.map((column) => (
-        <Box key={column.name} py={2} title={column.comment || undefined}>
-          <Group gap="xs" justify="space-between" wrap="nowrap">
-            <Text size="sm" truncate>
-              {column.name}
-            </Text>
-            <Text size="xs" c="dimmed" truncate>
-              {column.primaryKey && 'key · '}
-              {column.type}
-            </Text>
-          </Group>
-          {column.references && (
-            <Text size="xs" c="dimmed" truncate>
-              → {column.references}
-            </Text>
-          )}
+    <Group gap={6} wrap="nowrap" py={4} title={table.comment || undefined} {...elementProps}>
+      <AccordionChevron
+        size={12}
+        style={{
+          flexShrink: 0,
+          transform: expanded ? undefined : 'rotate(-90deg)',
+          transition: 'transform 150ms ease',
+        }}
+      />
+      <Box c="dimmed" display="flex" style={{ flexShrink: 0 }}>
+        <Icon size={14} />
+      </Box>
+      <Text size="sm" truncate flex={1}>
+        {label}
+      </Text>
+      {table.kind === 'view' && (
+        <Text size="xs" c="dimmed">
+          View
+        </Text>
+      )}
+    </Group>
+  );
+}
+
+function ColumnRow({
+  column,
+  label,
+  elementProps,
+}: {
+  column: SchemaColumn;
+  label: string;
+  elementProps: ElementProps;
+}) {
+  return (
+    <Box py={2} title={column.comment || undefined} {...elementProps}>
+      <Group gap={6} wrap="nowrap">
+        <Box c="dimmed" display="flex" style={{ flexShrink: 0 }}>
+          {column.primaryKey ? <KeyIcon size={13} /> : <ColumnIcon size={13} />}
         </Box>
-      ))}
+        <Text size="sm" truncate flex={1}>
+          {label}
+          {column.primaryKey && <VisuallyHidden>, key</VisuallyHidden>}
+        </Text>
+        <Text size="xs" c="dimmed" truncate maw="50%">
+          {column.type}
+        </Text>
+      </Group>
+      {column.references && (
+        <Text size="xs" c="dimmed" truncate pl={19}>
+          → {column.references}
+        </Text>
+      )}
     </Box>
   );
 }

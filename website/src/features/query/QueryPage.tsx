@@ -29,7 +29,7 @@ import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
 import { FiltersButton, type Highlight } from '../filters/FiltersPanel';
 import { runRequest } from '../filters/request';
-import { ChartHeading } from './ChartHeading';
+import { ChartDescription, ChartHeading } from './ChartHeading';
 import { ConnectionPanel } from './ConnectionPanel';
 import { LeaveGuard } from './LeaveGuard';
 import {
@@ -203,7 +203,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   // A chart whose database was deleted opens where one can be chosen.
-  const [tab, setTab] = useState<'connection' | 'chart'>(connection ? 'chart' : 'connection');
+  const [tab, setTab] = useState<LeftTab>(connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();
   const wide = useMediaQuery('(min-width: 62em)', true, {
@@ -310,25 +310,29 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
 
   // The SQL slides away, except while someone drags it or prefers less motion.
   const slide = resizing || reduceMotion ? undefined : 'flex-basis 250ms ease';
-  // The left pane: the database and its schema, or the chart's settings. Both stay
-  // mounted, so switching keeps what's open in each.
+  // The left pane: the chart's own settings, the database and its schema, or how the
+  // results are drawn. All stay mounted, so switching keeps what's open in each.
   const leftPane = (
     <Tabs
       variant="outline"
       value={tab}
-      onChange={(value) => value && setTab(value as 'connection' | 'chart')}
+      onChange={(value) => value && setTab(value as LeftTab)}
       h="100%"
       display="flex"
       style={{ flexDirection: 'column' }}
     >
       <Tabs.List>
-        <Tabs.Tab value="connection">Connection</Tabs.Tab>
         <Tabs.Tab value="chart">Chart</Tabs.Tab>
+        <Tabs.Tab value="connection">Connection</Tabs.Tab>
+        <Tabs.Tab value="visualization">Visualization</Tabs.Tab>
       </Tabs.List>
+      <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
+        <ChartDescription />
+      </Tabs.Panel>
       <Tabs.Panel value="connection" pt="sm" flex={1} mih={0}>
         <ConnectionPanel connection={connection} connections={connections} onConnectionChange={onConnectionChange} />
       </Tabs.Panel>
-      <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
+      <Tabs.Panel value="visualization" pt="sm" flex={1} mih={0}>
         <Suspense fallback={<Loading label="Loading the chart editor" />}>
           <QueryChartEditor />
         </Suspense>
@@ -462,9 +466,9 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
     >
       {!dashboardControls && <LeaveGuard />}
       {above}
-      <Group gap="md" align="flex-start" wrap="nowrap">
+      <Group gap="md" wrap="nowrap">
         <ChartHeading />
-        <Group gap="xs" mt={6} wrap="nowrap">
+        <Group gap="xs" wrap="nowrap">
           {dashboardControls ?? (
             <Suspense fallback={<Button disabled>Save</Button>}>
               <SaveControls connectionId={connectionId} />
@@ -507,6 +511,9 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
 const mac = /mac|iphone|ipad/i.test(
   (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ?? navigator.platform,
 );
+
+/** The left pane's tabs. */
+type LeftTab = 'chart' | 'connection' | 'visualization';
 
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
