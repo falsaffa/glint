@@ -1,29 +1,49 @@
-import { PostgreSQL, sql, type SQLNamespace } from '@codemirror/lang-sql';
+import { sql, type SQLNamespace } from '@codemirror/lang-sql';
+import { Prec } from '@codemirror/state';
+import { keymap, type EditorView } from '@codemirror/view';
 import { useMemo } from 'react';
 
 import { CodeEditor, type TextSpan } from '../../components/CodeEditor';
+import { formatSql, type Dialect } from './dialects';
 import type { SchemaTable } from './schemaSlice';
 
 interface Props {
   value: string;
   tables: SchemaTable[];
+  /** The connection's SQL, for highlighting, suggestions, and formatting. */
+  dialect: Dialect;
   onChange: (value: string) => void;
   onRun: () => void;
   /** Parts of the SQL to point out. */
   highlighted?: TextSpan[] | null;
 }
 
-function language(tables: SchemaTable[]) {
+function language(tables: SchemaTable[], dialect: Dialect) {
   const schema: Record<string, Record<string, string[]>> = {};
   for (const table of tables) {
     (schema[table.schema] ??= {})[table.name] = table.columns.map((column) => column.name);
   }
-  return sql({ dialect: PostgreSQL, schema: schema as SQLNamespace, defaultSchema: 'public' });
+  return [
+    sql({ dialect: dialect.editor, schema: schema as SQLNamespace, defaultSchema: 'public' }),
+    // Ahead of the editor's own keys, as the browser may use this one too.
+    Prec.highest(keymap.of([{ key: 'Mod-Shift-f', run: (view) => format(view, dialect) }])),
+  ];
 }
 
-/** A SQL editor that suggests the connection's tables and columns. */
-export function SqlEditor({ value, tables, onChange, onRun, highlighted }: Props) {
-  const extensions = useMemo(() => language(tables), [tables]);
+/** Formats all the SQL as one change, so one undo puts it back. */
+function format(view: EditorView, dialect: Dialect) {
+  const current = view.state.doc.toString();
+  const formatted = formatSql(current, dialect);
+  if (formatted !== null && formatted !== current) {
+    view.dispatch({ changes: { from: 0, to: current.length, insert: formatted }, userEvent: 'input.format' });
+  }
+  // Handled either way, so the browser doesn't act on the keys.
+  return true;
+}
+
+/** A SQL editor that suggests the connection's tables and columns. ⌘ or Ctrl + Shift + F formats it. */
+export function SqlEditor({ value, tables, dialect, onChange, onRun, highlighted }: Props) {
+  const extensions = useMemo(() => language(tables, dialect), [tables, dialect]);
   return (
     <CodeEditor
       label="SQL"

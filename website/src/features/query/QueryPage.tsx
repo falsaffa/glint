@@ -45,6 +45,7 @@ import {
   type QueryFailure,
   type ResultView,
 } from './querySlice';
+import { dialects } from './dialects';
 import { ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
@@ -405,6 +406,8 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
+            // Every connection is to Postgres, for now.
+            dialect={dialects.postgres}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
