@@ -3,7 +3,10 @@ import { Link } from 'react-router';
 
 import { useIsAdmin } from '../session/useIsAdmin';
 
-/** Where there are no connections: admins add one, and everyone else asks them to. */
+/**
+ * Where there are no connections the user can query: admins add one, and
+ * everyone else asks them for Can query on one, or to add one.
+ */
 export function AddConnection() {
   const isAdmin = useIsAdmin();
   return isAdmin ? (
@@ -12,7 +15,11 @@ export function AddConnection() {
     </Button>
   ) : (
     <Text size="sm" c="dimmed">
-      Only admins add connections. Ask one to add yours.
+      {noQueryableConnection}
     </Text>
   );
 }
+
+/** Why someone who isn't an admin has no database to query. */
+export const noQueryableConnection =
+  'You can’t query any databases yet. Ask an admin for Can query on one, or to add yours.';

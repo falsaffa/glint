@@ -6,6 +6,7 @@ import { chartClient, connectionClient, schemaClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch } from '../../store';
 import { fetchConnections, type Connection } from './connectionsSlice';
+import { QueryAccessDialog } from './QueryAccessDialog';
 import { SyncStatus } from './SyncStatus';
 import { useConnections } from './useConnections';
 
@@ -13,6 +14,7 @@ export function ConnectionsPage() {
   const dispatch = useAppDispatch();
   const { items, error } = useConnections();
   const [deleting, setDeleting] = useState<Connection | null>(null);
+  const [sharing, setSharing] = useState<Connection | null>(null);
   // How many saved charts use the connection being deleted, once known.
   const [charts, setCharts] = useState<{ connectionId: string; count: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -104,6 +106,9 @@ export function ConnectionsPage() {
                       >
                         Refresh schema
                       </Button>
+                      <Button size="compact-sm" variant="subtle" onClick={() => setSharing(connection)}>
+                        Who can query
+                      </Button>
                       <Button size="compact-sm" variant="subtle" component={Link} to={`/settings/connections/${connection.id}`}>
                         Edit
                       </Button>
@@ -119,6 +124,7 @@ export function ConnectionsPage() {
         </Table.ScrollContainer>
       )}
 
+      {sharing && <QueryAccessDialog connection={sharing} onClose={() => setSharing(null)} />}
       <Modal opened={deleting !== null} onClose={() => setDeleting(null)} title={`Delete ${deleting?.name ?? ''}?`}>
         <Stack>
           <Text size="sm">

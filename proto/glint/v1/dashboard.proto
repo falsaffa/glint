@@ -55,6 +55,9 @@ message DashboardChart {
   // Names for conditions in its SQL whose values can change, as a saved
   // chart's are. A copy of a saved chart keeps them.
   repeated ChartFilter filters = 8;
+  // Whether the caller can query its connection, and so change its SQL.
+  // Ignored when saving.
+  bool can_query = 9;
 }
 
 message Dashboard {

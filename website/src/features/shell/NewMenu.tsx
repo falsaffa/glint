@@ -1,10 +1,13 @@
-import { Button, Group, Menu, Modal, Stack, Text } from '@mantine/core';
+import { Button, Group, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { ChartIcon, DashboardIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { noQueryableConnection } from '../connections/AddConnection';
+import { useConnections } from '../connections/useConnections';
 import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
+import { useIsAdmin } from '../session/useIsAdmin';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 
@@ -16,6 +19,10 @@ export function NewMenu() {
   const store = useAppStore();
   const dashboardFolder = useAppSelector((s) => s.dashboard.saved?.folderId);
   const [dialog, setDialog] = useState<'dashboard' | 'discard' | null>(null);
+  // A chart needs a database to query. Admins can add one from the Query page.
+  const isAdmin = useIsAdmin();
+  const { items } = useConnections();
+  const noDatabase = !isAdmin && items !== null && items.length === 0;
   const close = () => setDialog(null);
 
   const newChart = () => {
@@ -45,9 +52,11 @@ export function NewMenu() {
           </Button>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Item leftSection={<ChartIcon />} onClick={newChart}>
-            Chart
-          </Menu.Item>
+          <Tooltip label={noQueryableConnection} disabled={!noDatabase} multiline w={260} position="left">
+            <Menu.Item leftSection={<ChartIcon />} onClick={newChart} disabled={noDatabase}>
+              Chart
+            </Menu.Item>
+          </Tooltip>
           <Menu.Item leftSection={<DashboardIcon />} onClick={() => setDialog('dashboard')}>
             Dashboard
           </Menu.Item>

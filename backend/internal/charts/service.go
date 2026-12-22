@@ -61,7 +61,26 @@ func (s *Service) present(ctx context.Context, c Chart) (*glintv1.Chart, error) 
 	if auth.CurrentUser(ctx).Role == auth.RoleViewer {
 		out.Sql = ""
 	}
+	if out.CanQuery, err = s.Store.CanQuery(ctx, c.ConnectionID); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// requireQuery refuses SQL written for a connection the user can't query.
+// Saved SQL runs without it, but new or changed SQL needs it.
+func (s *Service) requireQuery(ctx context.Context, connectionID string) error {
+	if connectionID == "" {
+		return nil
+	}
+	ok, err := s.Store.CanQuery(ctx, connectionID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return tell(connect.CodePermissionDenied, "You can't query this chart's database, so its SQL can't change. Ask an admin for Can query on it.")
+	}
+	return nil
 }
 
 func (s *Service) GetChart(ctx context.Context, req *connect.Request[glintv1.GetChartRequest]) (*connect.Response[glintv1.GetChartResponse], error) {
@@ -111,6 +130,9 @@ func (s *Service) CreateChart(ctx context.Context, req *connect.Request[glintv1.
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("create chart", folders.ErrNotFound)
 	}
+	if err := s.requireQuery(ctx, in.ConnectionID); err != nil {
+		return nil, fail("create chart", err)
+	}
 	if err := s.checkTargets(ctx, in); err != nil {
 		return nil, fail("create chart", err)
 	}
@@ -132,6 +154,16 @@ func (s *Service) UpdateChart(ctx context.Context, req *connect.Request[glintv1.
 	}
 	if !validID(req.Msg.Id) {
 		return nil, fail("update chart", ErrNotFound)
+	}
+	// Without Can query, the chart can change, but not its SQL or its database.
+	old, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id)
+	if err != nil {
+		return nil, fail("update chart", err)
+	}
+	if old.SQL != in.SQL || old.ConnectionID != in.ConnectionID {
+		if err := s.requireQuery(ctx, in.ConnectionID); err != nil {
+			return nil, fail("update chart", err)
+		}
 	}
 	if err := s.checkTargets(ctx, in); err != nil {
 		return nil, fail("update chart", err)

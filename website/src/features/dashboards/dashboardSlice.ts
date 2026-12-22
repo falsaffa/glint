@@ -38,6 +38,11 @@ export interface DashboardChart {
   place: Place;
   /** Its own filters, as a saved chart has. */
   filters: ChartFilter[];
+  /**
+   * False when the user can't query its database, so its SQL can't change.
+   * Unset for a chart made or changed here, which they could query.
+   */
+  canQuery?: boolean;
 }
 
 /** One of a dashboard chart's filters. */
@@ -188,6 +193,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
         height: c.place?.height ?? 2,
       },
       filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
+      canQuery: c.canQuery,
     })),
     filters: d.filters.map((f) => ({
       id: f.id,

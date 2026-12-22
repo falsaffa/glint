@@ -105,7 +105,7 @@ export function QueryPage() {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
-          <Text>Connect a Postgres database to start querying.</Text>
+          {role === 'admin' && <Text>Connect a Postgres database to start querying.</Text>}
           <AddConnection />
         </Stack>
       </Card>
@@ -192,6 +192,7 @@ export function SavedChartPage() {
       connection={items.find((c) => c.id === connectionId) ?? null}
       connections={items}
       onConnectionChange={(id) => dispatch(connectionChanged(id))}
+      locked={saved.connectionId !== null && !saved.canQuery}
     />
   );
 }
@@ -208,10 +209,22 @@ interface WorkspaceProps {
   dashboardControls?: ReactNode;
   /** Shown above the chart's title, such as which dashboard the chart belongs to. */
   above?: ReactNode;
+  /**
+   * The user can't query the chart's database, so its SQL and database can't
+   * change. The rest can, and it runs as saved, which needs no Can query.
+   */
+  locked?: boolean;
 }
 
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
-export function Workspace({ connection, connections, onConnectionChange, dashboardControls, above }: WorkspaceProps) {
+export function Workspace({
+  connection,
+  connections,
+  onConnectionChange,
+  dashboardControls,
+  above,
+  locked = false,
+}: WorkspaceProps) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
@@ -228,14 +241,18 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
   const splitter = useRef<UseSplitterReturnValue>(null);
   const abort = useRef<(() => void) | null>(null);
   const tables = connection && schema.connectionId === connection.id ? schema.tables : null;
-  const connectionId = connection?.id ?? null;
+  // A locked chart's database isn't among those the user can query, but it still runs there as saved.
+  const lockedConnection = useAppSelector((state) => (locked ? state.query.connectionId : null));
+  const connectionId = connection?.id ?? lockedConnection;
+  // Only a database the user can query has its schema read, or its filters found with it.
+  const queryableId = connection?.id ?? null;
 
   const syncedAt = connection?.syncedAt;
   useEffect(() => {
-    if (connectionId) {
-      void dispatch(fetchSchema(connectionId));
+    if (queryableId) {
+      void dispatch(fetchSchema(queryableId));
     }
-  }, [dispatch, connectionId, syncedAt]);
+  }, [dispatch, queryableId, syncedAt]);
 
   // Results from another database are dropped, so they never appear under
   // this one's name. Saving a new chart keeps them, since its database is the same.
@@ -257,13 +274,13 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
     }
     let request: { abort: () => void } | null = null;
     const timer = setTimeout(() => {
-      request = dispatch(findFilters({ connectionId, sql }));
+      request = dispatch(findFilters({ connectionId: queryableId, sql }));
     }, 400);
     return () => {
       clearTimeout(timer);
       request?.abort();
     };
-  }, [dispatch, sql, connectionId, syncedAt]);
+  }, [dispatch, sql, queryableId, syncedAt]);
 
   // A saved chart keeps the periods chosen for its filters in its address, for links.
   const filterValues = useAppSelector((state) => state.query.filters.values);
@@ -345,7 +362,13 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         <ChartDescription />
       </Tabs.Panel>
       <Tabs.Panel value="connection" pt="sm" flex={1} mih={0}>
-        <ConnectionPanel connection={connection} connections={connections} onConnectionChange={onConnectionChange} />
+        {locked ? (
+          <Text size="sm" c="dimmed">
+            You can’t query this chart’s database, so it can’t change. Ask an admin for Can query on it.
+          </Text>
+        ) : (
+          <ConnectionPanel connection={connection} connections={connections} onConnectionChange={onConnectionChange} />
+        )}
       </Tabs.Panel>
       <Tabs.Panel value="visualization" pt="sm" flex={1} mih={0}>
         <Suspense fallback={<Loading label="Loading the chart editor" />}>
@@ -442,6 +465,7 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
+            readOnly={locked}
           />
         </Splitter.Pane>
         <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
@@ -491,10 +515,18 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
           )}
         </Group>
       </Group>
-      {(saved || dashboardControls) && !connection && (
-        <Alert color="yellow" py="xs">
-          This chart’s database connection was deleted. Choose a database under Connection to run it.
+      {locked ? (
+        <Alert color="gray" py="xs">
+          You can’t query this chart’s database, so its SQL is read-only. You can still change how it’s drawn, its
+          name, and its description.
         </Alert>
+      ) : (
+        (saved || dashboardControls) &&
+        !connection && (
+          <Alert color="yellow" py="xs">
+            This chart’s database connection was deleted. Choose a database under Connection to run it.
+          </Alert>
+        )
       )}
       {wide ? (
         <Splitter

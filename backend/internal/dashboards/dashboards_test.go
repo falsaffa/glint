@@ -130,6 +130,11 @@ func (f *fixture) connection(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Everyone can query it, as on an install from before connections had permissions.
+	if _, err := f.pool.Exec(t.Context(), `
+		INSERT INTO connection_grants (connection_id, group_id) SELECT $1, id FROM groups WHERE everyone`, id); err != nil {
+		t.Fatal(err)
+	}
 	return id
 }
 

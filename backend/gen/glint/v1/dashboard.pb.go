@@ -108,7 +108,10 @@ type DashboardChart struct {
 	Place  *GridPlace `protobuf:"bytes,7,opt,name=place,proto3" json:"place,omitempty"`
 	// Names for conditions in its SQL whose values can change, as a saved
 	// chart's are. A copy of a saved chart keeps them.
-	Filters       []*ChartFilter `protobuf:"bytes,8,rep,name=filters,proto3" json:"filters,omitempty"`
+	Filters []*ChartFilter `protobuf:"bytes,8,rep,name=filters,proto3" json:"filters,omitempty"`
+	// Whether the caller can query its connection, and so change its SQL.
+	// Ignored when saving.
+	CanQuery      bool `protobuf:"varint,9,opt,name=can_query,json=canQuery,proto3" json:"can_query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -197,6 +200,13 @@ func (x *DashboardChart) GetFilters() []*ChartFilter {
 		return x.Filters
 	}
 	return nil
+}
+
+func (x *DashboardChart) GetCanQuery() bool {
+	if x != nil {
+		return x.CanQuery
+	}
+	return false
 }
 
 type Dashboard struct {
@@ -1526,7 +1536,7 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\x06column\x18\x01 \x01(\x05R\x06column\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\x05R\x03row\x12\x14\n" +
 	"\x05width\x18\x03 \x01(\x05R\x05width\x12\x16\n" +
-	"\x06height\x18\x04 \x01(\x05R\x06height\"\x83\x02\n" +
+	"\x06height\x18\x04 \x01(\x05R\x06height\"\xa0\x02\n" +
 	"\x0eDashboardChart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1535,7 +1545,8 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\x03sql\x18\x05 \x01(\tR\x03sql\x12\x16\n" +
 	"\x06config\x18\x06 \x01(\tR\x06config\x12)\n" +
 	"\x05place\x18\a \x01(\v2\x13.glint.v1.GridPlaceR\x05place\x12/\n" +
-	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\"\xd3\x03\n" +
+	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12\x1b\n" +
+	"\tcan_query\x18\t \x01(\bR\bcanQuery\"\xd3\x03\n" +
 	"\tDashboard\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x12\n" +

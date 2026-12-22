@@ -54,6 +54,9 @@ message Chart {
   repeated ChartFilter filters = 13;
   // The caller's access to the chart's folder, after their role caps it.
   FolderAccess access = 14;
+  // Whether the caller can query its connection, and so change its SQL.
+  // Viewing and running it don't need that.
+  bool can_query = 15;
 }
 
 // What a folder shows about a chart.

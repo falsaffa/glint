@@ -51,6 +51,12 @@ const (
 	// ConnectionServiceDeleteConnectionProcedure is the fully-qualified name of the ConnectionService's
 	// DeleteConnection RPC.
 	ConnectionServiceDeleteConnectionProcedure = "/glint.v1.ConnectionService/DeleteConnection"
+	// ConnectionServiceGetConnectionGrantsProcedure is the fully-qualified name of the
+	// ConnectionService's GetConnectionGrants RPC.
+	ConnectionServiceGetConnectionGrantsProcedure = "/glint.v1.ConnectionService/GetConnectionGrants"
+	// ConnectionServiceSetConnectionGrantsProcedure is the fully-qualified name of the
+	// ConnectionService's SetConnectionGrants RPC.
+	ConnectionServiceSetConnectionGrantsProcedure = "/glint.v1.ConnectionService/SetConnectionGrants"
 )
 
 // ConnectionServiceClient is a client for the glint.v1.ConnectionService service.
@@ -59,9 +65,16 @@ type ConnectionServiceClient interface {
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.GetConnectionResponse], error)
+	// ListConnections returns the connections the caller can query. Admins can
+	// query them all.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
 	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
+	// Who is granted Can query on a connection: choosing it, reading its schema,
+	// and writing SQL on it. Admins can query every connection. For admins.
+	GetConnectionGrants(context.Context, *connect.Request[v1.GetConnectionGrantsRequest]) (*connect.Response[v1.GetConnectionGrantsResponse], error)
+	// Replaces who is granted Can query on a connection. For admins.
+	SetConnectionGrants(context.Context, *connect.Request[v1.SetConnectionGrantsRequest]) (*connect.Response[v1.SetConnectionGrantsResponse], error)
 }
 
 // NewConnectionServiceClient constructs a client for the glint.v1.ConnectionService service. By
@@ -111,17 +124,31 @@ func NewConnectionServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(connectionServiceMethods.ByName("DeleteConnection")),
 			connect.WithClientOptions(opts...),
 		),
+		getConnectionGrants: connect.NewClient[v1.GetConnectionGrantsRequest, v1.GetConnectionGrantsResponse](
+			httpClient,
+			baseURL+ConnectionServiceGetConnectionGrantsProcedure,
+			connect.WithSchema(connectionServiceMethods.ByName("GetConnectionGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		setConnectionGrants: connect.NewClient[v1.SetConnectionGrantsRequest, v1.SetConnectionGrantsResponse](
+			httpClient,
+			baseURL+ConnectionServiceSetConnectionGrantsProcedure,
+			connect.WithSchema(connectionServiceMethods.ByName("SetConnectionGrants")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // connectionServiceClient implements ConnectionServiceClient.
 type connectionServiceClient struct {
-	testConnection   *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
-	createConnection *connect.Client[v1.CreateConnectionRequest, v1.CreateConnectionResponse]
-	getConnection    *connect.Client[v1.GetConnectionRequest, v1.GetConnectionResponse]
-	listConnections  *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
-	updateConnection *connect.Client[v1.UpdateConnectionRequest, v1.UpdateConnectionResponse]
-	deleteConnection *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
+	testConnection      *connect.Client[v1.TestConnectionRequest, v1.TestConnectionResponse]
+	createConnection    *connect.Client[v1.CreateConnectionRequest, v1.CreateConnectionResponse]
+	getConnection       *connect.Client[v1.GetConnectionRequest, v1.GetConnectionResponse]
+	listConnections     *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
+	updateConnection    *connect.Client[v1.UpdateConnectionRequest, v1.UpdateConnectionResponse]
+	deleteConnection    *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
+	getConnectionGrants *connect.Client[v1.GetConnectionGrantsRequest, v1.GetConnectionGrantsResponse]
+	setConnectionGrants *connect.Client[v1.SetConnectionGrantsRequest, v1.SetConnectionGrantsResponse]
 }
 
 // TestConnection calls glint.v1.ConnectionService.TestConnection.
@@ -154,15 +181,32 @@ func (c *connectionServiceClient) DeleteConnection(ctx context.Context, req *con
 	return c.deleteConnection.CallUnary(ctx, req)
 }
 
+// GetConnectionGrants calls glint.v1.ConnectionService.GetConnectionGrants.
+func (c *connectionServiceClient) GetConnectionGrants(ctx context.Context, req *connect.Request[v1.GetConnectionGrantsRequest]) (*connect.Response[v1.GetConnectionGrantsResponse], error) {
+	return c.getConnectionGrants.CallUnary(ctx, req)
+}
+
+// SetConnectionGrants calls glint.v1.ConnectionService.SetConnectionGrants.
+func (c *connectionServiceClient) SetConnectionGrants(ctx context.Context, req *connect.Request[v1.SetConnectionGrantsRequest]) (*connect.Response[v1.SetConnectionGrantsResponse], error) {
+	return c.setConnectionGrants.CallUnary(ctx, req)
+}
+
 // ConnectionServiceHandler is an implementation of the glint.v1.ConnectionService service.
 type ConnectionServiceHandler interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.GetConnectionResponse], error)
+	// ListConnections returns the connections the caller can query. Admins can
+	// query them all.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
 	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
+	// Who is granted Can query on a connection: choosing it, reading its schema,
+	// and writing SQL on it. Admins can query every connection. For admins.
+	GetConnectionGrants(context.Context, *connect.Request[v1.GetConnectionGrantsRequest]) (*connect.Response[v1.GetConnectionGrantsResponse], error)
+	// Replaces who is granted Can query on a connection. For admins.
+	SetConnectionGrants(context.Context, *connect.Request[v1.SetConnectionGrantsRequest]) (*connect.Response[v1.SetConnectionGrantsResponse], error)
 }
 
 // NewConnectionServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -208,6 +252,18 @@ func NewConnectionServiceHandler(svc ConnectionServiceHandler, opts ...connect.H
 		connect.WithSchema(connectionServiceMethods.ByName("DeleteConnection")),
 		connect.WithHandlerOptions(opts...),
 	)
+	connectionServiceGetConnectionGrantsHandler := connect.NewUnaryHandler(
+		ConnectionServiceGetConnectionGrantsProcedure,
+		svc.GetConnectionGrants,
+		connect.WithSchema(connectionServiceMethods.ByName("GetConnectionGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	connectionServiceSetConnectionGrantsHandler := connect.NewUnaryHandler(
+		ConnectionServiceSetConnectionGrantsProcedure,
+		svc.SetConnectionGrants,
+		connect.WithSchema(connectionServiceMethods.ByName("SetConnectionGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.ConnectionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConnectionServiceTestConnectionProcedure:
@@ -222,6 +278,10 @@ func NewConnectionServiceHandler(svc ConnectionServiceHandler, opts ...connect.H
 			connectionServiceUpdateConnectionHandler.ServeHTTP(w, r)
 		case ConnectionServiceDeleteConnectionProcedure:
 			connectionServiceDeleteConnectionHandler.ServeHTTP(w, r)
+		case ConnectionServiceGetConnectionGrantsProcedure:
+			connectionServiceGetConnectionGrantsHandler.ServeHTTP(w, r)
+		case ConnectionServiceSetConnectionGrantsProcedure:
+			connectionServiceSetConnectionGrantsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -253,4 +313,12 @@ func (UnimplementedConnectionServiceHandler) UpdateConnection(context.Context, *
 
 func (UnimplementedConnectionServiceHandler) DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ConnectionService.DeleteConnection is not implemented"))
+}
+
+func (UnimplementedConnectionServiceHandler) GetConnectionGrants(context.Context, *connect.Request[v1.GetConnectionGrantsRequest]) (*connect.Response[v1.GetConnectionGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ConnectionService.GetConnectionGrants is not implemented"))
+}
+
+func (UnimplementedConnectionServiceHandler) SetConnectionGrants(context.Context, *connect.Request[v1.SetConnectionGrantsRequest]) (*connect.Response[v1.SetConnectionGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ConnectionService.SetConnectionGrants is not implemented"))
 }

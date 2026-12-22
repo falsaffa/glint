@@ -200,3 +200,38 @@ func TestExistingFoldersKeepTheirAccess(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+func TestExistingConnectionsStayQueryable(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 13); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode)
+		VALUES (gen_random_uuid(), 'Shop', 'db', 5432, 'shop', 'reader', '\x00', 'disable')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var who string
+	if err := pool.QueryRow(ctx, `
+		SELECT c.name || ':' || g.name FROM connection_grants cg
+		JOIN connections c ON c.id = cg.connection_id JOIN groups g ON g.id = cg.group_id`).Scan(&who); err != nil {
+		t.Fatal(err)
+	}
+	if who != "Shop:Everyone" {
+		t.Fatalf("got %s", who)
+	}
+}

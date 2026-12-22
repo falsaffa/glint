@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/folder.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -13,9 +14,16 @@ service ConnectionService {
   rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse);
   rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse);
   rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
+  // ListConnections returns the connections the caller can query. Admins can
+  // query them all.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
   rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse);
   rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+  // Who is granted Can query on a connection: choosing it, reading its schema,
+  // and writing SQL on it. Admins can query every connection. For admins.
+  rpc GetConnectionGrants(GetConnectionGrantsRequest) returns (GetConnectionGrantsResponse);
+  // Replaces who is granted Can query on a connection. For admins.
+  rpc SetConnectionGrants(SetConnectionGrantsRequest) returns (SetConnectionGrantsResponse);
 }
 
 enum SslMode {
@@ -113,3 +121,20 @@ message DeleteConnectionRequest {
 }
 
 message DeleteConnectionResponse {}
+
+message GetConnectionGrantsRequest {
+  string connection_id = 1;
+}
+
+message GetConnectionGrantsResponse {
+  // Everyone first, then groups, then users, each by name.
+  repeated Principal principals = 1;
+}
+
+message SetConnectionGrantsRequest {
+  string connection_id = 1;
+  // Only who: names and the rest are ignored.
+  repeated Principal principals = 2;
+}
+
+message SetConnectionGrantsResponse {}

@@ -55,6 +55,8 @@ export interface SavedChart {
   filters: ChartFilter[];
   /** The user's access to the chart's folder. Below Editor, the chart opens read-only. */
   access: Access;
+  /** Whether the user can query its database, and so change its SQL. */
+  canQuery: boolean;
 }
 
 /** A Chart Filter: a name for some conditions in the SQL, whose value can be changed. */

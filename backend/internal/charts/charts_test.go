@@ -135,6 +135,11 @@ func (f *fixture) connection(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Everyone can query it, as on an install from before connections had permissions.
+	if _, err := f.pool.Exec(t.Context(), `
+		INSERT INTO connection_grants (connection_id, group_id) SELECT $1, id FROM groups WHERE everyone`, id); err != nil {
+		t.Fatal(err)
+	}
 	return id
 }
 
@@ -580,4 +585,44 @@ func TestViewersNeverGetTheSQL(t *testing.T) {
 	// But only for its filters' targets.
 	_, err = f.ListChartFilterValues(cy, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "main/where/created_at"}))
 	wantCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestWithoutCanQueryTheSQLCantChange(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	ben := f.signIn(t, "ben")
+	finance := f.folder(t, ada, "", "Finance")
+	conn := f.connection(t, "Shop")
+	chart := f.create(t, ada, finance, filtered(conn))
+	// Only admins can query Shop now.
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connection_grants`); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := f.get(ben, chart.Id)
+	if err != nil || got.CanQuery || got.Sql == "" {
+		t.Fatalf("Ben got %v, %v", got, err)
+	}
+	// He can still change how it's drawn, and it still runs.
+	redrawn := filtered(conn)
+	redrawn.Name = "Orders by day"
+	saved, err := f.UpdateChart(ben, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: redrawn}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.RunChart(ben, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id})); err != nil {
+		t.Fatal(err)
+	}
+	// But not its SQL, nor make a chart with SQL of his own.
+	rewritten := filtered(conn)
+	rewritten.Sql = "SELECT * FROM customers"
+	_, err = f.UpdateChart(ben, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: saved.Msg.Chart.Version, Input: rewritten}))
+	wantCode(t, err, connect.CodePermissionDenied)
+	_, err = f.CreateChart(ben, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: finance, Input: rewritten}))
+	wantCode(t, err, connect.CodePermissionDenied)
+
+	// Ada, an Admin, can query every connection.
+	if got, err := f.get(ada, chart.Id); err != nil || !got.CanQuery {
+		t.Fatalf("Ada got %v, %v", got, err)
+	}
 }

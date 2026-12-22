@@ -193,7 +193,7 @@ func (f *fixture) sync(t *testing.T, id string) *glintv1.Connection {
 // schema lists the synced tables as "schema.table(column type, ...)".
 func (f *fixture) schema(t *testing.T, id string) (string, []*glintv1.Table) {
 	t.Helper()
-	res, err := f.GetSchema(t.Context(), connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id}))
+	res, err := f.GetSchema(admin(t), connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func (f *fixture) schema(t *testing.T, id string) (string, []*glintv1.Table) {
 
 func (f *fixture) query(t *testing.T, id, sql string) (*glintv1.QueryResult, *glintv1.QueryError) {
 	t.Helper()
-	res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql}))
+	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +546,7 @@ func TestCancellingStopsTheQueryOnTheServer(t *testing.T) {
 	f.Limits.Duration = time.Minute
 	id := f.create(t)
 	f.settle(t, id)
-	ctx, cancel := context.WithCancel(t.Context())
+	ctx, cancel := context.WithCancel(admin(t))
 	failed := make(chan error)
 	go func() {
 		_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: `SELECT pg_sleep(60)`}))
@@ -617,7 +617,7 @@ func TestFindingFiltersUsesTheSyncedSchema(t *testing.T) {
 	sql := `SELECT 'café' AS x FROM orders WHERE created > 'yesterday' AND note >= '2026-01-01'`
 	find := func(connectionID string) *glintv1.FindFiltersResponse {
 		t.Helper()
-		res, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: connectionID, Sql: sql}))
+		res, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: connectionID, Sql: sql}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -640,7 +640,7 @@ func TestFindingFiltersUsesTheSyncedSchema(t *testing.T) {
 		t.Errorf("without a schema, got %v", without.Targets)
 	}
 
-	_, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: "00000000-0000-0000-0000-000000000000", Sql: sql}))
+	_, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: "00000000-0000-0000-0000-000000000000", Sql: sql}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("an unknown connection gave %v", err)
 	}
@@ -667,11 +667,11 @@ func TestFiltersChangeWhichRowsComeBack(t *testing.T) {
 	// run returns the ids of the rows that come back, or the error.
 	run := func(sql string, value *glintv1.TimeRange) string {
 		t.Helper()
-		found, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
 		if err != nil || len(found.Msg.Targets) != 1 {
 			t.Fatalf("finding filters: %v %v", found, err)
 		}
-		res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{
+		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{
 			ConnectionId: id, Sql: sql,
 			Filters: []*glintv1.FilterValue{{
 				Targets: []string{found.Msg.Targets[0].Target},
@@ -722,7 +722,7 @@ func TestFiltersChangeWhichRowsComeBack(t *testing.T) {
 		t.Errorf("a value without a period gave %s", got)
 	}
 
-	res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{
+	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{
 		ConnectionId: id, Sql: sql,
 		Filters: []*glintv1.FilterValue{{Targets: []string{"main/where/gone"}, Value: &glintv1.FilterValue_Time{Time: theDay}}},
 	}))
@@ -756,13 +756,13 @@ func TestFiltersOfOtherKinds(t *testing.T) {
 	// rows that come back, or the error.
 	run := func(sql string, value *glintv1.FilterValue) string {
 		t.Helper()
-		found, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
 		if err != nil || len(found.Msg.Targets) != 1 {
 			t.Fatalf("finding filters in %s: %v %v", sql, found, err)
 		}
 		value.Targets = []string{found.Msg.Targets[0].Target}
 		value.Name = "Pick"
-		res, err := f.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{
+		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{
 			ConnectionId: id, Sql: sql, Filters: []*glintv1.FilterValue{value},
 		}))
 		if err != nil {
@@ -851,11 +851,11 @@ func TestListingATextFiltersValues(t *testing.T) {
 	}
 	list := func(sql string) (*glintv1.ListFilterValuesResponse, error) {
 		t.Helper()
-		found, err := f.FindFilters(t.Context(), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
 		if err != nil || len(found.Msg.Targets) != 1 {
 			t.Fatalf("finding filters in %s: %v %v", sql, found, err)
 		}
-		res, err := f.ListFilterValues(t.Context(), connect.NewRequest(&glintv1.ListFilterValuesRequest{
+		res, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{
 			ConnectionId: id, Sql: sql, Target: found.Msg.Targets[0].Target,
 		}))
 		if err != nil {
@@ -926,5 +926,85 @@ func TestViewersCantWriteQueries(t *testing.T) {
 		if err := call(); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestCanQueryIsGranted(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	f.settle(t, id)
+	var benID, analysts string
+	if err := f.glint.QueryRow(t.Context(), `
+		INSERT INTO users (provider, subject, email, name, role) VALUES ('test', 'ben', 'ben@example.com', 'Ben', 'editor')
+		RETURNING id`).Scan(&benID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.glint.QueryRow(t.Context(), `INSERT INTO groups (name) VALUES ('Analysts') RETURNING id`).Scan(&analysts); err != nil {
+		t.Fatal(err)
+	}
+	ben := auth.WithUser(t.Context(), auth.User{ID: benID, Role: auth.RoleEditor})
+	calls := map[string]func() error{
+		"run": func() error {
+			_, err := f.RunQuery(ben, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			return err
+		},
+		"schema": func() error {
+			_, err := f.GetSchema(ben, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id}))
+			return err
+		},
+		"find filters": func() error {
+			_, err := f.FindFilters(ben, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			return err
+		},
+	}
+	listed := func() int {
+		res, err := f.ListConnections(ben, connect.NewRequest(&glintv1.ListConnectionsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(res.Msg.Connections)
+	}
+	// A new connection is for admins until they grant it.
+	for name, call := range calls {
+		if err := call(); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("%s without Can query: %v", name, err)
+		}
+	}
+	if n := listed(); n != 0 {
+		t.Errorf("Ben sees %d connections", n)
+	}
+
+	// Through a group Ben is in.
+	if _, err := f.glint.Exec(t.Context(), `INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, analysts, benID); err != nil {
+		t.Fatal(err)
+	}
+	group := &glintv1.Principal{Who: &glintv1.Principal_GroupId{GroupId: analysts}}
+	if _, err := f.SetConnectionGrants(admin(t), connect.NewRequest(&glintv1.SetConnectionGrantsRequest{ConnectionId: id, Principals: []*glintv1.Principal{group}})); err != nil {
+		t.Fatal(err)
+	}
+	for name, call := range calls {
+		if err := call(); err != nil {
+			t.Errorf("%s with Can query: %v", name, err)
+		}
+	}
+	if n := listed(); n != 1 {
+		t.Errorf("Ben sees %d connections", n)
+	}
+	got, err := f.GetConnectionGrants(admin(t), connect.NewRequest(&glintv1.GetConnectionGrantsRequest{ConnectionId: id}))
+	if err != nil || len(got.Msg.Principals) != 1 || got.Msg.Principals[0].Name != "Analysts" {
+		t.Fatalf("got %v, %v", got, err)
+	}
+
+	// Only admins see or change who can query.
+	if _, err := f.GetConnectionGrants(ben, connect.NewRequest(&glintv1.GetConnectionGrantsRequest{ConnectionId: id})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("Ben reading grants: %v", err)
+	}
+	if _, err := f.SetConnectionGrants(ben, connect.NewRequest(&glintv1.SetConnectionGrantsRequest{ConnectionId: id})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("Ben changing grants: %v", err)
+	}
+	// Someone who isn't in Glint can't be granted it.
+	stranger := &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: "00000000-0000-0000-0000-0000000000ff"}}
+	if _, err := f.SetConnectionGrants(admin(t), connect.NewRequest(&glintv1.SetConnectionGrantsRequest{ConnectionId: id, Principals: []*glintv1.Principal{stranger}})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a stranger: %v", err)
 	}
 }

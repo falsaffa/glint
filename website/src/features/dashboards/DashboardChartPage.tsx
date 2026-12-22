@@ -146,7 +146,9 @@ export function DashboardChartPage() {
   if (items === null || !open) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
   }
-  if (items.length === 0) {
+  const locked = chart?.canQuery === false && chart.connectionId !== null;
+  // A new chart needs a database the user can query.
+  if (items.length === 0 && !locked) {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
@@ -163,6 +165,7 @@ export function DashboardChartPage() {
         connection={items.find((c) => c.id === connectionId) ?? null}
         connections={items}
         onConnectionChange={(id) => dispatch(connectionChanged(id))}
+        locked={locked}
         above={
           <Group gap={6} wrap="nowrap" mb={-6}>
             <Tooltip label="Back to the dashboard">

@@ -21,6 +21,12 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 	if err := auth.RequireQueries(ctx); err != nil {
 		return nil, err
 	}
+	// The connection is optional, but its schema is read only for those who can query it.
+	if req.Msg.ConnectionId != "" {
+		if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
+			return nil, fail("find filters", err)
+		}
+	}
 	sql := req.Msg.Sql
 	found, err := s.FindTargets(ctx, req.Msg.ConnectionId, sql)
 	if err != nil {
@@ -49,8 +55,8 @@ const MaxFilterValues = 500
 // being written. Saved charts and dashboards list theirs through their own
 // services, which call ListValues with the SQL they saved.
 func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
-	if err := auth.RequireQueries(ctx); err != nil {
-		return nil, err
+	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
+		return nil, fail("list filter values", err)
 	}
 	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Target)
 	if err != nil {

@@ -68,12 +68,44 @@ func (s *Service) present(ctx context.Context, d Dashboard) (*glintv1.Dashboard,
 	}
 	out := toProto(d)
 	out.Access = level.ToProto()
-	if auth.CurrentUser(ctx).Role == auth.RoleViewer {
-		for _, c := range out.Charts {
+	viewer := auth.CurrentUser(ctx).Role == auth.RoleViewer
+	for _, c := range out.Charts {
+		if viewer {
 			c.Sql = ""
+		}
+		if c.CanQuery, err = s.Store.CanQuery(ctx, c.ConnectionId); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// requireQuery refuses charts whose SQL is new or changed, on connections the
+// user can't query. old is the dashboard as saved, or nil for a new one.
+// Saved SQL runs without Can query, but writing SQL needs it.
+func (s *Service) requireQuery(ctx context.Context, old *Dashboard, in Input) error {
+	saved := map[string]Chart{}
+	if old != nil {
+		for _, c := range old.Charts {
+			saved[c.ID] = c
+		}
+	}
+	for _, c := range in.Charts {
+		if was, ok := saved[c.ID]; ok && was.SQL == c.SQL && was.ConnectionID == c.ConnectionID {
+			continue
+		}
+		if c.ConnectionID == "" {
+			continue
+		}
+		ok, err := s.Store.CanQuery(ctx, c.ConnectionID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return tell(connect.CodePermissionDenied, fmt.Sprintf("You can't query the database of “%s”, so its SQL can't be new or change. Ask an admin for Can query on it.", c.Title))
+		}
+	}
+	return nil
 }
 
 func (s *Service) GetDashboard(ctx context.Context, req *connect.Request[glintv1.GetDashboardRequest]) (*connect.Response[glintv1.GetDashboardResponse], error) {
@@ -102,6 +134,9 @@ func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glin
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("create dashboard", folders.ErrNotFound)
 	}
+	if err := s.requireQuery(ctx, nil, in); err != nil {
+		return nil, fail("create dashboard", err)
+	}
 	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
 	if err != nil {
 		return nil, fail("create dashboard", err)
@@ -123,6 +158,13 @@ func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glin
 	}
 	if !validID(req.Msg.Id) {
 		return nil, fail("update dashboard", ErrNotFound)
+	}
+	old, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id)
+	if err != nil {
+		return nil, fail("update dashboard", err)
+	}
+	if err := s.requireQuery(ctx, &old, in); err != nil {
+		return nil, fail("update dashboard", err)
 	}
 	d, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, in)
 	if err != nil {

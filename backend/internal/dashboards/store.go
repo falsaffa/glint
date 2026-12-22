@@ -153,6 +153,14 @@ func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock str
 	return version, nil
 }
 
+// CanQuery says whether the user can query a connection, and so write SQL on it.
+func (s *Store) CanQuery(ctx context.Context, connectionID string) (bool, error) {
+	if connectionID == "" {
+		return false, nil
+	}
+	return access.CanQuery(ctx, s.pool, auth.CurrentUser(ctx), connectionID)
+}
+
 // Level is the user's access to a folder, for the dashboards in it.
 func (s *Store) Level(ctx context.Context, folderID string) (access.Level, error) {
 	return access.Folder(ctx, s.pool, auth.CurrentUser(ctx), folderID)

@@ -253,9 +253,16 @@ func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
+	// Only those the user can query, so the database picker offers nothing else.
+	ids, all, err := s.Store.Queryable(ctx)
+	if err != nil {
+		return nil, fail("list connections", err)
+	}
 	res := &glintv1.ListConnectionsResponse{}
 	for _, c := range list {
-		res.Connections = append(res.Connections, toProto(c))
+		if all || ids[c.ID] {
+			res.Connections = append(res.Connections, toProto(c))
+		}
 	}
 	return connect.NewResponse(res), nil
 }
@@ -293,10 +300,7 @@ func (s *Service) SyncSchema(ctx context.Context, req *connect.Request[glintv1.S
 }
 
 func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.GetSchemaRequest]) (*connect.Response[glintv1.GetSchemaResponse], error) {
-	if err := auth.RequireQueries(ctx); err != nil {
-		return nil, err
-	}
-	conn, err := s.get(ctx, req.Msg.ConnectionId)
+	conn, err := s.queryable(ctx, req.Msg.ConnectionId)
 	if err != nil {
 		return nil, fail("get schema", err)
 	}
@@ -324,8 +328,8 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 }
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
-	if err := auth.RequireQueries(ctx); err != nil {
-		return nil, err
+	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
+		return nil, fail("run query", err)
 	}
 	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
 	switch {

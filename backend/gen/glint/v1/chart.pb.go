@@ -42,7 +42,10 @@ type Chart struct {
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Filters   []*ChartFilter         `protobuf:"bytes,13,rep,name=filters,proto3" json:"filters,omitempty"`
 	// The caller's access to the chart's folder, after their role caps it.
-	Access        FolderAccess `protobuf:"varint,14,opt,name=access,proto3,enum=glint.v1.FolderAccess" json:"access,omitempty"`
+	Access FolderAccess `protobuf:"varint,14,opt,name=access,proto3,enum=glint.v1.FolderAccess" json:"access,omitempty"`
+	// Whether the caller can query its connection, and so change its SQL.
+	// Viewing and running it don't need that.
+	CanQuery      bool `protobuf:"varint,15,opt,name=can_query,json=canQuery,proto3" json:"can_query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -173,6 +176,13 @@ func (x *Chart) GetAccess() FolderAccess {
 		return x.Access
 	}
 	return FolderAccess_FOLDER_ACCESS_UNSPECIFIED
+}
+
+func (x *Chart) GetCanQuery() bool {
+	if x != nil {
+		return x.CanQuery
+	}
+	return false
 }
 
 // What a folder shows about a chart.
@@ -1494,7 +1504,7 @@ var File_glint_v1_chart_proto protoreflect.FileDescriptor
 
 const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\x03\n" +
+	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x04\n" +
 	"\x05Chart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x12\n" +
@@ -1514,7 +1524,8 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12/\n" +
 	"\afilters\x18\r \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12.\n" +
-	"\x06access\x18\x0e \x01(\x0e2\x16.glint.v1.FolderAccessR\x06access\"\xdf\x01\n" +
+	"\x06access\x18\x0e \x01(\x0e2\x16.glint.v1.FolderAccessR\x06access\x12\x1b\n" +
+	"\tcan_query\x18\x0f \x01(\bR\bcanQuery\"\xdf\x01\n" +
 	"\fChartSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x12\n" +

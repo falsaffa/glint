@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Principal } from "./folder_pb";
+import { file_glint_v1_folder } from "./folder_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/connection.proto.
  */
 export const file_glint_v1_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChlnbGludC92MS9jb25uZWN0aW9uLnByb3RvEghnbGludC52MSKKAgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDAoEcG9ydBgEIAEoDRIQCghkYXRhYmFzZRgFIAEoCRIQCgh1c2VybmFtZRgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSJwoKc3luY19zdGF0ZRgIIAEoDjITLmdsaW50LnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAkgASgJEi0KCXN5bmNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJIqkBCg9Db25uZWN0aW9uSW5wdXQSDAoEbmFtZRgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0SEAoIZGF0YWJhc2UYBCABKAkSEAoIdXNlcm5hbWUYBSABKAkSEAoIcGFzc3dvcmQYBiABKAkSIwoIc3NsX21vZGUYByABKA4yES5nbGludC52MS5Tc2xNb2RlEhEKCXRpbWVfem9uZRgIIAEoCSJNChVUZXN0Q29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkSKAoFaW5wdXQYAiABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiKwoWVGVzdENvbm5lY3Rpb25SZXNwb25zZRIRCgljYW5fd3JpdGUYASABKAgiQwoXQ3JlYXRlQ29ubmVjdGlvblJlcXVlc3QSKAoFaW5wdXQYASABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiRAoYQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEigKCmNvbm5lY3Rpb24YASABKAsyFC5nbGludC52MS5Db25uZWN0aW9uIiIKFEdldENvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJIkEKFUdldENvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIYChZMaXN0Q29ubmVjdGlvbnNSZXF1ZXN0IkQKF0xpc3RDb25uZWN0aW9uc1Jlc3BvbnNlEikKC2Nvbm5lY3Rpb25zGAEgAygLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiJPChdVcGRhdGVDb25uZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIoCgVpbnB1dBgCIAEoCzIZLmdsaW50LnYxLkNvbm5lY3Rpb25JbnB1dCJEChhVcGRhdGVDb25uZWN0aW9uUmVzcG9uc2USKAoKY29ubmVjdGlvbhgBIAEoCzIULmdsaW50LnYxLkNvbm5lY3Rpb24iJQoXRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQ29ubmVjdGlvblJlc3BvbnNlKn4KB1NzbE1vZGUSGAoUU1NMX01PREVfVU5TUEVDSUZJRUQQABIUChBTU0xfTU9ERV9ESVNBQkxFEAESEwoPU1NMX01PREVfUFJFRkVSEAISFAoQU1NMX01PREVfUkVRVUlSRRADEhgKFFNTTF9NT0RFX1ZFUklGWV9GVUxMEAQqiAEKCVN5bmNTdGF0ZRIaChZTWU5DX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU1lOQ19TVEFURV9QRU5ESU5HEAESFgoSU1lOQ19TVEFURV9SVU5OSU5HEAISGAoUU1lOQ19TVEFURV9TVUNDRUVERUQQAxIVChFTWU5DX1NUQVRFX0ZBSUxFRBAEMqMEChFDb25uZWN0aW9uU2VydmljZRJTCg5UZXN0Q29ubmVjdGlvbhIfLmdsaW50LnYxLlRlc3RDb25uZWN0aW9uUmVxdWVzdBogLmdsaW50LnYxLlRlc3RDb25uZWN0aW9uUmVzcG9uc2USWQoQQ3JlYXRlQ29ubmVjdGlvbhIhLmdsaW50LnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiIuZ2xpbnQudjEuQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlElAKDUdldENvbm5lY3Rpb24SHi5nbGludC52MS5HZXRDb25uZWN0aW9uUmVxdWVzdBofLmdsaW50LnYxLkdldENvbm5lY3Rpb25SZXNwb25zZRJWCg9MaXN0Q29ubmVjdGlvbnMSIC5nbGludC52MS5MaXN0Q29ubmVjdGlvbnNSZXF1ZXN0GiEuZ2xpbnQudjEuTGlzdENvbm5lY3Rpb25zUmVzcG9uc2USWQoQVXBkYXRlQ29ubmVjdGlvbhIhLmdsaW50LnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiIuZ2xpbnQudjEuVXBkYXRlQ29ubmVjdGlvblJlc3BvbnNlElkKEERlbGV0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5EZWxldGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLkRlbGV0ZUNvbm5lY3Rpb25SZXNwb25zZUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChlnbGludC92MS9jb25uZWN0aW9uLnByb3RvEghnbGludC52MSKKAgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDAoEcG9ydBgEIAEoDRIQCghkYXRhYmFzZRgFIAEoCRIQCgh1c2VybmFtZRgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSJwoKc3luY19zdGF0ZRgIIAEoDjITLmdsaW50LnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAkgASgJEi0KCXN5bmNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJIqkBCg9Db25uZWN0aW9uSW5wdXQSDAoEbmFtZRgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0SEAoIZGF0YWJhc2UYBCABKAkSEAoIdXNlcm5hbWUYBSABKAkSEAoIcGFzc3dvcmQYBiABKAkSIwoIc3NsX21vZGUYByABKA4yES5nbGludC52MS5Tc2xNb2RlEhEKCXRpbWVfem9uZRgIIAEoCSJNChVUZXN0Q29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkSKAoFaW5wdXQYAiABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiKwoWVGVzdENvbm5lY3Rpb25SZXNwb25zZRIRCgljYW5fd3JpdGUYASABKAgiQwoXQ3JlYXRlQ29ubmVjdGlvblJlcXVlc3QSKAoFaW5wdXQYASABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiRAoYQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEigKCmNvbm5lY3Rpb24YASABKAsyFC5nbGludC52MS5Db25uZWN0aW9uIiIKFEdldENvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJIkEKFUdldENvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIYChZMaXN0Q29ubmVjdGlvbnNSZXF1ZXN0IkQKF0xpc3RDb25uZWN0aW9uc1Jlc3BvbnNlEikKC2Nvbm5lY3Rpb25zGAEgAygLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiJPChdVcGRhdGVDb25uZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIoCgVpbnB1dBgCIAEoCzIZLmdsaW50LnYxLkNvbm5lY3Rpb25JbnB1dCJEChhVcGRhdGVDb25uZWN0aW9uUmVzcG9uc2USKAoKY29ubmVjdGlvbhgBIAEoCzIULmdsaW50LnYxLkNvbm5lY3Rpb24iJQoXRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQ29ubmVjdGlvblJlc3BvbnNlIjMKGkdldENvbm5lY3Rpb25HcmFudHNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiRgobR2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlEicKCnByaW5jaXBhbHMYASADKAsyEy5nbGludC52MS5QcmluY2lwYWwiXAoaU2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRInCgpwcmluY2lwYWxzGAIgAygLMhMuZ2xpbnQudjEuUHJpbmNpcGFsIh0KG1NldENvbm5lY3Rpb25HcmFudHNSZXNwb25zZSp+CgdTc2xNb2RlEhgKFFNTTF9NT0RFX1VOU1BFQ0lGSUVEEAASFAoQU1NMX01PREVfRElTQUJMRRABEhMKD1NTTF9NT0RFX1BSRUZFUhACEhQKEFNTTF9NT0RFX1JFUVVJUkUQAxIYChRTU0xfTU9ERV9WRVJJRllfRlVMTBAEKogBCglTeW5jU3RhdGUSGgoWU1lOQ19TVEFURV9VTlNQRUNJRklFRBAAEhYKElNZTkNfU1RBVEVfUEVORElORxABEhYKElNZTkNfU1RBVEVfUlVOTklORxACEhgKFFNZTkNfU1RBVEVfU1VDQ0VFREVEEAMSFQoRU1lOQ19TVEFURV9GQUlMRUQQBDLrBQoRQ29ubmVjdGlvblNlcnZpY2USUwoOVGVzdENvbm5lY3Rpb24SHy5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlcXVlc3QaIC5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlc3BvbnNlElkKEENyZWF0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5DcmVhdGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXNwb25zZRJQCg1HZXRDb25uZWN0aW9uEh4uZ2xpbnQudjEuR2V0Q29ubmVjdGlvblJlcXVlc3QaHy5nbGludC52MS5HZXRDb25uZWN0aW9uUmVzcG9uc2USVgoPTGlzdENvbm5lY3Rpb25zEiAuZ2xpbnQudjEuTGlzdENvbm5lY3Rpb25zUmVxdWVzdBohLmdsaW50LnYxLkxpc3RDb25uZWN0aW9uc1Jlc3BvbnNlElkKEFVwZGF0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5VcGRhdGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZRJZChBEZWxldGVDb25uZWN0aW9uEiEuZ2xpbnQudjEuRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QaIi5nbGludC52MS5EZWxldGVDb25uZWN0aW9uUmVzcG9uc2USYgoTR2V0Q29ubmVjdGlvbkdyYW50cxIkLmdsaW50LnYxLkdldENvbm5lY3Rpb25HcmFudHNSZXF1ZXN0GiUuZ2xpbnQudjEuR2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlEmIKE1NldENvbm5lY3Rpb25HcmFudHMSJC5nbGludC52MS5TZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBolLmdsaW50LnYxLlNldENvbm5lY3Rpb25HcmFudHNSZXNwb25zZUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_folder, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.Connection
@@ -356,6 +358,79 @@ export const DeleteConnectionResponseSchema: GenMessage<DeleteConnectionResponse
   messageDesc(file_glint_v1_connection, 13);
 
 /**
+ * @generated from message glint.v1.GetConnectionGrantsRequest
+ */
+export type GetConnectionGrantsRequest = Message<"glint.v1.GetConnectionGrantsRequest"> & {
+  /**
+   * @generated from field: string connection_id = 1;
+   */
+  connectionId: string;
+};
+
+/**
+ * Describes the message glint.v1.GetConnectionGrantsRequest.
+ * Use `create(GetConnectionGrantsRequestSchema)` to create a new message.
+ */
+export const GetConnectionGrantsRequestSchema: GenMessage<GetConnectionGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_connection, 14);
+
+/**
+ * @generated from message glint.v1.GetConnectionGrantsResponse
+ */
+export type GetConnectionGrantsResponse = Message<"glint.v1.GetConnectionGrantsResponse"> & {
+  /**
+   * Everyone first, then groups, then users, each by name.
+   *
+   * @generated from field: repeated glint.v1.Principal principals = 1;
+   */
+  principals: Principal[];
+};
+
+/**
+ * Describes the message glint.v1.GetConnectionGrantsResponse.
+ * Use `create(GetConnectionGrantsResponseSchema)` to create a new message.
+ */
+export const GetConnectionGrantsResponseSchema: GenMessage<GetConnectionGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_connection, 15);
+
+/**
+ * @generated from message glint.v1.SetConnectionGrantsRequest
+ */
+export type SetConnectionGrantsRequest = Message<"glint.v1.SetConnectionGrantsRequest"> & {
+  /**
+   * @generated from field: string connection_id = 1;
+   */
+  connectionId: string;
+
+  /**
+   * Only who: names and the rest are ignored.
+   *
+   * @generated from field: repeated glint.v1.Principal principals = 2;
+   */
+  principals: Principal[];
+};
+
+/**
+ * Describes the message glint.v1.SetConnectionGrantsRequest.
+ * Use `create(SetConnectionGrantsRequestSchema)` to create a new message.
+ */
+export const SetConnectionGrantsRequestSchema: GenMessage<SetConnectionGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_connection, 16);
+
+/**
+ * @generated from message glint.v1.SetConnectionGrantsResponse
+ */
+export type SetConnectionGrantsResponse = Message<"glint.v1.SetConnectionGrantsResponse"> & {
+};
+
+/**
+ * Describes the message glint.v1.SetConnectionGrantsResponse.
+ * Use `create(SetConnectionGrantsResponseSchema)` to create a new message.
+ */
+export const SetConnectionGrantsResponseSchema: GenMessage<SetConnectionGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_connection, 17);
+
+/**
  * @generated from enum glint.v1.SslMode
  */
 export enum SslMode {
@@ -461,6 +536,9 @@ export const ConnectionService: GenService<{
     output: typeof GetConnectionResponseSchema;
   },
   /**
+   * ListConnections returns the connections the caller can query. Admins can
+   * query them all.
+   *
    * @generated from rpc glint.v1.ConnectionService.ListConnections
    */
   listConnections: {
@@ -483,6 +561,27 @@ export const ConnectionService: GenService<{
     methodKind: "unary";
     input: typeof DeleteConnectionRequestSchema;
     output: typeof DeleteConnectionResponseSchema;
+  },
+  /**
+   * Who is granted Can query on a connection: choosing it, reading its schema,
+   * and writing SQL on it. Admins can query every connection. For admins.
+   *
+   * @generated from rpc glint.v1.ConnectionService.GetConnectionGrants
+   */
+  getConnectionGrants: {
+    methodKind: "unary";
+    input: typeof GetConnectionGrantsRequestSchema;
+    output: typeof GetConnectionGrantsResponseSchema;
+  },
+  /**
+   * Replaces who is granted Can query on a connection. For admins.
+   *
+   * @generated from rpc glint.v1.ConnectionService.SetConnectionGrants
+   */
+  setConnectionGrants: {
+    methodKind: "unary";
+    input: typeof SetConnectionGrantsRequestSchema;
+    output: typeof SetConnectionGrantsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_glint_v1_connection, 0);

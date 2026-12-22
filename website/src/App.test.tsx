@@ -111,6 +111,9 @@ test('opens the playground without a session or any API call', async () => {
 
 test('the header has Browse but no Query tab, and New makes a chart or a dashboard', async () => {
   api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listConnections.mockResolvedValue({
+    connections: [{ id: 'c1', name: 'Shop', host: 'db', port: 5432, database: 'shop', username: 'reader' }],
+  });
   api.listFolders.mockResolvedValue({
     folders: [
       { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
@@ -155,6 +158,17 @@ test('the header has no Settings for anyone else', async () => {
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
   expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse']);
+});
+
+test('New › Chart says why it’s off when there’s no database to query', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  fireEvent.click(await screen.findByRole('button', { name: 'New' }));
+  const chart = await screen.findByRole('menuitem', { name: 'Chart' });
+  expect(chart.hasAttribute('data-disabled')).toBe(true);
+  fireEvent.mouseEnter(chart);
+  expect(await screen.findByText(/Ask an admin for Can query on one/)).toBeTruthy();
 });
 
 test('Viewers get no New, since they can’t create anything', async () => {
