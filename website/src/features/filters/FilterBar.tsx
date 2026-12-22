@@ -16,7 +16,7 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
     return null;
   }
   return (
-    <Group gap="xs" role="group" aria-label="Chart filters">
+    <Group gap="xs" justify="flex-end" role="group" aria-label="Chart filters">
       {list.map((filter) => (
         <FilterChip key={filter.id} filter={filter} onChange={onChange} />
       ))}

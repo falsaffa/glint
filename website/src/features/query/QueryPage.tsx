@@ -413,10 +413,6 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
         <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
           <Stack gap="sm" h="100%">
             <Group gap="sm" mih={36}>
-              <FilterBar onChange={rerun} />
-              <Box ml="auto">
-                <FiltersButton onHighlight={setHighlight} />
-              </Box>
               <SegmentedControl
                 aria-label="View results as"
                 data={[
@@ -426,6 +422,11 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
                 value={view}
                 onChange={(value) => dispatch(viewChanged(value as ResultView))}
               />
+              {/* Filters are made for the chart. The ones made apply to the table too. */}
+              {view === 'chart' && <FiltersButton onHighlight={setHighlight} />}
+              <Box ml="auto">
+                <FilterBar onChange={rerun} />
+              </Box>
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}

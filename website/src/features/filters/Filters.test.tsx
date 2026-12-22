@@ -86,6 +86,12 @@ function lastRun() {
   };
 }
 
+/** Opens the Filters panel, which is beside Visualize. */
+function openFilters(name: string) {
+  fireEvent.click(screen.getByRole('radio', { name: 'Visualize' }));
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
 async function choose(chip: string, period: string) {
   fireEvent.click(await screen.findByRole('button', { name: chip }));
   fireEvent.click(await screen.findByRole('button', { name: period }));
@@ -217,7 +223,7 @@ test('a filter only changes conditions of its own kind', async () => {
   await writeSql(sql);
   await screen.findByRole('button', { name: 'Status: paid' });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }));
+  openFilters('Filters (2)');
   expect(await screen.findAllByText('Date')).toHaveLength(2);
   const select = await screen.findByRole('combobox', { name: 'Filter for status in the main query' });
   fireEvent.click(select);
@@ -232,7 +238,7 @@ test('conditions in a CTE wait to be chosen, and one filter can change several',
   await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' });
   expect(within(screen.getByRole('group', { name: 'Chart filters' })).getAllByRole('button')).toHaveLength(1);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }));
+  openFilters('Filters (1)');
   const cte = await screen.findByRole('combobox', { name: 'Filter for created_at in the CTE r' });
   expect((cte as HTMLInputElement).value).toBe('Not a filter');
   fireEvent.click(cte);
@@ -254,7 +260,7 @@ test('a filter whose conditions leave the SQL says so, and won’t run without t
 
   api.findFilters.mockResolvedValue({ targets: [], unreadable: '' });
   await writeSql('SELECT count(*) AS n FROM orders');
-  fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }));
+  openFilters('Filters (1)');
   expect(await screen.findByText('Not found in the SQL. Put its conditions back, or remove it.')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
@@ -270,6 +276,6 @@ test('says why it can’t look for filters', async () => {
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql('SELECT FROM WHERE');
   await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  openFilters('Filters');
   expect(await screen.findByText('Glint couldn’t read this SQL: syntax error.')).toBeTruthy();
 });
