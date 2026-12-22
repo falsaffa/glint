@@ -4,6 +4,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -34,6 +35,34 @@ func TestMigrateTwiceMakesNoFurtherChanges(t *testing.T) {
 	}
 	if second != 0 {
 		t.Fatalf("expected no migrations on the second run, got %d", second)
+	}
+}
+
+// A migration from a branch that merged second can sort before one a database
+// already has. It still runs.
+func TestMigrateAppliesOutOfOrder(t *testing.T) {
+	pool, err := database.Open(t.Context(), testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	sql := func(table string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte("-- +goose Up\nCREATE TABLE " + table + " (id int);\n")}
+	}
+	files := fstest.MapFS{
+		"00001_first.sql":              sql("first"),
+		"20261222120000_from_main.sql": sql("from_main"),
+	}
+	if n, err := database.Migrate(t.Context(), pool, files); err != nil || n != 2 {
+		t.Fatalf("ran %d: %v", n, err)
+	}
+	files["20261222090000_from_a_branch.sql"] = sql("from_a_branch")
+	if n, err := database.Migrate(t.Context(), pool, files); err != nil || n != 1 {
+		t.Fatalf("ran %d: %v", n, err)
+	}
+	if _, err := pool.Exec(t.Context(), "SELECT * FROM from_a_branch"); err != nil {
+		t.Fatal(err)
 	}
 }
 

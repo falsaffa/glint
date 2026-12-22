@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate test lint image
+.PHONY: install secrets dev stop generate migration test lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -17,6 +17,9 @@ generate: ## Regenerate code from proto/, and the JSON Schema for chart configs
 	website/node_modules/.bin/buf lint proto
 	website/node_modules/.bin/buf generate proto --template proto/buf.gen.yaml
 	cd website && npx vitest run src/charts/schema.test.ts --update
+
+migration: ## Add a migration named by the time, as in `make migration name=add_widgets`
+	./scripts/new-migration.sh "$(name)"
 
 test: ## Run all tests
 	docker compose --profile test up --detach --wait postgres-test source-test

@@ -43,7 +43,11 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, migrations fs.FS) (int, er
 	db := stdlib.OpenDBFromPool(pool)
 	defer db.Close()
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations, goose.WithSessionLocker(locker))
+	// Migrations are named by when they were made, so two branches can each add
+	// one. Whichever merges second may sort before one a database already has,
+	// so it's applied anyway, rather than refused as missing.
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations,
+		goose.WithSessionLocker(locker), goose.WithAllowOutofOrder(true))
 	if err != nil {
 		return 0, fmt.Errorf("load migrations: %w", err)
 	}

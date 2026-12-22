@@ -17,6 +17,7 @@ Read before starting work:
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434) |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code after changing `proto/`, or the chart config |
+| `make migration name=add_widgets` | Add a migration named by the current time |
 | `make image` | Build the Docker image |
 
 ## Layout
@@ -24,6 +25,9 @@ Read before starting work:
 - `proto/`: API definitions. Never edit the generated code in `backend/gen` or `website/src/gen`.
 - `backend/`: Go server. `cmd/glint` wires it together; packages live in `internal/`.
 - `backend/migrations/`: goose SQL files, run on startup. Never edit one that has been merged; add a new one.
+  - Name new migrations by the time they were made, in UTC, never with the next serial number: `20261222153000_add_widgets.sql`, made with `make migration`. Several branches can then add migrations at once without clashing. `00001` to `00014` keep their names, and a test enforces the rest.
+  - Glint applies a migration even when it sorts before one a database already has, so merge order doesn't matter.
+  - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
