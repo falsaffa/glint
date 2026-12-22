@@ -16,7 +16,7 @@ import {
   Text,
   Tooltip,
 } from '@mantine/core';
-import { useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
+import { useHotkeys, useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
@@ -271,6 +271,19 @@ export function Workspace({ connection, connections, onConnectionChange, dashboa
       start();
     }
   }
+
+  // ⌘ or Ctrl + Enter runs from anywhere on the page, such as with the SQL hidden. The
+  // SQL editor handles its own, and Mantine ignores keys typed into fields. Not in a dialog.
+  useHotkeys([
+    [
+      'mod+Enter',
+      () => {
+        if (!document.activeElement?.closest('[role="dialog"]')) {
+          run();
+        }
+      },
+    ],
+  ]);
 
   /** Runs again with new filter periods, in place of any run still going. */
   function rerun() {

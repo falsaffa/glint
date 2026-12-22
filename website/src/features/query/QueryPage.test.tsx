@@ -189,6 +189,19 @@ test('runs a query while the SQL is hidden', async () => {
   await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
 });
 
+test('⌘ or Ctrl + Enter runs from anywhere, such as with the SQL hidden', async () => {
+  api.runQuery.mockResolvedValue(oneRow('found'));
+  renderPage();
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT 1' } });
+  const toggle = screen.getByRole('button', { name: 'SQL editor' });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
+  // jsdom has no Mac keyboard, so ⌘ is Ctrl here.
+  fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter', ctrlKey: true });
+  expect(await screen.findByText('found')).toBeTruthy();
+  expect(api.runQuery).toHaveBeenCalledTimes(1);
+});
+
 const table = (columns: [name: string, type: string][], ...rows: string[][]) => ({
   outcome: {
     case: 'result',
