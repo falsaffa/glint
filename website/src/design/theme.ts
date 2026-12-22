@@ -26,8 +26,8 @@ import type { CSSProperties } from 'react';
 /**
  * Glint's primary color: a violet, between Mantine's violet and grape. It's the
  * color of what Glint itself does, such as links, the main button, and what's
- * chosen, and is kept apart from the blue that starts the chart palette, so
- * data never looks like a control. See docs/design-system/color.md.
+ * chosen, and the first color of every chart, in charts/theme.ts. See
+ * docs/design-system/color.md.
  */
 const glint: MantineColorsTuple = [
   '#f4effe',

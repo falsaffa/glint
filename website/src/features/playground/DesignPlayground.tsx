@@ -19,12 +19,14 @@ import {
   Text,
   Title,
   UnstyledButton,
+  useComputedColorScheme,
   useMantineColorScheme,
   type MantineColorScheme,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 
 import { usePictureColors } from '../../charts/form/ChartTypePicker';
+import { chartThemes } from '../../charts/theme';
 import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
 
@@ -83,11 +85,12 @@ const typeScale = [
 
 /** Color and type: what everything else is drawn with. */
 function Foundations() {
+  const chartPalette = chartThemes[useComputedColorScheme('light')].palette;
   return (
     <Stack gap={48}>
       <Section
         title="Color"
-        intro="One color of Glint’s own, a violet between Mantine’s violet and grape, for what Glint does: links, the main button, and what’s chosen. It’s far from the blue that starts the chart palette, so data never looks like a control. Everything else is gray, and the other colors each have one meaning."
+        intro="One color of Glint’s own, a violet between Mantine’s violet and grape, for what Glint does: links, the main button, and what’s chosen. Charts start with it too, so a chart is Glint’s from its first series. Everything else is gray, and the other colors each have one meaning."
       >
         <Stack gap="xs">
           {swatches.map((name) => (
@@ -106,6 +109,19 @@ function Foundations() {
             </Group>
           ))}
         </Stack>
+        <Group gap="md" wrap="nowrap">
+          <Text size="sm" fw={500} w={70}>
+            charts
+          </Text>
+          <Group gap={0} wrap="nowrap" style={{ borderRadius: 'var(--mantine-radius-md)', overflow: 'hidden' }}>
+            {chartPalette.map((color) => (
+              <Box key={color} w={36} h={28} bg={color} title={color} />
+            ))}
+          </Group>
+          <Text size="xs" c="dimmed">
+            Series, in this order, never cycled. Past eight, gray.
+          </Text>
+        </Group>
         <Group gap="sm">
           <Button>Run</Button>
           <Button variant="default">Cancel</Button>

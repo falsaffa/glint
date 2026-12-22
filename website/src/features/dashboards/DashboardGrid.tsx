@@ -253,8 +253,8 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, children }: Pr
           style={{
             ...area(dragged.place),
             borderRadius: 'var(--mantine-radius-default)',
-            border: '2px dashed var(--mantine-color-blue-filled)',
-            background: 'var(--mantine-color-blue-light)',
+            border: '2px dashed var(--mantine-primary-color-filled)',
+            background: 'var(--mantine-primary-color-light)',
           }}
         />
       )}

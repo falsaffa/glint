@@ -6,7 +6,10 @@ export interface ChartTheme {
   mutedText: string;
   gridLine: string;
   axisLine: string;
-  /** In a fixed order that keeps neighbors distinct for people with color blindness. */
+  /**
+   * In a fixed order that keeps neighbors distinct for people with color
+   * blindness. It starts with Glint's own violet: see docs/design-system/color.md.
+   */
   palette: string[];
   /** For series beyond the palette. Repeating colors would make two series look like one. */
   extra: string;
@@ -19,7 +22,8 @@ export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
     mutedText: '#666666',
     gridLine: '#e7e7e7',
     axisLine: '#c2c2c2',
-    palette: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+    // violet (Glint 6), orange, aqua, yellow, pink, green, sky, red
+    palette: ['#7a45e0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#0a9bc4', '#ec4647'],
     extra: '#9c9c9c',
   },
   dark: {
@@ -28,7 +32,8 @@ export const chartThemes: Record<'light' | 'dark', ChartTheme> = {
     mutedText: '#a8a8a8',
     gridLine: '#383838',
     axisLine: '#555555',
-    palette: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+    // The same hues, stepped for the dark surface. Violet is Glint 4.
+    palette: ['#9669ea', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#1aa6d0', '#eb6263'],
     extra: '#8a8a8a',
   },
 };

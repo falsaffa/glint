@@ -121,7 +121,7 @@ export function DashboardBox({ chart, run, editing }: Props) {
         </Tooltip>
       )}
       {editing && editing.linkedTo.length > 0 && (
-        <Text size="xs" c="blue" truncate="end" title={`Linked to ${editing.linkedTo.join(', ')}`}>
+        <Text size="xs" c="var(--mantine-color-anchor)" truncate="end" title={`Linked to ${editing.linkedTo.join(', ')}`}>
           Linked to {editing.linkedTo.join(', ')}
         </Text>
       )}

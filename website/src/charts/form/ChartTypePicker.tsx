@@ -56,7 +56,7 @@ export function ChartTypeCard({ type, onChange }: { type: ChartType; onChange: (
               {current.description}
             </Text>
           </Stack>
-          <Text size="sm" c="blue" fw={500}>
+          <Text size="sm" c="var(--mantine-color-anchor)" fw={500}>
             Change
           </Text>
         </Group>
