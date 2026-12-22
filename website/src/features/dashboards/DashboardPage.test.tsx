@@ -387,3 +387,11 @@ test('with Viewer access, Edit says why it’s off, and E does nothing', async (
   fireEvent.mouseEnter(edit);
   expect(await screen.findByText('You can only view this dashboard.')).toBeTruthy();
 });
+
+test('an arrow beside the name goes back to the dashboard’s folder', async () => {
+  api.getDashboard.mockResolvedValue(sales([]));
+  const { router } = renderPage();
+  const back = await screen.findByRole('link', { name: /^Back to/ });
+  fireEvent.click(back);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/browse/f'));
+});

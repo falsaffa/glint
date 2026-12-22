@@ -183,20 +183,18 @@ test('the header has no Settings for anyone else', async () => {
   expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse']);
 });
 
-test('the header marks Browse while in it, and shows an open chart beside the pages instead', async () => {
+test('the header marks Browse while in it, but not while a chart is open', async () => {
   api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
   api.listFolders.mockResolvedValue({ folders: [] });
   api.listConnections.mockResolvedValue({ connections: [] });
   const { router } = renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  expect(within(nav).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBe('page');
-  expect(screen.queryByText('Chart:')).toBeNull();
+  const browse = within(nav).getByRole('link', { name: 'Browse' });
+  expect(browse.getAttribute('aria-current')).toBe('page');
 
   await act(() => router.navigate('/query'));
-  // A chart isn't in Browse, so Browse isn't marked: the chart is shown on its own.
-  expect(await screen.findByText('New chart')).toBeTruthy();
-  expect(screen.getByText('Chart:')).toBeTruthy();
-  expect(within(nav).getByRole('link', { name: 'Browse' }).getAttribute('aria-current')).toBeNull();
+  // A chart isn't in Browse: its page has its own way back, to its folder.
+  await waitFor(() => expect(browse.getAttribute('aria-current')).toBeNull());
 });
 
 test('New › Chart says why it’s off when there’s no database to query', async () => {

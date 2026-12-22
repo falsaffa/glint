@@ -1,10 +1,7 @@
-import { AppShell, Group, Text, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { AppShell, Group, Text, UnstyledButton } from '@mantine/core';
 import { useWindowScroll } from '@mantine/hooks';
 import { Link, useLocation } from 'react-router';
 
-import { chartIconOf } from '../../components/chartIcons';
-import { DashboardIcon } from '../../components/icons';
-import { useAppSelector } from '../../store';
 import { BookmarksMenu } from '../bookmarks/BookmarksMenu';
 import type { CurrentUser } from '../session/sessionSlice';
 import { UserMenu } from '../session/UserMenu';
@@ -16,29 +13,6 @@ const pages = [
 ];
 
 /**
- * The chart or dashboard that's open, to show beside the pages, since it isn't
- * one of them. Null anywhere else, and until its name is known.
- */
-function useOpenItem(pathname: string) {
-  const query = useAppSelector((state) => state.query);
-  const dashboard = useAppSelector((state) => state.dashboard);
-  const chartType = query.chart?.config.type ?? query.saved?.draft.config.type;
-  const chart = (name: string) => ({ kind: 'Chart', name, Icon: chartIconOf(chartType) });
-  if (/^\/dashboards\/[^/]+\/charts\//.test(pathname) || pathname.startsWith('/query')) {
-    return chart(query.name || 'New chart');
-  }
-  if (pathname.startsWith('/charts/')) {
-    const name = query.name || query.saved?.name;
-    return name ? chart(name) : null;
-  }
-  if (pathname.startsWith('/dashboards/')) {
-    const name = dashboard.draft?.name || dashboard.saved?.name;
-    return name ? { kind: 'Dashboard', name, Icon: DashboardIcon } : null;
-  }
-  return null;
-}
-
-/**
  * The bar across the top, in three parts: Glint's name, the pages in a
  * rounded track in the middle, and the user's own things on the right.
  * See docs/design-system/navigation.md.
@@ -46,30 +20,17 @@ function useOpenItem(pathname: string) {
 export function Header({ user }: { user: CurrentUser }) {
   const { pathname } = useLocation();
   const [scroll] = useWindowScroll();
-  const open = useOpenItem(pathname);
   return (
     <AppShell.Header className="glint-header-root" data-scrolled={scroll.y > 0 || undefined}>
       <div className="glint-header">
-        <div className="glint-header-start">
-          <UnstyledButton component={Link} to="/">
-            <Group gap={8} wrap="nowrap">
-              <Mark />
-              <Text component="span" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
-                Glint
-              </Text>
-            </Group>
-          </UnstyledButton>
-          {/* Where you are, when it isn't one of the pages. */}
-          {open && (
-            <div className="glint-place">
-              <open.Icon />
-              <span className="glint-place-name">
-                <VisuallyHidden>{open.kind}: </VisuallyHidden>
-                {open.name}
-              </span>
-            </div>
-          )}
-        </div>
+        <UnstyledButton component={Link} to="/" style={{ justifySelf: 'start' }}>
+          <Group gap={8} wrap="nowrap">
+            <Mark />
+            <Text component="span" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
+              Glint
+            </Text>
+          </Group>
+        </UnstyledButton>
 
         <nav className="glint-nav glint-lift" aria-label="Main">
           <BookmarksMenu />

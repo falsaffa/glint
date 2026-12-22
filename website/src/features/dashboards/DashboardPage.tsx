@@ -19,6 +19,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { BackToFolder } from '../../components/BackLink';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { kindNames, type Kind } from '../filters/value';
@@ -209,42 +210,45 @@ export function DashboardPage() {
   return (
     <Stack>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
-        {draft ? (
-          <Stack gap="xs" flex={1} maw={640}>
-            <TextInput
-              aria-label="Dashboard name"
-              value={draft.name}
-              onChange={(event) => dispatch(dashboardNamed(event.currentTarget.value))}
-              maxLength={100}
-              size="md"
-              fw={700}
-              error={!draft.name.trim() && 'Give the dashboard a name.'}
-            />
-            <Textarea
-              aria-label="Description"
-              placeholder="Description"
-              value={draft.description}
-              onChange={(event) => dispatch(dashboardDescribed(event.currentTarget.value))}
-              maxLength={1000}
-              autosize
-              minRows={1}
-              maxRows={4}
-              size="sm"
-            />
-          </Stack>
-        ) : (
-          <div>
-            <Group gap="xs" wrap="nowrap">
-              <Title order={2}>{saved.name}</Title>
-              <BookmarkButton target={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
-            </Group>
-            {saved.description && (
-              <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
-                {saved.description}
-              </Text>
-            )}
-          </div>
-        )}
+        <Group gap="xs" align="flex-start" wrap="nowrap" flex={1} miw={0}>
+          <BackToFolder folderId={(draft ?? saved).folderId} />
+          {draft ? (
+            <Stack gap="xs" flex={1} maw={640}>
+              <TextInput
+                aria-label="Dashboard name"
+                value={draft.name}
+                onChange={(event) => dispatch(dashboardNamed(event.currentTarget.value))}
+                maxLength={100}
+                size="md"
+                fw={700}
+                error={!draft.name.trim() && 'Give the dashboard a name.'}
+              />
+              <Textarea
+                aria-label="Description"
+                placeholder="Description"
+                value={draft.description}
+                onChange={(event) => dispatch(dashboardDescribed(event.currentTarget.value))}
+                maxLength={1000}
+                autosize
+                minRows={1}
+                maxRows={4}
+                size="sm"
+              />
+            </Stack>
+          ) : (
+            <div>
+              <Group gap="xs" wrap="nowrap">
+                <Title order={2}>{saved.name}</Title>
+                <BookmarkButton target={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
+              </Group>
+              {saved.description && (
+                <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+                  {saved.description}
+                </Text>
+              )}
+            </div>
+          )}
+        </Group>
         {draft ? (
           <Group gap="xs" wrap="nowrap">
             <Menu position="bottom-end">

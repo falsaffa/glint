@@ -26,6 +26,7 @@ import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
+import { BackLink, BackToFolder } from '../../components/BackLink';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { atLeast } from '../folders/foldersSlice';
 import { useRole } from '../session/useRole';
@@ -229,7 +230,7 @@ export function Workspace({
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
-  const { sql, running, view, runOnOpen, saved } = useAppSelector((state) => state.query);
+  const { sql, running, view, runOnOpen, saved, editing } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   // A chart whose database was deleted opens where one can be chosen.
@@ -507,7 +508,15 @@ export function Workspace({
       {!dashboardControls && <LeaveGuard />}
       {above}
       <Group gap="md" wrap="nowrap">
-        <ChartHeading />
+        <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
+          {/* A dashboard's chart lives in the dashboard; a saved chart, in its folder. A new chart is in neither yet. */}
+          {editing ? (
+            <BackLink to={`/dashboards/${editing.dashboardId}`} label="Back to the dashboard" />
+          ) : (
+            saved && <BackToFolder folderId={saved.folderId} />
+          )}
+          <ChartHeading />
+        </Group>
         <Group gap="xs" wrap="nowrap">
           {dashboardControls ?? (
             <>
@@ -521,8 +530,8 @@ export function Workspace({
       </Group>
       {locked ? (
         <Alert color="gray" py="xs">
-          You can’t query this chart’s database, so its SQL is read-only. You can still change how it’s drawn, its
-          name, and its description.
+          You can’t query this chart’s database, so its SQL is read-only. You can still change how it’s drawn, its name,
+          and its description.
         </Alert>
       ) : (
         (saved || dashboardControls) &&
@@ -615,22 +624,25 @@ function ChartViewer() {
   }
   return (
     <Stack gap="sm">
-      <div>
-        <Group gap="xs" wrap="nowrap">
-          <Title order={3}>{saved.name || 'Untitled chart'}</Title>
-          <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />
-        </Group>
-        {saved.description && (
-          <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
-            {saved.description}
+      <Group gap="xs" wrap="nowrap" align="flex-start">
+        <BackToFolder folderId={saved.folderId} />
+        <div>
+          <Group gap="xs" wrap="nowrap">
+            <Title order={3}>{saved.name || 'Untitled chart'}</Title>
+            <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />
+          </Group>
+          {saved.description && (
+            <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+              {saved.description}
+            </Text>
+          )}
+          <Text size="xs" c="dimmed" mt={4}>
+            {role === 'viewer'
+              ? 'You can view this chart and change its filters.'
+              : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
           </Text>
-        )}
-        <Text size="xs" c="dimmed" mt={4}>
-          {role === 'viewer'
-            ? 'You can view this chart and change its filters.'
-            : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
-        </Text>
-      </div>
+        </div>
+      </Group>
       {!connectionId && (
         <Alert color="yellow" py="xs">
           This chart’s database connection was deleted. Someone who can edit it needs to choose another.
