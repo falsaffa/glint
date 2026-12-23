@@ -21,7 +21,7 @@ test('someone adds a passkey on their Account page, and signs in with it', async
 
   // They join with the provider.
   await page.goto(link);
-  await page.getByRole('link', { name: 'Continue with PocketID' }).click();
+  await page.getByRole('link', { name: 'Continue with Acme SSO' }).click();
   await expect(page.getByRole('link', { name: /^Continue as/ })).toBeVisible();
   const authorize = new URL(page.url());
   authorize.searchParams.set('email', person.email);
@@ -56,7 +56,7 @@ test("an admin's sign-in link lets someone add a passkey, once", async ({ page, 
   // The admin makes them a sign-in link, to send another way.
   await page.goto('/settings/users');
   const row = page.getByRole('row', { name: new RegExp(person.name) });
-  await expect(row.getByText('PocketID', { exact: true })).toBeVisible();
+  await expect(row.getByText('Acme SSO', { exact: true })).toBeVisible();
   await chooseFromMenu(row.getByRole('button', { name: `Actions for ${person.name}` }), 'Make a sign-in link…');
   const dialog = page.getByRole('dialog', { name: `Sign-in link for ${person.name}` });
   await dialog.getByRole('button', { name: 'Make the link' }).click();
@@ -80,5 +80,5 @@ test("an admin's sign-in link lets someone add a passkey, once", async ({ page, 
   await context.close();
 
   await page.reload();
-  await expect(row.getByText('1 passkey · PocketID')).toBeVisible();
+  await expect(row.getByText('1 passkey · Acme SSO')).toBeVisible();
 });

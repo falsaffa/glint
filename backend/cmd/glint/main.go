@@ -165,13 +165,19 @@ func run(ctx context.Context) error {
 	}()
 	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
 
-	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, []auth.ProviderConfig{{
-		Name:         "pocketid",
-		Label:        "PocketID",
-		IssuerURL:    cfg.PocketID.IssuerURL,
-		ClientID:     cfg.PocketID.ClientID,
-		ClientSecret: cfg.PocketID.ClientSecret,
-	}})
+	var providers []auth.ProviderConfig
+	if cfg.OIDC != nil {
+		providers = append(providers, auth.ProviderConfig{
+			Name:         "oidc",
+			Label:        cfg.OIDC.Name,
+			IssuerURL:    cfg.OIDC.IssuerURL,
+			ClientID:     cfg.OIDC.ClientID,
+			ClientSecret: cfg.OIDC.ClientSecret,
+		})
+	} else {
+		slog.Info("GLINT_OIDC_ISSUER isn't set, so people sign in only with passkeys")
+	}
+	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, providers)
 	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL, SignInLinks: signIn.Store()}
 	if setUp, err := signIn.Store().IsSetUp(ctx); err != nil {
 		return err
@@ -179,9 +185,12 @@ func run(ctx context.Context) error {
 		// The link itself is never logged, since logs are often sent elsewhere.
 		slog.Warn("Glint isn't set up yet. To get the link that sets it up, run: glint setup-link")
 	}
-	// The people who signed in with PocketID before identities had issuers.
-	if err := signIn.Store().AdoptIssuer(ctx, "pocketid", cfg.PocketID.IssuerURL); err != nil {
-		return err
+	// The people who signed in with PocketID before identities had issuers
+	// go on signing in with it, if it's the identity provider now.
+	if cfg.OIDC != nil {
+		if err := signIn.Store().AdoptIssuer(ctx, "pocketid", cfg.OIDC.IssuerURL); err != nil {
+			return err
+		}
 	}
 	if cfg.Email == nil {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")

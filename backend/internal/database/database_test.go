@@ -311,8 +311,8 @@ func TestExistingUsersKeepTheirIdentities(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 
-	// On startup, Glint gives them the issuer of the PocketID it signs in
-	// with, and they sign in as before.
+	// On startup, Glint gives them the identity provider's issuer, so when
+	// that's the same PocketID, they sign in as before.
 	store := auth.NewStore(pool)
 	if err := store.AdoptIssuer(ctx, "pocketid", "https://id.example.com"); err != nil {
 		t.Fatal(err)

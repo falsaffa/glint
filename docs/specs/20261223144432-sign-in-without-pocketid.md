@@ -1,6 +1,6 @@
 # Sign in without PocketID
 
-Status: Building: steps 1 to 3 of 4 are built
+Status: Built: all four steps. A real PocketID as the identity provider is still to be tried by hand.
 
 ## Goal
 
@@ -167,8 +167,8 @@ New tables, through new migrations. Merged ones aren't edited.
 - [x] Unticking Make changes takes those tools away, and Disconnect ends an app's access at once.
 - [x] Glint fetches no metadata document from an address that isn't on its allowlist, or is on a private network.
 - [ ] A real PocketID, set up as the identity provider, signs people in, and an existing Glint's PocketID users go on signing in with it. (Run by hand.)
-- [ ] Glint starts and works with no PocketID, and no `GLINT_POCKETID_*` setting.
-- [ ] Its main journeys have end-to-end tests: setting up, signing in with a passkey, joining with a passkey and with the identity provider, and approving an AI app.
+- [x] Glint starts and works with no PocketID, and no `GLINT_POCKETID_*` setting.
+- [x] Its main journeys have end-to-end tests: setting up, signing in with a passkey, joining with a passkey and with the identity provider, and approving an AI app.
 
 ## Build Order
 

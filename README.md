@@ -8,16 +8,26 @@ You need Go, Node, Docker, and the [1Password CLI](https://developer.1password.c
 
 ```sh
 make install
-make secrets   # creates a "Glint" vault in 1Password and registers Glint with PocketID
+make secrets   # creates a "Glint" vault in 1Password, with the local secrets
 make dev
 ```
 
-The first time:
+The first time, `make dev` prints a setup link. Open it, enter your name and email, and create a passkey: that makes you the local Glint's Admin.
 
-1. Open http://localhost:1411/setup and create your local PocketID account with a passkey.
-2. Open http://localhost:1228 and sign in with PocketID.
+If your local Glint was set up with PocketID, which it no longer uses, run `make sign-in-link email=you@example.com` and open the link to add a passkey.
 
-Run `make secrets` again whenever `dev.env` gains a secret, or if you delete PocketID's Docker volume.
+Run `make secrets` again whenever `dev.env` gains a secret.
+
+## Sign in with an identity provider
+
+People sign in with passkeys, which Glint keeps itself. Glint never stores passwords. To let them sign in with your own identity provider too, such as PocketID, Okta, or Keycloak, register Glint with it as a confidential client:
+
+- Callback: `{GLINT_BASE_URL}/auth/oidc/callback`, such as `https://glint.example.com/auth/oidc/callback`
+- Scopes: `openid profile email`
+
+Then set `GLINT_OIDC_ISSUER` to its issuer address, `GLINT_OIDC_CLIENT_ID` and `GLINT_OIDC_CLIENT_SECRET` to what it gave Glint, and `GLINT_OIDC_NAME` to the name on Glint's buttons, such as `Acme SSO`. People still join only by invitation.
+
+A Glint that used `GLINT_POCKETID_*` settings won't start until they're replaced by these. With the same PocketID as the issuer, its people go on signing in as before.
 
 ## Connect an AI app
 

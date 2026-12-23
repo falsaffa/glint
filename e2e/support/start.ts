@@ -1,9 +1,9 @@
-// Starts everything the tests need: new databases, the stand-in for PocketID,
+// Starts everything the tests need: new databases, the stand-in for the identity provider,
 // and the real Glint server with the built website. Playwright runs this.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 
-import { client, startPocketID } from './pocketid.ts';
+import { client, startProvider } from './provider.ts';
 import { glintBinary, glintEnvironment } from './settings.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -21,7 +21,7 @@ function newDatabase(service: string, name: string) {
 }
 
 // First, since it fails if another run has the port. That run's databases are then left alone.
-const pocketID = await startPocketID();
+const provider = await startProvider();
 newDatabase('postgres-test', 'glint_e2e');
 newDatabase('source-test', 'glint_e2e_source');
 psql('source-test', 'glint_e2e_source', readFileSync(new URL('sample.sql', import.meta.url), 'utf8'));
@@ -37,8 +37,8 @@ glint.on('exit', (code) => {
   if (!stopping) {
     console.error(readFileSync(`${state}glint.log`, 'utf8'));
   }
-  pocketID.closeAllConnections();
-  pocketID.close();
+  provider.closeAllConnections();
+  provider.close();
   process.exitCode = code ?? 1;
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

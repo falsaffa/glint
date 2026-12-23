@@ -68,7 +68,7 @@ test('an AI app is approved in Glint, works for the person, and stops when they 
   await theirs.goto(authorize.href);
 
   // They sign in, and come back to what the app asked.
-  await theirs.getByRole('link', { name: 'Sign in with PocketID' }).click();
+  await theirs.getByRole('link', { name: 'Sign in with Acme SSO' }).click();
   // Before they sign in, Glint asks who they are.
   problems.expect(/error response: 401 .*(GetCurrentUser|GetChartColors)$/);
   await expect(theirs.getByRole('link', { name: /^Continue as/ })).toBeVisible();

@@ -1,10 +1,10 @@
 #!/bin/sh
-# Starts Postgres, PocketID, the backend, and the website. Run it through `make dev`,
+# Starts Postgres, the backend, and the website. Run it through `make dev`,
 # which supplies the secrets.
 set -eu
 cd "$(dirname "$0")/.."
 
-docker compose --profile dev up --detach --wait postgres pocketid
+docker compose --profile dev up --detach --wait postgres
 (cd backend && go build -o bin/glint ./cmd/glint)
 # A new Glint prints the link that sets it up. One that's set up says nothing.
 backend/bin/glint setup-link 2>/dev/null || true

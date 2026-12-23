@@ -74,7 +74,7 @@ func newMCPApp(t *testing.T) *mcpApp {
 	mcpListener, mcpURL := listen(t)
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), site, []auth.ProviderConfig{{
-		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
+		Name: "oidc", Label: "Acme SSO", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
 	}})
 	store := settings.NewStore(pool)
 	services := server.Services{

@@ -311,7 +311,7 @@ function GroupsDialog({
   );
 }
 
-/** How someone signs in, such as "2 passkeys · PocketID". */
+/** How someone signs in, such as "2 passkeys · Acme SSO". */
 function waysIn(user: Account, providerLabel: string) {
   const ways = [];
   if (user.passkeys > 0) {

@@ -21,7 +21,7 @@ test("joining takes the invitation's link, not only the invited email", async ({
   };
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Sign in with PocketID' }).click();
+  await page.getByRole('link', { name: 'Sign in with Acme SSO' }).click();
   await signInAsThem();
   await expect(page.getByText('If you have an invitation, open its link to join')).toBeVisible();
   // Nobody is signed in yet, and Glint is told so.
@@ -31,7 +31,7 @@ test("joining takes the invitation's link, not only the invited email", async ({
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Join Glint' })).toBeVisible();
   await expect(page.getByText('invited you to join as a Viewer')).toBeVisible();
-  await page.getByRole('link', { name: 'Continue with PocketID' }).click();
+  await page.getByRole('link', { name: 'Continue with Acme SSO' }).click();
   await signInAsThem();
   await expect(page.getByRole('link', { name: 'Browse' })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(person.name) })).toBeVisible();

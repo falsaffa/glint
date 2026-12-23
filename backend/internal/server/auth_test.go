@@ -136,7 +136,7 @@ func newApp(t *testing.T) *app {
 	base := &url.URL{Scheme: "http", Host: net.JoinHostPort("localhost", port)}
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), base, []auth.ProviderConfig{{
-		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
+		Name: "oidc", Label: "Acme SSO", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
 	}})
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
 	srv := server.New("", server.WithWebsite(server.API(a, server.Services{}, ok, broken), web))
@@ -159,7 +159,7 @@ func browser(t *testing.T) *http.Client {
 // new Glint, it signs in with a setup link, which makes them its Admin.
 func (a *app) signIn(t *testing.T, client *http.Client) *url.URL {
 	t.Helper()
-	from := a.url + "/auth/pocketid/login"
+	from := a.url + "/auth/oidc/login"
 	if setUp, err := a.auth.Store().IsSetUp(t.Context()); err != nil {
 		t.Fatal(err)
 	} else if !setUp {
@@ -317,10 +317,10 @@ func TestFailedSignInsCreateNothing(t *testing.T) {
 		path   string
 		reason string
 	}{
-		"denied by provider": {func(f *fakeProvider) { f.deny = true }, "/auth/pocketid/login", "denied"},
-		"wrong nonce":        {func(f *fakeProvider) { f.nonce = "other" }, "/auth/pocketid/login", "failed"},
-		"forged callback":    {func(*fakeProvider) {}, "/auth/pocketid/callback?code=the-code&state=forged", "failed"},
-		"empty state":        {func(*fakeProvider) {}, "/auth/pocketid/callback?code=the-code&state=", "failed"},
+		"denied by provider": {func(f *fakeProvider) { f.deny = true }, "/auth/oidc/login", "denied"},
+		"wrong nonce":        {func(f *fakeProvider) { f.nonce = "other" }, "/auth/oidc/login", "failed"},
+		"forged callback":    {func(*fakeProvider) {}, "/auth/oidc/callback?code=the-code&state=forged", "failed"},
+		"empty state":        {func(*fakeProvider) {}, "/auth/oidc/callback?code=the-code&state=", "failed"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -422,7 +422,7 @@ func TestInvitationLinksLetPeopleJoin(t *testing.T) {
 	// With it, they join with the invitation's role, whatever their email is there.
 	a.provider.email = "ada@elsewhere.example.com"
 	client := browser(t)
-	res, err := client.Get(a.url + "/auth/pocketid/login?invite=ada-link")
+	res, err := client.Get(a.url + "/auth/oidc/login?invite=ada-link")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func TestInvitationLinksLetPeopleJoin(t *testing.T) {
 	// The link works once, and says so.
 	a.provider.subject = "subject-other"
 	for token, reason := range map[string]string{"ada-link": "link_used", "unknown": "link_invalid", "a.b": "link_invalid"} {
-		res, err := browser(t).Get(a.url + "/auth/pocketid/login?invite=" + url.QueryEscape(token))
+		res, err := browser(t).Get(a.url + "/auth/oidc/login?invite=" + url.QueryEscape(token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -464,5 +464,39 @@ func TestInvitationLinksLetPeopleJoin(t *testing.T) {
 	res.Body.Close()
 	if string(page) != "website" {
 		t.Fatalf("got %q", page)
+	}
+}
+
+func TestWithoutAProviderPeopleUsePasskeys(t *testing.T) {
+	pool, err := database.Open(t.Context(), testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(t.Context(), pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	a := auth.New(auth.NewStore(pool), &url.URL{Scheme: "http", Host: "localhost:1228"}, nil)
+	srv := httptest.NewServer(server.API(a, server.Services{}, ok, broken))
+	t.Cleanup(srv.Close)
+
+	res, err := http.Get(srv.URL + "/auth/providers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if strings.TrimSpace(string(body)) != "[]" {
+		t.Fatalf("providers: %s", body)
+	}
+	// Nothing sends anyone to a provider.
+	noRedirects := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err = noRedirects.Get(srv.URL + "/auth/oidc/login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode < 400 || res.Header.Get("Location") != "" {
+		t.Fatalf("signing in with a provider: %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 }

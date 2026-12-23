@@ -6,7 +6,7 @@ install: ## Install dependencies
 	npm --prefix e2e ci
 	cd e2e && npx playwright install chromium
 
-secrets: ## Create the local secrets in 1Password, and register Glint with PocketID
+secrets: ## Create any missing local secrets in 1Password
 	./scripts/setup-secrets.sh
 
 dev: ## Run Glint at http://localhost:1228

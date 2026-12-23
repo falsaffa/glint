@@ -8,7 +8,7 @@ import { dirname } from 'node:path';
 import { chromium, request as requests } from '@playwright/test';
 
 import { call, signIn } from './api.ts';
-import { client } from './pocketid.ts';
+import { client } from './provider.ts';
 import {
   admin,
   adminSession,
@@ -34,7 +34,7 @@ async function setUpGlint() {
   try {
     const page = await browser.newPage({ baseURL: glintURL });
     await page.goto(link);
-    await page.getByRole('link', { name: 'Continue with PocketID' }).click();
+    await page.getByRole('link', { name: 'Continue with Acme SSO' }).click();
     await page.getByRole('link', { name: `Continue as ${admin.name}` }).click();
     await page.getByRole('link', { name: 'Browse' }).waitFor();
     await page.context().storageState({ path: adminSession });

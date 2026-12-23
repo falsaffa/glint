@@ -229,7 +229,7 @@ func TestANewGlintNeedsItsSetupLink(t *testing.T) {
 		t.Fatal("a new Glint says it's set up")
 	}
 	// Whoever signs in first doesn't become its Admin.
-	res, err := browser(t).Get(a.url + "/auth/pocketid/login")
+	res, err := browser(t).Get(a.url + "/auth/oidc/login")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestSettingUpWithTheProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := browser(t)
-	res, err := client.Get(a.url + "/auth/pocketid/login?setup=" + url.QueryEscape(token))
+	res, err := client.Get(a.url + "/auth/oidc/login?setup=" + url.QueryEscape(token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestSettingUpWithTheProvider(t *testing.T) {
 	}
 	// The link is used up.
 	a.provider.subject = "subject-2"
-	res, err = browser(t).Get(a.url + "/auth/pocketid/login?setup=" + url.QueryEscape(token))
+	res, err = browser(t).Get(a.url + "/auth/oidc/login?setup=" + url.QueryEscape(token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +544,7 @@ func TestPeopleManageTheirWaysIn(t *testing.T) {
 	}
 
 	// Linking the provider adds it as a way in.
-	res, err := client.Get(a.url + "/auth/pocketid/login?add")
+	res, err := client.Get(a.url + "/auth/oidc/login?add")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -585,7 +585,7 @@ func TestAnIdentityBelongsToOnePerson(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Ben can't take Tess's identity with his link.
-	res, err := browser(t).Get(a.url + "/auth/pocketid/login?link=" + url.QueryEscape(token))
+	res, err := browser(t).Get(a.url + "/auth/oidc/login?link=" + url.QueryEscape(token))
 	if err != nil {
 		t.Fatal(err)
 	}

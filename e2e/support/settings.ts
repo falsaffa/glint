@@ -2,10 +2,10 @@
 export const glintPort = 1238;
 export const rpcPort = 1239;
 export const mcpPort = 1240;
-export const pocketIDPort = 1241;
+export const providerPort = 1241;
 
 export const glintURL = `http://localhost:${glintPort}`;
-export const pocketIDURL = `http://localhost:${pocketIDPort}`;
+export const providerURL = `http://localhost:${providerPort}`;
 
 /** The stand-in for a customer's database, as Glint connects to it. */
 export const sampleDatabase = { host: 'localhost', port: 5434, database: 'glint_e2e_source', username: 'glint', password: 'test' };
@@ -26,7 +26,7 @@ export const sampleConnection = new URL('../.state/connection.json', import.meta
 export const glintBinary = new URL('../../backend/bin/glint-e2e', import.meta.url).pathname;
 
 /** Glint's settings: only these, so nothing from the developer's own Glint is used. */
-export function glintEnvironment(pocketID: { id: string; secret: string }) {
+export function glintEnvironment(provider: { id: string; secret: string }) {
   return {
     PATH: process.env.PATH,
     GLINT_DATABASE_URL: 'postgres://glint:test@localhost:5433/glint_e2e?sslmode=disable',
@@ -37,8 +37,9 @@ export function glintEnvironment(pocketID: { id: string; secret: string }) {
     GLINT_RPC_PORT: String(rpcPort),
     GLINT_MCP_PORT: String(mcpPort),
     GLINT_WEB_DIR: new URL('../../website/dist', import.meta.url).pathname,
-    GLINT_POCKETID_URL: pocketIDURL,
-    GLINT_POCKETID_CLIENT_ID: pocketID.id,
-    GLINT_POCKETID_CLIENT_SECRET: pocketID.secret,
+    GLINT_OIDC_ISSUER: providerURL,
+    GLINT_OIDC_CLIENT_ID: provider.id,
+    GLINT_OIDC_CLIENT_SECRET: provider.secret,
+    GLINT_OIDC_NAME: 'Acme SSO',
   };
 }

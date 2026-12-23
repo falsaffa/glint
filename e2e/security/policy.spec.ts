@@ -1,4 +1,4 @@
-import { glintURL, pocketIDURL } from '../support/settings.ts';
+import { glintURL, providerURL } from '../support/settings.ts';
 import { expect, test } from '../support/test.ts';
 
 test('a script that got into the page doesn’t run', async ({ page, problems }) => {
@@ -38,8 +38,8 @@ test('a page can’t send anything to another address', async ({ page, problems 
 });
 
 test('another site can’t show Glint inside its own page', async ({ page, problems }) => {
-  // The stand-in for PocketID is another site, since its port is different.
-  await page.goto(`${pocketIDURL}/authorize`);
+  // The stand-in for the identity provider is another site, since its port is different.
+  await page.goto(`${providerURL}/authorize`);
   await page.evaluate((address) => {
     const frame = document.createElement('iframe');
     frame.src = address;

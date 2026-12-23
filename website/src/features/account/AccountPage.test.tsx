@@ -33,7 +33,7 @@ beforeEach(() => {
     call.mockReset().mockResolvedValue({});
   }
   api.listWaysIn.mockResolvedValue({ passkeys: [laptop], identities: [] });
-  api.listSignInProviders.mockResolvedValue([{ name: 'pocketid', label: 'PocketID', issuer: 'pocketid' }]);
+  api.listSignInProviders.mockResolvedValue([{ name: 'oidc', label: 'Acme SSO', issuer: 'https://id.example.com' }]);
   api.createPasskey.mockResolvedValue(undefined);
   api.listConnectedApps.mockResolvedValue({ apps: [] });
 });
@@ -78,19 +78,19 @@ test('says why the last way in can’t be removed', async () => {
 
 test('offers linking the provider', async () => {
   renderAccount();
-  const link = await screen.findByRole('link', { name: 'Link your PocketID account' });
-  expect(link.getAttribute('href')).toBe('/auth/pocketid/login?add');
+  const link = await screen.findByRole('link', { name: 'Link your Acme SSO account' });
+  expect(link.getAttribute('href')).toBe('/auth/oidc/login?add');
 });
 
 test('says the provider is linked, and unlinks it', async () => {
   api.listWaysIn.mockResolvedValue({
     passkeys: [laptop],
-    identities: [{ id: 'i1', issuer: 'pocketid', email: 'ada@example.com', createdAt: timestampFromMs(0) }],
+    identities: [{ id: 'i1', issuer: 'https://id.example.com', email: 'ada@example.com', createdAt: timestampFromMs(0) }],
   });
   renderAccount('/account?linked=1');
   expect(await screen.findByText('Your account is linked')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Unlink…' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Unlink your PocketID account?' });
+  const dialog = await screen.findByRole('dialog', { name: 'Unlink your Acme SSO account?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Unlink' }));
   await waitFor(() => expect(api.unlinkIdentity).toHaveBeenCalledWith({ id: 'i1' }));
 });

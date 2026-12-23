@@ -15,7 +15,7 @@ Read before starting work:
 | Command | Does |
 |---|---|
 | `make install` | Install dependencies |
-| `make secrets` | Create any missing local secrets in 1Password, and register Glint with the local PocketID. Safe to repeat |
+| `make secrets` | Create any missing local secrets in 1Password. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
 | `make sign-in-link email=…` | Print a link that lets a local Admin add a passkey, such as to get back into a Glint set up before passkeys. A new Glint's setup link is printed by `make dev` |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434). `make test-backend` and `make test-website` run half each |
@@ -45,7 +45,7 @@ Read before starting work:
 
 ## Ports
 
-1228 website (and API on the same origin), 1229 API only, 1230 MCP. Local development also uses 5432 (Postgres) and 1411 (PocketID).
+1228 website (and API on the same origin), 1229 API only, 1230 MCP. Local development also uses 5432 (Postgres).
 
 ## Rules
 
@@ -60,6 +60,7 @@ Read before starting work:
 - MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/010-mcp.md`.
 - An AI app acts as the person who connected it, with their current role and access. Methods that change who has access, and all of Settings, stay hidden from AI apps. Admins turn MCP on or off in Settings › AI, which is checked on every request.
 - AI apps can read and add connections, but never change or delete them. No other method that takes or returns a password or token may be exposed over MCP.
+- Glint never stores passwords. People sign in with passkeys, through go-webauthn in `backend/internal/auth`, or with the one OpenID Connect provider set in `GLINT_OIDC_*`. They join only by invitation, and the first Admin with the setup link from `glint setup-link`.
 - Glint is the OAuth authorization server for AI apps (`backend/internal/appauth`): people approve an app at `/apps/authorize`, and its tokens are opaque and stored only as hashes. The website still uses session tokens.
 - All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
 - Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.

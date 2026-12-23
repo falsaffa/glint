@@ -53,31 +53,33 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
 - A role is a ceiling. A Viewer granted Editor on a folder can still only view it. A user's access is the lower of their role and what folders grant them.
 - Editor and Admin roles can hold any folder level, including folder Admin. The Admin role isn't needed to manage a folder's permissions.
 - In Browse, and everywhere outside Settings, an Admin is like any other user: they see what's granted to them. Settings › Content is their way to everything else.
-- **The first admin.** On a new Glint, with no users yet, the first person to sign in becomes an Admin. After that, Glint is invitation only.
+- **The first admin.** On a new Glint, with no users yet, the first person to sign in becomes an Admin. ([Sign in without PocketID](20261223144432-sign-in-without-pocketid.md): now the person with the setup link from `glint setup-link`.) After that, Glint is invitation only.
 - **At least one Admin.** The last Admin can't be demoted or deactivated.
 - **Deactivating** a user signs them out everywhere and refuses their next sign-in. Their content stays where it is. Their My Folder is kept and can be reached through Settings › Content.
 
 ## Invitations
 
+> [Sign in without PocketID](20261223144432-sign-in-without-pocketid.md) changed how people join. An invitation's link opens a **Join Glint** page in Glint, where they create a passkey or continue with the identity provider, and the link alone is the proof. Glint no longer sets up an account at PocketID, so the struck-out parts below are gone.
+
 - An admin invites someone in Settings › Users with their name, email, role, and optionally the groups they join.
-- Glint sets up their PocketID account itself, through PocketID's admin API, so admins never have to visit PocketID:
-  - If PocketID has no user with that email, Glint creates one. If it has one, which happens when the customer's PocketID serves other apps too, Glint uses it.
-  - The invitation remembers that PocketID user's ID, so signing in later matches on PocketID's ID, not on an email someone could change.
+- ~~Glint sets up their PocketID account itself, through PocketID's admin API, so admins never have to visit PocketID:~~
+  - ~~If PocketID has no user with that email, Glint creates one. If it has one, which happens when the customer's PocketID serves other apps too, Glint uses it.~~
+  - ~~The invitation remembers that PocketID user's ID, so signing in later matches on PocketID's ID, not on an email someone could change.~~
 - Glint emails the person an invitation with a link to Glint, such as `/invite/<token>`. The token is random, stored only as a hash, and lasts 7 days.
-- Opening the link:
-  - For a PocketID user that Glint created, Glint asks PocketID for a one-time login code, which lasts 15 minutes, and sends the person to PocketID's `/lc/<code>?redirect=…`, where the redirect is PocketID's own sign-in for Glint. They add a passkey there and land in Glint signed in. Step 1 checks in a real browser that PocketID keeps the redirect through adding a passkey; if it doesn't, they open the link again, which then goes straight to signing in.
-  - For a PocketID user that already existed, the link goes straight to signing in with their existing passkey.
-- On their first sign-in, Glint makes their account with the invitation's role and groups, and uses up the invitation. This needs both the link and the PocketID user it's for:
-  - Without the link, someone who changed their PocketID email to an address about to be invited could take the invitation. PocketID lets people change their own email without checking it, unless its admin turns that off.
-  - With the link but signed in as someone else, they're refused as not invited, since a link can be passed on.
-  - Someone who is invited but signs in without the link is told to open it. That includes someone who added their passkey but didn't get back to Glint.
+- ~~Opening the link:~~
+  - ~~For a PocketID user that Glint created, Glint asks PocketID for a one-time login code, which lasts 15 minutes, and sends the person to PocketID's `/lc/<code>?redirect=…`, where the redirect is PocketID's own sign-in for Glint. They add a passkey there and land in Glint signed in. Step 1 checks in a real browser that PocketID keeps the redirect through adding a passkey; if it doesn't, they open the link again, which then goes straight to signing in.~~
+  - ~~For a PocketID user that already existed, the link goes straight to signing in with their existing passkey.~~
+- On their first sign-in, Glint makes their account with the invitation's role and groups, and uses up the invitation. ~~This needs both the link and the PocketID user it's for:~~
+  - ~~Without the link, someone who changed their PocketID email to an address about to be invited could take the invitation. PocketID lets people change their own email without checking it, unless its admin turns that off.~~
+  - ~~With the link but signed in as someone else, they're refused as not invited, since a link can be passed on.~~
+  - ~~Someone who is invited but signs in without the link is told to open it. That includes someone who added their passkey but didn't get back to Glint.~~
 - Someone who signs in without an invitation is refused, with a page that shows the email they signed in with, so they can ask an admin.
 - Users lists invitations not yet used. An admin can change, resend, or revoke them, and **Copy link** gives a link so it can be sent another way.
   - Resending makes a new link and the old one stops working.
   - Because only the token's hash is stored, Glint can't show a link again. **Copy link** makes a new one, like Resend without the email, and says first that the old link will stop working.
-  - Revoking deletes the PocketID user too, if Glint created it and it has never signed in.
+  - ~~Revoking deletes the PocketID user too, if Glint created it and it has never signed in.~~
 - People who already use Glint keep their accounts; they don't need an invitation.
-- Deactivating someone in Glint leaves their PocketID account alone, since other apps may use it.
+- Deactivating someone in Glint leaves their account at the identity provider alone, since other apps may use it.
 
 ### Email
 
@@ -86,7 +88,7 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
   - `log` writes each email, link included, to Glint's terminal output instead. `dev.env` sets `log`, so invitations in development show up in the `make dev` output.
   - Unset, Glint sends no email, and admins use **Copy link**. Settings › Users says email isn't set up.
 - Email is plain text and HTML from Glint's own templates. Names in it are escaped, never inserted as HTML.
-- Glint needs a PocketID API key that can read and create users and make login codes, in `GLINT_POCKETID_API_KEY`. In development it's the local PocketID's key that `make secrets` already creates.
+- ~~Glint needs a PocketID API key that can read and create users and make login codes, in `GLINT_POCKETID_API_KEY`. In development it's the local PocketID's key that `make secrets` already creates.~~ Glint no longer uses PocketID's admin API.
 
 ## Groups
 
@@ -189,14 +191,14 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 | `group_members` | Group and user |
 | `folder_grants` | Folder, either a user or a group, and a level |
 | `connection_grants` | Connection, either a user or a group, and `query` as its only level for now |
-| `invitations` | Name, email, role, groups, the PocketID user ID and whether Glint created it, the link's hash and expiry, who invited, when, and when it was used |
+| `invitations` | Name, email, role, groups, ~~the PocketID user ID and whether Glint created it~~, the link's hash and expiry, who invited, when, and when it was used |
 | `settings` | One row: who can create top-level folders |
 
 - Each grant names a user or a group, never both, as a check constraint enforces. A user or group appears at most once on each folder or connection.
 - Everyone's membership is implied, not stored, so new users are in it without a write.
 - `folders.owner_id` stays for My Folders, and makes the owner their Admin. Grants on a My Folder itself are Viewer or Editor only, which `internal/access` enforces. Folders inside it take any grant.
 - An invitation's email is unique among those not yet used, ignoring case.
-- Signing in matches an invitation by its link's token and by PocketID's user ID, which is the OIDC subject. The token goes along in the sign-in cookie, which scripts can't read.
+- Signing in matches an invitation by its link's token ~~and by PocketID's user ID, which is the OIDC subject~~ alone ([Sign in without PocketID](20261223144432-sign-in-without-pocketid.md)). The token goes along in the sign-in cookie, which scripts can't read.
 
 **Existing installs.** So nothing changes on the day this ships:
 
@@ -225,7 +227,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 - `SessionService.GetCurrentUser` also returns the role, so the website knows what to show. The website only hides; the server always decides.
 - `ListConnections` returns only connections the user can query, except in Settings.
 
-- `internal/pocketid` is the only package that calls PocketID's admin API. It never logs the API key or login codes.
+- ~~`internal/pocketid` is the only package that calls PocketID's admin API. It never logs the API key or login codes.~~ Removed with PocketID's admin API.
 - `internal/email` sends email, or logs it with `GLINT_EMAIL=log`.
 - `/invite/<token>` is the one page that works without a session. It shows an expired or used link as such, without saying whose it was.
 
@@ -239,8 +241,8 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 ## Acceptance Criteria
 
 - [ ] The first user to sign in to a new Glint is an Admin. After that, only invited people can sign in, and they get the role and groups they were invited with.
-- [ ] Inviting someone creates their PocketID user if there isn't one, and emails them a link that lasts 7 days. With `GLINT_EMAIL=log` the email, link included, appears in the terminal.
-- [ ] Opening the link lets a new person add a passkey in PocketID and arrive in Glint signed in, with no visit to PocketID's admin pages.
+- [ ] Inviting someone ~~creates their PocketID user if there isn't one, and~~ emails them a link that lasts 7 days. With `GLINT_EMAIL=log` the email, link included, appears in the terminal.
+- [ ] Opening the link lets a new person ~~add a passkey in PocketID~~ create a passkey in Glint, or continue with the identity provider, and arrive in Glint signed in.
 - [ ] An admin can resend, copy, and revoke an invitation. Resending or copying makes a new link, and the old link, like a revoked one, no longer works.
 - [ ] Someone signing in without an invitation is refused, and told the email they signed in with.
 - [ ] An admin can change a user's role and groups, and deactivate them. The last Admin can't be demoted or deactivated. A deactivated user is signed out and can't sign in.

@@ -39,7 +39,7 @@ beforeEach(() => {
   }
   api.getCurrentUser.mockRejectedValue(new ConnectError('', Code.Unauthenticated));
   api.getChartColors.mockResolvedValue({});
-  api.listSignInProviders.mockResolvedValue([{ name: 'pocketid', label: 'PocketID', issuer: 'pocketid' }]);
+  api.listSignInProviders.mockResolvedValue([{ name: 'oidc', label: 'Acme SSO', issuer: 'https://id.example.com' }]);
   api.isSetUp.mockResolvedValue(true);
   api.createPasskey.mockResolvedValue(undefined);
   api.signInWithPasskey.mockResolvedValue(undefined);
@@ -83,8 +83,8 @@ test('the setup link makes the first admin with a passkey, or with the provider'
     expect(api.createPasskey).toHaveBeenCalledWith({ purpose: 'setup', token: 'the-token', name: 'Ada', email: 'ada@example.com' }),
   );
   await waitFor(() => expect(api.assign).toHaveBeenCalledWith('/'));
-  expect(screen.getByRole('link', { name: 'Continue with PocketID' }).getAttribute('href')).toBe(
-    '/auth/pocketid/login?setup=the-token',
+  expect(screen.getByRole('link', { name: 'Continue with Acme SSO' }).getAttribute('href')).toBe(
+    '/auth/oidc/login?setup=the-token',
   );
   // It never asks who's signed in.
   expect(api.getCurrentUser).not.toHaveBeenCalled();
@@ -101,8 +101,8 @@ test('a sign-in link adds a passkey, or links the provider', async () => {
   api.describeLink.mockResolvedValue({ purpose: 'sign_in', name: 'Ben', email: 'ben@example.com' });
   renderApp('/sign-in-link/abc');
   expect(await screen.findByText(/Hi Ben/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Continue with PocketID' }).getAttribute('href')).toBe(
-    '/auth/pocketid/login?link=abc',
+  expect(screen.getByRole('link', { name: 'Continue with Acme SSO' }).getAttribute('href')).toBe(
+    '/auth/oidc/login?link=abc',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
   await waitFor(() => expect(api.createPasskey).toHaveBeenCalledWith({ purpose: 'link', token: 'abc' }));
@@ -122,8 +122,8 @@ test('an invitation joins with a passkey, or with the provider', async () => {
   expect(await screen.findByRole('heading', { name: 'Join Glint' })).toBeTruthy();
   expect(screen.getByText('Ada invited you to join as a Viewer.')).toBeTruthy();
   expect(screen.getByText('The invitation is for Cy, cy@example.com.')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Continue with PocketID' }).getAttribute('href')).toBe(
-    '/auth/pocketid/login?invite=inv',
+  expect(screen.getByRole('link', { name: 'Continue with Acme SSO' }).getAttribute('href')).toBe(
+    '/auth/oidc/login?invite=inv',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
   await waitFor(() => expect(api.createPasskey).toHaveBeenCalledWith({ purpose: 'invite', token: 'inv' }));
@@ -172,7 +172,7 @@ test("signing in on an AI app's approval page goes back to it", async () => {
   await waitFor(() => expect(api.assign).toHaveBeenCalledWith('/apps/authorize?client_id=glint-mcp'));
 
   // The provider always comes back to /, so the page is remembered once, and only if it's in Glint.
-  fireEvent.click(screen.getByRole('link', { name: 'Sign in with PocketID' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Sign in with Acme SSO' }));
   expect(takeReturnPath()).toBe('/apps/authorize?client_id=glint-mcp');
   expect(takeReturnPath()).toBeNull();
   for (const elsewhere of ['//evil.example/x', 'https://evil.example', '/\\evil.example']) {

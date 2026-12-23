@@ -7,9 +7,9 @@
 - API definitions live in `proto/`, and generate both the Go and TypeScript code.
 - Local development secrets come from 1Password, using the 1Password CLI. Secrets are never written to disk or committed.
 - Auth:
-  - PocketID natively supported
-  - Should support Google auth (postponed; PocketID comes first)
-  - Session token for client authentication, not JWT. AI apps are the exception: they use JWTs that PocketID issues.
+  - Passkeys built in, and never passwords. Any OpenID Connect provider, such as PocketID, as an option. See [Sign in without PocketID](specs/20261223144432-sign-in-without-pocketid.md).
+  - Should support Google auth (postponed; a custom OpenID Connect provider comes first)
+  - Session token for client authentication, not JWT. AI apps get opaque OAuth tokens from Glint itself, which stores only their hashes.
 
 ## Backend
 

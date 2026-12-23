@@ -1,9 +1,10 @@
-// A stand-in for PocketID, which signs in anyone the tests ask for. It's a
-// separate program, so Glint itself has no way to skip sign-in.
+// A stand-in for an identity provider, such as PocketID, which signs in anyone
+// the tests ask for. It's a separate program, so Glint itself has no way to skip
+// sign-in.
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
-import { admin, pocketIDPort, pocketIDURL } from './settings.ts';
+import { admin, providerPort, providerURL } from './settings.ts';
 
 export const client = { id: 'glint-e2e', secret: 'only-for-tests' };
 
@@ -14,7 +15,7 @@ interface Attempt {
   challenge: string;
 }
 
-export function startPocketID(): Promise<Server> {
+export function startProvider(): Promise<Server> {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const attempts = new Map<string, Attempt>();
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -24,17 +25,17 @@ export function startPocketID(): Promise<Server> {
   };
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', pocketIDURL);
+    const url = new URL(req.url ?? '/', providerURL);
     const json = (value: unknown, status = 200) => {
       res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
     };
     switch (url.pathname) {
       case '/.well-known/openid-configuration':
         return json({
-          issuer: pocketIDURL,
-          authorization_endpoint: `${pocketIDURL}/authorize`,
-          token_endpoint: `${pocketIDURL}/token`,
-          jwks_uri: `${pocketIDURL}/keys`,
+          issuer: providerURL,
+          authorization_endpoint: `${providerURL}/authorize`,
+          token_endpoint: `${providerURL}/token`,
+          jwks_uri: `${providerURL}/keys`,
           id_token_signing_alg_values_supported: ['RS256'],
           response_types_supported: ['code'],
           subject_types_supported: ['public'],
@@ -83,7 +84,7 @@ export function startPocketID(): Promise<Server> {
           access_token: randomUUID(),
           token_type: 'Bearer',
           id_token: token({
-            iss: pocketIDURL,
+            iss: providerURL,
             aud: client.id,
             sub: attempt.email,
             exp: Math.floor(Date.now() / 1000) + 3600,
@@ -100,6 +101,6 @@ export function startPocketID(): Promise<Server> {
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(pocketIDPort, 'localhost', () => resolve(server));
+    server.listen(providerPort, 'localhost', () => resolve(server));
   });
 }

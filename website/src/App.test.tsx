@@ -45,7 +45,7 @@ beforeEach(() => {
   api.getStatus.mockReset().mockResolvedValue({ databaseOk: true, queueOk: true });
   api.listConnections.mockReset().mockResolvedValue({ connections: [] });
   api.getChartColors.mockReset().mockResolvedValue({});
-  api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'pocketid', label: 'PocketID' }]);
+  api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'oidc', label: 'Acme SSO' }]);
 });
 
 vi.mock('./features/playground/ChartPlayground', () => ({ default: () => <p>Playground</p> }));
@@ -56,8 +56,16 @@ function renderApp(path = '/') {
 
 test('offers the configured providers when signed out', async () => {
   renderApp();
-  const link = await screen.findByRole('link', { name: 'Sign in with PocketID' });
-  expect(link.getAttribute('href')).toBe('/auth/pocketid/login');
+  const link = await screen.findByRole('link', { name: 'Sign in with Acme SSO' });
+  expect(link.getAttribute('href')).toBe('/auth/oidc/login');
+});
+
+test('without an identity provider, offers only passkeys', async () => {
+  api.listSignInProviders.mockResolvedValue([]);
+  renderApp();
+  expect(await screen.findByRole('button', { name: 'Sign in with a passkey' })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByLabelText('Loading sign-in options')).toBeNull());
+  expect(screen.queryAllByRole('link')).toEqual([]);
 });
 
 test('explains a denied sign-in', async () => {
@@ -255,5 +263,5 @@ test('explains an invitation link that no longer works', async () => {
   window.history.replaceState(null, '', '/?sign_in_error=link_expired');
   renderApp();
   expect(await screen.findByText('That link has expired. Ask an admin for a new one.')).toBeTruthy();
-  expect(await screen.findByRole('link', { name: 'Sign in with PocketID' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Sign in with Acme SSO' })).toBeTruthy();
 });

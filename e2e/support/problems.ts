@@ -1,6 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 
-import { glintURL, pocketIDURL } from './settings.ts';
+import { glintURL, providerURL } from './settings.ts';
 
 /** Everything that went wrong in a browser, whether or not a person would notice. */
 export class Problems {
@@ -16,7 +16,7 @@ export class Problems {
     });
     context.on('request', (request) => {
       const { origin, protocol } = new URL(request.url());
-      if (protocol.startsWith('http') && origin !== glintURL && origin !== pocketIDURL) {
+      if (protocol.startsWith('http') && origin !== glintURL && origin !== providerURL) {
         this.found.push(`request to another address: ${request.url()}`);
       }
     });
