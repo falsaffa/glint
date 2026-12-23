@@ -28,6 +28,15 @@ function Icon({ size = 16, children, ...props }: IconProps & { children: ReactNo
   );
 }
 
+/** A triangle with an exclamation mark, for a warning. */
+export function WarningIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 4L2.5 20h19zM12 10v4M12 17v.01" />
+    </Icon>
+  );
+}
+
 /** A plus over a minus, for the positive and negative colors. */
 export function PlusMinusIcon(props: IconProps) {
   return (

@@ -1,6 +1,7 @@
-import { Alert, Group, Pagination, ScrollArea, Stack, Table, Text } from '@mantine/core';
+import { Group, Pagination, ScrollArea, Stack, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 
+import { CutOffWarning } from './CutOffWarning';
 import type { QueryResult } from './querySlice';
 
 const pageSize = 100;
@@ -13,11 +14,6 @@ export function ResultsTable({ result }: { result: QueryResult }) {
 
   return (
     <Stack gap="xs" h="100%">
-      {truncated && (
-        <Alert color="yellow" title={`Only the first ${countRows(result)} are shown`}>
-          The full result is larger than Glint&apos;s limit. Add a LIMIT or WHERE, or summarize the data.
-        </Alert>
-      )}
       {columns.length > 0 && (
         // The key scrolls back to the top on a new page.
         <ScrollArea key={page} flex={1} mih={0} type="auto">
@@ -56,15 +52,20 @@ export function ResultsTable({ result }: { result: QueryResult }) {
           </Table>
         </ScrollArea>
       )}
-      {rows.length > pageSize && (
-        <Group justify="flex-end">
-          <Pagination size="sm" total={Math.ceil(rows.length / pageSize)} value={page} onChange={setPage} />
+      {(truncated || rows.length > pageSize) && (
+        <Group gap="sm">
+          {truncated && <CutOffWarning rows={rows.length} />}
+          {rows.length > pageSize && (
+            <Pagination
+              ml="auto"
+              size="sm"
+              total={Math.ceil(rows.length / pageSize)}
+              value={page}
+              onChange={setPage}
+            />
+          )}
         </Group>
       )}
     </Stack>
   );
-}
-
-function countRows({ rows }: QueryResult): string {
-  return `${rows.length.toLocaleString()} ${rows.length === 1 ? 'row' : 'rows'}`;
 }

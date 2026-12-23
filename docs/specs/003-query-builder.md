@@ -80,7 +80,7 @@ The bar between the two panes is always visible. It holds:
 | Failed | The database's error and its position, in both views |
 | Cancelled | A note that the query was cancelled |
 | No rows | Table: the column names. Chart: a message that there's nothing to draw |
-| Cut off at a limit | The results, with a warning in both views |
+| Cut off at a limit | Table: the results, with a warning below them, left of the page buttons, such as “More than 10,000 rows returned”. Pointing at it says how to see the others. Chart: a warning above the chart |
 
 ## Chart Builder
 

@@ -178,7 +178,11 @@ test('tells null apart from empty text and warns about missing rows', async () =
   await run('SELECT 1');
   expect(await screen.findByText('9007199254740993')).toBeTruthy();
   expect(screen.getAllByText('null')).toHaveLength(1);
-  expect(screen.getByText('Only the first 2 rows are shown')).toBeTruthy();
+  // The explanation waits in a tooltip.
+  const warning = screen.getByText('More than 2 rows returned');
+  expect(screen.queryByText(/Glint only loads/)).toBeNull();
+  fireEvent.mouseEnter(warning.parentElement!);
+  expect(await screen.findByText(/^Glint only loads the first 2 rows of this result\./)).toBeTruthy();
   expect(api.runQuery.mock.calls[0]![0]).toEqual({ connectionId: 'c1', sql: 'SELECT 1' });
 });
 
