@@ -7,6 +7,7 @@ import {
   Card,
   Center,
   Code,
+  Flex,
   Group,
   Loader,
   ScrollArea,
@@ -67,6 +68,8 @@ const QueryChartEditor = lazy(() =>
     default: module.QueryChartEditor,
   })),
 );
+
+const QueryAnalysis = lazy(() => import('./ChartPanels').then((module) => ({ default: module.QueryAnalysis })));
 
 const SaveControls = lazy(() => import('./SaveControls'));
 
@@ -367,6 +370,7 @@ export function Workspace({
         <Tabs.Tab value="chart">Chart</Tabs.Tab>
         <Tabs.Tab value="connection">Connection</Tabs.Tab>
         <Tabs.Tab value="visualization">Visualization</Tabs.Tab>
+        <Tabs.Tab value="analyze">Analyze</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
         <ChartDescription />
@@ -384,6 +388,14 @@ export function Workspace({
         <Suspense fallback={<Loading label="Loading the chart editor" />}>
           <QueryChartEditor />
         </Suspense>
+      </Tabs.Panel>
+      <Tabs.Panel value="analyze" pt="sm" flex={1} mih={0}>
+        {/* Nothing is worked out until it's opened. */}
+        {tab === 'analyze' && (
+          <Suspense fallback={<Loading label="Loading the analysis" />}>
+            <QueryAnalysis />
+          </Suspense>
+        )}
       </Tabs.Panel>
     </Tabs>
   );
@@ -586,6 +598,7 @@ function ChartViewer() {
   const store = useAppStore();
   const role = useRole();
   const { saved, view, runOnOpen } = useAppSelector((state) => state.query);
+  const [analyzing, setAnalyzing] = useState(false);
   const abort = useRef<(() => void) | null>(null);
   const connectionId = saved?.connectionId ?? null;
   const sql = saved?.sql ?? '';
@@ -679,13 +692,29 @@ function ChartViewer() {
           value={view}
           onChange={(value) => dispatch(viewChanged(value as ResultView))}
         />
+        <Button
+          variant={analyzing ? 'light' : 'default'}
+          aria-expanded={analyzing}
+          onClick={() => setAnalyzing((open) => !open)}
+        >
+          Analyze
+        </Button>
         <Box ml="auto">
           <FilterBar onChange={rerun} />
         </Box>
       </Group>
-      <Box h={{ base: '60dvh', md: 'calc(100dvh - 300px)' }} mih={320} style={{ overflow: 'auto' }}>
-        <Results />
-      </Box>
+      <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" h={{ md: 'calc(100dvh - 300px)' }} mih={320}>
+        {analyzing && (
+          <Box component="aside" aria-label="Analyze" w={{ md: 340 }} flex="none">
+            <Suspense fallback={<Loading label="Loading the analysis" />}>
+              <QueryAnalysis />
+            </Suspense>
+          </Box>
+        )}
+        <Box flex={1} miw={0} h={{ base: '60dvh', md: '100%' }} style={{ overflow: 'auto' }}>
+          <Results />
+        </Box>
+      </Flex>
     </Stack>
   );
 }
@@ -696,7 +725,7 @@ const mac = /mac|iphone|ipad/i.test(
 );
 
 /** The left pane's tabs. */
-type LeftTab = 'chart' | 'connection' | 'visualization';
+type LeftTab = 'chart' | 'connection' | 'visualization' | 'analyze';
 
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };

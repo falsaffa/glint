@@ -135,6 +135,8 @@ export type ResolvedX =
 
 export interface ResolvedSeries {
   name: string;
+  /** For a split series, the value it's for. NULL is "null", as in configs. */
+  group: string | null;
   config: SeriesConfig;
   /** An index into the chart's axes. */
   axis: number;
@@ -379,6 +381,7 @@ function resolve(config: SeriesChartConfig, data: ChartData, colorCount: number)
       names.set(name, uses);
       series.push({
         name: uses > 1 ? `${name} (${uses})` : name,
+        group: split === null ? null : key,
         config: item,
         axis,
         color: (split === null ? item.color : item.splitBy?.colors?.[key]) ?? null,

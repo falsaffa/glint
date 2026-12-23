@@ -50,7 +50,7 @@ func TestSecurityHeaders(t *testing.T) {
 		}
 		for name, want := range map[string]string{
 			"default-src":     "'none'",
-			"script-src":      "'self' " + hash,
+			"script-src":      "'self' 'wasm-unsafe-eval' " + hash,
 			"connect-src":     "'self'",
 			"base-uri":        "'none'",
 			"frame-ancestors": "'none'",
