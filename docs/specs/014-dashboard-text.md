@@ -8,6 +8,8 @@ A dashboard can say what its charts mean: a heading over a group of them, a note
 
 It's plain text on the page, with no background or border, so it reads as part of the dashboard rather than as another box.
 
+With two kinds of things to add, adding gets easier too: point at an empty part of the grid, click the plus sign, and choose a chart or text to go there.
+
 ## Requirements
 
 ### On the dashboard
@@ -45,7 +47,7 @@ Standard Markdown, with the common additions from GitHub:
 Only in the dashboard's edit mode.
 
 - **Add chart** becomes **Add**, with **New chart**, **Copy a saved chart…**, and **Text**.
-- **Text** adds a section at the bottom, across the full width and 4 boxes high, ready to type in.
+- **Text** in that menu adds a section at the bottom, across the full width and 4 boxes high, ready to type in.
 - A text section is written in place. The pencil, or a double-click on the text, swaps it for its Markdown in a text box of the same size. Clicking elsewhere, or Escape, shows it rendered again.
 - What's typed is part of the dashboard's draft at once. **Save** saves it with everything else, and **Cancel** drops it, as for charts.
 - In edit mode a dashed outline shows the section's place. Its handle to move it, its pencil, Duplicate, and Remove float over its top right corner, and its resize handle sits in the bottom right one. They show while it's pointed at, has keyboard focus, or is being written, and always on a touch screen. They float so that the text keeps the same size and place as when viewing.
@@ -54,6 +56,22 @@ Only in the dashboard's edit mode.
 - A section with nothing in it says "Empty text" in edit mode, and is left out when the dashboard is saved.
 - A dashboard holds at most 50 text sections, besides its 50 charts. Each holds at most 10,000 characters. The text box says how many are left once there are fewer than 500.
 - **Save as…** copies text sections with the charts.
+
+### Adding from the grid
+
+Also only in edit mode, for charts as well as text.
+
+- Pointing at an empty grid box shows a plus sign in it. Clicking it opens a small menu there, with the same choices as **Add**: **New chart**, **Copy a saved chart…**, and **Text**. Choosing none adds nothing.
+- What's chosen goes where the plus sign was, with its top left corner in that box:
+  - A chart is its usual size, 16 wide and 12 high. Text is as wide as the room to its right, and 4 high.
+  - Either is made narrower to fit the room to its right, so it doesn't push aside what's beside it. If there are fewer than 4 boxes of room, it starts further left.
+  - Anything in the way below moves down, and then everything floats up, as after any move. So something added below a gap ends up at the top of the gap.
+- Text is ready to type in at once. A new chart opens the chart editor first, and takes its place on **Done**. **Cancel** there adds nothing.
+- The plus sign doesn't show while something is being dragged or resized. It stays while its menu is open.
+- On a touch screen, tapping an empty box opens the menu.
+- An empty dashboard shows its empty grid in edit mode, with a line saying to click anywhere to add something. Today it shows only a message.
+- The grid's boxes aren't stops for the Tab key, as there are hundreds. With the keyboard, **Add** does the same, and the arrow keys then move what was added.
+- **Add** is off, and says why, for a kind the dashboard already has 50 of. So is that choice in the grid's menu.
 
 ### Elsewhere
 
@@ -112,7 +130,10 @@ One migration, adding `dashboard_texts`: its ID, its dashboard, the Markdown, an
 
 ### Website
 
-- The grid already takes anything with a place, so `DashboardGrid` stays as it is, apart from letting a stacked item be as tall as its content.
+- The grid already takes anything with a place, so `DashboardGrid` changes in two ways: a stacked item can be as tall as its content, and it reports a click on an empty box.
+- The plus sign is one button that moves to the box under the pointer, worked out from the pointer's position, rather than one in each of the hundreds of boxes.
+- Where a new item goes is a pure function in `layout.ts`, `placeAt(items, box, size)`, with its own tests.
+- The chart editor and the picker for saved charts get the chosen place, and add the chart there. Without one it goes at the bottom, as now. Reloading the chart editor loses the place, along with the rest of the draft.
 - In `layout.ts`, the least height comes from the item rather than being the same for all.
 - A new `TextSection.tsx` beside `DashboardBox.tsx`. Its Markdown is written in Mantine's `Textarea`, not CodeMirror: there's no syntax to check.
 - `docs/design-system/lift.md` gains a line: a text section doesn't lift on hover, since it has no surface to raise. It floats only while it's dragged.
@@ -122,11 +143,14 @@ One migration, adding `dashboard_texts`: its ID, its dashboard, the Markdown, an
 Each step is its own branch.
 
 1. **Storing text.** The migration, API, checks, and search.
-2. **Showing and editing it.** The Markdown component, the section on the grid, edit mode, the playground, and the design system.
+2. **Showing and editing it.** The Markdown component, the section on the grid, edit mode, the **Add** menu, the playground, and the design system.
+3. **Adding from the grid.** The plus sign, its menu, and placing what's added.
 
 ## Acceptance Criteria
 
 - [ ] A text section can be added, written, moved, resized, duplicated, and removed, with the mouse and with the keyboard alone.
+- [ ] Clicking the plus sign in an empty grid box adds a new chart, a saved chart, or text there, without pushing aside what's beside it. Closing the menu, or cancelling the chart editor, adds nothing.
+- [ ] An empty dashboard can be filled from its grid.
 - [ ] Everything in the table above renders in Glint's type, in light and dark, with no background or border around the section.
 - [ ] Text longer than its place scrolls inside it and shows there's more. A wide table or a long line of code scrolls by itself.
 - [ ] Charts and text push each other down and float up as charts do now, and the server refuses any that overlap.
@@ -138,8 +162,9 @@ Each step is its own branch.
 - [ ] A dashboard without text doesn't load the Markdown library.
 - [ ] An AI app can add a text section to a dashboard and read it back.
 
-## Open Questions
+## Decisions
 
-1. **Heading sizes:** should `#` be 22px, so that nothing outranks the dashboard's name, as above, or the full Heading 1 size of 28px?
-2. **Writing in place:** is typing the Markdown in the section itself right, as above, or would a dialog with the Markdown and a preview side by side be better?
-3. **Images:** is it right to leave them out for now?
+- `#` is the size of the dashboard's name, 22px, so nothing outranks it.
+- Text is written in place, not in a dialog.
+- Images are left out for now.
+- The grid's plus sign offers charts and text.
