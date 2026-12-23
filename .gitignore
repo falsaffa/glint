@@ -6,3 +6,8 @@ dist/
 # Secrets live in 1Password. dev.env holds only op:// references and is committed.
 .env
 .env.*
+
+# From `make e2e`.
+/e2e/.state/
+/e2e/report/
+/e2e/results/
