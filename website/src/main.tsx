@@ -4,6 +4,7 @@ import '@fontsource-variable/inter';
 import './design/lift.css';
 import './design/nav.css';
 import './design/search.css';
+import './design/text.css';
 
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';

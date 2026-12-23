@@ -51,7 +51,7 @@ const result = (rows: string[][]) => ({
 });
 
 const sales = (charts: object[]) => ({
-  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, access: FolderAccess.ADMIN, charts, filters: [] },
+  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, texts: [], access: FolderAccess.ADMIN, charts, filters: [] },
 });
 
 beforeEach(() => {

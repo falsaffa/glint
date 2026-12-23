@@ -24,7 +24,7 @@ import {
 } from '../filters/value';
 import type { ChartFilter, QueryResult } from '../query/querySlice';
 import { accessFromProto, type Access } from '../folders/foldersSlice';
-import { arrange, floatUp, placeAtBottom, type Place } from './layout';
+import { arrange, floatUp, placeAtBottom, type Place, type Placed } from './layout';
 
 export interface DashboardChart {
   id: string;
@@ -43,6 +43,14 @@ export interface DashboardChart {
    * Unset for a chart made or changed here, which they could query.
    */
   canQuery?: boolean;
+}
+
+/** Text on a dashboard, straight on the page. */
+export interface DashboardText {
+  id: string;
+  /** Markdown, as written. */
+  markdown: string;
+  place: Place;
 }
 
 /** One of a dashboard chart's filters. */
@@ -70,6 +78,7 @@ export interface Dashboard {
   version: number;
   /** In reading order. */
   charts: DashboardChart[];
+  texts: DashboardText[];
   /** In the order the filter bar shows them. */
   filters: DashboardFilter[];
   /** The user's access to the dashboard's folder. Below Editor, it can't be edited. */
@@ -108,17 +117,41 @@ const initialState: DashboardState = {
 };
 
 /**
- * Charts added while editing have ids of their own until they're saved, when
+ * Charts and text added while editing have ids of their own until they're saved, when
  * the server gives them real ones. The server sees they aren't the
  * dashboard's, and moves their links to the ids it gives.
  */
-const newChartId = () => crypto.randomUUID();
+const newId = () => crypto.randomUUID();
 /** A new or copied chart's size: half the grid's width. */
 const newWidth = 16;
 const newHeight = 12;
+/** New text's: the grid's full width. */
+const newTextWidth = 32;
+const newTextHeight = 4;
+/** Text can be shorter than a chart, so that a heading doesn't leave a gap under it. */
+export const minTextHeight = 2;
+/** The most a dashboard can hold, which the server checks too. */
+export const maxCharts = 50;
+export const maxTexts = 50;
+/** The most characters one text can have. */
+export const maxTextLength = 10_000;
+
+/** Everything on the dashboard's grid, charts and text alike, for the layout rules. */
+const placedOn = ({ charts, texts }: Dashboard): Placed[] => [
+  ...charts.map(({ id, place }) => ({ id, place })),
+  ...texts.map(({ id, place }) => ({ id, place, minHeight: minTextHeight })),
+];
+
+/** Lays the draft out again by one of the layout rules. */
+function layOut(draft: Dashboard, rule: (items: Placed[]) => Placed[]) {
+  const places = new Map(rule(placedOn(draft)).map(({ id, place }) => [id, place]));
+  for (const item of [...draft.charts, ...draft.texts]) {
+    item.place = places.get(item.id) ?? item.place;
+  }
+}
 
 /** What saving sends. */
-export function toInput({ name, description, charts, filters }: Dashboard) {
+export function toInput({ name, description, charts, texts, filters }: Dashboard) {
   return {
     name,
     description,
@@ -139,6 +172,8 @@ export function toInput({ name, description, charts, filters }: Dashboard) {
       place,
       filters: filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
     })),
+    // Text with nothing in it isn't kept.
+    texts: texts.filter((t) => t.markdown.trim()).map(({ id, markdown, place }) => ({ id, markdown, place })),
   };
 }
 
@@ -194,6 +229,16 @@ export function fromMessage(d: DashboardMessage): Dashboard {
       },
       filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
       canQuery: c.canQuery,
+    })),
+    texts: d.texts.map((t) => ({
+      id: t.id,
+      markdown: t.markdown,
+      place: {
+        column: t.place?.column ?? 0,
+        row: t.place?.row ?? 0,
+        width: t.place?.width ?? newTextWidth,
+        height: t.place?.height ?? newTextHeight,
+      },
     })),
     filters: d.filters.map((f) => ({
       id: f.id,
@@ -404,10 +449,46 @@ const dashboardSlice = createSlice({
         state.draft.description = payload;
       }
     },
-    /** Moves or resizes a chart. Others it would cover move down. */
-    chartPlaced(state, { payload }: PayloadAction<{ id: string; place: Place }>) {
+    /** Moves or resizes a chart or text. Others it would cover move down. */
+    itemPlaced(state, { payload }: PayloadAction<{ id: string; place: Place }>) {
       if (state.draft) {
-        state.draft.charts = arrange(state.draft.charts, payload.id, payload.place);
+        layOut(state.draft, (items) => arrange(items, payload.id, payload.place));
+      }
+    },
+    /** Adds empty text at the bottom, across the full width. */
+    textAdded: {
+      reducer(state, { payload }: PayloadAction<{ id: string }>) {
+        const draft = state.draft;
+        if (draft) {
+          const place = placeAtBottom(placedOn(draft), newTextWidth, newTextHeight);
+          draft.texts.push({ id: payload.id, markdown: '', place });
+        }
+      },
+      prepare: () => ({ payload: { id: newId() } }),
+    },
+    textWritten(state, { payload }: PayloadAction<{ id: string; markdown: string }>) {
+      const text = state.draft?.texts.find((t) => t.id === payload.id);
+      if (text) {
+        text.markdown = payload.markdown;
+      }
+    },
+    /** Adds a copy of some text at the bottom. */
+    textDuplicated: {
+      reducer(state, { payload }: PayloadAction<{ id: string; copyId: string }>) {
+        const draft = state.draft;
+        const original = draft?.texts.find((t) => t.id === payload.id);
+        if (draft && original) {
+          const { width, height } = original.place;
+          const place = placeAtBottom(placedOn(draft), width, height, minTextHeight);
+          draft.texts.push({ id: payload.copyId, markdown: original.markdown, place });
+        }
+      },
+      prepare: (id: string) => ({ payload: { id, copyId: newId() } }),
+    },
+    textRemoved(state, { payload }: PayloadAction<string>) {
+      if (state.draft) {
+        state.draft.texts = state.draft.texts.filter((t) => t.id !== payload);
+        layOut(state.draft, floatUp);
       }
     },
     /** Adds a chart at the bottom, at the left. */
@@ -415,10 +496,10 @@ const dashboardSlice = createSlice({
       reducer(state, { payload }: PayloadAction<ChartFields & { id: string }>) {
         const draft = state.draft;
         if (draft) {
-          draft.charts.push({ ...payload, place: placeAtBottom(draft.charts, newWidth, newHeight) });
+          draft.charts.push({ ...payload, place: placeAtBottom(placedOn(draft), newWidth, newHeight) });
         }
       },
-      prepare: (fields: ChartFields) => ({ payload: { ...fields, id: newChartId() } }),
+      prepare: (fields: ChartFields) => ({ payload: { ...fields, id: newId() } }),
     },
     /** Takes a chart back from the editor, new or changed, with the results it ran with there. */
     chartChangedInEditor: {
@@ -439,7 +520,7 @@ const dashboardSlice = createSlice({
           draft.charts.push({
             ...payload.fields,
             id: payload.id,
-            place: placeAtBottom(draft.charts, newWidth, newHeight),
+            place: placeAtBottom(placedOn(draft), newWidth, newHeight),
           });
         } else {
           return;
@@ -451,13 +532,14 @@ const dashboardSlice = createSlice({
         }
       },
       prepare: (chartId: string | null, fields: ChartFields, result: QueryResult | null) => ({
-        payload: { id: chartId ?? newChartId(), isNew: chartId === null, fields, result },
+        payload: { id: chartId ?? newId(), isNew: chartId === null, fields, result },
       }),
     },
     chartRemoved(state, { payload }: PayloadAction<string>) {
       if (state.draft) {
         // What was below it floats up into the room.
-        state.draft.charts = floatUp(state.draft.charts.filter((chart) => chart.id !== payload));
+        state.draft.charts = state.draft.charts.filter((chart) => chart.id !== payload);
+        layOut(state.draft, floatUp);
         pruneLinks(state.draft);
       }
     },
@@ -551,14 +633,14 @@ const dashboardSlice = createSlice({
         if (!draft || !original) {
           return;
         }
-        const place = placeAtBottom(draft.charts, original.place.width, original.place.height);
+        const place = placeAtBottom(placedOn(draft), original.place.width, original.place.height);
         draft.charts.push({ ...original, id: payload.copyId, title: `${original.title} (copy)`.slice(0, 100), place });
         const run = state.runs[payload.id];
         if (run) {
           state.runs[payload.copyId] = run;
         }
       },
-      prepare: (id: string) => ({ payload: { id, copyId: newChartId() } }),
+      prepare: (id: string) => ({ payload: { id, copyId: newId() } }),
     },
     chartRunStarted(state, { payload }: PayloadAction<{ dashboardId: string; chartId: string }>) {
       if (state.id === payload.dashboardId) {
@@ -643,7 +725,11 @@ export const {
   editCancelled,
   dashboardNamed,
   dashboardDescribed,
-  chartPlaced,
+  itemPlaced,
+  textAdded,
+  textWritten,
+  textDuplicated,
+  textRemoved,
   chartRemoved,
   chartDuplicated,
   chartAdded,

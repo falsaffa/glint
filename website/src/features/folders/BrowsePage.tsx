@@ -238,9 +238,7 @@ export function BrowsePage() {
             title={`Delete ${dialog.chart.name}?`}
             message={
               dialog.chart.kind === 'dashboard'
-                ? dialog.chart.chartCount === 0
-                  ? 'Deleting a dashboard can’t be undone.'
-                  : `Deleting a dashboard deletes its ${dialog.chart.chartCount === 1 ? 'chart' : `${dialog.chart.chartCount} charts`} too, and can’t be undone. Saved charts copied into it aren’t changed.`
+                ? deletingDashboard(dialog.chart)
                 : 'Deleting a chart can’t be undone. Its database isn’t changed.'
             }
             onClose={close}
@@ -672,4 +670,15 @@ function ItemMenu({ target, canBookmark = true, onShare, onRename, onMove, onDel
       </Menu.Dropdown>
     </Menu>
   );
+}
+
+/** What deleting a dashboard does, for the question before it. */
+function deletingDashboard({ chartCount, hasText }: ChartRow): string {
+  const charts = chartCount === 0 ? null : chartCount === 1 ? 'its chart' : `its ${chartCount} charts`;
+  const contents = [charts, hasText ? 'its text' : null].filter(Boolean).join(' and ');
+  if (!contents) {
+    return 'Deleting a dashboard can’t be undone.';
+  }
+  const kept = charts ? ' Saved charts copied into it aren’t changed.' : '';
+  return `Deleting a dashboard deletes ${contents} too, and can’t be undone.${kept}`;
 }

@@ -43,8 +43,10 @@ export interface HandleProps {
 
 interface Props<T extends Placed> {
   items: T[];
-  /** Given in edit mode, to move or resize a chart. */
+  /** Given in edit mode, to move or resize an item. */
   onPlace?: (id: string, place: Place) => void;
+  /** Whether an item is as tall as what's in it when stacked, rather than as its place. */
+  fitsContent?: (item: T) => boolean;
   children: (item: T, handles: Handles | null) => ReactNode;
 }
 
@@ -92,7 +94,7 @@ const keySteps: Record<string, [number, number]> = {
 };
 
 /**
- * Lays charts out on the 32-column grid, which fills the page's width. Rows
+ * Lays charts and text out on the 32-column grid, which fills the page's width. Rows
  * follow the column width, so charts keep their shape. On a narrow screen,
  * charts stack in reading order, and can't be moved.
  *
@@ -100,7 +102,7 @@ const keySteps: Record<string, [number, number]> = {
  * arrow keys. While dragging, the box follows the pointer, and a shadow shows
  * where it will land.
  */
-export function DashboardGrid<T extends Placed>({ items, onPlace, children }: Props<T>) {
+export function DashboardGrid<T extends Placed>({ items, onPlace, fitsContent, children }: Props<T>) {
   const { ref, width } = useElementSize();
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragging = drag !== null;
@@ -199,7 +201,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, children }: Pr
     return (
       <Stack ref={ref} gap={gap}>
         {readingOrder(placed).map((item) => (
-          <Box key={item.id} h={pixelHeight(item.place.height, 20)}>
+          <Box key={item.id} h={fitsContent?.(item) ? undefined : pixelHeight(item.place.height, 20)}>
             {children(item, null)}
           </Box>
         ))}
@@ -276,7 +278,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, children }: Pr
           follow.opacity = 0.9;
         }
         return (
-          <Box key={item.id} miw={0} pos="relative" style={{ ...area(item.place), ...follow }}>
+          <Box key={item.id} miw={0} mih={0} pos="relative" style={{ ...area(item.place), ...follow }}>
             {children(item, handles(item))}
           </Box>
         );

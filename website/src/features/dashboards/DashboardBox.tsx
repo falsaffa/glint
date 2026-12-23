@@ -31,6 +31,8 @@ interface Props {
     handles: Handles | null;
     onEdit: () => void;
     onDuplicate: () => void;
+    /** Why it can't be duplicated, if it can't. */
+    duplicateBlocked: string | null;
     onRemove: () => void;
     /** The dashboard filters linked to its filters, by name. */
     linkedTo: string[];
@@ -88,13 +90,15 @@ export function DashboardBox({ chart, run, editing }: Props) {
                 <PencilIcon size={14} />
               </ActionIcon>
             </Tooltip>
-            <Tooltip label="Duplicate" withinPortal>
+            <Tooltip label={editing.duplicateBlocked ?? 'Duplicate'} withinPortal>
               <ActionIcon
                 variant="subtle"
                 color="gray"
                 size="sm"
                 aria-label={`Duplicate ${chart.title}`}
-                onClick={editing.onDuplicate}
+                aria-disabled={editing.duplicateBlocked !== null || undefined}
+                data-disabled={editing.duplicateBlocked !== null || undefined}
+                onClick={() => editing.duplicateBlocked === null && editing.onDuplicate()}
               >
                 <DuplicateIcon size={14} />
               </ActionIcon>

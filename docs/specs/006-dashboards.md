@@ -54,7 +54,7 @@ At `/dashboards/{id}`.
 
 ## Editing
 
-**Edit** puts the dashboard in edit mode. The header then shows **Save** and **Cancel**, and an **Add chart** menu.
+**Edit** puts the dashboard in edit mode. The header then shows **Save** and **Cancel**, and an **Add** menu, which also adds [text](20261223080649-dashboard-text.md).
 
 ### Arranging
 
@@ -66,8 +66,8 @@ At `/dashboards/{id}`.
 
 ### Adding charts
 
-- **Add chart › New chart** opens the chart editor for a new dashboard chart.
-- **Add chart › Copy a saved chart** opens a picker with the folder tree and the charts in each folder. Choosing one copies it in.
+- **Add › New chart** opens the chart editor for a new dashboard chart.
+- **Add › Copy a saved chart** opens a picker with the folder tree and the charts in each folder. Choosing one copies it in.
 - A new or copied chart goes at the bottom, at the left, 8 boxes wide and 6 high.
 - A dashboard holds at most 50 charts.
 

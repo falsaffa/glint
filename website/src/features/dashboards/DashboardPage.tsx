@@ -14,7 +14,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
@@ -25,6 +25,7 @@ import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { kindNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { atLeast } from '../folders/foldersSlice';
+import { AddItems, chartsFull, textsFull, type Addition } from './AddItems';
 import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
@@ -35,7 +36,6 @@ import { DashboardGrid } from './DashboardGrid';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 import {
   chartDuplicated,
-  chartPlaced,
   chartRemoved,
   currentValue,
   dashboardDescribed,
@@ -45,17 +45,24 @@ import {
   editCancelled,
   editStarted,
   hasDashboardChanges,
+  itemPlaced,
+  minTextHeight,
   openDashboard,
   runCharts,
   saveDashboard,
+  textAdded,
+  textDuplicated,
+  textRemoved,
+  textWritten,
   toInput,
   type Dashboard,
 } from './dashboardSlice';
 import { stackBelow } from './layout';
+import { TextSection } from './TextSection';
 
 type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | null;
 
-/** A dashboard: its charts on the grid, each run afresh every time it opens, and changed in edit mode. */
+/** A dashboard: its charts and text on the grid, each chart run afresh every time it opens, and changed in edit mode. */
 export function DashboardPage() {
   const { dashboardId = '' } = useParams();
   const location = useLocation();
@@ -71,6 +78,8 @@ export function DashboardPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  /** The text being written now, if any is. */
+  const [writing, setWriting] = useState<string | null>(null);
   // Runs of the charts linked to a filter whose value changed.
   const rerunning = useRef(new Set<{ abort: () => void }>());
 
@@ -181,6 +190,22 @@ export function DashboardPage() {
   const addFilter = (kind: Kind) => setSettingsFor(dispatch(dashboardFilterAdded(kind)).payload.id);
 
   const saved = state.id === dashboardId ? state.saved : null;
+  const shown = state.draft ?? saved;
+  const charts = shown?.charts;
+  const texts = shown?.texts;
+  const items = useMemo(
+    () => [
+      ...(charts ?? []).map((chart) => ({ kind: 'chart' as const, id: chart.id, place: chart.place, chart })),
+      ...(texts ?? []).map((text) => ({
+        kind: 'text' as const,
+        id: text.id,
+        place: text.place,
+        minHeight: minTextHeight,
+        text,
+      })),
+    ],
+    [charts, texts],
+  );
   if (state.id === dashboardId && state.error) {
     return (
       <Alert color="red" title="This dashboard can’t be opened">
@@ -209,6 +234,15 @@ export function DashboardPage() {
     }
   };
   const close = () => setDialog(null);
+  const add = (what: Addition) => {
+    if (what === 'new-chart') {
+      void navigate(`/dashboards/${dashboardId}/charts/new`);
+    } else if (what === 'copy-chart') {
+      setDialog('pick');
+    } else {
+      setWriting(dispatch(textAdded()).payload.id);
+    }
+  };
 
   return (
     <Stack>
@@ -254,15 +288,15 @@ export function DashboardPage() {
         </Group>
         {draft ? (
           <Group gap="xs" wrap="nowrap">
-            <Menu position="bottom-end">
+            {/* New text is ready to type in, so the focus doesn't come back here. */}
+            <Menu position="bottom-end" returnFocus={writing === null}>
               <Menu.Target>
                 <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
-                  Add chart
+                  Add
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.Item onClick={() => void navigate(`/dashboards/${dashboardId}/charts/new`)}>New chart</Menu.Item>
-                <Menu.Item onClick={() => setDialog('pick')}>Copy a saved chart…</Menu.Item>
+                <AddItems draft={draft} onAdd={add} />
               </Menu.Dropdown>
             </Menu>
             <Menu position="bottom-end">
@@ -323,36 +357,58 @@ export function DashboardPage() {
         onSettingsFor={setSettingsFor}
         onValueChange={rerunLinked}
       />
-      {dashboard.charts.length === 0 ? (
+      {items.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
-            {draft ? 'This dashboard has no charts yet. Add one with Add chart.' : 'This dashboard has no charts yet.'}
+            {draft ? 'This dashboard is empty. Add a chart or text with Add.' : 'This dashboard is empty.'}
           </Text>
         </Card>
       ) : (
         <DashboardGrid
-          items={dashboard.charts}
-          onPlace={draft ? (id, place) => dispatch(chartPlaced({ id, place })) : undefined}
+          items={items}
+          onPlace={draft ? (id, place) => dispatch(itemPlaced({ id, place })) : undefined}
+          fitsContent={(item) => item.kind === 'text'}
         >
-          {(chart, handles) => (
-            <DashboardBox
-              chart={chart}
-              run={state.runs[chart.id]}
-              editing={
-                draft
-                  ? {
-                      handles,
-                      onEdit: () => void navigate(`/dashboards/${dashboardId}/charts/${chart.id}`),
-                      onDuplicate: () => dispatch(chartDuplicated(chart.id)),
-                      onRemove: () => dispatch(chartRemoved(chart.id)),
-                      linkedTo: draft.filters
-                        .filter((f) => f.links.some((l) => l.chartId === chart.id))
-                        .map((f) => f.name.trim() || 'Untitled filter'),
-                    }
-                  : undefined
-              }
-            />
-          )}
+          {(item, handles) => {
+            const { id } = item;
+            return item.kind === 'text' ? (
+              <TextSection
+                text={item.text}
+                editing={
+                  draft
+                    ? {
+                        handles,
+                        writing: writing === id,
+                        onWriting: (on) => setWriting((now) => (on ? id : now === id ? null : now)),
+                        onChange: (markdown) => dispatch(textWritten({ id, markdown })),
+                        onDuplicate: () => dispatch(textDuplicated(id)),
+                        duplicateBlocked: textsFull(draft),
+                        onRemove: () => dispatch(textRemoved(id)),
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <DashboardBox
+                chart={item.chart}
+                run={state.runs[id]}
+                editing={
+                  draft
+                    ? {
+                        handles,
+                        onEdit: () => void navigate(`/dashboards/${dashboardId}/charts/${id}`),
+                        onDuplicate: () => dispatch(chartDuplicated(id)),
+                        duplicateBlocked: chartsFull(draft),
+                        onRemove: () => dispatch(chartRemoved(id)),
+                        linkedTo: draft.filters
+                          .filter((f) => f.links.some((l) => l.chartId === id))
+                          .map((f) => f.name.trim() || 'Untitled filter'),
+                      }
+                    : undefined
+                }
+              />
+            );
+          }}
         </DashboardGrid>
       )}
 

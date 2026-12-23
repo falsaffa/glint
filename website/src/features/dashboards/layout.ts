@@ -6,6 +6,7 @@
 
 export const columns = 32;
 export const minWidth = 4;
+/** A chart's least height. */
 export const minHeight = 4;
 export const maxHeight = 48;
 /** The gap between boxes, in pixels. */
@@ -23,6 +24,8 @@ export interface Place {
 export interface Placed {
   id: string;
   place: Place;
+  /** Its least height, if it isn't a chart's. */
+  minHeight?: number;
 }
 
 /** Whether two places share any grid box. Touching edges don't. */
@@ -81,11 +84,11 @@ export function pixelHeight(height: number, row: number): number {
 }
 
 /** The nearest place on the grid: inside its columns, and within the size limits. */
-export function clampPlace({ column, row, width, height }: Place): Place {
+export function clampPlace({ column, row, width, height }: Place, least = minHeight): Place {
   const w = Math.min(columns, Math.max(minWidth, Math.round(width)));
   return {
     width: w,
-    height: Math.min(maxHeight, Math.max(minHeight, Math.round(height))),
+    height: Math.min(maxHeight, Math.max(least, Math.round(height))),
     column: Math.min(columns - w, Math.max(0, Math.round(column))),
     row: Math.max(0, Math.round(row)),
   };
@@ -97,11 +100,11 @@ export function clampPlace({ column, row, width, height }: Place): Place {
  * floats up.
  */
 export function arrange<T extends Placed>(items: T[], id: string, place: Place): T[] {
-  const target = clampPlace(place);
   const moved = items.find((item) => item.id === id);
   if (!moved) {
     return items;
   }
+  const target = clampPlace(place, moved.minHeight);
   const settled: T[] = [{ ...moved, place: target }];
   for (const item of readingOrder(items.filter((other) => other.id !== id))) {
     let row = item.place.row;
@@ -118,7 +121,7 @@ export function arrange<T extends Placed>(items: T[], id: string, place: Place):
   return items.map((item) => floated.find((s) => s.id === item.id)!);
 }
 
-/** Where a new chart of this size goes: at the bottom, at the left. */
-export function placeAtBottom(items: Placed[], width: number, height: number): Place {
-  return clampPlace({ column: 0, row: rowsUsed(items), width, height });
+/** Where something new of this size goes: at the bottom, at the left. */
+export function placeAtBottom(items: Placed[], width: number, height: number, least = minHeight): Place {
+  return clampPlace({ column: 0, row: rowsUsed(items), width, height }, least);
 }

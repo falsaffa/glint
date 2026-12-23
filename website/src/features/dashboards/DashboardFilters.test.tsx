@@ -53,7 +53,7 @@ const sales = (filters: object[]) => ({
     folderId: 'f',
     name: 'Sales',
     description: '',
-    version: 2n, access: FolderAccess.ADMIN,
+    version: 2n, texts: [], access: FolderAccess.ADMIN,
     charts: [revenue, orders],
     filters,
   },

@@ -430,6 +430,18 @@ test('creates a dashboard in the folder being shown, and opens it to edit', asyn
   });
 });
 
+test.each([
+  [0, 0, 'Deleting a dashboard can’t be undone.'],
+  [0, 2, 'Deleting a dashboard deletes its text too, and can’t be undone.'],
+  [1, 1, 'Deleting a dashboard deletes its chart and its text too, and can’t be undone. Saved charts copied into it aren’t changed.'],
+])('deleting a dashboard with %i charts and %i texts says what goes with it', async (chartCount, textCount, message) => {
+  dashboards.f = [{ ...dashboard('b1', 'Overview', 'f', chartCount), textCount }];
+  renderBrowse('/browse/f');
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Overview' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+  expect(within(await screen.findByRole('dialog')).getByText(message)).toBeTruthy();
+});
+
 test('renames, moves, drags, and deletes a dashboard', async () => {
   dashboards.f = [dashboard('b1', 'Overview', 'f')];
   renderBrowse('/browse/f');

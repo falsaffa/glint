@@ -40,6 +40,7 @@ const overview = result(SearchKind.DASHBOARD, 'd1', 'Overview', {
   moreChartMatches: 2,
   matchedText: ['Revenue'],
 });
+const targets = result(SearchKind.DASHBOARD, 'd2', 'This year', { textMatch: '…our revenue targets', matchedText: ['revenue'] });
 const sales = result(SearchKind.FOLDER, 'f1', 'Sales', { folderPath: [], createdBy: '' });
 
 beforeEach(() => {
@@ -99,6 +100,15 @@ test('lists what was opened last, then what’s typed', async () => {
   fireEvent.click(dashboard!);
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/d1'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('a dashboard found by its text shows the part that matched', async () => {
+  api.search.mockResolvedValue({ results: [targets], total: 1 });
+  await open();
+  type('revenue');
+  await screen.findByText('1 result');
+  expect(options()[0]!.textContent).toContain('…our revenue targets');
+  expect(within(options()[0]!).getByText('revenue').tagName).toBe('MARK');
 });
 
 test('the keys choose and open a result', async () => {

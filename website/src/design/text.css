@@ -1,0 +1,101 @@
+/*
+ * Text in Markdown, and text sections on dashboards. See docs/design-system/type.md
+ * and docs/specs/20261223080649-dashboard-text.md.
+ */
+
+.glint-markdown {
+  overflow-wrap: anywhere;
+}
+/* Flush with the top and bottom of its place, whatever comes first and last. */
+.glint-markdown :where(ul, ol, blockquote) > :first-child,
+.glint-markdown > :first-child {
+  margin-top: 0;
+}
+.glint-markdown > * + *,
+.glint-markdown blockquote > * + *,
+.glint-markdown li p + * {
+  margin-top: 12px;
+}
+.glint-markdown li + li,
+.glint-markdown li :is(ul, ol) {
+  margin-top: 4px;
+}
+/* A heading belongs to what's below it. */
+.glint-markdown > * + :is(h3, h4, h5, h6) {
+  margin-top: 20px;
+}
+.glint-markdown > :is(h3, h4, h5, h6) + * {
+  margin-top: 6px;
+}
+/* Mantine lays a list item's parts out in a row of their own width: here they're text. */
+.glint-markdown .mantine-List-itemWrapper {
+  display: block;
+}
+/* A checklist's box takes the place of the bullet. One list can have both. */
+.glint-markdown-task {
+  position: relative;
+  list-style: none;
+}
+.glint-markdown-task > .mantine-List-itemWrapper > .mantine-List-itemLabel > [role='img'],
+.glint-markdown-task > .mantine-List-itemWrapper > .mantine-List-itemLabel > p:first-child > [role='img'] {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--mantine-spacing-lg));
+  top: 0.3em;
+}
+
+/* The section itself has no look of its own: it's the page. */
+.glint-text {
+  position: relative;
+  height: 100%;
+}
+.glint-text-body {
+  height: 100%;
+  overflow: hidden auto;
+}
+.glint-text-body:focus-visible {
+  outline-offset: -2px;
+}
+/* More below: some computers hide scrollbars, so the text fades out. */
+.glint-text-more {
+  position: absolute;
+  inset: auto 0 0;
+  height: 32px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--mantine-color-body));
+}
+
+/* While editing, an outline shows its place, without taking room from the text.
+   The page's background covers the grid behind it. */
+.glint-text[data-editing] {
+  background-color: var(--mantine-color-body);
+  border-radius: var(--mantine-radius-sm);
+  outline: 1px dashed var(--mantine-color-default-border);
+  outline-offset: 2px;
+}
+.glint-text[data-editing]:where(:hover, :focus-within) {
+  outline-color: var(--mantine-color-dimmed);
+}
+
+/* Its buttons float over it, so the text keeps its size and place. */
+.glint-text-tools {
+  position: absolute;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--glint-lift-duration) var(--glint-lift-ease);
+}
+.glint-text:where(:hover, :focus-within, [data-lift]) > .glint-text-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .glint-text-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glint-text-tools {
+    transition: none;
+  }
+}

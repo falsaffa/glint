@@ -114,3 +114,15 @@ test('a new chart goes at the bottom, at the left', () => {
     height: 12,
   });
 });
+
+test('text can be shorter than a chart, and keeps its least height when it moves', () => {
+  const items = [
+    { id: 'text', place: { column: 0, row: 0, width: 32, height: 2 }, minHeight: 2 },
+    { id: 'chart', place: { column: 0, row: 2, width: 16, height: 6 } },
+  ];
+  const height = (id: string, to: number) => {
+    const item = items.find((i) => i.id === id)!;
+    return arrange(items, id, { ...item.place, height: to }).find((i) => i.id === id)!.place.height;
+  };
+  expect([height('text', 1), height('text', 3), height('chart', 2)]).toEqual([2, 3, 4]);
+});
