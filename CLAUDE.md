@@ -27,7 +27,8 @@ Read before starting work:
 | `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
 | `make check` | Run `make lint`, `make test`, `make e2e`, and `make screenshots` |
 | `make lint` | Formatting, types, and static checks |
-| `make generate` | Regenerate code and MCP tools after changing `proto/`, or the chart config |
+| `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
+| `make analysis-accuracy` | Measure how often the chart analysis is right, on made-up charts |
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
 | `make image` | Build the Docker image |
@@ -41,6 +42,7 @@ Read before starting work:
   - Glint applies a migration even when it sorts before one a database already has, so merge order doesn't matter.
   - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
+- `analysis/`: the math behind Analyze, in Rust. `make generate` tests and compiles it in Docker to one WebAssembly file, which the server (`backend/internal/analysis`) and the website (`website/src/charts/analyze`) both run.
 - `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, and `support/` starts Glint and holds the shared checks.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
@@ -54,6 +56,7 @@ Read before starting work:
 - UI uses Mantine components only, except CodeMirror for code editors and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
 - Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. After changing the config, run `make generate` and add the setting to the form in `website/src/charts/form/`; a test fails if a setting has no field.
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
+- Everything Glint says about a chart's numbers, such as a trend or an expected range, is worked out in `analysis/`, never again in Go or TypeScript. It gives no opinion: values are different, increasing, or decreasing, never good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the false alarms within the limits in `docs/specs/20261223142220-analyze-charts.md`.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
 - Made-up chart data and examples live only in `website/src/charts/samples/`. The gallery at `/playground/charts`, the tests, and the screenshots all use them, and a test fails if a type of chart has no example.

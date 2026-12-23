@@ -648,6 +648,59 @@
             ],
             "additionalProperties": false
           }
+        },
+        "analysis": {
+          "description": "Lines that Glint works out from the values, for bars and lines over dates. Glint updates them with each new result.",
+          "type": "object",
+          "properties": {
+            "series": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 49,
+              "description": "Which of \"series\" it is about, counted from 0. It can't be a stacked one."
+            },
+            "group": {
+              "description": "For a split series, the value it is about. The default is the first.",
+              "type": "string"
+            },
+            "confidence": {
+              "description": "How sure Glint has to be to call a value or a trend different, in percent. The default is 95.",
+              "type": "number",
+              "enum": [
+                90,
+                95,
+                99
+              ]
+            },
+            "missingDates": {
+              "description": "Whether dates without a row are left out, or count as 0. The default is skip.",
+              "type": "string",
+              "enum": [
+                "skip",
+                "zero"
+              ]
+            },
+            "show": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "range",
+                  "outside",
+                  "trend",
+                  "average",
+                  "median"
+                ]
+              },
+              "description": "The expected range as a band, rings around the values outside it, and lines for the trend, average, and median."
+            }
+          },
+          "required": [
+            "series",
+            "show"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -2287,32 +2340,26 @@
             "numbers"
           ]
         },
-        "better": {
-          "description": "Which rates are good. Use lower for refunds, for example. The default is higher.",
-          "type": "string",
-          "enum": [
-            "higher",
-            "lower"
-          ]
-        },
         "test": {
           "description": "How each variant is compared with control.",
           "type": "object",
           "properties": {
             "show": {
-              "description": "What to show about each variant: that its rate is different from control (two-sided), higher, lower, better by at least a margin, not worse by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.",
+              "description": "What to show about each variant: that its rate is different from control (two-sided), higher, lower, higher or lower by at least a margin, not lower or not higher by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.",
               "type": "string",
               "enum": [
                 "different",
                 "higher",
                 "lower",
-                "better-by",
-                "not-worse",
+                "higher-by",
+                "lower-by",
+                "not-lower",
+                "not-higher",
                 "same"
               ]
             },
             "margin": {
-              "description": "In percentage points, so 1 is from 10% to 11%. Only for better-by, not-worse, and same, which need it.",
+              "description": "In percentage points, so 1 is from 10% to 11%. Only for higher-by, lower-by, not-lower, not-higher, and same, which need it.",
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 100

@@ -8,7 +8,7 @@
  * doesn't rule out, so a result and its range never disagree.
  */
 
-export type Question = 'different' | 'higher' | 'lower' | 'better-by' | 'not-worse' | 'same';
+export type Question = 'different' | 'higher' | 'lower' | 'higher-by' | 'lower-by' | 'not-lower' | 'not-higher' | 'same';
 
 /** How many people a group has, and how many of them converted. */
 export interface Sample {
@@ -24,8 +24,6 @@ export interface Test {
   confidence: number;
   /** How many variants the allowed error is shared among. */
   comparisons: number;
-  /** Whether a lower rate is the better one. */
-  lowerIsBetter: boolean;
   /** The chance of detecting a difference that the users needed are for. */
   power: number;
   /** The smallest difference that matters, as a share. Null for the difference so far. */
@@ -55,44 +53,42 @@ export function canCompare(a: Sample, b: Sample): boolean {
 }
 
 export function compare(variant: Sample, control: Sample, test: Test): Comparison {
-  const { question, margin, lowerIsBetter } = test;
+  const { question, margin } = test;
   const difference = variant.converted / variant.users - control.converted / control.users;
   const error = (1 - test.confidence) / test.comparisons;
   const z = quantile(1 - (question === 'different' ? error / 2 : error));
   const low = limit(variant, control, z);
   const high = limit(variant, control, -z);
 
-  // Margins count in the better direction, whichever that is.
-  const [worst, best] = lowerIsBetter ? [-high, -low] : [low, high];
   const [shown, opposite] = {
     different: [low > 0 || high < 0, false],
     higher: [low > 0, high < 0],
     lower: [high < 0, low > 0],
-    'better-by': [worst > margin, best < margin],
-    'not-worse': [worst > -margin, best < -margin],
+    'higher-by': [low > margin, high < margin],
+    'lower-by': [high < -margin, low > -margin],
+    'not-lower': [low > -margin, high < -margin],
+    'not-higher': [high < margin, low > margin],
     same: [low > -margin && high < margin, low > margin || high < -margin],
   }[question] as [boolean, boolean];
 
   const outcome = shown ? 'shown' : opposite ? 'opposite' : 'open';
   // A one-sided test only has the end its result rests on.
-  const hopesHigher = question === 'higher' || (isOneWay(question) && !lowerIsBetter);
-  const hopesLower = question === 'lower' || (isOneWay(question) && lowerIsBetter);
   const flipped = outcome === 'opposite';
   return {
     outcome,
     difference,
-    low: (flipped ? hopesHigher : hopesLower) ? -Infinity : low,
-    high: (flipped ? hopesLower : hopesHigher) ? Infinity : high,
+    low: (flipped ? looksAbove : looksBelow)(question) ? -Infinity : low,
+    high: (flipped ? looksBelow : looksAbove)(question) ? Infinity : high,
     needed: outcome === 'open' ? moreUsers(variant, control, difference, z, test) : null,
   };
 }
 
-/** Whether a question has a margin on one side only, which is the better or worse one. */
-const isOneWay = (question: Question) => question === 'better-by' || question === 'not-worse';
+/** Whether a question asks if the difference is above some line, or below one. The others look both ways. */
+const looksAbove = (question: Question) => ['higher', 'higher-by', 'not-lower'].includes(question);
+const looksBelow = (question: Question) => ['lower', 'lower-by', 'not-higher'].includes(question);
 
 function moreUsers(variant: Sample, control: Sample, difference: number, z: number, test: Test): Comparison['needed'] {
-  const { question, margin, lowerIsBetter, detect } = test;
-  const better = lowerIsBetter ? -1 : 1;
+  const { question, margin, detect } = test;
   let truth: number;
   let line = 0;
   let zPower = quantile(test.power);
@@ -106,13 +102,21 @@ function moreUsers(variant: Sample, control: Sample, difference: number, z: numb
     case 'lower':
       truth = detect === null ? difference : -detect;
       break;
-    case 'better-by':
-      line = better * margin;
-      truth = detect === null ? difference : line + better * detect;
+    case 'higher-by':
+      line = margin;
+      truth = detect === null ? difference : line + detect;
       break;
-    case 'not-worse':
-      // These two ask for users enough to show it if there's truly no difference.
-      line = -better * margin;
+    case 'lower-by':
+      line = -margin;
+      truth = detect === null ? difference : line - detect;
+      break;
+    // The rest ask for users enough to show it if there's truly no difference.
+    case 'not-lower':
+      line = -margin;
+      truth = 0;
+      break;
+    case 'not-higher':
+      line = margin;
       truth = 0;
       break;
     case 'same':
@@ -123,8 +127,7 @@ function moreUsers(variant: Sample, control: Sample, difference: number, z: numb
       break;
   }
   const gap = truth - line;
-  const goesTheOtherWay =
-    (question === 'higher' && gap < 0) || (question === 'lower' && gap > 0) || (question === 'better-by' && better * gap < 0);
+  const goesTheOtherWay = (looksAbove(question) && gap < 0) || (looksBelow(question) && gap > 0);
   if (Math.abs(gap) < 1e-9 || goesTheOtherWay) {
     return null;
   }

@@ -1,8 +1,11 @@
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
+import { dailySales } from '../analyze/dailySales';
+import { AnalyzePanel } from '../analyze/AnalyzePanel';
+import { analyzeControls } from '../analyze/kept';
 import { checkoutTest, sampleData } from '../samples/data';
 import {
   chartJsonSchema,
@@ -20,6 +23,11 @@ import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
 import { addAxis, addSeries, addStep, changeType, removeAxis, removeItem, setSeriesSide, setValue, tidyAbTest } from './edit';
+
+vi.mock('../analyze/engine', async (original) => ({
+  ...(await original<typeof import('../analyze/engine')>()),
+  loadEngine: async () => (await import('../analyze/testEngine')).testEngine,
+}));
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
 
@@ -151,8 +159,22 @@ function show<T extends ChartConfig>(initial: T, data = sampleData) {
 
 const field = (container: HTMLElement, path: string) => container.querySelector<HTMLInputElement>(`[data-path="${path}"]`)!;
 
+test('what Analyze keeps stays with its series', () => {
+  const analysis = { series: 1, group: 'Q1', show: ['range' as const] };
+  const config: SeriesChartConfig = {
+    ...base,
+    series: [base.series[0]!, { type: 'bar', column: 'revenue', splitBy: { column: 'quarter' } }],
+    analysis,
+  };
+  expect(removeItem(config, 'series', 0).analysis).toEqual({ ...analysis, series: 0 });
+  expect(removeItem(config, 'series', 1)).not.toHaveProperty('analysis');
+  // Another column has other groups.
+  expect(setValue(config, ['series', 1, 'splitBy', 'column'], 'week').analysis).toEqual({ series: 1, show: ['range'] });
+  expect(setValue(config, ['series', 0, 'splitBy', 'column'], 'week').analysis).toEqual(analysis);
+});
+
 describe('the form', () => {
-  test('has a field for every setting in the format', () => {
+  test('has a field for every setting in the format', async () => {
     const everything: string[] = [];
     const walk = (schema: JsonSchema, path: string[]) => {
       const choices = [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])];
@@ -307,8 +329,7 @@ describe('the form', () => {
         steps: [{ column: 'returning_customers', label: 'All' }, { column: 'new_customers' }],
         goal: 'new_customers',
         layout: 'funnels',
-        better: 'lower',
-        test: { show: 'better-by', margin: 1, confidence: 97, detect: 1, power: 90, correct: false },
+        test: { show: 'higher-by', margin: 1, confidence: 97, detect: 1, power: 90, correct: false },
         tooltip: { show: false },
       },
     ];
@@ -320,6 +341,30 @@ describe('the form', () => {
         );
       }),
     );
+
+    // What Analyze keeps on the chart is chosen there.
+    const { columns, rows } = dailySales({ days: 98 });
+    const analyzed: ChartConfig = {
+      version: 1,
+      type: 'series',
+      x: { column: 'day' },
+      series: [
+        { type: 'line', column: 'sales', splitBy: { column: 'shop' } },
+        { type: 'line', column: 'sales' },
+      ],
+      analysis: { series: 0, group: 'East', confidence: 99, missingDates: 'zero', show: ['range'] },
+    };
+    const { container } = render(
+      <MantineProvider env="test">
+        <AnalyzePanel
+          config={analyzed}
+          data={{ columns: [...columns, { name: 'shop', type: 'text' }], rows: rows.map((row) => [...row, 'East']) }}
+          {...analyzeControls(analyzed, null, () => {}, () => {})}
+        />
+      </MantineProvider>,
+    );
+    await within(container).findByRole('switch', { name: /^Keep on the chart/ });
+    container.querySelectorAll('[data-path]').forEach((item) => shown.add(item.getAttribute('data-path')!));
 
     // The version is fixed, and the form looks after axis IDs by itself.
     const managed = ['version', 'y.*.id'];
@@ -637,11 +682,11 @@ describe('the form', () => {
       ...abTest,
       groups: { column: 'variant', control: 'Control', names: { Control: 'Old' } },
       goal: 'paid',
-      test: { show: 'better-by', margin: 1, detect: 2, confidence: 99 },
+      test: { show: 'higher-by', margin: 1, detect: 2, confidence: 99 },
     };
     const set = (path: (string | number)[], value: unknown) => tidyAbTest(full, setValue(full, path, value)) as AbTestChartConfig;
     expect(set(['groups', 'column'], 'other').groups).toEqual({ column: 'other' });
-    expect(set(['test', 'show'], 'not-worse').test).toEqual({ show: 'not-worse', margin: 1, confidence: 99 });
+    expect(set(['test', 'show'], 'not-lower').test).toEqual({ show: 'not-lower', margin: 1, confidence: 99 });
     expect(set(['test', 'show'], undefined).test).toEqual({ detect: 2, confidence: 99 });
     expect(tidyAbTest(full, removeItem(full, 'steps', 3))).not.toHaveProperty('goal');
     expect(tidyAbTest(full, removeItem(full, 'steps', 1))).toHaveProperty('goal', 'paid');
@@ -678,11 +723,11 @@ describe('the form', () => {
     choose('test.power', '90%');
     expect(latest.config.test).toEqual({ power: 90 });
     choose('test.power', '80%');
-    choose('test.show', 'Not worse, within a margin');
+    choose('test.show', 'Not lower, within a margin');
     expect(screen.getByText('This kind of test needs a margin, in points.')).toBeTruthy();
     expect(field(container, 'test.detect')).toBeNull();
     fireEvent.change(field(container, 'test.margin'), { target: { value: '1' } });
-    expect(latest.config.test).toEqual({ show: 'not-worse', margin: 1 });
+    expect(latest.config.test).toEqual({ show: 'not-lower', margin: 1 });
     choose('test.show', 'Different from control (two-sided)');
     expect(latest.config).toEqual(abTest);
   });

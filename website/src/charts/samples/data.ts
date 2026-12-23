@@ -1,3 +1,4 @@
+import { dailySales } from '../analyze/dailySales';
 import type { ChartData } from '../resolve';
 
 /**
@@ -37,6 +38,9 @@ export const sampleData: ChartData = {
     ['2026-06-08', 'Q2', '10', '36950.20', '99', '205', '0.0349'],
   ],
 };
+
+/** Made-up daily sales: 14 weeks, with one day far below the others, and a lower last week. */
+export const dailyData = dailySales({ days: 98, change: (i) => (i === 40 ? 0.35 : i >= 91 ? 0.75 : 1) });
 
 /** Made-up revenue by sales channel, for the pie. */
 export const channelData: ChartData = {
@@ -176,7 +180,7 @@ export const earlyCheckoutTest: ChartData = {
   ],
 };
 
-/** A made-up test of a button's color, where the new one does worse. */
+/** A made-up test of a button's color, where the new one's rate is lower. */
 export const buttonTest: ChartData = {
   columns: [
     { name: 'button', type: 'text' },
@@ -189,7 +193,7 @@ export const buttonTest: ChartData = {
   ],
 };
 
-/** A made-up test of a cheaper supplier, which only has to be about as good. */
+/** A made-up test of a cheaper supplier, whose rate only has to be about the same. */
 export const supplierTest: ChartData = {
   columns: [
     { name: 'supplier', type: 'text' },

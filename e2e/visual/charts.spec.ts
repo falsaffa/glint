@@ -11,6 +11,8 @@ const examples = {
   'Stacked bars': 'series',
   'Horizontal bars': 'series',
   'Bars and a line': 'series',
+  'Daily sales': 'series',
+  'Daily sales with lines': 'series',
   Pie: 'pie',
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',
@@ -26,8 +28,8 @@ const examples = {
   'A/B test, as funnels': 'ab-test',
   'A/B test, only the results': 'ab-test',
   'A/B test, too soon to tell': 'ab-test',
-  'A/B test, a worse variant': 'ab-test',
-  'A/B test, not worse': 'ab-test',
+  'A/B test, a lower variant': 'ab-test',
+  'A/B test, not lower': 'ab-test',
   Matrix: 'matrix',
   'Matrix, good and bad': 'matrix',
   Table: 'table',
@@ -40,6 +42,7 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
 };
 
 /** The built website, read from disk. The playground calls no API, so it needs no server. */
@@ -59,6 +62,28 @@ const test = base.extend({
 async function choose(page: Page, example: string) {
   await page.getByRole('combobox', { name: 'Example' }).click();
   await page.getByRole('option', { name: example, exact: true }).click();
+}
+
+/** Lines kept from Analyze, where they're drawn another way. */
+const lines = {
+  'sideways bars': {
+    orientation: 'horizontal',
+    series: [{ type: 'bar', column: 'sales' }],
+    analysis: { series: 0, show: ['range', 'outside', 'trend', 'average', 'median'] },
+  },
+  'a log scale': {
+    y: [{ id: 'sales', scale: 'log' }],
+    series: [{ type: 'line', column: 'sales' }],
+    analysis: { series: 0, confidence: 99, show: ['range', 'outside', 'trend', 'median'] },
+  },
+};
+
+/** Replaces the example's config with another. */
+async function write(page: Page, config: object) {
+  await page.getByText('JSON', { exact: true }).click();
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.evaluate((text) => document.execCommand('insertText', false, text), JSON.stringify(config));
 }
 
 for (const mode of ['light', 'dark'] as const) {
@@ -94,6 +119,32 @@ for (const mode of ['light', 'dark'] as const) {
         await expect(chart).toHaveScreenshot(`${name}-${mode}.png`);
       });
     }
+
+    for (const [where, config] of Object.entries(lines)) {
+      test(`lines on ${where}`, async ({ page }) => {
+        await page.goto('/playground/charts/simple-bar');
+        await expect(page.locator('canvas').first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await choose(page, 'Daily sales');
+        await write(page, { version: 1, type: 'series', x: { column: 'day' }, ...config });
+        await page.mouse.move(0, 0);
+        const chart = page.getByRole('img', { name: /It shows the expected range, trend/ });
+        await expect(chart).toHaveScreenshot(`lines-on-${where.replaceAll(' ', '-')}-${mode}.png`);
+      });
+    }
+
+    test('Daily sales, with every line from Analyze', async ({ page }) => {
+      await page.goto('/playground/charts/daily-sales');
+      await expect(page.locator('canvas').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.getByRole('tab', { name: 'Analyze' }).click();
+      const panel = page.getByRole('tabpanel', { name: 'Analyze' });
+      for (const line of ['Average', 'Median']) {
+        await panel.getByRole('switch', { name: line }).click();
+      }
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole('img', { name: /chart of sales/ })).toHaveScreenshot(`daily-sales-analyzed-${mode}.png`);
+    });
   });
 }
 

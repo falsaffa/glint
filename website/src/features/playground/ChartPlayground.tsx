@@ -1,7 +1,10 @@
-import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Text, Title } from '@mantine/core';
+import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Tabs, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import type { AnalyzeSettings } from '../../charts/analyze/analysis';
+import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
+import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig } from '../../charts/draft';
@@ -24,7 +27,14 @@ export default function ChartPlayground() {
 function ExampleEditor({ example: { id, about, config, data } }: { example: Example }) {
   const navigate = useNavigate();
   const [draft, setDraft] = useState(() => draftFromConfig(config));
+  const [tab, setTab] = useState<string | null>('chart');
+  const [chosen, setChosen] = useState<AnalyzeSettings | null>(null);
   const checked = useMemo(() => checkDraft(draft, data), [draft, data]);
+  const drawn = checked.drawable?.config;
+  const analyze = useMemo(
+    () => (tab === 'analyze' && drawn ? analyzeSettings(drawn, chosen, true) : null),
+    [tab, drawn, chosen],
+  );
 
   return (
     <Stack p="md" gap="md" h={{ md: '100dvh' }}>
@@ -54,10 +64,26 @@ function ExampleEditor({ example: { id, about, config, data } }: { example: Exam
       {/* On narrow screens, the editor goes below the chart. */}
       <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" flex={1} mih={0}>
         <Box flex="none" w={{ md: '33.333%' }}>
-          <ChartEditor draft={draft} data={data} problems={checked.problems} onChange={setDraft} />
+          <Tabs value={tab} onChange={setTab} h="100%" display="flex" style={{ flexDirection: 'column' }}>
+            <Tabs.List>
+              <Tabs.Tab value="chart">Chart</Tabs.Tab>
+              <Tabs.Tab value="analyze">Analyze</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
+              <ChartEditor draft={draft} data={data} problems={checked.problems} onChange={setDraft} />
+            </Tabs.Panel>
+            <Tabs.Panel value="analyze" pt="sm" flex={1} mih={0}>
+              {tab === 'analyze' && checked.drawable && (
+                <AnalyzePanel
+                  {...checked.drawable}
+                  {...analyzeControls(checked.drawable.config, chosen, setChosen, (next) => setDraft(draftFromConfig(next)))}
+                />
+              )}
+            </Tabs.Panel>
+          </Tabs>
         </Box>
         <Stack gap="sm" flex={1} miw={0} style={{ overflowY: 'auto' }}>
-          <ChartPreview checked={checked} height={420} />
+          <ChartPreview checked={checked} height={420} analyze={analyze} />
           <SampleTable data={data} />
         </Stack>
       </Flex>

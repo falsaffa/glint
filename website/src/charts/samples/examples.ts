@@ -4,6 +4,7 @@ import {
   buttonTest,
   channelData,
   checkoutTest,
+  dailyData,
   earlyCheckoutTest,
   growthData,
   orderData,
@@ -137,6 +138,35 @@ export const examples: Example[] = [
         },
       ],
       zoom: true,
+    },
+  },
+  {
+    id: 'daily-sales',
+    name: 'Daily sales',
+    about: 'Daily values with a low last week, to try Analyze on.',
+    data: dailyData,
+    config: {
+      version: 1,
+      type: 'series',
+      title: { text: 'Daily sales', subtitle: 'Made up, to try Analyze on' },
+      x: { column: 'day' },
+      y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
+      series: [{ type: 'line', column: 'sales' }],
+    },
+  },
+  {
+    id: 'daily-sales-with-lines',
+    name: 'Daily sales with lines',
+    about: 'The expected range, trend, and average, kept from Analyze.',
+    data: dailyData,
+    config: {
+      version: 1,
+      type: 'series',
+      title: { text: 'Daily sales', subtitle: 'With lines kept from Analyze' },
+      x: { column: 'day' },
+      y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
+      series: [{ type: 'bar', column: 'sales' }],
+      analysis: { series: 0, confidence: 90, show: ['range', 'outside', 'trend', 'average'] },
     },
   },
   {
@@ -369,8 +399,8 @@ export const examples: Example[] = [
     },
   },
   {
-    id: 'ab-test-worse',
-    name: 'A/B test, a worse variant',
+    id: 'ab-test-lower',
+    name: 'A/B test, a lower variant',
     about: 'Two steps are enough: everyone, and who signed up.',
     data: buttonTest,
     config: {
@@ -385,9 +415,9 @@ export const examples: Example[] = [
     },
   },
   {
-    id: 'ab-test-not-worse',
-    name: 'A/B test, not worse',
-    about: 'Shows that a cheaper choice is no worse, within one point.',
+    id: 'ab-test-not-lower',
+    name: 'A/B test, not lower',
+    about: 'Shows that a cheaper choice isn’t lower by a point or more.',
     data: supplierTest,
     config: {
       version: 1,
@@ -398,7 +428,7 @@ export const examples: Example[] = [
         { column: 'orders', label: 'Ordered' },
         { column: 'kept', label: 'Kept it' },
       ],
-      test: { show: 'not-worse', margin: 1 },
+      test: { show: 'not-lower', margin: 1 },
     },
   },
   {

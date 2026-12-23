@@ -132,7 +132,11 @@ describe('resolving', () => {
     const columns = resolved({ version: 1, type: 'series', x: { column: 'month' }, series: [{ type: 'bar', column: 'North' }, { type: 'bar', column: 'South' }] }, wide);
     const shape = (chart: typeof split) => chart.series.map(({ name, points }) => ({ name, points }));
     expect(shape(split)).toEqual(shape(columns));
-    expect(split.x).toEqual({ type: 'category', labels: ['Jan 2026', 'Feb 2026'] });
+    expect(split.x).toEqual({
+      type: 'category',
+      labels: ['Jan 2026', 'Feb 2026'],
+      texts: ['2026-01-01', '2026-02-01'],
+    });
   });
 
   test('uses a time axis for lines, in order of time', () => {

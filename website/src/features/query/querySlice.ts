@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { chartClient, dashboardClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import type { AnalyzeSettings } from '../../charts/analyze/analysis';
 import type { DistributionChartConfig } from '../../charts/config';
 import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
@@ -144,6 +145,8 @@ interface QueryState {
   view: ResultView;
   /** The chart, once the user has changed it. Until then, each result gets a suggested one. */
   chart: ChartDraft | null;
+  /** What's chosen under Analyze for this viewing, once it is. It isn't a change to the chart. */
+  analyze: AnalyzeSettings | null;
   /**
    * What the SQL was before and after counting its values, and the column that
    * has the counts. `inside` is whether the filters' conditions are inside it.
@@ -165,6 +168,7 @@ const initialState: QueryState = {
   outcome: null,
   view: 'table',
   chart: null,
+  analyze: null,
   counting: null,
   filters: noFilters,
 };
@@ -377,6 +381,9 @@ const querySlice = createSlice({
     chartEdited: (state, { payload }: PayloadAction<ChartDraft>) => {
       state.chart = payload;
     },
+    analyzeChanged: (state, { payload }: PayloadAction<AnalyzeSettings>) => {
+      state.analyze = payload;
+    },
     nameChanged: (state, { payload }: PayloadAction<string>) => {
       state.name = payload;
     },
@@ -392,6 +399,7 @@ const querySlice = createSlice({
       state.filters = noFilters;
       state.counting = null;
       restore(state, payload);
+      state.analyze = null;
       state.running = null;
       state.ranOn = null;
       state.outcome = null;
@@ -585,6 +593,7 @@ export const {
   sqlCounted,
   viewChanged,
   chartEdited,
+  analyzeChanged,
   runDiscarded,
   nameChanged,
   descriptionChanged,

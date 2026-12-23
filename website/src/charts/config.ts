@@ -172,6 +172,25 @@ const seriesChart = z
       .max(20)
       .optional()
       .describe('Lines at fixed values, such as a target.'),
+    analysis: z
+      .strictObject({
+        series: z.int().min(0).max(49).describe('Which of "series" it is about, counted from 0. It can\'t be a stacked one.'),
+        group: z.string().optional().describe('For a split series, the value it is about. The default is the first.'),
+        confidence: z
+          .literal([90, 95, 99])
+          .optional()
+          .describe('How sure Glint has to be to call a value or a trend different, in percent. The default is 95.'),
+        missingDates: z
+          .enum(['skip', 'zero'])
+          .optional()
+          .describe('Whether dates without a row are left out, or count as 0. The default is skip.'),
+        show: z
+          .array(z.enum(['range', 'outside', 'trend', 'average', 'median']))
+          .max(5)
+          .describe('The expected range as a band, rings around the values outside it, and lines for the trend, average, and median.'),
+      })
+      .optional()
+      .describe('Lines that Glint works out from the values, for bars and lines over dates. Glint updates them with each new result.'),
   })
   .superRefine((config, context) => {
     const problem = (path: (string | number)[], message: string) =>
@@ -221,6 +240,15 @@ const seriesChart = z
         problem(['series', i, 'stack'], 'Series in one stack must have the same type and axis.');
       }
     });
+    if (config.analysis) {
+      const { series: index, group } = config.analysis;
+      const item = config.series[index];
+      if (!item) {
+        problem(['analysis', 'series'], `There is no series ${index}. The first is 0.`);
+      } else if (group !== undefined && !item.splitBy) {
+        problem(['analysis', 'group'], 'Only a split series has groups.');
+      }
+    }
     config.referenceLines?.forEach((line, i) => {
       checkAxis(line.axis, ['referenceLines', i, 'axis']);
       if (axisOf(line.axis)?.scale === 'log' && line.value <= 0) {
@@ -489,13 +517,13 @@ const distributionChart = z
   });
 
 /** What an A/B test can try to show, and which of those need a margin. */
-export const marginTests = ['better-by', 'not-worse', 'same'] as const;
+export const marginTests = ['higher-by', 'lower-by', 'not-lower', 'not-higher', 'same'] as const;
 export const abTestKinds = ['different', 'higher', 'lower', ...marginTests] as const;
 
 /** Whether a kind of test compares with a margin, so it needs one. */
 export const needsMargin = (show: string | undefined) => (marginTests as readonly string[]).includes(show ?? '');
-/** Whether users needed can start from a difference. The other two assume there's none. */
-export const canDetect = (show: string | undefined) => show !== 'not-worse' && show !== 'same';
+/** Whether users needed can start from a difference. The others assume there's none. */
+export const canDetect = (show: string | undefined) => !['not-lower', 'not-higher', 'same'].includes(show ?? '');
 
 /** Whether groups in a test really differ. See docs/specs/20261223153826-ab-test-chart.md. */
 const abTestChart = z
@@ -535,24 +563,20 @@ const abTestChart = z
       .describe(
         'Groups side by side at each step, or a funnel for each group, or only the rates and results. The default is steps.',
       ),
-    better: z
-      .enum(['higher', 'lower'])
-      .optional()
-      .describe('Which rates are good. Use lower for refunds, for example. The default is higher.'),
     test: z
       .strictObject({
         show: z
           .enum(abTestKinds)
           .optional()
           .describe(
-            'What to show about each variant: that its rate is different from control (two-sided), higher, lower, better by at least a margin, not worse by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.',
+            'What to show about each variant: that its rate is different from control (two-sided), higher, lower, higher or lower by at least a margin, not lower or not higher by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.',
           ),
         margin: z
           .number()
           .positive()
           .max(100)
           .optional()
-          .describe('In percentage points, so 1 is from 10% to 11%. Only for better-by, not-worse, and same, which need it.'),
+          .describe('In percentage points, so 1 is from 10% to 11%. Only for higher-by, lower-by, not-lower, not-higher, and same, which need it.'),
         confidence: z.number().min(80).max(99.9).optional().describe('A percentage. The default is 95.'),
         detect: z
           .number()
@@ -592,7 +616,7 @@ const abTestChart = z
       problem(['test', 'margin'], 'This kind of test needs a margin, in points.');
     }
     if (!needsMargin(test?.show) && test?.margin !== undefined) {
-      problem(['test', 'margin'], 'A margin only works when "show" is "better-by", "not-worse", or "same".');
+      problem(['test', 'margin'], 'A margin only works when "show" is "higher-by", "lower-by", "not-lower", "not-higher", or "same".');
     }
     if (!canDetect(test?.show) && test?.detect !== undefined) {
       problem(['test', 'detect'], `"${test?.show}" works out the users needed as if there's no difference, so remove "detect".`);

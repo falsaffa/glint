@@ -148,10 +148,18 @@ export interface ResolvedSeriesChart {
 }
 
 export type ResolvedX =
-  { type: 'category'; labels: string[] } | { type: 'time' | 'number'; label: (value: number) => string };
+  | {
+      type: 'category';
+      labels: string[];
+      /** What each label stands for, as Postgres printed it. */
+      texts: (string | null)[];
+    }
+  | { type: 'time' | 'number'; label: (value: number) => string };
 
 export interface ResolvedSeries {
   name: string;
+  /** For a split series, the value it's for. NULL is "null", as in configs. */
+  group: string | null;
   config: SeriesConfig;
   /** An index into the chart's axes. */
   axis: number;
@@ -478,6 +486,7 @@ function resolve(config: SeriesChartConfig, data: ChartData, colorCount: number)
       names.set(name, uses);
       series.push({
         name: uses > 1 ? `${name} (${uses})` : name,
+        group: split === null ? null : key,
         config: item,
         axis,
         color: (split === null ? item.color : item.splitBy?.colors?.[key]) ?? null,
@@ -524,7 +533,7 @@ function resolveX(config: SeriesChartConfig, data: ChartData, column: number, wa
       categories.sort((a, b) => (sort === 'descending' ? -1 : 1) * compareText(a, b, holdsTimes));
     }
     const index = new Map(categories.map((text, i) => [text, i]));
-    const x: ResolvedX = { type: 'category', labels: categories.map(label) };
+    const x: ResolvedX = { type: 'category', labels: categories.map(label), texts: categories };
     return { x, positions: texts.map((text): number | null => index.get(text)!) };
   }
 
@@ -1276,7 +1285,6 @@ function resolveAbTest(config: AbTestChartConfig, data: ChartData): ResolvedAbTe
     margin: margin / 100,
     confidence: confidence / 100,
     comparisons: correct ? keys.length - 1 : 1,
-    lowerIsBetter: config.better === 'lower',
     power: power / 100,
     detect: detect === undefined ? null : detect / 100,
   };

@@ -1,5 +1,6 @@
 import { writeRate } from './abTestWords';
-import { numberFormatter } from './format';
+import type { Overlay } from './analyze/overlay';
+import { amountFormatter, numberFormatter } from './format';
 import {
   stageShares,
   type ResolvedAbTest,
@@ -26,10 +27,11 @@ export function tooltipContent(
   colors: string[],
   theme: ChartTheme,
   params: unknown,
+  overlay: Overlay | null = null,
 ): HTMLElement | string {
   const { x, axes } = chart;
   const isCategory = x.type === 'category';
-  // Reference lines come after the real series.
+  // Reference lines, and what an analysis adds, come after the real series.
   const items = ([params].flat() as Hovered[]).filter((item) => item.seriesIndex < chart.series.length);
   const root = document.createElement('div');
 
@@ -51,6 +53,13 @@ export function tooltipContent(
       element('span', series.name, { color: theme.mutedText }),
     );
     root.append(row);
+    const expected = seriesIndex === overlay?.series ? overlay.expected.get(point.x) : undefined;
+    if (expected) {
+      const amount = amountFormatter(axes[series.axis]!.format);
+      const place = { inside: 'Within', above: 'Above', below: 'Below' }[expected.place];
+      const text = `${place} the expected ${amount(expected.low)} to ${amount(expected.high)}`;
+      root.append(element('div', text, { color: theme.mutedText, marginLeft: '20px' }));
+    }
   }
   return root.hasChildNodes() ? root : '';
 }

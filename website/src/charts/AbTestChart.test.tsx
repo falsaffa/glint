@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { verdictOf } from './abTestWords';
 import { AbTestChart } from './AbTestChart';
 import { compileGroupFunnel, compileSteps } from './compile';
-import type { AbTestChartConfig, AbTestKind } from './config';
+import { abTestKinds, needsMargin, type AbTestChartConfig, type AbTestKind } from './config';
 import { resolveChart, type ChartData, type ResolvedAbTest } from './resolve';
 import { buttonTest, checkoutTest, earlyCheckoutTest, supplierTest } from './samples/data';
 import { chartThemes } from './theme';
@@ -47,7 +47,7 @@ const results = (config: AbTestChartConfig, data: ChartData) => {
   return chart.groups.slice(1).map((group) => verdictOf(chart, group)!);
 };
 const lines = (config: AbTestChartConfig, data: ChartData) =>
-  results(config, data).map(({ tone, line, users }) => [tone, line, users].filter(Boolean).join(': '));
+  results(config, data).map(({ mark, line, users }) => [mark, line, users].filter(Boolean).join(': '));
 
 describe('the groups of an A/B test', () => {
   const named = (...names: string[]) => resolved(simple, groups(...names.map((name) => [name, '100', '10']))).groups.map(({ name }) => name);
@@ -102,14 +102,13 @@ describe('the groups of an A/B test', () => {
 
 describe('results in words', () => {
   test('say in one short line whether a difference is significant', () => {
-    expect(lines(checkout, checkoutTest)).toEqual(['good: +20% is significant', 'none: +6% isn’t significant yet: 40,000 more users each']);
+    expect(lines(checkout, checkoutTest)).toEqual(['higher: +20% is significant', 'unclear: +6% isn’t significant yet: 40,000 more users each']);
     expect(lines(checkout, earlyCheckoutTest)).toEqual([
-      'none: +17% isn’t significant yet: 4,800 more users each',
-      'none: +5% isn’t significant yet: 67,000 more users each',
+      'unclear: +17% isn’t significant yet: 4,800 more users each',
+      'unclear: +5% isn’t significant yet: 67,000 more users each',
     ]);
     const button = { ...simple, groups: { column: 'button' }, steps: [{ column: 'saw_the_page' }, { column: 'signed_up' }] };
-    expect(lines(button, buttonTest)).toEqual(['bad: −13% is significant']);
-    expect(lines({ ...button, better: 'lower' }, buttonTest)).toEqual(['good: −13% is significant']);
+    expect(lines(button, buttonTest)).toEqual(['lower: −13% is significant']);
   });
 
   const winner = groups(['A', '6210', '652'], ['B', '6184', '779']);
@@ -117,34 +116,50 @@ describe('results in words', () => {
   const unclear = groups(['A', '621', '65'], ['B', '624', '67']);
   const alike = groups(['A', '91200', '84630'], ['B', '90870', '84320']);
   test.each<[AbTestKind, ChartData, RegExp]>([
-    ['higher', winner, /^good: \+20% is significant$/],
-    ['higher', loser, /^bad: Lower, not higher$/],
-    ['higher', unclear, /^none: \+3% isn’t significant yet: .* more users each$/],
-    ['lower', loser, /^bad: −17% is significant$/],
-    ['lower', winner, /^good: Higher, not lower$/],
-    ['lower', unclear, /^none: \+3% isn’t significant$/],
-    ['better-by', winner, /^good: Better by 1\+ points$/],
-    ['better-by', loser, /^none: Not 1\+ points better$/],
-    ['better-by', groups(['A', '6210', '652'], ['B', '6184', '735']), /^none: Not 1\+ points better yet: .* more users each$/],
-    ['not-worse', winner, /^good: Not worse$/],
-    ['not-worse', loser, /^bad: Worse$/],
-    ['not-worse', unclear, /^none: Could be worse: .* more users each$/],
-    ['same', alike, /^good: The same$/],
-    ['same', loser, /^none: Not the same$/],
-    ['same', unclear, /^none: Could differ: .* more users each$/],
+    ['higher', winner, /^higher: \+20% is significant$/],
+    ['higher', loser, /^lower: Lower, not higher$/],
+    ['higher', unclear, /^unclear: \+3% isn’t significant yet: .* more users each$/],
+    ['lower', loser, /^lower: −17% is significant$/],
+    ['lower', winner, /^higher: Higher, not lower$/],
+    ['lower', unclear, /^unclear: \+3% isn’t significant$/],
+    ['higher-by', winner, /^higher: Higher by 1\+ points$/],
+    ['higher-by', loser, /^unclear: Not 1\+ points higher$/],
+    ['higher-by', groups(['A', '6210', '652'], ['B', '6184', '735']), /^unclear: Not 1\+ points higher yet: .* more users each$/],
+    ['lower-by', loser, /^lower: Lower by 1\+ points$/],
+    ['lower-by', winner, /^unclear: Not 1\+ points lower$/],
+    ['not-lower', winner, /^within: Not lower by 1\+ points$/],
+    ['not-lower', loser, /^lower: Lower by 1\+ points$/],
+    ['not-lower', unclear, /^unclear: Could be 1\+ points lower: .* more users each$/],
+    ['not-higher', loser, /^within: Not higher by 1\+ points$/],
+    ['not-higher', winner, /^higher: Higher by 1\+ points$/],
+    ['not-higher', unclear, /^unclear: Could be 1\+ points higher: .* more users each$/],
+    ['same', alike, /^within: The same$/],
+    ['same', loser, /^lower: Lower, not the same$/],
+    ['same', winner, /^higher: Higher, not the same$/],
+    ['same', unclear, /^unclear: Could differ: .* more users each$/],
   ])('for "%s"', (show, data, expected) => {
-    const margin = ['better-by', 'not-worse', 'same'].includes(show) ? { margin: 1 } : {};
+    const margin = needsMargin(show) ? { margin: 1 } : {};
     expect(lines({ ...simple, test: { show, ...margin } }, data)[0]).toMatch(expected);
   });
 
+  test('never say that a result is good or bad', () => {
+    const said = abTestKinds.flatMap((show) =>
+      [winner, loser, unclear, alike].flatMap((data) =>
+        results({ ...simple, test: { show, ...(needsMargin(show) ? { margin: 1 } : {}) } }, data),
+      ),
+    );
+    expect(said).toHaveLength(abTestKinds.length * 4);
+    expect(JSON.stringify(said)).not.toMatch(/good|bad|better|worse|best|win|los[et]|success|fail|improv/i);
+  });
+
   test('never call too little data, or the same rate, no difference', () => {
-    expect(lines(simple, groups(['A', '40', '3'], ['B', '40', '6']))).toEqual(['none: Too few to test']);
-    expect(lines(simple, groups(['A', '40', '3'], ['B', '0', '0']))).toEqual(['none: Too few to test']);
-    expect(lines(simple, groups(['A', '900', '90'], ['B', '900', '90']))).toEqual(['none: 0% isn’t significant']);
+    expect(lines(simple, groups(['A', '40', '3'], ['B', '40', '6']))).toEqual(['unclear: Too few to test']);
+    expect(lines(simple, groups(['A', '40', '3'], ['B', '0', '0']))).toEqual(['unclear: Too few to test']);
+    expect(lines(simple, groups(['A', '900', '90'], ['B', '900', '90']))).toEqual(['unclear: 0% isn’t significant']);
   });
 
   test('use points when control has none to compare with', () => {
-    expect(lines(simple, groups(['A', '5000', '0'], ['B', '5000', '60']))).toEqual(['good: +1.2 points is significant']);
+    expect(lines(simple, groups(['A', '5000', '0'], ['B', '5000', '60']))).toEqual(['higher: +1.2 points is significant']);
   });
 
   test('write very many users in words', () => {
@@ -182,7 +197,7 @@ describe('results in words', () => {
       ...simple,
       groups: { column: 'supplier' },
       steps: [{ column: 'orders' }, { column: 'kept' }],
-      test: { show: 'not-worse', margin: 1 },
+      test: { show: 'not-lower', margin: 1 },
     };
     expect(results(supplier, supplierTest)[0]!.details.slice(3)).toEqual([
       ['Likely range', '−0.8 points or more'],
@@ -228,14 +243,14 @@ describe('drawing an A/B test', () => {
     expect(bars.series.map(({ itemStyle }) => itemStyle.color)).toEqual([light.extra, light.palette[0], light.palette[1]]);
     expect(labels(bars)).toEqual([
       [null, '35.0%', '18.0%', '10.5%'],
-      [null, '37.0%', '21.0%', '✓\n12.6%'],
+      [null, '37.0%', '21.0%', '↑\n12.6%'],
       [null, '35.4%', '18.8%', '11.1%'],
     ]);
   });
 
   test('keeps the mark when there is no room for the rates', () => {
     const bars = compileSteps(resolved(checkout, checkoutTest), light, 300) as unknown as Bars;
-    expect(labels(bars)[1]).toEqual([null, '', '', '✓']);
+    expect(labels(bars)[1]).toEqual([null, '', '', '↑']);
   });
 
   test('leaves out the step that everyone is at when there are only two', () => {
@@ -283,7 +298,7 @@ describe('the results of an A/B test', () => {
     expect(within(chart).getByText('10.5%')).toBeTruthy();
     const [first, second, ...others] = within(chart).getAllByRole('button');
     expect(others).toEqual([]);
-    expect(within(first!).getByRole('img', { name: 'Better' })).toBeTruthy();
+    expect(within(first!).getByRole('img', { name: 'Higher' })).toBeTruthy();
     expect(within(second!).getByRole('img', { name: 'Not certain' })).toBeTruthy();
     expect(second!.textContent).toBe('+6% isn’t significant yet40,000 more users each');
     expect(screen.queryByRole('tooltip')).toBeNull();

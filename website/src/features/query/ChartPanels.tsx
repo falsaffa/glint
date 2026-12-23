@@ -1,7 +1,9 @@
 import { Alert, Button, Center, Stack, Text, Tooltip } from '@mantine/core';
 import { createSelector } from '@reduxjs/toolkit';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 
+import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
+import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
@@ -10,7 +12,7 @@ import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { countInSql } from './countInSql';
-import { chartEdited, sqlCounted } from './querySlice';
+import { analyzeChanged, chartEdited, sqlCounted } from './querySlice';
 
 /*
  * The two halves of the chart view: the editor beside the SQL, and the chart
@@ -65,9 +67,24 @@ export interface EditableSql {
   onRun: () => void;
 }
 
-/** Without SQL that can change, there's no offer to count in it. */
-export function QueryChart({ editable }: { editable?: EditableSql }) {
+interface QueryChartProps {
+  /** Whether Analyze is open, which draws what's chosen there. */
+  analyzing: boolean;
+  canKeep: boolean;
+  /** Without SQL that can change, there's no offer to count in it. */
+  editable?: EditableSql;
+}
+
+/** The chart, with the lines it keeps, or while Analyze is open, those chosen there. */
+export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
   const { data, chart, cutOff } = useAppSelector(selectChart);
+  const chosen = useAppSelector((state) => state.query.analyze);
+  const timeZone = useTimeZone();
+  const config = chart?.checked.drawable?.config;
+  const analyze = useMemo(
+    () => (analyzing && config ? analyzeSettings(config, chosen, canKeep) : null),
+    [analyzing, config, chosen, canKeep],
+  );
   if (data?.rows.length === 0) {
     return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
   }
@@ -82,9 +99,45 @@ export function QueryChart({ editable }: { editable?: EditableSql }) {
     );
   }
   if (chart) {
-    return <ChartPreview checked={chart.checked} height="fill" />;
+    return <ChartPreview checked={chart.checked} height="fill" analyze={analyze} timeZone={timeZone} />;
   }
   return <Message>Run a query to see its chart.</Message>;
+}
+
+/** The time zone of the chart's database. Someone who can only view the chart may not see it. */
+function useTimeZone() {
+  return useAppSelector(
+    ({ connections, query }) =>
+      connections.items?.find(({ id }) => id === (query.ranOn ?? query.connectionId))?.timeZone,
+  );
+}
+
+/** What the chart's values say. It works on the results already on the page. */
+export function QueryAnalysis({ canKeep }: { canKeep: boolean }) {
+  const dispatch = useAppDispatch();
+  const { data, chart } = useAppSelector(selectChart);
+  const chosen = useAppSelector((state) => state.query.analyze);
+  const timeZone = useTimeZone();
+
+  if (!data || !chart) {
+    return <Message>Run a query to analyze its chart.</Message>;
+  }
+  const { drawable } = chart.checked;
+  if (!drawable) {
+    return <Message>Fix the chart under Visualization to analyze it.</Message>;
+  }
+  return (
+    <AnalyzePanel
+      {...drawable}
+      {...analyzeControls(
+        drawable.config,
+        chosen,
+        (settings) => dispatch(analyzeChanged(settings)),
+        canKeep ? (config) => dispatch(chartEdited(draftFromConfig(config))) : null,
+      )}
+      timeZone={timeZone}
+    />
+  );
 }
 
 interface CountInSqlProps extends EditableSql {
