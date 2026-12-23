@@ -11,3 +11,7 @@ dist/
 /e2e/.state/
 /e2e/report/
 /e2e/results/
+
+# From `make screenshots`.
+/e2e/visual/report/
+/e2e/visual/results/

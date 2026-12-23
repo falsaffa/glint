@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-build e2e-server e2e-website e2e-databases check scan lint image
+.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -62,7 +62,16 @@ e2e-website:
 e2e-databases:
 	docker compose --profile test up --detach --wait postgres-test source-test
 
-check: lint test e2e ## Run every check, before a branch is done
+screenshots: e2e-website ## Check that charts look the same as in their screenshots
+	./scripts/screenshots.sh
+
+screenshots-update: e2e-website ## Replace the screenshots of charts that were meant to change
+	./scripts/screenshots.sh update
+
+screenshots-report: ## Open the report from the last `make screenshots`, with before, after, and the difference
+	cd e2e && npx playwright show-report visual/report
+
+check: lint test e2e screenshots ## Run every check, before a branch is done
 
 scan: ## Look for vulnerable dependencies and committed secrets, before a release
 	./scripts/scan.sh

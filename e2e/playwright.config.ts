@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { adminSession, glintURL } from './support/settings.ts';
 
 export default defineConfig({
+  // Screenshots are made in Docker, with a config of their own.
+  testIgnore: 'visual/**',
   outputDir: './results',
   reporter: [['list'], ['html', { open: 'never', outputFolder: './report' }]],
   globalSetup: './support/setup.ts',

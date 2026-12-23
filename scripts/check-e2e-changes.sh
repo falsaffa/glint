@@ -10,7 +10,7 @@ if grep -rnE '\.(only|skip|fixme|fail)\(' e2e --exclude-dir=node_modules --inclu
 fi
 
 base="$(git merge-base main HEAD)"
-changed="$(git diff --no-renames --numstat "$base" -- e2e ':!e2e/package-lock.json' | awk '$2 != "0" { print "  " $3 " (" $2 " lines changed or removed)" }')"
+changed="$(git diff --no-renames --diff-filter=a --numstat "$base" -- e2e ':!e2e/package-lock.json' | awk '$2 != "0" { print "  " $3 ($2 == "-" ? " (replaced or removed)" : " (" $2 " lines changed or removed)") }')"
 if [[ -n "$changed" ]]; then
   echo
   echo "This branch changes existing end-to-end tests. Each needs a reason:"
