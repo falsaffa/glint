@@ -15,8 +15,7 @@ import {
 import { useEffect, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
-import { chartIconOf } from '../../components/chartIcons';
-import { BookmarkIcon, DashboardIcon, FolderIcon, GripIcon } from '../../components/icons';
+import { BookmarkIcon, GripIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
   bookmarkKey,
@@ -26,11 +25,7 @@ import {
   setBookmarked,
   type Bookmark,
 } from './bookmarksSlice';
-
-const pages = { chart: 'charts', dashboard: 'dashboards', folder: 'browse' };
-
-const iconOf = ({ kind, chartType }: Bookmark) =>
-  kind === 'folder' ? FolderIcon : kind === 'dashboard' ? DashboardIcon : chartIconOf(chartType);
+import { bookmarkIconOf, bookmarkPath } from './look';
 
 // Other drags, such as text or Browse's folders, aren't ours.
 const dragType = 'application/x-glint-bookmark';
@@ -154,7 +149,7 @@ function BookmarkList({ items, onOpen }: { items: Bookmark[]; onOpen: () => void
       <Stack component="ul" gap={2} m={0} p={0} style={{ listStyle: 'none' }}>
         {shown.map((item, index) => {
           const key = bookmarkKey(item);
-          const Icon = iconOf(item);
+          const Icon = bookmarkIconOf(item);
           return (
             <Group
               key={key}
@@ -177,7 +172,7 @@ function BookmarkList({ items, onOpen }: { items: Bookmark[]; onOpen: () => void
               </ActionIcon>
               <NavLink
                 component={Link}
-                to={`/${pages[item.kind]}/${item.id}`}
+                to={bookmarkPath(item)}
                 onClick={onOpen}
                 // The row is what's dragged, not the link's address.
                 draggable={false}
