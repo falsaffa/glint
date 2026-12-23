@@ -34,6 +34,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
+	"github.com/falsaffa/glint/backend/internal/notifications"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/scim"
 	"github.com/falsaffa/glint/backend/internal/search"
@@ -196,6 +197,7 @@ func run(ctx context.Context) error {
 		Content:           &content.Service{Folders: folderStore, Charts: chartStore},
 		Bookmarks:         &bookmarks.Service{Store: bookmarks.NewStore(pool)},
 		Search:            &search.Service{Store: search.NewStore(pool)},
+		Notifications:     &notifications.Service{Store: notifications.NewStore(pool)},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
 var (
@@ -155,12 +156,19 @@ func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 }
 
 // changeAccount changes a user in a transaction that refuses to leave Glint
-// without an active Admin. still says whether the user stays an active Admin.
-func (s *Store) changeAccount(ctx context.Context, id string, still func(Account) bool, change string, args ...any) (Account, error) {
+// without an active Admin. still says whether the user stays an active Admin,
+// and event what to tell the admins, given the account before the change, or
+// nil if nothing changed.
+func (s *Store) changeAccount(ctx context.Context, by notify.Actor, id string, still func(Account) bool, event func(before Account) *notify.Event, change string, args ...any) (Account, error) {
 	var out Account
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		// Locking the active admins makes concurrent demotions take turns.
-		rows, err := tx.Query(ctx, `SELECT id FROM users WHERE role = 'admin' AND deactivated_at IS NULL ORDER BY id FOR UPDATE`)
+		// Changes take turns, so two at once can't each count on the other's
+		// Admin. Locking the admins' rows instead could have two changes wait
+		// for each other.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.accounts'))`); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id FROM users WHERE role = 'admin' AND deactivated_at IS NULL`)
 		if err != nil {
 			return err
 		}
@@ -168,7 +176,8 @@ func (s *Store) changeAccount(ctx context.Context, id string, still func(Account
 		if err != nil {
 			return err
 		}
-		current, err := scanAccount(tx.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1 FOR UPDATE`, id))
+		// NO KEY still lets others save notifications and groups for them.
+		current, err := scanAccount(tx.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1 FOR NO KEY UPDATE`, id))
 		if err != nil {
 			return err
 		}
@@ -176,19 +185,29 @@ func (s *Store) changeAccount(ctx context.Context, id string, still func(Account
 			return ErrLastAdmin
 		}
 		out, err = scanAccount(tx.QueryRow(ctx, change+` WHERE id = $1 RETURNING `+accountColumns, append([]any{id}, args...)...))
-		return err
+		if err != nil {
+			return err
+		}
+		if e := event(current); e != nil {
+			return notify.Admins(ctx, tx, by, *e)
+		}
+		return nil
 	})
 	return out, err
 }
 
 // SetRole changes a user's role. It applies to their next request.
-func (s *Store) SetRole(ctx context.Context, id string, role auth.Role) (Account, error) {
-	return s.changeAccount(ctx, id, func(Account) bool { return role == auth.RoleAdmin }, `UPDATE users SET role = $2`, role)
+func (s *Store) SetRole(ctx context.Context, by notify.Actor, id string, role auth.Role) (Account, error) {
+	return s.changeAccount(ctx, by, id, func(Account) bool { return role == auth.RoleAdmin },
+		func(before Account) *notify.Event { return roleChanged(by, before, role) },
+		`UPDATE users SET role = $2`, role)
 }
 
 // Deactivate signs a user out everywhere and refuses their next sign-in.
-func (s *Store) Deactivate(ctx context.Context, id string) (Account, error) {
-	account, err := s.changeAccount(ctx, id, func(Account) bool { return false }, `UPDATE users SET deactivated_at = coalesce(deactivated_at, now())`)
+func (s *Store) Deactivate(ctx context.Context, by notify.Actor, id string) (Account, error) {
+	account, err := s.changeAccount(ctx, by, id, func(Account) bool { return false },
+		func(before Account) *notify.Event { return deactivated(by, before) },
+		`UPDATE users SET deactivated_at = coalesce(deactivated_at, now())`)
 	if err != nil {
 		return Account{}, err
 	}
@@ -201,11 +220,14 @@ func (s *Store) Deactivate(ctx context.Context, id string) (Account, error) {
 
 // Reactivate lets a user sign in again. Once they're active, SCIM no longer
 // counts them as deactivated by it.
-func (s *Store) Reactivate(ctx context.Context, id string) (Account, error) {
+func (s *Store) Reactivate(ctx context.Context, by notify.Actor, id string) (Account, error) {
 	if _, err := s.pool.Exec(ctx, `UPDATE scim_links SET deactivated_by_scim = false WHERE user_id = $1`, id); err != nil {
 		return Account{}, fmt.Errorf("clear SCIM deactivation: %w", err)
 	}
-	return scanAccount(s.pool.QueryRow(ctx, `UPDATE users SET deactivated_at = NULL WHERE id = $1 RETURNING `+accountColumns, id))
+	// It adds an active user, so any active Admin there was remains.
+	return s.changeAccount(ctx, by, id, func(Account) bool { return true },
+		func(before Account) *notify.Event { return reactivated(by, before) },
+		`UPDATE users SET deactivated_at = NULL`)
 }
 
 // HasAccount reports whether someone uses Glint with this email.

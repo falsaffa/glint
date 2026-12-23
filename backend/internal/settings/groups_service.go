@@ -30,7 +30,7 @@ func (s *Service) SetUserGroups(ctx context.Context, req *connect.Request[glintv
 	if err != nil {
 		return nil, fail("set groups", err)
 	}
-	a, err := s.Store.SetUserGroups(ctx, userID, groupIDs)
+	a, err := s.Store.SetUserGroups(ctx, actor(ctx), userID, groupIDs)
 	if err != nil {
 		return nil, fail("set groups", err)
 	}
@@ -117,7 +117,7 @@ func (s *Service) DeleteGroup(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail("delete group", err)
 	}
-	if err := s.Store.DeleteGroup(ctx, groupID); err != nil {
+	if err := s.Store.DeleteGroup(ctx, actor(ctx), groupID); err != nil {
 		return nil, fail("delete group", err)
 	}
 	return connect.NewResponse(&glintv1.DeleteGroupResponse{}), nil
@@ -135,7 +135,7 @@ func (s *Service) AddGroupMembers(ctx context.Context, req *connect.Request[glin
 	if err != nil {
 		return nil, fail("add members", err)
 	}
-	g, err := s.Store.AddMembers(ctx, groupID, userIDs)
+	g, err := s.Store.AddMembers(ctx, actor(ctx), groupID, userIDs)
 	if err != nil {
 		return nil, fail("add members", err)
 	}
@@ -154,7 +154,7 @@ func (s *Service) RemoveGroupMember(ctx context.Context, req *connect.Request[gl
 	if err != nil {
 		return nil, fail("remove member", err)
 	}
-	g, err := s.Store.RemoveMember(ctx, groupID, userID)
+	g, err := s.Store.RemoveMember(ctx, actor(ctx), groupID, userID)
 	if err != nil {
 		return nil, fail("remove member", err)
 	}

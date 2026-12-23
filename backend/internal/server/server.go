@@ -21,6 +21,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
+	"github.com/falsaffa/glint/backend/internal/notifications"
 	"github.com/falsaffa/glint/backend/internal/scim"
 	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/settings"
@@ -38,10 +39,11 @@ type Services struct {
 	// IdentityProviders are set up in Settings › Sign-in.
 	IdentityProviders *idp.Service
 	// SCIM is how identity providers say who joined, changed, and left.
-	SCIM      *scim.Server
-	Content   *content.Service
-	Bookmarks *bookmarks.Service
-	Search    *search.Service
+	SCIM          *scim.Server
+	Content       *content.Service
+	Bookmarks     *bookmarks.Service
+	Search        *search.Service
+	Notifications *notifications.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -67,6 +69,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
 	rpc.Handle(glintv1connect.NewSearchServiceHandler(services.Search, limit))
+	rpc.Handle(glintv1connect.NewNotificationServiceHandler(services.Notifications, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 	return rpc

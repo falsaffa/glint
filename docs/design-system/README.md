@@ -19,6 +19,7 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 | [Icon buttons](icon-buttons.md) | Trying | Lift over a soft, neutral background, and stay lifted while their menu is open. Toggles are filled when on, outlined when off, and say why when disabled. |
 | [Color](color.md) | Trying | One violet of Glint's own for what Glint does. Everything else is gray, and other colors each have one meaning. |
 | [Navigation](navigation.md) | Trying | The header in three parts: the name, the pages in a rounded track, and the user's own things apart on the right. |
+| [Notifications](notifications.md) | Trying | A bell beside your avatar. What's unread is tinted, with a dot, and fades to read once you've had it in view for a moment. |
 | [Backdrop](backdrop.md) | Trying | The home page alone has an abstract background: a sea of violet dots that rolls slowly under the greeting, and light that follows the time of day. |
 | [Type](type.md) | Trying | Inter, served with Glint, with semibold, slightly tight headings and figures that line up. |
 

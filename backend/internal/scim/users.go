@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/notify"
 	"github.com/falsaffa/glint/backend/internal/settings"
 )
 
@@ -322,6 +323,10 @@ func (s *Server) link(ctx context.Context, provider string, c change) (id string
 	if err != nil {
 		return "", false, err
 	}
+	by, err := s.actor(ctx, provider)
+	if err != nil {
+		return "", false, err
+	}
 	email, externalID := strings.TrimSpace(*c.email), deref(c.externalID)
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Two providers adding the same person at once make only one account.
@@ -361,6 +366,13 @@ func (s *Server) link(ctx context.Context, provider string, c change) (id string
 		}
 		if tag.RowsAffected() == 0 {
 			return &scimError{status: http.StatusConflict, scimType: "uniqueness", detail: "This provider already manages the Glint account with this email."}
+		}
+		if made {
+			return notify.Admins(ctx, tx, by, notify.Event{
+				Title:  by.Name + " added " + c.newName() + " to Glint",
+				Detail: "As " + options.Role.WithArticle(),
+				Target: notify.Target{Kind: notify.User, ID: id},
+			})
 		}
 		return nil
 	})
@@ -561,12 +573,25 @@ func (s *Server) apply(ctx context.Context, provider, id string, c change) (memb
 	return s.member(ctx, provider, id)
 }
 
+// actor is the provider, as notifications name it.
+func (s *Server) actor(ctx context.Context, provider string) (notify.Actor, error) {
+	var name string
+	if err := s.pool.QueryRow(ctx, `SELECT name FROM identity_providers WHERE id = $1`, provider).Scan(&name); err != nil {
+		return notify.Actor{}, fmt.Errorf("name provider: %w", err)
+	}
+	return notify.Actor{Name: name}, nil
+}
+
 // setActive deactivates someone, as an Admin would, or reactivates them if
 // SCIM deactivated them. Someone an Admin deactivated stays deactivated.
 func (s *Server) setActive(ctx context.Context, provider string, m member, active bool) error {
+	by, err := s.actor(ctx, provider)
+	if err != nil {
+		return err
+	}
 	switch {
 	case !active && !m.Deactivated:
-		if _, err := s.accounts.Deactivate(ctx, m.ID); errors.Is(err, settings.ErrLastAdmin) {
+		if _, err := s.accounts.Deactivate(ctx, by, m.ID); errors.Is(err, settings.ErrLastAdmin) {
 			return &scimError{
 				status: http.StatusBadRequest, scimType: "mutability",
 				detail: "Glint needs at least one active Admin, and this is the last. Make someone else an Admin in Glint first.",
@@ -580,7 +605,7 @@ func (s *Server) setActive(ctx context.Context, provider string, m member, activ
 		}
 		slog.Info("deactivated through SCIM", "provider", provider, "user", m.ID)
 	case active && m.Deactivated && m.deactivatedBySCIM:
-		if _, err := s.accounts.Reactivate(ctx, m.ID); err != nil {
+		if _, err := s.accounts.Reactivate(ctx, by, m.ID); err != nil {
 			return fmt.Errorf("reactivate: %w", err)
 		}
 		slog.Info("reactivated through SCIM", "provider", provider, "user", m.ID)
