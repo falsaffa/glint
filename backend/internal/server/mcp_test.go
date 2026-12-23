@@ -842,6 +842,12 @@ func TestAIAppsCanUseTheWebsitesPort(t *testing.T) {
 	}
 	ask(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "SELECT id FROM orders"})
 
+	// The website's steps for connecting an app give this address.
+	setup, err := glintv1connect.NewAppServiceClient(m.person, m.url).GetAppSetup(t.Context(), connect.NewRequest(&glintv1.GetAppSetupRequest{}))
+	if err != nil || setup.Msg.McpUrl != m.url+"/mcp" {
+		t.Errorf("setup = %v, %v", setup, err)
+	}
+
 	// The website is still there, and MCP's headers are as strict as its own.
 	if code, body := get(t, m.url+"/charts/1"); code != http.StatusOK || body != "website" {
 		t.Errorf("the website: got %d %q", code, body)
