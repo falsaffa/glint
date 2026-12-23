@@ -133,6 +133,7 @@ It also sets the chart to take its counts from the new column. A million test or
 - The button is only for people who can change the SQL. Others, and dashboards, get the message without it.
 - When the result is already counted, and still has more than 10,000 different values, the message suggests rounding them instead, such as `round(total)`. A million orders had 31,767 different amounts in cents, but only 732 in whole dollars.
 - Some SQL can't go inside parentheses, such as `EXPLAIN`. The button isn't offered for it.
+- On BigQuery, the button writes GoogleSQL, with backticks around names that need them. BigQuery calls a column without a name `f0_`, but SQL around the query can't use that, so the button isn't offered until the column has a name.
 - If the SQL has changed since it ran, the button is off, and says to run it first. The message is about the SQL that ran, not the new SQL.
 - After an undo, running the SQL makes the chart count its rows again, and after a redo, it uses the counts again. That's only for exactly the SQL from before and after the button. With any other, a missing count column is an error, since counting its rows could draw the wrong shape.
 

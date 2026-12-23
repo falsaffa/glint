@@ -8,6 +8,7 @@ import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft
 import type { DistributionChartConfig } from '../../charts/config';
 import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
+import type { Connection } from '../connections/connectionsSlice';
 import { countInSql } from './countInSql';
 import { chartEdited, sqlCounted } from './querySlice';
 
@@ -57,20 +58,23 @@ export function QueryChartEditor() {
   );
 }
 
-interface QueryChartProps {
-  /** Runs the SQL in the editor. Without it, the SQL can't change here, so there's no offer to count in it. */
-  onRun?: () => void;
+/** SQL that can change here, and run. */
+export interface EditableSql {
+  /** The kind of database it's for. */
+  kind: Connection['kind'];
+  onRun: () => void;
 }
 
-export function QueryChart({ onRun }: QueryChartProps) {
+/** Without SQL that can change, there's no offer to count in it. */
+export function QueryChart({ editable }: { editable?: EditableSql }) {
   const { data, chart, cutOff } = useAppSelector(selectChart);
   if (data?.rows.length === 0) {
     return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
   }
-  if (data && cutOff && onRun) {
+  if (data && cutOff && editable) {
     return (
       <Stack gap="sm" h="100%">
-        <CountInSql config={cutOff.config} rows={data.rows.length} onRun={onRun} />
+        <CountInSql config={cutOff.config} rows={data.rows.length} {...editable} />
         <div style={{ flex: 1, minHeight: 0 }}>
           <ChartPreview checked={cutOff.checked} height="fill" />
         </div>
@@ -83,18 +87,23 @@ export function QueryChart({ onRun }: QueryChartProps) {
   return <Message>Run a query to see its chart.</Message>;
 }
 
+interface CountInSqlProps extends EditableSql {
+  config: DistributionChartConfig;
+  rows: number;
+}
+
 /**
  * Says that a distribution is only of the first rows, and offers to count all of
  * them in the SQL. That changes the SQL in the editor, where it can be read and
  * undone, so what runs is always what the editor shows.
  */
-function CountInSql({ config, rows, onRun }: { config: DistributionChartConfig; rows: number; onRun: () => void }) {
+function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
   const dispatch = useAppDispatch();
   const sql = useAppSelector((state) => state.query.sql);
   const ranSql = useAppSelector((state) => (state.query.outcome?.kind === 'result' ? state.query.outcome.sql : null));
   const running = useAppSelector((state) => state.query.running !== null);
   const { column } = config.values;
-  const counted = config.counts ? null : countInSql(sql, column);
+  const counted = config.counts ? null : countInSql(sql, column, kind);
   const changed = sql !== ranSql;
   const first = rows.toLocaleString();
 

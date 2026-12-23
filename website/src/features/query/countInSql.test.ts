@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'vitest';
 
-import { countInSql, quoteName, targetInside, targetOutside } from './countInSql';
+import { countInSql, targetInside, targetOutside } from './countInSql';
 
-const counted = (sql: string, column = 'total') => countInSql(sql, column)?.sql ?? null;
+const counted = (sql: string, column = 'total') => countInSql(sql, column, 'postgres')?.sql ?? null;
+const google = (sql: string, column = 'total') => countInSql(sql, column, 'bigquery')?.sql ?? null;
+/** How a column's name is written in the new query. */
+const grouped = (name: string, kind: 'postgres' | 'bigquery') =>
+  /GROUP BY (.*)/.exec(countInSql('SELECT 1', name, kind)!.sql)![1];
 
 describe('counting in the SQL', () => {
   test('wraps the query as it was written', () => {
-    expect(countInSql('SELECT total FROM orders', 'total')).toEqual({
+    expect(countInSql('SELECT total FROM orders', 'total', 'postgres')).toEqual({
       sql: `SELECT total, count(*) AS count
 FROM (
   SELECT total FROM orders
@@ -69,7 +73,7 @@ ORDER BY total`);
   });
 
   test('quotes names only when Postgres needs it', () => {
-    expect(['total', 'order_2', 'Total', 'order', 'user', 'a b', '2nd', 'a"b', '?column?'].map(quoteName)).toEqual([
+    expect(['total', 'order_2', 'Total', 'order', 'user', 'a b', '2nd', 'a"b', '?column?'].map((name) => grouped(name, 'postgres'))).toEqual([
       'total',
       'order_2',
       '"Total"',
@@ -84,7 +88,7 @@ ORDER BY total`);
   });
 
   test('gives the counts a name of their own when the values are called count', () => {
-    expect(countInSql('SELECT count FROM visits', 'count')).toMatchObject({ counts: 'how_many' });
+    expect(countInSql('SELECT count FROM visits', 'count', 'postgres')).toMatchObject({ counts: 'how_many' });
   });
 
   test('knows where filters end up, and where they came from', () => {
@@ -97,5 +101,55 @@ ORDER BY total`);
       expect(targetOutside(inside)).toBe(outside);
       expect(targetOutside(outside)).toBe(outside);
     }
+  });
+});
+
+describe('counting in BigQuery’s SQL', () => {
+  test('quotes names in backticks, and only when needed', () => {
+    const names = ['total', 'Total', '_2', 'order', 'Rows', 'user', 'a b', '2nd', 'größe', 'a`b'];
+    expect(names.map((name) => grouped(name, 'bigquery'))).toEqual([
+      ...['total', 'Total', '_2', '`order`', '`Rows`', 'user', '`a b`', '`2nd`', '`größe`', '`a\\`b`'],
+    ]);
+    // Its names are the same in any case.
+    expect(countInSql('SELECT Count FROM visits', 'Count', 'bigquery')).toMatchObject({ counts: 'how_many' });
+  });
+
+  test.each([
+    ['SELECT total FROM `shop.orders` WHERE note = "it\'s; b"'],
+    ["SELECT total FROM shop.orders WHERE note = 'it\\'s; b'"],
+    ["SELECT total FROM shop.orders WHERE note = r'\\'; b'"],
+    ['SELECT total FROM shop.orders WHERE note = """say "hi"; \\""" b"""'],
+    ["SELECT total FROM shop.orders WHERE note = ''''; '''"],
+    ['SELECT total FROM shop.orders WHERE note = """"""'],
+    ["# first; second's\nSELECT total FROM shop.orders"],
+    ['#\nSELECT total FROM shop.orders'],
+    ["SELECT total /* ; /* ' */ FROM shop.orders"],
+    ['WITH big AS (SELECT total FROM shop.orders) SELECT total FROM big'],
+    ['FROM shop.orders |> SELECT total'],
+  ])('leaves everything inside alone: %s', (sql) => {
+    expect(google(sql)).toContain(`(\n${sql.replace(/^/gm, '  ')}\n)`);
+    expect(google(`${sql};`)).toBe(google(sql));
+  });
+
+  test('does not indent text that runs over several lines', () => {
+    const sql = 'SELECT total, """a\nb"""\nFROM shop.orders';
+    expect(google(sql)).toContain(`(\n${sql}\n)`);
+  });
+
+  test.each([
+    ['DECLARE x INT64; SELECT x'],
+    ['SELECT 1; SELECT 2'],
+    ['SELECT "never closed'],
+    ['SELECT """never closed"'],
+    ["SELECT '''never closed"],
+    ['SELECT `never closed'],
+    ['# only a comment'],
+    ['CALL shop.refresh()'],
+  ])('refuses %s', (sql) => {
+    expect(google(sql)).toBeNull();
+  });
+
+  test('refuses a column without a name, which the query around it can’t use', () => {
+    expect(google('SELECT total * 2 FROM shop.orders', 'f0_')).toBeNull();
   });
 });

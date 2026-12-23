@@ -4,7 +4,7 @@ import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { QueryPage, SavedChartPage } from './QueryPage';
 import { locate } from './querySlice';
@@ -384,6 +384,19 @@ describe('the chart view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
     expect(await screen.findByText(/round\(total\)/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Count in the SQL' })).toBeNull();
+  });
+
+  test('counts in the SQL of the kind of database it runs on', async () => {
+    api.listConnections.mockResolvedValue({ connections: [{ ...connection, kind: ConnectionKind.BIGQUERY }] });
+    const answer = table([['order', 'int64']], ...Array.from({ length: 30 }, (_, i) => [String(i)]));
+    answer.outcome.value.truncated = true;
+    api.runQuery.mockResolvedValue(answer);
+    renderPage();
+    await run('SELECT `order` FROM shop.orders # all of them');
+    showChart();
+    fireEvent.click(await screen.findByRole('button', { name: 'Count in the SQL' }));
+    // In double quotes it would be the same text on every row.
+    expect(screen.getByLabelText<HTMLTextAreaElement>('SQL').value).toContain('SELECT `order`, count(*) AS count');
   });
 
   test('says when values can’t be counted in the SQL for them', async () => {

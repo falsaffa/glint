@@ -4,24 +4,47 @@
  * the editor shows.
  */
 
+import type { Connection } from '../connections/connectionsSlice';
+
 /** The name of the original query inside the new one. */
 const inner = 'q';
+
+/** How a database writes SQL, as far as wrapping a query needs to know. */
+interface Syntax {
+  /** What a query that can go inside parentheses starts with. */
+  start: RegExp;
+  /** In order: comments, quotes of each kind, words, and anything else. */
+  part: RegExp;
+  lineComment: RegExp;
+  /** Marks around text with nothing escaped in it, which ends where the same mark comes again. */
+  block?: RegExp;
+  nestedComments: boolean;
+  quoteName: (name: string) => string;
+  /** A name the database made up for a column without one, which SQL around it can't use. */
+  unnamed?: RegExp;
+}
 
 /**
  * Wraps a query to return each value of one column and how many rows have it.
  * Returns null for SQL that can't go inside parentheses, or that can't be read.
  */
-export function countInSql(sql: string, column: string): { sql: string; counts: string } | null {
-  const read = readSql(sql);
-  if (!read || !/^(select|with|values|table|\()$/i.test(read.start)) {
+export function countInSql(
+  sql: string,
+  column: string,
+  kind: Connection['kind'],
+): { sql: string; counts: string } | null {
+  const syntax = syntaxes[kind];
+  const read = readSql(sql, syntax);
+  if (!read || !syntax.start.test(read.start) || syntax.unnamed?.test(column)) {
     return null;
   }
   // A comment can come after the last semicolon, so take out only the semicolon itself.
   const body = `${sql.slice(0, read.end)}${sql.slice(read.end).replace(/^;/, '')}`.trim();
   // Indenting would change text that runs over several lines.
   const lines = read.longText ? body : body.replace(/^(?=.*\S)/gm, '  ');
-  const name = quoteName(column);
-  const counts = column === 'count' ? 'how_many' : 'count';
+  const name = syntax.quoteName(column);
+  // BigQuery's names are the same in any case.
+  const counts = column.toLowerCase() === 'count' ? 'how_many' : 'count';
   return {
     sql: `SELECT ${name}, count(*) AS ${counts}\nFROM (\n${lines}\n) AS ${inner}\nGROUP BY ${name}\nORDER BY ${name}`,
     counts,
@@ -49,21 +72,18 @@ interface Read {
 }
 
 /** Reads just enough SQL to tell quotes and comments from the rest. Returns null for several statements, or none. */
-function readSql(sql: string): Read | null {
-  // In order: comments, quotes of each kind, words, and anything else.
-  const part =
-    /--[^\n]*|\/\*|\$(?:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$|[eE]'(?:[^'\\]|\\[^]|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*|\s+|[^]/y;
+function readSql(sql: string, { part, lineComment, block, nestedComments }: Syntax): Read | null {
   let start = '';
   let end: number | null = null;
   let longText = false;
   for (let at = 0; at < sql.length; at = part.lastIndex) {
     part.lastIndex = at;
     const text = part.exec(sql)![0];
-    if (text.startsWith('--') || !text.trim()) {
+    if (lineComment.test(text) || !text.trim()) {
       continue;
     }
     if (text === '/*') {
-      const close = endOfComment(sql, at);
+      const close = endOfComment(sql, at, nestedComments);
       if (close === null) {
         return null;
       }
@@ -74,11 +94,11 @@ function readSql(sql: string): Read | null {
       end ??= at;
       continue;
     }
-    if (end !== null || text === "'" || text === '"') {
+    if (end !== null || /^(['"`]|"""|''')$/.test(text)) {
       return null; // A second statement, or a quote that never closes.
     }
     start ||= text;
-    if (/^\$.*\$$/.test(text)) {
+    if (block?.test(text)) {
       const close = sql.indexOf(text, at + text.length);
       if (close < 0) {
         return null;
@@ -92,8 +112,12 @@ function readSql(sql: string): Read | null {
   return start ? { start, end: end ?? sql.length, longText } : null;
 }
 
-/** Where a comment ends. Postgres allows comments inside comments. */
-function endOfComment(sql: string, from: number): number | null {
+/** Where a comment ends. Postgres allows comments inside comments, and BigQuery doesn't. */
+function endOfComment(sql: string, from: number, nested: boolean): number | null {
+  if (!nested) {
+    const close = sql.indexOf('*/', from + 2);
+    return close < 0 ? null : close + 2;
+  }
   const mark = /\/\*|\*\//g;
   mark.lastIndex = from;
   let depth = 0;
@@ -107,12 +131,12 @@ function endOfComment(sql: string, from: number): number | null {
 }
 
 /** Quotes a column's name only if Postgres would otherwise read it as something else. */
-export function quoteName(name: string): string {
-  return /^[a-z_][a-z0-9_$]*$/.test(name) && !keywords.has(name) ? name : `"${name.replaceAll('"', '""')}"`;
+function quotePostgres(name: string): string {
+  return /^[a-z_][a-z0-9_$]*$/.test(name) && !postgresKeywords.has(name) ? name : `"${name.replaceAll('"', '""')}"`;
 }
 
 /** Postgres's own list of the words that can't be, or may not be, a bare name in a SELECT. */
-const keywords = new Set(
+const postgresKeywords = new Set(
   `all analyse analyze and any array as asc asymmetric authorization between bigint binary bit boolean
     both case cast char character check coalesce collate collation column concurrently constraint
     create cross current_catalog current_date current_role current_schema current_time
@@ -129,3 +153,41 @@ const keywords = new Set(
     /\s+/,
   ),
 );
+
+/** Quotes a column's name only if BigQuery would otherwise read it as something else. */
+function quoteGoogle(name: string): string {
+  return /^[a-z_]\w*$/i.test(name) && !googleKeywords.has(name.toLowerCase())
+    ? name
+    : `\`${name.replace(/[\\`]/g, '\\$&')}\``;
+}
+
+/** BigQuery's reserved words: https://cloud.google.com/bigquery/docs/reference/standard-sql/lexical#reserved_keywords */
+const googleKeywords = new Set(
+  `all and any array as asc assert_rows_modified at between by case cast collate contains create cross cube
+    current default define desc distinct else end enum escape except exclude exists extract false fetch following
+    for from full group grouping groups hash having if ignore in inner intersect interval into is join lateral
+    left like limit lookup merge natural new no not null nulls of on or order outer over partition preceding proto
+    qualify range recursive respect right rollup rows select set some struct tablesample then to treat true
+    unbounded union unnest using when where window with within`.split(/\s+/),
+);
+
+const syntaxes: Record<Connection['kind'], Syntax> = {
+  postgres: {
+    start: /^(select|with|values|table|\()$/i,
+    part: /--[^\n]*|\/\*|\$(?:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$|[eE]'(?:[^'\\]|\\[^]|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*|\s+|[^]/y,
+    lineComment: /^--/,
+    block: /^\$.*\$$/,
+    nestedComments: true,
+    quoteName: quotePostgres,
+  },
+  bigquery: {
+    // A query in pipe syntax starts with FROM.
+    start: /^(select|with|from|\()$/i,
+    // Even in raw text, such as r'\'', a backslash keeps the quote after it from ending the text.
+    part: /--[^\n]*|#[^\n]*|\/\*|"""(?:[^"\\]|\\[^]|"(?!""))*"""|'''(?:[^'\\]|\\[^]|'(?!''))*'''|"""|'''|"(?:[^"\\\n]|\\[^])*"|'(?:[^'\\\n]|\\[^])*'|`(?:[^`\\\n]|\\[^])*`|[A-Za-z_]\w*|\s+|[^]/y,
+    lineComment: /^(--|#)/,
+    nestedComments: false,
+    quoteName: quoteGoogle,
+    unnamed: /^f\d+_$/,
+  },
+};

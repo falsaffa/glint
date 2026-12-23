@@ -149,6 +149,39 @@ func TestLiveValues(t *testing.T) {
 	}
 }
 
+// The website writes SQL like this to count a column's values. See
+// website/src/features/query/countInSql.ts.
+func TestLiveCounting(t *testing.T) {
+	t.Parallel()
+	cfg := live(t)
+	count := func(name, sql string) string {
+		result, err := cfg.Query(t.Context(), "SELECT "+name+", count(*) AS count\nFROM (\n"+sql+"\n) AS q\nGROUP BY "+name+"\nORDER BY "+name, nil, liveLimits)
+		if err != nil {
+			return err.Error()
+		}
+		var got []string
+		for _, row := range result.Rows {
+			got = append(got, *row[0]+" "+*row[1])
+		}
+		return result.Columns[1].Name + ": " + strings.Join(got, ", ")
+	}
+	const want = "count: 1.5 1, 2.5 2"
+	for name, sql := range map[string]string{
+		"total":   "  SELECT total FROM UNNEST([1.5, 2.5, 2.5]) AS total -- all of them",
+		"`order`": "  # by hand\n  WITH big AS (SELECT n AS `order` FROM UNNEST([1.5, 2.5, 2.5]) AS n) SELECT `order` FROM big ORDER BY 1",
+		"`Größe`": `SELECT n AS ` + "`Größe`" + `, """a` + "\n" + `b""" AS note FROM UNNEST([NUMERIC '1.5', NUMERIC '2.5', 2.5]) AS n`,
+		"piped":   "  FROM UNNEST([1.5, 2.5, 2.5]) AS piped |> SELECT piped",
+	} {
+		if got := count(name, sql); got != want {
+			t.Errorf("counting %s gave %q, want %q", name, got, want)
+		}
+	}
+	// The website doesn't offer to count a column without a name.
+	if got := count("f0_", "SELECT n * 2 FROM UNNEST([1, 2]) AS n"); !strings.Contains(got, "f0_") || strings.HasPrefix(got, "count:") {
+		t.Errorf("a column without a name gave %q", got)
+	}
+}
+
 func TestLiveWritesAreRefused(t *testing.T) {
 	t.Parallel()
 	cfg := liveSetup(t)
