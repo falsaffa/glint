@@ -103,7 +103,8 @@ type DashboardServiceClient interface {
 	// Editor on the dashboard's folder: being shared the dashboard isn't enough.
 	DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error)
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
-	// server has. Abandoning the call cancels it.
+	// server has, and values for the dashboard's filters or for the chart's own.
+	// Abandoning the call cancels it.
 	RunDashboardChart(context.Context, *connect.Request[v1.RunDashboardChartRequest]) (*connect.Response[v1.RunDashboardChartResponse], error)
 	// ListDashboardFilterValues lists the values a text filter on one of a saved
 	// dashboard's charts can offer, from the SQL the server has.
@@ -295,7 +296,8 @@ type DashboardServiceHandler interface {
 	// Editor on the dashboard's folder: being shared the dashboard isn't enough.
 	DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error)
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
-	// server has. Abandoning the call cancels it.
+	// server has, and values for the dashboard's filters or for the chart's own.
+	// Abandoning the call cancels it.
 	RunDashboardChart(context.Context, *connect.Request[v1.RunDashboardChartRequest]) (*connect.Response[v1.RunDashboardChartResponse], error)
 	// ListDashboardFilterValues lists the values a text filter on one of a saved
 	// dashboard's charts can offer, from the SQL the server has.

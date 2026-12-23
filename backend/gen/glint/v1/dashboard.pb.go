@@ -1536,7 +1536,10 @@ type RunDashboardChartRequest struct {
 	ChartId     string                 `protobuf:"bytes,2,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
 	// Values for the dashboard's filters. Each changes the chart's filters
 	// that are linked to it; one linked to none of them changes nothing.
-	Filters       []*DashboardFilterValue `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
+	Filters []*DashboardFilterValue `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
+	// Values for the chart's own filters instead, each named by its filter_id,
+	// as the chart editor chooses them. When any are given, filters is ignored.
+	ChartFilters  []*DashboardFilterValue `protobuf:"bytes,4,rep,name=chart_filters,json=chartFilters,proto3" json:"chart_filters,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1588,6 +1591,13 @@ func (x *RunDashboardChartRequest) GetChartId() string {
 func (x *RunDashboardChartRequest) GetFilters() []*DashboardFilterValue {
 	if x != nil {
 		return x.Filters
+	}
+	return nil
+}
+
+func (x *RunDashboardChartRequest) GetChartFilters() []*DashboardFilterValue {
+	if x != nil {
+		return x.ChartFilters
 	}
 	return nil
 }
@@ -2083,11 +2093,12 @@ const file_glint_v1_dashboard_proto_rawDesc = "" +
 	"\tdashboard\x18\x01 \x01(\v2\x13.glint.v1.DashboardR\tdashboard\"(\n" +
 	"\x16DeleteDashboardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteDashboardResponse\"\x92\x01\n" +
+	"\x17DeleteDashboardResponse\"\xd7\x01\n" +
 	"\x18RunDashboardChartRequest\x12!\n" +
 	"\fdashboard_id\x18\x01 \x01(\tR\vdashboardId\x12\x19\n" +
 	"\bchart_id\x18\x02 \x01(\tR\achartId\x128\n" +
-	"\afilters\x18\x03 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\afilters\"\x85\x01\n" +
+	"\afilters\x18\x03 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\afilters\x12C\n" +
+	"\rchart_filters\x18\x04 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\fchartFilters\"\x85\x01\n" +
 	"\x19RunDashboardChartResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
@@ -2213,37 +2224,38 @@ var file_glint_v1_dashboard_proto_depIdxs = []int32{
 	4,  // 26: glint.v1.RenameDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
 	4,  // 27: glint.v1.MoveDashboardResponse.dashboard:type_name -> glint.v1.Dashboard
 	7,  // 28: glint.v1.RunDashboardChartRequest.filters:type_name -> glint.v1.DashboardFilterValue
-	37, // 29: glint.v1.RunDashboardChartResponse.result:type_name -> glint.v1.QueryResult
-	38, // 30: glint.v1.RunDashboardChartResponse.error:type_name -> glint.v1.QueryError
-	39, // 31: glint.v1.GetDashboardGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
-	40, // 32: glint.v1.SetDashboardGrantsRequest.grants:type_name -> glint.v1.FolderGrant
-	10, // 33: glint.v1.DashboardService.GetDashboard:input_type -> glint.v1.GetDashboardRequest
-	12, // 34: glint.v1.DashboardService.CreateDashboard:input_type -> glint.v1.CreateDashboardRequest
-	14, // 35: glint.v1.DashboardService.UpdateDashboard:input_type -> glint.v1.UpdateDashboardRequest
-	16, // 36: glint.v1.DashboardService.UpdateDashboardChart:input_type -> glint.v1.UpdateDashboardChartRequest
-	18, // 37: glint.v1.DashboardService.RenameDashboard:input_type -> glint.v1.RenameDashboardRequest
-	20, // 38: glint.v1.DashboardService.MoveDashboard:input_type -> glint.v1.MoveDashboardRequest
-	28, // 39: glint.v1.DashboardService.GetDashboardGrants:input_type -> glint.v1.GetDashboardGrantsRequest
-	30, // 40: glint.v1.DashboardService.SetDashboardGrants:input_type -> glint.v1.SetDashboardGrantsRequest
-	22, // 41: glint.v1.DashboardService.DeleteDashboard:input_type -> glint.v1.DeleteDashboardRequest
-	24, // 42: glint.v1.DashboardService.RunDashboardChart:input_type -> glint.v1.RunDashboardChartRequest
-	26, // 43: glint.v1.DashboardService.ListDashboardFilterValues:input_type -> glint.v1.ListDashboardFilterValuesRequest
-	11, // 44: glint.v1.DashboardService.GetDashboard:output_type -> glint.v1.GetDashboardResponse
-	13, // 45: glint.v1.DashboardService.CreateDashboard:output_type -> glint.v1.CreateDashboardResponse
-	15, // 46: glint.v1.DashboardService.UpdateDashboard:output_type -> glint.v1.UpdateDashboardResponse
-	17, // 47: glint.v1.DashboardService.UpdateDashboardChart:output_type -> glint.v1.UpdateDashboardChartResponse
-	19, // 48: glint.v1.DashboardService.RenameDashboard:output_type -> glint.v1.RenameDashboardResponse
-	21, // 49: glint.v1.DashboardService.MoveDashboard:output_type -> glint.v1.MoveDashboardResponse
-	29, // 50: glint.v1.DashboardService.GetDashboardGrants:output_type -> glint.v1.GetDashboardGrantsResponse
-	31, // 51: glint.v1.DashboardService.SetDashboardGrants:output_type -> glint.v1.SetDashboardGrantsResponse
-	23, // 52: glint.v1.DashboardService.DeleteDashboard:output_type -> glint.v1.DeleteDashboardResponse
-	25, // 53: glint.v1.DashboardService.RunDashboardChart:output_type -> glint.v1.RunDashboardChartResponse
-	27, // 54: glint.v1.DashboardService.ListDashboardFilterValues:output_type -> glint.v1.ListDashboardFilterValuesResponse
-	44, // [44:55] is the sub-list for method output_type
-	33, // [33:44] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	7,  // 29: glint.v1.RunDashboardChartRequest.chart_filters:type_name -> glint.v1.DashboardFilterValue
+	37, // 30: glint.v1.RunDashboardChartResponse.result:type_name -> glint.v1.QueryResult
+	38, // 31: glint.v1.RunDashboardChartResponse.error:type_name -> glint.v1.QueryError
+	39, // 32: glint.v1.GetDashboardGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
+	40, // 33: glint.v1.SetDashboardGrantsRequest.grants:type_name -> glint.v1.FolderGrant
+	10, // 34: glint.v1.DashboardService.GetDashboard:input_type -> glint.v1.GetDashboardRequest
+	12, // 35: glint.v1.DashboardService.CreateDashboard:input_type -> glint.v1.CreateDashboardRequest
+	14, // 36: glint.v1.DashboardService.UpdateDashboard:input_type -> glint.v1.UpdateDashboardRequest
+	16, // 37: glint.v1.DashboardService.UpdateDashboardChart:input_type -> glint.v1.UpdateDashboardChartRequest
+	18, // 38: glint.v1.DashboardService.RenameDashboard:input_type -> glint.v1.RenameDashboardRequest
+	20, // 39: glint.v1.DashboardService.MoveDashboard:input_type -> glint.v1.MoveDashboardRequest
+	28, // 40: glint.v1.DashboardService.GetDashboardGrants:input_type -> glint.v1.GetDashboardGrantsRequest
+	30, // 41: glint.v1.DashboardService.SetDashboardGrants:input_type -> glint.v1.SetDashboardGrantsRequest
+	22, // 42: glint.v1.DashboardService.DeleteDashboard:input_type -> glint.v1.DeleteDashboardRequest
+	24, // 43: glint.v1.DashboardService.RunDashboardChart:input_type -> glint.v1.RunDashboardChartRequest
+	26, // 44: glint.v1.DashboardService.ListDashboardFilterValues:input_type -> glint.v1.ListDashboardFilterValuesRequest
+	11, // 45: glint.v1.DashboardService.GetDashboard:output_type -> glint.v1.GetDashboardResponse
+	13, // 46: glint.v1.DashboardService.CreateDashboard:output_type -> glint.v1.CreateDashboardResponse
+	15, // 47: glint.v1.DashboardService.UpdateDashboard:output_type -> glint.v1.UpdateDashboardResponse
+	17, // 48: glint.v1.DashboardService.UpdateDashboardChart:output_type -> glint.v1.UpdateDashboardChartResponse
+	19, // 49: glint.v1.DashboardService.RenameDashboard:output_type -> glint.v1.RenameDashboardResponse
+	21, // 50: glint.v1.DashboardService.MoveDashboard:output_type -> glint.v1.MoveDashboardResponse
+	29, // 51: glint.v1.DashboardService.GetDashboardGrants:output_type -> glint.v1.GetDashboardGrantsResponse
+	31, // 52: glint.v1.DashboardService.SetDashboardGrants:output_type -> glint.v1.SetDashboardGrantsResponse
+	23, // 53: glint.v1.DashboardService.DeleteDashboard:output_type -> glint.v1.DeleteDashboardResponse
+	25, // 54: glint.v1.DashboardService.RunDashboardChart:output_type -> glint.v1.RunDashboardChartResponse
+	27, // 55: glint.v1.DashboardService.ListDashboardFilterValues:output_type -> glint.v1.ListDashboardFilterValuesResponse
+	45, // [45:56] is the sub-list for method output_type
+	34, // [34:45] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_dashboard_proto_init() }

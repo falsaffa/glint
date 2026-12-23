@@ -120,3 +120,43 @@ func TestSavingOverSomeoneElse(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+func TestRunningWithTheChartsOwnValues(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	shop := f.connection(t, "Shop")
+	d := f.create(t, ada, f.myFolder(t, ada), &glintv1.DashboardInput{
+		Name:   "Sales",
+		Charts: []*glintv1.DashboardChart{filtered("A", newA, shop, 0)},
+		Filters: []*glintv1.DashboardFilter{
+			{Id: status, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Links: []*glintv1.FilterLink{{ChartId: newA, FilterId: textFilter}}},
+		},
+	})
+	run := func(req *glintv1.RunDashboardChartRequest) (string, []*glintv1.FilterValue) {
+		t.Helper()
+		req.DashboardId, req.ChartId = d.Id, d.Charts[0].Id
+		res, err := f.RunDashboardChart(ada, connect.NewRequest(req))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e := res.Msg.GetError(); e != nil {
+			return e.Message, nil
+		}
+		return "", f.runner.runs[len(f.runner.runs)-1].values
+	}
+	paid := &glintv1.FilterValue{Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"paid"}}}}
+	// The chart's own values take the place of the dashboard's, which needs no Can query.
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connection_grants WHERE connection_id = $1`, shop); err != nil {
+		t.Fatal(err)
+	}
+	_, values := run(&glintv1.RunDashboardChartRequest{
+		Filters:      []*glintv1.DashboardFilterValue{{FilterId: status, Value: paid}},
+		ChartFilters: []*glintv1.DashboardFilterValue{{FilterId: dateFilter, Value: lastMonth()}},
+	})
+	if len(values) != 1 || values[0].Name != "Created at" || values[0].Targets[0] != "main/where/created_at" || values[0].GetTime() == nil {
+		t.Errorf("ran with %v", values)
+	}
+	if msg, _ := run(&glintv1.RunDashboardChartRequest{ChartFilters: []*glintv1.DashboardFilterValue{{FilterId: orderDate, Value: lastMonth()}}}); !strings.HasPrefix(msg, "This chart doesn't have one of the filters") {
+		t.Errorf("an unknown filter gave %q", msg)
+	}
+}

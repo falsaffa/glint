@@ -297,6 +297,9 @@ func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[gl
 		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
 	}
 	values, message := chartValues(c, dashboardFilters, req.Msg.Filters)
+	if len(req.Msg.ChartFilters) > 0 {
+		values, message = ownValues(c, req.Msg.ChartFilters)
+	}
 	if message != "" {
 		return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Error{
 			Error: &glintv1.QueryError{Message: message},
