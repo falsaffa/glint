@@ -8,6 +8,7 @@ import type {
 import type { EChartsCoreOption } from 'echarts/core';
 
 import type { Overlay } from './analyze/overlay';
+import type { PlacedHighlight } from './highlights';
 import { contrast, parseColor, readableText } from './colors';
 import { verdictOf, writeRate } from './abTestWords';
 import type { SeriesChartConfig, YAxisConfig } from './config';
@@ -45,6 +46,7 @@ import {
   abTestTooltipContent,
   distributionTooltipContent,
   funnelTooltipContent,
+  highlightTooltipContent,
   pieTooltipContent,
   scatterTooltipContent,
   tooltipContent,
@@ -89,6 +91,10 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme, overl
   // Reference lines on a horizontal chart have their labels above it.
   const linesOnTop = horizontal && (config.referenceLines?.length ?? 0) + (overlay?.lines.length ?? 0) > 0;
   const topSpace = linesOnTop ? (overlay && overlay.lines.length > 1 ? 44 : 28) : 8;
+  const tooltipOn = config.tooltip?.show ?? true;
+  // The tooltip that lists the values at each X also names the highlights there.
+  const axisTooltip = tooltipOn && config.tooltip?.shared !== false;
+  const highlightsHover = !axisTooltip && chart.highlights.placed.some(({ label, note }) => label || note);
 
   return {
     animationDuration: 300,
@@ -107,8 +113,9 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme, overl
       right: 16 + sideSpace('right') + (config.zoom && horizontal ? 40 : 0),
     },
     tooltip: {
-      show: config.tooltip?.show ?? true,
-      trigger: config.tooltip?.shared === false ? 'item' : 'axis',
+      // Off, highlights still explain themselves when pointed at.
+      show: tooltipOn || highlightsHover,
+      trigger: !tooltipOn ? 'none' : config.tooltip?.shared === false ? 'item' : 'axis',
       axisPointer: {
         type: series.some((item) => item.config.type === 'bar') && chart.x.type === 'category' ? 'shadow' : 'line',
         lineStyle: { color: theme.axisLine, type: 'solid' },
@@ -124,6 +131,7 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme, overl
     dataZoom: config.zoom ? compileZoom(horizontal, theme, legendSpace('bottom'), sideSpace('right')) : undefined,
     series: [
       ...compileSeries(chart, colors, theme, horizontal, overlay),
+      ...compileHighlights(chart, theme, horizontal, !axisTooltip),
       ...compileReferenceLines(chart, theme, horizontal),
       ...(overlay ? compileOverlay(chart, overlay, theme, horizontal) : []),
     ],
@@ -418,6 +426,167 @@ function compileReferenceLines(chart: ResolvedSeriesChart, theme: ChartTheme, ho
     };
   });
 }
+
+/** The plot's place on the canvas, as a custom series is given it. */
+interface Plot {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What a custom series is given to place its shapes with. */
+type RenderApi = Parameters<Extract<NonNullable<CustomSeriesOption['renderItem']>, (...args: never[]) => unknown>>[1];
+
+/** Below this many pixels, a highlight is widened, so that one value's highlight can be seen. */
+const thinnest = 6;
+
+/**
+ * Draws each highlight as a band behind the values, and its label over them, as
+ * custom series of their own. A zone's series has points at both its ends, so
+ * that its axis makes room for it, as for a reference line. A stretch's points
+ * stay within the data, so it never widens the X axis.
+ */
+function compileHighlights(chart: ResolvedSeriesChart, theme: ChartTheme, horizontal: boolean, hover: boolean): CustomSeriesOption[] {
+  const { placed } = chart.highlights;
+  if (placed.length === 0) {
+    return [];
+  }
+  const category = chart.x.type === 'category';
+  const xs = chart.series.flatMap((series) => series.points.map((point) => point.x));
+  const [xMin, xMax] = [Math.min(...xs), Math.max(...xs)];
+  const anyX = category ? 0 : xMin;
+  const firstAxis = chart.series[0]?.axis ?? 0;
+  const anyY =
+    chart.series.filter((series) => series.axis === firstAxis).flatMap((series) => series.points).find((point) => point.y !== null)
+      ?.y ?? 0;
+  const at = (x: number, y: number) => (horizontal ? [y, x] : [x, y]);
+
+  /** Where a highlight is on the canvas, before clipping. */
+  const boxOf = (item: PlacedHighlight, api: RenderApi, plot: Plot): Plot => {
+    let low: number, high: number;
+    const k = item.along === 'x' ? (horizontal ? 1 : 0) : horizontal ? 0 : 1;
+    if (item.along === 'x') {
+      const [a, b] = [api.coord(at(item.start, anyY))[k]!, api.coord(at(item.end, anyY))[k]!];
+      const half = category ? (api.size!(horizontal ? [0, 1] : [1, 0]) as number[])[k]! / 2 : 0;
+      [low, high] = [Math.min(a, b) - half, Math.max(a, b) + half];
+    } else {
+      const [a, b] = [api.coord(at(anyX, item.low))[k]!, api.coord(at(anyX, item.high))[k]!];
+      [low, high] = [Math.min(a, b), Math.max(a, b)];
+    }
+    if (high - low < thinnest) {
+      const middle = (low + high) / 2;
+      [low, high] = [middle - thinnest / 2, middle + thinnest / 2];
+    }
+    // A stretch on a vertical chart, or a zone on a horizontal one, is a column across the plot.
+    return k === 0 ? { x: low, y: plot.y, width: high - low, height: plot.height } : { x: plot.x, y: low, width: plot.width, height: high - low };
+  };
+  const isColumn = (item: PlacedHighlight) => (item.along === 'x') !== horizontal;
+
+  return placed.flatMap((item): CustomSeriesOption[] => {
+    const color = item.config.color ? configColor(item.config.color, theme) : theme.mutedText;
+    const explains = hover && Boolean(item.label || item.note);
+    const common = {
+      type: 'custom' as const,
+      name: `highlight:${item.index}`,
+      clip: true,
+      silent: !explains,
+      tooltip: explains ? { show: true, trigger: 'item' as const, formatter: () => highlightTooltipContent(item, color, theme) } : { show: false },
+      ...(item.along === 'y' && (horizontal ? { xAxisIndex: item.axis } : { yAxisIndex: item.axis })),
+      ...(item.along === 'x'
+        ? {
+            dimensions: ['from', 'to', 'y'],
+            encode: horizontal ? { y: [0, 1], x: 2 } : { x: [0, 1], y: 2 },
+            data: [category ? [item.start, item.end, anyY] : [Math.max(item.start, xMin), Math.min(item.end, xMax), anyY]],
+          }
+        : {
+            dimensions: ['x', 'low', 'high'],
+            encode: horizontal ? { y: 0, x: [1, 2] } : { x: 0, y: [1, 2] },
+            data: [[anyX, item.low, item.high]],
+          }),
+    };
+    const band: CustomSeriesOption = {
+      ...common,
+      z: 1,
+      renderItem: (params, api) => {
+        const plot = params.coordSys as unknown as Plot;
+        const box = boxOf(item, api, plot);
+        const edges = isColumn(item)
+          ? [box.x, box.x + box.width].map((x) => ({ x1: x, y1: box.y, x2: x, y2: box.y + box.height }))
+          : [box.y, box.y + box.height].map((y) => ({ x1: box.x, y1: y, x2: box.x + box.width, y2: y }));
+        return {
+          type: 'group',
+          children: [
+            { type: 'rect', shape: box, style: { fill: color, opacity: 0.14 } },
+            ...edges.map((shape) => ({ type: 'line' as const, shape, style: { stroke: color, opacity: 0.6, lineWidth: 1 } })),
+          ],
+        };
+      },
+    };
+    if (!item.showLabel || !item.label) {
+      return [band];
+    }
+    const label: CustomSeriesOption = {
+      ...common,
+      z: 5,
+      renderItem: (params, api) => {
+        const plot = params.coordSys as unknown as Plot;
+        const box = boxOf(item, api, plot);
+        let x: number, y: number, width: number;
+        if (isColumn(item)) {
+          // At the top. A label wider than its band runs on, up to the next band or the plot's edge.
+          const left = Math.max(box.x, plot.x);
+          const right = Math.max(
+            Math.min(box.x + box.width, plot.x + plot.width),
+            Math.min(
+              plot.x + plot.width,
+              ...placed
+                .filter((other) => other !== item && isColumn(other))
+                .map((other) => boxOf(other, api, plot).x)
+                .filter((x) => x > box.x),
+            ),
+          );
+          if (left >= right) {
+            return null;
+          }
+          [x, y, width] = [left + 4, plot.y + 4, right - left - 8];
+        } else {
+          const [top, bottom] = [Math.max(box.y, plot.y), Math.min(box.y + box.height, plot.y + plot.height)];
+          [x, width] = [plot.x + 4, plot.width - 8];
+          // A zone too thin for its label has it just above.
+          y = bottom - top >= labelHeight + 4 ? top + 3 : top - labelHeight - 2;
+          if (bottom <= top || y < plot.y) {
+            return null;
+          }
+        }
+        if (width < 24) {
+          return null;
+        }
+        return {
+          type: 'text',
+          style: {
+            text: item.label,
+            x,
+            y,
+            width,
+            overflow: 'truncate',
+            ellipsis: '…',
+            fill: theme.text,
+            font: `600 12px ${fontFamily}`,
+            verticalAlign: 'top',
+            // A halo keeps it readable over lines and bars.
+            stroke: theme.surface,
+            lineWidth: 3,
+          },
+        };
+      },
+    };
+    return [band, label];
+  });
+}
+
+/** How tall a highlight's label is, with its padding. */
+const labelHeight = 18;
 
 /** Rings around values, as marks of their series, so that each goes with its own bar where there are several. */
 function compileRings({ rings }: Overlay, theme: ChartTheme, horizontal: boolean): BarSeriesOption['markPoint'] {
@@ -1213,8 +1382,7 @@ export function compileGroupFunnel(chart: ResolvedAbTest, index: number, theme: 
         type: 'bar',
         barWidth: 12,
         itemStyle: { color: theme.gridLine, borderRadius: 3 },
-        emphasis: { disabled: true },
-        data: numbers.map((text, step) => ({
+          data: numbers.map((text, step) => ({
           value: 1,
           label: {
             ...above,

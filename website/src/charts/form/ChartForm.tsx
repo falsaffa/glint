@@ -2,12 +2,14 @@ import {
   Accordion,
   AccordionChevron,
   ActionIcon,
+  Autocomplete,
   Box,
   Button,
   Card,
   CloseIcon,
   Collapse,
   Group,
+  NumberInput,
   SegmentedControl,
   Select,
   SimpleGrid,
@@ -15,6 +17,7 @@ import {
   Switch,
   TagsInput,
   Text,
+  Textarea,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -52,12 +55,15 @@ import {
   holdsNumbers,
   maxSteps,
   moveItem,
+  newHighlight,
   removeAxis,
   removeItem,
   seriesSide,
   setColumnShown,
+  setHighlightAlong,
   setSeriesSide,
   setValue,
+  xValues,
   tableColumnsOf,
   tidyAbTest,
   tidyDistribution,
@@ -171,6 +177,7 @@ function SeriesChartSections() {
           Add a reference line
         </AddButton>
       </Section>
+      <HighlightsSection />
       <ColorSection />
     </Accordion>
   );
@@ -1197,7 +1204,8 @@ function axisName(config: SeriesChartConfig, index: number): string {
 /** Chooses one of two axes. Their IDs stay out of sight. */
 function AxisPicker({ path }: { path: Path }) {
   const { config, change } = useSeriesChart();
-  const item = path[0] === 'series' ? config.series[path[1] as number] : config.referenceLines?.[path[1] as number];
+  const lists = { series: config.series, referenceLines: config.referenceLines, highlights: config.highlights };
+  const item = lists[path[0] as keyof typeof lists]?.[path[1] as number];
   const axes = config.y!;
   return (
     <Select
@@ -1227,6 +1235,105 @@ function ReferenceLineFields({ index }: { index: number }) {
       </Pair>
       <Field path={path('color')} label="Color" kind="color" />
       {config.y?.length === 2 && <AxisPicker path={path('axis')} />}
+    </ItemCard>
+  );
+}
+
+/** Bands that mark part of the chart, along X or Y. */
+function HighlightsSection() {
+  const { config, data, change } = useSeriesChart();
+  // Which highlights the current result can't show, and why.
+  const hidden = useMemo(() => {
+    const checked = validateConfig(config);
+    const resolved = checked.ok ? resolveChart(checked.value, data) : null;
+    return resolved?.ok && resolved.value.type === 'series' ? resolved.value.highlights.hidden : [];
+  }, [config, data]);
+  return (
+    <Section id="highlights" title="Highlights">
+      {config.highlights?.map((_, i) => (
+        <HighlightFields key={i} index={i} hidden={hidden.find((item) => item.index === i)?.reason} />
+      ))}
+      {(config.highlights?.length ?? 0) < 20 && (
+        <AddButton onClick={() => change(addItem(config, 'highlights', newHighlight(config, data)))}>Add a highlight</AddButton>
+      )}
+    </Section>
+  );
+}
+
+function HighlightFields({ index, hidden }: { index: number; hidden: string | undefined }) {
+  const { config, data, problems, change } = useSeriesChart();
+  const item = config.highlights![index]!;
+  const path = (field: string): Path => ['highlights', index, field];
+  const along = item.along ?? 'x';
+  const values = useMemo(() => xValues(config, data), [config, data]);
+  const problemAt = (field: string) =>
+    problems.find(({ path: at }) => at.length === 3 && at[0] === 'highlights' && at[1] === index && at[2] === field)?.message;
+  const end = (field: 'from' | 'to', label: string) =>
+    along === 'y' ? (
+      <NumberInput
+        label={label}
+        size="sm"
+        data-path={`highlights.*.${field}`}
+        error={problemAt(field)}
+        thousandSeparator=","
+        value={typeof item[field] === 'number' ? item[field] : ''}
+        onChange={(next) => typeof next === 'number' && change(setValue(config, path(field), next))}
+      />
+    ) : (
+      <Autocomplete
+        label={label}
+        size="sm"
+        data-path={`highlights.*.${field}`}
+        error={problemAt(field)}
+        data={values}
+        limit={200}
+        value={String(item[field])}
+        // A number axis takes numbers as they're typed.
+        onChange={(next) => change(setValue(config, path(field), next))}
+      />
+    );
+  return (
+    <ItemCard
+      title={item.label || `Highlight ${index + 1}`}
+      onRemove={() => change(removeItem(config, 'highlights', index))}
+      removeLabel={`Remove highlight ${index + 1}`}
+    >
+      <SegmentedControl
+        size="xs"
+        data-path="highlights.*.along"
+        aria-label="Along"
+        data={[
+          { value: 'x', label: 'Along X, a stretch' },
+          { value: 'y', label: 'Along Y, a zone' },
+        ]}
+        value={along}
+        onChange={(next) => change(setHighlightAlong(config, data, index, next as 'x' | 'y'))}
+      />
+      <Pair>
+        {end('from', 'From')}
+        {end('to', 'To')}
+      </Pair>
+      {hidden && (
+        <Text size="xs" c="dimmed">
+          {hidden}
+        </Text>
+      )}
+      {along === 'y' && config.y?.length === 2 && <AxisPicker path={path('axis')} />}
+      <Field path={path('label')} label="Label" placeholder="Such as “Spring promotion”" />
+      <Field path={path('showLabel')} label="Show the label on the chart" fallback={true} />
+      <Textarea
+        label="Note"
+        description="Shown when someone points at it."
+        size="sm"
+        autosize
+        minRows={2}
+        maxLength={500}
+        data-path="highlights.*.note"
+        error={problemAt('note')}
+        value={item.note ?? ''}
+        onChange={(event) => change(setValue(config, path('note'), event.currentTarget.value || undefined))}
+      />
+      <Field path={path('color')} label="Color" kind="color" placeholder="Gray" />
     </ItemCard>
   );
 }

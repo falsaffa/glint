@@ -58,6 +58,34 @@ export const channelData: ChartData = {
   ],
 };
 
+/** Made-up monthly orders over a year and a half, with a promotion in March and April 2026. */
+export const monthlyOrders: ChartData = {
+  columns: [
+    { name: 'month', type: 'date' },
+    { name: 'orders', type: 'int8' },
+  ],
+  rows: [
+    ['2025-01-01', '1122'],
+    ['2025-02-01', '1086'],
+    ['2025-03-01', '1190'],
+    ['2025-04-01', '1214'],
+    ['2025-05-01', '1251'],
+    ['2025-06-01', '1203'],
+    ['2025-07-01', '1168'],
+    ['2025-08-01', '1149'],
+    ['2025-09-01', '1262'],
+    ['2025-10-01', '1307'],
+    ['2025-11-01', '1418'],
+    ['2025-12-01', '1475'],
+    ['2026-01-01', '1288'],
+    ['2026-02-01', '1302'],
+    ['2026-03-01', '1694'],
+    ['2026-04-01', '1736'],
+    ['2026-05-01', '1452'],
+    ['2026-06-01', '1431'],
+  ],
+};
+
 /** Made-up growth, some of it negative, for colors around a middle. */
 export const growthData: ChartData = {
   columns: [

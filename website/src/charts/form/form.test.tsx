@@ -39,6 +39,10 @@ const twoAxes: SeriesChartConfig = {
     { type: 'line', column: 'conversion_rate', axis: 'rate' },
   ],
   referenceLines: [{ value: 1, axis: 'rate' }],
+  highlights: [
+    { from: '2026-01-05', to: '2026-01-12', label: 'Launch', showLabel: false, note: 'A new site.', color: 'red' },
+    { along: 'y', axis: 'rate', from: 0.02, to: 0.03 },
+  ],
 };
 
 describe('changing a config', () => {
@@ -381,6 +385,26 @@ describe('the form', () => {
     expect(latest.config.zoom).toBe(true);
     fireEvent.click(field(container, 'zoom'));
     expect(latest.config).not.toHaveProperty('zoom');
+  });
+
+  test('adds a highlight over the latest week, and turns it into a zone', () => {
+    const { latest, container } = show(base);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a highlight', hidden: true }));
+    expect((latest.config as SeriesChartConfig).highlights).toEqual([{ from: '2026-06-08', to: '2026-06-08' }]);
+    expect(field(container, 'highlights.*.from').value).toBe('2026-06-08');
+
+    fireEvent.change(field(container, 'highlights.*.label'), { target: { value: 'Launch' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Along Y, a zone', hidden: true }));
+    // The middle third of the revenue, from $17,980 to $37,405.
+    expect((latest.config as SeriesChartConfig).highlights).toEqual([{ along: 'y', from: 24000, to: 31000, label: 'Launch' }]);
+    expect(field(container, 'highlights.*.from').value).toBe('24,000');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove highlight 1', hidden: true }));
+    expect(latest.config).not.toHaveProperty('highlights');
+  });
+
+  test('says when the result has no room for a highlight', () => {
+    show({ ...base, highlights: [{ from: '2025-01-05', to: '2025-01-05', label: 'Last year' }] });
+    expect(screen.getByText("“2025-01-05” isn't in the current result.")).toBeTruthy();
   });
 
   test('shows the fields that fit the chart type', () => {

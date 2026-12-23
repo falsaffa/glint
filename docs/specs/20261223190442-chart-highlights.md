@@ -1,6 +1,6 @@
 # Chart highlights
 
-Status: Ready to build
+Status: Building: step 1 of 2 is built
 
 ## Goal
 
@@ -45,7 +45,8 @@ After this change, a bar or line chart can **highlight** part of itself: a shade
 - **The label** sits inside the plot, in the chart's text color, never the band's color, so it reads on every color:
   - Along X, at the top of the band. On a horizontal chart, at its start.
   - Along Y, at the band's left end, at its top, so it doesn't cover the values at the right end, which are the latest on a time axis. On a horizontal chart, at its top.
-  - A label that doesn't fit the band is cut short with an ellipsis. A band too small for any label shows none.
+  - A label wider than its band runs on past it, up to the next band or the plot's edge, and is cut short with an ellipsis there, so that one week's "Site down" still reads. A halo in the chart's background color keeps it readable over the values.
+  - A zone too thin for its label has the label just above it.
   - A highlight whose label isn't shown on the chart has only its band.
 - Highlights that overlap are all drawn, the later ones on top. Where a stretch and a zone cross, the two fills add up, so the crossing shows.
 - In dark mode the fill and edges come from the dark theme's version of the color.
@@ -56,7 +57,7 @@ After this change, a bar or line chart can **highlight** part of itself: a shade
 
 - With the chart's tooltip on:
   - The tooltip for an X value inside a stretch starts with the stretch's color, label, and note, then the values as usual.
-  - A value inside a zone has the zone's label after it, such as "Sales  $12,400 · Target". Zones aren't listed at the top, since every tooltip would repeat them.
+  - A value inside a zone has the zone's label after it, such as "Sales  $12,400 · Target". Zones aren't listed at the top, since every tooltip would repeat them. The notes of the zones the values are in come at the bottom.
 - Pointing at a label, or at an empty part of a band, shows its label and note.
 - On a touch screen, tapping does the same as pointing.
 - With the tooltip off, pointing at a label, or at the band of a highlight whose label isn't shown, still shows its label and note.
@@ -157,14 +158,14 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
 
 ## Acceptance Criteria
 
-- [ ] A series chart, bars or lines, shows up to 20 highlights, along X and Y, each with its label on it.
-- [ ] Along X, a highlight covers whole values. Along Y, it starts and ends at its values, and its axis makes room for it.
-- [ ] Hovering a highlight shows its label and note, and a value in a zone has the zone's label in the tooltip.
+- [x] A series chart, bars or lines, shows up to 20 highlights, along X and Y, each with its label on it.
+- [x] Along X, a highlight covers whole values. Along Y, it starts and ends at its values, and its axis makes room for it.
+- [x] Hovering a highlight shows its label and note, and a value in a zone has the zone's label in the tooltip.
 - [ ] An editor marks a highlight by dragging across the preview, in either direction, or adds one in the form, and changes or removes it by clicking it.
 - [ ] Highlights are saved with the chart, and show on dashboards and shared charts.
-- [ ] Highlights outside the data or the axis aren't drawn, and the form says so.
+- [x] Highlights outside the data or the axis aren't drawn, and the form says so.
 - [ ] Search finds a chart by a highlight's label.
-- [ ] Its screenshots are checked in light and dark mode.
+- [x] Its screenshots are checked in light and dark mode.
 - [ ] Its main journey has an end-to-end test.
 
 ## Build Order

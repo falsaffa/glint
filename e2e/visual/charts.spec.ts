@@ -11,6 +11,8 @@ const examples = {
   'Stacked bars': 'series',
   'Horizontal bars': 'series',
   'Bars and a line': 'series',
+  Highlights: 'series',
+  'Highlights on bars': 'series',
   'Daily sales': 'series',
   'Daily sales with lines': 'series',
   Pie: 'pie',

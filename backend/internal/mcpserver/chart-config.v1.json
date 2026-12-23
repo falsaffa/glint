@@ -649,6 +649,80 @@
             "additionalProperties": false
           }
         },
+        "highlights": {
+          "description": "Bands that mark part of the chart, such as the months of a promotion along X, or a target zone along Y.",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "along": {
+                "description": "X marks a stretch, such as two months. Y marks a zone of values, such as a target. The default is x.",
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y"
+                ]
+              },
+              "axis": {
+                "description": "Along Y, the ID of a Y axis. The default is the first one.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "Where it starts. Along X, a value of the X column: a date such as \"2026-03-01\", a category, or a number. Along Y, a number."
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "description": "Where it ends, as for \"from\". Along X it can be the same as \"from\", to mark one value."
+              },
+              "label": {
+                "description": "A few words drawn on it, such as \"Spring promotion\".",
+                "type": "string",
+                "maxLength": 50
+              },
+              "showLabel": {
+                "description": "Draw the label on the chart. Otherwise it shows only on hover. The default is true.",
+                "type": "boolean"
+              },
+              "note": {
+                "description": "A longer explanation, shown on hover.",
+                "type": "string",
+                "maxLength": 500
+              },
+              "color": {
+                "description": "The default is gray.",
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
         "analysis": {
           "description": "Lines that Glint works out from the values, for bars and lines over dates. Glint updates them with each new result.",
           "type": "object",

@@ -2,6 +2,7 @@ import {
   canDetect,
   needsMargin,
   type AbTestChartConfig,
+  type HighlightConfig,
   type ChartConfig,
   type ChartType,
   type DistributionChartConfig,
@@ -19,7 +20,7 @@ import {
   type YAxisConfig,
 } from '../config';
 import type { Path } from '../jsonSchema';
-import { parseNumber } from '../format';
+import { parseNumber, parseTime } from '../format';
 import { numericTypes, type ChartData } from '../resolve';
 
 /*
@@ -142,7 +143,9 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
 /** Gives each axis an ID, and removes a lone axis that has no settings. */
 function tidyAxes(config: SeriesChartConfig): SeriesChartConfig {
   const y = config.y?.map((axis, i): YAxisConfig => ({ ...axis, id: axis.id ?? `axis${i + 1}` }));
-  const referenced = [...config.series, ...(config.referenceLines ?? [])].some((item) => item.axis !== undefined);
+  const referenced = [...config.series, ...(config.referenceLines ?? []), ...(config.highlights ?? [])].some(
+    (item) => item.axis !== undefined,
+  );
   if (y?.length === 1 && Object.keys(y[0]!).length === 1 && !referenced) {
     const next = { ...config };
     delete next.y;
@@ -174,6 +177,9 @@ export function removeAxis(config: SeriesChartConfig, index: number): SeriesChar
   };
   if (config.referenceLines) {
     next.referenceLines = config.referenceLines.map(release);
+  }
+  if (config.highlights) {
+    next.highlights = config.highlights.map(release);
   }
   return tidyAxes(next);
 }
@@ -216,7 +222,7 @@ export function setSeriesSide(config: SeriesChartConfig, index: number, side: Si
   // The first axis is the default, so a series on it needn't name it.
   const moved = (item: SeriesConfig) => (target === 0 ? release(item) : { ...item, axis: next.y![target]!.id });
   next = { ...next, series: next.series.map((item, i) => (i === index ? moved(item) : item)) };
-  const users = [...next.series, ...(next.referenceLines ?? [])];
+  const users = [...next.series, ...(next.referenceLines ?? []), ...(next.highlights ?? [])];
   const unused = next.y!.findIndex(
     (axis, i) =>
       !users.some((item) => axisIndex(next, item.axis) === i) &&
@@ -241,6 +247,9 @@ export function setSeriesSide(config: SeriesChartConfig, index: number, side: Si
   };
   if (next.referenceLines) {
     single.referenceLines = next.referenceLines.map(release);
+  }
+  if (next.highlights) {
+    single.highlights = next.highlights.map(release);
   }
   return removeAxis(single, unused);
 }
@@ -331,7 +340,7 @@ export function addStep(config: AbTestChartConfig, data: ChartData): AbTestChart
   return { ...config, steps: [...config.steps, { column: column?.name ?? '' }] };
 }
 
-type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns' | 'steps';
+type List = 'series' | 'referenceLines' | 'highlights' | 'colors' | 'colorRules' | 'columns' | 'steps';
 
 export function addItem<T extends ChartConfig>(config: T, list: Exclude<List, 'series'>, item: unknown): T {
   const items = (config as Record<string, unknown>)[list] as unknown[] | undefined;
@@ -593,4 +602,66 @@ export function setColumnShown(
     return config; // A table needs a column.
   }
   return tidyTableColumns({ ...config, columns: next }, data);
+}
+
+/**
+ * The X column's values, as the database printed them: dates and numbers in
+ * order, and anything else in the query's order.
+ */
+export function xValues(config: SeriesChartConfig, data: ChartData): string[] {
+  const column = data.columns.findIndex((item) => item.name === config.x.column);
+  if (column < 0) {
+    return [];
+  }
+  const values = [...new Set(data.rows.map((row) => row[column]).filter((value): value is string => value != null))];
+  for (const parse of [parseTime, parseNumber]) {
+    if (values.length > 0 && values.every((value) => parse(value) !== null)) {
+      return values.sort((a, b) => parse(a)! - parse(b)!);
+    }
+  }
+  return values;
+}
+
+/** A highlight over the latest X value, ready to change. */
+export function newHighlight(config: SeriesChartConfig, data: ChartData): HighlightConfig {
+  const latest = xValues(config, data).at(-1) ?? '';
+  return { from: latest, to: latest };
+}
+
+/**
+ * Turns a highlight to run along X or Y, with ends that fit: the latest X
+ * value, or the middle third of the first axis's values, in round numbers.
+ */
+export function setHighlightAlong(config: SeriesChartConfig, data: ChartData, index: number, along: 'x' | 'y'): SeriesChartConfig {
+  const item = config.highlights?.[index];
+  if (!item || (item.along ?? 'x') === along) {
+    return config;
+  }
+  const next: HighlightConfig = { ...item };
+  delete next.axis;
+  if (along === 'x') {
+    delete next.along;
+    Object.assign(next, newHighlight(config, data));
+  } else {
+    next.along = 'y';
+    Object.assign(next, middleThird(config, data));
+  }
+  return { ...config, highlights: config.highlights!.map((other, i) => (i === index ? next : other)) };
+}
+
+function middleThird(config: SeriesChartConfig, data: ChartData): { from: number; to: number } {
+  const first = config.y?.[0]?.id;
+  const columns = config.series
+    .filter((series) => series.axis === undefined || series.axis === first)
+    .map((series) => data.columns.findIndex((column) => column.name === series.column));
+  const values = data.rows.flatMap((row) => columns.map((i) => (row[i] == null ? null : parseNumber(row[i]!)))).filter((v) => v !== null);
+  if (values.length === 0) {
+    return { from: 0, to: 1 };
+  }
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const range = high - low || Math.abs(high) || 1;
+  const step = 10 ** (Math.floor(Math.log10(range)) - 1);
+  const round = (value: number) => Number((Math.round(value / step) * step).toPrecision(12));
+  const [from, to] = [round(low + range / 3), round(low + (2 * range) / 3)];
+  return to > from ? { from, to } : { from, to: from + step };
 }

@@ -30,6 +30,7 @@ import {
   type Counted,
 } from './distribution';
 import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
+import { placeHighlights, type Highlights } from './highlights';
 import type { Checked, Problem } from './validate';
 
 /** The shape that queries return. */
@@ -144,6 +145,8 @@ export interface ResolvedSeriesChart {
   x: ResolvedX;
   axes: YAxisConfig[];
   series: ResolvedSeries[];
+  /** Its highlights, placed on the data. */
+  highlights: Highlights;
   warnings: string[];
 }
 
@@ -497,7 +500,8 @@ function resolve(config: SeriesChartConfig, data: ChartData, colorCount: number)
 
   warnAboutGray(series, config.colors, 'series', 'series', colorCount, warnings);
   series.forEach((item) => checkRepeats(item, x, config, warnings));
-  return { type: 'series', config, x, axes, series, warnings };
+  const chart = { type: 'series' as const, config, x, axes, series, warnings };
+  return { ...chart, highlights: placeHighlights(chart) };
 }
 
 function resolveX(config: SeriesChartConfig, data: ChartData, column: number, warnings: string[]) {

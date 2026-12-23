@@ -11,7 +11,8 @@ import {
   type ResolvedSeriesChart,
   type ResolvedTreemap,
 } from './resolve';
-import type { ChartTheme } from './theme';
+import { stretchesAt, zonesHolding, type PlacedHighlight } from './highlights';
+import { configColor, type ChartTheme } from './theme';
 
 interface Hovered {
   seriesIndex: number;
@@ -34,23 +35,32 @@ export function tooltipContent(
   // Reference lines, and what an analysis adds, come after the real series.
   const items = ([params].flat() as Hovered[]).filter((item) => item.seriesIndex < chart.series.length);
   const root = document.createElement('div');
+  // The zones that some value here is in, whose notes come last.
+  const zones = new Set<PlacedHighlight>();
 
   for (const { seriesIndex, dataIndex } of items) {
     const series = chart.series[seriesIndex]!;
     const point = isCategory ? series.points.find(({ x: slot }) => slot === dataIndex) : series.points[dataIndex];
     if (!root.hasChildNodes()) {
       const place = isCategory ? x.labels[dataIndex] : point && x.label(point.x);
+      const at = isCategory ? dataIndex : point?.x;
+      if (at !== undefined) {
+        stretchesAt(chart.highlights, at).forEach((item) => root.append(highlightRow(item, highlightColor(item, theme), theme)));
+      }
       root.append(element('div', place ?? '', { color: theme.mutedText, marginBottom: '4px' }));
     }
     if (!point) {
       continue; // This series has no row here.
     }
+    const inZones = point.y === null ? [] : zonesHolding(chart.highlights, series.axis, point.y);
+    inZones.forEach((zone) => zones.add(zone));
     const write = numberFormatter(tooltipFormat(axes[series.axis]!.format));
     const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
     row.append(
       element('span', '', { width: '12px', height: '3px', borderRadius: '2px', background: colors[seriesIndex]! }),
       element('span', point.text === null ? 'null' : write(point.text), { fontWeight: '600' }),
       element('span', series.name, { color: theme.mutedText }),
+      ...inZones.filter((zone) => zone.label).map((zone) => element('span', `· ${zone.label}`, { color: theme.text })),
     );
     root.append(row);
     const expected = seriesIndex === overlay?.series ? overlay.expected.get(point.x) : undefined;
@@ -61,7 +71,54 @@ export function tooltipContent(
       root.append(element('div', text, { color: theme.mutedText, marginLeft: '20px' }));
     }
   }
+  for (const zone of [...zones].filter((item) => item.note)) {
+    root.append(highlightRow(zone, highlightColor(zone, theme), theme, true));
+  }
   return root.hasChildNodes() ? root : '';
+}
+
+/** The color of a highlight: its own, or gray. */
+function highlightColor(item: PlacedHighlight, theme: ChartTheme): string {
+  return item.config.color ? configColor(item.config.color, theme) : theme.mutedText;
+}
+
+/** A highlight's color, label, and note, as one part of a tooltip. */
+function highlightRow(item: PlacedHighlight, color: string, theme: ChartTheme, last = false): HTMLElement {
+  const row = element('div', '', {
+    display: 'flex',
+    gap: '8px',
+    maxWidth: '280px',
+    whiteSpace: 'normal',
+    lineHeight: '18px',
+    ...(last ? { marginTop: '6px' } : { marginBottom: '6px' }),
+  });
+  const swatch = element('span', '', {
+    flex: 'none',
+    width: '10px',
+    height: '10px',
+    marginTop: '4px',
+    borderRadius: '2px',
+    background: color,
+    opacity: '0.6',
+  });
+  const words = element('div', '', {});
+  if (item.label) {
+    words.append(element('div', item.label, { fontWeight: '600' }));
+  }
+  if (item.note) {
+    words.append(element('div', item.note, { color: theme.mutedText }));
+  }
+  row.append(swatch, words);
+  return row;
+}
+
+/** The tooltip for pointing at a highlight itself, when the chart doesn't list its values at each place. */
+export function highlightTooltipContent(item: PlacedHighlight, color: string, theme: ChartTheme): HTMLElement {
+  const root = document.createElement('div');
+  const row = highlightRow(item, color, theme, true);
+  row.style.marginTop = '0';
+  root.append(row);
+  return root;
 }
 
 /** Builds the tooltip for a slice of a pie, again only from text nodes. */

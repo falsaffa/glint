@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { parseNumber, parseTime } from './format';
+
 /*
  * The chart config: one JSON object that describes a chart completely.
  *
@@ -119,6 +121,26 @@ const series = z.strictObject({
     .optional(),
 });
 
+/** Where a highlight starts or ends: an X value, such as a date or a category, or a number on a Y axis. */
+const highlightValue = z.union([z.string().min(1).max(100), z.number()]);
+
+/** A band that marks part of a series chart, such as the months of a promotion or a target zone. */
+const highlight = z.strictObject({
+  along: z
+    .enum(['x', 'y'])
+    .optional()
+    .describe('X marks a stretch, such as two months. Y marks a zone of values, such as a target. The default is x.'),
+  axis: id.optional().describe('Along Y, the ID of a Y axis. The default is the first one.'),
+  from: highlightValue.describe(
+    'Where it starts. Along X, a value of the X column: a date such as "2026-03-01", a category, or a number. Along Y, a number.',
+  ),
+  to: highlightValue.describe('Where it ends, as for "from". Along X it can be the same as "from", to mark one value.'),
+  label: z.string().max(50).optional().describe('A few words drawn on it, such as "Spring promotion".'),
+  showLabel: z.boolean().optional().describe('Draw the label on the chart. Otherwise it shows only on hover. The default is true.'),
+  note: z.string().max(500).optional().describe('A longer explanation, shown on hover.'),
+  color: color.optional().describe('The default is gray.'),
+});
+
 /** Settings that every type of chart has. */
 const common = {
   version: z.literal(1),
@@ -172,6 +194,11 @@ const seriesChart = z
       .max(20)
       .optional()
       .describe('Lines at fixed values, such as a target.'),
+    highlights: z
+      .array(highlight)
+      .max(20)
+      .optional()
+      .describe('Bands that mark part of the chart, such as the months of a promotion along X, or a target zone along Y.'),
     analysis: z
       .strictObject({
         series: z.int().min(0).max(49).describe('Which of "series" it is about, counted from 0. It can\'t be a stacked one.'),
@@ -255,7 +282,71 @@ const seriesChart = z
         problem(['referenceLines', i, 'value'], "A log scale can't show zero or negative values.");
       }
     });
+    config.highlights?.forEach((item, i) => {
+      const at = (field: string) => ['highlights', i, field];
+      if (item.along !== 'y') {
+        if (item.axis !== undefined) {
+          problem(at('axis'), 'Only a highlight along Y has an axis. Along X, it covers the whole height.');
+        }
+        // An automatic axis with bars has categories.
+        const type = (config.x.type ?? 'auto') === 'auto' && config.series.some((s) => s.type === 'bar') ? 'category' : config.x.type;
+        checkHighlightX(type, item.from, item.to, (field, message) => problem(at(field), message));
+        return;
+      }
+      checkAxis(item.axis, at('axis'));
+      for (const field of ['from', 'to'] as const) {
+        if (typeof item[field] !== 'number') {
+          problem(at(field), 'Along Y, this is a number on the axis.');
+        }
+      }
+      if (typeof item.from === 'number' && typeof item.to === 'number') {
+        if (item.to <= item.from) {
+          problem(at('to'), 'This must be greater than "from".');
+        }
+        if (axisOf(item.axis)?.scale === 'log' && item.from <= 0) {
+          problem(at('from'), "A log scale can't show zero or negative values.");
+        }
+      }
+    });
   });
+
+/**
+ * Checks a highlight's ends along X, as far as the X axis's type allows before
+ * there's data: an automatic axis can be dates or categories.
+ */
+function checkHighlightX(
+  type: 'auto' | 'category' | 'time' | 'number' | undefined,
+  from: string | number,
+  to: string | number,
+  problem: (field: 'from' | 'to', message: string) => void,
+) {
+  if (type === 'time') {
+    for (const [field, value] of [['from', from], ['to', to]] as const) {
+      if (typeof value === 'number' || parseTime(value) === null) {
+        problem(field, 'On a time axis, this is a date, such as "2026-03-01".');
+      }
+    }
+  }
+  if (type === 'number') {
+    for (const [field, value] of [['from', from], ['to', to]] as const) {
+      if (typeof value === 'string' && parseNumber(value) === null) {
+        problem(field, 'On a number axis, this is a number.');
+      }
+    }
+  }
+  if (type === 'category') {
+    return;
+  }
+  // Both dates, or both numbers on a number axis, so that they can be compared.
+  const read = (value: string | number) =>
+    type === 'number'
+      ? typeof value === 'number' ? value : parseNumber(value)
+      : typeof value === 'string' ? parseTime(value) : null;
+  const [start, end] = [read(from), read(to)];
+  if (start !== null && end !== null && end < start) {
+    problem('to', 'This comes before "from".');
+  }
+}
 
 /** Shares of a whole: one slice for each row. */
 const pieChart = z.strictObject({
@@ -823,6 +914,7 @@ export const chartConfigSchema = z.discriminatedUnion('type', [
 export type ChartConfig = z.infer<typeof chartConfigSchema>;
 export type ChartType = ChartConfig['type'];
 export type SeriesChartConfig = z.infer<typeof seriesChart>;
+export type HighlightConfig = z.infer<typeof highlight>;
 export type PieChartConfig = z.infer<typeof pieChart>;
 export type TreemapChartConfig = z.infer<typeof treemapChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
