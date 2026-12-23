@@ -3,12 +3,14 @@ import { CompletionContext } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, test } from 'vitest';
 
-import { examples, sampleData } from '../features/playground/samples';
-import { compileChart, tileLabel } from './compile';
+import { sampleData } from './samples/data';
+import { examples } from './samples/examples';
+import { compileChart, shownTicks, tileLabel } from './compile';
 import {
   chartJsonSchema,
   type ChartConfig,
   type ColorRuleConfig,
+  type DistributionChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
   type TreemapChartConfig,
@@ -20,6 +22,7 @@ import {
   resolveChart,
   type ChartData,
   type DrawnChart,
+  type ResolvedDistribution,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
@@ -32,7 +35,7 @@ import {
 } from './resolve';
 import { squarify } from './squarify';
 import { chartThemes } from './theme';
-import { funnelTooltipContent, scatterTooltipContent, tooltipContent, treemapTooltipContent } from './tooltip';
+import { distributionTooltipContent, funnelTooltipContent, scatterTooltipContent, tooltipContent, treemapTooltipContent } from './tooltip';
 import { formatPath, parseConfig, validateConfig } from './validate';
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
@@ -186,9 +189,17 @@ describe('compiling', () => {
   type Compiled = { series: { data: unknown[]; connectNulls?: boolean }[] };
   const compile = (config: ChartConfig, data: ChartData = sampleData) => compileChart(resolved(config, data), chartThemes.light) as unknown as Compiled;
 
+  test('every type of chart has an example, each at its own address', () => {
+    const { oneOf } = chartJsonSchema() as unknown as { oneOf: { properties: { type: { const: string } } }[] };
+    const types = oneOf.map(({ properties }) => properties.type.const);
+    expect([...new Set(examples.map(({ config }) => config.type))].sort()).toEqual(types.sort());
+    expect(new Set(examples.map(({ id }) => id)).size).toBe(examples.length);
+    expect(examples.every(({ id }) => /^[a-z-]+$/.test(id))).toBe(true);
+  });
+
   test.each(examples.map((example) => [example.name, example] as const))(
     'the "%s" example works',
-    (_name, { config, data = sampleData }) => {
+    (_name, { config, data }) => {
       expect(problemsOf(config)).toEqual([]);
       const chart = resolveChart(config, data);
       expect(chart.ok && chart.value.warnings).toEqual([]);
@@ -199,6 +210,25 @@ describe('compiling', () => {
       } else {
         expect(compile(config, data).series.length).toBeGreaterThan(0);
       }
+    },
+  );
+
+  test.each(examples.map((example) => [example.name, example] as const))(
+    'the "%s" example comes out the same from BigQuery',
+    (_name, { config, data = sampleData }) => {
+      const types: Record<string, string> = { text: 'string', date: 'date', int4: 'int64', int8: 'int64', numeric: 'numeric' };
+      const columns = data.columns.map(({ name, type }) => {
+        expect(types).toHaveProperty(type);
+        return { name, type: types[type]! };
+      });
+      // BigQuery leaves out zeros at the end of a numeric: 18250, not 18250.00.
+      const rows = data.rows.map((row) =>
+        row.map((value, i) => (columns[i]!.type === 'numeric' && value?.includes('.') ? value.replace(/\.?0+$/, '') : value)),
+      );
+      const chart = resolveChart(config, { ...data, columns, rows });
+      expect(chart.ok).toBe(true);
+      // As JSON, since charts hold functions, which are never equal.
+      expect(JSON.stringify(chart)).toBe(JSON.stringify(resolveChart(config, { ...data, rows })));
     },
   );
 
@@ -243,7 +273,7 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "table", "matrix".',
+      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "distribution", "table", "matrix".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
@@ -673,6 +703,200 @@ describe('treemaps', () => {
     expect(tile.querySelector('i, b')).toBeNull();
     expect(tile.textContent).toContain('<i>a</i>');
     expect(tile.textContent).toContain('<b>x</b>');
+  });
+});
+
+describe('distributions', () => {
+  const config: DistributionChartConfig = { version: 1, type: 'distribution', values: { column: 'total' } };
+  const numbers = (...values: (string | number | null)[]) =>
+    table({ total: 'numeric' }, ...values.map((value) => [value === null ? null : String(value)]));
+  const plot = (chart: DistributionChartConfig, rows: ChartData) => resolved(chart, rows) as ResolvedDistribution;
+  const hundred = numbers(...Array.from({ length: 100 }, (_, i) => i + 0.5));
+  const names = (chart: ResolvedDistribution) => chart.bars.map((bar) => bar.name);
+  const ticks = (chart: ResolvedDistribution) => chart.ticks!.map((tick) => tick.text);
+
+  test('needs only a column, and draws no lines unless asked', () => {
+    const chart = plot(config, hundred);
+    expect(chart.lines).toEqual([]);
+    expect(chart.total).toBe(100);
+    expect(chart.warnings).toEqual([]);
+    expect(names(chart).slice(0, 2)).toEqual(['0 to under 10', '10 to under 20']);
+    expect(ticks(chart)).toEqual(['0', '10', '20', '30', '40', '50', '60', '70', '80', '90', '100']);
+    expect(chart.bars.map((bar) => bar.share)).toEqual(Array.from({ length: 10 }, () => 0.1));
+    expect(chart.bars[4]!.upTo).toEqual({ share: 0.5, limit: 'under 50' });
+  });
+
+  test('is the same from rows and from counts, even with a value on several rows', () => {
+    const rows = plot(config, numbers(1, 2, 2, 3, 3, 3, ...Array.from({ length: 20 }, () => 4)));
+    const counts = table({ total: 'numeric', n: 'int8' }, ['4', '15'], ['1', '1'], ['3', '3'], ['2', '2'], ['4.0', '5'], ['9', '0']);
+    const counted = plot({ ...config, counts: { column: 'n' } }, counts);
+    expect(counted.bars).toEqual(rows.bars);
+    expect(names(counted)).toEqual(['1', '2', '3', '4']);
+    expect(counted.bars[2]!.upTo).toEqual({ share: 6 / 26, limit: '3 or less' });
+  });
+
+  test('sets a tail apart, and names it by where it starts', () => {
+    const chart = plot(
+      { ...config, values: { column: 'total', format: { type: 'currency', currency: 'USD' } } },
+      numbers(...Array.from({ length: 200 }, (_, i) => (i + 0.5) / 2), 12_500, -7000),
+    );
+    const [first, last] = [chart.bars[0]!, chart.bars.at(-1)!];
+    expect([first.name, last.name]).toEqual(['Under $0', '$100 or more']);
+    expect([first.count, last.count]).toEqual([1, 1]);
+    // An empty place on each side.
+    expect([chart.bars[1]!.slot, chart.slots - chart.bars.at(-2)!.slot]).toEqual([2, 3]);
+    expect([ticks(chart)[0], ticks(chart).at(-1)]).toEqual(['<$0', '$100+']);
+    expect(last.upTo!.limit).toBe('under $100');
+  });
+
+  test('names bins of whole numbers by the numbers in them', () => {
+    const chart = plot({ ...config, bins: { by: 'width', width: 5, from: 0 } }, numbers(...Array.from({ length: 40 }, (_, i) => i)));
+    expect(names(chart).slice(0, 2)).toEqual(['0 to 4', '5 to 9']);
+    expect(chart.bars[1]!.upTo).toEqual({ share: 0.25, limit: '9 or less' });
+  });
+
+  test('works out lines from every value, so bins never move them', () => {
+    const lines = (bins?: DistributionChartConfig['bins']) =>
+      plot({ ...config, bins, markers: { median: true, percentiles: [90, 25], average: true } }, hundred).lines;
+    expect(lines().map(({ name, value }) => `${name} ${value}`)).toEqual([
+      'Median 50',
+      '25% ≤ 25.25',
+      '90% ≤ 89.6',
+      'Average 50',
+    ]);
+    expect(lines({ by: 'width', width: 25 }).map((line) => line.value)).toEqual(lines().map((line) => line.value));
+    expect(lines().map((line) => line.at)).toEqual([5, 2.525, 8.96, 5]);
+  });
+
+  test('puts a line in the middle of the bar of its value, or between two', () => {
+    const median = (...values: number[]) => plot({ ...config, markers: { median: true } }, numbers(...values)).lines[0]!.at;
+    expect(median(1, 2, 3)).toBe(1.5);
+    expect(median(1, 2)).toBe(1);
+    // A value for each bar, though not whole.
+    const single = plot({ ...config, bins: { by: 'value' }, markers: { median: true } }, numbers(0.5, 1.5, 9.5, 10.5));
+    expect(single.lines[0]).toMatchObject({ value: '5.5', at: 2 });
+    // In the tail, it's at the tail's bar.
+    const tail = plot({ ...config, bins: { to: 2 }, markers: { median: true } }, numbers(1, 5, 6)).lines[0]!;
+    expect(tail).toMatchObject({ value: '5', at: 2.5 });
+  });
+
+  test('counts text in the order of the query, or the largest first', () => {
+    const rows = table({ total: 'text' }, ['S'], ['L'], ['M'], ['M'], ['M'], ['S'], ...Array.from({ length: 20 }, () => ['XL']));
+    const chart = plot(config, rows);
+    expect(chart.bars.map(({ name, count }) => [name, count])).toEqual([['S', 2], ['L', 1], ['M', 3], ['XL', 20]]);
+    expect(names(plot({ ...config, sort: 'descending' }, rows))).toEqual(['XL', 'M', 'S', 'L']);
+    expect(chart.ticks).toBeNull();
+    // Codes that look like numbers stay text.
+    expect(names(plot(config, table({ total: 'text' }, ['02139'], ['02139'])))).toEqual(['02139']);
+  });
+
+  test('warns about what it leaves out, too few values, and a cut-off result', () => {
+    const { warnings, total } = plot(config, { ...numbers(1, null, 2, null), truncated: true });
+    expect(total).toBe(2);
+    expect(warnings).toEqual([
+      'This shows only the first 4 rows. The query returns more, so the shape and any percentiles may be wrong.',
+      '2 missing values in "total" are left out.',
+      'There are only 2 values, too few to say much about how they spread out.',
+    ]);
+  });
+
+  const counted = (...rows: (string | null)[][]) => table({ total: 'int4', n: 'int8' }, ...rows);
+  const withCounts: DistributionChartConfig = { ...config, counts: { column: 'n' } };
+  test.each<[string, DistributionChartConfig, ChartData, string]>([
+    ['NaN', config, numbers(1, 'NaN'), '"total" contains "NaN"'],
+    ['infinity', config, numbers(1, '-Infinity'), '"total" contains "-Infinity"'],
+    ['dates', config, table({ total: 'date' }, ['2026-01-05']), 'use a bar chart'],
+    ['lengths of time', config, table({ total: 'interval' }, ['01:00:00']), 'extract(epoch from total)'],
+    ['no rows', config, numbers(), 'There are no rows to draw.'],
+    ['only missing values', config, numbers(null, null), 'has no values to draw'],
+    ['a negative count', withCounts, counted(['1', '2'], ['2', '-3']), 'counts.column: "n" contains "-3"'],
+    ['part of a count', withCounts, counted(['1', '2.5']), '"n" contains "2.5"'],
+    ['a missing count', withCounts, counted(['1', null]), '"n" has no value'],
+    ['too many texts', config, table({ total: 'text' }, ...Array.from({ length: 51 }, (_, i) => [`t${i}`])), '51 different values'],
+    ['bins for text', { ...config, bins: { by: 'value' } }, table({ total: 'text' }, ['a']), 'Bins only work with numbers'],
+    ['lines for text', { ...config, markers: { median: true } }, table({ total: 'text' }, ['a']), 'Lines only work with numbers'],
+    ['sorting numbers', { ...config, sort: 'descending' }, hundred, 'Only text can be sorted'],
+    ['too many bins', { ...config, bins: { by: 'width', width: 0.1 } }, hundred, 'Make the bins wider'],
+    ['too many values', { ...config, bins: { by: 'value' } }, numbers(...Array.from({ length: 201 }, (_, i) => i + 0.5)), 'Use ranges'],
+    ['a missing column', { ...config, values: { column: 'price' } }, hundred, 'no column named "price"'],
+  ])('explains %s', (_name, chart, rows, message) => {
+    expect(resolveError(chart, rows)).toContain(message);
+  });
+
+  test.each([
+    ['a width without bins by width', { bins: { width: 5 } }, 'bins.width: This only works when "by" is "width".'],
+    ['a number of bins with a width', { bins: { by: 'width', count: 5 } }, 'bins.count: This only works when "by" is "count".'],
+    ['an end before the start', { bins: { from: 5, to: 5 } }, 'bins.to: The last bin must end after'],
+    ['a repeated percentile', { markers: { percentiles: [50, 50] } }, 'markers.percentiles[1]: 50 is already'],
+    ['a percentile past the end', { markers: { percentiles: [100] } }, 'markers.percentiles[0]'],
+  ])('refuses %s', (_name, settings, message) => {
+    expect(problemsOf({ ...config, ...settings }).join()).toContain(message);
+  });
+
+  test('writes edges as short as they can be without changing any', () => {
+    const edges = (from: number, width: number, format?: DistributionChartConfig['values']['format']) =>
+      ticks(plot({ values: { column: 'total', format }, version: 1, type: 'distribution', bins: { by: 'width', width, from, to: from + 2 * width } }, numbers(from, from + width + 0.001))).slice(0, 3);
+    const dollars = { type: 'currency', currency: 'USD' } as const;
+    expect(edges(0, 0.5, dollars)).toEqual(['$0.00', '$0.50', '$1.00']);
+    expect(edges(0, 10_000, dollars)).toEqual(['$0', '$10K', '$20K']);
+    expect(edges(10_000, 250)).toEqual(['10,000', '10,250', '10,500']);
+    expect(edges(1_000_000, 250_000)).toEqual(['1,000,000', '1,250,000', '1,500,000']);
+    expect(edges(0, 0.005, { type: 'percent' })).toEqual(['0.0%', '0.5%', '1.0%']);
+    // Decimals the format leaves out would make two edges look the same.
+    expect(edges(0, 0.5, { type: 'number', decimals: 0 })).toEqual(['0.0', '0.5', '1.0']);
+  });
+
+  test('shows the numbers under the bars that fit, and always those of the tails', () => {
+    const chart = plot({ ...config, bins: { by: 'width', width: 5, to: 90 } }, hundred);
+    const shown = (slot: number) => shownTicks(chart.ticks!, slot).map((tick) => tick.text);
+    expect(shown(40)).toHaveLength(19);
+    expect(shown(8)).toEqual(['90+', '0', '25', '50', '75']);
+    expect(shown(1)).toContain('90+');
+  });
+
+  type Drawn = {
+    grid: { top: number };
+    yAxis: { axisLabel: { formatter: (n: number) => string } };
+    series: { type: string; data: (number | null)[]; itemStyle?: { color: string }; renderItem?: unknown }[];
+  };
+  const draw = (chart: DistributionChartConfig, rows = hundred) =>
+    compileChart(plot(chart, rows), chartThemes.light) as unknown as Drawn;
+
+  test('draws shares by default and counts if asked, in one color', () => {
+    const shares = draw(config);
+    expect(shares.series[0]!.data[0]).toBe(0.1);
+    expect(shares.yAxis.axisLabel.formatter(0.1)).toBe('10%');
+    expect(shares.series[0]!.itemStyle!.color).toBe(chartThemes.light.palette[0]);
+    const counts = draw({ ...config, measure: 'count', color: 'negative' });
+    expect(counts.series[0]!.data[0]).toBe(10);
+    expect(counts.yAxis.axisLabel.formatter(10)).toBe('10');
+    expect(counts.series[0]!.itemStyle!.color).toBe(chartThemes.light.negative);
+  });
+
+  test('draws its lines and labels as text, with room above the bars', () => {
+    type Shape = { type: string; style: { text?: string; lineDash?: number[] } };
+    const marks = (chart: DistributionChartConfig) => {
+      const { renderItem } = draw(chart).series[1]! as unknown as { renderItem: (params: unknown) => { children: Shape[] } };
+      return renderItem({ coordSys: { x: 0, y: 50, width: 800, height: 300 } }).children;
+    };
+    expect(marks(config).filter(({ type }) => type === 'line')).toEqual([]);
+    const lined = { ...config, markers: { median: true, percentiles: [90] } };
+    expect(marks(lined).filter(({ type }) => type === 'line')).toHaveLength(2);
+    expect(marks(lined).map(({ style }) => style.text)).toContain('Median 50');
+    expect(draw(lined).grid.top).toBeGreaterThan(draw(config).grid.top);
+  });
+
+  test('says what a bar holds in the tooltip, as text', () => {
+    const tip = (chart: DistributionChartConfig, rows: ChartData, dataIndex: number) => {
+      return distributionTooltipContent(plot(chart, rows), 'red', chartThemes.light, [{ seriesIndex: 0, dataIndex }]);
+    };
+    const bar = tip(config, hundred, 4) as HTMLElement;
+    expect(bar.textContent).toBe('40 to under 50Share10.0%Count1050.0% are under 50');
+    // The empty place before a tail says nothing.
+    expect(tip({ ...config, bins: { by: 'width', width: 10, to: 90 } }, hundred, 9)).toBe('');
+    const unsafe = tip(config, table({ total: 'text' }, ['<img src=x>']), 0) as HTMLElement;
+    expect(unsafe.textContent).toContain('<img src=x>');
+    expect(unsafe.querySelector('img')).toBeNull();
   });
 });
 

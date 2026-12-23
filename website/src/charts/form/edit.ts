@@ -1,6 +1,7 @@
 import type {
   ChartConfig,
   ChartType,
+  DistributionChartConfig,
   FunnelChartConfig,
   MatrixChartConfig,
   PieChartConfig,
@@ -108,6 +109,16 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
     next = { ...next, shading: { ...(show !== undefined && { show }), ...(scale && { scale }) } };
     if (Object.keys(next.shading!).length === 0) {
       delete next.shading;
+    }
+  }
+  if (top === 'bins' && index === 'by' && next.type === 'distribution' && next.bins) {
+    // A width only goes with bins by width, and a number of bins only with bins by number.
+    const bins = { ...next.bins };
+    delete bins.width;
+    delete bins.count;
+    next = { ...next, bins };
+    if (Object.keys(bins).length === 0) {
+      delete next.bins;
     }
   }
   if (top === 'title' && next.title) {
@@ -256,6 +267,26 @@ export function addSeries(config: SeriesChartConfig, data: ChartData): SeriesCha
   return { ...config, series: [...config.series, added] };
 }
 
+/**
+ * Drops the settings of a distribution that its new values can't use, after
+ * they've changed to another column: where bins start and end belongs to the old
+ * values, lines need numbers, and only text can be sorted.
+ */
+export function tidyDistribution(before: ChartConfig, after: ChartConfig, data: ChartData): ChartConfig {
+  if (after.type !== 'distribution' || before.type !== 'distribution' || before.values.column === after.values.column) {
+    return after;
+  }
+  const next = { ...after };
+  delete next.bins;
+  delete next[holdsNumbers(data, after.values.column) ? 'sort' : 'markers'];
+  return next;
+}
+
+/** Whether a distribution of a column has bins and lines. Going by its type keeps ZIP codes as text. */
+export function holdsNumbers(data: ChartData, name: string): boolean {
+  return numericTypes.has(data.columns.find((column) => column.name === name)?.type ?? '');
+}
+
 type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns';
 
 export function addItem<T extends ChartConfig>(config: T, list: Exclude<List, 'series'>, item: unknown): T {
@@ -310,6 +341,11 @@ function rolesOf(config: ChartConfig): Roles {
       return { category: config.tiles.column, value: config.value.column, format: config.value.format };
     case 'funnel':
       return { category: config.stages.column, value: config.value.column, format: config.value.format };
+    case 'distribution':
+      // Values that are already counted make bars by themselves.
+      return config.counts
+        ? { category: config.values.column, value: config.counts.column }
+        : { value: config.values.column, value2: config.values.column, format: config.values.format };
     case 'table':
       // A table holds no roles, so the new type takes its columns from the data.
       return {};
@@ -402,6 +438,21 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         y: { column: value, ...(format && { format }) },
       };
       return scatter;
+    }
+    case 'distribution': {
+      // A scatter plot's X is as good as its Y, and comes first.
+      const measured = (config.type === 'scatter' ? roles.value2 : undefined) ?? value;
+      // Bars of a count for each number are a distribution already.
+      const counted = category !== value && holdsNumbers(data, category) && /count/i.test(value);
+      const distribution: DistributionChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'distribution',
+        ...(counted
+          ? { values: { column: category }, counts: { column: value } }
+          : { values: { column: measured, ...(format && measured === value && { format }) } }),
+      };
+      return distribution;
     }
     case 'funnel': {
       const funnel: FunnelChartConfig = {

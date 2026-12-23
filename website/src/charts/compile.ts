@@ -10,11 +10,16 @@ import type { EChartsCoreOption } from 'echarts/core';
 import type { Overlay } from './analyze/overlay';
 import { contrast, parseColor, readableText } from './colors';
 import type { SeriesChartConfig, YAxisConfig } from './config';
+import { placeLabels } from './distribution';
 import { amountFormatter, numberFormatter } from './format';
 import {
   stageShares,
   type Point,
+  type DistributionBar,
+  type DistributionLine,
+  type DistributionTick,
   type DrawnChart,
+  type ResolvedDistribution,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
@@ -23,8 +28,9 @@ import {
   type ResolvedTreemap,
 } from './resolve';
 import { inset, squarify, type Box } from './squarify';
-import { configColor, groupColors, seriesColors, sliceColors, stageColors, tileColors, type ChartTheme } from './theme';
+import { barColor, configColor, groupColors, seriesColors, sliceColors, stageColors, tileColors, type ChartTheme } from './theme';
 import {
+  distributionTooltipContent,
   funnelTooltipContent,
   pieTooltipContent,
   scatterTooltipContent,
@@ -52,6 +58,8 @@ export function compileChart(chart: DrawnChart, theme: ChartTheme, overlay: Over
       return compileScatter(chart, theme);
     case 'funnel':
       return compileFunnel(chart, theme);
+    case 'distribution':
+      return compileDistribution(chart, theme);
   }
 }
 
@@ -806,6 +814,201 @@ function compileFunnel(chart: ResolvedFunnelChart, theme: ChartTheme): EChartsCo
     },
     series: [spacer, bars],
   };
+}
+
+/** The size of the text under the bars and on the lines, and about how wide its characters are. */
+const smallText = 12;
+const smallCharacter = 6.8;
+const smallWidth = (text: string) => Math.ceil(text.length * smallCharacter);
+/** The height of a row of labels above the bars. */
+const labelRow = 18;
+
+function compileDistribution(chart: ResolvedDistribution, theme: ChartTheme): EChartsCoreOption {
+  const { config, bars, slots, ticks, lines } = chart;
+  const color = barColor(chart, theme);
+  const byCount = config.measure === 'count';
+  const measure = (bar: DistributionBar) => (byCount ? bar.count : bar.share);
+  const largest = Math.max(...bars.map(measure));
+  const tick = numberFormatter(byCount ? { type: 'number', compact: largest >= 10_000 } : { type: 'percent' });
+  const label = numberFormatter(byCount ? undefined : { type: 'percent', decimals: 1 });
+  const { titleHeight } = layout(config, false);
+  // Two rows are enough for most labels, and leave the bars their room.
+  const rows = Math.min(lines.length, 2);
+
+  const heights = Array.from({ length: slots }, (): number | null => null);
+  for (const bar of bars) {
+    heights[bar.slot] = measure(bar);
+  }
+  const series: SeriesOption[] = [
+    {
+      type: 'bar',
+      // Bins touch, since where one ends the next one starts. Texts stand apart.
+      barCategoryGap: ticks === null ? '24%' : slots > 60 ? '0%' : '6%',
+      barMaxWidth: ticks === null ? 120 : undefined,
+      itemStyle: { color, borderRadius: slots > 60 ? 0 : [3, 3, 0, 0] },
+      label: {
+        show: config.labels?.show ?? false,
+        position: 'top',
+        color: theme.text,
+        formatter: ({ dataIndex }: { dataIndex: number }) => (heights[dataIndex] ? label(heights[dataIndex]) : ''),
+      },
+      labelLayout: { hideOverlap: true },
+      data: heights,
+    },
+  ];
+  if (ticks !== null) {
+    series.push(compileMarks(ticks, lines, slots, rows, theme) as unknown as SeriesOption);
+  }
+
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    title: compileTitle(config, theme),
+    grid: {
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+      top: titleHeight + rows * labelRow + 8 + (config.labels?.show ? 12 : 0),
+      // The text under the bars is drawn with the lines, so ECharts leaves no room for it.
+      bottom: 8 + (ticks !== null && !config.values.label ? 20 : 0),
+      left: 8,
+      right: 16,
+    },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => distributionTooltipContent(chart, color, theme, params),
+    },
+    xAxis: {
+      type: 'category',
+      data: ticks === null ? bars.map((bar) => bar.name) : heights.map((_, i) => String(i)),
+      name: config.values.label,
+      nameLocation: 'middle',
+      nameGap: 28,
+      nameTextStyle: { color: theme.mutedText },
+      axisLabel: { show: ticks === null, color: theme.mutedText, hideOverlap: true, width: 140, overflow: 'truncate' },
+      axisLine: { lineStyle: { color: theme.axisLine } },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      // Counts are whole, so there's nothing between 1 and 2.
+      minInterval: byCount ? 1 : undefined,
+      axisLabel: { color: theme.mutedText, formatter: (value: number) => tick(value), hideOverlap: true },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: theme.gridLine, type: 'solid' } },
+    },
+    series,
+  };
+}
+
+/** The dashes of each kind of line, so they differ without color. */
+const lineDashes = { median: undefined, percentile: [5, 4], average: [2, 3] };
+
+/**
+ * Draws what goes with a distribution's bars: the numbers under them, and the
+ * lines through them with their labels. It's one custom series, because what
+ * fits depends on the chart's size.
+ */
+function compileMarks(
+  ticks: DistributionTick[],
+  lines: DistributionLine[],
+  slots: number,
+  rows: number,
+  theme: ChartTheme,
+): CustomSeriesOption {
+  // The median keeps its label if only one fits.
+  const byImportance = [...lines].sort((a, b) => Number(b.kind === 'median') - Number(a.kind === 'median'));
+  return {
+    type: 'custom',
+    silent: true,
+    animation: false,
+    z: 5,
+    data: [[0, 0]],
+    renderItem: (params) => {
+      const { x, y, width, height } = params.coordSys as unknown as Box;
+      const at = (place: number) => (place / slots) * width;
+      const labels = placeLabels(
+        byImportance.map((line) => ({ at: at(line.at), width: smallWidth(`${line.name} ${line.value}`) })),
+        width,
+        rows,
+      );
+      return {
+        type: 'group',
+        silent: true,
+        children: [
+          ...shownTicks(ticks, width / slots).map(({ text, at: place }) => ({
+            type: 'text' as const,
+            style: {
+              text,
+              x: x + at(place),
+              y: y + height + 8,
+              fill: theme.mutedText,
+              fontSize: smallText,
+              fontFamily,
+              align: 'center' as const,
+            },
+          })),
+          ...byImportance.flatMap((line, i) => {
+            const label = labels[i];
+            const across = Math.round(x + at(line.at));
+            const top = y - 4 - (label ? label.row * labelRow : -4);
+            const shape = { x1: across, x2: across, y1: top, y2: y + height };
+            return [
+              {
+                type: 'line' as const,
+                shape,
+                style: { stroke: theme.text, lineWidth: line.kind === 'median' ? 2 : 1.5, lineDash: lineDashes[line.kind] },
+              },
+              ...(label
+                ? [
+                    {
+                      type: 'text' as const,
+                      style: {
+                        text: `${line.name} ${line.value}`,
+                        x: x + label.left,
+                        y: top - labelRow + 3,
+                        fill: theme.text,
+                        fontSize: smallText,
+                        fontFamily,
+                      },
+                    },
+                  ]
+                : []),
+            ];
+          }),
+        ],
+      };
+    },
+  };
+}
+
+/** The numbers under the bars that fit: every one, or each second, fifth, or tenth, and so on. */
+export function shownTicks(ticks: DistributionTick[], slot: number): DistributionTick[] {
+  const gap = 10;
+  const span = ({ text, at }: DistributionTick) => {
+    const half = smallWidth(text) / 2;
+    return [at * slot - half, at * slot + half] as const;
+  };
+  const apart = (a: DistributionTick, b: DistributionTick) => span(a)[1] + gap <= span(b)[0] || span(b)[1] + gap <= span(a)[0];
+  const tails = ticks.filter(({ rank }) => rank === null);
+  const others = ticks.filter((item) => item.rank !== null && tails.every((tail) => apart(item, tail)));
+  for (let power = 1; power <= 1e6; power *= 10) {
+    for (const step of [power, 2 * power, 5 * power]) {
+      const chosen = others.filter(({ rank }) => rank! % step === 0);
+      if (chosen.every((item, i) => i === 0 || apart(chosen[i - 1]!, item))) {
+        return [...tails, ...chosen];
+      }
+    }
+  }
+  return tails;
 }
 
 /** A point's width in pixels: its area follows its size, so the largest is this wide. */

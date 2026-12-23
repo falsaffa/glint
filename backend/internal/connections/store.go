@@ -12,6 +12,8 @@ import (
 
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
 var (
@@ -28,17 +30,19 @@ const (
 	SyncFailed    SyncState = "failed"
 )
 
-// Connection is a stored connection. Its source config includes the decrypted
-// password, so never log one or return it from the API as it is.
+// Connection is a stored connection. Its source includes the decrypted
+// password or key, so never log one or return it from the API as it is.
 type Connection struct {
 	ID        string
 	Name      string
-	Source    source.Config
+	Source    source.Database
 	SyncState SyncState
 	SyncError string
 	SyncedAt  *time.Time
 	// TimeZone is an IANA name, such as America/New_York.
 	TimeZone string
+	// ServiceAccount is a BigQuery connection's email, and isn't secret.
+	ServiceAccount string
 }
 
 // Details are a connection's settings that aren't for connecting.
@@ -47,34 +51,63 @@ type Details struct {
 	TimeZone string
 }
 
+// Kind is what a connection is to.
+type Kind string
+
+const (
+	KindPostgres Kind = "postgres"
+	KindBigQuery Kind = "bigquery"
+)
+
 // Store keeps connections and synced schemas in the Glint database.
 type Store struct {
 	pool *pgxpool.Pool
 	box  *secret.Box
+	// BigQueryTestURL stands in for Google in tests. Empty means Google.
+	BigQueryTestURL string
 }
 
 func NewStore(pool *pgxpool.Pool, box *secret.Box) *Store {
 	return &Store{pool: pool, box: box}
 }
 
-const connectionColumns = `id, name, host, port, database_name, username, password_encrypted, ssl_mode, sync_state, sync_error, synced_at, time_zone`
+const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode,
+	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes`
 
 func (s *Store) scan(row pgx.Row) (Connection, error) {
 	var (
 		c      Connection
+		kind   Kind
 		sealed []byte
+		// Null for the kinds that don't have them.
+		host, database, username, sslMode, project, serviceAccount *string
+		port                                                       *uint16
+		maxBytes                                                   *int64
 	)
-	err := row.Scan(&c.ID, &c.Name, &c.Source.Host, &c.Source.Port, &c.Source.Database, &c.Source.Username,
-		&sealed, &c.Source.SSLMode, &c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone)
+	err := row.Scan(&c.ID, &c.Name, &host, &port, &database, &username, &sealed, &sslMode,
+		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
 	if err != nil {
 		return Connection{}, err
 	}
-	c.Source.Password, err = s.box.Open(sealed, c.ID)
+	opened, err := s.box.Open(sealed, c.ID)
 	if err != nil {
-		return Connection{}, fmt.Errorf("password of connection %s: %w", c.ID, err)
+		return Connection{}, fmt.Errorf("secret of connection %s: %w", c.ID, err)
+	}
+	switch kind {
+	case KindPostgres:
+		c.Source = postgres.Config{Host: *host, Port: *port, Database: *database, Username: *username, Password: opened, SSLMode: *sslMode}
+	case KindBigQuery:
+		cfg := bigquery.Config{Project: *project, Key: opened, TestURL: s.BigQueryTestURL}
+		if maxBytes != nil {
+			cfg.MaxBytes = *maxBytes
+		}
+		c.Source = cfg
+		c.ServiceAccount = *serviceAccount
+	default:
+		return Connection{}, fmt.Errorf("connection %s is of an unknown kind, %q", c.ID, kind)
 	}
 	return c, nil
 }
@@ -91,24 +124,67 @@ func (s *Store) List(ctx context.Context) ([]Connection, error) {
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Connection, error) { return s.scan(row) })
 }
 
+// row is how a source is stored. Its details that don't apply are null.
+type row struct {
+	kind                                                       Kind
+	secret                                                     string
+	host, database, username, sslMode, project, serviceAccount *string
+	port                                                       *uint16
+	maxBytes                                                   *int64
+}
+
+func toRow(src source.Database) (row, error) {
+	switch cfg := src.(type) {
+	case postgres.Config:
+		return row{
+			kind: KindPostgres, secret: cfg.Password,
+			host: &cfg.Host, port: &cfg.Port, database: &cfg.Database, username: &cfg.Username, sslMode: &cfg.SSLMode,
+		}, nil
+	case bigquery.Config:
+		key, err := bigquery.ParseKey(cfg.Key)
+		if err != nil {
+			return row{}, err
+		}
+		out := row{kind: KindBigQuery, secret: cfg.Key, project: &cfg.Project, serviceAccount: &key.Email}
+		if cfg.MaxBytes > 0 {
+			out.maxBytes = &cfg.MaxBytes
+		}
+		return out, nil
+	}
+	return row{}, fmt.Errorf("a source of type %T can't be stored", src)
+}
+
 // Create saves a new connection, with its first sync pending.
-func (s *Store) Create(ctx context.Context, id string, d Details, cfg source.Config) error {
-	_, err := s.pool.Exec(ctx, `
-		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode, time_zone)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		id, d.Name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode, d.TimeZone)
+func (s *Store) Create(ctx context.Context, id string, d Details, src source.Database) error {
+	r, err := toRow(src)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `
+		INSERT INTO connections (id, name, time_zone, kind, secret_encrypted, host, port, database_name, username, ssl_mode,
+			project, service_account, max_query_bytes)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
+		r.project, r.serviceAccount, r.maxBytes)
 	return nameTaken(err)
 }
 
 // Update saves new details and marks a sync as pending, even if one is running:
-// that one read the old database, and SaveSchema will discard it.
-func (s *Store) Update(ctx context.Context, id string, d Details, cfg source.Config) error {
+// that one read the old database, and SaveSchema will discard it. A
+// connection's kind never changes.
+func (s *Store) Update(ctx context.Context, id string, d Details, src source.Database) error {
+	r, err := toRow(src)
+	if err != nil {
+		return err
+	}
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE connections
-		SET name = $2, host = $3, port = $4, database_name = $5, username = $6, password_encrypted = $7,
-			ssl_mode = $8, time_zone = $9, sync_state = 'pending', sync_error = '', updated_at = now()
-		WHERE id = $1`,
-		id, d.Name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode, d.TimeZone)
+		SET name = $2, time_zone = $3, secret_encrypted = $5, host = $6, port = $7, database_name = $8, username = $9,
+			ssl_mode = $10, project = $11, service_account = $12, max_query_bytes = $13,
+			sync_state = 'pending', sync_error = '', updated_at = now()
+		WHERE id = $1 AND kind = $4`,
+		id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
+		r.project, r.serviceAccount, r.maxBytes)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}

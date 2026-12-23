@@ -1,0 +1,103 @@
+import type { UseFormReturnType } from '@mantine/form';
+
+import { ConnectionKind, SslMode } from '../../gen/glint/v1/connection_pb';
+import type { Connection } from './connectionsSlice';
+import { readServiceAccountKey } from './serviceAccountKey';
+
+const gigabyte = 2 ** 30;
+/** What a new BigQuery connection's queries can read. */
+const defaultGigabytes = 100;
+/** BigQuery charges for at least 10 MB. */
+const leastGigabytes = 0.01;
+
+export function commonValues(existing?: Connection) {
+  return {
+    kind: existing?.kind ?? ('postgres' as Connection['kind']),
+    name: existing?.name ?? '',
+    timeZone: existing?.timeZone || 'UTC',
+  };
+}
+
+export function postgresValues(existing?: Connection) {
+  return {
+    host: existing?.host ?? '',
+    port: (existing?.port || 5432) as number | string,
+    database: existing?.database ?? '',
+    username: existing?.username ?? '',
+    password: '',
+    sslMode: String(existing?.sslMode || SslMode.PREFER),
+  };
+}
+
+export function bigQueryValues(existing?: Connection) {
+  const limit = existing?.bigquery?.maxQueryBytes;
+  return {
+    /** The key file's text. It stays in the form, and never goes into Redux. */
+    serviceAccountKey: '',
+    project: existing?.bigquery?.project ?? '',
+    /** Empty means no limit. */
+    maxGigabytes: (limit === undefined ? defaultGigabytes : limit === 0 ? '' : limit / gigabyte) as number | string,
+  };
+}
+
+export type FormValues = ReturnType<typeof commonValues> &
+  ReturnType<typeof postgresValues> &
+  ReturnType<typeof bigQueryValues>;
+export type ConnectionForm = UseFormReturnType<FormValues>;
+
+export function validate(values: FormValues, existing?: Connection) {
+  const name = values.name.trim() ? null : 'Enter a name';
+  if (values.kind === 'postgres') {
+    return {
+      name,
+      host: values.host.trim() ? null : 'Enter a host',
+      port: Number(values.port) >= 1 ? null : 'Enter a port',
+      database: values.database ? null : 'Enter a database',
+      username: values.username ? null : 'Enter a username',
+    };
+  }
+  const key = readServiceAccountKey(values.serviceAccountKey);
+  const keepsKey = existing !== undefined && values.serviceAccountKey.trim() === '';
+  return {
+    name,
+    serviceAccountKey: keepsKey || key.ok ? null : key.problem,
+    project: values.project.trim() ? null : "Enter the project's ID",
+    maxGigabytes:
+      values.maxGigabytes === '' || Number(values.maxGigabytes) >= leastGigabytes
+        ? null
+        : 'Enter at least 0.01 GB, or leave it empty for no limit',
+  };
+}
+
+/** What the API takes, with only the fields of the connection's kind. */
+export function toInput(values: FormValues, existing?: Connection) {
+  const { name, timeZone } = values;
+  if (values.kind === 'postgres') {
+    const { host, port, database, username, password, sslMode } = values;
+    return {
+      name,
+      timeZone,
+      kind: ConnectionKind.POSTGRES,
+      host,
+      port: Number(port),
+      database,
+      username,
+      password,
+      sslMode: Number(sslMode) as SslMode,
+    };
+  }
+  // A limit that wasn't edited stays exactly as it was.
+  const stored = existing?.bigquery?.maxQueryBytes;
+  const edited = values.maxGigabytes !== bigQueryValues(existing).maxGigabytes;
+  const bytes = stored !== undefined && !edited ? stored : Math.round(Number(values.maxGigabytes) * gigabyte);
+  return {
+    name,
+    timeZone,
+    kind: ConnectionKind.BIGQUERY,
+    bigquery: {
+      project: values.project.trim(),
+      serviceAccountKey: values.serviceAccountKey.trim(),
+      maxQueryBytes: BigInt(bytes),
+    },
+  };
+}

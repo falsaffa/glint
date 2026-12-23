@@ -32,6 +32,7 @@ import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
+import { useRole } from '../session/useRole';
 import { DashboardBox } from './DashboardBox';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardGrid, type Handles } from './DashboardGrid';
@@ -39,6 +40,7 @@ import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 import {
   chartDuplicated,
   chartRemoved,
+  chartRunsCancelled,
   currentValue,
   dashboardDescribed,
   dashboardFilterAdded,
@@ -113,8 +115,19 @@ export function DashboardPage() {
   const openInEdit = (location.state as { edit?: boolean } | null)?.edit === true;
   useEffect(() => {
     // Back from the chart editor, the dashboard is still being edited, and its draft stays.
-    if (store.getState().dashboard.draft?.id === dashboardId) {
-      return;
+    const { draft, saved, runs } = store.getState().dashboard;
+    if (saved && draft?.id === dashboardId) {
+      // Charts still running when the editor opened were cancelled, so they run now. One changed since runs on its own.
+      const only = saved.charts
+        .filter(({ id, sql, connectionId }) =>
+          draft.charts.some((c) => c.id === id && c.sql === sql && c.connectionId === connectionId && !runs[id]),
+        )
+        .map(({ id }) => id);
+      const request = only.length > 0 ? dispatch(runCharts({ dashboard: saved, only })) : null;
+      return () => {
+        request?.abort();
+        dispatch(chartRunsCancelled());
+      };
     }
     // A link can choose the filters' values.
     dispatch(dashboardValuesLoaded(valuesFromSearch(window.location.search)));
@@ -134,19 +147,21 @@ export function DashboardPage() {
       running.current?.abort();
       running.current = null;
       reruns.forEach((r) => r.abort());
+      dispatch(chartRunsCancelled());
     };
     // `run` reads the store when it's called, so it needn't be a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashboardId, location.key, dispatch]);
 
-  const save = async () => {
+  /** Saves the draft. With overwrite, over what someone else saved since it was opened. */
+  const save = async (overwrite = false) => {
     const { draft } = store.getState().dashboard;
     if (!draft) {
       return;
     }
     setSaving(true);
     setSaveError(null);
-    const action = await dispatch(saveDashboard(draft));
+    const action = await dispatch(saveDashboard({ draft, overwrite }));
     setSaving(false);
     // Links may have changed, so charts with filter values run again.
     if (saveDashboard.fulfilled.match(action)) {
@@ -431,14 +446,24 @@ export function DashboardPage() {
         <Modal opened onClose={close} title="Someone else saved this dashboard">
           <Stack>
             <Text size="sm">
-              It was saved since you opened it, so saving now would replace their changes. Save yours as a new dashboard
-              instead, so nothing is lost.
+              Someone else made changes to this dashboard since you opened it. Saving yours will overwrite their
+              changes. Do you want to continue?
             </Text>
             <Group justify="flex-end">
               <Button variant="default" onClick={close}>
                 Cancel
               </Button>
-              <Button onClick={() => setDialog('copy')}>Save as…</Button>
+              <Button variant="default" onClick={() => setDialog('copy')}>
+                Save as…
+              </Button>
+              <Button
+                loading={saving}
+                onClick={() => {
+                  void save(true).then(close);
+                }}
+              >
+                Save anyway
+              </Button>
             </Group>
           </Stack>
         </Modal>
@@ -494,10 +519,14 @@ function ChartItem({
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const run = useAppSelector((s) => s.dashboard.runs[id]);
+  // Outside edit mode, its title opens it in the chart editor. The Viewer role never sees SQL, so has no editor.
+  const role = useRole();
+  const opens = !editing && role !== 'viewer';
   return (
     <DashboardBox
       chart={chart}
       run={run}
+      to={opens ? `/dashboards/${dashboardId}/charts/${id}` : undefined}
       editing={
         editing
           ? {

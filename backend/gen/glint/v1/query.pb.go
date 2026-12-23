@@ -330,7 +330,7 @@ func (x *ResultRow) GetValues() []*ResultValue {
 	return nil
 }
 
-// ResultValue holds a value as Postgres prints it, which keeps the precision of
+// ResultValue holds a value as the database prints it, which keeps the precision of
 // large numbers. Unset text means null.
 type ResultValue struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

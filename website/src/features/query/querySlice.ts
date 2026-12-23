@@ -1,14 +1,17 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { chartClient, filterClient, queryClient } from '../../api/clients';
+import { chartClient, dashboardClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { AnalyzeSettings, Span } from '../../charts/analyze/analysis';
-import type { ChartDraft } from '../../charts/draft';
+import type { DistributionChartConfig } from '../../charts/config';
+import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
+import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
 import { columnLabel, utf16Positions } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 import type { Access } from '../folders/foldersSlice';
+import { targetInside, targetOutside } from './countInSql';
 
 export interface QueryResult {
   columns: { name: string; type: string }[];
@@ -112,6 +115,12 @@ export interface DashboardChartEditing {
   chartId: string | null;
   /** What it was when the editor opened, to tell whether it has changed. */
   original: string;
+  /**
+   * Opened from the dashboard as it's viewed, apart from any draft, to save as a
+   * new chart or straight to the dashboard. Otherwise it's from edit mode, and
+   * Done puts it in the draft.
+   */
+  opened: boolean;
 }
 
 interface QueryState {
@@ -140,6 +149,11 @@ interface QueryState {
   analyze: AnalyzeSettings | null;
   /** The dates marked on the chart from Analyze, until it closes. */
   marked: Span | null;
+  /**
+   * What the SQL was before and after counting its values, and the column that
+   * has the counts. `inside` is whether the filters' conditions are inside it.
+   */
+  counting: { before: string; after: string; column: string; inside: boolean } | null;
   filters: FiltersState;
 }
 
@@ -158,6 +172,7 @@ const initialState: QueryState = {
   chart: null,
   analyze: null,
   marked: null,
+  counting: null,
   filters: noFilters,
 };
 
@@ -213,6 +228,8 @@ interface RunArgs {
   filters?: FilterValue[];
   /** Runs a saved chart with no changes as saved, with periods for its filters by id. */
   chart?: { id: string; filters: ChartFilterValue[] };
+  /** Runs a saved dashboard chart with no changes through the dashboard, with values for its filters by id. */
+  dashboardChart?: { dashboardId: string; chartId: string; filters: DashboardFilterValue[] };
   /** Why the query can't run, such as a filter that's no longer in the SQL. */
   refuse?: string;
 }
@@ -220,7 +237,7 @@ interface RunArgs {
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
-  async ({ connectionId, sql, filters, chart, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
+  async ({ connectionId, sql, filters, chart, dashboardChart, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
     if (refuse) {
       return failure(refuse);
     }
@@ -228,7 +245,16 @@ export const runQuery = createAsyncThunk(
       const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
       const { outcome } = chart
         ? await chartClient.runChart({ chartId: chart.id, filters: chart.filters }, { signal })
-        : await queryClient.runQuery(request, { signal });
+        : dashboardChart
+          ? await dashboardClient.runDashboardChart(
+              {
+                dashboardId: dashboardChart.dashboardId,
+                chartId: dashboardChart.chartId,
+                chartFilters: dashboardChart.filters,
+              },
+              { signal },
+            )
+          : await queryClient.runQuery(request, { signal });
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
@@ -300,12 +326,57 @@ function release(filters: FiltersState, target: string) {
   filters.list = filters.list.filter((f) => f.targets.length > 0);
 }
 
+/**
+ * Keeps a distribution on its counts when the SQL that counts is undone, or done
+ * again. Only for exactly the SQL from before and after: with any other, a count
+ * column that's missing is a mistake to point out, since counting each row
+ * instead could draw the wrong shape.
+ */
+function followCounts(state: QueryState, ranSql: string) {
+  const { chart, counting } = state;
+  if (!counting || !chart?.configIsCurrent || chart.config.type !== 'distribution') {
+    return;
+  }
+  const { counts, ...config } = chart.config;
+  if (ranSql === counting.before && counts?.column === counting.column) {
+    state.chart = draftFromConfig(config);
+  } else if (ranSql === counting.after && !counts) {
+    state.chart = draftFromConfig({ ...config, counts: { column: counting.column } });
+  }
+}
+
+/**
+ * Moves filters with their conditions when SQL that counts is undone, or done
+ * again: the conditions are the same, in a query that's inside another or not.
+ */
+function followConditions({ counting, filters }: QueryState, sql: string) {
+  if (!counting || sql !== (counting.inside ? counting.before : counting.after)) {
+    return;
+  }
+  counting.inside = !counting.inside;
+  for (const filter of filters.list) {
+    filter.targets = filter.targets.map(counting.inside ? targetInside : targetOutside);
+  }
+}
+
 const querySlice = createSlice({
   name: 'query',
   initialState,
   reducers: {
     sqlChanged: (state, { payload }: PayloadAction<string>) => {
       state.sql = payload;
+      // Right away, since the SQL can run before the server has read its conditions.
+      followConditions(state, payload);
+    },
+    /** Puts SQL that counts the values in the editor, with the chart that reads it. */
+    sqlCounted: (
+      state,
+      { payload }: PayloadAction<{ sql: string; config: DistributionChartConfig; counts: string }>,
+    ) => {
+      state.counting = { before: state.sql, after: payload.sql, column: payload.counts, inside: false };
+      state.sql = payload.sql;
+      followConditions(state, payload.sql);
+      state.chart = draftFromConfig({ ...payload.config, counts: { column: payload.counts } });
     },
     viewChanged: (state, { payload }: PayloadAction<ResultView>) => {
       state.view = payload;
@@ -336,6 +407,7 @@ const querySlice = createSlice({
     /** Shows a saved chart, and runs its query once there's a database. */
     chartOpened: (state, { payload }: PayloadAction<SavedChart>) => {
       state.filters = noFilters;
+      state.counting = null;
       restore(state, payload);
       state.analyze = null;
       state.marked = null;
@@ -363,6 +435,9 @@ const querySlice = createSlice({
         draft: ChartDraft | null;
         result: QueryResult | null;
         filters: ChartFilter[];
+        /** Values for its filters to start with, such as the dashboard's own. */
+        values?: Record<string, FilterChoice>;
+        opened?: boolean;
       }>,
     ) => {
       const { dashboardId, chartId, name, description, connectionId, sql, draft, result, filters } = payload;
@@ -375,13 +450,17 @@ const querySlice = createSlice({
         chart: draft,
         view: draft ? 'chart' : 'table',
         editing: null,
-        filters: { ...noFilters, list: filters.map((f) => ({ ...f, targets: [...f.targets] })) },
+        filters: {
+          ...noFilters,
+          list: filters.map((f) => ({ ...f, targets: [...f.targets] })),
+          values: { ...payload.values },
+        },
       };
       if (result && connectionId) {
         state.outcome = { kind: 'result', id: 'dashboard', sql, result };
         state.ranOn = connectionId;
       }
-      state.editing = { dashboardId, chartId, original: editorSnapshot(state) };
+      state.editing = { dashboardId, chartId, original: editorSnapshot(state), opened: payload.opened ?? false };
       return state;
     },
     /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
@@ -391,9 +470,12 @@ const querySlice = createSlice({
     /** After saving, what's on the page is the saved chart. The results stay. */
     chartSaved: (state, { payload }: PayloadAction<SavedChart>) => {
       restore(state, payload);
+      // A dashboard's chart saved as a new chart is that chart from now on.
+      state.editing = null;
     },
     changesDiscarded: (state) => {
       if (state.saved) {
+        state.counting = null;
         restore(state, state.saved);
       }
     },
@@ -500,6 +582,9 @@ const querySlice = createSlice({
         if (state.running === meta.requestId) {
           state.running = null;
           state.outcome = payload;
+          if (payload.kind === 'result') {
+            followCounts(state, payload.sql);
+          }
           // A run that was cancelled starts again; one that finished doesn't.
           state.runOnOpen = false;
         }
@@ -516,6 +601,7 @@ const querySlice = createSlice({
 
 export const {
   sqlChanged,
+  sqlCounted,
   viewChanged,
   chartEdited,
   analyzeChanged,

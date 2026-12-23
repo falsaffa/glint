@@ -1,4 +1,4 @@
-//! Dates and times as Postgres prints them. As on charts, a time stands for the
+//! Dates and times as databases print them. As on charts, a time stands for the
 //! clock time shown, so its offset is left out.
 
 pub const HOUR: i64 = 3_600_000;

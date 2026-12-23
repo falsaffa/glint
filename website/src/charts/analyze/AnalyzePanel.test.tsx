@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { sampleData } from '../../features/playground/samples';
+import { sampleData } from '../samples/data';
 import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
 import { firstSettings, type AnalyzeSettings, type Span } from './analysis';

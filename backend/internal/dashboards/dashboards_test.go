@@ -48,7 +48,7 @@ func (r *fakeRunner) ListValues(_ context.Context, connectionID, sql, target str
 }
 
 func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
-	return filters.Find(sql, nil), nil
+	return filters.Find(filters.Postgres, sql, nil), nil
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -125,7 +125,7 @@ func (f *fixture) connection(t *testing.T, name string) string {
 	t.Helper()
 	var id string
 	err := f.pool.QueryRow(t.Context(), `
-		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode)
+		INSERT INTO connections (id, name, host, port, database_name, username, secret_encrypted, ssl_mode)
 		VALUES (gen_random_uuid(), $1, 'db', 5432, 'shop', 'reader', '\x00', 'disable') RETURNING id`, name).Scan(&id)
 	if err != nil {
 		t.Fatal(err)

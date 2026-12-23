@@ -1,15 +1,16 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
 import { dailySales } from '../analyze/dailySales';
 import { AnalyzePanel } from '../analyze/AnalyzePanel';
 import { analyzeControls } from '../analyze/kept';
-import { sampleData } from '../../features/playground/samples';
+import { sampleData } from '../samples/data';
 import {
   chartJsonSchema,
   type ChartConfig,
+  type DistributionChartConfig,
   type MatrixChartConfig,
   type SeriesChartConfig,
   type TableChartConfig,
@@ -20,7 +21,7 @@ import { resolveChart } from '../resolve';
 import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
-import { addAxis, addSeries, removeAxis, removeItem, setSeriesSide, setValue } from './edit';
+import { addAxis, addSeries, changeType, removeAxis, removeItem, setSeriesSide, setValue } from './edit';
 
 vi.mock('../analyze/engine', async (original) => ({
   ...(await original<typeof import('../analyze/engine')>()),
@@ -258,6 +259,22 @@ describe('the form', () => {
         color: 'red',
         tooltip: { show: false },
       })),
+      ...formats.flatMap((format, i): ChartConfig[] => [
+        {
+          version: 1,
+          type: 'distribution',
+          title: { text: 'A' },
+          values: { column: 'revenue', label: 'A', format },
+          counts: { column: 'new_customers' },
+          bins: i === 0 ? { by: 'width', width: 5, from: 1, to: 9 } : { by: 'count', count: 5 },
+          markers: { median: true, percentiles: [90], average: true },
+          measure: 'count',
+          labels: { show: true },
+          color: 'red',
+          tooltip: { show: false },
+        },
+        { version: 1, type: 'distribution', values: { column: 'quarter' }, sort: 'descending' },
+      ]),
       ...[...formats, { type: 'date', pattern: 'YYYY' } as const].map((format): ChartConfig => ({
         version: 1,
         type: 'table',
@@ -563,6 +580,72 @@ describe('the form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 2', hidden: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1', hidden: true }));
     expect(rules()).toBeUndefined();
+  });
+
+  test('turns on the lines of a distribution, which has none at first', async () => {
+    const { latest, container } = show<DistributionChartConfig>({
+      version: 1,
+      type: 'distribution',
+      values: { column: 'revenue' },
+    });
+    fireEvent.click(within(container).getByRole('button', { name: 'Lines' }));
+    expect(field(container, 'markers.median').checked).toBe(false);
+    expect(field(container, 'markers.average').checked).toBe(false);
+    fireEvent.click(field(container, 'markers.median'));
+    expect(latest.config.markers).toEqual({ median: true });
+    const percentiles = field(container, 'markers.percentiles.*');
+    // The section takes a moment to open.
+    await waitFor(() => {
+      percentiles.focus();
+      expect(document.activeElement).toBe(percentiles);
+    });
+    for (const typed of ['90th', '25%', 'most', '100', '25']) {
+      fireEvent.change(percentiles, { target: { value: typed } });
+      fireEvent.keyDown(percentiles, { key: 'Enter' });
+    }
+    expect(latest.config.markers).toEqual({ median: true, percentiles: [25, 90] });
+    fireEvent.click(field(container, 'markers.median'));
+    expect(latest.config.markers).toEqual({ percentiles: [25, 90] });
+  });
+
+  test('drops the settings of a distribution that no longer apply', () => {
+    const distribution: DistributionChartConfig = {
+      version: 1,
+      type: 'distribution',
+      values: { column: 'revenue' },
+      bins: { by: 'width', width: 500, from: 0 },
+      markers: { median: true },
+    };
+    // A width doesn't go with a number of bins.
+    expect(setValue(distribution, ['bins', 'by'], 'count').bins).toEqual({ by: 'count', from: 0 });
+    expect(setValue(distribution, ['bins', 'by'], undefined).bins).toEqual({ from: 0 });
+
+    const choose = (name: string) => {
+      const { latest, container } = show(distribution);
+      const input = field(container, 'values.column');
+      fireEvent.click(input);
+      const options = document.getElementById(input.getAttribute('aria-controls')!)!;
+      fireEvent.click(within(options).getByRole('option', { name, hidden: true }));
+      return latest.config;
+    };
+    // Bins belong to the old column's values, and lines need numbers.
+    expect(choose('new_customers')).toEqual({ ...distribution, values: { column: 'new_customers' }, bins: undefined });
+    expect(choose('quarter')).toEqual({ version: 1, type: 'distribution', values: { column: 'quarter' } });
+  });
+
+  test('switches to a distribution and back with the same values', () => {
+    const chart = changeType(base, 'distribution', sampleData);
+    expect(chart).toEqual({ version: 1, type: 'distribution', values: { column: 'revenue' } });
+    expect(changeType(chart, 'series', sampleData)).toMatchObject({ series: [{ column: 'revenue' }] });
+    const scatter: ChartConfig = { version: 1, type: 'scatter', x: { column: 'new_customers' }, y: { column: 'revenue' } };
+    expect(changeType(scatter, 'distribution', sampleData)).toMatchObject({ values: { column: 'new_customers' } });
+
+    // Bars of how many have each number are a distribution already.
+    const counts = { columns: [{ name: 'items', type: 'int4' }, { name: 'count', type: 'int8' }], rows: [['1', '5']] };
+    const bars: ChartConfig = { version: 1, type: 'series', x: { column: 'items' }, series: [{ type: 'bar', column: 'count' }] };
+    const counted = changeType(bars, 'distribution', counts);
+    expect(counted).toMatchObject({ values: { column: 'items' }, counts: { column: 'count' } });
+    expect(changeType(counted, 'series', counts)).toEqual(bars);
   });
 
   test('shows a problem at its field, and recovers', () => {

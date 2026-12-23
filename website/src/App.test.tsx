@@ -46,6 +46,7 @@ beforeEach(() => {
   api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'pocketid', label: 'PocketID' }]);
 });
 
+vi.mock('./features/playground/ChartGallery', () => ({ default: () => <p>Gallery</p> }));
 vi.mock('./features/playground/ChartPlayground', () => ({ default: () => <p>Playground</p> }));
 
 function renderApp(path = '/') {
@@ -117,9 +118,12 @@ test('waits for the organization’s chart colors, but not if they can’t be ha
   expect(await screen.findByRole('button', { name: 'Tess Ting' })).toBeTruthy();
 });
 
-test('opens the playground without a session or any API call', async () => {
-  renderApp('/playground/charts');
-  expect(await screen.findByText('Playground')).toBeTruthy();
+test.each([
+  ['/playground/charts', 'Gallery'],
+  ['/playground/charts/pie', 'Playground'],
+])('opens %s without a session or any API call', async (address, page) => {
+  renderApp(address);
+  expect(await screen.findByText(page)).toBeTruthy();
   for (const call of Object.values(api)) {
     expect(call).not.toHaveBeenCalled();
   }

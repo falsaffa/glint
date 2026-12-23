@@ -1,0 +1,134 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
+import { renderRoutes } from '../../test-utils';
+import { ConnectionFormPage } from './ConnectionFormPage';
+import { readServiceAccountKey } from './serviceAccountKey';
+
+const api = vi.hoisted(() => ({
+  listConnections: vi.fn(),
+  createConnection: vi.fn(),
+  updateConnection: vi.fn(),
+  testConnection: vi.fn(),
+}));
+vi.mock('../../api/clients', () => ({ connectionClient: api }));
+
+const email = 'glint@shop-1234.iam.gserviceaccount.com';
+const keyFile = { type: 'service_account', project_id: 'shop-1234', client_email: email, private_key: 'only for tests' };
+const key = JSON.stringify(keyFile);
+
+const stored = {
+  id: 'c1',
+  name: 'Warehouse',
+  kind: ConnectionKind.BIGQUERY,
+  bigquery: { project: 'shop-1234', serviceAccount: email, maxQueryBytes: 12_345_678n },
+  timeZone: 'UTC',
+  syncState: SyncState.SUCCEEDED,
+  syncError: '',
+};
+
+beforeEach(() => {
+  api.listConnections.mockReset().mockResolvedValue({ connections: [stored] });
+  api.createConnection.mockReset().mockResolvedValue({});
+  api.updateConnection.mockReset().mockResolvedValue({});
+  api.testConnection.mockReset().mockResolvedValue({ canWrite: false, seesNothing: false });
+});
+
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+function addBigQuery() {
+  renderRoutes([{ path: '*', element: <ConnectionFormPage /> }], '/connections/new');
+  fireEvent.click(screen.getByRole('radio', { name: 'BigQuery' }));
+  type('Name', 'Warehouse');
+}
+
+test('adds a BigQuery connection from a pasted key, which then leaves the screen', async () => {
+  addBigQuery();
+  type('Service account key', key);
+  expect(screen.getByText(email)).toBeTruthy();
+  expect(document.body.innerHTML).not.toContain('only for tests');
+  expect(screen.queryByRole('textbox', { name: 'Service account key' })).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Project' }).value).toBe('shop-1234');
+
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0]).toEqual({
+    input: {
+      name: 'Warehouse',
+      timeZone: 'UTC',
+      kind: ConnectionKind.BIGQUERY,
+      bigquery: { project: 'shop-1234', serviceAccountKey: key, maxQueryBytes: 107_374_182_400n },
+    },
+  });
+});
+
+test('reads a dropped key file, and an empty limit means none', async () => {
+  addBigQuery();
+  const file = new File([key], 'key.json', { type: 'application/json' });
+  fireEvent.drop(screen.getByRole('textbox', { name: 'Service account key' }), { dataTransfer: { files: [file] } });
+  expect(await screen.findByText(email)).toBeTruthy();
+  type('Most data one query can read', '');
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0].input.bigquery.maxQueryBytes).toBe(0n);
+});
+
+test('the project follows the key until another is typed', () => {
+  addBigQuery();
+  const other = JSON.stringify({ ...keyFile, project_id: 'other-5678' });
+  type('Service account key', key);
+  click('Replace');
+  type('Service account key', other);
+  const project = screen.getByRole<HTMLInputElement>('textbox', { name: 'Project' });
+  expect(project.value).toBe('other-5678');
+  type('Project', 'billing-9999');
+  click('Replace');
+  type('Service account key', key);
+  expect(project.value).toBe('billing-9999');
+});
+
+test('says what is wrong with a key, and sends nothing', () => {
+  addBigQuery();
+  click('Add connection');
+  expect(screen.getByText("Add the service account's key")).toBeTruthy();
+  type('Service account key', '{"type":"authorized_user"}');
+  expect(screen.getByText(/different kind of Google credential/)).toBeTruthy();
+  click('Add connection');
+  expect(api.createConnection).not.toHaveBeenCalled();
+});
+
+test('warns about an account that sees nothing', async () => {
+  api.testConnection.mockResolvedValue({ canWrite: false, seesNothing: true });
+  addBigQuery();
+  type('Service account key', key);
+  click('Test connection');
+  expect(await screen.findByText(/can't see any datasets/)).toBeTruthy();
+});
+
+test('editing keeps the key and an exact limit, and the kind can’t change', async () => {
+  renderRoutes([{ path: '/connections/:connectionId', element: <ConnectionFormPage /> }], '/connections/c1');
+  expect(await screen.findByText(email)).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'Postgres' })).toBeNull();
+  click('Replace');
+  click('Keep the current key');
+  click('Save changes');
+  await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+  expect(api.updateConnection.mock.calls[0]![0].input.bigquery).toEqual({
+    project: 'shop-1234',
+    serviceAccountKey: '',
+    maxQueryBytes: 12_345_678n,
+  });
+});
+
+test.each([
+  ['nonsense', /isn't a service account key/],
+  ['[]', /isn't a service account key/],
+  ['{"type":"service_account"}', /missing its project/],
+  [' '.repeat(20_000) + key, /too long/],
+])('refuses %.30s', (text, problem) => {
+  const read = readServiceAccountKey(text);
+  expect(read.ok ? '' : read.problem).toMatch(problem);
+});

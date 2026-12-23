@@ -5,11 +5,21 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
 import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
+import { useRole } from '../session/useRole';
 import { Workspace } from '../query/QueryPage';
 import { connectionChanged, dashboardChartOpened, editorSnapshot, newChartStarted } from '../query/querySlice';
 import { draftFromStored, readyToSave } from '../query/saving';
-import { chartChangedInEditor, runUnsavedChart } from './dashboardSlice';
+import type { FilterChoice } from '../filters/value';
+import {
+  chartChangedInEditor,
+  currentValue,
+  openDashboard,
+  runCharts,
+  runUnsavedChart,
+  type Dashboard,
+} from './dashboardSlice';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
+import { OpenedChartControls } from './OpenedChartControls';
 import type { GridBox } from './layout';
 
 /** Why Done can't take the chart back to the dashboard yet, if it can't. */
@@ -39,10 +49,27 @@ function doneBlocked(state: RootState): string | null {
 export const editorChanged = ({ query }: RootState) =>
   query.editing !== null && editorSnapshot(query) !== query.editing.original;
 
+/** The values the dashboard's filters give a chart's own filters, through their links. */
+function valuesFor(dashboard: Dashboard, values: Record<string, FilterChoice>, chartId: string) {
+  const out: Record<string, FilterChoice> = {};
+  for (const filter of dashboard.filters) {
+    const value = currentValue(filter, values);
+    for (const link of filter.links) {
+      if (value && link.chartId === chartId) {
+        out[link.filterId] = value;
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * One of a dashboard's charts in the chart editor, at /dashboards/{id}/charts/{chart id},
- * or a new one at /dashboards/{id}/charts/new. Done takes it back to the
- * dashboard's draft, which saves it with everything else.
+ * or a new one at /dashboards/{id}/charts/new.
+ *
+ * In edit mode, Done takes it back to the dashboard's draft, which saves it
+ * with everything else. Otherwise it was opened from the dashboard as it's
+ * viewed, or from a link, and is saved on its own.
  */
 export function DashboardChartPage() {
   const { dashboardId = '', chartId = '' } = useParams();
@@ -53,22 +80,66 @@ export function DashboardChartPage() {
   const store = useAppStore();
   const navigate = useNavigate();
   const draft = useAppSelector((s) => (s.dashboard.id === dashboardId ? s.dashboard.draft : null));
+  const saved = useAppSelector((s) => (s.dashboard.id === dashboardId ? s.dashboard.saved : null));
+  const loadError = useAppSelector((s) => (s.dashboard.id === dashboardId ? s.dashboard.error : null));
+  // Without the dashboard's draft, it's opened on its own, from the dashboard as saved.
+  const opened = draft === null;
+  const source = draft ?? saved;
   const editing = useAppSelector((s) => s.query.editing);
   const connectionId = useAppSelector((s) => s.query.connectionId);
   const blocked = useAppSelector(doneBlocked);
   const { items, error } = useConnections();
+  const role = useRole();
 
-  const chart = isNew ? null : (draft?.charts.find((c) => c.id === chartId) ?? null);
-  const open = editing?.dashboardId === dashboardId && editing.chartId === (isNew ? null : chartId);
+  const chart = isNew ? null : (source?.charts.find((c) => c.id === chartId) ?? null);
+  const run = useAppSelector((s) => (chart ? s.dashboard.runs[chart.id] : undefined));
+  const open =
+    editing?.dashboardId === dashboardId &&
+    editing.chartId === (isNew ? null : chartId) &&
+    editing.opened === opened;
   const config = chart?.config;
   const problem = useMemo(() => (config === undefined ? null : draftFromStored(config)), [config]);
 
-  // Puts the chart in the editor once, with the results the dashboard has for it.
+  // An opened chart is the editor's only while it's open, so opening it again starts as the dashboard shows it then.
+  useEffect(
+    () => () => {
+      if (store.getState().query.editing?.opened) {
+        dispatch(newChartStarted());
+      }
+    },
+    [store, dispatch],
+  );
+
+  // Opened from a link or a reload, the dashboard isn't loaded yet. It isn't
+  // cancelled on leaving, so that opening it twice, as StrictMode does, opens it once.
   useEffect(() => {
-    if (open || !draft || items === null || (!isNew && !chart) || problem?.ok === false) {
+    const { dashboard } = store.getState();
+    if (dashboard.id === dashboardId && (dashboard.draft || dashboard.saved || dashboard.opening)) {
       return;
     }
-    const run = chart ? store.getState().dashboard.runs[chart.id] : undefined;
+    void dispatch(openDashboard(dashboardId));
+  }, [dashboardId, store, dispatch]);
+
+  // Opened on its own, it shows what the dashboard does, so a chart the dashboard hasn't run yet runs first.
+  // Starting it marks it as running, so it isn't cancelled then; its answer is kept with the dashboard's.
+  const ranOrRunning = run !== undefined;
+  useEffect(() => {
+    if (opened && saved && chart?.connectionId && !ranOrRunning) {
+      void dispatch(runCharts({ dashboard: saved, only: [chart.id] }));
+    }
+  }, [opened, saved, chart, ranOrRunning, dispatch]);
+  const settled = !opened || !chart?.connectionId || run?.kind === 'result' || run?.kind === 'failure';
+
+  // Puts the chart in the editor once, with the results the dashboard has for it.
+  useEffect(() => {
+    if (open || !source || items === null || (!isNew && !chart) || problem?.ok === false || !settled) {
+      return;
+    }
+    if (opened && isNew) {
+      return;
+    }
+    const { dashboard } = store.getState();
+    const run = chart ? dashboard.runs[chart.id] : undefined;
     dispatch(
       dashboardChartOpened({
         dashboardId,
@@ -81,13 +152,19 @@ export function DashboardChartPage() {
         draft: problem?.ok ? problem.draft : null,
         result: run?.kind === 'result' ? run.result : null,
         filters: chart?.filters ?? [],
+        // It starts as the dashboard shows it, with its filters' values.
+        values: opened && chart && dashboard.saved ? valuesFor(dashboard.saved, dashboard.values, chart.id) : {},
+        opened,
       }),
     );
-  }, [open, draft, items, isNew, chart, problem, chartId, dashboardId, store, dispatch]);
+  }, [open, source, items, isNew, chart, problem, settled, opened, chartId, dashboardId, store, dispatch]);
 
   const back = () => {
     void navigate(`/dashboards/${dashboardId}`);
-    dispatch(newChartStarted());
+    // An opened chart with changes asks first, and leaving clears the editor.
+    if (!(opened && editorChanged(store.getState()))) {
+      dispatch(newChartStarted());
+    }
   };
   const done = () => {
     const state = store.getState();
@@ -119,16 +196,35 @@ export function DashboardChartPage() {
     back();
   };
 
-  if (!draft) {
+  // The Viewer role never gets a chart's SQL, so has no editor: the dashboard shows all there is.
+  if (role === 'viewer') {
     return (
-      <Alert color="yellow" title="This chart is changed by editing its dashboard" maw={560}>
+      <Alert color="yellow" title="This chart is shown on its dashboard" maw={560}>
+        <Button component={Link} to={`/dashboards/${dashboardId}`} variant="default" size="xs">
+          Open the dashboard
+        </Button>
+      </Alert>
+    );
+  }
+  if (isNew && !draft) {
+    return (
+      <Alert color="yellow" title="A chart is added by editing its dashboard" maw={560}>
         <Stack align="flex-start" gap="sm">
-          <Text size="sm">Open the dashboard and choose Edit to change its charts.</Text>
+          <Text size="sm">Open the dashboard and choose Edit to add a chart.</Text>
           <Button component={Link} to={`/dashboards/${dashboardId}`} variant="default" size="xs">
             Open the dashboard
           </Button>
         </Stack>
       </Alert>
+    );
+  }
+  if (!source) {
+    return loadError ? (
+      <Alert color="red" title="The dashboard didn’t open" maw={560}>
+        {loadError}
+      </Alert>
+    ) : (
+      <Loader aria-label="Opening the chart" />
     );
   }
   if (!isNew && !chart) {
@@ -156,10 +252,55 @@ export function DashboardChartPage() {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
-          <Text>Connect a Postgres database to make a chart.</Text>
+          <Text>Connect a database to make a chart.</Text>
           <AddConnection />
         </Stack>
       </Card>
+    );
+  }
+  const above = (
+    <Group gap={6} wrap="nowrap" mb={-6}>
+      <Tooltip label="Back to the dashboard">
+        <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Back to the dashboard" onClick={back}>
+          <span aria-hidden>←</span>
+        </ActionIcon>
+      </Tooltip>
+      <Text size="sm" c="dimmed" truncate>
+        Editing dashboard: {source.name.trim() || 'Untitled dashboard'}
+      </Text>
+    </Group>
+  );
+  if (opened) {
+    return (
+      <>
+        {/* With no draft to keep, going back to the dashboard is leaving too. */}
+        <DashboardLeaveGuard
+          dashboardId={dashboardId}
+          alsoChanged={editorChanged}
+          within={`/dashboards/${dashboardId}/charts/${chartId}`}
+          what="this chart"
+        />
+        <Workspace
+          connection={items.find((c) => c.id === connectionId) ?? null}
+          connections={items}
+          onConnectionChange={(id) => dispatch(connectionChanged(id))}
+          locked={locked}
+          above={
+            <Text size="sm" c="dimmed" truncate mb={-6}>
+              From the dashboard: {source.name.trim() || 'Untitled dashboard'}
+            </Text>
+          }
+          dashboardControls={
+            <OpenedChartControls
+              dashboard={source}
+              chartId={chartId}
+              connectionId={connectionId}
+              blocked={blocked}
+              locked={locked}
+            />
+          }
+        />
+      </>
     );
   }
   return (
@@ -170,18 +311,7 @@ export function DashboardChartPage() {
         connections={items}
         onConnectionChange={(id) => dispatch(connectionChanged(id))}
         locked={locked}
-        above={
-          <Group gap={6} wrap="nowrap" mb={-6}>
-            <Tooltip label="Back to the dashboard">
-              <ActionIcon variant="subtle" color="gray" size="sm" aria-label="Back to the dashboard" onClick={back}>
-                <span aria-hidden>←</span>
-              </ActionIcon>
-            </Tooltip>
-            <Text size="sm" c="dimmed" truncate>
-              Editing dashboard: {draft.name.trim() || 'Untitled dashboard'}
-            </Text>
-          </Group>
-        }
+        above={above}
         dashboardControls={
           <Group gap="xs" wrap="nowrap">
             <Button variant="default" onClick={back}>

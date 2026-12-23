@@ -1,5 +1,6 @@
-import { ActionIcon, Alert, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 
 import { Chart, ChartProblems } from '../../charts/Chart';
 import type { ChartConfig } from '../../charts/config';
@@ -27,6 +28,8 @@ export function openConfig(json: string): Checked<ChartConfig> {
 interface Props {
   chart: DashboardChart;
   run: ChartRun | undefined;
+  /** Where its title goes, to open it in the chart editor, outside edit mode. */
+  to?: string;
   /** In edit mode: the handles that move and resize it, and what its buttons do. */
   editing?: {
     handles: Handles | null;
@@ -41,7 +44,7 @@ interface Props {
 }
 
 /** One chart on a dashboard: its title, its description, and the chart, or why it isn't there. */
-export function DashboardBox({ chart, run, editing }: Props) {
+export function DashboardBox({ chart, run, to, editing }: Props) {
   const handles = editing?.handles;
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   return (
@@ -76,7 +79,14 @@ export function DashboardBox({ chart, run, editing }: Props) {
           </ActionIcon>
         )}
         <Text fw={600} size="sm" truncate="end" title={chart.title} flex={1}>
-          {chart.title}
+          {to ? (
+            // A title first, in the text's color, and a link on hover.
+            <Anchor component={Link} to={to} c="inherit" underline="hover" inherit>
+              {chart.title}
+            </Anchor>
+          ) : (
+            chart.title
+          )}
         </Text>
         {editing && (
           <Group gap={2} wrap="nowrap">

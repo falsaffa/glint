@@ -59,7 +59,8 @@ type Request struct {
 	Choices Choices `json:"choices"`
 }
 
-// Column is a column of the data. Its type is Postgres's own, such as "int8".
+// Column is a column of the data. Its type is the database's own, such as "int8" in
+// Postgres or "int64" in BigQuery.
 type Column struct {
 	Name string `json:"name"`
 	Type string `json:"type"`

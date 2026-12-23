@@ -8,9 +8,9 @@ use serde_json::Value;
 pub struct Request {
     /// The chart's config, as saved.
     pub config: Value,
-    /// Types are Postgres's own, such as "int8".
+    /// Types are the database's own, such as "int8" in Postgres or "int64" in BigQuery.
     pub columns: Vec<Column>,
-    /// Values as Postgres prints them.
+    /// Values as the database prints them.
     pub rows: Vec<Vec<Option<String>>>,
     /// Whether the rows were cut off at a limit.
     #[serde(default)]
@@ -83,9 +83,10 @@ pub struct Points {
     pub y: Vec<Option<f64>>,
 }
 
-const TIMES: [&str; 3] = ["date", "timestamp", "timestamptz"];
+/// Types that hold dates, by Postgres's names and BigQuery's.
+const TIMES: [&str; 4] = ["date", "timestamp", "timestamptz", "datetime"];
 
-/// Reads a number as Postgres prints it. NaN and Infinity aren't numbers here.
+/// Reads a number as the database prints it. NaN and Infinity aren't numbers here.
 fn number(text: &str) -> Option<f64> {
     let first = text.trim_start_matches(['+', '-']).as_bytes().first()?;
     if !first.is_ascii_digit() && *first != b'.' {

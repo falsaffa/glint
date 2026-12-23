@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import type { SeriesChartConfig } from '../config';
-import { sampleData } from '../../features/playground/samples';
+import { sampleData } from '../samples/data';
 import type { AnalysisRequest } from './analysis';
 import { dailySales } from './dailySales';
 import { testEngine as analyze } from './testEngine';

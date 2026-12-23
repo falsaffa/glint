@@ -90,7 +90,11 @@ export function useCharts(folderId: string | undefined) {
   return { charts: current?.charts ?? null, error: current?.error ?? null, reload };
 }
 
-const kinds: Record<string, string> = { series: 'Bar and line chart', pie: 'Pie chart' };
+const kinds: Record<string, string> = {
+  series: 'Bar and line chart',
+  pie: 'Pie chart',
+  distribution: 'Distribution chart',
+};
 
 export const chartKind = (type: string) => kinds[type] ?? 'Chart';
 

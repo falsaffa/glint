@@ -50,6 +50,22 @@ fn dates_are_compared_on_bar_charts_too() {
 }
 
 #[test]
+fn dates_from_bigquery_are_compared_too() {
+    for (kind, clock) in [("date", ""), ("datetime", " 00:00:00"), ("timestamp", " 00:00:00+00")] {
+        let config =
+            json!({ "type": "series", "x": { "column": "day" }, "series": [{ "type": "line", "column": "sales" }] });
+        let columns = json!([{ "name": "day", "type": kind }, { "name": "sales", "type": "float64" }]);
+        let rows: Vec<_> = (0..60)
+            .map(|i| {
+                json!([format!("2026-{:02}-{:02}{clock}", 9 + i / 30, 1 + i % 30), (100 + i * i % 11).to_string()])
+            })
+            .collect();
+        let a = ask(config, columns, json!(rows), json!({}));
+        assert_eq!((a.limit, a.step, a.latest.is_some()), (None, Some(Step::Day), true), "{kind}");
+    }
+}
+
+#[test]
 fn a_day_that_is_not_over_is_left_out() {
     let mut r = request(Step::Day, &days(60), 95);
     r.now = Some("2026-07-30T18:00".into());

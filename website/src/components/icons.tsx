@@ -107,6 +107,15 @@ export function ScatterChartIcon(props: IconProps) {
   );
 }
 
+/** Bars that rise to the middle and fall away, for a distribution. */
+export function DistributionChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 21h18M5 21v-3M8.5 21v-9M12 21V4M15.5 21v-7M19 21v-4" />
+    </Icon>
+  );
+}
+
 /** Bars that narrow from the top, for a funnel. */
 export function FunnelChartIcon(props: IconProps) {
   return (
