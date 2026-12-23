@@ -2,7 +2,6 @@ import { Box, Group, SimpleGrid, Stack, Table, Text, Tooltip, UnstyledButton } f
 import { useMemo } from 'react';
 
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon } from '../components/icons';
-import { useWidth } from '../components/useWidth';
 import { verdictOf, writeRate, type Verdict } from './abTestWords';
 import { useChartTheme } from './ChartColorsProvider';
 import { parseColor, readableText } from './colors';
@@ -11,13 +10,19 @@ import { LazyEChart } from './LazyEChart';
 import type { AbTestGroup, ResolvedAbTest } from './resolve';
 import { ChartTitle } from './TableChart';
 import { abTestColors, type ChartTheme } from './theme';
+import { useSize } from './useSize';
 
 /** The height of each step in a funnel, in pixels. */
 const stepHeight = 40;
+/** Bars any lower than this say little, so a small box has only the rates and results. */
+const leastBars = 90;
+/** What's around a funnel: its group's name, rate, and result. */
+const aroundFunnel = 130;
 
 /**
  * Draws an A/B test: the bars with ECharts, and each group's rate and result as
- * real text below them, which also says which color is which.
+ * real text below them, which also says which color is which. In a small box,
+ * such as on a dashboard, only the text is left.
  */
 export function AbTestChart({ chart }: { chart: ResolvedAbTest }) {
   const theme = useChartTheme();
@@ -25,9 +30,12 @@ export function AbTestChart({ chart }: { chart: ResolvedAbTest }) {
   const layout = config.layout ?? 'steps';
   const colors = abTestColors(chart, theme);
   const title = config.title ? `${config.title.text}. ` : '';
+  const { ref, height } = useSize();
+  const funnels = layout === 'funnels' && (height === 0 || height >= chart.steps.length * stepHeight + aroundFunnel);
   return (
     <Stack
       component="figure"
+      ref={ref}
       // Room for the outline of a result that has the keyboard's focus, which scrolling would cut off.
       m={-4}
       p={4}
@@ -38,11 +46,11 @@ export function AbTestChart({ chart }: { chart: ResolvedAbTest }) {
     >
       <ChartTitle title={config.title} />
       {layout === 'steps' && <Steps chart={chart} theme={theme} />}
-      <SimpleGrid minColWidth={layout === 'funnels' ? 170 : 150} autoFlow="auto-fit" spacing="md">
+      <SimpleGrid minColWidth={funnels ? 170 : 150} autoFlow="auto-fit" spacing="md" style={{ flexShrink: 0 }}>
         {groups.map((group, i) => (
           <Stack key={i} gap={4} miw={0}>
             <GroupName group={group} color={colors[i]!} isControl={i === 0} />
-            {layout === 'funnels' && <GroupFunnel chart={chart} index={i} theme={theme} />}
+            {funnels && <GroupFunnel chart={chart} index={i} theme={theme} />}
             <Rate chart={chart} group={group} />
             <Result chart={chart} group={group} theme={theme} />
           </Stack>
@@ -54,15 +62,18 @@ export function AbTestChart({ chart }: { chart: ResolvedAbTest }) {
 
 /** An element's width in steps of 10 pixels, so that resizing it doesn't draw it again each time. */
 function useRoughWidth() {
-  const { ref, width } = useWidth();
-  return { ref, width: Math.floor(width / 10) * 10 };
+  const { ref, width, height } = useSize();
+  return { ref, width: Math.floor(width / 10) * 10, height };
 }
 
 function Steps({ chart, theme }: { chart: ResolvedAbTest; theme: ChartTheme }) {
-  const { ref, width } = useRoughWidth();
-  const option = useMemo(() => (width > 0 ? compileSteps(chart, theme, width) : null), [chart, theme, width]);
+  // It takes the height that the text leaves, whether or not that's enough to draw in.
+  const { ref, width, height } = useRoughWidth();
+  const fits = width > 0 && height >= leastBars;
+  const option = useMemo(() => (fits ? compileSteps(chart, theme, width) : null), [chart, theme, width, fits]);
   return (
-    <Box flex={1} mih={140} pos="relative">
+    // Without bars, the space goes below the text.
+    <Box flex={1} mih={0} pos="relative" style={{ order: fits ? undefined : 1 }}>
       <Box pos="absolute" inset={0} ref={ref}>
         {option && (
           <LazyEChart option={option} label={`Bars of how many in each group reached each step: ${chart.steps.slice(1).join(', ')}.`} />

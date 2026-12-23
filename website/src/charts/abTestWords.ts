@@ -140,11 +140,15 @@ export function verdictOf(chart: ResolvedAbTest, group: AbTestGroup): Verdict | 
   };
 }
 
+/** Such as 40,000, or 1.1 million, whose zeros would be hard to count. */
+const people = (value: number) =>
+  value < 1_000_000 ? number(value) : value.toLocaleString(undefined, { notation: 'compact', compactDisplay: 'long', maximumSignificantDigits: 3 });
+
 function writeUsers(control: number, variant: number): string {
   const [a, b] = [roundUp(control), roundUp(variant)];
   const most = Math.max(a, b);
   // Groups of about the same size can share a number.
   return most <= Math.min(a, b) * 1.1
-    ? `${number(most)} more ${most === 1 ? 'user' : 'users'} each`
-    : `${number(b)} more users, and ${number(a)} in control`;
+    ? `${people(most)} more ${most === 1 ? 'user' : 'users'} each`
+    : `${people(b)} more users, and ${people(a)} in control`;
 }

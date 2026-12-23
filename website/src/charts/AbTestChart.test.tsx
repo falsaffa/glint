@@ -147,6 +147,10 @@ describe('results in words', () => {
     expect(lines(simple, groups(['A', '5000', '0'], ['B', '5000', '60']))).toEqual(['good: +1.2 points is significant']);
   });
 
+  test('write very many users in words', () => {
+    expect(lines(simple, groups(['A', '1210', '142'], ['B', '1184', '139']))[0]).toMatch(/: 880 million more users each$/);
+  });
+
   test('ask for users in each group when the groups differ in size', () => {
     const [line] = lines(simple, groups(['A', '20000', '2000'], ['B', '2000', '215']));
     expect(line).toMatch(/: [\d,]+ more users, and [\d,]+ in control$/);
