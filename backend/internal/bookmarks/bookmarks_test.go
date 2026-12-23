@@ -179,3 +179,12 @@ func TestAChartSharedOnItsOwnCanBeBookmarked(t *testing.T) {
 	f.exec(`DELETE FROM chart_grants`)
 	f.want(f.ben)
 }
+
+func TestADashboardSharedOnItsOwnCanBeBookmarked(t *testing.T) {
+	f := newFixture(t)
+	f.exec(`INSERT INTO dashboard_grants (dashboard_id, user_id, level) VALUES ($1, $2, 1)`, f.dashboard.Id, auth.CurrentUser(f.ben).ID)
+	f.add(f.ben, f.dashboard)
+	if got := f.want(f.ben, "Overview"); got[0].FolderName != "" {
+		t.Errorf("Ben sees its folder %q", got[0].FolderName)
+	}
+}

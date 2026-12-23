@@ -42,13 +42,6 @@ func (k Kind) column() string {
 	panic("unknown kind of bookmark: " + k)
 }
 
-// folderOf finds the folder whose access an item has.
-var folderOf = map[Kind]string{
-	Chart:     `SELECT folder_id FROM charts WHERE id = $1`,
-	Dashboard: `SELECT folder_id FROM dashboards WHERE id = $1`,
-	Folder:    `SELECT id FROM folders WHERE id = $1`,
-}
-
 // Item is something that can be bookmarked.
 type Item struct {
 	Kind Kind
@@ -91,10 +84,12 @@ func list(ctx context.Context, tx pgx.Tx) ([]Bookmark, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Charts shared on their own, apart from their folders.
+	// Charts and dashboards shared on their own, apart from their folders.
 	shared := map[Kind]map[string]access.Level{}
-	if shared[Chart], err = access.GrantedItems(ctx, tx, user, access.Chart); err != nil {
-		return nil, err
+	for kind, as := range shareable {
+		if shared[kind], err = access.GrantedItems(ctx, tx, user, as); err != nil {
+			return nil, err
+		}
 	}
 	// "at" is the folder that gives access, and "within" the one to name.
 	rows, err := tx.Query(ctx, `
@@ -174,7 +169,7 @@ func (s *Store) Add(ctx context.Context, item Item) ([]Bookmark, error) {
 			return add(ctx, tx, userID, item)
 		}
 		var folderID string
-		err := tx.QueryRow(ctx, folderOf[item.Kind], item.ID).Scan(&folderID)
+		err := tx.QueryRow(ctx, `SELECT id FROM folders WHERE id = $1`, item.ID).Scan(&folderID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -193,7 +188,7 @@ func (s *Store) Add(ctx context.Context, item Item) ([]Bookmark, error) {
 
 // shareable is the kinds of bookmark that can be shared on their own, apart
 // from their folder.
-var shareable = map[Kind]access.Kind{Chart: access.Chart}
+var shareable = map[Kind]access.Kind{Chart: access.Chart, Dashboard: access.Dashboard}
 
 // add bookmarks an item the user can see, after their other bookmarks.
 func add(ctx context.Context, tx pgx.Tx, userID string, item Item) error {

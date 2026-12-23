@@ -270,6 +270,14 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			_, err := d.DeleteDashboard(ben, connect.NewRequest(&glintv1.DeleteDashboardRequest{Id: dashboard.Id}))
 			return err
 		},
+		"GetDashboardGrants": func() error {
+			_, err := d.GetDashboardGrants(ben, connect.NewRequest(&glintv1.GetDashboardGrantsRequest{DashboardId: dashboard.Id}))
+			return err
+		},
+		"SetDashboardGrants": func() error {
+			_, err := d.SetDashboardGrants(ben, connect.NewRequest(&glintv1.SetDashboardGrantsRequest{DashboardId: dashboard.Id, Grants: bensChartGrant}))
+			return err
+		},
 		"ListDashboardFilterValues": func() error {
 			_, err := d.ListDashboardFilterValues(ben, connect.NewRequest(&glintv1.ListDashboardFilterValuesRequest{DashboardId: dashboard.Id, ChartId: dashboard.Charts[0].Id, Target: "x"}))
 			return err

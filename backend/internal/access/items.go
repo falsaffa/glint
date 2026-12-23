@@ -13,7 +13,8 @@ import (
 type Kind string
 
 const (
-	Chart Kind = "chart"
+	Chart     Kind = "chart"
+	Dashboard Kind = "dashboard"
 )
 
 // ItemMax is the most an item grant gives. There's no Admin on an item.
@@ -37,6 +38,8 @@ func (k Kind) tables() tables {
 	switch k {
 	case Chart:
 		return tables{"charts", "chart_grants", "chart_id"}
+	case Dashboard:
+		return tables{"dashboards", "dashboard_grants", "dashboard_id"}
 	}
 	panic("unknown kind of item: " + k)
 }

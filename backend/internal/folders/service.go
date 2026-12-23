@@ -302,12 +302,15 @@ func Fail(action string, err error) error {
 
 func (s *Service) PreviewMove(ctx context.Context, req *connect.Request[glintv1.PreviewMoveRequest]) (*connect.Response[glintv1.PreviewMoveResponse], error) {
 	m := req.Msg
-	if !validID(m.FolderId, true) || !validID(m.FromFolderId, true) || !validID(m.ToFolderId, true) || !validID(m.ChartId, true) {
+	if !validID(m.FolderId, true) || !validID(m.FromFolderId, true) || !validID(m.ToFolderId, true) || !validID(m.ChartId, true) || !validID(m.DashboardId, true) {
 		return nil, fail("preview move", ErrNotFound)
 	}
 	what := Moving{FolderID: m.FolderId}
-	if m.ChartId != "" {
+	switch {
+	case m.ChartId != "":
 		what.Kind, what.ItemID = access.Chart, m.ChartId
+	case m.DashboardId != "":
+		what.Kind, what.ItemID = access.Dashboard, m.DashboardId
 	}
 	changes, err := s.Store.PreviewMove(ctx, what, m.FromFolderId, m.ToFolderId)
 	if err != nil {

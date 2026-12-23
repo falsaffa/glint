@@ -1148,6 +1148,8 @@ type PreviewMoveRequest struct {
 	FolderId string `protobuf:"bytes,1,opt,name=folder_id,json=folderId,proto3" json:"folder_id,omitempty"`
 	// The chart being moved, if it is one. Its own grants stay with it.
 	ChartId string `protobuf:"bytes,4,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
+	// The dashboard being moved, if it is one. Its own grants stay with it.
+	DashboardId string `protobuf:"bytes,5,opt,name=dashboard_id,json=dashboardId,proto3" json:"dashboard_id,omitempty"`
 	// Where it is now: the folder it's in, or empty for the top level.
 	FromFolderId string `protobuf:"bytes,2,opt,name=from_folder_id,json=fromFolderId,proto3" json:"from_folder_id,omitempty"`
 	// Where it would go, or empty for the top level.
@@ -1196,6 +1198,13 @@ func (x *PreviewMoveRequest) GetFolderId() string {
 func (x *PreviewMoveRequest) GetChartId() string {
 	if x != nil {
 		return x.ChartId
+	}
+	return ""
+}
+
+func (x *PreviewMoveRequest) GetDashboardId() string {
+	if x != nil {
+		return x.DashboardId
 	}
 	return ""
 }
@@ -1475,10 +1484,11 @@ const file_glint_v1_folder_proto_rawDesc = "" +
 	"\x06grants\x18\x01 \x03(\v2\x15.glint.v1.FolderGrantR\x06grants\x126\n" +
 	"\vfrom_folder\x18\x02 \x03(\v2\x15.glint.v1.FolderGrantR\n" +
 	"fromFolder\x123\n" +
-	"\tcan_grant\x18\x03 \x01(\x0e2\x16.glint.v1.FolderAccessR\bcanGrant\"\x94\x01\n" +
+	"\tcan_grant\x18\x03 \x01(\x0e2\x16.glint.v1.FolderAccessR\bcanGrant\"\xb7\x01\n" +
 	"\x12PreviewMoveRequest\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\x12\x19\n" +
-	"\bchart_id\x18\x04 \x01(\tR\achartId\x12$\n" +
+	"\bchart_id\x18\x04 \x01(\tR\achartId\x12!\n" +
+	"\fdashboard_id\x18\x05 \x01(\tR\vdashboardId\x12$\n" +
 	"\x0efrom_folder_id\x18\x02 \x01(\tR\ffromFolderId\x12 \n" +
 	"\fto_folder_id\x18\x03 \x01(\tR\n" +
 	"toFolderId\"\x9f\x01\n" +

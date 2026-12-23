@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -60,14 +61,19 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 }
 
 // present writes a dashboard for the API, with the caller's access to it.
-// Viewers never get its charts' SQL.
+// Viewers never get its charts' SQL. Someone who has the dashboard only
+// through its own grants doesn't learn its folder.
 func (s *Service) present(ctx context.Context, d Dashboard) (*glintv1.Dashboard, error) {
-	level, err := s.Store.Level(ctx, d.FolderID)
+	level, folder, err := s.Store.Levels(ctx, d)
 	if err != nil {
 		return nil, err
 	}
 	out := toProto(d)
 	out.Access = level.ToProto()
+	out.FolderAccess = folder.ToProto()
+	if folder == access.None {
+		out.FolderId = ""
+	}
 	viewer := auth.CurrentUser(ctx).Role == auth.RoleViewer
 	for _, c := range out.Charts {
 		if viewer {
@@ -254,6 +260,31 @@ func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[gl
 	return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Result{Result: result}}), nil
 }
 
+func (s *Service) GetDashboardGrants(ctx context.Context, req *connect.Request[glintv1.GetDashboardGrantsRequest]) (*connect.Response[glintv1.GetDashboardGrantsResponse], error) {
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail("get dashboard grants", ErrNotFound)
+	}
+	sharing, err := s.Store.Sharing(ctx, req.Msg.DashboardId)
+	if err != nil {
+		return nil, fail("get dashboard grants", err)
+	}
+	return connect.NewResponse(&glintv1.GetDashboardGrantsResponse{Sharing: folders.SharingToProto(sharing)}), nil
+}
+
+func (s *Service) SetDashboardGrants(ctx context.Context, req *connect.Request[glintv1.SetDashboardGrantsRequest]) (*connect.Response[glintv1.SetDashboardGrantsResponse], error) {
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail("set dashboard grants", ErrNotFound)
+	}
+	list, err := folders.ItemGrantsFromProto(req.Msg.Grants)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Store.Share(ctx, req.Msg.DashboardId, list); err != nil {
+		return nil, fail("set dashboard grants", err)
+	}
+	return connect.NewResponse(&glintv1.SetDashboardGrantsResponse{}), nil
+}
+
 func validID(id string) bool {
 	return uuid.Validate(id) == nil
 }
@@ -397,6 +428,13 @@ func fail(action string, err error) error {
 		return tell(connect.CodeNotFound, "This chart isn't on the dashboard any more. Open the dashboard again.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, access.ErrAboveOwn), errors.Is(err, access.ErrBelowFolder),
+		errors.Is(err, access.ErrItemLevel), errors.Is(err, access.ErrUnknownPrincipal):
+		return folders.Fail(action, err)
+	case errors.Is(err, ErrViewOnly):
+		return tell(connect.CodePermissionDenied, "You can only view this dashboard. Ask whoever shared it with you for Editor access.")
+	case errors.Is(err, ErrNeedsFolder):
+		return tell(connect.CodePermissionDenied, "Moving or deleting a dashboard needs Editor access to its folder. It was only shared with you.")
 	case errors.Is(err, folders.ErrDenied):
 		return tell(connect.CodePermissionDenied, "You can only view this folder. Ask someone who manages it for Editor access.")
 	case errors.Is(err, ErrConflict):
