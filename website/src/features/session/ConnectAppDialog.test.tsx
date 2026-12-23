@@ -42,6 +42,18 @@ test('the commands ask only for reading until making changes is chosen', async (
   expect(screen.getByText(/Leave “Make changes” ticked/)).toBeTruthy();
 });
 
+test('every way to connect uses the address Glint is deployed at', async () => {
+  const mcpUrl = 'https://glint.example.com/mcp';
+  api.getAppSetup.mockResolvedValue({ mcpUrl, clientId: 'glint-mcp', enabled: true });
+  await open();
+  const dialog = screen.getByRole('dialog', { name: 'Connect AI apps (MCP)' });
+  for (const name of ['Claude Code', 'Cursor', 'Claude and ChatGPT', 'Other']) {
+    fireEvent.click(await screen.findByRole('tab', { name }));
+    await waitFor(() => expect(screen.getByRole('tabpanel', { name }).textContent).toContain(mcpUrl));
+    expect(dialog.textContent).not.toContain('localhost');
+  }
+});
+
 test('says when apps in the cloud can’t reach Glint', async () => {
   await open();
   fireEvent.click(await screen.findByRole('tab', { name: 'Claude and ChatGPT' }));

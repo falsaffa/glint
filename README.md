@@ -53,7 +53,7 @@ Run `/mcp` in Claude Code to connect. Glint opens and asks what to allow, and **
 
 For a Glint that is deployed:
 
-1. Set `GLINT_MCP_URL` to the address AI apps reach port 1230 at. Apps in the cloud, such as claude.ai and ChatGPT, need HTTPS.
+1. Apps connect to `/mcp` at Glint's own address, such as `https://glint.example.com/mcp`, so there's nothing to set. To keep them on an address of their own instead, send it to port 1230 and set `GLINT_MCP_URL` to it, without a path. Apps in the cloud, such as claude.ai and ChatGPT, need HTTPS.
 2. Claude, ChatGPT, and VS Code then need only the address, without a client ID, since they identify themselves with a metadata document. To let other such apps ask for access, set `GLINT_MCP_APPS` to the addresses of their documents, separated by commas. It starts as `https://claude.ai/oauth/*, https://chatgpt.com/oauth/*, https://vscode.dev/oauth/*`.
 
 See [CLAUDE.md](CLAUDE.md) for the other commands and [docs/](docs/) for what we're building.

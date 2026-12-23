@@ -27,8 +27,29 @@ func TestLoadDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Host != "127.0.0.1" || cfg.ClientPort != "1228" || cfg.RPCPort != "1229" || cfg.BaseURL.String() != "http://localhost:1228" ||
-		cfg.MCPPort != "1230" || cfg.MCPURL.String() != "http://localhost:1230" {
+		cfg.MCPPort != "1230" || cfg.MCPURL.String() != "http://localhost:1228" {
 		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+}
+
+func TestMCPURL(t *testing.T) {
+	for name, tt := range map[string]struct{ base, mcp, want string }{
+		"the website's":         {"https://glint.example", "", "https://glint.example"},
+		"without its path":      {"https://glint.example/", "", "https://glint.example"},
+		"one of its own":        {"https://glint.example", "https://mcp.glint.example", "https://mcp.glint.example"},
+		"its own port, at home": {"", "http://localhost:1230", "http://localhost:1230"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			values := with("GLINT_BASE_URL", tt.base)
+			values["GLINT_MCP_URL"] = tt.mcp
+			cfg, err := Load(env(values))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.MCPURL.String(); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -82,9 +82,9 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 	})
 
 	mux := http.NewServeMux()
-	mux.Handle(metadataPath, access.metadata())
-	mux.Handle(metadataPath+"/mcp", access.metadata())
-	mux.Handle("/mcp", access.require(handler))
+	mux.Handle(MetadataPath, access.metadata())
+	mux.Handle(MetadataPath+Path, access.metadata())
+	mux.Handle(Path, access.require(handler))
 	return whileEnabled(enabled, mux), nil
 }
 

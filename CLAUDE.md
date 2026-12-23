@@ -48,7 +48,7 @@ Read before starting work:
 
 ## Ports
 
-1228 website (and API on the same origin), 1229 API only, 1230 MCP. Local development also uses 5432 (Postgres).
+1228 website (and API and MCP on the same origin, so a deployed Glint needs only this port), 1229 API only, 1230 MCP only. `make dev` serves MCP only on 1230. Local development also uses 5432 (Postgres).
 
 ## Rules
 
