@@ -114,7 +114,7 @@ func (s *Syncer) handle(ctx context.Context, msg jetstream.Msg) {
 func (s *Syncer) sync(ctx context.Context, conn Connection) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
 	defer cancel()
-	schema, err := source.ReadSchema(ctx, conn.Source)
+	schema, err := conn.Source.ReadSchema(ctx)
 	if err != nil {
 		var connectErr *source.ConnectError
 		if errors.As(err, &connectErr) {

@@ -1,10 +1,10 @@
-// Starts everything the tests need: new databases, the stand-in for PocketID,
-// and the real Glint server with the built website. Playwright runs this.
+// Starts everything the tests need: new databases, the stand-ins for
+// PocketID and BigQuery, and the real Glint server with the built website. Playwright runs this.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 
 import { client, startPocketID } from './pocketid.ts';
-import { glintPort, glintURL, mcpPort, pocketIDURL, rpcPort } from './settings.ts';
+import { bigQueryPort, bigQueryURL, glintPort, glintURL, mcpPort, pocketIDURL, rpcPort } from './settings.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 
@@ -32,6 +32,8 @@ mkdirSync(state, { recursive: true });
 const log = openSync(`${state}glint.log`, 'w');
 let stopping = false;
 
+const bigQuery = spawn(`${root}backend/bin/bigquery-e2e`, [String(bigQueryPort)], { stdio: ['ignore', log, log] });
+
 // Only these settings, so nothing from the developer's own Glint is used.
 const glint = spawn(`${root}backend/bin/glint-e2e`, {
   stdio: ['ignore', log, log],
@@ -49,12 +51,14 @@ const glint = spawn(`${root}backend/bin/glint-e2e`, {
     GLINT_POCKETID_CLIENT_ID: client.id,
     GLINT_POCKETID_CLIENT_SECRET: client.secret,
     GLINT_POCKETID_API_KEY: client.apiKey,
+    GLINT_BIGQUERY_TEST_URL: bigQueryURL,
   },
 });
 glint.on('exit', (code) => {
   if (!stopping) {
     console.error(readFileSync(`${state}glint.log`, 'utf8'));
   }
+  bigQuery.kill();
   pocketID.closeAllConnections();
   pocketID.close();
   process.exitCode = code ?? 1;

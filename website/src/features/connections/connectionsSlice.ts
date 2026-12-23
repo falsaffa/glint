@@ -3,16 +3,20 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
 import { connectionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { SyncState, type Connection as ConnectionMessage, type SslMode } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SyncState, type Connection as ConnectionMessage, type SslMode } from '../../gen/glint/v1/connection_pb';
 
 export interface Connection {
   id: string;
   name: string;
+  kind: 'postgres' | 'bigquery';
+  /** From here to sslMode, only Postgres has these. */
   host: string;
   port: number;
   database: string;
   username: string;
   sslMode: SslMode;
+  /** Set for BigQuery. */
+  bigquery: { project: string; serviceAccount: string; /** Zero means no limit. */ maxQueryBytes: number } | null;
   /** The IANA time zone the data is in, which filters use for days and months. */
   timeZone: string;
   sync: 'syncing' | 'succeeded' | 'failed';
@@ -23,14 +27,23 @@ export interface Connection {
 
 function toConnection(message: ConnectionMessage): Connection {
   const { id, name, host, port, database, username, sslMode, timeZone, syncState, syncError, syncedAt } = message;
+  const { kind, bigquery } = message;
   return {
     id,
     name,
+    kind: kind === ConnectionKind.BIGQUERY ? 'bigquery' : 'postgres',
     host,
     port,
     database,
     username,
     sslMode,
+    bigquery: bigquery
+      ? {
+          project: bigquery.project,
+          serviceAccount: bigquery.serviceAccount,
+          maxQueryBytes: Number(bigquery.maxQueryBytes),
+        }
+      : null,
     timeZone,
     sync:
       syncState === SyncState.SUCCEEDED

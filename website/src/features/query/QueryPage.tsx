@@ -110,7 +110,7 @@ export function QueryPage() {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
-          {role === 'admin' && <Text>Connect a Postgres database to start querying.</Text>}
+          {role === 'admin' && <Text>Connect a database to start querying.</Text>}
           <AddConnection />
         </Stack>
       </Card>
@@ -470,8 +470,7 @@ export function Workspace({
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
-            // Every connection is to Postgres, for now.
-            dialect={dialects.postgres}
+            dialect={dialects[connection?.kind ?? 'postgres']}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
