@@ -2,6 +2,7 @@ package filters
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -283,5 +284,34 @@ func TestApplyingToGoogleSQL(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The website wraps a query as "q" to count its values, and moves its filters
+// along by adding "from:q" to their keys. See website/src/features/query/countInSql.ts.
+func TestKeysInsideCounting(t *testing.T) {
+	const sql = "WITH big AS (SELECT * FROM shop.orders WHERE total > 5) SELECT total FROM big WHERE status = 'paid'"
+	const union = sql + " UNION ALL (SELECT total FROM shop.orders WHERE status = 'open')"
+	for _, dialect := range []Dialect{Postgres, BigQuery} {
+		for _, sql := range []string{sql, union} {
+			keys := func(sql string) (keys []string) {
+				res := Find(dialect, sql, shop)
+				if res.Unreadable != "" {
+					t.Fatal(res.Unreadable)
+				}
+				for _, target := range res.Targets {
+					keys = append(keys, target.Key)
+				}
+				return keys
+			}
+			want := keys(sql)
+			for i := range want {
+				want[i] = strings.Replace(want[i], "main/", "main/from:q/", 1)
+			}
+			got := keys("SELECT total, count(*) AS count\nFROM (\n" + sql + "\n) AS q\nGROUP BY total\nORDER BY total")
+			if len(want) < 2 || !slices.Equal(got, want) {
+				t.Errorf("%s: got %q, want %q", dialect, got, want)
+			}
+		}
 	}
 }

@@ -13,6 +13,7 @@ import {
   SimpleGrid,
   Stack,
   Switch,
+  TagsInput,
   Text,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
@@ -23,6 +24,7 @@ import {
   textTests,
   type ChartConfig,
   type ColorRuleConfig,
+  type DistributionChartConfig,
   type FunnelChartConfig,
   type MatrixChartConfig,
   type PieChartConfig,
@@ -43,6 +45,7 @@ import {
   addSeries,
   axisSide,
   changeType,
+  holdsNumbers,
   moveItem,
   removeAxis,
   removeItem,
@@ -51,6 +54,7 @@ import {
   setSeriesSide,
   setValue,
   tableColumnsOf,
+  tidyDistribution,
   tidyTableColumns,
   withTableColumns,
   type Side,
@@ -71,7 +75,15 @@ interface Props {
 
 /** A form for everything a chart config can hold. The fields depend on the type of chart. */
 export function ChartForm({ config, data, problems, onChange }: Props) {
-  const state = useMemo(() => ({ config, data, problems, change: onChange }), [config, data, problems, onChange]);
+  const state = useMemo(
+    () => ({
+      config,
+      data,
+      problems,
+      change: (next: ChartConfig) => onChange(tidyDistribution(config, next, data)),
+    }),
+    [config, data, problems, onChange],
+  );
   return (
     <FormContext value={state}>
       <Stack gap="sm">
@@ -80,6 +92,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         {config.type === 'pie' && <PieChartSections />}
         {config.type === 'treemap' && <TreemapSections />}
         {config.type === 'scatter' && <ScatterChartSections />}
+        {config.type === 'distribution' && <DistributionSections />}
         {config.type === 'funnel' && <FunnelChartSections />}
         {config.type === 'table' && <TableChartSections />}
         {config.type === 'matrix' && <MatrixChartSections />}
@@ -614,6 +627,104 @@ function FunnelChartSections() {
         <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
       </Section>
     </Accordion>
+  );
+}
+
+const binChoices = {
+  auto: 'Automatic',
+  value: 'A bar for each value',
+  width: 'Bins of one width',
+  count: 'A number of bins',
+};
+const measures = { share: 'Share of the total', count: 'Count' };
+
+function DistributionSections() {
+  const { config, data } = useChartForm();
+  const { values, bins } = config as DistributionChartConfig;
+  const numbers = holdsNumbers(data, values.column);
+  return (
+    <Accordion defaultValue="values" variant="separated">
+      <Section id="values" title="Values">
+        <Pair>
+          <Field path={['values', 'column']} label="Value column" kind="number-column" required />
+          <Field path={['counts', 'column']} label="Count column" kind="number-column" placeholder="Each row is one" />
+        </Pair>
+        <Text size="xs" c="dimmed">
+          Glint counts the rows for you. Choose a count column only if the query has counted them already.
+        </Text>
+        {numbers && <FormatFields path={['values', 'format']} label="Value format" />}
+        <Pair>
+          <Field path={['values', 'label']} label="Axis label" />
+          <Field path={['measure']} label="Bars show" fallback="share" choiceLabels={measures} />
+        </Pair>
+        {!numbers && <Field path={['sort']} label="Order" fallback="none" />}
+      </Section>
+      {numbers && (
+        <Section id="bins" title="Bins">
+          <Field path={['bins', 'by']} label="Bars" fallback="auto" choiceLabels={binChoices} />
+          {bins?.by === 'width' && <Field path={['bins', 'width']} label="Bin width" placeholder="Automatic" />}
+          {bins?.by === 'count' && (
+            <Field
+              path={['bins', 'count']}
+              label="Number of bins"
+              placeholder="Automatic"
+              description="About this many, since widths are rounded."
+            />
+          )}
+          <Pair>
+            <Field path={['bins', 'from']} label="Start at" placeholder="Automatic" />
+            <Field path={['bins', 'to']} label="End at" placeholder="Automatic" />
+          </Pair>
+          <Text size="xs" c="dimmed">
+            Values outside these share one bar at that end, so none are left out.
+          </Text>
+        </Section>
+      )}
+      {numbers && (
+        <Section id="lines" title="Lines">
+          <Field path={['markers', 'median']} label="Median" description="Half of the values are at or below it." fallback={false} />
+          <PercentilesField />
+          <Field path={['markers', 'average']} label="Average" fallback={false} />
+        </Section>
+      )}
+      <Section id="labels" title="Labels and color">
+        <Field path={['labels', 'show']} label="Write values above the bars" fallback={false} />
+        <Field path={['color']} label="Color of the bars" kind="color" />
+      </Section>
+      <TitleSection />
+      <Section id="layout" title="Tooltip">
+        <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+      </Section>
+    </Accordion>
+  );
+}
+
+/** Chooses which percentiles have lines: common ones from a list, or any others typed in. */
+function PercentilesField() {
+  const { config, problems, change } = useChartForm();
+  const { percentiles = [] } = (config as DistributionChartConfig).markers ?? {};
+  const problem = problems.find(({ path }) => path[0] === 'markers' && path[1] === 'percentiles');
+  return (
+    <TagsInput
+      label="Percentiles"
+      description="Such as 90, for the value that 90% are at or below."
+      error={problem?.message}
+      size="sm"
+      data-path="markers.percentiles.*"
+      placeholder={percentiles.length === 0 ? 'None' : undefined}
+      data={['10', '25', '75', '90', '95', '99']}
+      value={percentiles.map(String)}
+      onChange={(tags) => {
+        // People may type "90%" or "90th". Anything that isn't a percentile doesn't become a tag.
+        const chosen = tags
+          .map((tag) => Number(tag.trim().replace(/(%|st|nd|rd|th)$/i, '')))
+          .filter((percent) => percent >= 0.1 && percent <= 99.9);
+        const unique = [...new Set(chosen)].sort((a, b) => a - b);
+        change(setValue(config, ['markers', 'percentiles'], unique.length > 0 ? unique : undefined));
+      }}
+      maxTags={10}
+      acceptValueOnBlur
+    />
   );
 }
 

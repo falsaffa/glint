@@ -11,6 +11,7 @@ export const chartTypes: { value: ChartType; label: string; description: string 
   { value: 'pie', label: 'Pie', description: 'Show how parts make up a whole.' },
   { value: 'treemap', label: 'Treemap', description: 'Compare many parts of a whole, by size.' },
   { value: 'scatter', label: 'Scatter', description: 'See how two numbers relate, one point per row.' },
+  { value: 'distribution', label: 'Distribution', description: 'See how values spread out, and where most are.' },
   { value: 'funnel', label: 'Funnel', description: 'Follow how many make it through each step.' },
   { value: 'matrix', label: 'Matrix', description: 'Cross two columns, with a value where they meet.' },
   { value: 'table', label: 'Table', description: 'The results as a table, with formats and colors.' },

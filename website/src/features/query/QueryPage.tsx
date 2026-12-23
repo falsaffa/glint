@@ -40,6 +40,7 @@ import { runRequest } from '../filters/request';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
 import { ChartDescription, ChartHeading } from './ChartHeading';
+import type { EditableSql } from './ChartPanels';
 import { ConnectionPanel } from './ConnectionPanel';
 import { LeaveGuard } from './LeaveGuard';
 import {
@@ -496,7 +497,9 @@ export function Workspace({
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
-              {!otherDatabase && <Results />}
+              {!otherDatabase && (
+                <Results editable={locked || !connection ? undefined : { kind: connection.kind, onRun: rerun }} />
+              )}
             </Box>
           </Stack>
         </Splitter.Pane>
@@ -700,7 +703,8 @@ type LeftTab = 'chart' | 'connection' | 'visualization';
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
 
-function Results() {
+/** What the last run gave. With SQL that can change, its chart can offer to count in it. */
+function Results({ editable }: { editable?: EditableSql }) {
   const { running, outcome, view } = useAppSelector((state) => state.query);
 
   if (outcome?.kind === 'result') {
@@ -711,7 +715,7 @@ function Results() {
         ) : (
           <Card withBorder padding="md" h="100%">
             <Suspense fallback={<Loading label="Loading the chart" />}>
-              <QueryChart />
+              <QueryChart editable={editable} />
             </Suspense>
           </Card>
         )}

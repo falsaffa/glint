@@ -3,7 +3,7 @@ import { extname, join } from 'node:path';
 
 import { expect, test as base, type Page } from '@playwright/test';
 
-/** Every example on `/playground/charts`, and its type of chart. */
+/** Every example in the gallery at `/playground/charts`, and its type of chart. */
 const examples = {
   'Simple bar': 'series',
   'Simple line': 'series',
@@ -15,6 +15,12 @@ const examples = {
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',
   Scatter: 'scatter',
+  Distribution: 'distribution',
+  'Distribution with lines': 'distribution',
+  'Distribution of whole numbers': 'distribution',
+  'Distribution below zero': 'distribution',
+  'Distribution of counts': 'distribution',
+  'Distribution of text': 'distribution',
   Funnel: 'funnel',
   Matrix: 'matrix',
   'Matrix, good and bad': 'matrix',
@@ -55,7 +61,7 @@ for (const mode of ['light', 'dark'] as const) {
 
     for (const [example, type] of Object.entries(examples)) {
       test(example, async ({ page }) => {
-        await page.goto('/playground/charts');
+        await page.goto('/playground/charts/simple-bar');
         await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', mode);
         await expect(page.locator('canvas').first()).toBeVisible();
         // Text on a canvas isn't drawn again when its font arrives, so the
@@ -69,7 +75,7 @@ for (const mode of ['light', 'dark'] as const) {
         const isTable = type === 'table' || type === 'matrix';
         const chart = isTable
           ? page.getByRole('table').first().locator('xpath=../..')
-          : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel/ });
+          : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
         await expect(chart).toBeVisible();
         const name = example.toLowerCase().replace(/[^a-z]+/g, '-');
         await expect(chart).toHaveScreenshot(`${name}-${mode}.png`);
@@ -79,7 +85,7 @@ for (const mode of ['light', 'dark'] as const) {
 }
 
 test('every example and every type of chart has a screenshot', async ({ page }) => {
-  await page.goto('/playground/charts');
+  await page.goto('/playground/charts/simple-bar');
   await page.getByRole('combobox', { name: 'Example' }).click();
   await expect(page.getByRole('option')).toHaveText(Object.keys(examples));
 

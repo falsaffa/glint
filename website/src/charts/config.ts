@@ -401,6 +401,93 @@ const funnelChart = z.strictObject({
   tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
 });
 
+/** How a set of values spreads out. See docs/specs/20261223142214-distribution-chart.md. */
+const distributionChart = z
+  .strictObject({
+    ...common,
+    type: z.literal('distribution'),
+    values: z
+      .strictObject({
+        column: columnName.describe('The column that holds the values: numbers, or text such as a size.'),
+        label: text.optional().describe('A title for the X axis.'),
+        format: valueFormat.optional(),
+      })
+      .describe('The values. Glint counts them, so the query can return one row for each thing, such as an order.'),
+    counts: z
+      .strictObject({ column: columnName.describe('A column of whole numbers.') })
+      .optional()
+      .describe('How many have each value, when the query has already counted them. By default each row counts as one.'),
+    bins: z
+      .strictObject({
+        by: z
+          .enum(['auto', 'value', 'width', 'count'])
+          .optional()
+          .describe(
+            'What gets a bar: each value, or a range of values of a chosen width, or about a chosen number of ranges. The default is auto, which picks what reads well.',
+          ),
+        width: z.number().positive().optional().describe('How much each bin spans, with by "width".'),
+        count: z.int().min(1).max(200).optional().describe('About how many bins to make, with by "count". Their width is rounded.'),
+        from: z
+          .number()
+          .optional()
+          .describe('Where the first bin starts. Lower values share one bar before it. By default only far-off values do.'),
+        to: z
+          .number()
+          .optional()
+          .describe('Where the last bin ends. Values from there up share one bar after it. By default only far-off values do.'),
+      })
+      .optional()
+      .describe('How values are grouped into bars. Only for numbers.'),
+    markers: z
+      .strictObject({
+        median: z.boolean().optional().describe('A line at the middle value. The default is false.'),
+        percentiles: z
+          .array(z.number().min(0.1).max(99.9))
+          .min(1)
+          .max(10)
+          .optional()
+          .describe('Lines at percentiles, such as [25, 75, 90]. The default is none.'),
+        average: z.boolean().optional().describe('A line at the average. The default is false.'),
+      })
+      .optional()
+      .describe('Lines to compare the bars with. Only for numbers, and there are none by default.'),
+    measure: z
+      .enum(['share', 'count'])
+      .optional()
+      .describe("What a bar's height shows: its share of all values, or how many it holds. The default is share."),
+    sort: z
+      .enum(['none', 'descending'])
+      .optional()
+      .describe("The order of the bars, only for text. The default is the query's own order."),
+    labels: z
+      .strictObject({ show: z.boolean().optional().describe('The default is false.') })
+      .optional()
+      .describe("Each bar's share or count, above it."),
+    color: color.optional().describe('The color of the bars. The default is the first chart color.'),
+    tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
+  })
+  .superRefine(({ bins, markers }, ctx) => {
+    for (const setting of ['width', 'count'] as const) {
+      if (bins?.[setting] !== undefined && bins.by !== setting) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bins', setting],
+          message: `This only works when "by" is "${setting}".`,
+        });
+      }
+    }
+    if (bins?.from !== undefined && bins.to !== undefined && bins.from >= bins.to) {
+      ctx.addIssue({ code: 'custom', path: ['bins', 'to'], message: 'The last bin must end after the first one starts.' });
+    }
+    const seen = new Set<number>();
+    markers?.percentiles?.forEach((percent, i) => {
+      if (seen.has(percent)) {
+        ctx.addIssue({ code: 'custom', path: ['markers', 'percentiles', i], message: `${percent} is already in the list.` });
+      }
+      seen.add(percent);
+    });
+  });
+
 /** Tests that compare the text as Postgres printed it. */
 export const textTests = ['is', 'is-not', 'contains', 'is-empty', 'is-not-empty'] as const;
 /** Tests that compare numbers, so "greater than 9" is true of 10. */
@@ -592,6 +679,7 @@ export const chartConfigSchema = z.discriminatedUnion('type', [
   treemapChart,
   scatterChart,
   funnelChart,
+  distributionChart,
   tableChart,
   matrixChart,
 ]);
@@ -602,6 +690,7 @@ export type SeriesChartConfig = z.infer<typeof seriesChart>;
 export type PieChartConfig = z.infer<typeof pieChart>;
 export type TreemapChartConfig = z.infer<typeof treemapChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
+export type DistributionChartConfig = z.infer<typeof distributionChart>;
 export type TableChartConfig = z.infer<typeof tableChart>;
 export type MatrixChartConfig = z.infer<typeof matrixChart>;
 export type ShadeConfig = NonNullable<z.infer<typeof tableColumn>['shade']>;

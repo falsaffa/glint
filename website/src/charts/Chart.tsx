@@ -39,7 +39,7 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
   return (
     <Stack gap="xs" h={fill ? '100%' : undefined}>
       {chart.warnings.map((warning) => (
-        <Alert key={warning} color="yellow" p="xs">
+        <Alert key={warning} color="yellow" p="xs" style={{ flexShrink: 0 }}>
           {warning}
         </Alert>
       ))}
@@ -69,7 +69,8 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
 
 export function ChartProblems({ problems }: { problems: Problem[] }) {
   return (
-    <Alert color="red" title="This chart can't be drawn">
+    // Beside a chart that fills the rest, it keeps its height, so the reason can be read.
+    <Alert color="red" title="This chart can't be drawn" style={{ flexShrink: 0 }}>
       <List size="sm" listStyleType="none">
         {problems.map(({ path, message }, i) => (
           <List.Item key={i}>
@@ -97,6 +98,13 @@ function describe(chart: DrawnChart): string {
   if (chart.type === 'funnel') {
     const { config, stages } = chart;
     return `${title}A funnel of ${config.value.column} through ${stages.length} ${stages.length === 1 ? 'stage' : 'stages'} of ${config.stages.column}.`;
+  }
+  if (chart.type === 'distribution') {
+    const { config, bars, range, lines, total } = chart;
+    const across = range ? ` from ${range.from} to ${range.to}` : '';
+    const marks = lines.map(({ name, value }) => ` ${name.replace(' ≤', ' are at or below')} ${value}.`).join('');
+    const values = `${total.toLocaleString()} ${total === 1 ? 'value' : 'values'} of ${config.values.label ?? config.values.column}`;
+    return `${title}A distribution of ${values}${across}, in ${bars.length} ${bars.length === 1 ? 'bar' : 'bars'}.${marks}`;
   }
   if (chart.type === 'scatter') {
     const { config, groups } = chart;

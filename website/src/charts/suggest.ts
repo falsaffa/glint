@@ -1,9 +1,11 @@
-import type { SeriesChartConfig, SeriesConfig, TableChartConfig } from './config';
+import type { DistributionChartConfig, SeriesChartConfig, SeriesConfig, TableChartConfig } from './config';
 import { parseNumber } from './format';
 import { numericTypes, timeTypes, type ChartData } from './resolve';
 
 /** A split into more groups than this is hard to read. */
 const maxGroups = 8;
+/** Names of columns that identify rows, such as customer_id. */
+const idName = /(^|_)id$/i;
 
 /**
  * Suggests a first chart for a query's results, or returns null if no column can
@@ -28,7 +30,7 @@ export function suggestConfig({ columns, rows }: ChartData): SeriesChartConfig |
       // Postgres also has NaN and Infinity, which have no place on a chart.
       rows.every((row) => row[column.index] === null || parseNumber(row[column.index]!) !== null),
   );
-  const y = numbers.find(({ name }) => !/(^|_)id$/i.test(name)) ?? numbers[0];
+  const y = numbers.find(({ name }) => !idName.test(name)) ?? numbers[0];
   if (!x || !y) {
     return null;
   }
@@ -50,11 +52,24 @@ export function suggestConfig({ columns, rows }: ChartData): SeriesChartConfig |
   return { version: 1, type: 'series', x: { column: x.name }, series: [series] };
 }
 
+/** A lone column of numbers is a set of values, so its first chart is how they spread out. An ID measures nothing. */
+function suggestDistribution({ columns, rows }: ChartData): DistributionChartConfig | null {
+  const [column] = columns;
+  if (columns.length !== 1 || rows.length < 2 || !numericTypes.has(column!.type) || idName.test(column!.name)) {
+    return null;
+  }
+  const values = rows.flatMap(([text]) => (text === null ? [] : [text!]));
+  // Postgres also has NaN and Infinity, which have no place on a chart.
+  return values.length > 0 && values.every((text) => parseNumber(text) !== null)
+    ? { version: 1, type: 'distribution', values: { column: column!.name } }
+    : null;
+}
+
 /**
- * The chart to start from for some results: a suggested series chart, or else
- * a table of every column, which suits any results, even none. So a query
+ * The chart to start from for some results: a distribution of a lone column, a
+ * suggested series chart, or else a table of every column, which suits any results, even none. So a query
  * that has run always has a chart to show and save.
  */
-export function suggestOrTable(data: ChartData): SeriesChartConfig | TableChartConfig {
-  return (data.rows.length > 0 ? suggestConfig(data) : null) ?? { version: 1, type: 'table' };
+export function suggestOrTable(data: ChartData): DistributionChartConfig | SeriesChartConfig | TableChartConfig {
+  return (data.rows.length > 0 ? (suggestDistribution(data) ?? suggestConfig(data)) : null) ?? { version: 1, type: 'table' };
 }
