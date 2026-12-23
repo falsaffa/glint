@@ -15,6 +15,30 @@ test('every chart draws the first time a dashboard’s link is opened', async ({
   await expect(page.getByRole('region', { name: 'Orders' }).getByRole('cell', { name: 'West' })).toBeVisible();
 });
 
+test('a dashboard is the right size from the first moment it shows, in a wide window or a narrow one', async ({ page, data }) => {
+  const dashboard = await data.dashboard('Sales', { 'By region': samples.bars, 'By month': samples.line });
+  // Notes the chart's size in every frame.
+  await page.addInitScript(() => {
+    const sizes = new Set<string>();
+    Object.assign(window, { sizes });
+    const look = () => {
+      const box = document.querySelector('section[aria-label="By month"]')?.getBoundingClientRect();
+      if (box) {
+        sizes.add(`${Math.round(box.width)} × ${Math.round(box.height)}`);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  for (const width of [1280, 500]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/dashboards/${dashboard.id}`);
+    await expectDrawn(page.getByRole('region', { name: 'By month' }).getByRole('img'), lineColor);
+    const sizes = await page.evaluate(() => [...(window as unknown as { sizes: Set<string> }).sizes]);
+    expect(sizes, `at ${width} pixels wide`).toHaveLength(1);
+  }
+});
+
 test('a chart added to a dashboard is still there after saving and reloading', async ({ page, data }) => {
   await data.chart('Monthly sales', samples.line);
   const dashboard = await data.dashboard('Sales', { 'By region': samples.bars });
