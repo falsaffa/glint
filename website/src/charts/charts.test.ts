@@ -4,13 +4,14 @@ import { EditorState } from '@codemirror/state';
 import { describe, expect, test } from 'vitest';
 
 import { examples, sampleData } from '../features/playground/samples';
-import { compileChart } from './compile';
+import { compileChart, tileLabel } from './compile';
 import {
   chartJsonSchema,
   type ChartConfig,
   type ColorRuleConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
+  type TreemapChartConfig,
 } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
 import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
@@ -25,11 +26,13 @@ import {
   type ResolvedSeriesChart,
   type ResolvedMatrix,
   type ResolvedTable,
+  type ResolvedTreemap,
   passes,
   sortRows,
 } from './resolve';
+import { squarify } from './squarify';
 import { chartThemes } from './theme';
-import { funnelTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
+import { funnelTooltipContent, scatterTooltipContent, tooltipContent, treemapTooltipContent } from './tooltip';
 import { formatPath, parseConfig, validateConfig } from './validate';
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'x' }, series: [{ type: 'line', column: 'y' }] };
@@ -236,7 +239,7 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "scatter", "funnel", "table", "matrix".',
+      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "table", "matrix".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
@@ -521,6 +524,151 @@ describe('tables', () => {
     expect(names(0, 'descending')).toEqual(['c', 'b', 'a']);
     // The chart keeps the query's order.
     expect(chart.rows.map((row) => row[0]!.text)).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe('treemaps', () => {
+  const treemap: TreemapChartConfig = { version: 1, type: 'treemap', tiles: { column: 'name' }, value: { column: 'n' } };
+  const grouped: TreemapChartConfig = { ...treemap, groupBy: { column: 'g' } };
+  const data = (...rows: (string | null)[][]) => table({ name: 'text', n: 'numeric', g: 'text' }, ...rows);
+  const plot = (config: ChartConfig, rows: ChartData) => resolved(config, rows) as ResolvedTreemap;
+  type Text = { type: string; style: { text?: string; fill: string } };
+  const compile = (chart: ResolvedTreemap) =>
+    compileChart(chart, chartThemes.light) as unknown as {
+      legend: { show: boolean; data: string[]; selectedMode: boolean };
+      series: { name: string; data: number[]; renderItem: (p: unknown, api: unknown) => { children: Text[] } }[];
+    };
+  /** What's drawn for a tile, in a chart of 600 by 400. */
+  const draw = (chart: ResolvedTreemap, group = 0, tile = 0) =>
+    compile(chart).series[group]!.renderItem({ dataIndex: tile }, { getWidth: () => 600, getHeight: () => 400 }).children;
+
+  test('puts the largest groups and tiles first', () => {
+    const rows = data(['a', '1', 'x'], ['b', '5', 'y'], ['c', '3', 'x'], ['a', '4', 'y']);
+    const chart = plot(grouped, rows);
+    expect(chart.groups.map((group) => [group.name, group.total, group.tiles.map((tile) => tile.name)])).toEqual([
+      ['y', 9, ['b', 'a']],
+      ['x', 4, ['c', 'a']],
+    ]);
+    expect(chart.total).toBe(13);
+    expect(chart.warnings).toEqual([]);
+  });
+
+  test('colors by group, and names the groups in a legend that hides nothing', () => {
+    const chart = plot(
+      { ...grouped, groupBy: { column: 'g', names: { x: 'Ex' }, colors: { x: '#ffff00' } } },
+      data(['a', '9', 'y'], ['b', '1', 'x']),
+    );
+    const { legend, series } = compile(chart);
+    expect(legend).toMatchObject({ show: true, data: ['y', 'Ex'], selectedMode: false });
+    expect(series.map((item) => item.name)).toEqual(['y', 'Ex']);
+    // Labels are black or white, whichever is easier to read.
+    expect(draw(chart, 0).map((part) => part.style.fill)).toEqual([chartThemes.light.palette[0], '#ffffff', '#ffffff']);
+    expect(draw(chart, 1).map((part) => part.style.fill)).toEqual(['#ffff00', '#000000', '#000000']);
+  });
+
+  test('has one color and no legend without groups', () => {
+    const chart = plot(treemap, data(...Array.from({ length: 12 }, (_, i) => [String(i), '1', null])));
+    const { legend, series } = compile(chart);
+    expect(legend.show).toBe(false);
+    expect(series).toHaveLength(1);
+    expect(series[0]!.data).toHaveLength(12);
+    expect(draw(chart, 0, 11)[0]!.style.fill).toBe(chartThemes.light.palette[0]);
+    expect(chart.warnings).toEqual([]);
+  });
+
+  test('labels tiles with their name, value, or share', () => {
+    const label = (content?: 'name' | 'name-value' | 'name-percent') => {
+      const chart = plot({ ...treemap, ...(content && { labels: { content } }) }, data(['{b}', '3', null], ['c', '1', null]));
+      return draw(chart).flatMap((part) => part.style.text ?? []);
+    };
+    expect(label()).toEqual(['{b}', '3']);
+    expect(label('name')).toEqual(['{b}']);
+    expect(label('name-percent')).toEqual([
+      '{b}',
+      (0.75).toLocaleString(undefined, { style: 'percent', minimumFractionDigits: 1 }),
+    ]);
+  });
+
+  test('never cuts a value short, and leaves labels out of tiny tiles', () => {
+    const label = (width: number, height: number) => tileLabel('Trail runner', '18,400', { x: 0, y: 0, width, height });
+    expect(label(100, 60)).toEqual(['Trail runner', '18,400']);
+    expect(label(50, 60)).toEqual(['Trail runner']);
+    expect(label(100, 30)).toEqual(['Trail runner']);
+    expect(label(30, 60)).toEqual([]);
+    expect(label(100, 15)).toEqual([]);
+  });
+
+  test('fills the space with tiles in proportion, without overlaps', () => {
+    const values = [500, 300, 300, 120, 40, 9, 1];
+    const box = { x: 10, y: 20, width: 640, height: 280 };
+    const tiles = squarify(values, box);
+    const scale = (box.width * box.height) / 1270;
+    tiles.forEach((tile, i) => {
+      expect(tile.width * tile.height).toBeCloseTo(values[i]! * scale, 5);
+      expect(tile.x).toBeGreaterThanOrEqual(box.x);
+      expect(tile.y).toBeGreaterThanOrEqual(box.y);
+      expect(tile.x + tile.width).toBeLessThanOrEqual(box.x + box.width + 1e-6);
+      expect(tile.y + tile.height).toBeLessThanOrEqual(box.y + box.height + 1e-6);
+      for (const other of tiles.slice(i + 1)) {
+        const across = Math.min(tile.x + tile.width, other.x + other.width) - Math.max(tile.x, other.x);
+        const down = Math.min(tile.y + tile.height, other.y + other.height) - Math.max(tile.y, other.y);
+        expect(Math.min(across, down)).toBeLessThan(1e-6);
+      }
+    });
+    expect(tiles[0]).toMatchObject({ x: 10, y: 20 });
+    // A box with no room gives tiles with no size, not an endless loop or NaN.
+    expect(squarify([2, 1], { x: 0, y: 0, width: 0, height: 5 }).every((tile) => tile.width * tile.height === 0)).toBe(true);
+  });
+
+  test('says what it leaves out, and what may be too small to see', () => {
+    const chart = plot(treemap, data(['a', '99999', null], ['b', '0', null], ['c', null, null], ['d', '1', null]));
+    expect(chart.groups[0]!.tiles.map((tile) => tile.name)).toEqual(['a', 'd']);
+    expect(chart.warnings).toEqual([
+      '2 rows with zero or nothing in "n" aren\'t shown.',
+      `1 tile may be too small to see, with less than ${(0.01).toLocaleString()}% of the total.`,
+    ]);
+  });
+
+  test('shows missing names and groups as null, apart from the text', () => {
+    const chart = plot(grouped, data([null, '2', null], ['null', '1', 'null']));
+    expect(chart.groups.map((group) => [group.name, group.tiles[0]!.name])).toEqual([
+      ['null', 'null'],
+      ['null (2)', 'null'],
+    ]);
+  });
+
+  test('warns about groups beyond the chart colors', () => {
+    const rows = data(...Array.from({ length: 9 }, (_, i) => ['a', '1', String(i)]));
+    expect(plot(grouped, rows).warnings[0]).toMatch(/^1 group beyond the first 8 is gray/);
+  });
+
+  test.each([
+    ['repeated tiles', treemap, data(['a', '1', 'x'], ['a', '2', 'y']), 'GROUP BY'],
+    ['repeated tiles in a group', grouped, data(['a', '1', 'x'], ['a', '2', 'x']), 'where "g" is "x"'],
+    ['text values', treemap, data(['a', 'lots', null]), "isn't a number"],
+    ['negative values', treemap, data(['a', '-1', null]), 'Use a bar chart instead'],
+    ['nothing but zero', treemap, data(['a', '0', null], ['b', null, null]), 'zero or missing'],
+    ['too many tiles', treemap, data(...Array.from({ length: 201 }, (_, i) => [String(i), '1', null])), '201 tiles'],
+    ['too many groups', grouped, data(...Array.from({ length: 51 }, (_, i) => ['a', '1', String(i)])), '51 groups'],
+  ])('explains %s', (_name, config, rows, message) => {
+    expect(resolveError(config, rows)).toContain(message);
+  });
+
+  test('refuses settings that would do nothing', () => {
+    expect(problemsOf({ ...grouped, color: 'red' })).toEqual([expect.stringContaining('color: Groups need several')]);
+    expect(problemsOf({ ...treemap, colors: ['red'], legend: { show: true } })).toEqual([
+      expect.stringContaining('colors: "colors" are for groups'),
+      expect.stringContaining('legend: The legend names the groups'),
+    ]);
+  });
+
+  test('describes a tile in the tooltip, as text', () => {
+    const chart = plot(grouped, data(['<i>a</i>', '3', '<b>x</b>'], ['b', '1', 'y']));
+    const content = (params: unknown) => treemapTooltipContent(chart, ['#000', '#000'], chartThemes.light, params);
+    const tile = content({ seriesIndex: 0, dataIndex: 0 }) as HTMLElement;
+    expect(tile.querySelector('i, b')).toBeNull();
+    expect(tile.textContent).toContain('<i>a</i>');
+    expect(tile.textContent).toContain('<b>x</b>');
   });
 });
 

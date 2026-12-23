@@ -6,11 +6,13 @@ import {
   PieChartIcon,
   ScatterChartIcon,
   TableChartIcon,
+  TreemapChartIcon,
 } from './icons';
 
 const chartIcons: Record<string, typeof ChartIcon> = {
   series: BarLineChartIcon,
   pie: PieChartIcon,
+  treemap: TreemapChartIcon,
   scatter: ScatterChartIcon,
   funnel: FunnelChartIcon,
   table: TableChartIcon,

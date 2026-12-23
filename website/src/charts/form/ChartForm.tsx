@@ -30,6 +30,7 @@ import {
   type SeriesChartConfig,
   type ShadeConfig,
   type TableChartConfig,
+  type TreemapChartConfig,
 } from '../config';
 import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
 import type { Path } from '../jsonSchema';
@@ -77,6 +78,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         <ChartTypeCard type={config.type} onChange={(type) => onChange(changeType(config, type, data))} />
         {config.type === 'series' && <SeriesChartSections />}
         {config.type === 'pie' && <PieChartSections />}
+        {config.type === 'treemap' && <TreemapSections />}
         {config.type === 'scatter' && <ScatterChartSections />}
         {config.type === 'funnel' && <FunnelChartSections />}
         {config.type === 'table' && <TableChartSections />}
@@ -185,6 +187,52 @@ function PieChartSections() {
         <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
       </Section>
       <ColorSection />
+    </Accordion>
+  );
+}
+
+const tileLabels = { name: 'Name', 'name-value': 'Name and value', 'name-percent': 'Name and percentage' };
+
+function TreemapSections() {
+  const { config, data } = useChartForm();
+  const treemap = config as TreemapChartConfig;
+  return (
+    <Accordion defaultValue="tiles" variant="separated">
+      <Section id="tiles" title="Tiles">
+        <Pair>
+          <Field path={['tiles', 'column']} label="Name column" kind="column" required />
+          <Field path={['value', 'column']} label="Size column" kind="number-column" required />
+        </Pair>
+        <FormatFields path={['value', 'format']} label="Size format" />
+        <Field
+          path={['groupBy', 'column']}
+          label="Group by"
+          kind="column"
+          placeholder="No groups"
+          description="Puts tiles with the same value side by side, in one color."
+        />
+        {!treemap.groupBy && <Field path={['color']} label="Color of every tile" kind="color" />}
+      </Section>
+      <Section id="labels" title="Labels">
+        <Field path={['labels', 'show']} label="Write labels on the tiles" fallback={true} />
+        {treemap.labels?.show !== false && (
+          <Field path={['labels', 'content']} label="Labels show" fallback="name-value" choiceLabels={tileLabels} />
+        )}
+      </Section>
+      {treemap.groupBy && (
+        <Section id="groups" title="Names and colors of groups">
+          <SplitValues column={treemap.groupBy.column} data={data} path={['groupBy']} />
+        </Section>
+      )}
+      <Section id="names" title="Names of tiles">
+        <SplitValues column={treemap.tiles.column} data={data} path={['tiles']} colors={false} />
+      </Section>
+      <TitleSection />
+      <Section id="layout" title={treemap.groupBy ? 'Legend and tooltip' : 'Tooltip'}>
+        {treemap.groupBy && <LegendFields />}
+        <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
+      </Section>
+      {treemap.groupBy && <ColorSection />}
     </Accordion>
   );
 }
@@ -810,8 +858,16 @@ function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
 /** Enough to name and color by hand. Beyond this, the JSON is the better place. */
 const maxSplitValues = 20;
 
+interface SplitValuesProps {
+  column: string;
+  data: ChartData;
+  path: Path;
+  /** Whether each value can have its own color, as well as a name. */
+  colors?: boolean;
+}
+
 /** Names and colors for each value that a series is split by. */
-function SplitValues({ column, data, path }: { column: string; data: ChartData; path: Path }) {
+function SplitValues({ column, data, path, colors = true }: SplitValuesProps) {
   const index = data.columns.findIndex((item) => item.name === column);
   const values = useMemo(
     () => (index < 0 ? [] : [...new Set(data.rows.map((row) => row[index] ?? 'null'))]),
@@ -822,7 +878,7 @@ function SplitValues({ column, data, path }: { column: string; data: ChartData; 
       {values.slice(0, maxSplitValues).map((value) => (
         <Pair key={value}>
           <Field path={[...path, 'names', value]} label={`Name for ${value}`} placeholder={value} />
-          <Field path={[...path, 'colors', value]} label={`Color for ${value}`} kind="color" />
+          {colors && <Field path={[...path, 'colors', value]} label={`Color for ${value}`} kind="color" />}
         </Pair>
       ))}
       {values.length > maxSplitValues && (

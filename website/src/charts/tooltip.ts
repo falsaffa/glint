@@ -5,6 +5,7 @@ import {
   type ResolvedPieChart,
   type ResolvedScatterChart,
   type ResolvedSeriesChart,
+  type ResolvedTreemap,
 } from './resolve';
 import type { ChartTheme } from './theme';
 
@@ -67,6 +68,35 @@ export function pieTooltipContent(chart: ResolvedPieChart, colors: string[], the
     element('span', slice.name, { color: theme.mutedText }),
   );
   root.append(row, element('div', `${write(slice.text)} · ${share}`, { fontWeight: '600', marginTop: '2px' }));
+  return root;
+}
+
+/** Builds the tooltip for a tile: its name, its group if there are any, its value, and its share. */
+export function treemapTooltipContent(
+  chart: ResolvedTreemap,
+  colors: string[],
+  theme: ChartTheme,
+  params: unknown,
+): HTMLElement | string {
+  const { seriesIndex, dataIndex } = params as Hovered;
+  const group = chart.groups[seriesIndex];
+  const tile = group?.tiles[dataIndex];
+  if (!group || !tile) {
+    return '';
+  }
+  const write = numberFormatter(tooltipFormat(chart.config.value.format));
+  const share = numberFormatter({ type: 'percent', decimals: 1 })(tile.value / chart.total);
+  const root = document.createElement('div');
+  root.append(element('div', tile.name, { fontWeight: '600' }));
+  if (chart.config.groupBy) {
+    const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+    row.append(
+      element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: colors[seriesIndex]! }),
+      element('span', group.name, { color: theme.mutedText }),
+    );
+    root.append(row);
+  }
+  root.append(element('div', `${write(tile.text)} · ${share}`, { marginTop: '2px' }));
   return root;
 }
 

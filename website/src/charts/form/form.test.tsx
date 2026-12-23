@@ -10,6 +10,7 @@ import {
   type MatrixChartConfig,
   type SeriesChartConfig,
   type TableChartConfig,
+  type TreemapChartConfig,
 } from '../config';
 import type { JsonSchema } from '../jsonSchema';
 import { resolveChart } from '../resolve';
@@ -95,6 +96,25 @@ describe('changing a config', () => {
     expect(setSeriesSide(labeled, 1, 'left').y).toHaveLength(2);
   });
 
+  test('keeps only the treemap settings that work with groups, or without them', () => {
+    const plain: TreemapChartConfig = {
+      version: 1,
+      type: 'treemap',
+      tiles: { column: 'week' },
+      value: { column: 'revenue' },
+      color: 'red',
+    };
+    const grouped = setValue(plain, ['groupBy', 'column'], 'quarter');
+    expect(grouped).not.toHaveProperty('color');
+    const styled = { ...grouped, colors: ['red'], legend: { show: true }, groupBy: { column: 'quarter', names: { Q1: 'A' } } };
+    expect(validateConfig(styled).ok).toBe(true);
+    const other = setValue(styled, ['groupBy', 'column'], 'week');
+    expect(other).toMatchObject({ groupBy: { column: 'week' }, colors: ['red'], legend: { show: true } });
+    expect(other.groupBy).not.toHaveProperty('names');
+    const ungrouped = setValue(styled, ['groupBy', 'column'], undefined);
+    expect(ungrouped).toEqual({ version: 1, type: 'treemap', tiles: plain.tiles, value: plain.value });
+  });
+
   test('removes a list along with its last item', () => {
     expect(removeItem({ ...base, colors: ['red'] }, 'colors', 0)).toEqual(base);
   });
@@ -171,6 +191,20 @@ describe('the form', () => {
         slices: { column: 'quarter' },
         value: { column: 'revenue', format },
       })),
+      // The pies already show every value format.
+      {
+        version: 1,
+        type: 'treemap',
+        title: { text: 'A' },
+        legend: { show: true },
+        tiles: { column: 'quarter', names: { Q1: 'First' } },
+        value: { column: 'revenue' },
+        groupBy: { column: 'quarter', names: { Q1: 'First' }, colors: { Q1: 'red' } },
+        labels: { show: true, content: 'name' },
+        colors: ['red'],
+        tooltip: { show: false },
+      },
+      { version: 1, type: 'treemap', tiles: { column: 'quarter' }, value: { column: 'revenue' }, color: 'red' },
       ...formats.map((format): ChartConfig => ({
         version: 1,
         type: 'scatter',
@@ -355,6 +389,15 @@ describe('the form', () => {
       type: 'pie',
       title: { text: 'Sales' },
       slices: { column: 'week' },
+      value: { column: 'revenue' },
+    });
+    expect(validateConfig(latest.config).ok).toBe(true);
+    choose('Treemap');
+    expect(latest.config).toEqual({
+      version: 1,
+      type: 'treemap',
+      title: { text: 'Sales' },
+      tiles: { column: 'week' },
       value: { column: 'revenue' },
     });
     expect(validateConfig(latest.config).ok).toBe(true);

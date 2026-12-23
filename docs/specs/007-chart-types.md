@@ -26,7 +26,7 @@ Every type works everywhere charts do: the Query page, saved charts, dashboards,
 
 ## Words
 
-- **Chart type:** what the config's `type` says: `series` (shown as **Bar and line**), `pie`, `scatter`, `funnel`, `matrix`, or `table`.
+- **Chart type:** what the config's `type` says: `series` (shown as **Bar and line**), `pie`, `scatter`, `funnel`, `matrix`, or `table`. `treemap` came later: see [014](014-treemap.md).
 - **Color rule:** a test on a table's values, such as "Status is Overdue" or "Margin is below 0", and the colors a cell or row gets when it passes.
 - **Summary:** how a matrix combines several rows that fall in one cell: sum, average, count, minimum, or maximum.
 
@@ -45,6 +45,7 @@ Every type works everywhere charts do: the Query page, saved charts, dashboards,
 |---|---|
 | Bar and line | Compare values across categories or over time. |
 | Pie | Show how parts make up a whole. |
+| Treemap | Compare many parts of a whole, by size. |
 | Scatter | See how two numbers relate, one point per row. |
 | Funnel | Follow how many make it through each step. |
 | Matrix | Cross two columns, with a value where they meet. |
@@ -58,6 +59,7 @@ Switching keeps the title and the colors, and carries the columns over where the
 |---|---|
 | Bar and line | The first text or date column for X, and the first number column for the series |
 | Pie | The first text column for the names, and the first number column for the values |
+| Treemap | The first text column for the tiles, and the first number column for the size |
 | Scatter | The first two number columns for X and Y |
 | Funnel | The first text column for the stages, and the first number column for the values |
 | Matrix | The first two text columns for rows and columns, and the first number column for the values |

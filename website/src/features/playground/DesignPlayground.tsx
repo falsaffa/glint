@@ -521,8 +521,8 @@ function Lift() {
         intro="Radio cards, as in Choose a chart type. The one under the pointer lifts, and the chosen one stays marked by its color, not by a shadow: lift means about to, not already."
       >
         <Radio.Group value={chosen} onChange={(value) => setChosen(value as PictureType)} aria-label="Chart type">
-          <SimpleGrid cols={{ base: 2, sm: 3, md: 6 }} spacing="md">
-            {(['series', 'pie', 'scatter', 'funnel', 'matrix', 'table'] as const).map((type) => (
+          <SimpleGrid cols={{ base: 2, sm: 4, md: 7 }} spacing="md">
+            {(['series', 'pie', 'treemap', 'scatter', 'funnel', 'matrix', 'table'] as const).map((type) => (
               <Radio.Card
                 key={type}
                 value={type}

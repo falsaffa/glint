@@ -11,6 +11,7 @@ import {
   type SeriesConfig,
   type TableChartConfig,
   type TableColumnConfig,
+  type TreemapChartConfig,
   type YAxisConfig,
 } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
@@ -28,7 +29,13 @@ export interface ChartData {
 
 /** A chart with its data in place, independent of any charting library. */
 export type ResolvedChart =
-  ResolvedSeriesChart | ResolvedPieChart | ResolvedScatterChart | ResolvedFunnelChart | ResolvedTable | ResolvedMatrix;
+  | ResolvedSeriesChart
+  | ResolvedPieChart
+  | ResolvedTreemap
+  | ResolvedScatterChart
+  | ResolvedFunnelChart
+  | ResolvedTable
+  | ResolvedMatrix;
 
 /** The charts that ECharts draws. Tables and matrices are drawn as real tables. */
 export type DrawnChart = Exclude<ResolvedChart, ResolvedTable | ResolvedMatrix>;
@@ -163,6 +170,33 @@ export interface Slice {
   color: string | null;
 }
 
+export interface ResolvedTreemap {
+  type: 'treemap';
+  config: TreemapChartConfig;
+  /** The largest first. One group for every tile, unless the config groups them. */
+  groups: TileGroup[];
+  /** The sum of the values, for working out shares. */
+  total: number;
+  warnings: string[];
+}
+
+export interface TileGroup {
+  name: string;
+  /** A color from the config, if it has one for this group. */
+  color: string | null;
+  /** The sum of its tiles, which its area stands for. */
+  total: number;
+  /** The largest first. */
+  tiles: Tile[];
+}
+
+export interface Tile {
+  name: string;
+  value: number;
+  /** The value as Postgres printed it. */
+  text: string;
+}
+
 export interface ResolvedFunnelChart {
   type: 'funnel';
   config: FunnelChartConfig;
@@ -218,6 +252,10 @@ export interface ScatterPoint {
 }
 
 export const maxSeries = 50;
+/** Beyond this, most tiles of a treemap are too small to read. */
+export const maxTiles = 200;
+/** Tiles with less of the whole than this may be too small to see: a few pixels at most. */
+const tinyShare = 0.0001;
 /** How many chart colors there are, unless an organization adds more. */
 export const paletteSize = 8;
 /** Postgres types that hold dates, and those that hold numbers. */
@@ -244,6 +282,8 @@ export function resolveChart(config: ChartConfig, data: ChartData, colorCount = 
         return { ok: true, value: resolve(config, data, colorCount) };
       case 'pie':
         return { ok: true, value: resolvePie(config, data, colorCount) };
+      case 'treemap':
+        return { ok: true, value: resolveTreemap(config, data, colorCount) };
       case 'scatter':
         return { ok: true, value: resolveScatter(config, data, colorCount) };
       case 'funnel':
@@ -558,6 +598,114 @@ function resolvePie(config: PieChartConfig, data: ChartData, colorCount: number)
   }
   warnAboutGray(slices, config.colors, 'slice', 'slices', colorCount, warnings);
   return { type: 'pie', config, slices, total, warnings };
+}
+
+function resolveTreemap(config: TreemapChartConfig, data: ChartData, colorCount: number): ResolvedTreemap {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const nameColumn = find(config.tiles.column, ['tiles', 'column']);
+  const valueColumn = find(config.value.column, ['value', 'column']);
+  const groupColumn = config.groupBy ? find(config.groupBy.column, ['groupBy', 'column']) : null;
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+  const warnings = initialWarnings(data);
+
+  const seen = new Set<string>();
+  const names = new Map<string, number>();
+  const groups = new Map<string | null, TileGroup>();
+  let empty = 0;
+  let tiles = 0;
+  for (const row of data.rows) {
+    const key = row[nameColumn]!;
+    const groupKey = groupColumn === null ? null : row[groupColumn]!;
+    const place = JSON.stringify([groupKey, key]);
+    if (seen.has(place)) {
+      const within = config.groupBy ? ` where "${config.groupBy.column}" is ${quote(groupKey ?? 'null')}` : '';
+      throw new Unresolvable({
+        path: ['tiles', 'column'],
+        message: `"${config.tiles.column}" has several rows for ${quote(key ?? 'null')}${within}, but each tile can only have one. Add up the rows in the SQL with GROUP BY.`,
+      });
+    }
+    seen.add(place);
+    const text = row[valueColumn]!;
+    const value = text === null ? 0 : parseNumber(text);
+    if (value === null) {
+      throw new Unresolvable({
+        path: ['value', 'column'],
+        message: `"${config.value.column}" contains ${quote(text!)}, which isn't a number.`,
+      });
+    }
+    if (value < 0) {
+      throw new Unresolvable({
+        path: ['value', 'column'],
+        message: `"${config.value.column}" contains ${text}, and a treemap can't show negative values. Use a bar chart instead.`,
+      });
+    }
+    if (text === null || value === 0) {
+      empty++;
+      continue;
+    }
+    tiles++;
+    let group = groups.get(groupKey);
+    if (!group) {
+      const name = groupKey ?? 'null';
+      const shown = config.groupBy?.names?.[name] ?? name;
+      // The legend tells groups apart by name, so make each one unique.
+      const uses = (names.get(shown) ?? 0) + 1;
+      names.set(shown, uses);
+      group = {
+        name: uses > 1 ? `${shown} (${uses})` : shown,
+        color: config.groupBy ? (config.groupBy.colors?.[name] ?? null) : (config.color ?? null),
+        total: 0,
+        tiles: [],
+      };
+      groups.set(groupKey, group);
+    }
+    const name = key ?? 'null';
+    group.tiles.push({ name: config.tiles.names?.[name] ?? name, value, text });
+    group.total += value;
+  }
+  if (tiles === 0) {
+    throw new Unresolvable({
+      path: ['value', 'column'],
+      message: `Every value in "${config.value.column}" is zero or missing, so there are no tiles to draw.`,
+    });
+  }
+  if (tiles > maxTiles) {
+    throw new Unresolvable({
+      path: ['tiles', 'column'],
+      message: `This makes ${tiles.toLocaleString()} tiles, which is too many to read. Combine the smallest in the SQL, to have at most ${maxTiles}.`,
+    });
+  }
+  if (groups.size > maxSeries) {
+    throw new Unresolvable({
+      path: ['groupBy', 'column'],
+      message: `This makes ${groups.size.toLocaleString()} groups, which is too many to tell apart. Combine the smallest in the SQL, to have at most ${maxSeries}.`,
+    });
+  }
+  if (empty > 0) {
+    warnings.push(
+      `${count(empty, 'row')} with zero or nothing in "${config.value.column}" ${empty === 1 ? "isn't" : "aren't"} shown.`,
+    );
+  }
+
+  const list = [...groups.values()].sort((a, b) => b.total - a.total);
+  list.forEach((group) => group.tiles.sort((a, b) => b.value - a.value));
+  const total = list.reduce((sum, group) => sum + group.total, 0);
+  const tiny = list.flatMap((group) => group.tiles).filter((tile) => tile.value / total < tinyShare).length;
+  if (tiny > 0) {
+    warnings.push(
+      `${count(tiny, 'tile')} may be too small to see, with less than ${(tinyShare * 100).toLocaleString()}% of the total${tiny === 1 ? '' : ' each'}.`,
+    );
+  }
+  if (config.groupBy) {
+    warnAboutGray(list, config.colors, 'group', 'groups', colorCount, warnings);
+  }
+  return { type: 'treemap', config, groups: list, total, warnings };
 }
 
 function resolveFunnel(config: FunnelChartConfig, data: ChartData): ResolvedFunnelChart {

@@ -263,6 +263,56 @@ const pieChart = z.strictObject({
   colors: z.array(color).min(1).max(50).optional().describe('Colors for the slices, in order.'),
 });
 
+/** Shares of a whole as tiles, each as large as its value: one for each row. */
+const treemapChart = z
+  .strictObject({
+    ...common,
+    legend,
+    type: z.literal('treemap'),
+    tiles: z
+      .strictObject({
+        column: columnName.describe('The column that names the tiles.'),
+        names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+      })
+      .describe('One tile for each row, the largest first.'),
+    value: z
+      .strictObject({ column: columnName.describe('The column with the size of each tile.'), format: valueFormat.optional() })
+      .describe("Each tile's area follows this column."),
+    groupBy: z
+      .strictObject({
+        column: columnName,
+        names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+        colors: z.record(z.string(), color).optional().describe('Colors for particular groups.'),
+      })
+      .optional()
+      .describe('Puts tiles with the same value in a column side by side, in one color.'),
+    labels: z
+      .strictObject({
+        show: z.boolean().optional().describe('The default is true.'),
+        content: z.enum(['name', 'name-value', 'name-percent']).optional().describe('The default is name-value.'),
+      })
+      .optional()
+      .describe('Text on each tile that has room for it.'),
+    color: color.optional().describe('The color of every tile, unless they are grouped. The default is the first chart color.'),
+    tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
+    colors: z.array(color).min(1).max(50).optional().describe('Colors for the groups, in order, the largest group first.'),
+  })
+  .superRefine((config, context) => {
+    const problem = (path: string[], message: string) => context.addIssue({ code: 'custom', path, message });
+    if (config.groupBy) {
+      if (config.color) {
+        problem(['color'], 'Groups need several colors. Use "groupBy.colors" or the chart\'s "colors".');
+      }
+      return;
+    }
+    if (config.colors) {
+      problem(['colors'], '"colors" are for groups. Add "groupBy", or use "color" for every tile.');
+    }
+    if (config.legend) {
+      problem(['legend'], 'The legend names the groups, so it needs "groupBy".');
+    }
+  });
+
 /** One measured axis of a scatter plot. */
 const scatterAxis = <F extends z.ZodType>(format: F) =>
   z.strictObject({
@@ -539,6 +589,7 @@ const matrixChart = z
 export const chartConfigSchema = z.discriminatedUnion('type', [
   seriesChart,
   pieChart,
+  treemapChart,
   scatterChart,
   funnelChart,
   tableChart,
@@ -549,6 +600,7 @@ export type ChartConfig = z.infer<typeof chartConfigSchema>;
 export type ChartType = ChartConfig['type'];
 export type SeriesChartConfig = z.infer<typeof seriesChart>;
 export type PieChartConfig = z.infer<typeof pieChart>;
+export type TreemapChartConfig = z.infer<typeof treemapChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
 export type TableChartConfig = z.infer<typeof tableChart>;
 export type MatrixChartConfig = z.infer<typeof matrixChart>;

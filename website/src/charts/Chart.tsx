@@ -88,6 +88,12 @@ function describe(chart: DrawnChart): string {
     const { config, slices } = chart;
     return `${title}A pie chart of ${config.value.column} by ${config.slices.column}, with ${slices.length} ${slices.length === 1 ? 'slice' : 'slices'}.`;
   }
+  if (chart.type === 'treemap') {
+    const { config, groups } = chart;
+    const tiles = groups.reduce((sum, group) => sum + group.tiles.length, 0);
+    const by = config.groupBy ? `, grouped by ${config.groupBy.column}` : '';
+    return `${title}A treemap of ${config.value.column} by ${config.tiles.column}, with ${tiles} ${tiles === 1 ? 'tile' : 'tiles'}${by}.`;
+  }
   if (chart.type === 'funnel') {
     const { config, stages } = chart;
     return `${title}A funnel of ${config.value.column} through ${stages.length} ${stages.length === 1 ? 'stage' : 'stages'} of ${config.stages.column}.`;

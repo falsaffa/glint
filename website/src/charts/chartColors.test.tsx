@@ -172,6 +172,11 @@ describe('positive and negative', () => {
       { type: 'series', x: { column: 'k' }, series: [{ type: 'bar', column: 'n' }], referenceLines: [{ value: 1, color: 'positive' }] },
     ],
     ['a slice', { type: 'pie', slices: { column: 'k', colors: { a: 'positive' } }, value: { column: 'n' } }],
+    ['every tile', { type: 'treemap', tiles: { column: 'k' }, value: { column: 'n' }, color: 'positive' }],
+    [
+      'a group of tiles',
+      { type: 'treemap', tiles: { column: 'k' }, value: { column: 'n' }, groupBy: { column: 'k', colors: { a: 'positive' } } },
+    ],
     ['every stage', { type: 'funnel', stages: { column: 'k' }, value: { column: 'n' }, color: 'positive' }],
     ['one stage', { type: 'funnel', stages: { column: 'k', colors: { a: 'positive' } }, value: { column: 'n' } }],
     ['every point', { type: 'scatter', x: { column: 'n' }, y: { column: 'n' }, color: 'positive' }],

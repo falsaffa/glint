@@ -65,6 +65,16 @@ export function PieChartIcon(props: IconProps) {
   );
 }
 
+/** A box split into tiles, for a treemap. */
+export function TreemapChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M12 3v18M12 12h9M16.5 12v9" />
+    </Icon>
+  );
+}
+
 /** Dots above an axis, for a scatter plot. */
 export function ScatterChartIcon(props: IconProps) {
   return (

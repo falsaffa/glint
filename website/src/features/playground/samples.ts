@@ -107,6 +107,33 @@ export const storeData: ChartData = {
   ],
 };
 
+/** Made-up products in a few categories, for the treemaps. */
+export const productData: ChartData = {
+  columns: [
+    { name: 'product', type: 'text' },
+    { name: 'category', type: 'text' },
+    { name: 'revenue', type: 'numeric' },
+  ],
+  rows: [
+    ['Trail runner', 'Shoes', '18400.00'],
+    ['City sneaker', 'Shoes', '15250.00'],
+    ['Hiking boot', 'Shoes', '9800.00'],
+    ['Sandal', 'Shoes', '4120.00'],
+    ['Slipper', 'Shoes', '1650.00'],
+    ['Backpack', 'Bags', '12900.00'],
+    ['Tote', 'Bags', '7300.00'],
+    ['Weekender', 'Bags', '5480.00'],
+    ['Pouch', 'Bags', '980.00'],
+    ['Rain jacket', 'Outerwear', '11200.00'],
+    ['Fleece', 'Outerwear', '6900.00'],
+    ['Vest', 'Outerwear', '2750.00'],
+    ['Beanie', 'Hats', '3300.00'],
+    ['Sun hat', 'Hats', '2100.00'],
+    ['Cap', 'Hats', '1890.00'],
+    ['Visor', 'Hats', '310.00'],
+  ],
+};
+
 /** Made-up steps from a visit to an order, for the funnel. */
 export const stepData: ChartData = {
   columns: [
@@ -249,6 +276,30 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
       sort: 'descending',
       donut: true,
+    },
+  },
+  {
+    name: 'Treemap',
+    data: productData,
+    config: {
+      version: 1,
+      type: 'treemap',
+      title: { text: 'Revenue by product' },
+      tiles: { column: 'product' },
+      value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+    },
+  },
+  {
+    name: 'Treemap with groups',
+    data: productData,
+    config: {
+      version: 1,
+      type: 'treemap',
+      title: { text: 'Revenue by product and category' },
+      tiles: { column: 'product' },
+      value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      groupBy: { column: 'category' },
+      labels: { content: 'name-percent' },
     },
   },
   {

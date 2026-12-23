@@ -1,7 +1,13 @@
-import type { BarSeriesOption, LineSeriesOption, PieSeriesOption, ScatterSeriesOption } from 'echarts/charts';
+import type {
+  BarSeriesOption,
+  CustomSeriesOption,
+  LineSeriesOption,
+  PieSeriesOption,
+  ScatterSeriesOption,
+} from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
-import { contrast, parseColor } from './colors';
+import { contrast, parseColor, readableText } from './colors';
 import type { SeriesChartConfig, YAxisConfig } from './config';
 import { numberFormatter } from './format';
 import {
@@ -13,9 +19,17 @@ import {
   type ResolvedScatterChart,
   type ResolvedSeries,
   type ResolvedSeriesChart,
+  type ResolvedTreemap,
 } from './resolve';
-import { configColor, groupColors, seriesColors, sliceColors, stageColors, type ChartTheme } from './theme';
-import { funnelTooltipContent, pieTooltipContent, scatterTooltipContent, tooltipContent } from './tooltip';
+import { inset, squarify, type Box } from './squarify';
+import { configColor, groupColors, seriesColors, sliceColors, stageColors, tileColors, type ChartTheme } from './theme';
+import {
+  funnelTooltipContent,
+  pieTooltipContent,
+  scatterTooltipContent,
+  tooltipContent,
+  treemapTooltipContent,
+} from './tooltip';
 
 type SeriesOption = BarSeriesOption | LineSeriesOption;
 
@@ -31,6 +45,8 @@ export function compileChart(chart: DrawnChart, theme: ChartTheme): EChartsCoreO
       return compileSeriesChart(chart, theme);
     case 'pie':
       return compilePie(chart, theme);
+    case 'treemap':
+      return compileTreemap(chart, theme);
     case 'scatter':
       return compileScatter(chart, theme);
     case 'funnel':
@@ -444,6 +460,135 @@ function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOpti
       ],
     }),
   };
+}
+
+/** The room a label needs on a tile, in pixels. */
+const labelLine = 16;
+const labelPadding = 6;
+/** Enough for a couple of letters and an ellipsis. */
+const shortestLabel = 30;
+/** A generous width for a digit, so that a value which seems to fit does. */
+const digitWidth = 7.5;
+
+/**
+ * Glint lays the tiles out itself, as a custom series for each group. ECharts'
+ * own treemap leaves out tiny tiles, has no legend, and cuts numbers short
+ * without a sign of it.
+ */
+function compileTreemap(chart: ResolvedTreemap, theme: ChartTheme): EChartsCoreOption {
+  const { config, groups, total } = chart;
+  const grouped = config.groupBy !== undefined;
+  const colors = tileColors(chart, theme);
+  const legend = compileLegend(config, grouped ? groups.map((group) => group.name) : [], grouped, theme);
+  const { titleHeight, legendSpace, sideSpace } = layout(config, legend.show);
+  const side = config.legend?.position ?? 'top';
+  const { show: showLabels = true, content = 'name-value' } = config.labels ?? {};
+  const value = numberFormatter(config.value.format);
+  const percent = numberFormatter({ type: 'percent', decimals: 1 });
+
+  // Every tile's place, worked out again only when the chart's size changes.
+  let laidOut: { size: string; boxes: Box[][] } | null = null;
+  const boxesFor = (width: number, height: number): Box[][] => {
+    const size = `${width}x${height}`;
+    if (laidOut?.size !== size) {
+      const top = titleHeight + legendSpace('top') + 8;
+      const left = sideSpace('left');
+      const areas = squarify(
+        groups.map((group) => group.total),
+        {
+          x: left,
+          y: top,
+          width: Math.max(0, width - left - sideSpace('right')),
+          height: Math.max(0, height - top - legendSpace('bottom') - 8),
+        },
+      );
+      const boxes = groups.map((group, i) =>
+        squarify(
+          group.tiles.map((tile) => tile.value),
+          // Groups are a little further apart than tiles.
+          grouped ? inset(areas[i]!, 0.5) : areas[i]!,
+        ).map((box) => inset(box, 0.5)),
+      );
+      laidOut = { size, boxes };
+    }
+    return laidOut.boxes;
+  };
+
+  const series = groups.map((group, i): CustomSeriesOption => {
+    const color = colors[i]!;
+    const parsed = parseColor(color);
+    const textColor = parsed ? readableText(parsed) : '#ffffff';
+    return {
+      type: 'custom',
+      name: group.name,
+      coordinateSystem: 'none',
+      itemStyle: { color },
+      data: group.tiles.map((tile) => tile.value),
+      renderItem: ({ dataIndex }, api) => {
+        const box = boxesFor(api.getWidth(), api.getHeight())[i]![dataIndex]!;
+        const tile = group.tiles[dataIndex]!;
+        const lines = showLabels
+          ? tileLabel(
+              tile.name,
+              { name: null, 'name-value': value(tile.text), 'name-percent': percent(tile.value / total) }[content],
+              box,
+            )
+          : [];
+        return {
+          type: 'group',
+          children: [
+            { type: 'rect', shape: box, style: { fill: color }, emphasis: { style: { opacity: 0.85 } } },
+            ...lines.map((text, line) => ({
+              type: 'text' as const,
+              style: {
+                text,
+                x: box.x + labelPadding,
+                y: box.y + labelPadding + line * labelLine,
+                width: box.width - 2 * labelPadding,
+                overflow: 'truncate' as const,
+                ellipsis: '…',
+                fill: textColor,
+                fontSize: 12,
+                fontFamily,
+              },
+            })),
+          ],
+        };
+      },
+    };
+  });
+
+  return {
+    textStyle: { fontFamily },
+    title: compileTitle(config, theme),
+    // Hiding a group would leave percentages that don't match what's shown.
+    legend: { ...legend, selectedMode: false, ...(side === 'top' && { top: titleHeight }) },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: 'item',
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => treemapTooltipContent(chart, colors, theme, params),
+    },
+    series,
+  };
+}
+
+/**
+ * The lines of a tile's label that fit it. A long name is shortened with an
+ * ellipsis, but a value is whole or left out, since part of a number looks like
+ * another number.
+ */
+export function tileLabel(name: string, value: string | null, box: Box): string[] {
+  const width = box.width - 2 * labelPadding;
+  const height = box.height - 2 * labelPadding;
+  if (height < labelLine - 2 || width < Math.min(shortestLabel, name.length * digitWidth)) {
+    return [];
+  }
+  const fits = value !== null && height >= 2 * labelLine - 2 && width >= value.length * digitWidth;
+  return fits ? [name, value] : [name];
 }
 
 function compileFunnel(chart: ResolvedFunnelChart, theme: ChartTheme): EChartsCoreOption {

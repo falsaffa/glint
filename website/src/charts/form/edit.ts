@@ -7,6 +7,7 @@ import type {
   TableChartConfig,
   TableColumnConfig,
   ScatterChartConfig,
+  TreemapChartConfig,
   ShadeConfig,
   SeriesChartConfig,
   SeriesConfig,
@@ -71,6 +72,20 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
         }
       });
     }
+  }
+  if (top === 'groupBy' && index === 'column' && next.type === 'treemap') {
+    // Names and colors belong to the old column's values. A legend and several
+    // colors only work with groups, and one color only without them.
+    const treemap: TreemapChartConfig = { ...next };
+    if (typeof value === 'string') {
+      treemap.groupBy = { column: value };
+      delete treemap.color;
+    } else {
+      delete treemap.groupBy;
+      delete treemap.colors;
+      delete treemap.legend;
+    }
+    next = treemap;
   }
   if (top === 'columns' && typeof index === 'number' && field === 'shade' && next.type === 'table' && next.columns) {
     // An empty shade isn't nothing: it's shaded, with every setting at its default.
@@ -255,7 +270,7 @@ export function removeItem<T extends ChartConfig>(config: T, list: List, index: 
 
 /** The columns a chart uses, by the part they play, so another type can use them for the same. */
 interface Roles {
-  /** Names things: X, slices, stages, or rows. */
+  /** Names things: X, slices, tiles, stages, or rows. */
   category?: string;
   /** Names things across the first: a matrix's columns. */
   category2?: string;
@@ -277,6 +292,8 @@ function rolesOf(config: ChartConfig): Roles {
       };
     case 'pie':
       return { category: config.slices.column, value: config.value.column, format: config.value.format };
+    case 'treemap':
+      return { category: config.tiles.column, value: config.value.column, format: config.value.format };
     case 'funnel':
       return { category: config.stages.column, value: config.value.column, format: config.value.format };
     case 'table':
@@ -310,7 +327,7 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
   }
   const { version, title } = config;
   const shared = { version, ...(title && { title }) };
-  // A funnel has neither a legend nor a list of colors, so these wait for a type that has them.
+  // Funnels and treemaps start with one color and no legend, so these wait for a type that has them.
   const legend = 'legend' in config && config.legend ? { legend: config.legend } : {};
   const colors = 'colors' in config && config.colors ? { colors: config.colors } : {};
   const hidden = 'tooltip' in config && config.tooltip?.show === false ? { tooltip: { show: false } } : {};
@@ -347,6 +364,16 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         value: { column: value, ...(format && { format }) },
       };
       return pie;
+    }
+    case 'treemap': {
+      const treemap: TreemapChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'treemap',
+        tiles: { column: category },
+        value: { column: value, ...(format && { format }) },
+      };
+      return treemap;
     }
     case 'scatter': {
       // Two measures: the second one, or another number column, goes across.

@@ -1,5 +1,5 @@
 import { parseColor, toHex, withContrast } from './colors';
-import type { ResolvedFunnelChart, ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart } from './resolve';
+import type { ResolvedFunnelChart, ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart, ResolvedTreemap } from './resolve';
 
 export interface ChartTheme {
   surface: string;
@@ -145,6 +145,11 @@ export function seriesColors(chart: ResolvedSeriesChart, theme: ChartTheme): str
 /** The color of each slice. */
 export function sliceColors(chart: ResolvedPieChart, theme: ChartTheme): string[] {
   return chart.slices.map((slice, i) => colorAt(i, slice.color, chart.config.colors, theme));
+}
+
+/** The color of each group of tiles. Without groups, there's one color for all. */
+export function tileColors(chart: ResolvedTreemap, theme: ChartTheme): string[] {
+  return chart.groups.map((group, i) => colorAt(i, group.color, chart.config.colors, theme));
 }
 
 /** The color of each stage: one color for all, since they're steps of one thing. */

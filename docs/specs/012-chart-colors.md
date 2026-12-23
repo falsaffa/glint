@@ -10,7 +10,7 @@ Some colors also carry a meaning: profit or loss, above or below target. The org
 
 ## Terms
 
-- **Chart colors:** the colors that series, slices, and groups take in order. There are 8, unless an admin adds more. The first is also the color of funnels, single-color scatter plots, and shading.
+- **Chart colors:** the colors that series, slices, and groups take in order. There are 8, unless an admin adds more. The first is also the color of funnels, treemaps without groups, single-color scatter plots, and shading.
 - **Positive** and **negative:** the colors for good and bad values. They're set separately from the 8, so changing one doesn't change the other.
 - **Glint's colors:** the built-in ones, listed in the [design system](../design-system/color.md#charts), used wherever the organization hasn't chosen.
 

@@ -15,7 +15,7 @@ export interface PictureColors {
   muted: string;
 }
 
-export type PictureType = 'series' | 'pie' | 'scatter' | 'funnel' | 'matrix' | 'table';
+export type PictureType = 'series' | 'pie' | 'treemap' | 'scatter' | 'funnel' | 'matrix' | 'table';
 
 interface Props {
   type: PictureType;
@@ -60,6 +60,22 @@ const pictures: Record<PictureType, (colors: PictureColors) => ReactNode> = {
       <path d="M48 32V6a26 26 0 0 1 24.7 34z" fill={palette[0]} />
       <path d="M48 32l24.7 8A26 26 0 0 1 30 50.8z" fill={palette[1]} />
       <path d="M48 32L30 50.8A26 26 0 0 1 48 6z" fill={palette[2]} />
+    </>
+  ),
+  treemap: ({ palette }) => (
+    <>
+      {[
+        [8, 6, 42, 30, 0],
+        [8, 38, 24, 20, 0],
+        [34, 38, 16, 20, 0],
+        [53, 6, 35, 18, 1],
+        [53, 26, 20, 11, 1],
+        [75, 26, 13, 11, 1],
+        [53, 40, 22, 18, 2],
+        [77, 40, 11, 18, 2],
+      ].map(([x, y, width, height, color], i) => (
+        <rect key={i} x={x} y={y} width={width} height={height} rx={1.5} fill={palette[color!]} />
+      ))}
     </>
   ),
   scatter: ({ palette, line }) => (

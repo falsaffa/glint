@@ -967,6 +967,278 @@
         },
         "type": {
           "type": "string",
+          "const": "treemap"
+        },
+        "tiles": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column that names the tiles."
+            },
+            "names": {
+              "description": "Names to show in place of values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "One tile for each row, the largest first."
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column with the size of each tile."
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "Each tile's area follows this column."
+        },
+        "groupBy": {
+          "description": "Puts tiles with the same value in a column side by side, in one color.",
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The name of a column in the query result."
+            },
+            "names": {
+              "description": "Names to show in place of values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "colors": {
+              "description": "Colors for particular groups.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
+              }
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "labels": {
+          "description": "Text on each tile that has room for it.",
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is true.",
+              "type": "boolean"
+            },
+            "content": {
+              "description": "The default is name-value.",
+              "type": "string",
+              "enum": [
+                "name",
+                "name-value",
+                "name-percent"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "color": {
+          "description": "The color of every tile, unless they are grouped. The default is the first chart color.",
+          "type": "string",
+          "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "colors": {
+          "description": "Colors for the groups, in order, the largest group first.",
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+            "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
+          }
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "tiles",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "legend": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is to show it when it tells things apart.",
+              "type": "boolean"
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "left",
+                "right"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
           "const": "scatter"
         },
         "x": {

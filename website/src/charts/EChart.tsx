@@ -1,4 +1,4 @@
-import { BarChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
+import { BarChart, CustomChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
 import {
   DataZoomComponent,
   GraphicComponent,
@@ -15,6 +15,7 @@ import { useEffect, useRef } from 'react';
 // Only the parts we use, which keeps the download small.
 register([
   BarChart,
+  CustomChart,
   LineChart,
   PieChart,
   ScatterChart,
