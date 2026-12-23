@@ -25,7 +25,7 @@ import (
 
 const (
 	connectTimeout    = 10 * time.Second
-	minimumVersion    = 14
+	minimumVersion    = 10
 	closeTimeout      = 5 * time.Second
 	cancelGracePeriod = 5 * time.Second
 )

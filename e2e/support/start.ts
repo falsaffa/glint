@@ -18,14 +18,22 @@ function psql(service: string, database: string, sql: string) {
 }
 
 function newDatabase(service: string, name: string) {
-  psql(service, 'postgres', `SET client_min_messages = warning;\nDROP DATABASE IF EXISTS ${name} WITH (FORCE);\nCREATE DATABASE ${name};`);
+  // Not DROP DATABASE … WITH (FORCE), which the source, on an old Postgres, doesn't have.
+  psql(
+    service,
+    'postgres',
+    `SET client_min_messages = warning;
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${name}' AND pid <> pg_backend_pid();
+DROP DATABASE IF EXISTS ${name};
+CREATE DATABASE ${name};`,
+  );
 }
 
 // First, since it fails if another run has the port. That run's databases are then left alone.
 const provider = await startProvider();
 newDatabase('postgres-test', 'glint_e2e');
-newDatabase('source-test', 'glint_e2e_source');
-psql('source-test', 'glint_e2e_source', readFileSync(new URL('sample.sql', import.meta.url), 'utf8'));
+newDatabase('source-oldest', 'glint_e2e_source');
+psql('source-oldest', 'glint_e2e_source', readFileSync(new URL('sample.sql', import.meta.url), 'utf8'));
 
 // Kept out of the test results, and shown if Glint stops by itself.
 const state = new URL('../.state/', import.meta.url).pathname;

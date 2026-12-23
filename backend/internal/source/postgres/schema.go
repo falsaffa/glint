@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -104,6 +106,18 @@ func readTables(ctx context.Context, tx pgx.Tx, s *source.Schema) error {
 	return err
 }
 
+// onlyOwn leaves out the copies of a partitioned table's foreign keys that
+// Postgres 11 and newer make for each partition. Postgres 10 has neither them
+// nor the column that tells them apart.
+func onlyOwn(tx pgx.Tx) string {
+	// Such as "10.23" or "16.4 (Debian 16.4-1)".
+	major, _, _ := strings.Cut(tx.Conn().PgConn().ParameterStatus("server_version"), ".")
+	if n, err := strconv.Atoi(major); err == nil && n < 11 {
+		return ""
+	}
+	return " AND fk.conparentid = 0"
+}
+
 func readForeignKeys(ctx context.Context, tx pgx.Tx, s *source.Schema) error {
 	rows, err := tx.Query(ctx, visible+`
 		SELECT fk.conname, v.nspname, v.relname,
@@ -123,7 +137,7 @@ func readForeignKeys(ctx context.Context, tx pgx.Tx, s *source.Schema) error {
 		FROM pg_catalog.pg_constraint fk
 		JOIN visible v ON v.oid = fk.conrelid
 		JOIN visible target ON target.oid = fk.confrelid
-		WHERE fk.contype = 'f' AND fk.conparentid = 0
+		WHERE fk.contype = 'f'`+onlyOwn(tx)+`
 		ORDER BY v.nspname, v.relname, fk.conname`)
 	if err != nil {
 		return err

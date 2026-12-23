@@ -22,7 +22,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 - Multiple organizations in one instance. Glint is single-tenant, so nothing in the Glint database is keyed by organization.
 - AI querying, MCP, and the context layer (glossary, metrics, segments)
 - Charts, dashboards, saved questions, and query history
-- Source databases other than Postgres 14 and newer
+- Source databases other than Postgres. This pass needed version 14 or newer; Glint now supports Postgres 10 and newer
 - SSH tunnels and client certificates
 - Scheduled schema syncs
 - Roles and per-connection permissions. Every signed-in user can manage and query every connection.
@@ -132,7 +132,7 @@ The sign-in redirect and provider callback are plain HTTP endpoints, `/auth/{pro
 - [x] A query returning more than 10,000 rows is cut off and labelled as truncated.
 - [x] No source rows are written to the Glint database, NATS, or logs.
 
-Backend criteria are covered by integration tests against a real Postgres, including version 14 as the source, and a test OpenID Connect provider. Sign-in with a real PocketID is checked by hand.
+Backend criteria are covered by integration tests against a real Postgres, including the oldest supported version, now 10, as the source, and a test OpenID Connect provider. Sign-in with a real PocketID is checked by hand.
 
 ## Build Order
 

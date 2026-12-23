@@ -67,7 +67,9 @@ test('HTML in a query’s results and errors shows as text', async ({ page, data
 
   await sql.fill(`SELECT '${html}'::int`);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(page.getByText(`invalid input syntax for type integer: "${html}"`)).toBeVisible();
+  // Newer Postgres says "for type integer". The sample database, on the oldest supported, doesn't.
+  const error = (words: string) => page.getByText(`invalid input syntax for ${words}: "${html}"`);
+  await expect(error('type integer').or(error('integer'))).toBeVisible();
   await expectOnlyText(page);
 });
 

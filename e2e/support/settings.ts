@@ -14,7 +14,7 @@ export const bigQueryURL = `http://localhost:${bigQueryPort}`;
 export const identityProvider = { id: 'acme-sso', name: 'Acme SSO', issuer: providerURL };
 
 /** The stand-in for a customer's database, as Glint connects to it. */
-export const sampleDatabase = { host: 'localhost', port: 5434, database: 'glint_e2e_source', username: 'glint', password: 'test' };
+export const sampleDatabase = { host: 'localhost', port: 5435, database: 'glint_e2e_source', username: 'glint', password: 'test' };
 
 /** Whose key it gives out, and the project that's from. */
 export const bigQuery = { project: 'glint-test-shop', account: 'glint@glint-test-shop.iam.gserviceaccount.com' };
