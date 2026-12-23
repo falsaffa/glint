@@ -110,7 +110,7 @@ export function QueryPage() {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
-          {role === 'admin' && <Text>Connect a Postgres database to start querying.</Text>}
+          {role === 'admin' && <Text>Connect a database to start querying.</Text>}
           <AddConnection />
         </Stack>
       </Card>

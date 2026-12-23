@@ -3,12 +3,18 @@ export const glintPort = 1238;
 export const rpcPort = 1239;
 export const mcpPort = 1240;
 export const pocketIDPort = 1241;
+export const bigQueryPort = 1242;
 
 export const glintURL = `http://localhost:${glintPort}`;
 export const pocketIDURL = `http://localhost:${pocketIDPort}`;
+/** The stand-in for Google. Its service account's key is at /key. */
+export const bigQueryURL = `http://localhost:${bigQueryPort}`;
 
 /** The stand-in for a customer's database, as Glint connects to it. */
 export const sampleDatabase = { host: 'localhost', port: 5434, database: 'glint_e2e_source', username: 'glint', password: 'test' };
+
+/** Whose key it gives out, and the project that's from. */
+export const bigQuery = { project: 'glint-test-shop', account: 'glint@glint-test-shop.iam.gserviceaccount.com' };
 
 /** The first person to sign in, whom Glint makes an admin. */
 export const admin = { email: 'ada@example.com', name: 'Ada Admin' };

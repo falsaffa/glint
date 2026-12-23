@@ -25,6 +25,9 @@ type Database interface {
 type Report struct {
 	// CanWrite is whether the user is able to change data.
 	CanWrite bool
+	// SeesNothing is whether there is no table for the user to read, when that's
+	// likely to be a mistake.
+	SeesNothing bool
 }
 
 // ConnectError is a failure to connect. Its message is written for the user.

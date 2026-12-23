@@ -14,6 +14,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 )
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
@@ -247,7 +248,12 @@ func (s *Service) tables(ctx context.Context, connectionID string) (filters.Tabl
 }
 
 // dialect is the kind of SQL a connection takes.
-func (c Connection) dialect() filters.Dialect { return filters.Postgres }
+func (c Connection) dialect() filters.Dialect {
+	if _, ok := c.Source.(bigquery.Config); ok {
+		return filters.BigQuery
+	}
+	return filters.Postgres
+}
 
 // applyFilters puts filter values into sql. Values become parameters, which
 // are written once the database says what type each column is.
