@@ -22,7 +22,7 @@ test('a chart added to a dashboard is still there after saving and reloading', a
   await expectDrawn(page.getByRole('region', { name: 'By region' }).getByRole('img'), barColor);
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await chooseFromMenu(page.getByRole('button', { name: 'Add chart' }), 'Copy a saved chart…');
+  await chooseFromMenu(page.getByRole('button', { name: 'Add', exact: true }), 'Copy a saved chart…');
   const dialog = page.getByRole('dialog', { name: 'Copy a saved chart' });
   await dialog.getByText(data.folder.name).click();
   await dialog.getByRole('button', { name: 'Monthly sales' }).click();
