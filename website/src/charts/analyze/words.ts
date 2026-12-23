@@ -145,7 +145,8 @@ function findFacts(analysis: Analysis, write: Writer): Fact[] {
   const moves = trend?.direction === 'increasing' || trend?.direction === 'decreasing';
   const different = latest !== null && latest.place !== 'inside';
   const last = values.at(-1);
-  // With one value for each week or month, the latest period is the latest value.
+  // A low day at the end of a low week adds nothing, and with one value for each week, they're the same.
+  const lastStandsOut = last?.far && !(different && last.place === latest.place);
   const single = analysis.step === 'week' || analysis.step === 'month';
 
   const latestFact: Fact | null = latest && {
@@ -154,14 +155,16 @@ function findFacts(analysis: Analysis, write: Writer): Fact[] {
     text: describeLatest(latest, analysis.step!, write),
     span: { from: latest.from, to: latest.to },
   };
+  // The analysis leaves a different last period out of the trend.
+  const uncounted = single ? `The latest ${analysis.step} isn’t counted.` : 'The last 7 days aren’t counted.';
   const trendFact: Fact | null = trend && {
     about: 'trend',
     title: directions[trend.direction],
-    text: describeTrend(trend, write),
+    text: different ? `${describeTrend(trend, write)} ${uncounted}` : describeTrend(trend, write),
   };
   const facts = [
     different && latestFact,
-    last?.far && !(single && different) && { about: 'value' as const, title: 'Different', text: describeValue(last, write), span: { from: last.at, to: last.at } },
+    lastStandsOut && { about: 'value' as const, title: 'Different', text: describeValue(last, write), span: { from: last.at, to: last.at } },
     change && { about: 'change' as const, title: 'Changed', text: describeChange(change, write), span: { from: change.at, to: last!.at } },
     moves && trendFact,
     !different && latestFact,

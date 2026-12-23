@@ -152,6 +152,13 @@ fn too_few_dates_say_how_many_are_needed() {
 }
 
 #[test]
+fn only_the_latest_values_of_a_very_long_chart_are_compared() {
+    let a = analyze(&request(Step::Day, &days(2_100), 95));
+    assert!(a.notes.contains(&Note::Latest { count: 2_000 }));
+    assert_eq!((a.values.len(), a.summary.unwrap().count), (2_000, 2_000));
+}
+
+#[test]
 fn small_counts_have_no_single_different_values() {
     let y: Vec<_> = values(&mut Chance::new(1), Noise::Count(1.0), Step::Day, 90).into_iter().map(Some).collect();
     let a = analyze(&request(Step::Day, &y, 95));
@@ -223,17 +230,6 @@ fn calendar_weeks_and_months_are_whole() {
     let weeks = of(PeriodKind::Week);
     assert_eq!((weeks.len(), weeks[0]), (12, ("2026-08-31", "2026-09-06")));
     assert_eq!(a.latest.unwrap().from, "2026-09-02");
-}
-
-#[test]
-fn a_week_can_be_different_without_any_day_standing_out() {
-    let mut y = days(90);
-    for v in &mut y[83..] {
-        *v = v.map(|v| v * 0.75);
-    }
-    let a = analyze(&request(Step::Day, &y, 95));
-    assert_eq!(a.latest.unwrap().place, Place::Below);
-    assert!(a.values.iter().all(|v| !v.far));
 }
 
 #[test]

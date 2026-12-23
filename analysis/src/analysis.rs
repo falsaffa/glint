@@ -468,6 +468,7 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
         Step::Month => vec![],
     };
     let slots: Vec<i64> = spots.iter().map(|s| s.slot).collect();
+    let positive = values.iter().all(|v| *v >= 0.0);
     let mut design = Design::new(spots, &kinds, None, true);
     if !design.suits(spots.len()) {
         analysis.limit = Some(Limit::History { have: in_days(spots.len() as i64), need: in_days(need) });
@@ -475,29 +476,48 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
     }
     let (scale, mut fit) = choose_scale(&values, &design, &slots);
 
+    // Once the latest period is known to be different, it doesn't say what's normal. Being at the end,
+    // it would tilt the trend, and so make the month before it look different too.
+    let last = slots[slots.len() - 1];
+    let first_of_latest = last - latest(step) + 1;
+    let judge = |design: &Design, kind, from, to, aside| {
+        judge_period(design, &scale, spots, &slots, step, chance, positive, kind, from, to, aside)
+    };
+    let normal_until = |latest: &Option<Period>| {
+        if latest.as_ref().is_some_and(|l| l.place != Place::Inside) { first_of_latest } else { i64::MAX }
+    };
+    // Fits the values before `aside`.
+    let refit = |design: &Design, aside| {
+        let kept = slots.partition_point(|slot| *slot < aside);
+        stats::fit(&design.rows[..kept], &scale.y[..kept], &slots[..kept], design.size, scale.least)
+    };
+
+    let aside = normal_until(&judge(&design, PeriodKind::Latest, first_of_latest, last, i64::MAX));
     if step == Step::Day && whole_months(spots) >= 3 {
         let more: Vec<PatternKind> = kinds.iter().copied().chain([PatternKind::PartOfMonth]).collect();
         let wider = Design::new(spots, &more, None, true);
         if wider.suits(spots.len()) {
-            let wider_fit = stats::fit(&wider.rows, &scale.y, &slots, wider.size, scale.least);
             let columns = wider.factors.last().map(Factor::columns).unwrap_or_default();
-            if stats::together_chance(&wider_fit, &columns) < PATTERN_CHANCE {
-                (kinds, design, fit) = (more, wider, wider_fit);
+            if stats::together_chance(&refit(&wider, aside), &columns) < PATTERN_CHANCE {
+                fit = refit(&wider, i64::MAX);
+                (kinds, design) = (more, wider);
             }
         }
     }
     // Judged before looking for a lasting change, which could explain some of the wandering away.
-    let wandering = wanders(&fit, spots.len());
+    let earlier = slots.partition_point(|slot| *slot < aside);
+    let wandering = wanders(&refit(&design, aside), earlier);
     if !wandering && let Some(slot) = find_change(spots, &kinds, &scale, &slots, &fit, latest(step)) {
         design = Design::new(spots, &kinds, Some(slot), true);
-        fit = stats::fit(&design.rows, &scale.y, &slots, design.size, scale.least);
     }
     if wandering {
         analysis.limit = Some(Limit::Wanders);
         return;
     }
+    analysis.latest = judge(&design, PeriodKind::Latest, first_of_latest, last, i64::MAX);
+    let aside = normal_until(&analysis.latest);
+    let fit = refit(&design, aside);
 
-    let positive = values.iter().all(|v| *v >= 0.0);
     let level = scale.back(stats::median(&(0..spots.len()).map(|i| design.trend(i, &fit.b)).collect::<Vec<_>>()));
     let share_of = (positive && level > 0.0).then_some(level);
     analysis.trend = Some(judge_trend(&fit, &scale, step, span, share_of, chance));
@@ -518,20 +538,10 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
         analysis.outside_by_chance = Some(chance * spots.len() as f64);
     }
 
-    let judge = |kind, from, to, aside| {
-        judge_period(&design, &scale, spots, &slots, step, chance, positive, kind, from, to, aside)
-    };
-    let last = slots[slots.len() - 1];
-    let first_of_latest = last - latest(step) + 1;
-    analysis.latest = judge(PeriodKind::Latest, first_of_latest, last, i64::MAX);
-    // Once the latest period is known to be different, it doesn't say what's normal for the others.
-    // Being at the end, it would tilt the trend, and so make the month before it look different too.
-    let different = analysis.latest.as_ref().is_some_and(|latest| latest.place != Place::Inside);
-    let aside = if different { first_of_latest } else { i64::MAX };
     if matches!(step, Step::Hour | Step::Day) {
         for kind in [PeriodKind::Week, PeriodKind::Month] {
             for (from, to) in calendar(spots, step, kind) {
-                analysis.periods.extend(judge(kind, from, to, aside));
+                analysis.periods.extend(judge(&design, kind, from, to, aside));
             }
         }
     }
@@ -754,10 +764,16 @@ fn judge_values(
     small: bool,
 ) -> Vec<Judged> {
     let n = spots.len();
-    let far = if small { vec![] } else { far_values(&fit.left, design.size, scale.least, FAR_CHANCE / n as f64) };
+    // The fit may leave out the latest ones, which then don't count toward the range either.
+    let kept = fit.left.len();
+    let mut far = if small { vec![] } else { far_values(&fit.left, design.size, scale.least, FAR_CHANCE / n as f64) };
     // Values far outside would widen everyone's range, so they don't count toward it.
-    let rest: Vec<f64> = (0..n).filter(|i| !far.contains(i)).map(|i| fit.left[i]).collect();
+    let rest: Vec<f64> = (0..kept).filter(|i| !far.contains(i)).map(|i| fit.left[i]).collect();
     let tails = stats::tails(&rest, design.size, scale.least);
+    if !small {
+        let limit = stats::t_limit(FAR_CHANCE / n as f64, tails.df.min(fit.df)) * tails.scale;
+        far.extend((kept..n).filter(|&i| (scale.y[i] - dot(&design.rows[i], &fit.b)).abs() > limit));
+    }
     let reach = stats::t_limit(chance, tails.df.min(fit.df)) * tails.scale;
     let floor = |v: f64| if positive { v.max(0.0) } else { v };
     (0..n)

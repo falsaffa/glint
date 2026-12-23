@@ -38,6 +38,13 @@ test('a low last week is different', () => {
   expect(answer.text).toMatch(/^Lower than expected\. The last 7 days, June 1 to 7, averaged .* is expected\.$/);
 });
 
+test('a low last week is said once, and isn’t called a trend', () => {
+  const { facts } = words(dailySales({ days: 98, change: (i) => (i >= 91 ? 0.5 : 1) }));
+  expect(facts.map(({ about }) => about)).toEqual(['trend']);
+  expect(facts[0]!.title).toMatch(/Steady|No clear trend/);
+  expect(facts[0]!.text).toMatch(/ The last 7 days aren’t counted\.$/);
+});
+
 test('a strange latest day is different, and comes after a different week', () => {
   const { answer } = words(dailySales({ days: 98, change: (i) => (i === 97 ? 0.4 : 1) }));
   expect(answer).toMatchObject({ about: 'value', title: 'Different' });

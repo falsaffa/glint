@@ -121,3 +121,29 @@ fn few_ordinary_weeks_and_months_look_different_even_beside_a_low_last_week() {
         }
     }
 }
+
+#[test]
+fn a_low_last_week_is_not_a_trend() {
+    for low in [0.8, 0.7, 0.5] {
+        for noise in [Noise::Plain(0.0), Noise::Plain(0.3), Noise::Percentage(0.25)] {
+            let all = charts(400, Step::Day, 90, noise, |i| if i >= 83 { low } else { 1.0 });
+            let trends = percent(&all, |a| trend(a, 0.05));
+            assert!(trends <= 9.0, "{noise:?}, last week times {low}: {trends}% have a trend");
+        }
+    }
+    // Nor does it hide in the range that it would widen.
+    let all = charts(400, Step::Day, 90, Noise::Plain(0.3), |i| if i >= 83 { 0.5 } else { 1.0 });
+    let below = |a: &Analysis| a.values.iter().skip(83).filter(|v| v.place == Some(Place::Below)).count();
+    assert!(percent(&all, |a| below(a) >= 6) >= 90.0);
+    // Nor does it look like values with no usual level.
+    let short = charts(400, Step::Day, 60, Noise::Plain(0.3), |i| if i >= 53 { 0.5 } else { 1.0 });
+    assert!(percent(&short, |a| a.limit == Some(Limit::Wanders)) <= 5.0);
+}
+
+#[test]
+fn a_week_can_be_different_without_any_day_standing_out() {
+    let mut all = charts(400, Step::Day, 90, Noise::Plain(0.0), |i| if i >= 83 { 0.8 } else { 1.0 });
+    all.retain(|a| a.latest.as_ref().is_some_and(|l| l.place == Place::Below));
+    assert!(all.len() >= 340);
+    assert!(percent(&all, |a| a.values[83..].iter().all(|v| !v.far)) >= 80.0);
+}
