@@ -55,6 +55,45 @@ test('a dashboard’s chart opens from its title, and saves to the dashboard', a
   await expect(page.getByRole('region', { name: 'Orders' }).getByRole('cell', { name: 'West' })).toBeVisible();
 });
 
+test('a dashboard’s chart opens from its title while its query still runs', async ({ page, data }) => {
+  const dashboard = await data.dashboard('Sales', { 'By region': samples.bars });
+  // The dashboard's own run never answers, as a slow query wouldn't yet.
+  let runs = 0;
+  await page.route('**/glint.v1.DashboardService/RunDashboardChart', async (route) => {
+    runs += 1;
+    if (runs > 1) {
+      await route.continue();
+    }
+  });
+  await page.goto(`/dashboards/${dashboard.id}`);
+  await expect.poll(() => runs).toBe(1);
+  await page.getByRole('region', { name: 'By region' }).getByRole('link', { name: 'By region' }).click();
+
+  await expect(page.getByRole('textbox', { name: 'Chart name' })).toHaveValue('By region');
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/ }), barColor);
+});
+
+test('a chart still running when another is edited loads after coming back', async ({ page, data }) => {
+  const dashboard = await data.dashboard('Sales', { 'By region': samples.bars, 'By month': samples.line });
+  // Neither of the dashboard's own runs answers, as slow queries wouldn't yet.
+  let runs = 0;
+  await page.route('**/glint.v1.DashboardService/RunDashboardChart', async (route) => {
+    runs += 1;
+    if (runs > 2) {
+      await route.continue();
+    }
+  });
+  await page.goto(`/dashboards/${dashboard.id}`);
+  await expect.poll(() => runs).toBe(2);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit By region' }).click();
+  await expect(page.getByRole('textbox', { name: 'Chart name' })).toHaveValue('By region');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  await expectDrawn(page.getByRole('region', { name: 'By region' }).getByRole('img'), barColor);
+  await expectDrawn(page.getByRole('region', { name: 'By month' }).getByRole('img'), lineColor);
+});
+
 test('a dashboard’s chart saved as a new chart leaves the dashboard as it was', async ({ page, data }) => {
   const dashboard = await data.dashboard('Sales', { 'By region': samples.bars });
   await page.goto(`/dashboards/${dashboard.id}`);
