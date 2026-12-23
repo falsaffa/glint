@@ -1,6 +1,6 @@
 # Distribution chart
 
-Status: Draft, with the decisions below
+Status: Being built, with the decisions below
 
 ## Goal
 
@@ -71,7 +71,11 @@ The chart's owner can instead choose a bar for each value, a bin width, or a num
 
 A value on an edge goes in the bin above it: $30.00 is in "$30 to $40". Whole numbers in bins are named by what they hold, such as "20–24".
 
-### Median and percentiles
+### Median, percentiles, and average
+
+They're off until the chart's owner turns them on, in the **Lines** section of the form, on the Visualization tab with the chart's other settings. A new distribution is only bars.
+
+With the median and the 25th, 75th, and 90th percentiles on:
 
 ```
               25%   Median   75%         90%
@@ -90,8 +94,9 @@ A value on an edge goes in the bin above it: $30.00 is in "$30 to $40". Whole nu
 This sketch shows order totals from 2,000 made-up orders, as a share of all orders.
 
 - The **median** is a solid line, with its name and value.
-- The **25th, 75th, and 90th percentiles** are thinner, dashed lines, each with its value. The owner can choose others, or none. The average can be added too, and is off by default because a long tail pulls it up.
-- When labels would overlap, they move to a second row. When there's still no room, such as in a small box on a dashboard, the median keeps its label and the others show theirs when pointed at.
+- **Percentiles** are thinner, dashed lines, each with its value. The form offers the 25th, 75th, and 90th, and takes any others.
+- The **average** is a dotted line. A long tail pulls it up, so it's often far from the middle.
+- When labels would overlap, they move to another row. When there's still no room, such as in a small box on a dashboard, the median keeps its label and the others leave theirs out.
 - With a bar for each value, a line is drawn at the center of its bar, or between two bars if it falls between them.
 - They're worked out from every value, before binning, so changing the bins never moves them. The method is the one that Excel's `PERCENTILE.INC` and Postgres's `percentile_cont` use, so the numbers match.
 
@@ -99,26 +104,35 @@ This sketch shows order totals from 2,000 made-up orders, as a share of all orde
 
 - The Y axis shows each bar's **share of the whole**, or the count if the owner prefers.
 - Pointing at a bar shows its range, its count, its share, and the running total. For example: "$40 to under $50. 248 orders, 12.4%. 50.3% are under $50."
-- The chart's description for screen readers gives the count, the median, and the percentiles.
+- The chart's description for screen readers gives the number of values, the range, and any lines that are on.
 
 ### More rows than Glint loads
 
-Glint loads at most 10,000 rows. For most charts, a cut-off result is incomplete. For this one it's **wrong**, and looks fine. In a test with 100,000 orders whose prices grew over time, the first 10,000 gave a median of $37. The true median was $49.
+Glint loads at most 10,000 rows. For most charts, a cut-off result is incomplete. For this one it can be **wrong**, and look fine. In a test with 100,000 orders whose prices grew over time, the first 10,000 gave a median of $37. The true median was $49.
 
-So a distribution is never drawn from part of a result. When a result is cut off, Glint asks the database to count the values instead, by wrapping the query:
+**What someone sees in the SQL editor is what runs.** So Glint never changes the query out of sight. It draws the rows it has, and says so beside the chart:
+
+> **This shows only the first 10,000 rows.** The query returns more, so the shape and the percentiles may be wrong. Counting each value in the SQL covers every row.
+>
+> [ Count in the SQL ]
+
+The button rewrites the query in the SQL editor, where one undo brings it back, and runs it:
 
 ```sql
-SELECT "total", count(*) FROM (
-  -- the query, as written
-) AS q GROUP BY 1
+SELECT total, count(*) AS count
+FROM (
+  SELECT total FROM orders
+) AS q
+GROUP BY total
+ORDER BY total
 ```
 
-This gives the exact chart and percentiles. A million test orders took 0.06 to 0.23 seconds, and the percentiles were the same as from the rows.
+It also sets the chart to take its counts from the new column. A million test orders took 0.06 to 0.23 seconds this way, and the percentiles were the same as from the rows.
 
-- It happens by itself, and the chart says so: "Counted from 1,000,000 rows".
-- Dashboards always ask this way, since they show no table of rows. They then load faster too.
-- It's still one read-only statement, with the same limits and filters.
-- If there are more than 10,000 different values, the chart shows an error that suggests rounding, such as `round(total)`. A million orders had 31,767 different amounts in cents, but only 732 in whole dollars.
+- The chart's filters keep working on the same conditions, which are now inside the parentheses.
+- The button is only for people who can change the SQL. Others, and dashboards, get the message without it.
+- When the result is already counted, and still has more than 10,000 different values, the message suggests rounding them instead, such as `round(total)`. A million orders had 31,767 different amounts in cents, but only 732 in whole dollars.
+- Some SQL can't go inside parentheses, such as `EXPLAIN`. The button isn't offered for it.
 
 ### When something's wrong
 
@@ -132,7 +146,6 @@ This gives the exact chart and percentiles. A million test orders took 0.06 to 0
 | Text with more than 50 different values | Error that suggests a table, or combining the smallest in the SQL |
 | Bins chosen by the owner would make more than 200 bars | Error that suggests a wider bin |
 | The values are dates or times | Error that suggests a bar chart by day or month |
-| The query can't be wrapped, such as `EXPLAIN`, or two columns share a name | Error that says why |
 
 ### Not in this pass
 
@@ -160,10 +173,10 @@ This adds a type, so the version stays 1 and saved charts stay valid.
     count?: number,                 // only with count
     from?: number, to?: number,     // the rest goes into the end bars
   },
-  markers?: {                       // only for numbers
-    median?: boolean,               // the default is true
-    percentiles?: number[],         // the default is [25, 75, 90]
-    average?: boolean,              // the default is false
+  markers?: {                       // only for numbers, and all off by default
+    median?: boolean,
+    percentiles?: number[],
+    average?: boolean,
   },
   measure?: 'share' | 'count',      // the default is share
   sort?: 'none' | 'descending',     // only for text
@@ -179,22 +192,23 @@ This adds a type, so the version stays 1 and saved charts stay valid.
 - All bars are one color, the first chart color, since they're parts of one thing. The lines use the text color, so they read on the bars in both modes.
 - In the type picker it comes after Scatter: "See how values spread out, and where the middle is." Switching to it takes the first number column, and keeps a scatter's X.
 
+- The callout and its button are on the Query page, which knows whether the SQL can change. Rewriting the SQL is a plain function with its own tests.
+
 ### Server
 
-- `RunQuery`, `RunChart`, and `RunDashboardChart` get an optional `count_by`: the column to count. The server applies the filters first, then wraps the SQL, and quotes the column's name.
-- It gives nobody more than they can see now. It only counts a result the caller may already read.
-- The wrapped query goes through `source.Query`, like any other. A semicolon at the end of the SQL has to go first, because it can't be inside the parentheses. Errors still point at the right place in the SQL as the user wrote it.
-- AI apps get `count_by` as part of the tools they have, and the new type from the published schema.
+Nothing changes, apart from the published schema that AI apps read.
 
 ## Acceptance Criteria
 
 - [ ] The gallery shows every example in light and dark, each opens at its own address, and the page never calls the API.
 - [ ] Moving the samples changes no existing screenshot, and Settings › Charts looks the same.
 - [ ] `SELECT total FROM orders` and Run give a distribution, with nothing else to set.
-- [ ] The same data as rows, as values with counts, and counted by the database gives the same chart.
+- [ ] The same data as rows, and as values with counts, gives the same chart.
+- [ ] No lines show until they're turned on, in the form or the JSON.
 - [ ] The median and percentiles match Postgres's `percentile_cont`.
 - [ ] Every value is in exactly one bar, so the counts add up to the population.
-- [ ] A distribution is never drawn from a cut-off result.
+- [ ] A distribution of a cut-off result says so wherever it's shown.
+- [ ] The button changes the SQL in the editor and nothing else runs. One undo brings the SQL back, and the chart's filters still work.
 - [ ] Every problem in the table above behaves as described.
 - [ ] It works on the Query page, saved charts, dashboards, and the gallery, in light and dark mode, and in the form and the JSON.
 - [ ] Text from a config or a query result only ever goes onto the canvas or into text nodes.
@@ -205,14 +219,13 @@ This adds a type, so the version stays 1 and saved charts stay valid.
 Each step is its own branch.
 
 1. **The gallery:** one set of samples, the cards, and an address for each example. This changes how the playground's end-to-end and screenshot tests find an example, but not what they check.
-2. **The chart:** bins, percentiles, drawing, tooltip, form, picker card, and the five examples in the gallery. A cut-off result shows an error for now. You can judge the look here, before it's anywhere else.
-3. **Suggesting it** on the Query page, with its end-to-end test.
-4. **Counting in the database,** for results of any size.
+2. **The chart:** bins, percentiles, drawing, tooltip, form, picker card, and the five examples in the gallery.
+3. **The Query page:** suggesting it, the callout for a cut-off result, and the button that counts in the SQL, with the end-to-end test.
 
-## Decisions to Confirm
+## Decisions
 
-1. **Lines at 25, 50, 75, and 90 by default.** The first three show where the middle half is, and 90 answers "what do nearly all come to?" Alternatively, only the median and 90, which is calmer.
-2. **The Y axis shows shares, not counts.** You asked what part of the total fits in each category, and this says it directly. Counts are in the tooltip, and one setting away.
-3. **A long tail is gathered into a last bar by default.** Without it, a few extreme values make the chart unreadable. The cost is that the last bar covers a wider range than the others, so it's set apart and labeled.
-4. **Glint counts in the database when there are too many rows.** This is the first time a chart changes the query that runs. Alternatively, it could only explain how to count in the SQL, which is less work, but brings back what this chart is meant to remove.
-5. **Text values get bars and shares, without a median.** Alternatively, only numbers are allowed, and text stays a bar chart with SQL.
+1. **No lines by default.** The median, percentiles, and average are each turned on in the form.
+2. **The Y axis shows shares, not counts.** It says directly what part of the total fits in each category. Counts are in the tooltip, and one setting away.
+3. **A long tail is gathered into a last bar by default.** Without it, a few extreme values make the chart unreadable. That bar covers a wider range than the others, so it's set apart and labeled.
+4. **Glint never changes the SQL out of sight.** A cut-off result gets a callout, with a button that rewrites the SQL in the editor. An earlier draft counted in the database by itself.
+5. **Text values get bars and shares, without a median.**
