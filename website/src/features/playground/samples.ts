@@ -1,3 +1,4 @@
+import { dailySales } from '../../charts/analyze/dailySales';
 import type { ChartConfig } from '../../charts/config';
 import type { ChartData } from '../../charts/resolve';
 
@@ -38,6 +39,9 @@ export const sampleData: ChartData = {
     ['2026-06-08', 'Q2', '10', '36950.20', '99', '205', '0.0349'],
   ],
 };
+
+/** Made-up daily sales: 14 weeks, with one day far below the others, and a lower last week. */
+export const dailyData = dailySales({ days: 98, change: (i) => (i === 40 ? 0.35 : i >= 91 ? 0.75 : 1) });
 
 /** Made-up revenue by sales channel, for the pie. */
 export const channelData: ChartData = {
@@ -264,6 +268,18 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
       ],
       zoom: true,
     },
+  },
+  {
+    name: 'Daily sales',
+    config: {
+      version: 1,
+      type: 'series',
+      title: { text: 'Daily sales', subtitle: 'Made up, to try Analyze on' },
+      x: { column: 'day' },
+      y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
+      series: [{ type: 'line', column: 'sales' }],
+    },
+    data: dailyData,
   },
   {
     name: 'Pie',

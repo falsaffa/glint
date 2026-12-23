@@ -1,5 +1,5 @@
-import type { SeriesChartConfig, ValueFormat } from '../config';
-import { formatTime, numberFormatter, parseTime } from '../format';
+import type { SeriesChartConfig } from '../config';
+import { amountFormatter, formatTime, parseTime } from '../format';
 import type { Analysis, Change, Judged, Limit, Note, Pattern, Period, Range, Step, Trend } from './analysis';
 
 /*
@@ -51,25 +51,6 @@ export interface Writer {
 const each: Record<Step, string> = { hour: 'an hour', day: 'a day', week: 'a week', month: 'a month' };
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** Writes amounts as the series' axis does, but without shortening them, and to 3 digits at least. */
-function amounts(format: ValueFormat | undefined): (value: number) => string {
-  const full = format && 'compact' in format ? { ...format, compact: false } : (format ?? { type: 'number' as const });
-  if (full.decimals !== undefined) {
-    return numberFormatter(full);
-  }
-  const most = full.type === 'percent' ? 2 : 0;
-  return (value) => {
-    if (value === 0) {
-      return numberFormatter({ ...full, decimals: 0 })(0);
-    }
-    const digits = Math.floor(Math.log10(Math.abs(value)));
-    const rounded = Number(value.toFixed(Math.min(20, Math.max(0, 2 - digits))));
-    const shown = Math.min(10, Math.max(0, (String(rounded).split('.')[1]?.length ?? 0) - most));
-    // Money has either no cents or two.
-    return numberFormatter({ ...full, decimals: full.type === 'currency' && shown === 1 ? 2 : shown })(rounded);
-  };
-}
-
 /** A share without its sign, such as "14%", "4.3%", or "0.2%". */
 export function percent(share: number): string {
   const size = Math.abs(share);
@@ -78,7 +59,7 @@ export function percent(share: number): string {
 
 export function writer(analysis: Analysis, config: SeriesChartConfig): Writer {
   const axis = config.series[analysis.settings?.series ?? 0]?.axis;
-  const amount = amounts((config.y?.find(({ id }) => id === axis) ?? config.y?.[0])?.format);
+  const amount = amountFormatter((config.y?.find(({ id }) => id === axis) ?? config.y?.[0])?.format);
   const { step, values, summary } = analysis;
   const seen = values.length > 0 ? [values[0]!.at, values.at(-1)!.at] : [summary?.lowest.at, summary?.highest.at];
   const years = new Set(seen.map((at) => at?.slice(0, 4)));

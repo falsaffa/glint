@@ -1,16 +1,16 @@
 import { Center, Text } from '@mantine/core';
 import { createSelector } from '@reduxjs/toolkit';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 
 import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
 import { hourNow } from '../../charts/analyze/clock';
-import type { Choices } from '../../charts/analyze/analysis';
+import type { AnalyzeSettings } from '../../charts/analyze/analysis';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
 import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
-import { analyzeChosen, chartEdited } from './querySlice';
+import { analyzeChanged, chartEdited } from './querySlice';
 
 /*
  * The two halves of the chart view: the editor beside the SQL, and the chart
@@ -51,28 +51,37 @@ export function QueryChartEditor() {
   );
 }
 
-export function QueryChart() {
+/** The chart, with the lines chosen under Analyze while that's open. */
+export function QueryChart({ analyzing }: { analyzing: boolean }) {
+  const analyze = useAnalyze();
   const { data, chart } = useAppSelector(selectChart);
   if (data?.rows.length === 0) {
     return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
   }
   if (chart) {
-    return <ChartPreview checked={chart.checked} height="fill" />;
+    return <ChartPreview checked={chart.checked} height="fill" analyze={analyzing ? analyze : null} />;
   }
   return <Message>Run a query to see its chart.</Message>;
+}
+
+/** What's chosen under Analyze, for the panel and the chart. */
+function useAnalyze() {
+  const settings = useAppSelector((state) => state.query.analyze);
+  // Someone who can only view the chart may not see its database, and so not its time zone.
+  const timeZone = useAppSelector(
+    ({ connections, query }) =>
+      connections.items?.find(({ id }) => id === (query.ranOn ?? query.connectionId))?.timeZone,
+  );
+  const now = hourNow(timeZone);
+  return useMemo(() => ({ settings, now }), [settings, now]);
 }
 
 /** What the chart's values say. It works on the results already on the page. */
 export function QueryAnalysis() {
   const dispatch = useAppDispatch();
   const { data, chart } = useAppSelector(selectChart);
-  const choices = useAppSelector((state) => state.query.analyze);
-  const change = useCallback((next: Choices) => dispatch(analyzeChosen(next)), [dispatch]);
-  // Someone who can only view the chart may not see its database, and so not its time zone.
-  const timeZone = useAppSelector(
-    ({ connections, query }) =>
-      connections.items?.find(({ id }) => id === (query.ranOn ?? query.connectionId))?.timeZone,
-  );
+  const { settings, now } = useAnalyze();
+  const change = useCallback((next: AnalyzeSettings) => dispatch(analyzeChanged(next)), [dispatch]);
 
   if (!data || !chart) {
     return <Message>Run a query to analyze its chart.</Message>;
@@ -83,9 +92,9 @@ export function QueryAnalysis() {
   return (
     <AnalyzePanel
       {...chart.checked.drawable}
-      now={hourNow(timeZone)}
-      choices={choices}
-      onChoicesChange={change}
+      now={now}
+      settings={settings}
+      onChange={change}
     />
   );
 }

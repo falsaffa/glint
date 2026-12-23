@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { chartClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import type { Choices } from '../../charts/analyze/analysis';
+import { firstSettings, type AnalyzeSettings } from '../../charts/analyze/analysis';
 import type { ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
@@ -137,7 +137,7 @@ interface QueryState {
   /** The chart, once the user has changed it. Until then, each result gets a suggested one. */
   chart: ChartDraft | null;
   /** What's chosen under Analyze for this viewing. It isn't a change to the chart. */
-  analyze: Choices;
+  analyze: AnalyzeSettings;
   filters: FiltersState;
 }
 
@@ -154,7 +154,7 @@ const initialState: QueryState = {
   outcome: null,
   view: 'table',
   chart: null,
-  analyze: {},
+  analyze: firstSettings,
   filters: noFilters,
 };
 
@@ -310,7 +310,7 @@ const querySlice = createSlice({
     chartEdited: (state, { payload }: PayloadAction<ChartDraft>) => {
       state.chart = payload;
     },
-    analyzeChosen: (state, { payload }: PayloadAction<Choices>) => {
+    analyzeChanged: (state, { payload }: PayloadAction<AnalyzeSettings>) => {
       state.analyze = payload;
     },
     nameChanged: (state, { payload }: PayloadAction<string>) => {
@@ -327,7 +327,7 @@ const querySlice = createSlice({
     chartOpened: (state, { payload }: PayloadAction<SavedChart>) => {
       state.filters = noFilters;
       restore(state, payload);
-      state.analyze = {};
+      state.analyze = firstSettings;
       state.running = null;
       state.ranOn = null;
       state.outcome = null;
@@ -507,7 +507,7 @@ export const {
   sqlChanged,
   viewChanged,
   chartEdited,
-  analyzeChosen,
+  analyzeChanged,
   runDiscarded,
   nameChanged,
   descriptionChanged,

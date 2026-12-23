@@ -20,6 +20,17 @@ export interface Choices {
   missingDates?: MissingDates;
 }
 
+/** What can be drawn on the chart. */
+export const lineNames = ['range', 'outside', 'trend', 'average', 'median'] as const;
+export type LineName = (typeof lineNames)[number];
+
+/** Everything chosen under Analyze. */
+export interface AnalyzeSettings extends Choices {
+  show: LineName[];
+}
+
+export const firstSettings: AnalyzeSettings = { show: ['range', 'outside', 'trend'] };
+
 export interface AnalysisRequest {
   config: ChartConfig;
   data: ChartData;

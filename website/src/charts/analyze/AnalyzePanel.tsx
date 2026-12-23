@@ -19,8 +19,9 @@ import { useMemo, useState, type ReactNode } from 'react';
 
 import { InfoIcon } from '../../components/icons';
 import type { ChartConfig, SeriesChartConfig } from '../config';
-import { resolveChart, type ChartData } from '../resolve';
-import type { Analysis, Choices, Confidence } from './analysis';
+import type { ChartData } from '../resolve';
+import { lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName } from './analysis';
+import { chosenSeries, listSeries, makeRequest } from './request';
 import { useAnalysis } from './useAnalysis';
 import { describe, describeValue, writer, type PatternWords } from './words';
 
@@ -29,8 +30,8 @@ interface Props {
   data: ChartData;
   /** From hourNow. */
   now: string;
-  choices: Choices;
-  onChoicesChange: (choices: Choices) => void;
+  settings: AnalyzeSettings;
+  onChange: (settings: AnalyzeSettings) => void;
 }
 
 /** Says what a bar or line chart's values add up to: what's typical, expected, different, and changing. */
@@ -49,22 +50,12 @@ export function AnalyzePanel(props: Props) {
   );
 }
 
-function SeriesPanel({ config, data, now, choices: chosen, onChoicesChange }: Props & { config: SeriesChartConfig }) {
+function SeriesPanel({ config, data, now, settings, onChange }: Props & { config: SeriesChartConfig }) {
   const series = useMemo(() => listSeries(config, data), [config, data]);
-  // The chart may have changed since a series was chosen.
-  const current = series.find(({ value }) => value === seriesKey(chosen.series ?? 0, chosen.group ?? null)) ?? series[0];
-  const { confidence, missingDates } = chosen;
-  const request = useMemo(
-    () => ({
-      config,
-      data,
-      now,
-      choices: { series: current?.series, group: current?.group ?? undefined, confidence, missingDates },
-    }),
-    [config, data, now, current, confidence, missingDates],
-  );
+  const current = chosenSeries(series, settings);
+  const request = useMemo(() => makeRequest(config, data, now, settings), [config, data, now, settings]);
   const state = useAnalysis(request);
-  const change = (choices: Partial<Choices>) => onChoicesChange({ ...chosen, ...choices });
+  const change = (some: Partial<AnalyzeSettings>) => onChange({ ...settings, ...some });
 
   return (
     // Room for the focus rings at the edges.
@@ -90,7 +81,7 @@ function SeriesPanel({ config, data, now, choices: chosen, onChoicesChange }: Pr
           </Button>
         </Alert>
       )}
-      {state?.status === 'done' && <Answers analysis={state.analysis} config={config} onChange={change} />}
+      {state?.status === 'done' && <Answers analysis={state.analysis} config={config} show={settings.show} onChange={change} />}
     </Stack>
   );
 }
@@ -98,10 +89,11 @@ function SeriesPanel({ config, data, now, choices: chosen, onChoicesChange }: Pr
 interface AnswersProps {
   analysis: Analysis;
   config: SeriesChartConfig;
-  onChange: (choices: Partial<Choices>) => void;
+  show: LineName[];
+  onChange: (settings: Partial<AnalyzeSettings>) => void;
 }
 
-function Answers({ analysis, config, onChange }: AnswersProps) {
+function Answers({ analysis, config, show, onChange }: AnswersProps) {
   const words = useMemo(() => describe(analysis, config), [analysis, config]);
   const { settings, limit, notes, step } = analysis;
   const missing = limit?.code === 'sparse' || notes.some(({ code }) => code === 'missingSkipped' || code === 'missingZero');
@@ -120,6 +112,18 @@ function Answers({ analysis, config, onChange }: AnswersProps) {
         <ConfidenceChoice value={settings.confidence} onChange={(confidence) => onChange({ confidence })}>
           {words.confidence}
         </ConfidenceChoice>
+      )}
+
+      {analysis.summary && settings && (
+        <Section title="On the chart">
+          {config.series[settings.series]!.stack === undefined ? (
+            <Lines names={compared ? lineNames : ['average', 'median']} show={show} onChange={onChange} />
+          ) : (
+            <Text size="sm" c="dimmed">
+              This series is stacked, so its values don’t start at zero, and lines would be at the wrong height.
+            </Text>
+          )}
+        </Section>
       )}
 
       {words.facts.map(({ about, title, text }) => (
@@ -182,6 +186,30 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </Stack>
   );
+}
+
+const lineLabels: Record<LineName, string> = {
+  range: 'Expected range',
+  outside: 'Values outside it',
+  trend: 'Trend',
+  average: 'Average',
+  median: 'Median',
+};
+
+function Lines({ names, show, onChange }: Pick<AnswersProps, 'show' | 'onChange'> & { names: readonly LineName[] }) {
+  return names.map((name) => (
+    <Switch
+      key={name}
+      size="sm"
+      label={lineLabels[name]}
+      checked={show.includes(name)}
+      onChange={(event) => {
+        const on = event.currentTarget.checked;
+        // In the same order, however they're turned on.
+        onChange({ show: lineNames.filter((other) => (other === name ? on : show.includes(other))) });
+      }}
+    />
+  ));
 }
 
 const levels: Confidence[] = [90, 95, 99];
@@ -299,21 +327,4 @@ function Pairs({ label, pairs }: { label: string; pairs: [name: string, value: s
       </Table.Tbody>
     </Table>
   );
-}
-
-const seriesKey = (series: number, group: string | null) => JSON.stringify([series, group]);
-
-/** The chart's series, by the names it draws them with. */
-function listSeries(config: SeriesChartConfig, data: ChartData) {
-  const resolved = resolveChart(config, data);
-  if (!resolved.ok || resolved.value.type !== 'series') {
-    return [];
-  }
-  const { config: drawn, series } = resolved.value;
-  const listed = series.map(({ name, config: own, group }) => {
-    const index = drawn.series.indexOf(own);
-    return { value: seriesKey(index, group), label: name, series: index, group };
-  });
-  // The text "null" and NULL are the same group to the analysis.
-  return listed.filter(({ value }, i) => listed.findIndex((other) => other.value === value) === i);
 }

@@ -509,7 +509,7 @@ export function Workspace({
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
-              {!otherDatabase && <Results />}
+              {!otherDatabase && <Results analyzing={tab === 'analyze'} />}
             </Box>
           </Stack>
         </Splitter.Pane>
@@ -712,7 +712,7 @@ function ChartViewer() {
           </Box>
         )}
         <Box flex={1} miw={0} h={{ base: '60dvh', md: '100%' }} style={{ overflow: 'auto' }}>
-          <Results />
+          <Results analyzing={analyzing} />
         </Box>
       </Flex>
     </Stack>
@@ -730,7 +730,7 @@ type LeftTab = 'chart' | 'connection' | 'visualization' | 'analyze';
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
 
-function Results() {
+function Results({ analyzing }: { analyzing: boolean }) {
   const { running, outcome, view } = useAppSelector((state) => state.query);
 
   if (outcome?.kind === 'result') {
@@ -741,7 +741,7 @@ function Results() {
         ) : (
           <Card withBorder padding="md" h="100%">
             <Suspense fallback={<Loading label="Loading the chart" />}>
-              <QueryChart />
+              <QueryChart analyzing={analyzing} />
             </Suspense>
           </Card>
         )}

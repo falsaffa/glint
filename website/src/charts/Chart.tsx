@@ -1,6 +1,10 @@
 import { Alert, Box, Center, List, Loader, Stack } from '@mantine/core';
 import { lazy, memo, Suspense, useMemo } from 'react';
 
+import type { AnalyzeSettings } from './analyze/analysis';
+import { makeOverlay } from './analyze/overlay';
+import { makeRequest } from './analyze/request';
+import { useAnalysis } from './analyze/useAnalysis';
 import { useChartTheme } from './ChartColorsProvider';
 import { compileChart } from './compile';
 import type { ChartConfig } from './config';
@@ -17,18 +21,44 @@ interface Props {
   height?: number | 'fill';
   /** The least height to fill, in pixels. */
   minHeight?: number;
+  /** What to draw of an analysis. */
+  analyze?: ChartAnalysis | null;
+}
+
+/** Keep it the same between renders, such as with useMemo. */
+export interface ChartAnalysis {
+  settings: AnalyzeSettings;
+  /** From hourNow. */
+  now: string;
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
-export const Chart = memo(function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
+export const Chart = memo(function Chart({ config, data, height = 420, minHeight = 240, analyze = null }: Props) {
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
+  // The lines appear once they're worked out. Until then, the chart is drawn without them.
+  const request = useMemo(() => {
+    if (!analyze || analyze.settings.show.length === 0 || config.type !== 'series') {
+      return null;
+    }
+    return makeRequest(config, data, analyze.now, analyze.settings);
+  }, [config, data, analyze]);
+  const state = useAnalysis(request);
+  const analysis = state?.status === 'done' ? state.analysis : null;
+  const show = analyze?.settings.show;
+  const overlay = useMemo(
+    () =>
+      analysis && show && resolved.ok && resolved.value.type === 'series'
+        ? makeOverlay(resolved.value, analysis, show)
+        : null,
+    [analysis, show, resolved],
+  );
   const option = useMemo(
     () =>
       resolved.ok && resolved.value.type !== 'table' && resolved.value.type !== 'matrix'
-        ? compileChart(resolved.value, theme)
+        ? compileChart(resolved.value, theme, overlay)
         : null,
-    [resolved, theme],
+    [resolved, theme, overlay],
   );
 
   if (!resolved.ok) {

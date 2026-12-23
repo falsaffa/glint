@@ -7,9 +7,10 @@ import type {
 } from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
+import type { Overlay } from './analyze/overlay';
 import { contrast, parseColor, readableText } from './colors';
 import type { SeriesChartConfig, YAxisConfig } from './config';
-import { numberFormatter } from './format';
+import { amountFormatter, numberFormatter } from './format';
 import {
   stageShares,
   type Point,
@@ -38,11 +39,11 @@ const fontFamily =
 /** Above this many bars, details such as gaps and round ends only get in the way. */
 const maxDetailedBars = 1000;
 
-/** Step 3: turns a resolved chart into ECharts options. */
-export function compileChart(chart: DrawnChart, theme: ChartTheme): EChartsCoreOption {
+/** Step 3: turns a resolved chart into ECharts options, with what an analysis adds to it, if anything. */
+export function compileChart(chart: DrawnChart, theme: ChartTheme, overlay: Overlay | null = null): EChartsCoreOption {
   switch (chart.type) {
     case 'series':
-      return compileSeriesChart(chart, theme);
+      return compileSeriesChart(chart, theme, overlay);
     case 'pie':
       return compilePie(chart, theme);
     case 'treemap':
@@ -54,7 +55,7 @@ export function compileChart(chart: DrawnChart, theme: ChartTheme): EChartsCoreO
   }
 }
 
-function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): EChartsCoreOption {
+function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme, overlay: Overlay | null): EChartsCoreOption {
   const { config, series } = chart;
   const horizontal = config.orientation === 'horizontal';
   const colors = seriesColors(chart, theme);
@@ -65,7 +66,8 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): ECha
   const { titleHeight, legendSpace, sideSpace } = layout(config, legend.show);
   const side = config.legend?.position ?? 'top';
   // Reference lines on a horizontal chart have their labels above it.
-  const linesOnTop = horizontal && (config.referenceLines?.length ?? 0) > 0;
+  const linesOnTop = horizontal && (config.referenceLines?.length ?? 0) + (overlay?.lines.length ?? 0) > 0;
+  const topSpace = linesOnTop ? (overlay && overlay.lines.length > 1 ? 44 : 28) : 8;
 
   return {
     animationDuration: 300,
@@ -78,7 +80,7 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): ECha
       // Measure from the outside of the axis labels and names, not from the axes.
       outerBoundsMode: 'same',
       outerBoundsContain: 'all',
-      top: titleHeight + legendSpace('top') + (linesOnTop ? 28 : 8),
+      top: titleHeight + legendSpace('top') + topSpace,
       bottom: legendSpace('bottom') + (config.zoom && !horizontal ? 40 : 8),
       left: 8 + sideSpace('left'),
       right: 16 + sideSpace('right') + (config.zoom && horizontal ? 40 : 0),
@@ -94,14 +96,15 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme): ECha
       backgroundColor: theme.surface,
       borderColor: theme.axisLine,
       textStyle: { color: theme.text, fontSize: 13, fontFamily },
-      formatter: (params: unknown) => tooltipContent(chart, colors, theme, params),
+      formatter: (params: unknown) => tooltipContent(chart, colors, theme, params, overlay),
     },
     xAxis: horizontal ? y : x,
     yAxis: horizontal ? x : y,
     dataZoom: config.zoom ? compileZoom(horizontal, theme, legendSpace('bottom'), sideSpace('right')) : undefined,
     series: [
-      ...compileSeries(chart, colors, theme, horizontal),
+      ...compileSeries(chart, colors, theme, horizontal, overlay),
       ...compileReferenceLines(chart, theme, horizontal),
+      ...(overlay ? compileOverlay(chart, overlay, theme, horizontal) : []),
     ],
   };
 }
@@ -237,7 +240,13 @@ function labelOnBar(bar: string): string {
   return color && contrast(color, [255, 255, 255]) < 2 ? '#000000' : '#ffffff';
 }
 
-function compileSeries(chart: ResolvedSeriesChart, colors: string[], theme: ChartTheme, horizontal: boolean): SeriesOption[] {
+function compileSeries(
+  chart: ResolvedSeriesChart,
+  colors: string[],
+  theme: ChartTheme,
+  horizontal: boolean,
+  overlay: Overlay | null,
+): SeriesOption[] {
   const slots = chart.x.type === 'category' ? chart.x.labels.length : null;
   const ends = stackEnds(chart);
 
@@ -261,6 +270,7 @@ function compileSeries(chart: ResolvedSeriesChart, colors: string[], theme: Char
         },
       },
       labelLayout: { hideOverlap: true },
+      ...(overlay?.series === i && overlay.rings.length > 0 && { markPoint: compileRings(overlay, theme, horizontal) }),
     };
     const zero = config.missing === 'zero';
     const values = Array.from(pointsByIndex, (point) => point?.y ?? (zero ? 0 : null));
@@ -386,6 +396,107 @@ function compileReferenceLines(chart: ResolvedSeriesChart, theme: ChartTheme, ho
       },
     };
   });
+}
+
+/** Rings around values, as marks of their series, so that each goes with its own bar where there are several. */
+function compileRings({ rings }: Overlay, theme: ChartTheme, horizontal: boolean): BarSeriesOption['markPoint'] {
+  return {
+    silent: true,
+    symbol: 'circle',
+    label: { show: false },
+    data: rings.map(({ x, y, far }) => ({
+      name: '',
+      coord: horizontal ? [y, x] : [x, y],
+      symbolSize: far ? 18 : 13,
+      itemStyle: { color: 'transparent', borderColor: theme.text, borderWidth: far ? 3 : 1.5 },
+    })),
+  };
+}
+
+/**
+ * What an analysis adds: the expected range behind the values, and lines over
+ * them. All of it is gray, since it says nothing about good or bad. It has its
+ * series' name, so hiding that in the legend hides this too.
+ */
+function compileOverlay(
+  chart: ResolvedSeriesChart,
+  { series: index, band, trend, lines }: Overlay,
+  theme: ChartTheme,
+  horizontal: boolean,
+): (SeriesOption | CustomSeriesOption)[] {
+  const { name, axis } = chart.series[index]!;
+  const common = {
+    name,
+    ...(horizontal ? { xAxisIndex: axis } : { yAxisIndex: axis }),
+    silent: true,
+    tooltip: { show: false },
+  };
+  const at = (x: number, y: number) => (horizontal ? [y, x] : [x, y]);
+  const added: (SeriesOption | CustomSeriesOption)[] = [];
+
+  if (band.length > 1) {
+    added.push({
+      ...common,
+      type: 'custom',
+      z: 1,
+      clip: true,
+      dimensions: ['x', 'low', 'high'],
+      encode: horizontal ? { y: 0, x: [1, 2] } : { x: 0, y: [1, 2] },
+      data: band.map(({ x, low, high }) => [x, low, high]),
+      // One shape for all of it, since separate ones would show seams.
+      renderItem: ({ dataIndex }, api) =>
+        dataIndex > 0
+          ? null
+          : {
+              type: 'polygon',
+              shape: {
+                points: [
+                  ...band.map(({ x, high }) => api.coord(at(x, high))),
+                  ...band.toReversed().map(({ x, low }) => api.coord(at(x, low))),
+                ],
+              },
+              style: { fill: theme.mutedText, opacity: 0.16 },
+            },
+    });
+  }
+  if (trend) {
+    added.push({
+      ...common,
+      type: 'line',
+      z: 4,
+      data: trend.points.map(({ x, y }) => at(x, y)),
+      symbol: 'none',
+      lineStyle: { color: theme.text, width: 2, type: trend.clear ? 'solid' : [6, 5], cap: 'round' },
+    });
+  }
+  const write = amountFormatter(chart.axes[axis]!.format);
+  lines.forEach(({ label, value }, i) => {
+    added.push({
+      ...common,
+      type: 'line',
+      data: [at(band[0]?.x ?? chart.series[index]!.points[0]?.x ?? 0, value)],
+      symbol: 'none',
+      lineStyle: { opacity: 0 },
+      markLine: {
+        silent: true,
+        symbol: 'none',
+        data: [horizontal ? { xAxis: value } : { yAxis: value }],
+        lineStyle: { color: theme.mutedText, width: 1.5, type: 'solid' },
+        label: {
+          // The average and median are often close, so their labels are at different ends.
+          position: horizontal ? 'start' : i === 0 ? 'insideEndTop' : 'insideStartTop',
+          ...(horizontal && { distance: i === 0 ? 3 : 20 }),
+          color: theme.text,
+          // Readable over the values and the other lines.
+          backgroundColor: theme.surface,
+          padding: [2, 4],
+          borderRadius: 4,
+          formatter: `${label}: ${write(value)}`,
+        },
+      },
+    });
+  });
+  return added;
 }
 
 function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOption {

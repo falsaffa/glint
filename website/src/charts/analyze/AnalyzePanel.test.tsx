@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { sampleData } from '../../features/playground/samples';
 import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
-import type { Choices } from './analysis';
+import { firstSettings, type AnalyzeSettings } from './analysis';
 import { AnalyzePanel } from './AnalyzePanel';
 import { dailySales } from './dailySales';
 
@@ -25,20 +25,20 @@ const line: SeriesChartConfig = {
   series: [{ type: 'line', column: 'sales' }],
 };
 
-function show(config: ChartConfig, data: ChartData, initial: Choices = {}) {
+function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSettings> = {}) {
   const chosen = vi.fn();
   function Page() {
-    const [choices, setChoices] = useState(initial);
+    const [settings, setSettings] = useState<AnalyzeSettings>({ ...firstSettings, ...initial });
     return (
       <MantineProvider env="test">
         <AnalyzePanel
           config={config}
           data={data}
           now="2027-01-01T00:00"
-          choices={choices}
-          onChoicesChange={(next) => {
+          settings={settings}
+          onChange={(next) => {
             chosen(next);
-            setChoices(next);
+            setSettings(next);
           }}
         />
       </MantineProvider>
@@ -104,7 +104,7 @@ test('a menu chooses the series, by its name on the chart', async () => {
   const chosen = show(config, sampleData);
   fireEvent.click(await screen.findByRole('combobox', { name: 'Series' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Spring' }));
-  await waitFor(() => expect(chosen).toHaveBeenLastCalledWith({ series: 0, group: 'Q2' }));
+  await waitFor(() => expect(chosen).toHaveBeenLastCalledWith({ ...firstSettings, series: 0, group: 'Q2' }));
 });
 
 test('a series that is gone gives way to the first', async () => {

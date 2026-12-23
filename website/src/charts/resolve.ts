@@ -131,7 +131,13 @@ export interface ResolvedSeriesChart {
 }
 
 export type ResolvedX =
-  { type: 'category'; labels: string[] } | { type: 'time' | 'number'; label: (value: number) => string };
+  | {
+      type: 'category';
+      labels: string[];
+      /** What each label stands for, as Postgres printed it. */
+      texts: (string | null)[];
+    }
+  | { type: 'time' | 'number'; label: (value: number) => string };
 
 export interface ResolvedSeries {
   name: string;
@@ -428,7 +434,7 @@ function resolveX(config: SeriesChartConfig, data: ChartData, column: number, wa
       categories.sort((a, b) => (sort === 'descending' ? -1 : 1) * compareText(a, b, holdsTimes));
     }
     const index = new Map(categories.map((text, i) => [text, i]));
-    const x: ResolvedX = { type: 'category', labels: categories.map(label) };
+    const x: ResolvedX = { type: 'category', labels: categories.map(label), texts: categories };
     return { x, positions: texts.map((text): number | null => index.get(text)!) };
   }
 

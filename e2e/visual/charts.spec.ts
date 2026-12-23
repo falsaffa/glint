@@ -11,6 +11,7 @@ const examples = {
   'Stacked bars': 'series',
   'Horizontal bars': 'series',
   'Bars and a line': 'series',
+  'Daily sales': 'series',
   Pie: 'pie',
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',
@@ -28,6 +29,7 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
 };
 
 /** The built website, read from disk. The playground calls no API, so it needs no server. */
@@ -75,6 +77,20 @@ for (const mode of ['light', 'dark'] as const) {
         await expect(chart).toHaveScreenshot(`${name}-${mode}.png`);
       });
     }
+
+    test('Daily sales, with every line from Analyze', async ({ page }) => {
+      await page.goto('/playground/charts');
+      await expect(page.locator('canvas').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await choose(page, 'Daily sales');
+      await page.getByRole('tab', { name: 'Analyze' }).click();
+      const panel = page.getByRole('tabpanel', { name: 'Analyze' });
+      for (const line of ['Average', 'Median']) {
+        await panel.getByRole('switch', { name: line }).click();
+      }
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole('img', { name: /chart of sales/ })).toHaveScreenshot(`daily-sales-analyzed-${mode}.png`);
+    });
   });
 }
 
