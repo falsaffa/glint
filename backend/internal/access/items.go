@@ -233,28 +233,7 @@ func SetItemGrants(ctx context.Context, tx pgx.Tx, kind Kind, id, by string, gra
 	if len(found) != len(grants) {
 		return ErrUnknownPrincipal
 	}
-	t := kind.tables()
-	if _, err := tx.Exec(ctx, `
-		DELETE FROM `+t.grants+` WHERE `+t.column+` = $1
-			AND coalesce(user_id::text, '') <> ALL($2::text[]) AND coalesce(group_id::text, '') <> ALL($3::text[])`,
-		id, nonEmpty(userIDs), nonEmpty(groupIDs)); err != nil {
-		return err
-	}
-	for _, g := range grants {
-		target := `(` + t.column + `, user_id) WHERE user_id IS NOT NULL`
-		if g.GroupID != "" {
-			target = `(` + t.column + `, group_id) WHERE group_id IS NOT NULL`
-		}
-		_, err := tx.Exec(ctx, `
-			INSERT INTO `+t.grants+` (`+t.column+`, user_id, group_id, level, granted_by)
-			VALUES ($1, nullif($2, '')::uuid, nullif($3, '')::uuid, $4, $5)
-			ON CONFLICT `+target+` DO UPDATE SET level = excluded.level`,
-			id, g.UserID, g.GroupID, g.Level, by)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return replaceGrants(ctx, tx, kind.tables(), id, by, userIDs, groupIDs, grants)
 }
 
 // nonEmpty turns nil into an empty list. "<> ALL" of an empty array is true,

@@ -14,6 +14,7 @@ import { fetchCurrentUser } from '../session/sessionSlice';
 
 const api = vi.hoisted(() => ({
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   createFolder: vi.fn(),
   renameFolder: vi.fn(),
   moveFolder: vi.fn(),
@@ -79,6 +80,7 @@ beforeEach(() => {
   api.listFolders.mockReset().mockImplementation(() => Promise.resolve({ folders, canCreateTopLevel }));
   api.previewMove.mockReset().mockResolvedValue({ changes: [] });
   api.searchPrincipals.mockReset().mockResolvedValue({ principals: [] });
+  api.listShared.mockReset().mockResolvedValue({ items: [] });
   charts = {};
   dashboards = {};
   api.listCharts
@@ -123,7 +125,7 @@ test('opens on My Folder, with the organization folders below it', async () => {
   const names = within(tree)
     .getAllByRole('link')
     .map((item) => item.querySelector('.mantine-NavLink-label')?.textContent);
-  expect(names).toEqual(['My Folder', 'Drafts', 'Finance']);
+  expect(names).toEqual(['My Folder', 'Drafts', 'Shared with me', 'Finance']);
   expect(within(tree).getByRole('link', { name: 'Finance' }).getAttribute('href')).toBe('/browse/f');
   // My Folder can be shared, but not renamed, moved, or deleted.
   fireEvent.click(screen.getByRole('button', { name: 'Actions for My Folder' }));
@@ -211,7 +213,13 @@ test('warns when a move changes who has access', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Finance' }));
   expect(await within(dialog).findByText('Everyone gains Editor access')).toBeTruthy();
   expect(within(dialog).getByText('Moving Drafts and everything in it changes who has access')).toBeTruthy();
-  expect(api.previewMove).toHaveBeenLastCalledWith({ folderId: 'd', fromFolderId: 'm', toFolderId: 'f' });
+  expect(api.previewMove).toHaveBeenLastCalledWith({
+    folderId: 'd',
+    chartId: '',
+    dashboardId: '',
+    fromFolderId: 'm',
+    toFolderId: 'f',
+  });
   await moveHere(dialog);
   await waitFor(() => expect(api.moveFolder).toHaveBeenCalledWith({ id: 'd', parentId: 'f' }));
 });
@@ -287,7 +295,14 @@ test('renames, moves, and deletes a chart', async () => {
   expect(within(dialog).queryByRole('button', { name: /^Organization/ })).toBeNull();
   fireEvent.click(within(dialog).getByRole('button', { name: 'My Folder' }));
   expect(await within(dialog).findByText('Everyone loses access')).toBeTruthy();
-  expect(api.previewMove).toHaveBeenLastCalledWith({ folderId: '', fromFolderId: 'f', toFolderId: 'm' });
+  // The chart's own grants go with it, so the preview counts them.
+  expect(api.previewMove).toHaveBeenLastCalledWith({
+    folderId: '',
+    chartId: 'k1',
+    dashboardId: '',
+    fromFolderId: 'f',
+    toFolderId: 'm',
+  });
   await moveHere(dialog);
   await waitFor(() => expect(api.moveChart).toHaveBeenCalledWith({ id: 'k1', folderId: 'm' }));
 
@@ -476,7 +491,7 @@ test('lists My Folder, then folders shared from others’ My Folders, then the o
     within(tree)
       .getAllByRole('link')
       .map((item) => item.querySelector('.mantine-NavLink-label')?.textContent),
-  ).toEqual(['My Folder', 'Ada’s Folder', 'Zoe’s Folder', 'Finance']);
+  ).toEqual(['My Folder', 'Shared with me', 'Ada’s Folder', 'Zoe’s Folder', 'Finance']);
   // An Editor there can add to it, but not move, rename, or share it.
   expect(screen.getByRole('button', { name: 'New folder' }).hasAttribute('data-disabled')).toBe(false);
   expect(screen.queryByRole('button', { name: 'Actions for Zoe’s Folder' })).toBeNull();
@@ -638,6 +653,32 @@ test('a Viewer shares a chart as Viewer, and can’t change an Editor’s grant'
     [{ case: 'userId', value: 'u3' }, FolderAccess.EDITOR],
     [ben.who, FolderAccess.VIEWER],
   ]);
+});
+
+test('Shared with me lists what’s shared, newest first, and opens each', async () => {
+  api.listShared.mockResolvedValue({
+    items: [
+      { kind: 1, id: 'k9', name: 'Margins', chartType: 'pie', sharedBy: 'Ada', sharedAt: timestampFromMs(Date.UTC(2026, 11, 23)) },
+      { kind: 3, id: 'x', name: 'Ada’s Folder', chartType: '', sharedBy: '', sharedAt: timestampFromMs(Date.UTC(2026, 11, 1)) },
+    ],
+  });
+  const { router } = renderBrowse('/browse');
+  const tree = await screen.findByRole('navigation', { name: 'Folders' });
+  fireEvent.click(within(tree).getByRole('link', { name: 'Shared with me' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/browse/shared'));
+  expect(await screen.findByRole('heading', { name: 'Shared with me' })).toBeTruthy();
+  expect(within(tree).getByRole('link', { name: 'Shared with me' }).getAttribute('aria-current')).toBe('page');
+  const table = await screen.findByRole('table', { name: 'Shared with me' });
+  expect(within(table).getAllByRole('link').map((link) => link.textContent)).toEqual(['Margins', 'Ada’s Folder']);
+  expect(within(row('Margins')).getByText('Pie chart')).toBeTruthy();
+  expect(within(row('Margins')).getByText(/^By Ada, /)).toBeTruthy();
+  fireEvent.click(within(table).getByRole('link', { name: 'Margins' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/charts/k9'));
+});
+
+test('Shared with me says when nothing is shared', async () => {
+  renderBrowse('/browse/shared');
+  expect(await screen.findByText('Nothing has been shared with you yet.')).toBeTruthy();
 });
 
 test('bookmarks from a row’s icon or menu, for Viewers too', async () => {

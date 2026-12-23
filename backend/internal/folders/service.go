@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
@@ -320,6 +321,32 @@ func (s *Service) PreviewMove(ctx context.Context, req *connect.Request[glintv1.
 	for _, c := range changes {
 		out.Changes = append(out.Changes, &glintv1.AccessChange{
 			Principal: principalToProto(c.Principal), Before: c.Before.ToProto(), After: c.After.ToProto(),
+		})
+	}
+	return connect.NewResponse(out), nil
+}
+
+var sharedKinds = map[string]glintv1.SharedKind{
+	"chart":     glintv1.SharedKind_SHARED_KIND_CHART,
+	"dashboard": glintv1.SharedKind_SHARED_KIND_DASHBOARD,
+	"folder":    glintv1.SharedKind_SHARED_KIND_FOLDER,
+}
+
+func (s *Service) ListShared(ctx context.Context, _ *connect.Request[glintv1.ListSharedRequest]) (*connect.Response[glintv1.ListSharedResponse], error) {
+	user := auth.CurrentUser(ctx)
+	list, err := s.Store.Shared(ctx)
+	if err != nil {
+		return nil, fail("list shared", err)
+	}
+	out := &glintv1.ListSharedResponse{}
+	for _, item := range list {
+		name := item.Name
+		if item.Kind == "folder" {
+			name = Folder{Name: item.Name, MyFolder: item.MyFolder, OwnerName: item.OwnerName}.NameFor(user.ID)
+		}
+		out.Items = append(out.Items, &glintv1.Shared{
+			Kind: sharedKinds[item.Kind], Id: item.ID, Name: name, ChartType: item.ChartType,
+			SharedBy: item.By, SharedAt: timestamppb.New(item.At),
 		})
 	}
 	return connect.NewResponse(out), nil

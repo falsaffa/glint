@@ -7,6 +7,7 @@ import "glint/v1/mcp.proto";
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 import "glint/v1/session.proto";
+import "google/protobuf/timestamp.proto";
 
 // FolderService organizes saved work. Folders grant Viewer, Editor, or Admin
 // to users and groups, and what they grant passes down to the folders inside.
@@ -47,6 +48,13 @@ service FolderService {
   // PreviewMove says who would gain or lose access if something moved. Call it
   // and ask the user before moving anything to a folder others can see.
   rpc PreviewMove(PreviewMoveRequest) returns (PreviewMoveResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListShared lists the charts, dashboards, and folders shared with the
+  // caller, or with a group they're in, newest first: their Shared with me.
+  // It leaves out what's shared with Everyone, and grants they made
+  // themselves. A folder's share lists the folder, not what's inside it.
+  rpc ListShared(ListSharedRequest) returns (ListSharedResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // SearchPrincipals finds users and groups to share with.
@@ -217,4 +225,33 @@ message SearchPrincipalsRequest {
 message SearchPrincipalsResponse {
   // Groups first, then users, at most 20 of each.
   repeated Principal principals = 1;
+}
+
+message ListSharedRequest {}
+
+// What Shared with me lists.
+enum SharedKind {
+  SHARED_KIND_UNSPECIFIED = 0;
+  SHARED_KIND_CHART = 1;
+  SHARED_KIND_DASHBOARD = 2;
+  SHARED_KIND_FOLDER = 3;
+}
+
+// Something shared with the caller.
+message Shared {
+  SharedKind kind = 1;
+  string id = 2;
+  // What it's called for the caller: someone else's My Folder goes by its
+  // owner's name, such as "Ada's Folder".
+  string name = 3;
+  // A chart's type, such as "series" or "pie".
+  string chart_type = 4;
+  // The name of whoever shared it, or empty if that isn't known.
+  string shared_by = 5;
+  google.protobuf.Timestamp shared_at = 6;
+}
+
+message ListSharedResponse {
+  // Newest first, at most 200.
+  repeated Shared items = 1;
 }

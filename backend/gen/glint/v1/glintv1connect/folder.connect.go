@@ -57,6 +57,9 @@ const (
 	// FolderServicePreviewMoveProcedure is the fully-qualified name of the FolderService's PreviewMove
 	// RPC.
 	FolderServicePreviewMoveProcedure = "/glint.v1.FolderService/PreviewMove"
+	// FolderServiceListSharedProcedure is the fully-qualified name of the FolderService's ListShared
+	// RPC.
+	FolderServiceListSharedProcedure = "/glint.v1.FolderService/ListShared"
 	// FolderServiceSearchPrincipalsProcedure is the fully-qualified name of the FolderService's
 	// SearchPrincipals RPC.
 	FolderServiceSearchPrincipalsProcedure = "/glint.v1.FolderService/SearchPrincipals"
@@ -84,6 +87,11 @@ type FolderServiceClient interface {
 	// PreviewMove says who would gain or lose access if something moved. Call it
 	// and ask the user before moving anything to a folder others can see.
 	PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error)
+	// ListShared lists the charts, dashboards, and folders shared with the
+	// caller, or with a group they're in, newest first: their Shared with me.
+	// It leaves out what's shared with Everyone, and grants they made
+	// themselves. A folder's share lists the folder, not what's inside it.
+	ListShared(context.Context, *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error)
 	// SearchPrincipals finds users and groups to share with.
 	SearchPrincipals(context.Context, *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error)
 }
@@ -147,6 +155,12 @@ func NewFolderServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(folderServiceMethods.ByName("PreviewMove")),
 			connect.WithClientOptions(opts...),
 		),
+		listShared: connect.NewClient[v1.ListSharedRequest, v1.ListSharedResponse](
+			httpClient,
+			baseURL+FolderServiceListSharedProcedure,
+			connect.WithSchema(folderServiceMethods.ByName("ListShared")),
+			connect.WithClientOptions(opts...),
+		),
 		searchPrincipals: connect.NewClient[v1.SearchPrincipalsRequest, v1.SearchPrincipalsResponse](
 			httpClient,
 			baseURL+FolderServiceSearchPrincipalsProcedure,
@@ -166,6 +180,7 @@ type folderServiceClient struct {
 	getFolderGrants  *connect.Client[v1.GetFolderGrantsRequest, v1.GetFolderGrantsResponse]
 	setFolderGrants  *connect.Client[v1.SetFolderGrantsRequest, v1.SetFolderGrantsResponse]
 	previewMove      *connect.Client[v1.PreviewMoveRequest, v1.PreviewMoveResponse]
+	listShared       *connect.Client[v1.ListSharedRequest, v1.ListSharedResponse]
 	searchPrincipals *connect.Client[v1.SearchPrincipalsRequest, v1.SearchPrincipalsResponse]
 }
 
@@ -209,6 +224,11 @@ func (c *folderServiceClient) PreviewMove(ctx context.Context, req *connect.Requ
 	return c.previewMove.CallUnary(ctx, req)
 }
 
+// ListShared calls glint.v1.FolderService.ListShared.
+func (c *folderServiceClient) ListShared(ctx context.Context, req *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error) {
+	return c.listShared.CallUnary(ctx, req)
+}
+
 // SearchPrincipals calls glint.v1.FolderService.SearchPrincipals.
 func (c *folderServiceClient) SearchPrincipals(ctx context.Context, req *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error) {
 	return c.searchPrincipals.CallUnary(ctx, req)
@@ -236,6 +256,11 @@ type FolderServiceHandler interface {
 	// PreviewMove says who would gain or lose access if something moved. Call it
 	// and ask the user before moving anything to a folder others can see.
 	PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error)
+	// ListShared lists the charts, dashboards, and folders shared with the
+	// caller, or with a group they're in, newest first: their Shared with me.
+	// It leaves out what's shared with Everyone, and grants they made
+	// themselves. A folder's share lists the folder, not what's inside it.
+	ListShared(context.Context, *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error)
 	// SearchPrincipals finds users and groups to share with.
 	SearchPrincipals(context.Context, *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error)
 }
@@ -295,6 +320,12 @@ func NewFolderServiceHandler(svc FolderServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(folderServiceMethods.ByName("PreviewMove")),
 		connect.WithHandlerOptions(opts...),
 	)
+	folderServiceListSharedHandler := connect.NewUnaryHandler(
+		FolderServiceListSharedProcedure,
+		svc.ListShared,
+		connect.WithSchema(folderServiceMethods.ByName("ListShared")),
+		connect.WithHandlerOptions(opts...),
+	)
 	folderServiceSearchPrincipalsHandler := connect.NewUnaryHandler(
 		FolderServiceSearchPrincipalsProcedure,
 		svc.SearchPrincipals,
@@ -319,6 +350,8 @@ func NewFolderServiceHandler(svc FolderServiceHandler, opts ...connect.HandlerOp
 			folderServiceSetFolderGrantsHandler.ServeHTTP(w, r)
 		case FolderServicePreviewMoveProcedure:
 			folderServicePreviewMoveHandler.ServeHTTP(w, r)
+		case FolderServiceListSharedProcedure:
+			folderServiceListSharedHandler.ServeHTTP(w, r)
 		case FolderServiceSearchPrincipalsProcedure:
 			folderServiceSearchPrincipalsHandler.ServeHTTP(w, r)
 		default:
@@ -360,6 +393,10 @@ func (UnimplementedFolderServiceHandler) SetFolderGrants(context.Context, *conne
 
 func (UnimplementedFolderServiceHandler) PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.PreviewMove is not implemented"))
+}
+
+func (UnimplementedFolderServiceHandler) ListShared(context.Context, *connect.Request[v1.ListSharedRequest]) (*connect.Response[v1.ListSharedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.FolderService.ListShared is not implemented"))
 }
 
 func (UnimplementedFolderServiceHandler) SearchPrincipals(context.Context, *connect.Request[v1.SearchPrincipalsRequest]) (*connect.Response[v1.SearchPrincipalsResponse], error) {

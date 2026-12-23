@@ -127,7 +127,7 @@ func (s *Store) setGrants(ctx context.Context, id string, list []access.Grant, l
 			}
 			keep = append(keep, g)
 		}
-		return access.SetGrants(ctx, tx, id, keep)
+		return access.SetGrants(ctx, tx, id, auth.CurrentUser(ctx).ID, keep)
 	})
 }
 
@@ -220,6 +220,11 @@ func (s *Store) PreviewMove(ctx context.Context, what Moving, from, to string) (
 		return nil
 	})
 	return changes, err
+}
+
+// Shared lists what's shared with the user, for Shared with me.
+func (s *Store) Shared(ctx context.Context) ([]access.Shared, error) {
+	return access.SharedWith(ctx, s.pool, auth.CurrentUser(ctx))
 }
 
 // SearchPrincipals finds users and groups to share with.

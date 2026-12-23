@@ -154,6 +154,13 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 				t.Errorf("ListFolders: %v, %v", res, err)
 			}
 		},
+		// Each user's own Shared with me.
+		"ListShared": func() {
+			res, err := f.ListShared(ben, connect.NewRequest(&glintv1.ListSharedRequest{}))
+			if err != nil || len(res.Msg.Items) != 0 {
+				t.Errorf("ListShared: %v, %v", res, err)
+			}
+		},
 		// For finding people to share one's own folders with.
 		"SearchPrincipals": func() {},
 		// Everyone who sees charts needs their colors.
