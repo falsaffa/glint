@@ -75,6 +75,29 @@ export interface ChartColors {
 export const glintSet: ColorSet = { palette: chartThemes.light.palette.map(() => ''), positive: '', negative: '' };
 export const glintColors: ChartColors = { light: glintSet, dark: null };
 
+/** Colors as the server sends them. Whatever it leaves out or leaves empty is Glint's own. */
+interface SentColors {
+  light?: Partial<ColorSet> | null;
+  dark?: Partial<ColorSet> | null;
+}
+
+const setFrom = (set: Partial<ColorSet> | null | undefined): ColorSet => {
+  if (!set) {
+    return glintSet;
+  }
+  const palette = set.palette ?? [];
+  return {
+    palette: [...palette, ...glintSet.palette.slice(palette.length)],
+    positive: set.positive ?? '',
+    negative: set.negative ?? '',
+  };
+};
+
+/** Reads the organization's colors from the server's answer. */
+export function colorsFrom(colors: SentColors | null | undefined): ChartColors {
+  return { light: setFrom(colors?.light), dark: colors?.dark ? setFrom(colors.dark) : null };
+}
+
 /** The least contrast an adjusted color has with the page. Glint's own colors all have at least this. */
 export const leastContrast: Record<Mode, number> = { light: 2, dark: 3 };
 

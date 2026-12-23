@@ -64,8 +64,8 @@ For good and bad values, such as profit and loss. A chart uses them only where i
 
 ## In the code
 
-- `website/src/design/theme.ts` defines the `glint` palette, ten shades, and makes it the primary color. Filled things use shade 6 in light mode and 5 in dark.
-- Its `cssVariablesResolver`, passed to `MantineProvider` in `main.tsx`, sets the link color on a dark page.
+- `website/src/design/base.ts` defines the `glint` palette, ten shades, and makes it the primary color. The charts in AI apps use it too. Filled things use shade 6 in light mode and 5 in dark.
+- The `cssVariablesResolver` in `theme.ts`, passed to `MantineProvider` in `main.tsx`, sets the link color on a dark page.
 - `website/src/charts/theme.ts` holds the chart palette above, for each mode. Components read it with `useChartTheme`, which gives the organization's colors where it has any.
 - Use `color="glint"` only where Glint's color must be named. Leaving `color` out gives it, as the primary color.
 

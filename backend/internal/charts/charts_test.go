@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -83,7 +84,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	runner := &fakeRunner{}
 	return &fixture{
-		Service: &charts.Service{Store: charts.NewStore(pool), Runner: runner},
+		Service: &charts.Service{Store: charts.NewStore(pool), Runner: runner, BaseURL: &url.URL{Scheme: "https", Host: "glint.example"}},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		pool:    pool,
 		runner:  runner,

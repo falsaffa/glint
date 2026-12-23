@@ -92,15 +92,15 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	services := server.Services{
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
-		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
+		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site},
+		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: site},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
 	}
 	if err := services.Settings.Store.SetMCPEnabled(ctx, true); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := server.MCP(a, services, ok, ok)
+	handler, err := server.MCP(a, services, chartView, ok, ok)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +119,9 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	m.signIn(t, m.person)
 	return m
 }
+
+// chartView stands for the built page that draws charts.
+const chartView = "<!doctype html><title>Glint chart</title>"
 
 // newShop connects a customer's database with two orders in it.
 func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
@@ -902,5 +905,89 @@ func TestAIAppsAreOffUntilTurnedOn(t *testing.T) {
 	}
 	if on, err := settings.NewStore(pool).MCPEnabled(t.Context()); err != nil || on {
 		t.Errorf("got %v, %v", on, err)
+	}
+}
+
+func TestAIAppsShowGlintsCharts(t *testing.T) {
+	m := newMCPApp(t)
+	// Showing a chart changes nothing people see, so an app that only reads can.
+	ai := m.connectAI(t, "read")
+
+	// The tool names the page, which is there to read, with nothing it needs from elsewhere.
+	if _, ok := ai.InitializeResult().Capabilities.Extensions["io.modelcontextprotocol/ui"]; !ok {
+		t.Error("the server doesn't say it has views")
+	}
+	const page = "ui://glint/chart.html"
+	with := map[string]bool{}
+	for tool, err := range ai.Tools(t.Context(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ui, ok := tool.Meta["ui"].(map[string]any); ok && ui["resourceUri"] == page {
+			with[tool.Name] = true
+		}
+	}
+	if len(with) != 3 || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
+		t.Errorf("tools with a view: %v", with)
+	}
+	read, err := ai.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: page})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := read.Contents[0]; c.Text != chartView || c.MIMEType != "text/html;profile=mcp-app" {
+		t.Errorf("got %+v", c)
+	}
+
+	chart := map[string]any{
+		"name": "Sales by region", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders ORDER BY id",
+		"config": map[string]any{
+			"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"},
+		},
+	}
+	res, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "show_new_chart", Arguments: chart})
+	if err != nil || res.IsError {
+		t.Fatalf("got %+v, %v", res, err)
+	}
+	// The page gets the whole chart, and the model only what it needs to talk about it.
+	var data struct {
+		Name     string
+		Config   map[string]any
+		Columns  []struct{ Name, Type string }
+		Rows     [][]*string
+		URL      string
+		TimeZone string
+		Colors   struct{ Light struct{ Palette []string } }
+	}
+	text, _ := json.Marshal(res.Meta["glint/chart"])
+	if err := json.Unmarshal(text, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Name != "Sales by region" || data.Config["type"] != "pie" || len(data.Columns) != 2 || len(data.Rows) != 2 ||
+		*data.Rows[0][1] != "10.50" || data.Rows[1][0] != nil || len(data.Colors.Light.Palette) != 8 || data.TimeZone == "" {
+		t.Errorf("got %s", text)
+	}
+	answer := res.Content[0].(*mcp.TextContent).Text
+	if !strings.Contains(answer, data.URL) || !strings.Contains(answer, "10.50") || strings.Contains(answer, "slices") || res.StructuredContent != nil {
+		t.Errorf("the model reads %s", answer)
+	}
+
+	// The link opens it on the website, for the same person.
+	id, ok := strings.CutPrefix(data.URL, m.url+"/shown/")
+	if !ok {
+		t.Fatalf("got link %q", data.URL)
+	}
+	open, err := glintv1connect.NewChartServiceClient(m.person, m.url).GetShownChart(t.Context(), connect.NewRequest(&glintv1.GetShownChartRequest{Id: id}))
+	if err != nil || open.Msg.Chart.Sql != chart["sql"] {
+		t.Errorf("got %v, %v", open, err)
+	}
+
+	// Mistakes are for the app to correct.
+	chart["config"].(map[string]any)["value"] = map[string]any{"column": "revenue"}
+	if text, failed := use(t, ai, "show_new_chart", chart); !failed || !strings.Contains(text, `It returns "region", "total".`) {
+		t.Errorf("got %s", text)
+	}
+	chart["sql"] = "DELETE FROM orders"
+	if text, failed := use(t, ai, "show_new_chart", chart); !failed {
+		t.Errorf("got %s", text)
 	}
 }

@@ -8,7 +8,7 @@ import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
-import { QueryPage, SavedChartPage } from './features/query/QueryPage';
+import { QueryPage, SavedChartPage, ShownChartPage } from './features/query/QueryPage';
 import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { Header } from './features/shell/Header';
@@ -147,6 +147,8 @@ function SignedInApp() {
           <Route path="/browse/:folderId?" element={<BrowsePage />} />
           <Route path="/query/:connectionId?" element={<QueryPage />} />
           <Route path="/charts/:chartId" element={<SavedChartPage />} />
+          {/* Links that AI apps give people, to charts that aren't saved. */}
+          <Route path="/shown/:shownId" element={<ShownChartPage />} />
           <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
           <Route path="/dashboards/:dashboardId/charts/:chartId" element={<DashboardChartPage />} />
           <Route path="/settings/*" element={<SettingsPage />} />

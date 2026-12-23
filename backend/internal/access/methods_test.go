@@ -3,6 +3,7 @@ package access_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
@@ -97,8 +99,9 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 
 	f := &folders.Service{Store: folders.NewStore(pool)}
 	granted := false
-	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}}
-	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}}
+	address, _ := url.Parse("https://glint.example")
+	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
+	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
 	all := &content.Service{Folders: f.Store, Charts: c.Store}
 	find := &search.Service{Store: search.NewStore(pool)}
 
@@ -278,6 +281,21 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			_, err := c.RunChart(ben, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id}))
 			return err
 		},
+		"ShowChart": func() error {
+			_, err := c.ShowChart(ben, connect.NewRequest(&glintv1.ShowChartRequest{ChartId: chart.Id}))
+			return err
+		},
+		"ShowNewChart": func() error {
+			_, err := c.ShowNewChart(ben, connect.NewRequest(&glintv1.ShowNewChartRequest{
+				Name: "Mine", ConnectionId: uuid.NewString(), Sql: chartInput.Sql, Config: chartInput.Config,
+			}))
+			return err
+		},
+		// The tests in charts have one that was shown to someone else.
+		"GetShownChart": func() error {
+			_, err := c.GetShownChart(ben, connect.NewRequest(&glintv1.GetShownChartRequest{Id: uuid.NewString()}))
+			return err
+		},
 
 		"ListChartFilterValues": func() error {
 			_, err := c.ListChartFilterValues(ben, connect.NewRequest(&glintv1.ListChartFilterValuesRequest{ChartId: chart.Id, Target: "x"}))
@@ -323,6 +341,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"ListDashboardFilterValues": func() error {
 			_, err := d.ListDashboardFilterValues(ben, connect.NewRequest(&glintv1.ListDashboardFilterValuesRequest{DashboardId: dashboard.Id, ChartId: dashboard.Charts[0].Id, Target: "x"}))
+			return err
+		},
+		"ShowDashboardChart": func() error {
+			_, err := d.ShowDashboardChart(ben, connect.NewRequest(&glintv1.ShowDashboardChartRequest{DashboardId: dashboard.Id, ChartId: dashboard.Charts[0].Id}))
 			return err
 		},
 		"RunDashboardChart": func() error {
@@ -378,6 +400,8 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	granted = true
 	// These are for the Admin role, which no folder grant gives.
 	roleOnly := []string{"CountCharts", "ListContentFolders", "ListContentItems", "GetContentGrants", "SetContentGrants"}
+	// Can query on a database, and links from an AI app, are apart from folders.
+	roleOnly = append(roleOnly, "ShowNewChart", "GetShownChart")
 	slices.SortStableFunc(names, func(a, b string) int {
 		return boolInt(strings.HasPrefix(a, "Delete")) - boolInt(strings.HasPrefix(b, "Delete"))
 	})

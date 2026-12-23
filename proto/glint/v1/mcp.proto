@@ -28,6 +28,14 @@ message McpAccess {
     // Why AI apps can't use the method.
     string hidden_because = 2;
   }
+  // What AI apps that support MCP Apps show for the method's answer.
+  McpView view = 3;
+}
+
+enum McpView {
+  MCP_VIEW_UNSPECIFIED = 0;
+  // Glint's own chart. The response has a ShownChart.
+  MCP_VIEW_CHART = 1;
 }
 
 enum McpEffect {

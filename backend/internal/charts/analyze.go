@@ -3,6 +3,7 @@ package charts
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -48,20 +49,8 @@ func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	request := analysis.Request{
-		Config: json.RawMessage(c.Config), Truncated: result.Truncated,
-		Now: now.Format("2006-01-02T15:04"), Choices: choices,
-		Columns: make([]analysis.Column, len(result.Columns)), Rows: make([][]*string, len(result.Rows)),
-	}
-	for i, column := range result.Columns {
-		request.Columns[i] = analysis.Column{Name: column.Name, Type: column.Type}
-	}
-	for i, row := range result.Rows {
-		request.Rows[i] = make([]*string, len(row.Values))
-		for j, value := range row.Values {
-			request.Rows[i][j] = value.Text
-		}
-	}
+	request := analysisRequest(c.Config, result, now)
+	request.Choices = choices
 	answer, err := analysis.Run(ctx, request)
 	if err != nil {
 		return nil, fail(action, err)
@@ -80,6 +69,25 @@ func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1
 	}
 	out.AllSeries, out.AllSeriesCount = all[:min(len(all), maxListedSeries)], int32(len(all))
 	return connect.NewResponse(&glintv1.AnalyzeChartResponse{Outcome: &glintv1.AnalyzeChartResponse_Analysis{Analysis: out}}), nil
+}
+
+// analysisRequest asks about a chart and what its query returned, with whatever
+// choices the chart keeps.
+func analysisRequest(config string, result *glintv1.QueryResult, now time.Time) analysis.Request {
+	request := analysis.Request{
+		Config: json.RawMessage(config), Truncated: result.Truncated, Now: now.Format("2006-01-02T15:04"),
+		Columns: make([]analysis.Column, len(result.Columns)), Rows: make([][]*string, len(result.Rows)),
+	}
+	for i, column := range result.Columns {
+		request.Columns[i] = analysis.Column{Name: column.Name, Type: column.Type}
+	}
+	for i, row := range result.Rows {
+		request.Rows[i] = make([]*string, len(row.Values))
+		for j, value := range row.Values {
+			request.Rows[i][j] = value.Text
+		}
+	}
+	return request
 }
 
 // listSeries lists what a chart draws: its series, each group of a split one

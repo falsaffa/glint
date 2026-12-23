@@ -3,8 +3,10 @@ package dashboards_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,6 +53,10 @@ func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Resu
 	return filters.Find(filters.Postgres, sql, nil), nil
 }
 
+func (r *fakeRunner) LocalNow(context.Context, string) (time.Time, error) {
+	return time.Date(2026, 12, 23, 14, 5, 0, 0, time.UTC), nil
+}
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	ctx := t.Context()
@@ -64,7 +70,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	runner := &fakeRunner{}
 	return &fixture{
-		Service: &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner},
+		Service: &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner, BaseURL: &url.URL{Scheme: "https", Host: "glint.example"}},
 		charts:  &charts.Service{Store: charts.NewStore(pool)},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		pool:    pool,

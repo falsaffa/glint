@@ -3,11 +3,13 @@ syntax = "proto3";
 package glint.v1;
 
 import "glint/v1/analysis.proto";
+import "glint/v1/chart_colors.proto";
 import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
+import "glint/v1/shown_chart.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -84,6 +86,27 @@ service ChartService {
   rpc AnalyzeChart(AnalyzeChartRequest) returns (AnalyzeChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
+  // ShowChart shows the user a saved chart, drawn by Glint in the conversation,
+  // with values for its filters in place of what the SQL says. Use it whenever
+  // they'd want to see a saved chart, instead of drawing one yourself. To only
+  // read the chart's values, use RunChart.
+  rpc ShowChart(ShowChartRequest) returns (ShowChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS, view: MCP_VIEW_CHART};
+  }
+  // ShowNewChart runs SQL and shows the user a chart of it, drawn by Glint in
+  // the conversation, without saving a chart in a folder. Use it whenever an
+  // answer is clearer as a chart, instead of drawing one yourself in text,
+  // Markdown, Mermaid, code, or an image. Its url opens the chart in Glint for
+  // 30 days, where the user can change and save it. The link is only for them.
+  // To save it for them, use CreateChart with the same SQL and config.
+  rpc ShowNewChart(ShowNewChartRequest) returns (ShowNewChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS, view: MCP_VIEW_CHART};
+  }
+  // GetShownChart returns a chart that ShowNewChart showed the caller in the
+  // last 30 days, to open it from its link. It has no data.
+  rpc GetShownChart(GetShownChartRequest) returns (GetShownChartResponse) {
+    option (mcp) = {hidden_because: "It opens a link on the website. The AI app that made the chart already has what it holds."};
+  }
   // ListChartFilterValues lists the values a text filter on a saved chart can
   // offer, from the SQL the server has, for anyone who can view the chart.
   rpc ListChartFilterValues(ListChartFilterValuesRequest) returns (ListChartFilterValuesResponse) {
@@ -95,25 +118,6 @@ service ChartService {
   rpc GetChartColors(GetChartColorsRequest) returns (GetChartColorsResponse) {
     option (mcp) = {hidden_because: "Charts use these colors without being told, so an AI app never needs them."};
   }
-}
-
-// The organization's chart colors.
-message ChartColors {
-  ChartColorSet light = 1;
-  // Unset when Glint adjusts the light colors for dark mode.
-  ChartColorSet dark = 2;
-}
-
-// The chart colors for one mode. Each is hex, such as "#12355b", or empty for
-// Glint's own.
-message ChartColorSet {
-  // From 8 to 50, in the order that series take them. Glint has 8 of its own,
-  // so any after those can't be empty. Both modes have the same number.
-  repeated string palette = 1;
-  // For good values, wherever a chart config says "positive".
-  string positive = 2;
-  // For bad values, wherever a chart config says "negative".
-  string negative = 3;
 }
 
 message GetChartColorsRequest {}
@@ -293,6 +297,45 @@ message AnalyzeChartResponse {
     ChartAnalysis analysis = 1;
     QueryError error = 2;
   }
+}
+
+message ShowChartRequest {
+  string chart_id = 1;
+  repeated ChartFilterValue filters = 2;
+}
+
+message ShowChartResponse {
+  oneof outcome {
+    ShownChart chart = 1;
+    QueryError error = 2;
+  }
+}
+
+message ShowNewChartRequest {
+  // A short title that says what the chart shows.
+  string name = 1;
+  string connection_id = 2;
+  // One read-only statement. Aggregate in it, so that it returns only what the
+  // chart draws.
+  string sql = 3;
+  // Its columns must be ones the SQL returns.
+  string config = 4 [(chart_config) = true];
+}
+
+message ShowNewChartResponse {
+  oneof outcome {
+    ShownChart chart = 1;
+    QueryError error = 2;
+  }
+}
+
+message GetShownChartRequest {
+  string id = 1;
+}
+
+message GetShownChartResponse {
+  // It has no description or filters.
+  ChartInput chart = 1;
 }
 
 message ListChartFilterValuesRequest {

@@ -6,6 +6,7 @@ import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
+import "glint/v1/shown_chart.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -69,6 +70,13 @@ service DashboardService {
   // Abandoning the call cancels it.
   rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ShowDashboardChart shows the user one of a saved dashboard's charts, drawn
+  // by Glint in the conversation, with values for the dashboard's filters. Use
+  // it whenever they'd want to see one, instead of drawing it yourself. To only
+  // read the chart's values, use RunDashboardChart.
+  rpc ShowDashboardChart(ShowDashboardChartRequest) returns (ShowDashboardChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS, view: MCP_VIEW_CHART};
   }
   // ListDashboardFilterValues lists the values a text filter on one of a saved
   // dashboard's charts can offer, from the SQL the server has.
@@ -285,6 +293,20 @@ message RunDashboardChartRequest {
 message RunDashboardChartResponse {
   oneof outcome {
     QueryResult result = 1;
+    QueryError error = 2;
+  }
+}
+
+message ShowDashboardChartRequest {
+  string dashboard_id = 1;
+  string chart_id = 2;
+  // As in RunDashboardChart.
+  repeated DashboardFilterValue filters = 3;
+}
+
+message ShowDashboardChartResponse {
+  oneof outcome {
+    ShownChart chart = 1;
     QueryError error = 2;
   }
 }

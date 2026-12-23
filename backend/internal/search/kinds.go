@@ -84,6 +84,7 @@ var notSearched = map[string]string{
 	"invitations":         "managed in Settings",
 	"notifications":       "each user's own, which the header's bell lists",
 	"recently_opened":     "each user's own list of things search already finds",
+	"shown_charts":        "how to draw charts an AI app showed one person, kept for 30 days",
 	"sessions":            "not something people open",
 	"identities":          "ways to sign in, not something people open",
 	"passkeys":            "ways to sign in, not something people open",

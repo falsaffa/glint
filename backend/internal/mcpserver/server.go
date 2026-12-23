@@ -37,6 +37,7 @@ const instructions = `Glint is an analytics tool: it runs read-only SQL on the o
 - Start with list_connections, then get_schema for the tables. In a large database, first ask get_schema for names_only, then for the tables you need.
 - Try SQL with run_query before saving it in a chart. Aggregate in SQL instead of reading many rows.
 - For any question about trends, averages, patterns, or whether something is different, use analyze_chart on a saved bar or line chart, rather than judging rows yourself. It says how sure it is, and leaves what's good or bad to you and the user.
+- When the user asks for a chart, or an answer is clearer as one, show Glint's own with show_new_chart, or show_chart and show_dashboard_chart for ones that exist. Never draw a chart yourself in text, Markdown, Mermaid, code, or an image. In an app that can't show Glint's charts, such as one in a terminal, give the user the url in the result, which opens the chart in Glint.
 - Before writing a chart's config, call get_chart_config_schema for the type of chart you want.
 - update_chart and update_dashboard replace everything, so get the current one first, and send back all you want to keep, with its version.
 - You act as the user, and can do only what they can. Their role and the access that folders and connections give them decide; list_folders has their access to each folder.
@@ -49,13 +50,16 @@ type tool struct {
 	definition *mcp.Tool
 	method     protoreflect.MethodDescriptor
 	client     *connect.Client[dynamicpb.Message, dynamicpb.Message]
+	// shows is whether its answer is a chart for the user to see.
+	shows bool
 }
 
 // New serves MCP. api has the handlers of every service, and must not check
 // sessions itself: apps checks each request's token, and calls run as its
 // user. address is where apps reach this server, without a path. enabled is
-// asked on every request.
-func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(context.Context) (bool, error)) (http.Handler, error) {
+// asked on every request. chartView is the page that draws charts in the apps
+// that can show one. Without it, tools that show a chart give only its link.
+func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(context.Context) (bool, error), chartView string) (http.Handler, error) {
 	access := &access{apps: apps, address: address}
 	tools, err := makeTools(api)
 	if err != nil {
@@ -65,7 +69,7 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 	if err != nil {
 		return nil, err
 	}
-	reader, changer := build(tools, charts, false), build(tools, charts, true)
+	reader, changer := build(tools, charts, chartView, false), build(tools, charts, chartView, true)
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		if canChange(sdkauth.TokenInfoFromContext(r.Context())) {
 			return changer
@@ -90,14 +94,25 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 
 // build makes the server for apps that can or can't make changes. The others'
 // tools aren't merely unlisted: the server doesn't have them.
-func build(tools []*tool, charts *chartConfigs, changes bool) *mcp.Server {
+func build(tools []*tool, charts *chartConfigs, chartView string, changes bool) *mcp.Server {
+	capabilities := &mcp.ServerCapabilities{}
+	if chartView != "" {
+		capabilities.AddExtension(viewsExtension, map[string]any{})
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "glint", Title: "Glint", Version: "1"}, &mcp.ServerOptions{
 		Instructions: instructions,
-		Capabilities: &mcp.ServerCapabilities{},
+		Capabilities: capabilities,
 	})
+	if chartView != "" {
+		addChartView(s, chartView)
+	}
 	for _, t := range tools {
 		if changes || t.definition.Annotations.ReadOnlyHint {
-			s.AddTool(t.definition, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			definition := *t.definition
+			if t.shows && chartView != "" {
+				definition.Meta = chartViewMeta()
+			}
+			s.AddTool(&definition, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				return t.call(ctx, req, charts), nil
 			})
 		}
@@ -128,6 +143,7 @@ func makeTools(api http.Handler) ([]*tool, error) {
 		title := strings.ReplaceAll(toolName(method), "_", " ")
 		tools = append(tools, &tool{
 			method: method,
+			shows:  access.GetView() == glintv1.McpView_MCP_VIEW_CHART,
 			definition: &mcp.Tool{
 				Name:        toolName(method),
 				Description: docs.describe(method, methods),
@@ -199,6 +215,9 @@ func (t *tool) call(ctx context.Context, req *mcp.CallToolRequest, charts *chart
 		}
 		slog.Error("tool call failed", "tool", t.definition.Name, "error", err)
 		return failure("Something went wrong in Glint. Try again.")
+	}
+	if t.shows {
+		return showChart(res.Msg)
 	}
 	return output(res.Msg)
 }

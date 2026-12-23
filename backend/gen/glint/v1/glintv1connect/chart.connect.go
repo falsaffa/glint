@@ -65,6 +65,14 @@ const (
 	// ChartServiceAnalyzeChartProcedure is the fully-qualified name of the ChartService's AnalyzeChart
 	// RPC.
 	ChartServiceAnalyzeChartProcedure = "/glint.v1.ChartService/AnalyzeChart"
+	// ChartServiceShowChartProcedure is the fully-qualified name of the ChartService's ShowChart RPC.
+	ChartServiceShowChartProcedure = "/glint.v1.ChartService/ShowChart"
+	// ChartServiceShowNewChartProcedure is the fully-qualified name of the ChartService's ShowNewChart
+	// RPC.
+	ChartServiceShowNewChartProcedure = "/glint.v1.ChartService/ShowNewChart"
+	// ChartServiceGetShownChartProcedure is the fully-qualified name of the ChartService's
+	// GetShownChart RPC.
+	ChartServiceGetShownChartProcedure = "/glint.v1.ChartService/GetShownChart"
 	// ChartServiceListChartFilterValuesProcedure is the fully-qualified name of the ChartService's
 	// ListChartFilterValues RPC.
 	ChartServiceListChartFilterValuesProcedure = "/glint.v1.ChartService/ListChartFilterValues"
@@ -120,6 +128,21 @@ type ChartServiceClient interface {
 	// be told, and why. Glint doesn't know whether a change is good or bad, or what
 	// caused it.
 	AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error)
+	// ShowChart shows the user a saved chart, drawn by Glint in the conversation,
+	// with values for its filters in place of what the SQL says. Use it whenever
+	// they'd want to see a saved chart, instead of drawing one yourself. To only
+	// read the chart's values, use RunChart.
+	ShowChart(context.Context, *connect.Request[v1.ShowChartRequest]) (*connect.Response[v1.ShowChartResponse], error)
+	// ShowNewChart runs SQL and shows the user a chart of it, drawn by Glint in
+	// the conversation, without saving a chart in a folder. Use it whenever an
+	// answer is clearer as a chart, instead of drawing one yourself in text,
+	// Markdown, Mermaid, code, or an image. Its url opens the chart in Glint for
+	// 30 days, where the user can change and save it. The link is only for them.
+	// To save it for them, use CreateChart with the same SQL and config.
+	ShowNewChart(context.Context, *connect.Request[v1.ShowNewChartRequest]) (*connect.Response[v1.ShowNewChartResponse], error)
+	// GetShownChart returns a chart that ShowNewChart showed the caller in the
+	// last 30 days, to open it from its link. It has no data.
+	GetShownChart(context.Context, *connect.Request[v1.GetShownChartRequest]) (*connect.Response[v1.GetShownChartResponse], error)
 	// ListChartFilterValues lists the values a text filter on a saved chart can
 	// offer, from the SQL the server has, for anyone who can view the chart.
 	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
@@ -212,6 +235,24 @@ func NewChartServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(chartServiceMethods.ByName("AnalyzeChart")),
 			connect.WithClientOptions(opts...),
 		),
+		showChart: connect.NewClient[v1.ShowChartRequest, v1.ShowChartResponse](
+			httpClient,
+			baseURL+ChartServiceShowChartProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("ShowChart")),
+			connect.WithClientOptions(opts...),
+		),
+		showNewChart: connect.NewClient[v1.ShowNewChartRequest, v1.ShowNewChartResponse](
+			httpClient,
+			baseURL+ChartServiceShowNewChartProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("ShowNewChart")),
+			connect.WithClientOptions(opts...),
+		),
+		getShownChart: connect.NewClient[v1.GetShownChartRequest, v1.GetShownChartResponse](
+			httpClient,
+			baseURL+ChartServiceGetShownChartProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("GetShownChart")),
+			connect.WithClientOptions(opts...),
+		),
 		listChartFilterValues: connect.NewClient[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse](
 			httpClient,
 			baseURL+ChartServiceListChartFilterValuesProcedure,
@@ -241,6 +282,9 @@ type chartServiceClient struct {
 	countCharts           *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
 	runChart              *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
 	analyzeChart          *connect.Client[v1.AnalyzeChartRequest, v1.AnalyzeChartResponse]
+	showChart             *connect.Client[v1.ShowChartRequest, v1.ShowChartResponse]
+	showNewChart          *connect.Client[v1.ShowNewChartRequest, v1.ShowNewChartResponse]
+	getShownChart         *connect.Client[v1.GetShownChartRequest, v1.GetShownChartResponse]
 	listChartFilterValues *connect.Client[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse]
 	getChartColors        *connect.Client[v1.GetChartColorsRequest, v1.GetChartColorsResponse]
 }
@@ -305,6 +349,21 @@ func (c *chartServiceClient) AnalyzeChart(ctx context.Context, req *connect.Requ
 	return c.analyzeChart.CallUnary(ctx, req)
 }
 
+// ShowChart calls glint.v1.ChartService.ShowChart.
+func (c *chartServiceClient) ShowChart(ctx context.Context, req *connect.Request[v1.ShowChartRequest]) (*connect.Response[v1.ShowChartResponse], error) {
+	return c.showChart.CallUnary(ctx, req)
+}
+
+// ShowNewChart calls glint.v1.ChartService.ShowNewChart.
+func (c *chartServiceClient) ShowNewChart(ctx context.Context, req *connect.Request[v1.ShowNewChartRequest]) (*connect.Response[v1.ShowNewChartResponse], error) {
+	return c.showNewChart.CallUnary(ctx, req)
+}
+
+// GetShownChart calls glint.v1.ChartService.GetShownChart.
+func (c *chartServiceClient) GetShownChart(ctx context.Context, req *connect.Request[v1.GetShownChartRequest]) (*connect.Response[v1.GetShownChartResponse], error) {
+	return c.getShownChart.CallUnary(ctx, req)
+}
+
 // ListChartFilterValues calls glint.v1.ChartService.ListChartFilterValues.
 func (c *chartServiceClient) ListChartFilterValues(ctx context.Context, req *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {
 	return c.listChartFilterValues.CallUnary(ctx, req)
@@ -362,6 +421,21 @@ type ChartServiceHandler interface {
 	// be told, and why. Glint doesn't know whether a change is good or bad, or what
 	// caused it.
 	AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error)
+	// ShowChart shows the user a saved chart, drawn by Glint in the conversation,
+	// with values for its filters in place of what the SQL says. Use it whenever
+	// they'd want to see a saved chart, instead of drawing one yourself. To only
+	// read the chart's values, use RunChart.
+	ShowChart(context.Context, *connect.Request[v1.ShowChartRequest]) (*connect.Response[v1.ShowChartResponse], error)
+	// ShowNewChart runs SQL and shows the user a chart of it, drawn by Glint in
+	// the conversation, without saving a chart in a folder. Use it whenever an
+	// answer is clearer as a chart, instead of drawing one yourself in text,
+	// Markdown, Mermaid, code, or an image. Its url opens the chart in Glint for
+	// 30 days, where the user can change and save it. The link is only for them.
+	// To save it for them, use CreateChart with the same SQL and config.
+	ShowNewChart(context.Context, *connect.Request[v1.ShowNewChartRequest]) (*connect.Response[v1.ShowNewChartResponse], error)
+	// GetShownChart returns a chart that ShowNewChart showed the caller in the
+	// last 30 days, to open it from its link. It has no data.
+	GetShownChart(context.Context, *connect.Request[v1.GetShownChartRequest]) (*connect.Response[v1.GetShownChartResponse], error)
 	// ListChartFilterValues lists the values a text filter on a saved chart can
 	// offer, from the SQL the server has, for anyone who can view the chart.
 	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
@@ -450,6 +524,24 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(chartServiceMethods.ByName("AnalyzeChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chartServiceShowChartHandler := connect.NewUnaryHandler(
+		ChartServiceShowChartProcedure,
+		svc.ShowChart,
+		connect.WithSchema(chartServiceMethods.ByName("ShowChart")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chartServiceShowNewChartHandler := connect.NewUnaryHandler(
+		ChartServiceShowNewChartProcedure,
+		svc.ShowNewChart,
+		connect.WithSchema(chartServiceMethods.ByName("ShowNewChart")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chartServiceGetShownChartHandler := connect.NewUnaryHandler(
+		ChartServiceGetShownChartProcedure,
+		svc.GetShownChart,
+		connect.WithSchema(chartServiceMethods.ByName("GetShownChart")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chartServiceListChartFilterValuesHandler := connect.NewUnaryHandler(
 		ChartServiceListChartFilterValuesProcedure,
 		svc.ListChartFilterValues,
@@ -488,6 +580,12 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 			chartServiceRunChartHandler.ServeHTTP(w, r)
 		case ChartServiceAnalyzeChartProcedure:
 			chartServiceAnalyzeChartHandler.ServeHTTP(w, r)
+		case ChartServiceShowChartProcedure:
+			chartServiceShowChartHandler.ServeHTTP(w, r)
+		case ChartServiceShowNewChartProcedure:
+			chartServiceShowNewChartHandler.ServeHTTP(w, r)
+		case ChartServiceGetShownChartProcedure:
+			chartServiceGetShownChartHandler.ServeHTTP(w, r)
 		case ChartServiceListChartFilterValuesProcedure:
 			chartServiceListChartFilterValuesHandler.ServeHTTP(w, r)
 		case ChartServiceGetChartColorsProcedure:
@@ -547,6 +645,18 @@ func (UnimplementedChartServiceHandler) RunChart(context.Context, *connect.Reque
 
 func (UnimplementedChartServiceHandler) AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.AnalyzeChart is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) ShowChart(context.Context, *connect.Request[v1.ShowChartRequest]) (*connect.Response[v1.ShowChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.ShowChart is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) ShowNewChart(context.Context, *connect.Request[v1.ShowNewChartRequest]) (*connect.Response[v1.ShowNewChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.ShowNewChart is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) GetShownChart(context.Context, *connect.Request[v1.GetShownChartRequest]) (*connect.Response[v1.GetShownChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.GetShownChart is not implemented"))
 }
 
 func (UnimplementedChartServiceHandler) ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -170,5 +171,71 @@ func TestLongResultsSayWhatIsMissing(t *testing.T) {
 	huge := &glintv1.QueryResult{Rows: []*glintv1.ResultRow{{Values: []*glintv1.ResultValue{text(strings.Repeat("x", maxRowBytes))}}}}
 	if note, _ := renderRows(huge.ProtoReflect())["note"].(string); !strings.Contains(note, "first 0 of 1 rows") {
 		t.Errorf("got note %q", note)
+	}
+}
+
+func TestAShownChartIsNeverDrawnInPart(t *testing.T) {
+	text := func(s string) *glintv1.ResultValue { return &glintv1.ResultValue{Text: &s} }
+	show := func(rows, width int, analysis string) (string, chartData) {
+		t.Helper()
+		result := &glintv1.QueryResult{Columns: []*glintv1.ResultColumn{{Name: "n", Type: "text"}}}
+		for range rows {
+			result.Rows = append(result.Rows, &glintv1.ResultRow{Values: []*glintv1.ResultValue{text(strings.Repeat("x", width))}})
+		}
+		got := showChart(&glintv1.ShowChartResponse{Outcome: &glintv1.ShowChartResponse_Chart{Chart: &glintv1.ShownChart{
+			Name: "A", Config: `{"version":1,"type":"table"}`, Result: result, Url: "https://glint.example/charts/a", Analysis: analysis,
+		}}})
+		if got.IsError {
+			t.Fatalf("got an error: %v", got.Content)
+		}
+		return got.Content[0].(*mcp.TextContent).Text, got.Meta[chartKey].(chartData)
+	}
+
+	// The page gets every row, and the model a few.
+	read, data := show(300, 10, `{"values":[]}`)
+	if len(data.Rows) != 300 || data.Analysis == nil || !strings.Contains(read, "first 20 of 300 rows") || !strings.Contains(read, "the user now sees this chart") {
+		t.Errorf("got %d rows, analysis %s, and %s", len(data.Rows), data.Analysis, read)
+	}
+	// The lines from Analyze give way to the rows.
+	if _, data := show(300, 10, `"`+strings.Repeat("x", maxChartBytes)+`"`); len(data.Rows) != 300 || data.Analysis != nil {
+		t.Errorf("got %d rows, and %d bytes of analysis", len(data.Rows), len(data.Analysis))
+	}
+	// Too many rows are all left out, and both the page and the model are told.
+	read, data = show(3000, 100, "")
+	if data.Rows != nil || data.RowCount != 3000 || !strings.Contains(read, "too much data to show here") || strings.Contains(read, "now sees") {
+		t.Errorf("got %d of %d rows, and %s", len(data.Rows), data.RowCount, read)
+	}
+	if len(read) > shownRowBytes+2000 {
+		t.Errorf("the model reads %d bytes", len(read))
+	}
+	if read, _ := show(0, 0, ""); !strings.Contains(read, "no rows") {
+		t.Errorf("got %s", read)
+	}
+
+	failed := showChart(&glintv1.ShowChartResponse{Outcome: &glintv1.ShowChartResponse_Error{Error: &glintv1.QueryError{Message: "no such table"}}})
+	if !failed.IsError || failed.Meta != nil {
+		t.Errorf("got %+v", failed)
+	}
+}
+
+// Every method that shows a chart has to return one.
+func TestToolsWithAViewReturnAChart(t *testing.T) {
+	count := 0
+	for _, method := range apiMethods() {
+		access, _ := proto.GetExtension(method.Options(), glintv1.E_Mcp).(*glintv1.McpAccess)
+		if access.GetView() == glintv1.McpView_MCP_VIEW_UNSPECIFIED {
+			continue
+		}
+		count++
+		found := false
+		for i := range method.Output().Fields().Len() {
+			found = found || isShownChart(method.Output().Fields().Get(i))
+		}
+		if !found {
+			t.Errorf("%s has a view, but doesn't return a ShownChart", method.FullName())
+		}
+	}
+	if count == 0 {
+		t.Error("no method shows a chart")
 	}
 }

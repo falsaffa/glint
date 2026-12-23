@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
-import "glint/v1/chart.proto";
+import "glint/v1/chart_colors.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/session.proto";
 import "google/protobuf/timestamp.proto";

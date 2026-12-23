@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/url"
 	"strconv"
 	"strings"
 	"unicode"
@@ -35,9 +36,11 @@ const (
 // Service implements ChartService.
 type Service struct {
 	Store *Store
-	// Runner checks filters against SQL and runs charts. Only RunChart,
-	// AnalyzeChart, and filters need it.
+	// Runner checks filters against SQL and runs charts. Only running, showing,
+	// or analyzing charts, and filters, need it.
 	Runner Runner
+	// BaseURL is the address people open Glint at, for links to charts.
+	BaseURL *url.URL
 }
 
 func toProto(c Chart) *glintv1.Chart {

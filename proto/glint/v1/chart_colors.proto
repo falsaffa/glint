@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package glint.v1;
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// The organization's chart colors.
+message ChartColors {
+  ChartColorSet light = 1;
+  // Unset when Glint adjusts the light colors for dark mode.
+  ChartColorSet dark = 2;
+}
+
+// The chart colors for one mode. Each is hex, such as "#12355b", or empty for
+// Glint's own.
+message ChartColorSet {
+  // From 8 to 50, in the order that series take them. Glint has 8 of its own,
+  // so any after those can't be empty. Both modes have the same number.
+  repeated string palette = 1;
+  // For good values, wherever a chart config says "positive".
+  string positive = 2;
+  // For bad values, wherever a chart config says "negative".
+  string negative = 3;
+}
