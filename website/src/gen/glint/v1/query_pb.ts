@@ -148,7 +148,7 @@ export const ResultRowSchema: GenMessage<ResultRow> = /*@__PURE__*/
   messageDesc(file_glint_v1_query, 4);
 
 /**
- * ResultValue holds a value as Postgres prints it, which keeps the precision of
+ * ResultValue holds a value as the database prints it, which keeps the precision of
  * large numbers. Unset text means null.
  *
  * @generated from message glint.v1.ResultValue

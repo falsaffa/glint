@@ -145,6 +145,27 @@ func filtersToProto(list []Filter) []*glintv1.DashboardFilter {
 // chartValues gives a chart's filters the values chosen for the dashboard
 // filters linked to them. message says why the values can't be used, if
 // they can't.
+// ownValues turns values for a chart's own filters, by their ids, into values
+// for its run.
+func ownValues(c Chart, in []*glintv1.DashboardFilterValue) (values []*glintv1.FilterValue, message string) {
+	own := map[string]charts.Filter{}
+	for _, f := range c.Filters {
+		own[f.ID] = f
+	}
+	for _, v := range in {
+		f, ok := own[v.FilterId]
+		switch {
+		case !ok:
+			return nil, "This chart doesn't have one of the filters any more. Open the dashboard again to see its filters."
+		case v.Value == nil || v.Value.Value == nil:
+			return nil, fmt.Sprintf("Choose a value for the filter “%s”.", f.Name)
+		}
+		delete(own, v.FilterId)
+		values = append(values, &glintv1.FilterValue{Targets: f.Targets, Name: f.Name, Value: v.Value.Value})
+	}
+	return values, ""
+}
+
 func chartValues(c Chart, dashboard []Filter, in []*glintv1.DashboardFilterValue) (values []*glintv1.FilterValue, message string) {
 	byID := map[string]Filter{}
 	for _, f := range dashboard {

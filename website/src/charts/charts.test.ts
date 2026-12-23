@@ -209,6 +209,25 @@ describe('compiling', () => {
     },
   );
 
+  test.each(examples.map((example) => [example.name, example] as const))(
+    'the "%s" example comes out the same from BigQuery',
+    (_name, { config, data = sampleData }) => {
+      const types: Record<string, string> = { text: 'string', date: 'date', int4: 'int64', int8: 'int64', numeric: 'numeric' };
+      const columns = data.columns.map(({ name, type }) => {
+        expect(types).toHaveProperty(type);
+        return { name, type: types[type]! };
+      });
+      // BigQuery leaves out zeros at the end of a numeric: 18250, not 18250.00.
+      const rows = data.rows.map((row) =>
+        row.map((value, i) => (columns[i]!.type === 'numeric' && value?.includes('.') ? value.replace(/\.?0+$/, '') : value)),
+      );
+      const chart = resolveChart(config, { ...data, columns, rows });
+      expect(chart.ok).toBe(true);
+      // As JSON, since charts hold functions, which are never equal.
+      expect(JSON.stringify(chart)).toBe(JSON.stringify(resolveChart(config, { ...data, rows })));
+    },
+  );
+
   test('draws missing values as gaps unless asked', () => {
     const data = table({ x: 'text', y: 'int8' }, ['a', '1'], ['b', null], ['c', '3']);
     const line = (missing?: 'gap' | 'connect' | 'zero') => compile({ ...base, series: [{ type: 'line', column: 'y', missing }] }, data).series[0]!;

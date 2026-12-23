@@ -64,9 +64,10 @@ type ConnectionServiceClient interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	// CreateConnection saves a connection, if Glint can connect with it, and
-	// starts a schema sync. For admins. AI apps: the password becomes part of the
-	// conversation, so first offer that the user adds the connection in Glint
-	// instead. Never look for a password the user didn't give you.
+	// starts a schema sync. For admins. AI apps: the password or service account
+	// key becomes part of the conversation, so first offer that the user adds the
+	// connection in Glint instead. Never look for a password or key the user
+	// didn't give you.
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
 	// GetConnection returns a connection's details, and how its last schema sync
 	// went. For admins.
@@ -207,9 +208,10 @@ type ConnectionServiceHandler interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	// CreateConnection saves a connection, if Glint can connect with it, and
-	// starts a schema sync. For admins. AI apps: the password becomes part of the
-	// conversation, so first offer that the user adds the connection in Glint
-	// instead. Never look for a password the user didn't give you.
+	// starts a schema sync. For admins. AI apps: the password or service account
+	// key becomes part of the conversation, so first offer that the user adds the
+	// connection in Glint instead. Never look for a password or key the user
+	// didn't give you.
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
 	// GetConnection returns a connection's details, and how its last schema sync
 	// went. For admins.

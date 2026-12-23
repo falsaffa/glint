@@ -32,9 +32,9 @@ import type { Checked, Problem } from './validate';
 
 /** The shape that queries return. */
 export interface ChartData {
-  /** Types are Postgres's own, such as "int8". */
+  /** Types are the database's own, such as "int8" in Postgres or "int64" in BigQuery. */
   columns: { name: string; type: string }[];
-  /** Values as Postgres prints them. Null means NULL. */
+  /** Values as the database prints them. Null means NULL. */
   rows: (string | null)[][];
   /** Whether the query result was cut off at a limit. */
   truncated?: boolean;
@@ -162,7 +162,7 @@ export interface Point {
   x: number;
   /** Null where the value is missing. */
   y: number | null;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string | null;
 }
 
@@ -178,7 +178,7 @@ export interface ResolvedPieChart {
 export interface Slice {
   name: string;
   value: number;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string;
   /** A color from the config, if it has one for this slice. */
   color: string | null;
@@ -207,7 +207,7 @@ export interface TileGroup {
 export interface Tile {
   name: string;
   value: number;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string;
 }
 
@@ -225,7 +225,7 @@ export interface Stage {
   name: string;
   /** Null where the row has no value: the stage is drawn empty. */
   value: number | null;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string | null;
   /** A color from the config, if it has one for this stage. */
   color: string | null;
@@ -304,7 +304,7 @@ export interface ScatterPoint {
   y: number;
   /** Null without a size column, or where the row has no size. */
   size: number | null;
-  /** The values as Postgres printed them. */
+  /** The values as the database printed them. */
   xText: string;
   yText: string;
   sizeText: string | null;
@@ -319,9 +319,12 @@ export const maxTiles = 200;
 const tinyShare = 0.0001;
 /** How many chart colors there are, unless an organization adds more. */
 export const paletteSize = 8;
-/** Postgres types that hold dates, and those that hold numbers. */
-export const timeTypes = new Set(['date', 'timestamp', 'timestamptz']);
-export const numericTypes = new Set(['int2', 'int4', 'int8', 'float4', 'float8', 'numeric']);
+/** Types that hold dates, and those that hold numbers, by Postgres's names and BigQuery's. */
+export const timeTypes = new Set(['date', 'timestamp', 'timestamptz', 'datetime']);
+export const numericTypes = new Set([
+  ...['int2', 'int4', 'int8', 'float4', 'float8', 'numeric'],
+  ...['int64', 'float64', 'bignumeric'],
+]);
 
 /** Collects problems, so that someone sees all of them at once. */
 class Unresolvable extends Error {
@@ -1313,7 +1316,7 @@ function shadeKey(settings: ShadeConfig | undefined, write: (middle: number) => 
 /** The rows that fall in one cell of a matrix. */
 interface Bucket {
   values: number[];
-  /** The value as Postgres printed it, for a cell of one row. */
+  /** The value as the database printed it, for a cell of one row. */
   text: string | null;
   rows: number;
   /** Values that aren't null, which is what count counts. */

@@ -62,7 +62,7 @@ export function ConnectionsPage() {
       {items?.length === 0 && (
         <Card withBorder>
           <Stack align="flex-start">
-            <Text>Connect a Postgres database to browse its schema and run SQL on it.</Text>
+            <Text>Connect a database to browse its schema and run SQL on it.</Text>
             <Button component={Link} to="/settings/connections/new">
               Add connection
             </Button>
@@ -85,9 +85,11 @@ export function ConnectionsPage() {
                 <Table.Tr key={connection.id}>
                   <Table.Td>{connection.name}</Table.Td>
                   <Table.Td>
-                    <Text size="sm">{connection.database}</Text>
+                    <Text size="sm">{connection.bigquery ? connection.bigquery.project : connection.database}</Text>
                     <Text size="xs" c="dimmed">
-                      {connection.username} on {connection.host}:{connection.port}
+                      {connection.bigquery
+                        ? `BigQuery, as ${connection.bigquery.serviceAccount}`
+                        : `${connection.username} on ${connection.host}:${connection.port}`}
                     </Text>
                   </Table.Td>
                   <Table.Td>
