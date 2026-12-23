@@ -71,6 +71,11 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
           delete series.splitBy;
         }
       });
+      if (next.type === 'series' && next.analysis?.series === index) {
+        const analysis = { ...next.analysis };
+        delete analysis.group;
+        next = { ...next, analysis };
+      }
     }
   }
   if (top === 'groupBy' && index === 'column' && next.type === 'treemap') {
@@ -264,6 +269,15 @@ export function removeItem<T extends ChartConfig>(config: T, list: List, index: 
   const next = { ...config, [list]: items } as Record<string, unknown>;
   if (items.length === 0 && list !== 'series') {
     delete next[list];
+  }
+  if (list === 'series' && config.type === 'series' && config.analysis) {
+    // Its lines stay with their series, or go with it.
+    const { series } = config.analysis;
+    if (series === index) {
+      delete next.analysis;
+    } else if (series > index) {
+      next.analysis = { ...config.analysis, series: series - 1 };
+    }
   }
   return next as T;
 }

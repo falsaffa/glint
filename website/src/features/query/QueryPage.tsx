@@ -393,7 +393,7 @@ export function Workspace({
         {/* Nothing is worked out until it's opened. */}
         {tab === 'analyze' && (
           <Suspense fallback={<Loading label="Loading the analysis" />}>
-            <QueryAnalysis />
+            <QueryAnalysis canKeep />
           </Suspense>
         )}
       </Tabs.Panel>
@@ -509,7 +509,7 @@ export function Workspace({
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
-              {!otherDatabase && <Results analyzing={tab === 'analyze'} />}
+              {!otherDatabase && <Results analyzing={tab === 'analyze'} canKeep />}
             </Box>
           </Stack>
         </Splitter.Pane>
@@ -707,12 +707,12 @@ function ChartViewer() {
         {analyzing && (
           <Box component="aside" aria-label="Analyze" w={{ md: 340 }} flex="none">
             <Suspense fallback={<Loading label="Loading the analysis" />}>
-              <QueryAnalysis />
+              <QueryAnalysis canKeep={false} />
             </Suspense>
           </Box>
         )}
         <Box flex={1} miw={0} h={{ base: '60dvh', md: '100%' }} style={{ overflow: 'auto' }}>
-          <Results analyzing={analyzing} />
+          <Results analyzing={analyzing} canKeep={false} />
         </Box>
       </Flex>
     </Stack>
@@ -730,7 +730,7 @@ type LeftTab = 'chart' | 'connection' | 'visualization' | 'analyze';
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
 
-function Results({ analyzing }: { analyzing: boolean }) {
+function Results({ analyzing, canKeep }: { analyzing: boolean; canKeep: boolean }) {
   const { running, outcome, view } = useAppSelector((state) => state.query);
 
   if (outcome?.kind === 'result') {
@@ -741,7 +741,7 @@ function Results({ analyzing }: { analyzing: boolean }) {
         ) : (
           <Card withBorder padding="md" h="100%">
             <Suspense fallback={<Loading label="Loading the chart" />}>
-              <QueryChart analyzing={analyzing} />
+              <QueryChart analyzing={analyzing} canKeep={canKeep} />
             </Suspense>
           </Card>
         )}

@@ -282,6 +282,19 @@ export const examples: { name: string; config: ChartConfig; data?: ChartData }[]
     data: dailyData,
   },
   {
+    name: 'Daily sales with lines',
+    config: {
+      version: 1,
+      type: 'series',
+      title: { text: 'Daily sales', subtitle: 'With lines kept from Analyze' },
+      x: { column: 'day' },
+      y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
+      series: [{ type: 'bar', column: 'sales' }],
+      analysis: { series: 0, confidence: 90, show: ['range', 'outside', 'trend', 'average'] },
+    },
+    data: dailyData,
+  },
+  {
     name: 'Pie',
     data: channelData,
     config: {

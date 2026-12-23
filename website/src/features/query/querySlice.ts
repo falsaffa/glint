@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { chartClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { firstSettings, type AnalyzeSettings, type Span } from '../../charts/analyze/analysis';
+import type { AnalyzeSettings, Span } from '../../charts/analyze/analysis';
 import type { ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
@@ -136,8 +136,8 @@ interface QueryState {
   view: ResultView;
   /** The chart, once the user has changed it. Until then, each result gets a suggested one. */
   chart: ChartDraft | null;
-  /** What's chosen under Analyze for this viewing. It isn't a change to the chart. */
-  analyze: AnalyzeSettings;
+  /** What's chosen under Analyze for this viewing, once it is. It isn't a change to the chart. */
+  analyze: AnalyzeSettings | null;
   /** The dates marked on the chart from Analyze, until it closes. */
   marked: Span | null;
   filters: FiltersState;
@@ -156,7 +156,7 @@ const initialState: QueryState = {
   outcome: null,
   view: 'table',
   chart: null,
-  analyze: firstSettings,
+  analyze: null,
   marked: null,
   filters: noFilters,
 };
@@ -337,7 +337,7 @@ const querySlice = createSlice({
     chartOpened: (state, { payload }: PayloadAction<SavedChart>) => {
       state.filters = noFilters;
       restore(state, payload);
-      state.analyze = firstSettings;
+      state.analyze = null;
       state.marked = null;
       state.running = null;
       state.ranOn = null;

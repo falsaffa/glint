@@ -32,14 +32,19 @@ export function chosenSeries(options: SeriesOption[], { series, group }: Choices
   return options.find((option) => option.series === (series ?? 0) && (group === undefined || option.group === group)) ?? options[0];
 }
 
-/** What to ask the analysis. The panel and the chart both use it, so they always agree. */
+/**
+ * What to ask the analysis. The panel and the chart both use it, so they always
+ * agree. What a chart keeps is asked for exactly: if its group isn't in the
+ * results, there's no answer, rather than one about another group.
+ */
 export function makeRequest(
   config: SeriesChartConfig,
   data: ChartData,
   now: string,
   { series, group, confidence, missingDates }: Choices,
+  exactly = false,
 ): AnalysisRequest {
-  const chosen = chosenSeries(listSeries(config, data), { series, group });
+  const chosen = exactly ? { series, group } : chosenSeries(listSeries(config, data), { series, group });
   return {
     config,
     data,

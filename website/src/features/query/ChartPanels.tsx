@@ -3,8 +3,7 @@ import { createSelector } from '@reduxjs/toolkit';
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 
 import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
-import { hourNow } from '../../charts/analyze/clock';
-import type { AnalyzeSettings, Span } from '../../charts/analyze/analysis';
+import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
@@ -51,55 +50,60 @@ export function QueryChartEditor() {
   );
 }
 
-/** The chart, with the lines chosen under Analyze while that's open. */
-export function QueryChart({ analyzing }: { analyzing: boolean }) {
-  const analyze = useAnalyze();
+/** The chart, with the lines it keeps, or while Analyze is open, those chosen there. */
+export function QueryChart({ analyzing, canKeep }: { analyzing: boolean; canKeep: boolean }) {
   const { data, chart } = useAppSelector(selectChart);
+  const { analyze: chosen, marked } = useAppSelector((state) => state.query);
+  const timeZone = useTimeZone();
+  const config = chart?.checked.drawable?.config;
+  const analyze = useMemo(
+    () => (analyzing && config ? { settings: analyzeSettings(config, chosen, canKeep), marked } : null),
+    [analyzing, config, chosen, canKeep, marked],
+  );
   if (data?.rows.length === 0) {
     return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
   }
   if (chart) {
-    return <ChartPreview checked={chart.checked} height="fill" analyze={analyzing ? analyze : null} />;
+    return <ChartPreview checked={chart.checked} height="fill" analyze={analyze} timeZone={timeZone} />;
   }
   return <Message>Run a query to see its chart.</Message>;
 }
 
-/** What's chosen under Analyze, for the panel and the chart. */
-function useAnalyze() {
-  const settings = useAppSelector((state) => state.query.analyze);
-  const marked = useAppSelector((state) => state.query.marked);
-  // Someone who can only view the chart may not see its database, and so not its time zone.
-  const timeZone = useAppSelector(
+/** The time zone of the chart's database. Someone who can only view the chart may not see it. */
+function useTimeZone() {
+  return useAppSelector(
     ({ connections, query }) =>
       connections.items?.find(({ id }) => id === (query.ranOn ?? query.connectionId))?.timeZone,
   );
-  const now = hourNow(timeZone);
-  return useMemo(() => ({ settings, now, marked }), [settings, now, marked]);
 }
 
 /** What the chart's values say. It works on the results already on the page. */
-export function QueryAnalysis() {
+export function QueryAnalysis({ canKeep }: { canKeep: boolean }) {
   const dispatch = useAppDispatch();
   const { data, chart } = useAppSelector(selectChart);
-  const { settings, now, marked } = useAnalyze();
-  const change = useCallback((next: AnalyzeSettings) => dispatch(analyzeChanged(next)), [dispatch]);
-  const mark = useCallback((span: Span | null) => dispatch(datesMarked(span)), [dispatch]);
+  const { analyze: chosen, marked } = useAppSelector((state) => state.query);
+  const timeZone = useTimeZone();
   useEffect(() => () => void dispatch(datesMarked(null)), [dispatch]);
 
   if (!data || !chart) {
     return <Message>Run a query to analyze its chart.</Message>;
   }
-  if (!chart.checked.drawable) {
+  const { drawable } = chart.checked;
+  if (!drawable) {
     return <Message>Fix the chart under Visualization to analyze it.</Message>;
   }
   return (
     <AnalyzePanel
-      {...chart.checked.drawable}
-      now={now}
-      settings={settings}
-      onChange={change}
+      {...drawable}
+      {...analyzeControls(
+        drawable.config,
+        chosen,
+        (settings) => dispatch(analyzeChanged(settings)),
+        canKeep ? (config) => dispatch(chartEdited(draftFromConfig(config))) : null,
+      )}
+      timeZone={timeZone}
       marked={marked}
-      onMark={mark}
+      onMark={(span) => dispatch(datesMarked(span))}
     />
   );
 }

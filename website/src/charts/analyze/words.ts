@@ -1,6 +1,6 @@
 import type { SeriesChartConfig } from '../config';
 import { amountFormatter, formatTime, parseTime } from '../format';
-import type { Analysis, Change, Judged, Limit, Note, Pattern, Period, Range, Span, Step, Trend } from './analysis';
+import type { Analysis, Change, Judged, Limit, LineName, Note, Pattern, Period, Range, Span, Step, Trend } from './analysis';
 
 /*
  * Puts an analysis into words. They say what's different, higher, lower,
@@ -184,6 +184,32 @@ const problems: Record<NonNullable<Analysis['problem']>, string> = {
   notNumbers: 'Some of these values aren’t numbers.',
   empty: 'There are no values to look at.',
 };
+
+/** Why a chart can't draw some of the lines it keeps, or null if it can. */
+export function describeMissingLines(analysis: Analysis, config: SeriesChartConfig, show: readonly LineName[]): string | null {
+  const { problem, limit, settings, values } = analysis;
+  const reason = () => {
+    if (problem) {
+      return problems[problem];
+    }
+    if (config.series[settings!.series]!.stack !== undefined) {
+      return stackedReason;
+    }
+    if (show.every((line) => line === 'average' || line === 'median')) {
+      return null;
+    }
+    if (limit) {
+      return describeLimit(limit, analysis, writer(analysis, config));
+    }
+    const needsRange = show.includes('range') || show.includes('outside');
+    return needsRange && values.every(({ low }) => low === null) ? 'Counts this small have no range for single values.' : null;
+  };
+  const text = reason();
+  return text && `Some lines from Analyze aren’t shown. ${text}`;
+}
+
+export const stackedReason =
+  'This series is stacked, so its values don’t start at zero, and lines would be at the wrong height.';
 
 function describeLimit(limit: Limit, analysis: Analysis, write: Writer): string {
   switch (limit.code) {

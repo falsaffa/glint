@@ -36,12 +36,12 @@ function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSett
         <AnalyzePanel
           config={config}
           data={data}
-          now="2027-01-01T00:00"
           settings={settings}
           onChange={(next) => {
             chosen(next);
             setSettings(next);
           }}
+          keep={null}
           marked={marked}
           onMark={(span) => {
             onMark(span);

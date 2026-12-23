@@ -23,19 +23,22 @@ import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
 import { lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName, type Span } from './analysis';
 import { chosenSeries, listSeries, makeRequest } from './request';
+import { hourNow } from './clock';
 import { useAnalysis } from './useAnalysis';
-import { describe, describeValue, writer, type Fact, type PatternWords, type PeriodWords } from './words';
+import { describe, describeValue, stackedReason, writer, type Fact, type PatternWords, type PeriodWords } from './words';
 
 interface Props {
   config: ChartConfig;
   data: ChartData;
-  /** From hourNow. */
-  now: string;
+  /** The time zone of the chart's database, if it's known. */
+  timeZone?: string;
   settings: AnalyzeSettings;
   onChange: (settings: AnalyzeSettings) => void;
   /** The dates marked on the chart. They're never saved. */
   marked: Span | null;
   onMark: (span: Span | null) => void;
+  /** Whether the lines are kept on the chart. Null for someone who can't change it. */
+  keep: { on: boolean; onChange: (on: boolean, settings: AnalyzeSettings) => void } | null;
 }
 
 /** Says what a bar or line chart's values add up to: what's typical, expected, different, and changing. */
@@ -54,28 +57,34 @@ export function AnalyzePanel(props: Props) {
   );
 }
 
-function SeriesPanel({ config, data, now, settings, onChange, marked, onMark }: Props & { config: SeriesChartConfig }) {
+function SeriesPanel({ config, data, timeZone, settings, onChange, marked, onMark, keep }: Props & { config: SeriesChartConfig }) {
+  const now = hourNow(timeZone);
   const series = useMemo(() => listSeries(config, data), [config, data]);
   const current = chosenSeries(series, settings);
   const request = useMemo(() => makeRequest(config, data, now, settings), [config, data, now, settings]);
   const state = useAnalysis(request);
-  const change = (some: Partial<AnalyzeSettings>) => onChange({ ...settings, ...some });
+  // Which series it's about goes with every change, so that it's kept with the rest.
+  const whole = { ...settings, series: current?.series ?? 0, group: current?.group ?? undefined };
+  const change = (some: Partial<AnalyzeSettings>) => onChange({ ...whole, ...some });
 
   return (
     // Room for the focus rings at the edges.
     <Stack gap="lg" p={2} pr="sm">
       {series.length > 1 && (
-        <Select
-          label="Series"
-          data={series.map(({ value, label }) => ({ value, label }))}
-          value={current!.value}
-          allowDeselect={false}
-          searchable={series.length > 10}
-          onChange={(value) => {
-            const { series: index, group } = series.find((item) => item.value === value)!;
-            change({ series: index, group: group ?? undefined });
-          }}
-        />
+        <Box data-path="analysis.group">
+          <Select
+            label="Series"
+            data-path="analysis.series"
+            data={series.map(({ value, label }) => ({ value, label }))}
+            value={current!.value}
+            allowDeselect={false}
+            searchable={series.length > 10}
+            onChange={(value) => {
+              const { series: index, group } = series.find((item) => item.value === value)!;
+              change({ series: index, group: group ?? undefined });
+            }}
+          />
+        </Box>
       )}
       {state?.status === 'loading' && <Loader size="sm" aria-label="Loading the analysis" />}
       {state?.status === 'failed' && (
@@ -85,7 +94,16 @@ function SeriesPanel({ config, data, now, settings, onChange, marked, onMark }: 
           </Button>
         </Alert>
       )}
-      {state?.status === 'done' && <Answers analysis={state.analysis} config={config} show={settings.show} onChange={change} marks={{ marked, onMark }} />}
+      {state?.status === 'done' && (
+        <Answers
+          analysis={state.analysis}
+          config={config}
+          show={settings.show}
+          onChange={change}
+          marks={{ marked, onMark }}
+          keep={keep && { on: keep.on, onChange: (on) => keep.onChange(on, whole) }}
+        />
+      )}
     </Stack>
   );
 }
@@ -96,15 +114,18 @@ interface AnswersProps {
   show: LineName[];
   onChange: (settings: Partial<AnalyzeSettings>) => void;
   marks: Marks;
+  keep: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
 type Marks = Pick<Props, 'marked' | 'onMark'>;
 
-function Answers({ analysis, config, show, onChange, marks }: AnswersProps) {
+function Answers({ analysis, config, show, onChange, marks, keep }: AnswersProps) {
   const words = useMemo(() => describe(analysis, config), [analysis, config]);
   const { settings, limit, notes, step } = analysis;
-  const missing = limit?.code === 'sparse' || notes.some(({ code }) => code === 'missingSkipped' || code === 'missingZero');
+  const missing =
+    settings?.missingDates === 'zero' || limit?.code === 'sparse' || notes.some(({ code }) => code === 'missingSkipped' || code === 'missingZero');
   const compared = !analysis.problem && !limit;
+  const stacked = settings !== null && config.series[settings.series]?.stack !== undefined;
 
   return (
     <>
@@ -122,14 +143,26 @@ function Answers({ analysis, config, show, onChange, marks }: AnswersProps) {
         </ConfidenceChoice>
       )}
 
-      {analysis.summary && settings && (
+      {/* Lines that a chart already keeps can always be taken off it. */}
+      {(analysis.summary || keep?.on) && (
         <Section title="On the chart">
-          {config.series[settings.series]!.stack === undefined ? (
-            <Lines names={compared ? lineNames : ['average', 'median']} show={show} onChange={onChange} />
-          ) : (
+          {stacked && (
             <Text size="sm" c="dimmed">
-              This series is stacked, so its values don’t start at zero, and lines would be at the wrong height.
+              {stackedReason}
             </Text>
+          )}
+          {analysis.summary && !stacked && (
+            <Lines names={compared ? lineNames : ['average', 'median']} show={show} onChange={onChange} />
+          )}
+          {keep && (keep.on || !stacked) && (
+            <Switch
+              mt="xs"
+              size="sm"
+              label="Keep on the chart"
+              description="Shows these lines wherever the chart is, dashboards included."
+              checked={keep.on}
+              onChange={(event) => keep.onChange(event.currentTarget.checked)}
+            />
           )}
         </Section>
       )}
@@ -179,6 +212,7 @@ function Answers({ analysis, config, show, onChange, marks }: AnswersProps) {
           {missing && (
             <Switch
               size="sm"
+              data-path="analysis.missingDates"
               label={`Count ${step === 'hour' ? 'hours' : step ? `${step}s` : 'dates'} without a row as 0`}
               checked={settings?.missingDates === 'zero'}
               onChange={(event) => onChange({ missingDates: event.currentTarget.checked ? 'zero' : 'skip' })}
@@ -214,6 +248,7 @@ function Lines({ names, show, onChange }: Pick<AnswersProps, 'show' | 'onChange'
     <Switch
       key={name}
       size="sm"
+      data-path="analysis.show.*"
       label={lineLabels[name]}
       checked={show.includes(name)}
       onChange={(event) => {
@@ -270,6 +305,7 @@ function ConfidenceChoice({ value, onChange, children }: ConfidenceProps) {
       </Group>
       <SegmentedControl
         aria-label="Confidence"
+        data-path="analysis.confidence"
         fullWidth
         size="xs"
         data={levels.map((level) => ({ value: String(level), label: `${level}%` }))}

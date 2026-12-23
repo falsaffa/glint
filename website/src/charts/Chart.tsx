@@ -2,9 +2,12 @@ import { Alert, Box, Center, List, Loader, Stack } from '@mantine/core';
 import { lazy, memo, Suspense, useMemo } from 'react';
 
 import type { AnalyzeSettings, Span } from './analyze/analysis';
-import { makeOverlay } from './analyze/overlay';
+import { hourNow } from './analyze/clock';
+import { keptSettings } from './analyze/kept';
+import { makeOverlay, type Overlay } from './analyze/overlay';
 import { makeRequest } from './analyze/request';
 import { useAnalysis } from './analyze/useAnalysis';
+import { describeMissingLines } from './analyze/words';
 import { useChartTheme } from './ChartColorsProvider';
 import { compileChart } from './compile';
 import type { ChartConfig } from './config';
@@ -21,34 +24,37 @@ interface Props {
   height?: number | 'fill';
   /** The least height to fill, in pixels. */
   minHeight?: number;
-  /** What to draw of an analysis. */
+  /** What to draw of an analysis, while Analyze is open. Otherwise, it's what the chart keeps. */
   analyze?: ChartAnalysis | null;
+  /** The time zone of the chart's database, if it's known, to tell which day isn't over. */
+  timeZone?: string;
 }
 
 /** Keep it the same between renders, such as with useMemo. */
 export interface ChartAnalysis {
   settings: AnalyzeSettings;
-  /** From hourNow. */
-  now: string;
   /** Dates to mark, chosen under Analyze. */
   marked?: Span | null;
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
-export const Chart = memo(function Chart({ config, data, height = 420, minHeight = 240, analyze = null }: Props) {
+export const Chart = memo(function Chart({ config, data, height = 420, minHeight = 240, analyze = null, timeZone }: Props) {
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
   // The lines appear once they're worked out. Until then, the chart is drawn without them.
+  const settings = analyze?.settings ?? keptSettings(config);
+  const { show } = settings ?? {};
+  const marked = analyze?.marked;
+  const exactly = !analyze;
+  const now = hourNow(timeZone);
   const request = useMemo(() => {
-    if (!analyze || config.type !== 'series' || (analyze.settings.show.length === 0 && !analyze.marked)) {
+    if (!settings || config.type !== 'series' || (settings.show.length === 0 && !marked)) {
       return null;
     }
-    return makeRequest(config, data, analyze.now, analyze.settings);
-  }, [config, data, analyze]);
+    return makeRequest(config, data, now, settings, exactly);
+  }, [config, data, now, settings, marked, exactly]);
   const state = useAnalysis(request);
   const analysis = state?.status === 'done' ? state.analysis : null;
-  const show = analyze?.settings.show;
-  const marked = analyze?.marked;
   const overlay = useMemo(
     () =>
       analysis && show && resolved.ok && resolved.value.type === 'series'
@@ -69,9 +75,17 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
   }
   const chart = resolved.value;
   const fill = height === 'fill';
+  // Under Analyze, the panel says why. Anywhere else, the chart has to.
+  let missing: string | null = null;
+  if (!analyze && chart.type === 'series' && show && show.length > 0) {
+    missing =
+      state?.status === 'failed'
+        ? 'The lines from Analyze aren’t shown, since they couldn’t be worked out.'
+        : analysis && describeMissingLines(analysis, chart.config, show);
+  }
   return (
     <Stack gap="xs" h={fill ? '100%' : undefined}>
-      {chart.warnings.map((warning) => (
+      {[...chart.warnings, ...(missing ? [missing] : [])].map((warning) => (
         <Alert key={warning} color="yellow" p="xs">
           {warning}
         </Alert>
@@ -91,7 +105,7 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
                 </Center>
               }
             >
-              <EChart option={option!} label={describe(chart)} />
+              <EChart option={option!} label={describe(chart, overlay)} />
             </Suspense>
           )}
         </Box>
@@ -115,7 +129,7 @@ export function ChartProblems({ problems }: { problems: Problem[] }) {
   );
 }
 
-function describe(chart: DrawnChart): string {
+function describe(chart: DrawnChart, overlay: Overlay | null): string {
   const title = chart.config.title ? `${chart.config.title.text}. ` : '';
   if (chart.type === 'pie') {
     const { config, slices } = chart;
@@ -141,5 +155,15 @@ function describe(chart: DrawnChart): string {
   const types = [...new Set(config.series.map((item) => item.type))].join(' and ');
   const names = series.map((item) => item.name).join(', ');
   const size = x.type === 'category' ? `${x.labels.length} categories` : `values over ${x.type}`;
-  return `${title}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.`;
+  const lines = overlay
+    ? [
+        overlay.band.length > 0 && 'expected range',
+        overlay.trend && 'trend',
+        ...overlay.lines.map(({ label }) => label.toLowerCase()),
+      ].filter((line) => !!line)
+    : [];
+  // An overlay is about one series, which only needs naming if there are others.
+  const whose = overlay && series.length > 1 ? ` of ${series[overlay.series]!.name}` : '';
+  const added = lines.length > 0 ? ` It shows the ${new Intl.ListFormat('en').format(lines as string[])}${whose}.` : '';
+  return `${title}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.${added}`;
 }

@@ -172,6 +172,25 @@ const seriesChart = z
       .max(20)
       .optional()
       .describe('Lines at fixed values, such as a target.'),
+    analysis: z
+      .strictObject({
+        series: z.int().min(0).max(49).describe('Which of "series" it is about, counted from 0. It can\'t be a stacked one.'),
+        group: z.string().optional().describe('For a split series, the value it is about. The default is the first.'),
+        confidence: z
+          .literal([90, 95, 99])
+          .optional()
+          .describe('How sure Glint has to be to call a value or a trend different, in percent. The default is 95.'),
+        missingDates: z
+          .enum(['skip', 'zero'])
+          .optional()
+          .describe('Whether dates without a row are left out, or count as 0. The default is skip.'),
+        show: z
+          .array(z.enum(['range', 'outside', 'trend', 'average', 'median']))
+          .max(5)
+          .describe('The expected range as a band, rings around the values outside it, and lines for the trend, average, and median.'),
+      })
+      .optional()
+      .describe('Lines that Glint works out from the values, for bars and lines over dates. Glint updates them with each new result.'),
   })
   .superRefine((config, context) => {
     const problem = (path: (string | number)[], message: string) =>
@@ -221,6 +240,15 @@ const seriesChart = z
         problem(['series', i, 'stack'], 'Series in one stack must have the same type and axis.');
       }
     });
+    if (config.analysis) {
+      const { series: index, group } = config.analysis;
+      const item = config.series[index];
+      if (!item) {
+        problem(['analysis', 'series'], `There is no series ${index}. The first is 0.`);
+      } else if (group !== undefined && !item.splitBy) {
+        problem(['analysis', 'group'], 'Only a split series has groups.');
+      }
+    }
     config.referenceLines?.forEach((line, i) => {
       checkAxis(line.axis, ['referenceLines', i, 'axis']);
       if (axisOf(line.axis)?.scale === 'log' && line.value <= 0) {

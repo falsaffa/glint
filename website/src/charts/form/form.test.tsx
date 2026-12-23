@@ -1,8 +1,11 @@
 import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
+import { dailySales } from '../analyze/dailySales';
+import { AnalyzePanel } from '../analyze/AnalyzePanel';
+import { analyzeControls } from '../analyze/kept';
 import { sampleData } from '../../features/playground/samples';
 import {
   chartJsonSchema,
@@ -18,6 +21,11 @@ import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
 import { addAxis, addSeries, removeAxis, removeItem, setSeriesSide, setValue } from './edit';
+
+vi.mock('../analyze/engine', async (original) => ({
+  ...(await original<typeof import('../analyze/engine')>()),
+  loadEngine: async () => (await import('../analyze/testEngine')).testEngine,
+}));
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
 
@@ -149,8 +157,22 @@ function show<T extends ChartConfig>(initial: T) {
 
 const field = (container: HTMLElement, path: string) => container.querySelector<HTMLInputElement>(`[data-path="${path}"]`)!;
 
+test('what Analyze keeps stays with its series', () => {
+  const analysis = { series: 1, group: 'Q1', show: ['range' as const] };
+  const config: SeriesChartConfig = {
+    ...base,
+    series: [base.series[0]!, { type: 'bar', column: 'revenue', splitBy: { column: 'quarter' } }],
+    analysis,
+  };
+  expect(removeItem(config, 'series', 0).analysis).toEqual({ ...analysis, series: 0 });
+  expect(removeItem(config, 'series', 1)).not.toHaveProperty('analysis');
+  // Another column has other groups.
+  expect(setValue(config, ['series', 1, 'splitBy', 'column'], 'week').analysis).toEqual({ series: 1, show: ['range'] });
+  expect(setValue(config, ['series', 0, 'splitBy', 'column'], 'week').analysis).toEqual(analysis);
+});
+
 describe('the form', () => {
-  test('has a field for every setting in the format', () => {
+  test('has a field for every setting in the format', async () => {
     const everything: string[] = [];
     const walk = (schema: JsonSchema, path: string[]) => {
       const choices = [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])];
@@ -290,6 +312,32 @@ describe('the form', () => {
         );
       }),
     );
+
+    // What Analyze keeps on the chart is chosen there.
+    const { columns, rows } = dailySales({ days: 98 });
+    const analyzed: ChartConfig = {
+      version: 1,
+      type: 'series',
+      x: { column: 'day' },
+      series: [
+        { type: 'line', column: 'sales', splitBy: { column: 'shop' } },
+        { type: 'line', column: 'sales' },
+      ],
+      analysis: { series: 0, group: 'East', confidence: 99, missingDates: 'zero', show: ['range'] },
+    };
+    const { container } = render(
+      <MantineProvider env="test">
+        <AnalyzePanel
+          config={analyzed}
+          data={{ columns: [...columns, { name: 'shop', type: 'text' }], rows: rows.map((row) => [...row, 'East']) }}
+          {...analyzeControls(analyzed, null, () => {}, () => {})}
+          marked={null}
+          onMark={() => {}}
+        />
+      </MantineProvider>,
+    );
+    await within(container).findByRole('switch', { name: /^Keep on the chart/ });
+    container.querySelectorAll('[data-path]').forEach((item) => shown.add(item.getAttribute('data-path')!));
 
     // The version is fixed, and the form looks after axis IDs by itself.
     const managed = ['version', 'y.*.id'];

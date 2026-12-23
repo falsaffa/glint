@@ -14,17 +14,19 @@ export type AnalysisState =
 const kept = 12;
 const answers = new WeakMap<ChartData, Map<string, Analysis>>();
 
-/** What the analysis reads of a config. A change to anything else, such as a title, needs no new answer. */
+/**
+ * What the analysis reads of a config, besides what's in the choices already. A
+ * change to anything else, such as a title, needs no new answer.
+ */
 function relevant({ config }: AnalysisRequest): object {
   if (config.type !== 'series') {
     return { type: config.type };
   }
-  const { type, x, series, analysis } = config as typeof config & { analysis?: object };
+  const { type, x, series } = config;
   return {
     type,
     x: { column: x.column, type: x.type },
     series: series.map(({ column, splitBy }) => ({ column, splitBy: splitBy && { column: splitBy.column } })),
-    analysis,
   };
 }
 

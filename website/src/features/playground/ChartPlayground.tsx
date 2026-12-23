@@ -1,9 +1,9 @@
 import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Tabs, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
 
-import { firstSettings, type Span } from '../../charts/analyze/analysis';
+import type { AnalyzeSettings, Span } from '../../charts/analyze/analysis';
 import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
-import { hourNow } from '../../charts/analyze/clock';
+import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig } from '../../charts/draft';
@@ -19,11 +19,14 @@ export default function ChartPlayground() {
   const [draft, setDraft] = useState(() => draftFromConfig(examples[0]!.config));
   const data = examples.find((item) => item.name === example)!.data ?? sampleData;
   const [tab, setTab] = useState<string | null>('chart');
-  const [settings, setSettings] = useState(firstSettings);
+  const [chosen, setChosen] = useState<AnalyzeSettings | null>(null);
   const [marked, setMarked] = useState<Span | null>(null);
-  const now = hourNow();
-  const analyze = useMemo(() => ({ settings, now, marked }), [settings, now, marked]);
   const checked = useMemo(() => checkDraft(draft, data), [draft, data]);
+  const config = checked.drawable?.config;
+  const analyze = useMemo(
+    () => (tab === 'analyze' && config ? { settings: analyzeSettings(config, chosen, true), marked } : null),
+    [tab, config, chosen, marked],
+  );
 
   return (
     <Stack p="md" gap="md" h={{ md: '100dvh' }}>
@@ -42,10 +45,10 @@ export default function ChartPlayground() {
           value={example}
           allowDeselect={false}
           onChange={(name) => {
-            const chosen = examples.find((item) => item.name === name)!;
-            setExample(chosen.name);
-            setDraft(draftFromConfig(chosen.config));
-            setSettings(firstSettings);
+            const next = examples.find((item) => item.name === name)!;
+            setExample(next.name);
+            setDraft(draftFromConfig(next.config));
+            setChosen(null);
             setMarked(null);
           }}
         />
@@ -65,9 +68,7 @@ export default function ChartPlayground() {
               {tab === 'analyze' && checked.drawable && (
                 <AnalyzePanel
                   {...checked.drawable}
-                  now={now}
-                  settings={settings}
-                  onChange={setSettings}
+                  {...analyzeControls(checked.drawable.config, chosen, setChosen, (next) => setDraft(draftFromConfig(next)))}
                   marked={marked}
                   onMark={setMarked}
                 />
@@ -76,7 +77,7 @@ export default function ChartPlayground() {
           </Tabs>
         </Box>
         <Stack gap="sm" flex={1} miw={0} style={{ overflowY: 'auto' }}>
-          <ChartPreview checked={checked} height={420} analyze={tab === 'analyze' ? analyze : null} />
+          <ChartPreview checked={checked} height={420} analyze={analyze} />
           <SampleTable data={data} />
         </Stack>
       </Flex>

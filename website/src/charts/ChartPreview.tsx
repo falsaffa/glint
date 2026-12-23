@@ -10,10 +10,11 @@ interface Props {
   height: number | 'fill';
   /** What to draw of an analysis. Keep it the same between renders. */
   analyze?: ChartAnalysis | null;
+  timeZone?: string;
 }
 
 /** Draws a chart that's being edited. While it has a problem, the last one that worked stays, faded. */
-export function ChartPreview({ checked: { drawable, problems }, height, analyze }: Props) {
+export function ChartPreview({ checked: { drawable, problems }, height, analyze, timeZone }: Props) {
   const [lastDrawn, setLastDrawn] = useState(drawable);
   if (drawable && drawable !== lastDrawn) {
     setLastDrawn(drawable);
@@ -23,7 +24,7 @@ export function ChartPreview({ checked: { drawable, problems }, height, analyze 
       {!drawable && <ChartProblems problems={problems} />}
       {lastDrawn && (
         <Box flex={height === 'fill' ? 1 : undefined} opacity={drawable ? 1 : 0.35} aria-hidden={!drawable}>
-          <Chart {...lastDrawn} height={height} analyze={analyze} />
+          <Chart {...lastDrawn} height={height} analyze={analyze} timeZone={timeZone} />
         </Box>
       )}
     </Stack>
