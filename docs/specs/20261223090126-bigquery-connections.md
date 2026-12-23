@@ -1,6 +1,6 @@
 # BigQuery connections
 
-Status: Approved. Step 1 is done
+Status: Approved. Step 1 is done, and steps 2 to 5 haven't been started
 
 ## Goal
 
@@ -175,6 +175,19 @@ Each step is its own branch.
 3. **Connecting.** The key, the form, the connection test, and the schema.
 4. **Querying.** Running, limits, cancelling, errors, the editor, and charts. BigQuery is usable from here, without filters.
 5. **Filters.** The GoogleSQL reader, and lists of values.
+
+### Notes for building
+
+Found while testing, and easy to lose:
+
+- **Parser setup** (`go-googlesql` v0.4.0). Call `Init` once. For each parse, make new `LanguageOptions`, call `EnableMaximumLanguageFeatures`, enable the features `Qualify`, `AllowDashesInTableName`, and `Pipes`, call `EnableReservableKeyword("QUALIFY", true)`, and give them to new `ParserOptions`. `ParseStatement` refuses several statements by itself. Every node's `Location` gives its start and end in bytes.
+- **Parentheses** around a column, as in `((o.status)) IN (…)`, are inside the condition's location but not the column's.
+- **Tokens** come from `https://oauth2.googleapis.com/token`, with a JWT signed by the key, for the scope `https://www.googleapis.com/auth/bigquery.readonly`, or `https://www.googleapis.com/auth/bigquery` to cancel.
+- **`jobs.query`** needs `useLegacySql: false`. With `timeoutMs: 500` it returned the job ID after about 1.2 seconds. Results then come from `jobs.getQueryResults`. Cancelling and following a job need its location too.
+- **Timestamps** need `formatOptions.timestampOutputFormat: ISO8601_STRING`. Otherwise they arrive as floating-point seconds.
+- **Values** arrive as text, with older type names: `INTEGER`, `FLOAT`, `BOOLEAN`, and `RECORD`. An array has the mode `REPEATED`. Records and arrays arrive as nested `f` and `v` objects without field names, which come from the schema. `NUMERIC '1.10'` arrives as `1.1`.
+- **Errors** end with their place, as `at [line:column]`. A cancelled or timed-out query answers with HTTP 499 and the reason `stopped`. One over the data limit has the reason `bytesBilledLimitExceeded`.
+- **Listing datasets** with `all=true` includes a hidden one, starting with `_`, that BigQuery keeps cached results in. Leave it out.
 
 ## Acceptance Criteria
 
