@@ -309,7 +309,7 @@ test('a saved chart is copied in, with its filters, and runs', async () => {
   ]);
 });
 
-test('the editor needs the dashboard to be in edit mode', async () => {
+test('a chart opened from its address loads the dashboard, runs the chart, and opens on Visualization', async () => {
   renderRoutes(
     [
       { path: '/dashboards/:dashboardId/charts/:chartId', element: <DashboardChartPage /> },
@@ -317,7 +317,73 @@ test('the editor needs the dashboard to be in edit mode', async () => {
     ],
     '/dashboards/b1/charts/a',
   );
-  expect(await screen.findByText('Open the dashboard and choose Edit to change its charts.')).toBeTruthy();
+  expect(await screen.findByDisplayValue('Revenue')).toBeTruthy();
+  expect(screen.getByText('From the dashboard: Sales')).toBeTruthy();
+  // Through the dashboard, as it shows it, which needs no Can query.
+  expect(api.runDashboardChart).toHaveBeenCalledTimes(1);
+  expect(api.runDashboardChart.mock.calls[0]![0]).toMatchObject({ dashboardId: 'b1', chartId: 'a' });
+  expect(api.runQuery).not.toHaveBeenCalled();
+  expect(screen.getByRole('tab', { name: 'Visualization' }).getAttribute('aria-selected')).toBe('true');
+  // Unchanged, going back asks nothing.
+  fireEvent.click(screen.getByRole('link', { name: 'Back to the dashboard' }));
+  expect(await screen.findByText('Dashboard')).toBeTruthy();
+});
+
+test('a chart’s title opens it with the dashboard’s results and filter values, and it runs through the dashboard', async () => {
+  const dashboard = (await api.getDashboard()).dashboard;
+  dashboard.charts[0].sql = "SELECT city, total FROM t WHERE status = 'paid'";
+  dashboard.charts[0].filters = [{ id: 's', name: 'Status', kind: FilterKind.TEXT, targets: ['main/where/status'] }];
+  dashboard.filters = [
+    {
+      id: 'd-status',
+      name: 'Status',
+      kind: FilterKind.TEXT,
+      links: [{ chartId: 'a', filterId: 's' }],
+      startsAs: { value: { case: 'text', value: { values: ['paid'], exclude: false } } },
+    },
+  ];
+  api.getDashboard.mockResolvedValue({ dashboard });
+  renderDashboard();
+  fireEvent.click(await screen.findByRole('link', { name: 'Revenue' }));
+  expect(await screen.findByDisplayValue('Revenue')).toBeTruthy();
+  // The dashboard's run and value come along, so it doesn't run again.
+  expect(api.runDashboardChart).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: /^Status: / }).textContent).toContain('paid');
+
+  // Using the chart's own value runs it again, through the dashboard, with the chart's values.
+  fireEvent.click(screen.getByRole('button', { name: 'Use the chart’s own value for Status' }));
+  await waitFor(() => expect(api.runDashboardChart).toHaveBeenCalledTimes(2));
+  expect(api.runDashboardChart.mock.calls[1]![0]).toMatchObject({ dashboardId: 'b1', chartId: 'a', chartFilters: [] });
+  expect(api.runQuery).not.toHaveBeenCalled();
+});
+
+test('leaving an opened chart with changes asks first, even for the dashboard', async () => {
+  renderDashboard();
+  fireEvent.click(await screen.findByRole('link', { name: 'Revenue' }));
+  fireEvent.change(await screen.findByDisplayValue('Revenue'), { target: { value: 'Revenue by city' } });
+  fireEvent.click(screen.getByRole('link', { name: 'Back to the dashboard' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+  expect(within(dialog).getByText('Your changes to this chart will be lost.')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Leave' }));
+  expect(await screen.findByRole('link', { name: 'Revenue' })).toBeTruthy();
+});
+
+test('in edit mode a chart’s title isn’t a link', async () => {
+  renderDashboard();
+  expect(await screen.findByRole('link', { name: 'Revenue' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Revenue' })).toBeNull());
+});
+
+test('a new chart is added only by editing the dashboard', async () => {
+  renderRoutes(
+    [
+      { path: '/dashboards/:dashboardId/charts/:chartId', element: <DashboardChartPage /> },
+      { path: '/dashboards/:dashboardId', element: <p>Dashboard</p> },
+    ],
+    '/dashboards/b1/charts/new',
+  );
+  expect(await screen.findByText('Open the dashboard and choose Edit to add a chart.')).toBeTruthy();
 });
 
 // Before the page has a width, a column and a row are about 33 pixels, gap included.

@@ -32,6 +32,7 @@ import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
+import { useRole } from '../session/useRole';
 import { DashboardBox } from './DashboardBox';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardGrid, type Handles } from './DashboardGrid';
@@ -494,10 +495,14 @@ function ChartItem({
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const run = useAppSelector((s) => s.dashboard.runs[id]);
+  // Outside edit mode, its title opens it in the chart editor. The Viewer role never sees SQL, so has no editor.
+  const role = useRole();
+  const opens = !editing && role !== 'viewer';
   return (
     <DashboardBox
       chart={chart}
       run={run}
+      to={opens ? `/dashboards/${dashboardId}/charts/${id}` : undefined}
       editing={
         editing
           ? {

@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { ChartFilterValueSchema, type ChartFilterValue } from '../../gen/glint/v1/chart_pb';
+import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import type { RootState } from '../../store';
 import { canonicalJson } from '../query/changes';
@@ -60,9 +61,20 @@ export function runRequest(state: RootState): {
   filters: FilterValue[];
   refuse?: string;
   chart?: { id: string; filters: ChartFilterValue[] };
+  dashboardChart?: { dashboardId: string; chartId: string; filters: DashboardFilterValue[] };
 } {
   const request = filterRequest(state);
   const { saved, filters } = state.query;
+  const onDashboard = savedDashboardChart(state);
+  if (!request.refuse && onDashboard) {
+    const values = Object.entries(filters.values).map(([filterId, value]) =>
+      create(DashboardFilterValueSchema, {
+        filterId,
+        value: create(FilterValueSchema, { value: choiceToProto(value) }),
+      }),
+    );
+    return { filters: [], dashboardChart: { ...onDashboard, filters: values } };
+  }
   if (!saved || request.refuse || !runsAsSaved(state)) {
     return request;
   }
@@ -70,6 +82,25 @@ export function runRequest(state: RootState): {
     create(ChartFilterValueSchema, { filterId, value: choiceToProto(value) }),
   );
   return { filters: [], chart: { id: saved.id, filters: values } };
+}
+
+/**
+ * The saved dashboard chart in the editor, if it would run just as the
+ * dashboard has it, so it runs through the dashboard and needs no Can query.
+ */
+function savedDashboardChart({ query, dashboard }: RootState): { dashboardId: string; chartId: string } | null {
+  const { editing } = query;
+  if (!editing?.chartId || dashboard.saved?.id !== editing.dashboardId) {
+    return null;
+  }
+  const chart = dashboard.saved.charts.find((c) => c.id === editing.chartId);
+  const same =
+    chart !== undefined &&
+    chart.sql !== '' &&
+    query.sql === chart.sql &&
+    query.connectionId === chart.connectionId &&
+    canonicalJson(query.filters.list) === canonicalJson(chart.filters);
+  return same ? { dashboardId: editing.dashboardId, chartId: editing.chartId } : null;
 }
 
 /** Whether each of a filter's targets is in the SQL, when that's known. */

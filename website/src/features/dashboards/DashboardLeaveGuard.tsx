@@ -14,17 +14,23 @@ import { editCancelled, hasDashboardChanges } from './dashboardSlice';
 export function DashboardLeaveGuard({
   dashboardId,
   alsoChanged = () => false,
+  within = `/dashboards/${dashboardId}`,
+  what = 'this dashboard',
 }: {
   dashboardId: string;
   /** Other unsaved changes on the page, such as a chart in the editor. */
   alsoChanged?: (state: RootState) => boolean;
+  /** Where going isn't leaving: the dashboard's own pages, which keep its draft. */
+  within?: string;
+  /** What the changes are to. */
+  what?: string;
 }) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const unsaved = (state: RootState) => hasDashboardChanges(state.dashboard) || alsoChanged(state);
   const changed = useAppSelector(unsaved);
   const blocker = useBlocker(
-    ({ nextLocation }) => !nextLocation.pathname.startsWith(`/dashboards/${dashboardId}`) && unsaved(store.getState()),
+    ({ nextLocation }) => !nextLocation.pathname.startsWith(within) && unsaved(store.getState()),
   );
 
   useEffect(() => {
@@ -39,7 +45,7 @@ export function DashboardLeaveGuard({
   return (
     <Modal opened={blocker.state === 'blocked'} onClose={() => blocker.reset?.()} title="Leave without saving?">
       <Stack>
-        <Text size="sm">Your changes to this dashboard will be lost.</Text>
+        <Text size="sm">Your changes to {what} will be lost.</Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={() => blocker.reset?.()}>
             Stay
