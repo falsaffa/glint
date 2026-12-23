@@ -22,9 +22,14 @@ export function Header({ user }: { user: CurrentUser }) {
   const { pathname } = useLocation();
   const [scroll] = useWindowScroll();
   return (
-    <AppShell.Header className="glint-header-root" data-scrolled={scroll.y > 0 || undefined}>
+    <AppShell.Header
+      className="glint-header-root"
+      data-scrolled={scroll.y > 0 || undefined}
+      // The home page's backdrop shows through it.
+      data-clear={pathname === '/' || undefined}
+    >
       <div className="glint-header">
-        <UnstyledButton component={Link} to="/" style={{ justifySelf: 'start' }}>
+        <UnstyledButton component={Link} to="/" className="glint-brand glint-lift">
           <Group gap={8} wrap="nowrap">
             <Mark />
             <Text component="span" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
@@ -34,6 +39,14 @@ export function Header({ user }: { user: CurrentUser }) {
         </UnstyledButton>
 
         <nav className="glint-nav glint-lift" aria-label="Main">
+          <UnstyledButton
+            component={Link}
+            to="/"
+            className="glint-nav-item glint-nav-home"
+            aria-current={pathname === '/' ? 'page' : undefined}
+          >
+            Home
+          </UnstyledButton>
           <BookmarksMenu />
           {pages
             .filter(({ adminOnly }) => !adminOnly || user.role === 'admin')

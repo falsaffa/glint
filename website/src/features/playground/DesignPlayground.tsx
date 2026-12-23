@@ -30,6 +30,8 @@ import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import Markdown from '../../components/Markdown';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
 import { ClearHalf } from '../filters/ClearHalf';
+import { Backdrop } from '../home/Backdrop';
+import { greeting, sayings, type TimeOfDay } from '../home/greetings';
 import { ColorSchemeSwitch } from './ColorSchemeSwitch';
 
 /**
@@ -58,6 +60,7 @@ export default function DesignPlayground() {
         </Group>
         <Foundations />
         <Lift />
+        <Backdrops />
       </Stack>
     </Container>
   );
@@ -238,6 +241,46 @@ function Section({ title, children, intro }: { title: string; intro: ReactNode; 
       </div>
       {children}
     </Stack>
+  );
+}
+
+const times = Object.keys(sayings) as TimeOfDay[];
+
+/** The home page's backdrop at every time of day, and all it can say. */
+function Backdrops() {
+  return (
+    <Section
+      title="Backdrop"
+      intro="The home page alone has an abstract background: a sea of dots in Glint’s violet, rolling slowly away under the greeting, and a soft light over it that follows the time of day. It keeps still for anyone who asks for less motion. Everywhere else, the page stays plain, so that charts are the only color on it."
+    >
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        {times.map((time) => (
+          <Paper key={time} withBorder radius="md" style={{ overflow: 'hidden' }}>
+            <Box pos="relative" h={300} style={{ overflow: 'hidden', isolation: 'isolate' }}>
+              {/* Cut off where it has faded out. */}
+              <Box pos="absolute" inset="0 0 auto" h={420} style={{ zIndex: -1 }}>
+                <Backdrop time={time} />
+              </Box>
+              <Stack gap={4} align="center" pt={40}>
+                <Title order={3} size="h1">
+                  {greeting(time, 'Ada')}
+                </Title>
+                <Text size="xs" c="dimmed">
+                  {time[0]!.toUpperCase() + time.slice(1)}
+                </Text>
+              </Stack>
+            </Box>
+            <Stack gap={4} p="md" pt={0}>
+              {sayings[time].map((saying) => (
+                <Text key={saying} size="sm" className="glint-home-saying">
+                  {saying}
+                </Text>
+              ))}
+            </Stack>
+          </Paper>
+        ))}
+      </SimpleGrid>
+    </Section>
   );
 }
 

@@ -177,7 +177,7 @@ test('the header has Settings for admins, in place of Connections and Status', a
   api.listFolders.mockResolvedValue({ folders: [] });
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse', 'Settings']);
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Settings']);
 });
 
 test('the header has no Settings for anyone else', async () => {
@@ -185,7 +185,7 @@ test('the header has no Settings for anyone else', async () => {
   api.listFolders.mockResolvedValue({ folders: [] });
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Browse']);
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse']);
 });
 
 test('the header marks Browse while in it, but not while a chart is open', async () => {
@@ -200,6 +200,18 @@ test('the header marks Browse while in it, but not while a chart is open', async
   await act(() => router.navigate('/query'));
   // A chart isn't in Browse: its page has its own way back, to its folder.
   await waitFor(() => expect(browse.getAttribute('aria-current')).toBeNull());
+});
+
+test('the header has Home, marked only while there', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  const { router } = renderApp('/browse');
+  const home = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' });
+  expect(home.getAttribute('aria-current')).toBeNull();
+  fireEvent.click(home);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  expect(home.getAttribute('aria-current')).toBe('page');
+  expect(await screen.findByRole('heading', { level: 1, name: /, Tess$/ })).toBeTruthy();
 });
 
 test('New › Chart says why it’s off when there’s no database to query', async () => {
