@@ -653,6 +653,24 @@ test('a Viewer shares a chart as Viewer, and can’t change an Editor’s grant'
     [{ case: 'userId', value: 'u3' }, FolderAccess.EDITOR],
     [ben.who, FolderAccess.VIEWER],
   ]);
+  // Saying so at the top of the page.
+  expect(await screen.findByText('Chart shared')).toBeTruthy();
+});
+
+test('saving a chart’s shares unchanged saves nothing and says nothing', async () => {
+  folders = [wire('f', 'Finance', '', { access: FolderAccess.EDITOR })];
+  charts.f = [chart('k1', 'Shares', 'f')];
+  api.getChartGrants.mockResolvedValue({ sharing: { grants: [], fromFolder: [], canGrant: FolderAccess.EDITOR } });
+  api.setChartGrants.mockReset().mockResolvedValue({});
+  renderBrowse('/browse/f');
+  await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Shares' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Share Shares' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(api.setChartGrants).not.toHaveBeenCalled();
+  expect(screen.queryByText('Chart shared')).toBeNull();
 });
 
 test('Shared with me lists what’s shared, newest first, and opens each', async () => {

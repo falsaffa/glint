@@ -1,4 +1,5 @@
-import { ActionIcon, Alert, Button, Group, Loader, Modal, Select, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, CheckIcon, Group, Loader, Modal, Select, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 
 import { chartClient, dashboardClient } from '../../api/clients';
@@ -18,6 +19,8 @@ export interface SharedItem {
 
 interface Loaded {
   grants: Grant[];
+  /** As it was loaded, to tell whether Save changed anything. */
+  saved: Grant[];
   fromFolder: Grant[];
   /** The most the user can share it as. */
   canGrant: Access;
@@ -44,6 +47,17 @@ function save(item: SharedItem, list: Grant[]): Promise<unknown> {
     : dashboardClient.setDashboardGrants({ dashboardId: item.id, grants: wire });
 }
 
+const levelsOf = (list: Grant[]) => new Map(list.map((g) => [principalKey(g.principal), g.level]));
+
+/** Whether anyone gained access they didn't have here, or a grant went away or down. */
+function changes(before: Grant[], after: Grant[]): { gained: boolean; changed: boolean } {
+  const was = levelsOf(before);
+  const now = levelsOf(after);
+  const gained = [...now].some(([key, level]) => above(level, was.get(key) ?? 'none'));
+  const changed = gained || was.size !== now.size || [...was].some(([key, level]) => now.get(key) !== level);
+  return { gained, changed };
+}
+
 interface Props {
   item: SharedItem;
   onClose: () => void;
@@ -65,6 +79,7 @@ export function ItemShareDialog({ item, onClose }: Props) {
       (sharing) =>
         setLoaded({
           grants: grants(sharing?.grants ?? []),
+          saved: grants(sharing?.grants ?? []),
           fromFolder: grants(sharing?.fromFolder ?? []),
           canGrant: sharing ? accessFromProto(sharing.canGrant) : 'none',
         }),
@@ -91,10 +106,22 @@ export function ItemShareDialog({ item, onClose }: Props) {
     if (!loaded) {
       return;
     }
+    const { gained, changed } = changes(loaded.saved, loaded.grants);
+    if (!changed) {
+      onClose();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       await save(item, loaded.grants);
+      const Kind = what === 'chart' ? 'Chart' : 'Dashboard';
+      notifications.show({
+        title: gained ? `${Kind} shared` : 'Sharing changed',
+        message: item.name,
+        color: 'green',
+        icon: <CheckIcon size={12} />,
+      });
       onClose();
     } catch (failure) {
       setError(errorMessage(failure));
