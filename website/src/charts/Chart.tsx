@@ -1,5 +1,5 @@
 import { Alert, Box, Center, List, Loader, Stack } from '@mantine/core';
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, memo, Suspense, useMemo } from 'react';
 
 import { useChartTheme } from './ChartColorsProvider';
 import { compileChart } from './compile';
@@ -20,7 +20,7 @@ interface Props {
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
-export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
+export const Chart = memo(function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
   const option = useMemo(
@@ -65,7 +65,7 @@ export function Chart({ config, data, height = 420, minHeight = 240 }: Props) {
       </Box>
     </Stack>
   );
-}
+});
 
 export function ChartProblems({ problems }: { problems: Problem[] }) {
   return (

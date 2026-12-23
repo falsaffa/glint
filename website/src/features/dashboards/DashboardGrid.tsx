@@ -1,7 +1,10 @@
 import { ActionIcon, Box, Menu, Stack } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import {
+  memo,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -53,6 +56,7 @@ interface Props<T extends Placed> {
   addMenu?: (box: GridBox) => ReactNode;
   /** Whether an item is as tall as what's in it when stacked, rather than as its place. */
   fitsContent?: (item: T) => boolean;
+  /** Draws an item. Keep it the same function while nothing it uses changes: each item is drawn again when it changes. */
   children: (item: T, handles: Handles | null) => ReactNode;
 }
 
@@ -84,6 +88,14 @@ const emptyRows = 12;
 const scrollEdge = 64;
 /** The app's header, which covers the top of the page. */
 const headerHeight = 56;
+
+/** How far to scroll the page each frame, with the pointer dragging at this height. */
+function scrollSpeed(py: number): number {
+  const bottom = window.innerHeight - scrollEdge;
+  const top = headerHeight + scrollEdge;
+  const past = py > bottom ? py - bottom : py < top ? py - top : 0;
+  return Math.round((Math.max(-scrollEdge, Math.min(scrollEdge, past)) / scrollEdge) * 16);
+}
 
 /** Where a dragged chart would land, snapped to the grid. */
 function snap(d: Drag, columnStep: number, rowStep: number): Place {
@@ -118,25 +130,20 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsC
   const [plus, setPlus] = useState<(GridBox & { open: boolean }) | null>(null);
   // Whether a press on the grid only closes the menu, or stops writing.
   const pressCloses = useRef(false);
-  const dragging = drag !== null;
-  const px = drag?.px ?? 0;
-  const py = drag?.py ?? 0;
+  // Which way the page scrolls while dragging, and how fast.
+  const speed = drag ? scrollSpeed(drag.py) : 0;
 
   // Near the window's top or bottom, the page scrolls while dragging, faster nearer the edge,
   // so a chart can be moved or stretched past what fits on the screen.
   useEffect(() => {
-    if (!dragging) {
+    if (speed === 0) {
       return;
     }
     let frame = 0;
     const step = () => {
-      const bottom = window.innerHeight - scrollEdge;
-      const top = headerHeight + scrollEdge;
-      const speed = py > bottom ? py - bottom : py < top ? py - top : 0;
       const room = document.documentElement.scrollHeight - window.innerHeight;
-      const by = Math.round((Math.max(-scrollEdge, Math.min(scrollEdge, speed)) / scrollEdge) * 16);
-      if ((by > 0 && window.scrollY < room) || (by < 0 && window.scrollY > 0)) {
-        window.scrollBy(0, by);
+      if (speed > 0 ? window.scrollY < room : window.scrollY > 0) {
+        window.scrollBy(0, speed);
         // From the drag's own pointer, which a newer move may have changed since this frame began.
         setDrag((d) => d && moved(d, d.px, d.py));
       }
@@ -144,17 +151,66 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsC
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [dragging, px, py]);
+  }, [speed]);
   // Until the width is known, it's laid out as a grid.
   const stacked = width > 0 && width < stackBelow;
   const row = rowHeight(width || 1040);
   const columnStep = ((width || 1040) + gap) / columns;
   const rowStep = row + gap;
 
+  // Laid out again only when the dragged box reaches another place, not each time the pointer moves.
+  const dragId = drag?.id;
+  const target = drag && snap(drag, columnStep, rowStep);
+  const { column, row: top, width: across, height: down } = target ?? { column: 0, row: 0, width: 0, height: 0 };
   const placed = useMemo(
-    () => (drag ? arrange(items, drag.id, snap(drag, columnStep, rowStep)) : floatUp(items)),
-    [items, drag, columnStep, rowStep],
+    () => (dragId === undefined ? floatUp(items) : arrange(items, dragId, { column, row: top, width: across, height: down })),
+    [items, dragId, column, top, across, down],
   );
+
+  // What the handles need as it is now. They're the same functions throughout, so a drag or a
+  // change to one item doesn't draw the others again.
+  const now = useRef({ drag, onPlace, columnStep, rowStep });
+  useLayoutEffect(() => {
+    now.current = { drag, onPlace, columnStep, rowStep };
+  });
+  const [controls] = useState<Controls>(() => ({
+    start: (item, kind, event) => {
+      if (event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const { clientX: x, clientY: y } = event;
+      setDrag({ id: item.id, kind, start: item.place, x, y, dx: 0, dy: 0, scroll: window.scrollY, px: x, py: y });
+    },
+    move: (item, event) => {
+      const { clientX, clientY } = event;
+      setDrag((d) => (d && d.id === item.id ? moved(d, clientX, clientY) : d));
+    },
+    drop: (item, event) => {
+      const { drag: d, onPlace: place, columnStep: c, rowStep: r } = now.current;
+      if (d?.id === item.id) {
+        place?.(item.id, snap(moved(d, event.clientX, event.clientY), c, r));
+      }
+      setDrag(null);
+    },
+    cancel: () => setDrag(null),
+    key: (item, kind, event) => {
+      const step = keySteps[event.key];
+      if (!step) {
+        return;
+      }
+      event.preventDefault();
+      const [x, y] = step;
+      const { place } = item;
+      now.current.onPlace?.(
+        item.id,
+        kind === 'move'
+          ? { ...place, column: place.column + x, row: place.row + y }
+          : { ...place, width: place.width + x, height: place.height + y },
+      );
+    },
+  }));
 
   /** The empty box under the pointer, if there is one that something fits in. */
   const emptyBox = (event: MouseEvent<HTMLElement>): GridBox | null => {
@@ -174,104 +230,29 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsC
   const writingIn = (grid: HTMLElement) =>
     document.activeElement instanceof HTMLTextAreaElement && grid.contains(document.activeElement);
 
-  const handles = (item: T): Handles | null => {
-    if (!onPlace || stacked) {
-      return null;
-    }
-    const make = (kind: Drag['kind']): HandleProps => ({
-      onPointerDown: (event) => {
-        if (event.button !== 0) {
-          return;
-        }
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        setDrag({
-          id: item.id,
-          kind,
-          start: item.place,
-          x: event.clientX,
-          y: event.clientY,
-          dx: 0,
-          dy: 0,
-          scroll: window.scrollY,
-          px: event.clientX,
-          py: event.clientY,
-        });
-      },
-      onPointerMove: (event) => {
-        setDrag((d) => (d && d.id === item.id ? moved(d, event.clientX, event.clientY) : d));
-      },
-      onPointerUp: (event) => {
-        if (drag?.id === item.id) {
-          onPlace(item.id, snap(moved(drag, event.clientX, event.clientY), columnStep, rowStep));
-        }
-        setDrag(null);
-      },
-      onPointerCancel: () => setDrag(null),
-      onKeyDown: (event) => {
-        const step = keySteps[event.key];
-        if (!step) {
-          return;
-        }
-        event.preventDefault();
-        const [across, down] = step;
-        const { place } = item;
-        onPlace(
-          item.id,
-          kind === 'move'
-            ? { ...place, column: place.column + across, row: place.row + down }
-            : { ...place, width: place.width + across, height: place.height + down },
-        );
-      },
-      style: { touchAction: 'none', cursor: kind === 'move' ? (drag ? 'grabbing' : 'grab') : 'nwse-resize' },
-    });
-    return { move: make('move'), resize: make('resize'), dragging: drag?.id === item.id };
-  };
-
   if (stacked) {
     return (
       <Stack ref={ref} gap={gap}>
         {readingOrder(placed).map((item) => (
           <Box key={item.id} h={fitsContent?.(item) ? undefined : pixelHeight(item.place.height, 20)}>
-            {children(item, null)}
+            <Contents item={item} controls={null} dragging={false} draw={children} />
           </Box>
         ))}
       </Stack>
     );
   }
 
-  const area = ({ column, row: top, width: w, height: h }: Place): CSSProperties => ({
-    gridColumn: `${column + 1} / span ${w}`,
-    gridRow: `${top + 1} / span ${h}`,
-  });
   const dragged = drag && placed.find((item) => item.id === drag.id);
   // In edit mode, each cell has a faint outline, with empty rows below the charts to drag them into.
   const cellRows = onPlace ? (items.length === 0 ? emptyRows : rowsUsed(placed) + roomBelow) : 0;
-  const cells: ReactNode[] = [];
-  for (let r = 0; r < cellRows; r++) {
-    for (let c = 0; c < columns; c++) {
-      cells.push(
-        <Box
-          key={`${c}-${r}`}
-          aria-hidden
-          data-testid="grid-cell"
-          style={{
-            gridColumn: c + 1,
-            gridRow: r + 1,
-            borderRadius: 'var(--mantine-radius-sm)',
-            border: '1px dashed var(--mantine-color-default-border)',
-            pointerEvents: 'none',
-          }}
-        />,
-      );
-    }
-  }
 
   return (
     <Box
       ref={ref}
       style={{
         display: 'grid',
+        position: 'relative',
+        minHeight: cellRows > 0 ? pixelHeight(cellRows, row) : undefined,
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
         gridAutoRows: `${row}px`,
         gap,
@@ -298,7 +279,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsC
         }
       }}
     >
-      {cells}
+      {cellRows > 0 && <Cells rows={cellRows} columnStep={columnStep} rowStep={rowStep} />}
       {addMenu && plus && !drag && (
         <Box style={area({ ...plus, width: 1, height: 1 })}>
           <Menu opened={plus.open} onChange={(open) => !open && setPlus(null)} position="bottom-start">
@@ -324,29 +305,104 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsC
           }}
         />
       )}
-      {placed.map((item) => {
-        const isDragged = drag?.id === item.id;
+      {placed.map((item, i) => {
         // The dragged box follows the pointer, from where it started.
-        const follow: CSSProperties = {};
-        if (isDragged && drag) {
+        let style = area(item.place);
+        if (drag?.id === item.id) {
           const { start } = drag;
-          if (drag.kind === 'move') {
-            follow.transform = `translate(${(start.column - item.place.column) * columnStep + drag.dx}px, ${(start.row - item.place.row) * rowStep + drag.dy}px)`;
-          } else {
-            follow.gridColumn = `${start.column + 1} / span ${start.width}`;
-            follow.gridRow = `${start.row + 1} / span ${start.height}`;
-            follow.width = Math.max(2 * columnStep - gap, start.width * columnStep - gap + drag.dx);
-            follow.height = Math.max(2 * rowStep - gap, start.height * rowStep - gap + drag.dy);
-          }
-          follow.zIndex = 2;
-          follow.opacity = 0.9;
+          style =
+            drag.kind === 'move'
+              ? {
+                  ...style,
+                  transform: `translate(${(start.column - item.place.column) * columnStep + drag.dx}px, ${(start.row - item.place.row) * rowStep + drag.dy}px)`,
+                }
+              : {
+                  ...area(start),
+                  width: Math.max(2 * columnStep - gap, start.width * columnStep - gap + drag.dx),
+                  height: Math.max(2 * rowStep - gap, start.height * rowStep - gap + drag.dy),
+                };
+          style = { ...style, zIndex: 2, opacity: 0.9 };
         }
         return (
-          <Box key={item.id} data-grid-item miw={0} mih={0} pos="relative" style={{ ...area(item.place), ...follow }}>
-            {children(item, handles(item))}
+          <Box key={item.id} data-grid-item miw={0} mih={0} pos="relative" style={style}>
+            {/* As it was before the layout moved it, so it's drawn again only when it changes itself. */}
+            <Contents
+              item={items[i]!}
+              controls={onPlace ? controls : null}
+              dragging={drag?.id === item.id}
+              draw={children}
+            />
           </Box>
         );
       })}
     </Box>
   );
 }
+
+const area = ({ column, row, width, height }: Place): CSSProperties => ({
+  gridColumn: `${column + 1} / span ${width}`,
+  gridRow: `${row + 1} / span ${height}`,
+});
+
+/** What the grid does for the items' handles. */
+interface Controls {
+  start: (item: Placed, kind: Drag['kind'], event: PointerEvent<HTMLElement>) => void;
+  move: (item: Placed, event: PointerEvent<HTMLElement>) => void;
+  drop: (item: Placed, event: PointerEvent<HTMLElement>) => void;
+  cancel: () => void;
+  key: (item: Placed, kind: Drag['kind'], event: KeyboardEvent<HTMLElement>) => void;
+}
+
+interface ContentsProps<T extends Placed> {
+  item: T;
+  /** Null if it can't be moved now. */
+  controls: Controls | null;
+  dragging: boolean;
+  draw: Props<T>['children'];
+}
+
+/** What's in an item's box. Drawing it can be slow, so it's drawn only when something it shows changes. */
+const Contents = memo(function Contents<T extends Placed>({ item, controls, dragging, draw }: ContentsProps<T>) {
+  const make = (kind: Drag['kind'], { start, move, drop, cancel, key }: Controls): HandleProps => ({
+    onPointerDown: (event) => start(item, kind, event),
+    onPointerMove: (event) => move(item, event),
+    onPointerUp: (event) => drop(item, event),
+    onPointerCancel: cancel,
+    onKeyDown: (event) => key(item, kind, event),
+    style: { touchAction: 'none', cursor: kind === 'move' ? (dragging ? 'grabbing' : 'grab') : 'nwse-resize' },
+  });
+  return draw(item, controls && { move: make('move', controls), resize: make('resize', controls), dragging });
+}) as <T extends Placed>(props: ContentsProps<T>) => ReactNode;
+
+/**
+ * The outlines of the grid's cells, behind everything. It's one repeated
+ * picture: a long dashboard has thousands of cells, and an element for each
+ * made every change slow.
+ */
+const Cells = memo(function Cells({ rows, columnStep, rowStep }: { rows: number; columnStep: number; rowStep: number }) {
+  const id = useId();
+  return (
+    <svg
+      aria-hidden
+      data-testid="grid-cells"
+      data-rows={rows}
+      width="100%"
+      height="100%"
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+    >
+      <pattern id={id} width={columnStep} height={rowStep} patternUnits="userSpaceOnUse">
+        <rect
+          x={0.5}
+          y={0.5}
+          width={columnStep - gap - 1}
+          height={rowStep - gap - 1}
+          rx={4}
+          fill="none"
+          stroke="var(--mantine-color-default-border)"
+          strokeDasharray="3 3"
+        />
+      </pattern>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  );
+});

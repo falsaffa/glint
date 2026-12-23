@@ -196,9 +196,20 @@ export function toInput({ name, description, charts, texts, filters }: Dashboard
   };
 }
 
+/** What saving would send, as text to compare. Each change makes a new dashboard, so it's worked out once for each. */
+const written = new WeakMap<Dashboard, string>();
+function asWritten(dashboard: Dashboard): string {
+  let text = written.get(dashboard);
+  if (text === undefined) {
+    text = JSON.stringify(toInput(dashboard));
+    written.set(dashboard, text);
+  }
+  return text;
+}
+
 /** Whether the draft differs from what's saved. */
 export function hasDashboardChanges({ saved, draft }: DashboardState): boolean {
-  return draft !== null && saved !== null && JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(saved));
+  return draft !== null && saved !== null && draft !== saved && asWritten(draft) !== asWritten(saved);
 }
 
 export type SaveFailure = { conflict: boolean; message: string };

@@ -14,7 +14,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
@@ -32,7 +32,7 @@ import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
 import { DashboardBox } from './DashboardBox';
 import { DashboardFilterBar } from './DashboardFilterBar';
-import { DashboardGrid } from './DashboardGrid';
+import { DashboardGrid, type Handles } from './DashboardGrid';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 import {
   chartDuplicated,
@@ -56,6 +56,9 @@ import {
   textWritten,
   toInput,
   type Dashboard,
+  type DashboardChart,
+  type DashboardFilter,
+  type DashboardText,
 } from './dashboardSlice';
 import { stackBelow, type GridBox } from './layout';
 import { TextSection } from './TextSection';
@@ -195,18 +198,34 @@ export function DashboardPage() {
   const shown = state.draft ?? saved;
   const charts = shown?.charts;
   const texts = shown?.texts;
-  const items = useMemo(
-    () => [
-      ...(charts ?? []).map((chart) => ({ kind: 'chart' as const, id: chart.id, place: chart.place, chart })),
-      ...(texts ?? []).map((text) => ({
-        kind: 'text' as const,
-        id: text.id,
-        place: text.place,
-        minHeight: minTextHeight,
-        text,
-      })),
-    ],
-    [charts, texts],
+  const items = useMemo(() => [...(charts ?? []).map(chartItem), ...(texts ?? []).map(textItem)], [charts, texts]);
+  // The same function until something it uses changes, so that typing or dragging draws only what it changes.
+  const editing = state.draft !== null;
+  const filters = shown?.filters;
+  const noMoreCharts = shown ? chartsFull(shown) : null;
+  const noMoreTexts = shown ? textsFull(shown) : null;
+  const draw = useCallback(
+    (item: Item, handles: Handles | null) =>
+      item.kind === 'text' ? (
+        <TextItem
+          text={item.text}
+          handles={handles}
+          editing={editing}
+          writing={writing === item.id}
+          onWriting={setWriting}
+          duplicateBlocked={noMoreTexts}
+        />
+      ) : (
+        <ChartItem
+          chart={item.chart}
+          handles={handles}
+          editing={editing}
+          dashboardId={dashboardId}
+          filters={filters ?? []}
+          duplicateBlocked={noMoreCharts}
+        />
+      ),
+    [editing, writing, dashboardId, filters, noMoreCharts, noMoreTexts],
   );
   if (state.id === dashboardId && state.error) {
     return (
@@ -378,46 +397,7 @@ export function DashboardPage() {
           addMenu={draft ? (box) => <AddItems draft={draft} onAdd={(what) => add(what, box)} /> : undefined}
           fitsContent={(item) => item.kind === 'text'}
         >
-          {(item, handles) => {
-            const { id } = item;
-            return item.kind === 'text' ? (
-              <TextSection
-                text={item.text}
-                editing={
-                  draft
-                    ? {
-                        handles,
-                        writing: writing === id,
-                        onWriting: (on) => setWriting((now) => (on ? id : now === id ? null : now)),
-                        onChange: (markdown) => dispatch(textWritten({ id, markdown })),
-                        onDuplicate: () => dispatch(textDuplicated(id)),
-                        duplicateBlocked: textsFull(draft),
-                        onRemove: () => dispatch(textRemoved(id)),
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <DashboardBox
-                chart={item.chart}
-                run={state.runs[id]}
-                editing={
-                  draft
-                    ? {
-                        handles,
-                        onEdit: () => void navigate(`/dashboards/${dashboardId}/charts/${id}`),
-                        onDuplicate: () => dispatch(chartDuplicated(id)),
-                        duplicateBlocked: chartsFull(draft),
-                        onRemove: () => dispatch(chartRemoved(id)),
-                        linkedTo: draft.filters
-                          .filter((f) => f.links.some((l) => l.chartId === id))
-                          .map((f) => f.name.trim() || 'Untitled filter'),
-                      }
-                    : undefined
-                }
-              />
-            );
-          }}
+          {draw}
         </DashboardGrid>
       )}
 
@@ -462,6 +442,108 @@ export function DashboardPage() {
       {dialog === 'copy' && draft && <SaveAsDialog draft={draft} onClose={close} />}
       {dialog === 'pick' && <CopyChartDialog box={pickFor} onClose={close} />}
     </Stack>
+  );
+}
+
+type Item = ReturnType<typeof makeChartItem> | ReturnType<typeof makeTextItem>;
+
+const makeChartItem = (chart: DashboardChart) => ({ kind: 'chart' as const, id: chart.id, place: chart.place, chart });
+const makeTextItem = (text: DashboardText) => ({
+  kind: 'text' as const,
+  id: text.id,
+  place: text.place,
+  minHeight: minTextHeight,
+  text,
+});
+
+/** Makes one thing from another only once, so an unchanged chart or text stays the same item on the grid. */
+function once<From extends object, To>(make: (from: From) => To): (from: From) => To {
+  const made = new WeakMap<From, To>();
+  return (from) => {
+    let to = made.get(from);
+    if (to === undefined) {
+      to = make(from);
+      made.set(from, to);
+    }
+    return to;
+  };
+}
+const chartItem = once(makeChartItem);
+const textItem = once(makeTextItem);
+
+interface ItemProps {
+  handles: Handles | null;
+  editing: boolean;
+  duplicateBlocked: string | null;
+}
+
+/** A chart on the grid, with what its buttons do. */
+function ChartItem({
+  chart,
+  handles,
+  editing,
+  dashboardId,
+  filters,
+  duplicateBlocked,
+}: ItemProps & { chart: DashboardChart; dashboardId: string; filters: DashboardFilter[] }) {
+  const { id } = chart;
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const run = useAppSelector((s) => s.dashboard.runs[id]);
+  return (
+    <DashboardBox
+      chart={chart}
+      run={run}
+      editing={
+        editing
+          ? {
+              handles,
+              onEdit: () => void navigate(`/dashboards/${dashboardId}/charts/${id}`),
+              onDuplicate: () => dispatch(chartDuplicated(id)),
+              duplicateBlocked,
+              onRemove: () => dispatch(chartRemoved(id)),
+              linkedTo: filters
+                .filter((f) => f.links.some((l) => l.chartId === id))
+                .map((f) => f.name.trim() || 'Untitled filter'),
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+/** Text on the grid, with what its buttons do. */
+function TextItem({
+  text,
+  handles,
+  editing,
+  writing,
+  onWriting,
+  duplicateBlocked,
+}: ItemProps & {
+  text: DashboardText;
+  writing: boolean;
+  onWriting: Dispatch<SetStateAction<string | null>>;
+}) {
+  const { id } = text;
+  const dispatch = useAppDispatch();
+  return (
+    <TextSection
+      text={text}
+      editing={
+        editing
+          ? {
+              handles,
+              writing,
+              onWriting: (on) => onWriting((now) => (on ? id : now === id ? null : now)),
+              onChange: (markdown) => dispatch(textWritten({ id, markdown })),
+              onDuplicate: () => dispatch(textDuplicated(id)),
+              duplicateBlocked,
+              onRemove: () => dispatch(textRemoved(id)),
+            }
+          : undefined
+      }
+    />
   );
 }
 

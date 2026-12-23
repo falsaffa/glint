@@ -235,7 +235,7 @@ test('text is called by the start of its first line', () => {
 });
 
 // Before the page has a width, a column and a row are about 33 pixels, gap included.
-const grid = () => screen.getAllByTestId('grid-cell')[0]!.parentElement!;
+const grid = () => screen.getByTestId('grid-cells').parentElement!;
 const over = (column: number, row: number) => ({ clientX: column * 32.75 + 10, clientY: row * 33 + 10 });
 const plus = () => screen.queryByRole('button', { name: 'Add here' });
 async function menuAt(column: number, row: number) {
@@ -292,7 +292,7 @@ test('an empty dashboard is filled from its grid, with a tap too', async () => {
   api.getDashboard.mockResolvedValue(dashboard([]));
   open();
   expect(await screen.findByText('This dashboard is empty.')).toBeTruthy();
-  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+  expect(screen.queryAllByTestId('grid-cells')).toHaveLength(0);
   fireEvent.click(button('Edit'));
   expect(await screen.findByText(/Click anywhere on the grid/)).toBeTruthy();
   // A tap doesn't hover first.

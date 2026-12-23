@@ -322,7 +322,7 @@ test('the editor needs the dashboard to be in edit mode', async () => {
 // Before the page has a width, a column and a row are about 33 pixels, gap included.
 async function addAt(column: number, row: number, what: string) {
   const at = { clientX: column * 32.75 + 10, clientY: row * 33 + 10 };
-  const grid = screen.getAllByTestId('grid-cell')[0]!.parentElement!;
+  const grid = screen.getByTestId('grid-cells').parentElement!;
   fireEvent.pointerDown(grid, at);
   fireEvent.click(grid, at);
   fireEvent.click(await screen.findByRole('menuitem', { name: what }));

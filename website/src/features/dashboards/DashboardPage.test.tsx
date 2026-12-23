@@ -251,12 +251,12 @@ test('E starts editing and S saves, but not while typing in a field', async () =
   renderPage();
   await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
   // Outside edit mode, the grid's cells have no outlines.
-  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+  expect(screen.queryAllByTestId('grid-cells')).toHaveLength(0);
 
   fireEvent.keyDown(document.body, { key: 'e' });
   await screen.findByRole('button', { name: 'Move Revenue' });
   // Every cell is outlined, down to six empty rows below the charts, which use 24.
-  expect(screen.getAllByTestId('grid-cell')).toHaveLength(32 * (24 + 6));
+  expect(screen.getByTestId('grid-cells').dataset.rows).toBe(String(24 + 6));
 
   // Nothing changed, so S has nothing to save.
   fireEvent.keyDown(document.body, { key: 's' });
@@ -271,7 +271,7 @@ test('E starts editing and S saves, but not while typing in a field', async () =
   await screen.findByRole('button', { name: 'Edit' });
   expect(api.updateDashboard).toHaveBeenCalledTimes(1);
   expect(api.updateDashboard.mock.lastCall![0].input.name).toBe('Sales 2026');
-  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+  expect(screen.queryAllByTestId('grid-cells')).toHaveLength(0);
 });
 
 test('dragging a chart shows where it will land, and drops it there', async () => {
