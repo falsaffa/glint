@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { sampleData } from './samples/data';
 import { resolveChart, type ChartData } from './resolve';
-import { suggestConfig } from './suggest';
+import { suggestConfig, suggestOrTable } from './suggest';
 
 /** Describes columns as "name type", and rows as space-separated values. */
 function table(columns: string[], ...rows: string[]): ChartData {
@@ -53,6 +53,22 @@ describe('suggesting a chart', () => {
 
   test('leaves repeats alone if no split would help', () => {
     expect(suggest(table(['city text', 'kind text', 'total int4'], 'Oslo a 1', 'Oslo a 2'))).toEqual(['bar', 'city', 'total', undefined, false]);
+  });
+
+  test('shows how a lone column of numbers spreads out', () => {
+    const first = (columns: string[], ...rows: string[]) => suggestOrTable(table(columns, ...rows));
+    expect(first(['total numeric'], '1.5', '2', 'null')).toEqual({
+      version: 1,
+      type: 'distribution',
+      values: { column: 'total' },
+    });
+    // One number is a figure, an ID measures nothing, and NaN has no place on a chart.
+    expect(first(['total numeric'], '1.5').type).toBe('table');
+    expect(first(['customer_id int4'], '1', '2').type).toBe('table');
+    expect(first(['total numeric'], '1', 'NaN').type).toBe('table');
+    expect(first(['total numeric'], 'null', 'null').type).toBe('table');
+    expect(first(['size text'], '1', '2').type).toBe('table');
+    expect(first(['items int4', 'orders int8'], '1 5', '2 9').type).toBe('series');
   });
 
   test('skips columns it can’t use', () => {

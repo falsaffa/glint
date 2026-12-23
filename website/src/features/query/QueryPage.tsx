@@ -497,7 +497,7 @@ export function Workspace({
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
-              {!otherDatabase && <Results />}
+              {!otherDatabase && <Results onRun={locked || !connection ? undefined : rerun} />}
             </Box>
           </Stack>
         </Splitter.Pane>
@@ -701,7 +701,8 @@ type LeftTab = 'chart' | 'connection' | 'visualization';
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
 
-function Results() {
+/** What the last run gave. With onRun, its chart can offer to change the SQL and run it. */
+function Results({ onRun }: { onRun?: () => void }) {
   const { running, outcome, view } = useAppSelector((state) => state.query);
 
   if (outcome?.kind === 'result') {
@@ -712,7 +713,7 @@ function Results() {
         ) : (
           <Card withBorder padding="md" h="100%">
             <Suspense fallback={<Loading label="Loading the chart" />}>
-              <QueryChart />
+              <QueryChart onRun={onRun} />
             </Suspense>
           </Card>
         )}

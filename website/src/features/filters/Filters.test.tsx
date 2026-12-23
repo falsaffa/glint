@@ -21,6 +21,8 @@ vi.mock('../../api/clients', () => ({
   queryClient: api,
   filterClient: api,
 }));
+// ECharts needs a canvas. This shows what would be drawn instead.
+vi.mock('../../charts/EChart', () => ({ default: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
 vi.mock('../query/SqlEditor', () => ({
   SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
     <textarea aria-label="SQL" value={value} onChange={(event) => onChange(event.target.value)} />
@@ -114,6 +116,53 @@ test('finds a time condition and changes its period without changing the SQL', a
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
   expect(lastRun().filters).toBeUndefined();
   expect(await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' })).toBeTruthy();
+});
+
+test('filters stay on their conditions when the values are counted in the SQL, and when that’s undone', async () => {
+  const plain = "SELECT total FROM orders WHERE created_at >= '2026-01-01'";
+  const rows = Array.from({ length: 30 }, (_, i) => ({ values: [{ text: String(i) }] }));
+  api.runQuery.mockResolvedValue({
+    outcome: {
+      case: 'result',
+      value: { columns: [{ name: 'total', type: 'int4' }], rows, truncated: true, durationMs: 1n },
+    },
+  });
+  // The server names a condition by its place, so it moves with the query.
+  api.findFilters.mockImplementation(({ sql }: { sql: string }) =>
+    Promise.resolve({
+      targets: [sql === plain ? main : target('main/from:q/where/created_at', 'subquery q')],
+      unreadable: '',
+    }),
+  );
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(plain);
+  await choose('Created at: Since Jan 1, 2026', 'Last 30 days');
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(await screen.findByRole('radio', { name: 'Visualize' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Count in the SQL' }));
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
+  const counted = lastRun().sql;
+  expect(counted).toContain('GROUP BY total');
+  expect(lastRun().filters).toEqual([expect.objectContaining({ targets: ['main/from:q/where/created_at'] })]);
+
+  // Undoing puts the old SQL back. The filter follows right away, even before the server has read the SQL.
+  const searches = api.findFilters.mock.calls.length;
+  fireEvent.change(screen.getByLabelText('SQL'), { target: { value: plain } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  expect(api.findFilters.mock.calls.length).toBe(searches);
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(3));
+  expect(lastRun().sql).toBe(plain);
+  expect(lastRun().filters).toEqual([expect.objectContaining({ targets: ['main/where/created_at'] })]);
+  // Once the server has read it, there's still only the one filter.
+  await waitFor(() => expect(api.findFilters.mock.calls.length).toBeGreaterThan(searches));
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^Created at: / })).toHaveLength(1));
+
+  // And doing it again.
+  fireEvent.change(screen.getByLabelText('SQL'), { target: { value: counted } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(4));
+  expect(lastRun().filters).toEqual([expect.objectContaining({ targets: ['main/from:q/where/created_at'] })]);
 });
 
 function ofKind(key: string, column: string, kind: FilterKind, written: object) {

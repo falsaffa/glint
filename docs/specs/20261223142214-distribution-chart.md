@@ -1,6 +1,6 @@
 # Distribution chart
 
-Status: Being built, with the decisions below
+Status: Built
 
 ## Goal
 
@@ -112,7 +112,7 @@ Glint loads at most 10,000 rows. For most charts, a cut-off result is incomplete
 
 **What someone sees in the SQL editor is what runs.** So Glint never changes the query out of sight. It draws the rows it has, and says so beside the chart:
 
-> **This shows only the first 10,000 rows.** The query returns more, so the shape and the percentiles may be wrong. Counting each value in the SQL covers every row.
+> **This shows only the first 10,000 rows.** The query returns more, so the shape and any percentiles may be wrong. Counting each value in the SQL covers every row.
 >
 > [ Count in the SQL ]
 
@@ -133,6 +133,8 @@ It also sets the chart to take its counts from the new column. A million test or
 - The button is only for people who can change the SQL. Others, and dashboards, get the message without it.
 - When the result is already counted, and still has more than 10,000 different values, the message suggests rounding them instead, such as `round(total)`. A million orders had 31,767 different amounts in cents, but only 732 in whole dollars.
 - Some SQL can't go inside parentheses, such as `EXPLAIN`. The button isn't offered for it.
+- If the SQL has changed since it ran, the button is off, and says to run it first. The message is about the SQL that ran, not the new SQL.
+- After an undo, running the SQL makes the chart count its rows again, and after a redo, it uses the counts again. That's only for exactly the SQL from before and after the button. With any other, a missing count column is an error, since counting its rows could draw the wrong shape.
 
 ### When something's wrong
 
@@ -203,17 +205,17 @@ Nothing changes, apart from the published schema that AI apps read.
 
 - [x] The gallery shows every example in light and dark, each opens at its own address, and the page never calls the API.
 - [x] Moving the samples changes no existing screenshot, and Settings › Charts looks the same.
-- [ ] `SELECT total FROM orders` and Run give a distribution, with nothing else to set.
+- [x] `SELECT total FROM orders` and Run give a distribution, with nothing else to set.
 - [x] The same data as rows, and as values with counts, gives the same chart.
 - [x] No lines show until they're turned on, in the form or the JSON.
 - [x] The median and percentiles match Postgres's `percentile_cont`.
 - [x] Every value is in exactly one bar, so the counts add up to the population.
-- [ ] A distribution of a cut-off result says so wherever it's shown.
-- [ ] The button changes the SQL in the editor and nothing else runs. One undo brings the SQL back, and the chart's filters still work.
+- [x] A distribution of a cut-off result says so wherever it's shown.
+- [x] The button changes the SQL in the editor and nothing else runs. One undo brings the SQL back, and the chart's filters still work.
 - [x] Every problem in the table above behaves as described.
-- [ ] It works on the Query page, saved charts, dashboards, and the gallery, in light and dark mode, and in the form and the JSON.
+- [x] It works on the Query page, saved charts, dashboards, and the gallery, in light and dark mode, and in the form and the JSON.
 - [x] Text from a config or a query result only ever goes onto the canvas or into text nodes.
-- [ ] Its main journey has an end-to-end test, on a result with more than 10,000 rows, and each example has a screenshot.
+- [x] Its main journey has an end-to-end test, on a result with more than 10,000 rows, and each example has a screenshot.
 
 ## Build Order
 
@@ -221,7 +223,7 @@ Each step is its own branch.
 
 1. (Done) **The gallery:** one set of samples, the cards, and an address for each example. This changes how the playground's end-to-end and screenshot tests find an example, but not what they check.
 2. (Done) **The chart:** bins, percentiles, drawing, tooltip, form, picker card, and the five examples in the gallery.
-3. **The Query page:** suggesting it, the callout for a cut-off result, and the button that counts in the SQL, with the end-to-end test.
+3. (Done) **The Query page:** suggesting it, the callout for a cut-off result, and the button that counts in the SQL, with the end-to-end test.
 
 ## Decisions
 

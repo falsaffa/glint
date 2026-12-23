@@ -1,13 +1,15 @@
-import { Center, Text } from '@mantine/core';
+import { Alert, Button, Center, Stack, Text, Tooltip } from '@mantine/core';
 import { createSelector } from '@reduxjs/toolkit';
 import { useCallback, type ReactNode } from 'react';
 
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
+import type { DistributionChartConfig } from '../../charts/config';
 import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
-import { chartEdited } from './querySlice';
+import { countInSql } from './countInSql';
+import { chartEdited, sqlCounted } from './querySlice';
 
 /*
  * The two halves of the chart view: the editor beside the SQL, and the chart
@@ -22,10 +24,17 @@ const selectChart = createSelector(
   ],
   (data, edited) => {
     if (!data) {
-      return { data, chart: null };
+      return { data, chart: null, cutOff: null };
     }
     const draft = edited ?? draftFromConfig(suggestOrTable(data));
-    return { data, chart: { draft, checked: checkDraft(draft, data) } };
+    const checked = checkDraft(draft, data);
+    const config = checked.drawable?.config;
+    // The callout says it's cut off, with a way to fix it, so the chart needn't.
+    const cutOff =
+      data.truncated && config?.type === 'distribution'
+        ? { config, checked: checkDraft(draft, { ...data, truncated: false }) }
+        : null;
+    return { data, chart: { draft, checked }, cutOff };
   },
 );
 
@@ -48,15 +57,86 @@ export function QueryChartEditor() {
   );
 }
 
-export function QueryChart() {
-  const { data, chart } = useAppSelector(selectChart);
+interface QueryChartProps {
+  /** Runs the SQL in the editor. Without it, the SQL can't change here, so there's no offer to count in it. */
+  onRun?: () => void;
+}
+
+export function QueryChart({ onRun }: QueryChartProps) {
+  const { data, chart, cutOff } = useAppSelector(selectChart);
   if (data?.rows.length === 0) {
     return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
+  }
+  if (data && cutOff && onRun) {
+    return (
+      <Stack gap="sm" h="100%">
+        <CountInSql config={cutOff.config} rows={data.rows.length} onRun={onRun} />
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <ChartPreview checked={cutOff.checked} height="fill" />
+        </div>
+      </Stack>
+    );
   }
   if (chart) {
     return <ChartPreview checked={chart.checked} height="fill" />;
   }
   return <Message>Run a query to see its chart.</Message>;
+}
+
+/**
+ * Says that a distribution is only of the first rows, and offers to count all of
+ * them in the SQL. That changes the SQL in the editor, where it can be read and
+ * undone, so what runs is always what the editor shows.
+ */
+function CountInSql({ config, rows, onRun }: { config: DistributionChartConfig; rows: number; onRun: () => void }) {
+  const dispatch = useAppDispatch();
+  const sql = useAppSelector((state) => state.query.sql);
+  const ranSql = useAppSelector((state) => (state.query.outcome?.kind === 'result' ? state.query.outcome.sql : null));
+  const running = useAppSelector((state) => state.query.running !== null);
+  const { column } = config.values;
+  const counted = config.counts ? null : countInSql(sql, column);
+  const changed = sql !== ranSql;
+  const first = rows.toLocaleString();
+
+  if (config.counts) {
+    return (
+      <Alert color="yellow" title={`This shows only the first ${first} values`}>
+        The query returns more different values than Glint loads, so the shape and any percentiles may be wrong. Round
+        them in the SQL so that there are fewer, such as with round({column}).
+      </Alert>
+    );
+  }
+  return (
+    <Alert color="yellow" title={`This shows only the first ${first} rows`}>
+      <Stack gap="xs" align="flex-start">
+        <Text size="sm">
+          The query returns more, so the shape and any percentiles may be wrong.{' '}
+          {counted ? 'Counting each value in the SQL covers every row.' : 'To cover every row, count each value in the SQL.'}
+        </Text>
+        {counted && (
+          <Tooltip label="The SQL has changed since it ran. Run it again first." disabled={!changed}>
+            <Button
+              size="compact-sm"
+              // Not the disabled attribute, which would keep the reason from showing.
+              data-disabled={changed || undefined}
+              aria-disabled={changed || undefined}
+              loading={running}
+              onClick={(event) => {
+                if (changed) {
+                  event.preventDefault();
+                  return;
+                }
+                dispatch(sqlCounted({ ...counted, config }));
+                onRun();
+              }}
+            >
+              Count in the SQL
+            </Button>
+          </Tooltip>
+        )}
+      </Stack>
+    </Alert>
+  );
 }
 
 function Message({ children }: { children: ReactNode }) {

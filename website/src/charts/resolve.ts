@@ -864,6 +864,10 @@ function resolveDistribution(config: DistributionChartConfig, data: ChartData): 
   const find = columnFinder(data, problems);
   const valueColumn = find(config.values.column, ['values', 'column']);
   const countColumn = config.counts ? find(config.counts.column, ['counts', 'column']) : null;
+  if (countColumn === -1) {
+    // Such as after going back to SQL that doesn't count.
+    problems.at(-1)!.message += ' To count each row as one, clear the count column.';
+  }
   if (problems.length > 0) {
     throw new Unresolvable(...problems);
   }

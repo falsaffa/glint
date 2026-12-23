@@ -39,7 +39,7 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
   return (
     <Stack gap="xs" h={fill ? '100%' : undefined}>
       {chart.warnings.map((warning) => (
-        <Alert key={warning} color="yellow" p="xs">
+        <Alert key={warning} color="yellow" p="xs" style={{ flexShrink: 0 }}>
           {warning}
         </Alert>
       ))}
@@ -69,7 +69,8 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
 
 export function ChartProblems({ problems }: { problems: Problem[] }) {
   return (
-    <Alert color="red" title="This chart can't be drawn">
+    // Beside a chart that fills the rest, it keeps its height, so the reason can be read.
+    <Alert color="red" title="This chart can't be drawn" style={{ flexShrink: 0 }}>
       <List size="sm" listStyleType="none">
         {problems.map(({ path, message }, i) => (
           <List.Item key={i}>
