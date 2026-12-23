@@ -2,6 +2,7 @@ import { ActionIcon, Box, Menu, Stack } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import {
   memo,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -114,6 +115,26 @@ const keySteps: Record<string, [number, number]> = {
 };
 
 /**
+ * The grid's width, for its `ref`. useElementSize alone knows it only a frame
+ * or two after the grid is first shown, at a guessed size, so the dashboard
+ * would jump. Measured as it's added to the page, it's right from the start.
+ */
+function useGridWidth() {
+  const { ref: watch, width: watched } = useElementSize<HTMLDivElement>();
+  const [first, setFirst] = useState(0);
+  const ref = useCallback(
+    (grid: HTMLDivElement | null) => {
+      watch(grid);
+      if (grid) {
+        setFirst(grid.getBoundingClientRect().width);
+      }
+    },
+    [watch],
+  );
+  return { ref, width: watched || first };
+}
+
+/**
  * Lays charts and text out on the 32-column grid, which fills the page's width. Rows
  * follow the column width, so charts keep their shape. On a narrow screen,
  * charts stack in reading order, and can't be moved.
@@ -124,7 +145,7 @@ const keySteps: Record<string, [number, number]> = {
  * opens a menu of what to add.
  */
 export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsContent, children }: Props<T>) {
-  const { ref, width } = useElementSize();
+  const { ref, width } = useGridWidth();
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The empty box with the plus sign, which stays there while its menu is open. */
   const [plus, setPlus] = useState<(GridBox & { open: boolean }) | null>(null);
@@ -152,7 +173,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsC
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [speed]);
-  // Until the width is known, it's laid out as a grid.
+  // Where nothing has a size, as in the website's own tests, it's laid out as a grid.
   const stacked = width > 0 && width < stackBelow;
   const row = rowHeight(width || 1040);
   const columnStep = ((width || 1040) + gap) / columns;
