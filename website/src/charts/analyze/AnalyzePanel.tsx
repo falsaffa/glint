@@ -14,16 +14,17 @@ import {
   Text,
   Title,
   Tooltip,
+  UnstyledButton,
 } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { InfoIcon } from '../../components/icons';
 import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
-import { lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName } from './analysis';
+import { lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName, type Span } from './analysis';
 import { chosenSeries, listSeries, makeRequest } from './request';
 import { useAnalysis } from './useAnalysis';
-import { describe, describeValue, writer, type PatternWords } from './words';
+import { describe, describeValue, writer, type Fact, type PatternWords, type PeriodWords } from './words';
 
 interface Props {
   config: ChartConfig;
@@ -32,6 +33,9 @@ interface Props {
   now: string;
   settings: AnalyzeSettings;
   onChange: (settings: AnalyzeSettings) => void;
+  /** The dates marked on the chart. They're never saved. */
+  marked: Span | null;
+  onMark: (span: Span | null) => void;
 }
 
 /** Says what a bar or line chart's values add up to: what's typical, expected, different, and changing. */
@@ -50,7 +54,7 @@ export function AnalyzePanel(props: Props) {
   );
 }
 
-function SeriesPanel({ config, data, now, settings, onChange }: Props & { config: SeriesChartConfig }) {
+function SeriesPanel({ config, data, now, settings, onChange, marked, onMark }: Props & { config: SeriesChartConfig }) {
   const series = useMemo(() => listSeries(config, data), [config, data]);
   const current = chosenSeries(series, settings);
   const request = useMemo(() => makeRequest(config, data, now, settings), [config, data, now, settings]);
@@ -81,7 +85,7 @@ function SeriesPanel({ config, data, now, settings, onChange }: Props & { config
           </Button>
         </Alert>
       )}
-      {state?.status === 'done' && <Answers analysis={state.analysis} config={config} show={settings.show} onChange={change} />}
+      {state?.status === 'done' && <Answers analysis={state.analysis} config={config} show={settings.show} onChange={change} marks={{ marked, onMark }} />}
     </Stack>
   );
 }
@@ -91,9 +95,12 @@ interface AnswersProps {
   config: SeriesChartConfig;
   show: LineName[];
   onChange: (settings: Partial<AnalyzeSettings>) => void;
+  marks: Marks;
 }
 
-function Answers({ analysis, config, show, onChange }: AnswersProps) {
+type Marks = Pick<Props, 'marked' | 'onMark'>;
+
+function Answers({ analysis, config, show, onChange, marks }: AnswersProps) {
   const words = useMemo(() => describe(analysis, config), [analysis, config]);
   const { settings, limit, notes, step } = analysis;
   const missing = limit?.code === 'sparse' || notes.some(({ code }) => code === 'missingSkipped' || code === 'missingZero');
@@ -106,6 +113,7 @@ function Answers({ analysis, config, show, onChange }: AnswersProps) {
         <Text size="sm" mt={4}>
           {words.answer.text}
         </Text>
+        <MarkButton fact={words.answer} marks={marks} />
       </Box>
 
       {compared && settings && (
@@ -126,17 +134,22 @@ function Answers({ analysis, config, show, onChange }: AnswersProps) {
         </Section>
       )}
 
-      {words.facts.map(({ about, title, text }) => (
-        <Section key={about} title={title}>
-          <Text size="sm">{text}</Text>
+      {words.facts.map((fact) => (
+        <Section key={fact.about} title={fact.title}>
+          <Text size="sm">{fact.text}</Text>
+          <MarkButton fact={fact} marks={marks} />
         </Section>
       ))}
 
       {words.outside && (
         <Section title="Values that stand out">
           <Text size="sm">{words.outside}</Text>
-          <Outside analysis={analysis} config={config} />
+          <Outside analysis={analysis} config={config} marks={marks} />
         </Section>
+      )}
+
+      {(words.weeks.length > 0 || words.months.length > 0) && (
+        <Periods weeks={words.weeks} months={words.months} marks={marks} />
       )}
 
       {words.patterns.length > 0 && (
@@ -276,7 +289,7 @@ function ConfidenceChoice({ value, onChange, children }: ConfidenceProps) {
 const few = 5;
 
 /** Values outside their range, far ones first, then the newest. */
-function Outside({ analysis, config }: { analysis: Analysis; config: SeriesChartConfig }) {
+function Outside({ analysis, config, marks }: Pick<AnswersProps, 'analysis' | 'config' | 'marks'>) {
   const [all, setAll] = useState(false);
   const write = writer(analysis, config);
   const outside = analysis.values.filter(({ place }) => place === 'above' || place === 'below').reverse();
@@ -285,13 +298,87 @@ function Outside({ analysis, config }: { analysis: Analysis; config: SeriesChart
   return (
     <>
       {listed.map((value) => (
-        <Text key={value.at} size="sm">
-          {describeValue(value, write)}
-        </Text>
+        <Markable key={value.at} span={{ from: value.at, to: value.at }} marks={marks}>
+          <Text size="sm">{describeValue(value, write)}</Text>
+        </Markable>
       ))}
       {outside.length > listed.length && <More onClick={() => setAll(true)}>Show all {outside.length}</More>}
     </>
   );
+}
+
+/** The latest weeks or months, each beside what was expected of it. */
+function Periods({ weeks, months, marks }: { weeks: PeriodWords[]; months: PeriodWords[]; marks: Marks }) {
+  const [kind, setKind] = useState<'weeks' | 'months'>('weeks');
+  const [all, setAll] = useState(false);
+  const both = weeks.length > 0 && months.length > 0;
+  const shown = both ? { weeks, months }[kind] : [...weeks, ...months];
+  const listed = all ? shown : shown.slice(0, few);
+  const names = both ? 'Weeks and months' : weeks.length > 0 ? 'Weeks' : 'Months';
+  return (
+    <Section title={names}>
+      {both && (
+        <SegmentedControl
+          aria-label="Compare by"
+          size="xs"
+          data={[
+            { value: 'weeks', label: 'Weeks' },
+            { value: 'months', label: 'Months' },
+          ]}
+          value={kind}
+          onChange={(next) => setKind(next as typeof kind)}
+        />
+      )}
+      <Text size="sm" c="dimmed">
+        Choose one to mark it on the chart.
+      </Text>
+      {listed.map((period) => (
+        <Markable key={period.name} span={period.span} marks={marks}>
+          <Group justify="space-between" gap="xs">
+            <Text size="sm" fw={500}>
+              {period.name}
+            </Text>
+            <Text size="sm" fw={period.different ? 600 : 400} c={period.different ? undefined : 'dimmed'}>
+              {period.place}
+            </Text>
+          </Group>
+          <Text size="sm" c="dimmed">
+            {period.text}
+          </Text>
+        </Markable>
+      ))}
+      {shown.length > listed.length && <More onClick={() => setAll(true)}>Show all {shown.length}</More>}
+    </Section>
+  );
+}
+
+const sameSpan = (a: Span | null, b: Span) => a?.from === b.from && a.to === b.to;
+
+/** Something that's marked on the chart when chosen, and unmarked when chosen again. */
+function Markable({ span, marks: { marked, onMark }, children }: { span: Span; marks: Marks; children: ReactNode }) {
+  const on = sameSpan(marked, span);
+  return (
+    <UnstyledButton
+      className="glint-lift"
+      aria-pressed={on}
+      onClick={() => onMark(on ? null : span)}
+      px="xs"
+      py={6}
+      mx={-2}
+      bdrs="sm"
+      bg={on ? 'var(--mantine-primary-color-light)' : undefined}
+    >
+      {children}
+    </UnstyledButton>
+  );
+}
+
+function MarkButton({ fact: { span }, marks: { marked, onMark } }: { fact: Fact; marks: Marks }) {
+  if (!span) {
+    return null;
+  }
+  const on = sameSpan(marked, span);
+  return <More onClick={() => onMark(on ? null : span)}>{on ? 'Remove the mark' : 'Mark on the chart'}</More>;
 }
 
 function PatternDetails({ pattern: { title, text, more, parts } }: { pattern: PatternWords }) {

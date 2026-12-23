@@ -13,6 +13,10 @@ test('a chart whose last week is lower says so under Analyze', async ({ page, da
   await expect(panel.getByText(/^Lower than expected\. The last 7 days, April 6 to 12, averaged/)).toBeVisible();
   await expect(panel.getByText(/^At 95%, a week has to be about [\d.]+% off to count as different\.$/)).toBeVisible();
 
+  const week = panel.getByRole('button', { name: /^April 6 to 12 Lower/ });
+  await week.click();
+  await expect(week).toHaveAttribute('aria-pressed', 'true');
+
   // Its lines are on the chart, which hasn't changed.
   const range = panel.getByRole('switch', { name: 'Expected range' });
   await expect(range).toBeChecked();

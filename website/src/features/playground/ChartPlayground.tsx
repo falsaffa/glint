@@ -1,7 +1,7 @@
 import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Tabs, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
 
-import { firstSettings } from '../../charts/analyze/analysis';
+import { firstSettings, type Span } from '../../charts/analyze/analysis';
 import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
 import { hourNow } from '../../charts/analyze/clock';
 import { ChartEditor } from '../../charts/ChartEditor';
@@ -20,8 +20,9 @@ export default function ChartPlayground() {
   const data = examples.find((item) => item.name === example)!.data ?? sampleData;
   const [tab, setTab] = useState<string | null>('chart');
   const [settings, setSettings] = useState(firstSettings);
+  const [marked, setMarked] = useState<Span | null>(null);
   const now = hourNow();
-  const analyze = useMemo(() => ({ settings, now }), [settings, now]);
+  const analyze = useMemo(() => ({ settings, now, marked }), [settings, now, marked]);
   const checked = useMemo(() => checkDraft(draft, data), [draft, data]);
 
   return (
@@ -45,6 +46,7 @@ export default function ChartPlayground() {
             setExample(chosen.name);
             setDraft(draftFromConfig(chosen.config));
             setSettings(firstSettings);
+            setMarked(null);
           }}
         />
       </Group>
@@ -61,7 +63,14 @@ export default function ChartPlayground() {
             </Tabs.Panel>
             <Tabs.Panel value="analyze" pt="sm" flex={1} mih={0}>
               {tab === 'analyze' && checked.drawable && (
-                <AnalyzePanel {...checked.drawable} now={now} settings={settings} onChange={setSettings} />
+                <AnalyzePanel
+                  {...checked.drawable}
+                  now={now}
+                  settings={settings}
+                  onChange={setSettings}
+                  marked={marked}
+                  onMark={setMarked}
+                />
               )}
             </Tabs.Panel>
           </Tabs>

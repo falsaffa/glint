@@ -99,6 +99,27 @@ describe('what is drawn', () => {
   });
 });
 
+describe('a marked stretch', () => {
+  const span = { from: '2026-04-06', to: '2026-04-12' };
+  const marked = (config: SeriesChartConfig, rows = data) => {
+    const { chart, analysis } = overlayOf(config, rows);
+    return makeOverlay(chart, analysis, [], span)?.marked;
+  };
+  test('covers whole days on an axis of dates', () => {
+    const noon = Date.UTC(2026, 3, 5, 12);
+    expect(marked(make())).toEqual({ from: noon, to: noon + 7 * 86_400_000 });
+  });
+  test('covers its categories, whichever have a row, in either order', () => {
+    expect(marked(make({ type: 'bar' }))).toEqual({ from: 35, to: 41 });
+    expect(marked(make({ type: 'bar' }, { x: { column: 'day', sort: 'descending' } }))).toEqual({ from: 56, to: 62 });
+    const some = { columns: data.columns, rows: data.rows.filter((_, i) => i !== 35) };
+    expect(marked(make({ type: 'bar' }), some)).toEqual({ from: 35, to: 40 });
+  });
+  test('works on a stacked series, where nothing else does', () => {
+    expect(marked(make({ type: 'bar', stack: 'all' }))).toEqual({ from: 35, to: 41 });
+  });
+});
+
 test('the chart’s own series stay as they are, but for the rings', () => {
   for (const orientation of ['vertical', 'horizontal'] as const) {
     const { chart, overlay } = overlayOf(make({ type: 'bar' }, { orientation }));

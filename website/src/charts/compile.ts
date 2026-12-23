@@ -420,7 +420,7 @@ function compileRings({ rings }: Overlay, theme: ChartTheme, horizontal: boolean
  */
 function compileOverlay(
   chart: ResolvedSeriesChart,
-  { series: index, band, trend, lines }: Overlay,
+  { series: index, band, trend, lines, marked }: Overlay,
   theme: ChartTheme,
   horizontal: boolean,
 ): (SeriesOption | CustomSeriesOption)[] {
@@ -434,6 +434,35 @@ function compileOverlay(
   const at = (x: number, y: number) => (horizontal ? [y, x] : [x, y]);
   const added: (SeriesOption | CustomSeriesOption)[] = [];
 
+  if (marked) {
+    // Any value will do to place it, since it covers the chart's whole height.
+    const { points } = chart.series[index]!;
+    const y = points.find((point) => point.y !== null)?.y ?? 0;
+    added.push({
+      ...common,
+      type: 'custom',
+      z: 0,
+      clip: true,
+      dimensions: ['x', 'y'],
+      encode: horizontal ? { y: 0, x: 1 } : { x: 0, y: 1 },
+      data: [[points[0]!.x, y]],
+      renderItem: ({ coordSys }, api) => {
+        const plot = coordSys as unknown as { x: number; y: number; width: number; height: number };
+        const along = horizontal ? 1 : 0;
+        const ends = [marked.from, marked.to].map((x) => api.coord(at(x, y))[along]!);
+        // A category is as wide as the space between two.
+        const slot = chart.x.type === 'category' ? (api.size!(at(1, y)) as number[])[along]! / 2 : 0;
+        const [start, end] = [Math.min(...ends) - slot, Math.max(...ends) + slot];
+        return {
+          type: 'rect',
+          shape: horizontal
+            ? { x: plot.x, y: start, width: plot.width, height: end - start }
+            : { x: start, y: plot.y, width: end - start, height: plot.height },
+          style: { fill: theme.mutedText, opacity: 0.22 },
+        };
+      },
+    });
+  }
   if (band.length > 1) {
     added.push({
       ...common,

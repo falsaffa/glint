@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { chartClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { firstSettings, type AnalyzeSettings } from '../../charts/analyze/analysis';
+import { firstSettings, type AnalyzeSettings, type Span } from '../../charts/analyze/analysis';
 import type { ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
@@ -138,6 +138,8 @@ interface QueryState {
   chart: ChartDraft | null;
   /** What's chosen under Analyze for this viewing. It isn't a change to the chart. */
   analyze: AnalyzeSettings;
+  /** The dates marked on the chart from Analyze, until it closes. */
+  marked: Span | null;
   filters: FiltersState;
 }
 
@@ -155,6 +157,7 @@ const initialState: QueryState = {
   view: 'table',
   chart: null,
   analyze: firstSettings,
+  marked: null,
   filters: noFilters,
 };
 
@@ -313,6 +316,13 @@ const querySlice = createSlice({
     analyzeChanged: (state, { payload }: PayloadAction<AnalyzeSettings>) => {
       state.analyze = payload;
     },
+    /** Marks some dates on the chart, and shows the chart if it isn't there. */
+    datesMarked: (state, { payload }: PayloadAction<Span | null>) => {
+      state.marked = payload;
+      if (payload) {
+        state.view = 'chart';
+      }
+    },
     nameChanged: (state, { payload }: PayloadAction<string>) => {
       state.name = payload;
     },
@@ -328,6 +338,7 @@ const querySlice = createSlice({
       state.filters = noFilters;
       restore(state, payload);
       state.analyze = firstSettings;
+      state.marked = null;
       state.running = null;
       state.ranOn = null;
       state.outcome = null;
@@ -508,6 +519,7 @@ export const {
   viewChanged,
   chartEdited,
   analyzeChanged,
+  datesMarked,
   runDiscarded,
   nameChanged,
   descriptionChanged,

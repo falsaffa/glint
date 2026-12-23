@@ -518,13 +518,20 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
         analysis.outside_by_chance = Some(chance * spots.len() as f64);
     }
 
-    let judge = |kind, from, to| judge_period(&design, &scale, spots, &slots, step, chance, positive, kind, from, to);
+    let judge = |kind, from, to, aside| {
+        judge_period(&design, &scale, spots, &slots, step, chance, positive, kind, from, to, aside)
+    };
     let last = slots[slots.len() - 1];
-    analysis.latest = judge(PeriodKind::Latest, last - latest(step) + 1, last);
+    let first_of_latest = last - latest(step) + 1;
+    analysis.latest = judge(PeriodKind::Latest, first_of_latest, last, i64::MAX);
+    // Once the latest period is known to be different, it doesn't say what's normal for the others.
+    // Being at the end, it would tilt the trend, and so make the month before it look different too.
+    let different = analysis.latest.as_ref().is_some_and(|latest| latest.place != Place::Inside);
+    let aside = if different { first_of_latest } else { i64::MAX };
     if matches!(step, Step::Hour | Step::Day) {
         for kind in [PeriodKind::Week, PeriodKind::Month] {
             for (from, to) in calendar(spots, step, kind) {
-                analysis.periods.extend(judge(kind, from, to));
+                analysis.periods.extend(judge(kind, from, to, aside));
             }
         }
     }
@@ -802,7 +809,8 @@ fn far_values(left: &[f64], used: usize, least: f64, chance: f64) -> Vec<usize> 
     order
 }
 
-/// Compares a stretch of time with what all the other values lead to expect of it.
+/// Compares a stretch of time with what all the other values lead to expect of
+/// it, but for those from `aside` on.
 #[allow(clippy::too_many_arguments)]
 fn judge_period(
     design: &Design,
@@ -815,13 +823,15 @@ fn judge_period(
     kind: PeriodKind,
     from: i64,
     to: i64,
+    aside: i64,
 ) -> Option<Period> {
     let inside: Vec<usize> = (0..spots.len()).filter(|&i| (from..=to).contains(&slots[i])).collect();
     let of = (to - from + 1) as usize;
-    if inside.len() * 2 < of || !design.suits(spots.len() - inside.len()) {
+    let outside: Vec<usize> =
+        (0..spots.len()).filter(|&i| !(from..=to).contains(&slots[i]) && slots[i] < aside).collect();
+    if inside.len() * 2 < of || !design.suits(outside.len()) {
         return None;
     }
-    let outside: Vec<usize> = (0..spots.len()).filter(|&i| !(from..=to).contains(&slots[i])).collect();
     let rows: Vec<Row> = outside.iter().map(|&i| design.rows[i].clone()).collect();
     let y: Vec<f64> = outside.iter().map(|&i| scale.y[i]).collect();
     let at: Vec<i64> = outside.iter().map(|&i| slots[i]).collect();

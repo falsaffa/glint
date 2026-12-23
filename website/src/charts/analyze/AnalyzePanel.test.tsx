@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { sampleData } from '../../features/playground/samples';
 import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
-import { firstSettings, type AnalyzeSettings } from './analysis';
+import { firstSettings, type AnalyzeSettings, type Span } from './analysis';
 import { AnalyzePanel } from './AnalyzePanel';
 import { dailySales } from './dailySales';
 
@@ -27,8 +27,10 @@ const line: SeriesChartConfig = {
 
 function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSettings> = {}) {
   const chosen = vi.fn();
+  const onMark = vi.fn();
   function Page() {
     const [settings, setSettings] = useState<AnalyzeSettings>({ ...firstSettings, ...initial });
+    const [marked, setMarked] = useState<Span | null>(null);
     return (
       <MantineProvider env="test">
         <AnalyzePanel
@@ -40,12 +42,17 @@ function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSett
             chosen(next);
             setSettings(next);
           }}
+          marked={marked}
+          onMark={(span) => {
+            onMark(span);
+            setMarked(span);
+          }}
         />
       </MantineProvider>
     );
   }
   render(<Page />);
-  return chosen;
+  return Object.assign(chosen, { onMark });
 }
 
 test('answers first, then shows what is behind it', async () => {
@@ -78,11 +85,32 @@ test('the confidence changes the answer, and is explained by keyboard too', asyn
 test('lists the days that stand out', async () => {
   show(line, dailySales({ days: 98, change: (i) => (i === 50 ? 0.2 : 1) }));
   expect(await screen.findByText(/^Tuesday, April 21 was far below the expected range/)).toBeTruthy();
-  const more = screen.queryByRole('button', { name: /^Show all/ });
-  if (more) {
-    fireEvent.click(more);
-    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
-  }
+  const section = within(screen.getByRole('region', { name: 'Values that stand out' }));
+  const before = section.getAllByRole('button', { name: /the expected range/ }).length;
+  fireEvent.click(section.getByRole('button', { name: /^Show all/ }));
+  expect(section.getAllByRole('button', { name: /the expected range/ }).length).toBeGreaterThan(before);
+});
+
+test('weeks and months are compared, and can be marked', async () => {
+  const { onMark } = show(line, dailySales({ days: 98, change: (i) => (i >= 91 ? 0.7 : 1) }));
+  const section = within(await screen.findByRole('region', { name: 'Weeks and months' }));
+  const week = section.getByRole('button', { name: /^June 1 to 7\s*Lower/ });
+  expect(section.getAllByRole('button', { name: /is expected\.$/ })).toHaveLength(5);
+  fireEvent.click(week);
+  expect(onMark).toHaveBeenLastCalledWith({ from: '2026-06-01', to: '2026-06-07' });
+  expect(week.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(week);
+  expect(onMark).toHaveBeenLastCalledWith(null);
+
+  fireEvent.click(section.getByRole('button', { name: 'Show all 12' }));
+  expect(section.getAllByRole('button', { name: /is expected\.$/ })).toHaveLength(12);
+  fireEvent.click(section.getByRole('radio', { name: 'Months' }));
+  expect(section.getAllByRole('button', { name: /is expected\.$/ })[0]!.textContent).toMatch(/^May 2026As expected/);
+
+  // The answer at the top can be marked as well.
+  fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Mark on the chart' }));
+  expect(onMark).toHaveBeenLastCalledWith({ from: '2026-06-01', to: '2026-06-07' });
+  expect(within(screen.getByRole('status')).getByRole('button', { name: 'Remove the mark' })).toBeTruthy();
 });
 
 test('days without a row can count as 0', async () => {

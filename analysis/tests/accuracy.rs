@@ -2,7 +2,7 @@
 //! every run, so these pass or fail for good. `make analysis-accuracy` measures
 //! more kinds of charts.
 
-use glint_analysis::analysis::{Analysis, analyze};
+use glint_analysis::analysis::{Analysis, PeriodKind, Place, analyze};
 use glint_analysis::made_up::{Chance, Noise, request, values};
 use glint_analysis::timeline::{Limit, Step};
 
@@ -103,4 +103,21 @@ fn it_catches_what_is_happening() {
     assert!(percent(&drop, |a| a.change.is_some()) >= 88.0);
     let year = charts(80, Step::Day, 365, noise, |i| 1.0 + 0.2 * i as f64 / 365.0);
     assert!(percent(&year, |a| trend(a, 0.05)) >= 80.0);
+}
+
+#[test]
+fn few_ordinary_weeks_and_months_look_different_even_beside_a_low_last_week() {
+    for low in [1.0, 0.7, 0.5] {
+        for noise in [Noise::Plain(0.0), Noise::Plain(0.3), Noise::Percentage(0.25)] {
+            let all = charts(400, Step::Day, 98, noise, |i| if i >= 91 { low } else { 1.0 });
+            for kind in [PeriodKind::Week, PeriodKind::Month] {
+                // The last week begins on August 31, a Monday.
+                let periods =
+                    || all.iter().flat_map(|a| &a.periods).filter(|p| p.kind == kind && *p.to < *"2026-08-31");
+                let different = periods().filter(|p| p.place != Place::Inside).count();
+                let share = 100.0 * different as f64 / periods().count() as f64;
+                assert!(share <= 5.0, "{noise:?}, last week times {low}: {share}% of each {kind:?} look different");
+            }
+        }
+    }
 }

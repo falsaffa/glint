@@ -1,6 +1,6 @@
 import type { SeriesChartConfig } from '../config';
 import { amountFormatter, formatTime, parseTime } from '../format';
-import type { Analysis, Change, Judged, Limit, Note, Pattern, Period, Range, Step, Trend } from './analysis';
+import type { Analysis, Change, Judged, Limit, Note, Pattern, Period, Range, Span, Step, Trend } from './analysis';
 
 /*
  * Puts an analysis into words. They say what's different, higher, lower,
@@ -12,6 +12,8 @@ export interface Fact {
   about: 'limit' | 'latest' | 'value' | 'change' | 'trend';
   title: string;
   text: string;
+  /** The dates it's about, which can be marked on the chart. */
+  span?: Span;
 }
 
 export interface Words {
@@ -24,6 +26,9 @@ export interface Words {
   /** How many values are outside the range, and how many to expect. Null if values aren't judged. */
   outside: string | null;
   patterns: PatternWords[];
+  /** The latest calendar weeks and months, newest first. */
+  weeks: PeriodWords[];
+  months: PeriodWords[];
   summary: [name: string, value: string][];
   /** Why the average and median differ, if they do. */
   pulled: string | null;
@@ -37,6 +42,16 @@ export interface PatternWords {
   /** What shows every part. */
   more: string;
   parts: [name: string, difference: string][];
+}
+
+/** A week or month, compared with what was expected of it. */
+export interface PeriodWords {
+  name: string;
+  /** Such as "Higher" or "As expected". */
+  place: string;
+  different: boolean;
+  text: string;
+  span: Span;
 }
 
 /** How the values of one chart are written. */
@@ -99,12 +114,16 @@ const isMarked = (value: Judged) => value.place === 'above' || value.place === '
 export function describe(analysis: Analysis, config: SeriesChartConfig): Words {
   const write = writer(analysis, config);
   const facts = findFacts(analysis, write);
+  const periods = (kind: Period['kind']) =>
+    analysis.periods.filter((period) => period.kind === kind).map((period) => describePeriod(period, analysis.step!, write));
   return {
     answer: facts[0]!,
     facts: facts.slice(1),
     confidence: describeConfidence(analysis, write),
     outside: describeOutside(analysis),
     patterns: analysis.patterns.map((pattern) => describePattern(pattern, write)),
+    weeks: periods('week'),
+    months: periods('month'),
     summary: summarize(analysis, write),
     pulled: analysis.summary?.pulled
       ? `A few ${analysis.summary.average > analysis.summary.median ? 'large' : 'small'} values pull the average away from the median, so the median says more about a typical value.`
@@ -133,6 +152,7 @@ function findFacts(analysis: Analysis, write: Writer): Fact[] {
     about: 'latest',
     title: different ? 'Different' : 'As expected',
     text: describeLatest(latest, analysis.step!, write),
+    span: { from: latest.from, to: latest.to },
   };
   const trendFact: Fact | null = trend && {
     about: 'trend',
@@ -141,8 +161,8 @@ function findFacts(analysis: Analysis, write: Writer): Fact[] {
   };
   const facts = [
     different && latestFact,
-    last?.far && !(single && different) && { about: 'value' as const, title: 'Different', text: describeValue(last, write) },
-    change && { about: 'change' as const, title: 'Changed', text: describeChange(change, write) },
+    last?.far && !(single && different) && { about: 'value' as const, title: 'Different', text: describeValue(last, write), span: { from: last.at, to: last.at } },
+    change && { about: 'change' as const, title: 'Changed', text: describeChange(change, write), span: { from: change.at, to: last!.at } },
     moves && trendFact,
     !different && latestFact,
     !moves && trendFact,
@@ -209,6 +229,18 @@ function describeLatest(latest: Period, step: Step, write: Writer): string {
   }
   const side = place === 'above' ? 'Higher' : 'Lower';
   return `${side} than expected. ${name} ${verb} ${amount}, where ${range} is expected.${only}`;
+}
+
+function describePeriod(period: Period, step: Step, write: Writer): PeriodWords {
+  const { place, average, low, high, count, of, from, to } = period;
+  const only = count < of ? `, with ${count} of ${of} values` : '';
+  return {
+    name: write.period(period),
+    place: { inside: 'As expected', above: 'Higher', below: 'Lower' }[place],
+    different: place !== 'inside',
+    text: `${write.amount(average)} ${each[step]}${only}. ${write.amount(low)} to ${write.amount(high)} is expected.`,
+    span: { from, to },
+  };
 }
 
 /** Such as "Tuesday, November 24 was far below the expected range: $1,900, where $4,100 to $8,300 is expected." */

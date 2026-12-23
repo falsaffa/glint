@@ -29,6 +29,12 @@ export interface AnalyzeSettings extends Choices {
   show: LineName[];
 }
 
+/** A stretch of dates, from the first value in it to the last. */
+export interface Span {
+  from: string;
+  to: string;
+}
+
 export const firstSettings: AnalyzeSettings = { show: ['range', 'outside', 'trend'] };
 
 export interface AnalysisRequest {
