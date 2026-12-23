@@ -7,13 +7,15 @@ import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf
 import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Role } from "./session_pb";
 import { file_glint_v1_session } from "./session_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/folder.proto.
  */
 export const file_glint_v1_folder: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9mb2xkZXIucHJvdG8SCGdsaW50LnYxIpsBCgZGb2xkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCglwYXJlbnRfaWQYAyABKAkSDwoHcHJpdmF0ZRgEIAEoCBIRCglteV9mb2xkZXIYBSABKAgSJgoGYWNjZXNzGAYgASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEhgKEHNoYXJlZF9teV9mb2xkZXIYByABKAgihgEKCVByaW5jaXBhbBIRCgd1c2VyX2lkGAEgASgJSAASEgoIZ3JvdXBfaWQYAiABKAlIABIMCgRuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEhwKBHJvbGUYBSABKA4yDi5nbGludC52MS5Sb2xlEhAKCGV2ZXJ5b25lGAYgASgIQgUKA3dobyJcCgtGb2xkZXJHcmFudBImCglwcmluY2lwYWwYASABKAsyEy5nbGludC52MS5QcmluY2lwYWwSJQoFbGV2ZWwYAiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MihwEKDkluaGVyaXRlZEdyYW50EiYKCXByaW5jaXBhbBgBIAEoCzITLmdsaW50LnYxLlByaW5jaXBhbBIlCgVsZXZlbBgCIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcxIRCglmb2xkZXJfaWQYAyABKAkSEwoLZm9sZGVyX25hbWUYBCABKAkiFAoSTGlzdEZvbGRlcnNSZXF1ZXN0IlYKE0xpc3RGb2xkZXJzUmVzcG9uc2USIQoHZm9sZGVycxgBIAMoCzIQLmdsaW50LnYxLkZvbGRlchIcChRjYW5fY3JlYXRlX3RvcF9sZXZlbBgCIAEoCCI2ChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCXBhcmVudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIjgKFENyZWF0ZUZvbGRlclJlc3BvbnNlEiAKBmZvbGRlchgBIAEoCzIQLmdsaW50LnYxLkZvbGRlciIvChNSZW5hbWVGb2xkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiOAoUUmVuYW1lRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIjIKEU1vdmVGb2xkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCSI2ChJNb3ZlRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIiEKE0RlbGV0ZUZvbGRlclJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlRm9sZGVyUmVzcG9uc2UiKwoWR2V0Rm9sZGVyR3JhbnRzUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkipAEKF0dldEZvbGRlckdyYW50c1Jlc3BvbnNlEiUKBmdyYW50cxgBIAMoCzIVLmdsaW50LnYxLkZvbGRlckdyYW50EisKCWluaGVyaXRlZBgCIAMoCzIYLmdsaW50LnYxLkluaGVyaXRlZEdyYW50EiIKBW93bmVyGAMgASgLMhMuZ2xpbnQudjEuUHJpbmNpcGFsEhEKCW15X2ZvbGRlchgEIAEoCCJSChZTZXRGb2xkZXJHcmFudHNSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIlCgZncmFudHMYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudCIZChdTZXRGb2xkZXJHcmFudHNSZXNwb25zZSJVChJQcmV2aWV3TW92ZVJlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJEhYKDmZyb21fZm9sZGVyX2lkGAIgASgJEhQKDHRvX2ZvbGRlcl9pZBgDIAEoCSKFAQoMQWNjZXNzQ2hhbmdlEiYKCXByaW5jaXBhbBgBIAEoCzITLmdsaW50LnYxLlByaW5jaXBhbBImCgZiZWZvcmUYAiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSJQoFYWZ0ZXIYAyABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MiPgoTUHJldmlld01vdmVSZXNwb25zZRInCgdjaGFuZ2VzGAEgAygLMhYuZ2xpbnQudjEuQWNjZXNzQ2hhbmdlIigKF1NlYXJjaFByaW5jaXBhbHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJIkMKGFNlYXJjaFByaW5jaXBhbHNSZXNwb25zZRInCgpwcmluY2lwYWxzGAEgAygLMhMuZ2xpbnQudjEuUHJpbmNpcGFsKnoKDEZvbGRlckFjY2VzcxIdChlGT0xERVJfQUNDRVNTX1VOU1BFQ0lGSUVEEAASGAoURk9MREVSX0FDQ0VTU19WSUVXRVIQARIYChRGT0xERVJfQUNDRVNTX0VESVRPUhACEhcKE0ZPTERFUl9BQ0NFU1NfQURNSU4QAzKDBwoNRm9sZGVyU2VydmljZRJSCgtMaXN0Rm9sZGVycxIcLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVxdWVzdBodLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVzcG9uc2UiBoq1GAIIARJVCgxDcmVhdGVGb2xkZXISHS5nbGludC52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0Gh4uZ2xpbnQudjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2UiBoq1GAIIAhJVCgxSZW5hbWVGb2xkZXISHS5nbGludC52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0Gh4uZ2xpbnQudjEuUmVuYW1lRm9sZGVyUmVzcG9uc2UiBoq1GAIIAxJPCgpNb3ZlRm9sZGVyEhsuZ2xpbnQudjEuTW92ZUZvbGRlclJlcXVlc3QaHC5nbGludC52MS5Nb3ZlRm9sZGVyUmVzcG9uc2UiBoq1GAIIAxJVCgxEZWxldGVGb2xkZXISHS5nbGludC52MS5EZWxldGVGb2xkZXJSZXF1ZXN0Gh4uZ2xpbnQudjEuRGVsZXRlRm9sZGVyUmVzcG9uc2UiBoq1GAIIAxJeCg9HZXRGb2xkZXJHcmFudHMSIC5nbGludC52MS5HZXRGb2xkZXJHcmFudHNSZXF1ZXN0GiEuZ2xpbnQudjEuR2V0Rm9sZGVyR3JhbnRzUmVzcG9uc2UiBoq1GAIIARKIAQoPU2V0Rm9sZGVyR3JhbnRzEiAuZ2xpbnQudjEuU2V0Rm9sZGVyR3JhbnRzUmVxdWVzdBohLmdsaW50LnYxLlNldEZvbGRlckdyYW50c1Jlc3BvbnNlIjCKtRgsEipPbmx5IHBlb3BsZSBkZWNpZGUgd2hvIGhhcyBhY2Nlc3MgdG8gd2hhdC4SUgoLUHJldmlld01vdmUSHC5nbGludC52MS5QcmV2aWV3TW92ZVJlcXVlc3QaHS5nbGludC52MS5QcmV2aWV3TW92ZVJlc3BvbnNlIgaKtRgCCAESiAEKEFNlYXJjaFByaW5jaXBhbHMSIS5nbGludC52MS5TZWFyY2hQcmluY2lwYWxzUmVxdWVzdBoiLmdsaW50LnYxLlNlYXJjaFByaW5jaXBhbHNSZXNwb25zZSItirUYKRInSXQncyBmb3Igc2hhcmluZywgd2hpY2ggb25seSBwZW9wbGUgZG8uQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp, file_glint_v1_session]);
+  fileDesc("ChVnbGludC92MS9mb2xkZXIucHJvdG8SCGdsaW50LnYxIpsBCgZGb2xkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCglwYXJlbnRfaWQYAyABKAkSDwoHcHJpdmF0ZRgEIAEoCBIRCglteV9mb2xkZXIYBSABKAgSJgoGYWNjZXNzGAYgASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEhgKEHNoYXJlZF9teV9mb2xkZXIYByABKAgihgEKCVByaW5jaXBhbBIRCgd1c2VyX2lkGAEgASgJSAASEgoIZ3JvdXBfaWQYAiABKAlIABIMCgRuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEhwKBHJvbGUYBSABKA4yDi5nbGludC52MS5Sb2xlEhAKCGV2ZXJ5b25lGAYgASgIQgUKA3dobyJcCgtGb2xkZXJHcmFudBImCglwcmluY2lwYWwYASABKAsyEy5nbGludC52MS5QcmluY2lwYWwSJQoFbGV2ZWwYAiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MihwEKDkluaGVyaXRlZEdyYW50EiYKCXByaW5jaXBhbBgBIAEoCzITLmdsaW50LnYxLlByaW5jaXBhbBIlCgVsZXZlbBgCIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcxIRCglmb2xkZXJfaWQYAyABKAkSEwoLZm9sZGVyX25hbWUYBCABKAkiFAoSTGlzdEZvbGRlcnNSZXF1ZXN0IlYKE0xpc3RGb2xkZXJzUmVzcG9uc2USIQoHZm9sZGVycxgBIAMoCzIQLmdsaW50LnYxLkZvbGRlchIcChRjYW5fY3JlYXRlX3RvcF9sZXZlbBgCIAEoCCI2ChNDcmVhdGVGb2xkZXJSZXF1ZXN0EhEKCXBhcmVudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIjgKFENyZWF0ZUZvbGRlclJlc3BvbnNlEiAKBmZvbGRlchgBIAEoCzIQLmdsaW50LnYxLkZvbGRlciIvChNSZW5hbWVGb2xkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiOAoUUmVuYW1lRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIjIKEU1vdmVGb2xkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCSI2ChJNb3ZlRm9sZGVyUmVzcG9uc2USIAoGZm9sZGVyGAEgASgLMhAuZ2xpbnQudjEuRm9sZGVyIiEKE0RlbGV0ZUZvbGRlclJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlRm9sZGVyUmVzcG9uc2UiKwoWR2V0Rm9sZGVyR3JhbnRzUmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkipAEKF0dldEZvbGRlckdyYW50c1Jlc3BvbnNlEiUKBmdyYW50cxgBIAMoCzIVLmdsaW50LnYxLkZvbGRlckdyYW50EisKCWluaGVyaXRlZBgCIAMoCzIYLmdsaW50LnYxLkluaGVyaXRlZEdyYW50EiIKBW93bmVyGAMgASgLMhMuZ2xpbnQudjEuUHJpbmNpcGFsEhEKCW15X2ZvbGRlchgEIAEoCCJSChZTZXRGb2xkZXJHcmFudHNSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIlCgZncmFudHMYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudCIZChdTZXRGb2xkZXJHcmFudHNSZXNwb25zZSKLAQoLSXRlbVNoYXJpbmcSJQoGZ3JhbnRzGAEgAygLMhUuZ2xpbnQudjEuRm9sZGVyR3JhbnQSKgoLZnJvbV9mb2xkZXIYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudBIpCgljYW5fZ3JhbnQYAyABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MifQoSUHJldmlld01vdmVSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIQCghjaGFydF9pZBgEIAEoCRIUCgxkYXNoYm9hcmRfaWQYBSABKAkSFgoOZnJvbV9mb2xkZXJfaWQYAiABKAkSFAoMdG9fZm9sZGVyX2lkGAMgASgJIoUBCgxBY2Nlc3NDaGFuZ2USJgoJcHJpbmNpcGFsGAEgASgLMhMuZ2xpbnQudjEuUHJpbmNpcGFsEiYKBmJlZm9yZRgCIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcxIlCgVhZnRlchgDIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcyI+ChNQcmV2aWV3TW92ZVJlc3BvbnNlEicKB2NoYW5nZXMYASADKAsyFi5nbGludC52MS5BY2Nlc3NDaGFuZ2UiKAoXU2VhcmNoUHJpbmNpcGFsc1JlcXVlc3QSDQoFcXVlcnkYASABKAkiQwoYU2VhcmNoUHJpbmNpcGFsc1Jlc3BvbnNlEicKCnByaW5jaXBhbHMYASADKAsyEy5nbGludC52MS5QcmluY2lwYWwiEwoRTGlzdFNoYXJlZFJlcXVlc3QinAEKBlNoYXJlZBIiCgRraW5kGAEgASgOMhQuZ2xpbnQudjEuU2hhcmVkS2luZBIKCgJpZBgCIAEoCRIMCgRuYW1lGAMgASgJEhIKCmNoYXJ0X3R5cGUYBCABKAkSEQoJc2hhcmVkX2J5GAUgASgJEi0KCXNoYXJlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiNQoSTGlzdFNoYXJlZFJlc3BvbnNlEh8KBWl0ZW1zGAEgAygLMhAuZ2xpbnQudjEuU2hhcmVkKnoKDEZvbGRlckFjY2VzcxIdChlGT0xERVJfQUNDRVNTX1VOU1BFQ0lGSUVEEAASGAoURk9MREVSX0FDQ0VTU19WSUVXRVIQARIYChRGT0xERVJfQUNDRVNTX0VESVRPUhACEhcKE0ZPTERFUl9BQ0NFU1NfQURNSU4QAypzCgpTaGFyZWRLaW5kEhsKF1NIQVJFRF9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRU0hBUkVEX0tJTkRfQ0hBUlQQARIZChVTSEFSRURfS0lORF9EQVNIQk9BUkQQAhIWChJTSEFSRURfS0lORF9GT0xERVIQAzLUBwoNRm9sZGVyU2VydmljZRJSCgtMaXN0Rm9sZGVycxIcLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVxdWVzdBodLmdsaW50LnYxLkxpc3RGb2xkZXJzUmVzcG9uc2UiBoq1GAIIARJVCgxDcmVhdGVGb2xkZXISHS5nbGludC52MS5DcmVhdGVGb2xkZXJSZXF1ZXN0Gh4uZ2xpbnQudjEuQ3JlYXRlRm9sZGVyUmVzcG9uc2UiBoq1GAIIAhJVCgxSZW5hbWVGb2xkZXISHS5nbGludC52MS5SZW5hbWVGb2xkZXJSZXF1ZXN0Gh4uZ2xpbnQudjEuUmVuYW1lRm9sZGVyUmVzcG9uc2UiBoq1GAIIAxJPCgpNb3ZlRm9sZGVyEhsuZ2xpbnQudjEuTW92ZUZvbGRlclJlcXVlc3QaHC5nbGludC52MS5Nb3ZlRm9sZGVyUmVzcG9uc2UiBoq1GAIIAxJVCgxEZWxldGVGb2xkZXISHS5nbGludC52MS5EZWxldGVGb2xkZXJSZXF1ZXN0Gh4uZ2xpbnQudjEuRGVsZXRlRm9sZGVyUmVzcG9uc2UiBoq1GAIIAxJeCg9HZXRGb2xkZXJHcmFudHMSIC5nbGludC52MS5HZXRGb2xkZXJHcmFudHNSZXF1ZXN0GiEuZ2xpbnQudjEuR2V0Rm9sZGVyR3JhbnRzUmVzcG9uc2UiBoq1GAIIARKIAQoPU2V0Rm9sZGVyR3JhbnRzEiAuZ2xpbnQudjEuU2V0Rm9sZGVyR3JhbnRzUmVxdWVzdBohLmdsaW50LnYxLlNldEZvbGRlckdyYW50c1Jlc3BvbnNlIjCKtRgsEipPbmx5IHBlb3BsZSBkZWNpZGUgd2hvIGhhcyBhY2Nlc3MgdG8gd2hhdC4SUgoLUHJldmlld01vdmUSHC5nbGludC52MS5QcmV2aWV3TW92ZVJlcXVlc3QaHS5nbGludC52MS5QcmV2aWV3TW92ZVJlc3BvbnNlIgaKtRgCCAESTwoKTGlzdFNoYXJlZBIbLmdsaW50LnYxLkxpc3RTaGFyZWRSZXF1ZXN0GhwuZ2xpbnQudjEuTGlzdFNoYXJlZFJlc3BvbnNlIgaKtRgCCAESiAEKEFNlYXJjaFByaW5jaXBhbHMSIS5nbGludC52MS5TZWFyY2hQcmluY2lwYWxzUmVxdWVzdBoiLmdsaW50LnYxLlNlYXJjaFByaW5jaXBhbHNSZXNwb25zZSItirUYKRInSXQncyBmb3Igc2hhcmluZywgd2hpY2ggb25seSBwZW9wbGUgZG8uQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp, file_glint_v1_session, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.Folder
@@ -466,6 +468,44 @@ export const SetFolderGrantsResponseSchema: GenMessage<SetFolderGrantsResponse> 
   messageDesc(file_glint_v1_folder, 17);
 
 /**
+ * Who a chart or dashboard is shared with on its own, and who has access to it
+ * through its folder.
+ *
+ * @generated from message glint.v1.ItemSharing
+ */
+export type ItemSharing = Message<"glint.v1.ItemSharing"> & {
+  /**
+   * Grants on the item itself, Viewer or Editor.
+   *
+   * @generated from field: repeated glint.v1.FolderGrant grants = 1;
+   */
+  grants: FolderGrant[];
+
+  /**
+   * Who has access through the item's folder, at the level the folder gives
+   * them. A grant on the item below that isn't offered.
+   *
+   * @generated from field: repeated glint.v1.FolderGrant from_folder = 2;
+   */
+  fromFolder: FolderGrant[];
+
+  /**
+   * The most the caller can share it as. They can add, change, or remove only
+   * grants at or below this.
+   *
+   * @generated from field: glint.v1.FolderAccess can_grant = 3;
+   */
+  canGrant: FolderAccess;
+};
+
+/**
+ * Describes the message glint.v1.ItemSharing.
+ * Use `create(ItemSharingSchema)` to create a new message.
+ */
+export const ItemSharingSchema: GenMessage<ItemSharing> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 18);
+
+/**
  * @generated from message glint.v1.PreviewMoveRequest
  */
 export type PreviewMoveRequest = Message<"glint.v1.PreviewMoveRequest"> & {
@@ -475,6 +515,20 @@ export type PreviewMoveRequest = Message<"glint.v1.PreviewMoveRequest"> & {
    * @generated from field: string folder_id = 1;
    */
   folderId: string;
+
+  /**
+   * The chart being moved, if it is one. Its own grants stay with it.
+   *
+   * @generated from field: string chart_id = 4;
+   */
+  chartId: string;
+
+  /**
+   * The dashboard being moved, if it is one. Its own grants stay with it.
+   *
+   * @generated from field: string dashboard_id = 5;
+   */
+  dashboardId: string;
 
   /**
    * Where it is now: the folder it's in, or empty for the top level.
@@ -496,7 +550,7 @@ export type PreviewMoveRequest = Message<"glint.v1.PreviewMoveRequest"> & {
  * Use `create(PreviewMoveRequestSchema)` to create a new message.
  */
 export const PreviewMoveRequestSchema: GenMessage<PreviewMoveRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 18);
+  messageDesc(file_glint_v1_folder, 19);
 
 /**
  * @generated from message glint.v1.AccessChange
@@ -523,7 +577,7 @@ export type AccessChange = Message<"glint.v1.AccessChange"> & {
  * Use `create(AccessChangeSchema)` to create a new message.
  */
 export const AccessChangeSchema: GenMessage<AccessChange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 19);
+  messageDesc(file_glint_v1_folder, 20);
 
 /**
  * @generated from message glint.v1.PreviewMoveResponse
@@ -542,7 +596,7 @@ export type PreviewMoveResponse = Message<"glint.v1.PreviewMoveResponse"> & {
  * Use `create(PreviewMoveResponseSchema)` to create a new message.
  */
 export const PreviewMoveResponseSchema: GenMessage<PreviewMoveResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 20);
+  messageDesc(file_glint_v1_folder, 21);
 
 /**
  * @generated from message glint.v1.SearchPrincipalsRequest
@@ -559,7 +613,7 @@ export type SearchPrincipalsRequest = Message<"glint.v1.SearchPrincipalsRequest"
  * Use `create(SearchPrincipalsRequestSchema)` to create a new message.
  */
 export const SearchPrincipalsRequestSchema: GenMessage<SearchPrincipalsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 21);
+  messageDesc(file_glint_v1_folder, 22);
 
 /**
  * @generated from message glint.v1.SearchPrincipalsResponse
@@ -578,7 +632,90 @@ export type SearchPrincipalsResponse = Message<"glint.v1.SearchPrincipalsRespons
  * Use `create(SearchPrincipalsResponseSchema)` to create a new message.
  */
 export const SearchPrincipalsResponseSchema: GenMessage<SearchPrincipalsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_folder, 22);
+  messageDesc(file_glint_v1_folder, 23);
+
+/**
+ * @generated from message glint.v1.ListSharedRequest
+ */
+export type ListSharedRequest = Message<"glint.v1.ListSharedRequest"> & {
+};
+
+/**
+ * Describes the message glint.v1.ListSharedRequest.
+ * Use `create(ListSharedRequestSchema)` to create a new message.
+ */
+export const ListSharedRequestSchema: GenMessage<ListSharedRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 24);
+
+/**
+ * Something shared with the caller.
+ *
+ * @generated from message glint.v1.Shared
+ */
+export type Shared = Message<"glint.v1.Shared"> & {
+  /**
+   * @generated from field: glint.v1.SharedKind kind = 1;
+   */
+  kind: SharedKind;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * What it's called for the caller: someone else's My Folder goes by its
+   * owner's name, such as "Ada's Folder".
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * A chart's type, such as "series" or "pie".
+   *
+   * @generated from field: string chart_type = 4;
+   */
+  chartType: string;
+
+  /**
+   * The name of whoever shared it, or empty if that isn't known.
+   *
+   * @generated from field: string shared_by = 5;
+   */
+  sharedBy: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp shared_at = 6;
+   */
+  sharedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message glint.v1.Shared.
+ * Use `create(SharedSchema)` to create a new message.
+ */
+export const SharedSchema: GenMessage<Shared> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 25);
+
+/**
+ * @generated from message glint.v1.ListSharedResponse
+ */
+export type ListSharedResponse = Message<"glint.v1.ListSharedResponse"> & {
+  /**
+   * Newest first, at most 200.
+   *
+   * @generated from field: repeated glint.v1.Shared items = 1;
+   */
+  items: Shared[];
+};
+
+/**
+ * Describes the message glint.v1.ListSharedResponse.
+ * Use `create(ListSharedResponseSchema)` to create a new message.
+ */
+export const ListSharedResponseSchema: GenMessage<ListSharedResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_folder, 26);
 
 /**
  * A level of access to a folder, from least to most. Unspecified means none:
@@ -613,6 +750,39 @@ export enum FolderAccess {
  */
 export const FolderAccessSchema: GenEnum<FolderAccess> = /*@__PURE__*/
   enumDesc(file_glint_v1_folder, 0);
+
+/**
+ * What Shared with me lists.
+ *
+ * @generated from enum glint.v1.SharedKind
+ */
+export enum SharedKind {
+  /**
+   * @generated from enum value: SHARED_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SHARED_KIND_CHART = 1;
+   */
+  CHART = 1,
+
+  /**
+   * @generated from enum value: SHARED_KIND_DASHBOARD = 2;
+   */
+  DASHBOARD = 2,
+
+  /**
+   * @generated from enum value: SHARED_KIND_FOLDER = 3;
+   */
+  FOLDER = 3,
+}
+
+/**
+ * Describes the enum glint.v1.SharedKind.
+ */
+export const SharedKindSchema: GenEnum<SharedKind> = /*@__PURE__*/
+  enumDesc(file_glint_v1_folder, 1);
 
 /**
  * FolderService organizes saved work. Folders grant Viewer, Editor, or Admin
@@ -705,6 +875,19 @@ export const FolderService: GenService<{
     methodKind: "unary";
     input: typeof PreviewMoveRequestSchema;
     output: typeof PreviewMoveResponseSchema;
+  },
+  /**
+   * ListShared lists the charts, dashboards, and folders shared with the
+   * caller, or with a group they're in, newest first: their Shared with me.
+   * It leaves out what's shared with Everyone, and grants they made
+   * themselves. A folder's share lists the folder, not what's inside it.
+   *
+   * @generated from rpc glint.v1.FolderService.ListShared
+   */
+  listShared: {
+    methodKind: "unary";
+    input: typeof ListSharedRequestSchema;
+    output: typeof ListSharedResponseSchema;
   },
   /**
    * SearchPrincipals finds users and groups to share with.

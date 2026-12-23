@@ -105,15 +105,26 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 		if len(only.kinds) > 0 && !slices.Contains(only.kinds, src.kind) {
 			continue
 		}
+		// Those shared with the user on their own, whatever their folder.
+		var granted []string
+		if src.shared != "" {
+			levels, err := access.GrantedItems(ctx, s.pool, user, src.shared)
+			if err != nil {
+				return nil, err
+			}
+			for id := range levels {
+				granted = append(granted, id)
+			}
+		}
 		rows, err := s.pool.Query(ctx, `
 			SELECT i.id::text, i.name, i.description, coalesce(i.folder_id::text, ''), i.updated_at, i.chart_type, i.contents,
 				coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(u.email, '')
 			FROM (`+src.query+`) i
 			LEFT JOIN users u ON u.id = i.created_by
-			WHERE i.access_in = ANY($1::uuid[])
+			WHERE (i.access_in = ANY($1::uuid[]) OR i.id = ANY($4::uuid[]))
 				AND ($2 = '' OR i.created_by::text = $2)
 				AND ($3::uuid[] IS NULL OR i.id = ANY($3::uuid[]))`,
-			open, only.createdBy, only.ids)
+			open, only.createdBy, only.ids, granted)
 		if err != nil {
 			return nil, err
 		}
@@ -127,7 +138,10 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 		}, func() error {
 			found := it
 			found.Contents = slices.Clone(it.Contents)
-			found.Path = pathOf(folderID)
+			// One shared on its own is in a folder the user may not know of.
+			if _, known := byID[folderID]; known {
+				found.Path = pathOf(folderID)
+			}
 			if src.kind == glintv1.SearchKind_SEARCH_KIND_FOLDER {
 				// A My Folder goes by its owner's name for everyone else.
 				found.Name = byID[it.ID].NameFor(user.ID)

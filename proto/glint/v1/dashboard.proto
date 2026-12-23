@@ -32,11 +32,25 @@ service DashboardService {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // MoveDashboard moves a dashboard to another folder. Who can see it changes
-  // with the folder, so PreviewMove says who first.
+  // with the folder, so PreviewMove says who first. It needs Editor on both
+  // folders: being shared the dashboard isn't enough. Its own grants go with it.
   rpc MoveDashboard(MoveDashboardRequest) returns (MoveDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
-  // DeleteDashboard deletes a dashboard and its charts.
+  // GetDashboardGrants says who a dashboard is shared with on its own, who
+  // has access through its folder, and the most the caller can share it as.
+  // Anyone who can open the dashboard can see this, and share it up to their
+  // own access. Sharing a dashboard shares the charts on it.
+  rpc GetDashboardGrants(GetDashboardGrantsRequest) returns (GetDashboardGrantsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // SetDashboardGrants replaces who a dashboard is shared with on its own. The
+  // caller can add, change, or remove only grants at or below their own access.
+  rpc SetDashboardGrants(SetDashboardGrantsRequest) returns (SetDashboardGrantsResponse) {
+    option (mcp) = {hidden_because: "Only people decide who has access to what."};
+  }
+  // DeleteDashboard deletes a dashboard and its charts. It needs Editor on the
+  // dashboard's folder: being shared the dashboard isn't enough.
   rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
@@ -97,8 +111,12 @@ message Dashboard {
   google.protobuf.Timestamp updated_at = 10;
   // In the order the filter bar shows them.
   repeated DashboardFilter filters = 11;
-  // The caller's access to the dashboard's folder, after their role caps it.
+  // The caller's access to the dashboard, after their role caps it: the higher
+  // of their access to its folder and what the dashboard is shared with them as.
   FolderAccess access = 12;
+  // The caller's access to the dashboard's folder. When it's unspecified, the
+  // dashboard was shared with them on its own, and folder_id is empty.
+  FolderAccess folder_access = 13;
 }
 
 // DashboardFilter changes some of the dashboard's Chart Filters at once,
@@ -231,3 +249,19 @@ message ListDashboardFilterValuesResponse {
   bool more = 2;
   bool from_column = 3;
 }
+
+message GetDashboardGrantsRequest {
+  string dashboard_id = 1;
+}
+
+message GetDashboardGrantsResponse {
+  ItemSharing sharing = 1;
+}
+
+message SetDashboardGrantsRequest {
+  string dashboard_id = 1;
+  // Each grant names a principal by user_id or group_id, and Viewer or Editor.
+  repeated FolderGrant grants = 2;
+}
+
+message SetDashboardGrantsResponse {}

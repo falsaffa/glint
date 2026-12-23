@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   createDashboard: vi.fn(),
   listFolders: vi.fn(),
   recordOpened: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
 }));
 vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, searchClient: api }));
 vi.mock('../../charts/EChart', () => ({
@@ -399,4 +400,14 @@ test('an arrow beside the name goes back to the dashboard’s folder', async () 
   const back = await screen.findByRole('link', { name: /^Back to/ });
   fireEvent.click(back);
   await waitFor(() => expect(router.state.location.pathname).toBe('/browse/f'));
+});
+
+test('a dashboard shared on its own goes back to Shared with me, and has Share…', async () => {
+  const shared = sales([]);
+  shared.dashboard = { ...shared.dashboard, folderId: '', access: FolderAccess.VIEWER };
+  api.getDashboard.mockResolvedValue(shared);
+  const { router } = renderPage();
+  expect(await screen.findByRole('button', { name: 'Share…' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'Back to Shared with me' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/browse/shared'));
 });

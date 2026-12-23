@@ -310,9 +310,21 @@ func TestSearchFollowsAccess(t *testing.T) {
 	}
 	f.want(f.ben, &glintv1.SearchRequest{Query: "my folder"}, "My Folder")
 
+	// A chart or dashboard shared on its own is found, without its folder's name.
+	totals := f.chart(f.finance, "Salaries shared", "", f.ada)
+	board := f.dashboard(f.finance, "Salaries board", f.ada)
+	f.exec(`INSERT INTO chart_grants (chart_id, user_id, level) VALUES ($1, $2, 1)`, totals, id(f.ben))
+	f.exec(`INSERT INTO dashboard_grants (dashboard_id, user_id, level) VALUES ($1, $2, 1)`, board, id(f.ben))
+	for _, r := range f.want(f.ben, salaries, "Salaries board", "Salaries shared") {
+		if len(r.FolderPath) != 0 {
+			t.Errorf("got %v", r)
+		}
+	}
+	f.open(f.ben, glintv1.SearchKind_SEARCH_KIND_CHART, totals)
+
 	// An Admin finds no more than anyone else.
 	admin := auth.WithUser(t.Context(), auth.User{ID: id(f.ben), Role: auth.RoleAdmin})
-	f.want(admin, salaries)
+	f.want(admin, salaries, "Salaries board", "Salaries shared")
 }
 
 func TestManyResults(t *testing.T) {

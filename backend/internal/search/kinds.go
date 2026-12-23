@@ -4,7 +4,10 @@
 // docs/specs/013-search.md.
 package search
 
-import glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+import (
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/access"
+)
 
 // source is where one kind of item comes from.
 type source struct {
@@ -26,6 +29,9 @@ type source struct {
 	query string
 	// recent is its column in recently_opened, if opening it is kept there.
 	recent string
+	// shared is set for a kind that can be shared on its own, apart from its
+	// folder, so that one shared with the user is found too.
+	shared access.Kind
 }
 
 // sources has everything people can make and open. Something new goes here, and
@@ -37,6 +43,7 @@ var sources = []source{
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at,
 			coalesce(config->>'type', '') AS chart_type, '{}'::text[] AS contents FROM charts`,
 		recent: "chart_id",
+		shared: access.Chart,
 	},
 	{
 		kind:   glintv1.SearchKind_SEARCH_KIND_DASHBOARD,
@@ -45,6 +52,7 @@ var sources = []source{
 			ARRAY(SELECT c.title FROM dashboard_charts c WHERE c.dashboard_id = dashboards.id ORDER BY c.position) AS contents
 			FROM dashboards`,
 		recent: "dashboard_id",
+		shared: access.Dashboard,
 	},
 	{
 		kind:   glintv1.SearchKind_SEARCH_KIND_FOLDER,
@@ -58,6 +66,8 @@ var sources = []source{
 // for a table that is neither here nor in sources.
 var notSearched = map[string]string{
 	"bookmarks":           "each user's own list of things search already finds",
+	"chart_grants":        "who may see what, which is managed by sharing",
+	"dashboard_grants":    "who may see what, which is managed by sharing",
 	"connection_grants":   "who may query what, which is managed in Settings",
 	"connections":         "set up in Settings, by admins only",
 	"folder_grants":       "who may see what, which is managed by sharing",

@@ -51,6 +51,12 @@ const (
 	// ChartServiceDeleteChartProcedure is the fully-qualified name of the ChartService's DeleteChart
 	// RPC.
 	ChartServiceDeleteChartProcedure = "/glint.v1.ChartService/DeleteChart"
+	// ChartServiceGetChartGrantsProcedure is the fully-qualified name of the ChartService's
+	// GetChartGrants RPC.
+	ChartServiceGetChartGrantsProcedure = "/glint.v1.ChartService/GetChartGrants"
+	// ChartServiceSetChartGrantsProcedure is the fully-qualified name of the ChartService's
+	// SetChartGrants RPC.
+	ChartServiceSetChartGrantsProcedure = "/glint.v1.ChartService/SetChartGrants"
 	// ChartServiceCountChartsProcedure is the fully-qualified name of the ChartService's CountCharts
 	// RPC.
 	ChartServiceCountChartsProcedure = "/glint.v1.ChartService/CountCharts"
@@ -78,10 +84,20 @@ type ChartServiceClient interface {
 	// RenameChart changes only a chart's name.
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
 	// MoveChart moves a chart to another folder. Who can see it changes with
-	// the folder, so PreviewMove says who first.
+	// the folder, so PreviewMove says who first. It needs Editor on both
+	// folders: being shared the chart isn't enough. The chart's own grants go
+	// with it.
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
-	// DeleteChart deletes a saved chart for good.
+	// DeleteChart deletes a saved chart for good. It needs Editor on the
+	// chart's folder: being shared the chart isn't enough.
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
+	// GetChartGrants says who a chart is shared with on its own, who has access
+	// through its folder, and the most the caller can share it as. Anyone who
+	// can open the chart can see this, and share it up to their own access.
+	GetChartGrants(context.Context, *connect.Request[v1.GetChartGrantsRequest]) (*connect.Response[v1.GetChartGrantsResponse], error)
+	// SetChartGrants replaces who a chart is shared with on its own. The caller
+	// can add, change, or remove only grants at or below their own access.
+	SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's and those
 	// on dashboards included. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
@@ -150,6 +166,18 @@ func NewChartServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(chartServiceMethods.ByName("DeleteChart")),
 			connect.WithClientOptions(opts...),
 		),
+		getChartGrants: connect.NewClient[v1.GetChartGrantsRequest, v1.GetChartGrantsResponse](
+			httpClient,
+			baseURL+ChartServiceGetChartGrantsProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("GetChartGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		setChartGrants: connect.NewClient[v1.SetChartGrantsRequest, v1.SetChartGrantsResponse](
+			httpClient,
+			baseURL+ChartServiceSetChartGrantsProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("SetChartGrants")),
+			connect.WithClientOptions(opts...),
+		),
 		countCharts: connect.NewClient[v1.CountChartsRequest, v1.CountChartsResponse](
 			httpClient,
 			baseURL+ChartServiceCountChartsProcedure,
@@ -186,6 +214,8 @@ type chartServiceClient struct {
 	renameChart           *connect.Client[v1.RenameChartRequest, v1.RenameChartResponse]
 	moveChart             *connect.Client[v1.MoveChartRequest, v1.MoveChartResponse]
 	deleteChart           *connect.Client[v1.DeleteChartRequest, v1.DeleteChartResponse]
+	getChartGrants        *connect.Client[v1.GetChartGrantsRequest, v1.GetChartGrantsResponse]
+	setChartGrants        *connect.Client[v1.SetChartGrantsRequest, v1.SetChartGrantsResponse]
 	countCharts           *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
 	runChart              *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
 	listChartFilterValues *connect.Client[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse]
@@ -227,6 +257,16 @@ func (c *chartServiceClient) DeleteChart(ctx context.Context, req *connect.Reque
 	return c.deleteChart.CallUnary(ctx, req)
 }
 
+// GetChartGrants calls glint.v1.ChartService.GetChartGrants.
+func (c *chartServiceClient) GetChartGrants(ctx context.Context, req *connect.Request[v1.GetChartGrantsRequest]) (*connect.Response[v1.GetChartGrantsResponse], error) {
+	return c.getChartGrants.CallUnary(ctx, req)
+}
+
+// SetChartGrants calls glint.v1.ChartService.SetChartGrants.
+func (c *chartServiceClient) SetChartGrants(ctx context.Context, req *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error) {
+	return c.setChartGrants.CallUnary(ctx, req)
+}
+
 // CountCharts calls glint.v1.ChartService.CountCharts.
 func (c *chartServiceClient) CountCharts(ctx context.Context, req *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error) {
 	return c.countCharts.CallUnary(ctx, req)
@@ -261,10 +301,20 @@ type ChartServiceHandler interface {
 	// RenameChart changes only a chart's name.
 	RenameChart(context.Context, *connect.Request[v1.RenameChartRequest]) (*connect.Response[v1.RenameChartResponse], error)
 	// MoveChart moves a chart to another folder. Who can see it changes with
-	// the folder, so PreviewMove says who first.
+	// the folder, so PreviewMove says who first. It needs Editor on both
+	// folders: being shared the chart isn't enough. The chart's own grants go
+	// with it.
 	MoveChart(context.Context, *connect.Request[v1.MoveChartRequest]) (*connect.Response[v1.MoveChartResponse], error)
-	// DeleteChart deletes a saved chart for good.
+	// DeleteChart deletes a saved chart for good. It needs Editor on the
+	// chart's folder: being shared the chart isn't enough.
 	DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error)
+	// GetChartGrants says who a chart is shared with on its own, who has access
+	// through its folder, and the most the caller can share it as. Anyone who
+	// can open the chart can see this, and share it up to their own access.
+	GetChartGrants(context.Context, *connect.Request[v1.GetChartGrantsRequest]) (*connect.Response[v1.GetChartGrantsResponse], error)
+	// SetChartGrants replaces who a chart is shared with on its own. The caller
+	// can add, change, or remove only grants at or below their own access.
+	SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error)
 	// CountCharts counts the charts that use a connection, everyone's and those
 	// on dashboards included. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
@@ -329,6 +379,18 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(chartServiceMethods.ByName("DeleteChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chartServiceGetChartGrantsHandler := connect.NewUnaryHandler(
+		ChartServiceGetChartGrantsProcedure,
+		svc.GetChartGrants,
+		connect.WithSchema(chartServiceMethods.ByName("GetChartGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chartServiceSetChartGrantsHandler := connect.NewUnaryHandler(
+		ChartServiceSetChartGrantsProcedure,
+		svc.SetChartGrants,
+		connect.WithSchema(chartServiceMethods.ByName("SetChartGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chartServiceCountChartsHandler := connect.NewUnaryHandler(
 		ChartServiceCountChartsProcedure,
 		svc.CountCharts,
@@ -369,6 +431,10 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 			chartServiceMoveChartHandler.ServeHTTP(w, r)
 		case ChartServiceDeleteChartProcedure:
 			chartServiceDeleteChartHandler.ServeHTTP(w, r)
+		case ChartServiceGetChartGrantsProcedure:
+			chartServiceGetChartGrantsHandler.ServeHTTP(w, r)
+		case ChartServiceSetChartGrantsProcedure:
+			chartServiceSetChartGrantsHandler.ServeHTTP(w, r)
 		case ChartServiceCountChartsProcedure:
 			chartServiceCountChartsHandler.ServeHTTP(w, r)
 		case ChartServiceRunChartProcedure:
@@ -412,6 +478,14 @@ func (UnimplementedChartServiceHandler) MoveChart(context.Context, *connect.Requ
 
 func (UnimplementedChartServiceHandler) DeleteChart(context.Context, *connect.Request[v1.DeleteChartRequest]) (*connect.Response[v1.DeleteChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.DeleteChart is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) GetChartGrants(context.Context, *connect.Request[v1.GetChartGrantsRequest]) (*connect.Response[v1.GetChartGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.GetChartGrants is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.SetChartGrants is not implemented"))
 }
 
 func (UnimplementedChartServiceHandler) CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error) {

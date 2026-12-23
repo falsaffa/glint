@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   runChart: vi.fn(),
   findFilters: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   getChart: vi.fn(),
   createChart: vi.fn(),
   updateChart: vi.fn(),
@@ -156,9 +157,40 @@ test('saves a new chart in My Folder, and then shows it as saved', async () => {
   expect(api.runQuery).toHaveBeenCalledTimes(1);
 });
 
+test('saves a new chart whose results have nothing to draw, as a table', async () => {
+  api.createChart.mockImplementation(({ folderId, input }) =>
+    Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n, access: FolderAccess.ADMIN } }),
+  );
+  // Text alone, which a bar or line chart can't draw.
+  api.runQuery.mockResolvedValue({
+    outcome: {
+      case: 'result',
+      value: {
+        columns: [{ name: 'city', type: 'text' }],
+        rows: [{ values: [{ text: 'Oslo' }] }],
+        truncated: false,
+        durationMs: 1n,
+      },
+    },
+  });
+  renderPage('/query');
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT city FROM t' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await screen.findByText('Oslo');
+  await waitFor(async () => expect((await saveButton()).hasAttribute('disabled')).toBe(false));
+  fireEvent.change(screen.getByLabelText('Chart name'), { target: { value: 'Cities' } });
+  fireEvent.click(await saveButton());
+  const dialog = await screen.findByRole('dialog', { name: 'Save chart' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.createChart).toHaveBeenCalled());
+  expect(JSON.parse(api.createChart.mock.calls[0]![0].input.config)).toEqual({ version: 1, type: 'table' });
+});
+
 test('opens a saved chart and runs it as saved', async () => {
   renderPage('/charts/k1');
   expect(await screen.findByDisplayValue('Totals')).toBeTruthy();
+  // A chart that exists opens on how it's drawn; a new one, on its database.
+  expect(screen.getByRole('tab', { name: 'Visualization' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByDisplayValue('By city')).toBeTruthy();
   expect((screen.getByLabelText('SQL') as HTMLTextAreaElement).value).toBe('SELECT city, total FROM t');
   // With no changes, the server runs the chart's own SQL.
@@ -324,7 +356,7 @@ test('a Viewer sees a chart and its filters, but no SQL, chart editor, or Save',
 });
 
 test('an Editor with Viewer access sees the SQL, read-only, and no Save', async () => {
-  api.getChart.mockResolvedValue({ chart: stored({ access: FolderAccess.VIEWER }) });
+  api.getChart.mockResolvedValue({ chart: stored({ access: FolderAccess.VIEWER, folderAccess: FolderAccess.VIEWER }) });
   renderAs('editor', '/charts/k1');
   expect(await screen.findByRole('heading', { name: 'Totals' })).toBeTruthy();
   expect(screen.getByText(/you have Viewer access to its folder/)).toBeTruthy();

@@ -187,8 +187,10 @@ func InheritedGrants(ctx context.Context, q Querier, folderID string) ([]Inherit
 	return list, nil
 }
 
-// SetGrants replaces the grants on a folder.
-func SetGrants(ctx context.Context, tx pgx.Tx, folderID string, grants []Grant) error {
+// SetGrants replaces the grants on a folder, keeping the date and sharer of
+// those that stay, so Shared with me keeps its order. New grants record by as
+// who shared them.
+func SetGrants(ctx context.Context, tx pgx.Tx, folderID, by string, grants []Grant) error {
 	var userIDs, groupIDs []string
 	for _, g := range grants {
 		if g.UserID != "" {
@@ -204,14 +206,28 @@ func SetGrants(ctx context.Context, tx pgx.Tx, folderID string, grants []Grant) 
 	if len(found) != len(grants) {
 		return ErrUnknownPrincipal
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM folder_grants WHERE folder_id = $1`, folderID); err != nil {
+	return replaceGrants(ctx, tx, tables{"folders", "folder_grants", "folder_id"}, folderID, by, userIDs, groupIDs, grants)
+}
+
+// replaceGrants deletes the grants on something that aren't in the list, and
+// adds or changes the rest. Those that stay keep their date and sharer.
+func replaceGrants(ctx context.Context, tx pgx.Tx, t tables, id, by string, userIDs, groupIDs []string, grants []Grant) error {
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM `+t.grants+` WHERE `+t.column+` = $1
+			AND coalesce(user_id::text, '') <> ALL($2::text[]) AND coalesce(group_id::text, '') <> ALL($3::text[])`,
+		id, nonEmpty(userIDs), nonEmpty(groupIDs)); err != nil {
 		return err
 	}
 	for _, g := range grants {
+		target := `(` + t.column + `, user_id) WHERE user_id IS NOT NULL`
+		if g.GroupID != "" {
+			target = `(` + t.column + `, group_id) WHERE group_id IS NOT NULL`
+		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO folder_grants (folder_id, user_id, group_id, level)
-			VALUES ($1, nullif($2, '')::uuid, nullif($3, '')::uuid, $4)`,
-			folderID, g.UserID, g.GroupID, g.Level)
+			INSERT INTO `+t.grants+` (`+t.column+`, user_id, group_id, level, granted_by)
+			VALUES ($1, nullif($2, '')::uuid, nullif($3, '')::uuid, $4, $5)
+			ON CONFLICT `+target+` DO UPDATE SET level = excluded.level`,
+			id, g.UserID, g.GroupID, g.Level, by)
 		if err != nil {
 			return err
 		}
@@ -219,10 +235,12 @@ func SetGrants(ctx context.Context, tx pgx.Tx, folderID string, grants []Grant) 
 	return nil
 }
 
-// Grant gives a user a level on a folder, keeping any higher one they have.
+// GrantUser gives a user a level on a folder, keeping any higher one they
+// have. It's their own, as the folder's creator, so it records them as who
+// shared it, which keeps it out of their Shared with me.
 func GrantUser(ctx context.Context, tx pgx.Tx, folderID, userID string, level Level) error {
 	_, err := tx.Exec(ctx, `
-		INSERT INTO folder_grants (folder_id, user_id, level) VALUES ($1, $2, $3)
+		INSERT INTO folder_grants (folder_id, user_id, level, granted_by) VALUES ($1, $2, $3, $2)
 		ON CONFLICT (folder_id, user_id) WHERE user_id IS NOT NULL DO UPDATE SET level = greatest(folder_grants.level, excluded.level)`,
 		folderID, userID, level)
 	return err

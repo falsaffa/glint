@@ -28,6 +28,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { BackLink, BackToFolder } from '../../components/BackLink';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
+import { ShareButton } from '../folders/ShareButton';
 import { atLeast } from '../folders/foldersSlice';
 import { useRole } from '../session/useRole';
 import { AddConnection } from '../connections/AddConnection';
@@ -237,8 +238,11 @@ export function Workspace({
   const { sql, running, view, runOnOpen, saved, editing } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
-  // A chart whose database was deleted opens where one can be chosen.
-  const [tab, setTab] = useState<LeftTab>(connection ? 'visualization' : 'connection');
+  // A new chart opens on its database, to choose it and find tables to query. An
+  // existing one, saved or on a dashboard, opens on how it's drawn, unless its
+  // database was deleted and another must be chosen.
+  const existing = saved !== null || (editing !== null && editing.chartId !== null);
+  const [tab, setTab] = useState<LeftTab>(existing && connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();
   const wide = useMediaQuery('(min-width: 62em)', true, {
@@ -457,7 +461,7 @@ export function Workspace({
         {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
         <Splitter.Pane
           id="sql"
-          defaultSize={50}
+          defaultSize={33.333}
           min={15}
           collapsible
           inert={sqlHidden}
@@ -474,7 +478,7 @@ export function Workspace({
             readOnly={locked}
           />
         </Splitter.Pane>
-        <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
+        <Splitter.Pane defaultSize={66.667} min={25} style={{ overflow: 'hidden', transition: slide }}>
           <Stack gap="sm" h="100%">
             <Group gap="sm" mih={36}>
               <SegmentedControl
@@ -525,6 +529,7 @@ export function Workspace({
           {dashboardControls ?? (
             <>
               {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+              {saved && <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />}
               <Suspense fallback={<Button disabled>Save</Button>}>
                 <SaveControls connectionId={connectionId} />
               </Suspense>
@@ -643,9 +648,14 @@ function ChartViewer() {
           <Text size="xs" c="dimmed" mt={4}>
             {role === 'viewer'
               ? 'You can view this chart and change its filters.'
-              : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
+              : saved.folderAccess === 'none'
+                ? 'You can view this chart, but not change it: it was shared with you as Viewer.'
+                : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
           </Text>
         </div>
+        <Box ml="auto">
+          <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />
+        </Box>
       </Group>
       {!connectionId && (
         <Alert color="yellow" py="xs">

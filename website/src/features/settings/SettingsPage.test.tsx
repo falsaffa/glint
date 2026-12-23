@@ -45,6 +45,7 @@ const api = vi.hoisted(() => ({
   setContentGrants: vi.fn(),
   searchPrincipals: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
 }));
 vi.mock('../../api/clients', () => ({
   sessionClient: api,

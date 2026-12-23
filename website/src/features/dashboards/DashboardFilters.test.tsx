@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   runDashboardChart: vi.fn(),
   updateDashboard: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   listDashboardFilterValues: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, filterClient: api }));

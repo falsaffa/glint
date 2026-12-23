@@ -36,13 +36,27 @@ service ChartService {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // MoveChart moves a chart to another folder. Who can see it changes with
-  // the folder, so PreviewMove says who first.
+  // the folder, so PreviewMove says who first. It needs Editor on both
+  // folders: being shared the chart isn't enough. The chart's own grants go
+  // with it.
   rpc MoveChart(MoveChartRequest) returns (MoveChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
-  // DeleteChart deletes a saved chart for good.
+  // DeleteChart deletes a saved chart for good. It needs Editor on the
+  // chart's folder: being shared the chart isn't enough.
   rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // GetChartGrants says who a chart is shared with on its own, who has access
+  // through its folder, and the most the caller can share it as. Anyone who
+  // can open the chart can see this, and share it up to their own access.
+  rpc GetChartGrants(GetChartGrantsRequest) returns (GetChartGrantsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // SetChartGrants replaces who a chart is shared with on its own. The caller
+  // can add, change, or remove only grants at or below their own access.
+  rpc SetChartGrants(SetChartGrantsRequest) returns (SetChartGrantsResponse) {
+    option (mcp) = {hidden_because: "Only people decide who has access to what."};
   }
   // CountCharts counts the charts that use a connection, everyone's and those
   // on dashboards included. For admins, who manage connections.
@@ -110,11 +124,15 @@ message Chart {
   string updated_by = 11;
   google.protobuf.Timestamp updated_at = 12;
   repeated ChartFilter filters = 13;
-  // The caller's access to the chart's folder, after their role caps it.
+  // The caller's access to the chart, after their role caps it: the higher of
+  // their access to its folder and what the chart is shared with them as.
   FolderAccess access = 14;
   // Whether the caller can query its connection, and so change its SQL.
   // Viewing and running it don't need that.
   bool can_query = 15;
+  // The caller's access to the chart's folder. When it's unspecified, the
+  // chart was shared with them on its own, and folder_id is empty.
+  FolderAccess folder_access = 16;
 }
 
 // What a folder shows about a chart.
@@ -248,3 +266,19 @@ message ListChartFilterValuesResponse {
   bool more = 2;
   bool from_column = 3;
 }
+
+message GetChartGrantsRequest {
+  string chart_id = 1;
+}
+
+message GetChartGrantsResponse {
+  ItemSharing sharing = 1;
+}
+
+message SetChartGrantsRequest {
+  string chart_id = 1;
+  // Each grant names a principal by user_id or group_id, and Viewer or Editor.
+  repeated FolderGrant grants = 2;
+}
+
+message SetChartGrantsResponse {}
