@@ -3,7 +3,7 @@ import { createSelector } from '@reduxjs/toolkit';
 
 import type { ChartConfig } from '../../charts/config';
 import { draftFromConfig, type ChartDraft } from '../../charts/draft';
-import { suggestConfig } from '../../charts/suggest';
+import { suggestOrTable } from '../../charts/suggest';
 import { upgradeConfig } from '../../charts/upgrade';
 import { parseConfig, validateConfig } from '../../charts/validate';
 import type { Chart, ChartInputSchema } from '../../gen/glint/v1/chart_pb';
@@ -81,8 +81,7 @@ export const selectDraftToSave = createSelector(
     if (edited) {
       return edited;
     }
-    const suggested = data && data.rows.length > 0 ? suggestConfig(data) : null;
-    return suggested && draftFromConfig(suggested);
+    return data && draftFromConfig(suggestOrTable(data));
   },
 );
 

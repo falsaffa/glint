@@ -233,8 +233,11 @@ export function Workspace({
   const { sql, running, view, runOnOpen, saved, editing } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
-  // A chart whose database was deleted opens where one can be chosen.
-  const [tab, setTab] = useState<LeftTab>(connection ? 'visualization' : 'connection');
+  // A new chart opens on its database, to choose it and find tables to query. An
+  // existing one, saved or on a dashboard, opens on how it's drawn, unless its
+  // database was deleted and another must be chosen.
+  const existing = saved !== null || (editing !== null && editing.chartId !== null);
+  const [tab, setTab] = useState<LeftTab>(existing && connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();
   const wide = useMediaQuery('(min-width: 62em)', true, {
@@ -453,7 +456,7 @@ export function Workspace({
         {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
         <Splitter.Pane
           id="sql"
-          defaultSize={50}
+          defaultSize={33.333}
           min={15}
           collapsible
           inert={sqlHidden}
@@ -470,7 +473,7 @@ export function Workspace({
             readOnly={locked}
           />
         </Splitter.Pane>
-        <Splitter.Pane defaultSize={50} min={25} style={{ overflow: 'hidden', transition: slide }}>
+        <Splitter.Pane defaultSize={66.667} min={25} style={{ overflow: 'hidden', transition: slide }}>
           <Stack gap="sm" h="100%">
             <Group gap="sm" mih={36}>
               <SegmentedControl

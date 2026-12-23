@@ -5,7 +5,7 @@ import { useCallback, type ReactNode } from 'react';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
-import { suggestConfig } from '../../charts/suggest';
+import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
 import { chartEdited } from './querySlice';
 
@@ -21,12 +21,11 @@ const selectChart = createSelector(
     (state: RootState) => state.query.chart,
   ],
   (data, edited) => {
-    if (!data || data.rows.length === 0) {
+    if (!data) {
       return { data, chart: null };
     }
-    const suggested = suggestConfig(data);
-    const draft = edited ?? (suggested && draftFromConfig(suggested));
-    return { data, chart: draft && { draft, checked: checkDraft(draft, data) } };
+    const draft = edited ?? draftFromConfig(suggestOrTable(data));
+    return { data, chart: { draft, checked: checkDraft(draft, data) } };
   },
 );
 
@@ -36,7 +35,7 @@ export function QueryChartEditor() {
   const change = useCallback((draft: ChartDraft) => dispatch(chartEdited(draft)), [dispatch]);
 
   if (!data || !chart) {
-    return <Message>{data ? 'There’s no chart to edit.' : 'Run a query to set up its chart.'}</Message>;
+    return <Message>Run a query to set up its chart.</Message>;
   }
   return (
     <ChartEditor
@@ -51,16 +50,13 @@ export function QueryChartEditor() {
 
 export function QueryChart() {
   const { data, chart } = useAppSelector(selectChart);
+  if (data?.rows.length === 0) {
+    return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
+  }
   if (chart) {
     return <ChartPreview checked={chart.checked} height="fill" />;
   }
-  return (
-    <Message>
-      {data?.rows.length === 0
-        ? 'The query returned no rows, so there’s nothing to draw.'
-        : 'A chart needs a numeric column, and another column for the X axis.'}
-    </Message>
-  );
+  return <Message>Run a query to see its chart.</Message>;
 }
 
 function Message({ children }: { children: ReactNode }) {
