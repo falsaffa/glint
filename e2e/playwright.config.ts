@@ -3,8 +3,12 @@ import { defineConfig, devices } from '@playwright/test';
 import { adminSession, glintURL } from './support/settings.ts';
 
 export default defineConfig({
-  // Screenshots are made in Docker, with a config of their own.
-  testIgnore: 'visual/**',
+  projects: [
+    // Screenshots are made in Docker, with a config of their own.
+    { name: 'browser', testIgnore: ['visual/**', 'speed/**'] },
+    // Measured by itself once the others are done, since they'd slow it down.
+    { name: 'speed', testMatch: 'speed/**/*.spec.ts', dependencies: ['browser'], workers: 1 },
+  ],
   outputDir: './results',
   reporter: [['list'], ['html', { open: 'never', outputFolder: './report' }]],
   globalSetup: './support/setup.ts',

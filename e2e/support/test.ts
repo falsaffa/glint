@@ -55,7 +55,8 @@ export interface Data {
   /** Makes another folder, inside the test's own. */
   subfolder: (name: string) => Promise<{ id: string; name: string }>;
   chart: (name: string, sample: Sample) => Promise<{ id: string; name: string }>;
-  dashboard: (name: string, charts: Record<string, Sample>) => Promise<{ id: string; name: string }>;
+  /** Its charts are in two columns, and any text is below them, across the full width. */
+  dashboard: (name: string, charts: Record<string, Sample>, texts?: string[]) => Promise<{ id: string; name: string }>;
 }
 
 /** Each test starts signed in as the admin, in a browser that has never opened Glint. */
@@ -105,7 +106,8 @@ export const test = base.extend<{ problems: Problems; data: Data; editorRequest:
         });
         return { id: chart.id, name };
       },
-      dashboard: async (name, charts) => {
+      dashboard: async (name, charts, texts = []) => {
+        const below = Math.ceil(Object.keys(charts).length / 2) * 12;
         const input = {
           name,
           charts: Object.entries(charts).map(([title, { sql, config }], i) => ({
@@ -115,6 +117,11 @@ export const test = base.extend<{ problems: Problems; data: Data; editorRequest:
             sql,
             config: JSON.stringify(config),
             place: { column: (i % 2) * 16, row: Math.floor(i / 2) * 12, width: 16, height: 12 },
+          })),
+          texts: texts.map((markdown, i) => ({
+            id: randomUUID(),
+            markdown,
+            place: { column: 0, row: below + i * 4, width: 32, height: 4 },
           })),
         };
         const { dashboard } = await call<{ dashboard: { id: string } }>(request, 'DashboardService/CreateDashboard', {

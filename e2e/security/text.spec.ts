@@ -118,3 +118,23 @@ test('HTML in a table’s or matrix’s config and data shows as text', async ({
   await expect(second.getByRole('columnheader', { name: `${html} across` })).toBeVisible();
   await expectOnlyText(page);
 });
+
+test('HTML, unsafe links, and images in a dashboard’s text do nothing', async ({ page, data }) => {
+  const markdown = [
+    '# Notes',
+    html,
+    '[unsafe](javascript:window.ranScript=true)',
+    '[also unsafe](data:text/html,hello)',
+    '![A picture](https://elsewhere.example/picture.png)',
+  ].join('\n\n');
+  const dashboard = await data.dashboard('Text', {}, [markdown]);
+  await page.goto(`/dashboards/${dashboard.id}`);
+  const text = page.getByRole('group', { name: 'Notes' });
+  await expect(text.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  await expect(text).toContainText(html);
+  await expect(text).toContainText('unsafe');
+  await expect(text.locator('img, script, iframe')).toHaveCount(0);
+  // Only the picture's description is a link. Loading it would fail every test's check for other addresses.
+  await expect(text.getByRole('link')).toHaveText(['A picture']);
+  await expectOnlyText(page);
+});

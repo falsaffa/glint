@@ -19,6 +19,7 @@ Read before starting work:
 | `make dev` | Run everything at http://localhost:1228 |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434). `make test-backend` and `make test-website` run half each |
 | `make e2e` | Test Glint in a real browser, on ports 1238 to 1241, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
+| `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
 | `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
@@ -38,7 +39,7 @@ Read before starting work:
   - Glint applies a migration even when it sorts before one a database already has, so merge order doesn't matter.
   - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
-- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, and `support/` starts Glint and holds the shared checks.
+- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, and `support/` starts Glint and holds the shared checks.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
 ## Ports
@@ -76,7 +77,7 @@ The tests in `e2e/` protect what already works, so they aren't adjusted to fit n
 - Change an existing test only if this branch deliberately changes the behavior it checks. A branch that changes the Browse page updates the Browse tests, and no others.
 - Remove a test only when its feature is removed, or changed so that the test no longer applies. Cover the new behavior in the same branch.
 - If a test fails and this branch wasn't meant to change what it checks, the code is wrong: fix the code, not the test.
-- Never get a test to pass by skipping it, weakening or deleting a check, raising a timeout or retry count, ignoring an error, or replacing a screenshot. This includes the shared code in `e2e/support/`.
+- Never get a test to pass by skipping it, weakening or deleting a check, raising a timeout, retry count, or speed limit, ignoring an error, or replacing a screenshot. This includes the shared code in `e2e/support/`.
 - Run `make screenshots-update` only when the branch means to change how those charts look, and show each before and after in the summary.
 - If a test itself seems wrong or flaky, say so and ask before changing it. Fix the cause on a branch of its own, still checking the same behavior.
 - When a branch changes or removes an existing test, list each one and why in the summary. `make e2e` lists the files.
