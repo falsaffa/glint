@@ -1,5 +1,8 @@
 import { PostgreSQL, type SQLDialect } from '@codemirror/lang-sql';
-import { formatDialect, postgresql, type DialectOptions } from 'sql-formatter';
+import { bigquery, formatDialect, postgresql, type DialectOptions } from 'sql-formatter';
+
+import type { Connection } from '../connections/connectionsSlice';
+import { GoogleSQL } from './googleSql';
 
 /** What the SQL editor needs to know about a database's SQL. */
 export interface Dialect {
@@ -7,15 +10,17 @@ export interface Dialect {
   editor: SQLDialect;
   /** For formatting. Each is imported on its own, so others stay out of the bundle. */
   formatter: DialectOptions;
+  /** The schema whose tables SQL can name on their own. */
+  defaultSchema?: string;
+  /** Columns such as "device.category" are fields inside a record, so their names aren't quoted whole. */
+  hasRecords?: boolean;
 }
 
-/**
- * The databases Glint can connect to. It's only Postgres for now; when there are
- * others, a connection will say which it is, and the SQL editor will use its dialect.
- */
+/** The databases Glint can connect to, by their connections' kind. */
 export const dialects = {
-  postgres: { editor: PostgreSQL, formatter: postgresql },
-} satisfies Record<string, Dialect>;
+  postgres: { editor: PostgreSQL, formatter: postgresql, defaultSchema: 'public' },
+  bigquery: { editor: GoogleSQL, formatter: bigquery, hasRecords: true },
+} satisfies Record<Connection['kind'], Dialect>;
 
 /**
  * Lays SQL out in the dialect's style, keeping comments and the case of keywords.

@@ -71,7 +71,7 @@ test('an admin adds a BigQuery connection from a key file, and sees its tables',
 
   // Editing keeps the key.
   await row.getByRole('link', { name: 'Edit' }).click();
-  await expect(page.getByText(bigQuery.account)).toBeVisible();
+  await expect(page.getByText(bigQuery.account, { exact: true })).toBeVisible();
   await page.getByLabel('Most data one query can read').fill('5');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(row.getByText('Synced', { exact: true })).toBeVisible();

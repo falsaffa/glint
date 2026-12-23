@@ -30,6 +30,12 @@ describe('suggesting a chart', () => {
     expect(suggest(table(['total numeric', 'city text'], '1 Oslo', '2 Rome'))).toEqual(['bar', 'city', 'total', undefined, true]);
   });
 
+  test('knows BigQuery’s names for dates and numbers', () => {
+    const data = table(['n int64', 'at datetime', 'total bignumeric'], '7 2026-01-31T07:30:00 1.5', '7 2026-02-28T00:00:00 2');
+    expect(suggest(data)).toEqual(['line', 'at', 'n', undefined, true]);
+    expect(suggest(table(['city string', 'share float64'], 'Oslo 0.5'))).toEqual(['bar', 'city', 'share', undefined, true]);
+  });
+
   test('uses a number for X if there is nothing else', () => {
     expect(suggest(table(['year int4', 'total int8'], '2025 1', '2026 2'))).toEqual(['bar', 'year', 'total', undefined, true]);
   });

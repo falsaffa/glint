@@ -470,8 +470,7 @@ export function Workspace({
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
-            // Every connection is to Postgres, for now.
-            dialect={dialects.postgres}
+            dialect={dialects[connection?.kind ?? 'postgres']}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}

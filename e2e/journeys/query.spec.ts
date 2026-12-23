@@ -1,3 +1,4 @@
+import { bigQueryConnection } from '../support/bigquery.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
@@ -42,4 +43,29 @@ test('a mistake in the SQL is explained, and fixing it works', async ({ page, da
   await expect(page.getByText('column "regoin" does not exist')).toBeHidden();
   await page.getByText('Table', { exact: true }).click();
   await expect(page.getByRole('cell', { name: 'North' })).toBeVisible();
+});
+
+test('a BigQuery query is run, charted, and explained when it’s wrong or reads too much', async ({ page, request }) => {
+  await page.goto(`/query/${await bigQueryConnection(request)}`);
+  const sql = page.getByRole('textbox', { name: 'SQL' });
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  await sql.fill('SELECT nonsense');
+  await run.click();
+  await expect(page.getByText('Unrecognized name: nonsense')).toBeVisible();
+  await expect(page.getByText('Line 1, column 8')).toBeVisible();
+
+  await sql.fill('SELECT n FROM shop.huge');
+  await run.click();
+  await expect(page.getByText('This query would read 5.0 TB of data, and this connection allows 100 GB')).toBeVisible();
+
+  await sql.fill('DELETE FROM shop.orders WHERE TRUE');
+  await run.click();
+  await expect(page.getByText('Glint only runs read-only queries')).toBeVisible();
+
+  await sql.fill('SELECT status, COUNT(*) AS orders FROM shop.orders GROUP BY status');
+  await run.click();
+  await page.getByText('Table', { exact: true }).click();
+  await expect(page.getByRole('cell', { name: 'refunded' })).toBeVisible();
+  await page.getByText('Visualize', { exact: true }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of orders by status, with 3 categories/ }), firstColor);
 });
