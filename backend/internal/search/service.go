@@ -42,7 +42,7 @@ func toProto(results []Result) []*glintv1.SearchResult {
 			Kind: r.Kind, Id: r.ID, Name: r.Name, ChartType: r.ChartType, FolderPath: r.Path,
 			CreatedBy: r.Creator.Name, UpdatedAt: timestamppb.New(r.UpdatedAt),
 			DescriptionMatch: r.match.description, ChartMatch: r.match.content,
-			MoreChartMatches: int32(r.match.moreContents), MatchedText: r.match.pieces,
+			MoreChartMatches: int32(r.match.moreContents), MatchedText: r.match.pieces, TextMatch: r.match.text,
 		}
 	}
 	return out

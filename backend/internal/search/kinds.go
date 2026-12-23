@@ -23,6 +23,7 @@ type source struct {
 	//	updated_at   timestamptz
 	//	chart_type   text, or ''
 	//	contents     text[]  titles of what it holds
+	//	texts        text[]  Markdown it holds
 	query string
 	// recent is its column in recently_opened, if opening it is kept there.
 	recent string
@@ -35,14 +36,15 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_CHART,
 		tables: []string{"charts"},
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at,
-			coalesce(config->>'type', '') AS chart_type, '{}'::text[] AS contents FROM charts`,
+			coalesce(config->>'type', '') AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts FROM charts`,
 		recent: "chart_id",
 	},
 	{
 		kind:   glintv1.SearchKind_SEARCH_KIND_DASHBOARD,
-		tables: []string{"dashboards", "dashboard_charts"},
+		tables: []string{"dashboards", "dashboard_charts", "dashboard_texts"},
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at, '' AS chart_type,
-			ARRAY(SELECT c.title FROM dashboard_charts c WHERE c.dashboard_id = dashboards.id ORDER BY c.position) AS contents
+			ARRAY(SELECT c.title FROM dashboard_charts c WHERE c.dashboard_id = dashboards.id ORDER BY c.position) AS contents,
+			ARRAY(SELECT t.markdown FROM dashboard_texts t WHERE t.dashboard_id = dashboards.id ORDER BY t.grid_row, t.grid_column) AS texts
 			FROM dashboards`,
 		recent: "dashboard_id",
 	},
@@ -50,7 +52,7 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_FOLDER,
 		tables: []string{"folders"},
 		query: `SELECT id, name, '' AS description, id AS access_in, parent_id AS folder_id, created_by, updated_at,
-			'' AS chart_type, '{}'::text[] AS contents FROM folders`,
+			'' AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts FROM folders`,
 	},
 }
 

@@ -83,6 +83,7 @@ type DashboardSummary struct {
 	Name        string
 	Description string
 	ChartCount  int32
+	TextCount   int32
 	UpdatedBy   string
 	UpdatedAt   time.Time
 }
@@ -237,7 +238,8 @@ func listIn(ctx context.Context, q folders.Querier, folderID string) ([]Summary,
 	}
 	rows, err = q.Query(ctx, `
 		SELECT d.id, d.folder_id, d.name, d.description,
-			(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
+			(SELECT count(*) FROM dashboard_charts dc WHERE dc.dashboard_id = d.id)::int,
+			(SELECT count(*) FROM dashboard_texts dt WHERE dt.dashboard_id = d.id)::int, coalesce(u.name, ''), d.updated_at
 		FROM dashboards d LEFT JOIN users u ON u.id = d.updated_by
 		WHERE d.folder_id = $1
 		ORDER BY lower(d.name), d.created_at`, folderID)
@@ -246,7 +248,7 @@ func listIn(ctx context.Context, q folders.Querier, folderID string) ([]Summary,
 	}
 	dashboards, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
 		var d DashboardSummary
-		err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
+		err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.TextCount, &d.UpdatedBy, &d.UpdatedAt)
 		return d, err
 	})
 	return list, dashboards, err

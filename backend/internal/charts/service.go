@@ -115,7 +115,7 @@ func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.L
 	}
 	for _, d := range dashboards {
 		res.Dashboards = append(res.Dashboards, &glintv1.DashboardSummary{
-			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount,
+			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount, TextCount: d.TextCount,
 			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 		})
 	}

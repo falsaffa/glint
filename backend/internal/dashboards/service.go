@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -21,10 +23,15 @@ const (
 	Columns = 32
 	// MaxCharts is the most charts a dashboard can hold.
 	MaxCharts = 50
+	// MaxTexts is the most text sections a dashboard can hold, and MaxText how
+	// many characters each can.
+	MaxTexts, MaxText = 50, 10_000
 	// MaxRow is the lowest row a chart can start on, far below any real dashboard.
 	MaxRow = 20_000
 	// MinWidth and MinHeight keep a chart big enough to read.
 	MinWidth, MinHeight = 4, 4
+	// MinTextHeight is enough for a heading.
+	MinTextHeight = 2
 	// MaxHeight keeps a chart from being taller than a screen.
 	MaxHeight = 48
 )
@@ -53,6 +60,12 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 			Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Sql: c.SQL, Config: c.Config,
 			Place:   &glintv1.GridPlace{Column: c.Place.Column, Row: c.Place.Row, Width: c.Place.Width, Height: c.Place.Height},
 			Filters: charts.FiltersToProto(c.Filters),
+		})
+	}
+	for _, t := range d.Texts {
+		out.Texts = append(out.Texts, &glintv1.DashboardText{
+			Id: t.ID, Markdown: t.Markdown,
+			Place: &glintv1.GridPlace{Column: t.Place.Column, Row: t.Place.Row, Width: t.Place.Width, Height: t.Place.Height},
 		})
 	}
 	out.Filters = filtersToProto(d.Filters)
@@ -294,8 +307,55 @@ func checkInput(in *glintv1.DashboardInput) (Input, error) {
 		}
 		out.Charts = append(out.Charts, chart)
 	}
+	if out.Texts, err = checkTexts(in.Texts, out.Charts); err != nil {
+		return Input{}, err
+	}
 	if out.Filters, err = readFilters(in.Filters, out.Charts); err != nil {
 		return Input{}, err
+	}
+	return out, nil
+}
+
+// checkTexts checks a dashboard's text, and that it doesn't cover a chart or
+// other text.
+func checkTexts(in []*glintv1.DashboardText, list []Chart) ([]Text, error) {
+	if len(in) > MaxTexts {
+		return nil, invalid(fmt.Sprintf("A dashboard can hold at most %d text sections.", MaxTexts))
+	}
+	var out []Text
+	ids := map[string]bool{}
+	for _, t := range in {
+		const what = "A text section"
+		if strings.TrimSpace(t.GetMarkdown()) == "" {
+			return nil, invalid("A text section is empty. Write something in it, or leave it out.")
+		}
+		if utf8.RuneCountInString(t.Markdown) > MaxText {
+			return nil, invalid(fmt.Sprintf("A text section can hold at most %d characters.", MaxText))
+		}
+		if t.Id != "" {
+			if !validID(t.Id) {
+				return nil, about(what, invalid("Its id isn't one Glint made. Give new text no id."))
+			}
+			if ids[t.Id] {
+				return nil, invalid("Two text sections on the dashboard have the same id. Give a copy no id.")
+			}
+			ids[t.Id] = true
+		}
+		place, err := checkPlace(t.Place, MinTextHeight)
+		if err != nil {
+			return nil, about(what, err)
+		}
+		for _, c := range list {
+			if overlap(place, c.Place) {
+				return nil, invalid(fmt.Sprintf("A text section and the chart “%s” overlap on the grid. Move one of them.", c.Title))
+			}
+		}
+		for _, other := range out {
+			if overlap(place, other.Place) {
+				return nil, invalid("Two text sections overlap on the grid. Move one of them.")
+			}
+		}
+		out = append(out, Text{ID: t.Id, Markdown: t.Markdown, Place: place})
 	}
 	return out, nil
 }
@@ -325,7 +385,7 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	if err := charts.CheckConfig(c.Config); err != nil {
 		return Chart{}, inChart(err)
 	}
-	place, err := checkPlace(c.Place)
+	place, err := checkPlace(c.Place, MinHeight)
 	if err != nil {
 		return Chart{}, inChart(err)
 	}
@@ -354,14 +414,14 @@ func (s *Service) checkTargets(ctx context.Context, in Input) error {
 	return nil
 }
 
-func checkPlace(p *glintv1.GridPlace) (Place, error) {
+func checkPlace(p *glintv1.GridPlace, minHeight int32) (Place, error) {
 	switch {
 	case p == nil:
 		return Place{}, invalid("Give it a place on the grid.")
 	case p.Width < MinWidth || p.Width > Columns:
 		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes wide.", MinWidth, Columns))
-	case p.Height < MinHeight || p.Height > MaxHeight:
-		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes high.", MinHeight, MaxHeight))
+	case p.Height < minHeight || p.Height > MaxHeight:
+		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes high.", minHeight, MaxHeight))
 	case p.Column < 0 || p.Column+p.Width > Columns:
 		return Place{}, invalid(fmt.Sprintf("Keep it inside the grid's %d columns.", Columns))
 	case p.Row < 0 || p.Row > MaxRow:

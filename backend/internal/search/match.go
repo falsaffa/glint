@@ -178,12 +178,13 @@ const (
 	inName field = iota
 	inContents
 	inDescription
+	inText
 	inFolder
 )
 
 // points are for a match in each field. They add up over the words typed.
 func points(f field, h how) int {
-	base := [...]int{inName: 100, inContents: 40, inDescription: 40, inFolder: 10}[f]
+	base := [...]int{inName: 100, inContents: 40, inDescription: 40, inText: 40, inFolder: 10}[f]
 	return base + 5*int(h)
 }
 
@@ -191,6 +192,7 @@ func points(f field, h how) int {
 type text struct {
 	name, description, folder string
 	contents                  []string
+	texts                     []string // Markdown
 }
 
 // match is how an item matched a query.
@@ -200,6 +202,7 @@ type match struct {
 	score int
 	// These are empty if the name says why it matched.
 	description  string
+	text         string // without its Markdown marks
 	content      string
 	moreContents int
 	// pieces are the texts that matched, as written.
@@ -227,15 +230,19 @@ func matchText(typed []word, t text) (match, bool) {
 		// scores of each of the contents, for the words that only they match.
 		scores    = make([]int, len(t.contents))
 		described string
+		// The text that matched, and the piece of it that did.
+		textMatched, textPiece string
+		texts                  []markdownText
 	)
 	for i, c := range t.contents {
 		contents[i] = split(c)
 	}
 	for _, q := range typed {
 		var (
-			at    = inFolder
-			best  = no
-			piece string
+			inWhich string
+			at      = inFolder
+			best    = no
+			piece   string
 		)
 		// A match without a typo beats any with one, and otherwise the first
 		// field beats the next.
@@ -257,6 +264,19 @@ func matchText(typed []word, t text) (match, bool) {
 			consider(inContents, bestContent, contentPiece)
 			h, p = find(q, t.description, description)
 			consider(inDescription, h, p)
+			if best < inside && len(t.texts) > 0 {
+				// Only now, since most words match something shorter.
+				if texts == nil {
+					texts = markdownTexts(t.texts)
+				}
+				bestText, textFound := no, ""
+				for i := range texts {
+					if h, p := texts[i].find(q); h > bestText {
+						bestText, textFound, inWhich = h, p, texts[i].plain
+					}
+				}
+				consider(inText, bestText, textFound)
+			}
 			h, p = find(q, t.folder, folderWords)
 			consider(inFolder, h, p)
 		}
@@ -274,6 +294,10 @@ func matchText(typed []word, t text) (match, bool) {
 				if h, _ := find(q, t.contents[i], c); h > no && (h >= inside) == (best >= inside) {
 					scores[i] += points(at, h)
 				}
+			}
+		case inText:
+			if textMatched == "" {
+				textMatched, textPiece = inWhich, piece
 			}
 		case inDescription:
 			if described == "" {
@@ -307,6 +331,9 @@ func matchText(typed []word, t text) (match, bool) {
 	}
 	if described != "" {
 		m.description = excerpt(t.description, described)
+	}
+	if textMatched != "" {
+		m.text = excerpt(textMatched, textPiece)
 	}
 	return m, true
 }

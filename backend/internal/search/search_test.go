@@ -417,6 +417,9 @@ func TestSearchSpeed(t *testing.T) {
 			INSERT INTO dashboards (folder_id, name, created_by) SELECT ids[1 + i % 200], 'Overview ' || i, $2 FROM places, generate_series(1, $3::int) i`, f.finance, id(f.ada), total/10)
 		f.exec(`INSERT INTO dashboard_charts (id, dashboard_id, position, title, sql, config, grid_column, grid_row, width, height)
 			SELECT gen_random_uuid(), d.id, i, 'Orders by region ' || i, repeat('SELECT 1 ', 200), '{}', 0, 0, 8, 6 FROM dashboards d, generate_series(1, 8) i`)
+		// And two texts, of about 600 characters.
+		f.exec(`INSERT INTO dashboard_texts (id, dashboard_id, markdown, grid_column, grid_row, width, height)
+			SELECT gen_random_uuid(), d.id, '## Notes '||i||E'\n\n'||repeat('- We **aim** for steady growth, see [the plan](https://a.example/plan)'||E'\n', 9), 0, i * 4, 32, 4 FROM dashboards d, generate_series(1, 2) i`)
 		f.exec(`ANALYZE`)
 		for _, query := range []string{"", "rev", "revnue", "revnue regoin", "weekly custmers by prodcut"} {
 			var times []time.Duration

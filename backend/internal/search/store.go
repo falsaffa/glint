@@ -36,6 +36,7 @@ type item struct {
 	Description string
 	ChartType   string
 	Contents    []string
+	Texts       []string // Markdown
 	Path        []string // the names of the folders it's in, from the top
 	Creator     Creator  // empty if they're gone
 	UpdatedAt   time.Time
@@ -106,7 +107,7 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 			continue
 		}
 		rows, err := s.pool.Query(ctx, `
-			SELECT i.id::text, i.name, i.description, coalesce(i.folder_id::text, ''), i.updated_at, i.chart_type, i.contents,
+			SELECT i.id::text, i.name, i.description, coalesce(i.folder_id::text, ''), i.updated_at, i.chart_type, i.contents, i.texts,
 				coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(u.email, '')
 			FROM (`+src.query+`) i
 			LEFT JOIN users u ON u.id = i.created_by
@@ -122,11 +123,11 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 			folderID string
 		)
 		_, err = pgx.ForEachRow(rows, []any{
-			&it.ID, &it.Name, &it.Description, &folderID, &it.UpdatedAt, &it.ChartType, &it.Contents,
+			&it.ID, &it.Name, &it.Description, &folderID, &it.UpdatedAt, &it.ChartType, &it.Contents, &it.Texts,
 			&it.Creator.ID, &it.Creator.Name, &it.Creator.Email,
 		}, func() error {
 			found := it
-			found.Contents = slices.Clone(it.Contents)
+			found.Contents, found.Texts = slices.Clone(it.Contents), slices.Clone(it.Texts)
 			found.Path = pathOf(folderID)
 			if src.kind == glintv1.SearchKind_SEARCH_KIND_FOLDER {
 				// A My Folder goes by its owner's name for everyone else.
@@ -164,7 +165,7 @@ func rank(typed []word, items []item) []Result {
 	for _, it := range items {
 		r := Result{item: it}
 		if len(typed) > 0 {
-			t := text{name: it.Name, description: it.Description, contents: it.Contents}
+			t := text{name: it.Name, description: it.Description, contents: it.Contents, texts: it.Texts}
 			if n := len(it.Path); n > 0 {
 				t.folder = it.Path[n-1]
 			}

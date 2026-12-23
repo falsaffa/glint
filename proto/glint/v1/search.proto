@@ -11,9 +11,9 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // returns what the user can see.
 service SearchService {
   // Search finds folders, charts, and dashboards by name, description, or
-  // folder, and dashboards by the titles of their charts too. It allows for
-  // typos. The best matches come first. Without a query, it returns what
-  // changed most recently.
+  // folder, and dashboards by the titles of their charts and by their text
+  // too. It allows for typos. The best matches come first. Without a query, it
+  // returns what changed most recently.
   rpc Search(SearchRequest) returns (SearchResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -62,8 +62,11 @@ message SearchResult {
   // How many more of the dashboard's charts matched.
   int32 more_chart_matches = 10;
   // The pieces of text that matched, as they're written in the name,
-  // description_match, or chart_match.
+  // description_match, chart_match, or text_match.
   repeated string matched_text = 11;
+  // The part of a dashboard's text that matched, without its Markdown marks,
+  // if the dashboard's name didn't.
+  string text_match = 12;
 }
 
 message SearchRequest {

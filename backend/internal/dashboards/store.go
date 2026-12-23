@@ -1,5 +1,5 @@
-// Package dashboards keeps dashboards: charts of their own, placed on a
-// 16-column grid, in a folder. A dashboard's charts are copies, never links to
+// Package dashboards keeps dashboards: charts of their own, and text, placed on
+// a 32-column grid, in a folder. A dashboard's charts are copies, never links to
 // saved charts. Query results are never saved.
 package dashboards
 
@@ -33,7 +33,7 @@ var (
 	ErrUnstorable = errors.New("text can't be stored")
 )
 
-// Place is where a chart sits on the grid, in grid boxes.
+// Place is where a chart or text sits on the grid, in grid boxes.
 type Place struct {
 	Column, Row, Width, Height int32
 }
@@ -50,12 +50,20 @@ type Chart struct {
 	Filters      []charts.Filter
 }
 
+// Text is Markdown on a dashboard.
+type Text struct {
+	ID       string // empty in an input for new text
+	Markdown string
+	Place    Place
+}
+
 type Dashboard struct {
 	ID          string
 	FolderID    string
 	Name        string
 	Description string
 	Charts      []Chart // in reading order
+	Texts       []Text  // in reading order
 	Filters     []Filter
 	Version     int64
 	CreatedBy   string // a name, or empty if they're gone
@@ -69,6 +77,7 @@ type Input struct {
 	Name        string
 	Description string
 	Charts      []Chart
+	Texts       []Text
 	// Filters link to charts by the ids in Charts, which are replaced for new charts.
 	Filters []Filter
 }
@@ -113,6 +122,20 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
 		return Dashboard{}, err
 	}
 	d.Charts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Chart, error) { return scanChart(row) })
+	if err != nil {
+		return Dashboard{}, err
+	}
+	rows, err = tx.Query(ctx, `
+		SELECT id, markdown, grid_column, grid_row, width, height
+		FROM dashboard_texts WHERE dashboard_id = $1 ORDER BY grid_row, grid_column`, id)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	d.Texts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Text, error) {
+		var t Text
+		err := row.Scan(&t.ID, &t.Markdown, &t.Place.Column, &t.Place.Row, &t.Place.Width, &t.Place.Height)
+		return t, err
+	})
 	return d, err
 }
 
@@ -227,6 +250,9 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if err != nil {
 			return err
 		}
+		if err := writeTexts(ctx, tx, id, nil, in.Texts); err != nil {
+			return err
+		}
 		if err := writeFilters(ctx, tx, id, ids, in.Filters); err != nil {
 			return err
 		}
@@ -236,7 +262,7 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 	return d, constraint(err)
 }
 
-// Update replaces a dashboard and all of its charts, if it's still at the given version.
+// Update replaces a dashboard and all of its charts and text, if it's still at the given version.
 func (s *Store) Update(ctx context.Context, userID, id string, version int64, in Input) (Dashboard, error) {
 	return s.change(ctx, userID, id, func(tx pgx.Tx, current int64) error {
 		if current != version {
@@ -248,19 +274,15 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id FROM dashboard_charts WHERE dashboard_id = $1`, id)
+		own, err := remove(ctx, tx, `DELETE FROM dashboard_charts WHERE dashboard_id = $1 RETURNING id`, id)
 		if err != nil {
 			return err
 		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		ownTexts, err := remove(ctx, tx, `DELETE FROM dashboard_texts WHERE dashboard_id = $1 RETURNING id`, id)
 		if err != nil {
 			return err
 		}
-		own := map[string]bool{}
-		for _, chartID := range ids {
-			own[chartID] = true
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM dashboard_charts WHERE dashboard_id = $1`, id); err != nil {
+		if err := writeTexts(ctx, tx, id, ownTexts, in.Texts); err != nil {
 			return err
 		}
 		stored, err := writeCharts(ctx, tx, id, own, in.Charts)
@@ -269,6 +291,38 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		}
 		return writeFilters(ctx, tx, id, stored, in.Filters)
 	})
+}
+
+// remove deletes a dashboard's charts or text, before they're written again,
+// and returns the ids they had.
+func remove(ctx context.Context, tx pgx.Tx, sql, dashboardID string) (map[string]bool, error) {
+	rows, err := tx.Query(ctx, sql, dashboardID)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	own := map[string]bool{}
+	for _, id := range ids {
+		own[id] = true
+	}
+	return own, err
+}
+
+// writeTexts adds a dashboard's text. Like a chart, it keeps its id only if it
+// was already the dashboard's.
+func writeTexts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[string]bool, list []Text) error {
+	batch := &pgx.Batch{}
+	for _, t := range list {
+		id := t.ID
+		if !own[id] {
+			id = uuid.NewString()
+		}
+		batch.Queue(`
+			INSERT INTO dashboard_texts (id, dashboard_id, markdown, grid_column, grid_row, width, height)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			id, dashboardID, t.Markdown, t.Place.Column, t.Place.Row, t.Place.Width, t.Place.Height)
+	}
+	return tx.SendBatch(ctx, batch).Close()
 }
 
 // writeCharts adds a dashboard's charts in order. A chart keeps its id if it
@@ -362,7 +416,7 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 	return d, constraint(err)
 }
 
-// Delete removes a dashboard and its charts.
+// Delete removes a dashboard with its charts and text.
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := open(ctx, tx, id, access.Editor, " FOR UPDATE"); err != nil {

@@ -61,19 +61,20 @@ const (
 
 // DashboardServiceClient is a client for the glint.v1.DashboardService service.
 type DashboardServiceClient interface {
-	// GetDashboard returns a dashboard's charts, layout, and filters, but no data.
+	// GetDashboard returns a dashboard's charts, text, layout, and filters, but no data.
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
 	// CreateDashboard saves a new dashboard in a folder.
 	CreateDashboard(context.Context, *connect.Request[v1.CreateDashboardRequest]) (*connect.Response[v1.CreateDashboardResponse], error)
-	// UpdateDashboard replaces a dashboard and all of its charts. It fails with
-	// ABORTED if the dashboard was saved since the given version.
+	// UpdateDashboard replaces a dashboard and all of its charts, text, and
+	// filters: whatever the input leaves out is removed. It fails with ABORTED if
+	// the dashboard was saved since the given version.
 	UpdateDashboard(context.Context, *connect.Request[v1.UpdateDashboardRequest]) (*connect.Response[v1.UpdateDashboardResponse], error)
 	// RenameDashboard changes only a dashboard's name.
 	RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error)
 	// MoveDashboard moves a dashboard to another folder. Who can see it changes
 	// with the folder, so PreviewMove says who first.
 	MoveDashboard(context.Context, *connect.Request[v1.MoveDashboardRequest]) (*connect.Response[v1.MoveDashboardResponse], error)
-	// DeleteDashboard deletes a dashboard and its charts.
+	// DeleteDashboard deletes a dashboard with its charts and text.
 	DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error)
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
 	// server has. Abandoning the call cancels it.
@@ -199,19 +200,20 @@ func (c *dashboardServiceClient) ListDashboardFilterValues(ctx context.Context, 
 
 // DashboardServiceHandler is an implementation of the glint.v1.DashboardService service.
 type DashboardServiceHandler interface {
-	// GetDashboard returns a dashboard's charts, layout, and filters, but no data.
+	// GetDashboard returns a dashboard's charts, text, layout, and filters, but no data.
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
 	// CreateDashboard saves a new dashboard in a folder.
 	CreateDashboard(context.Context, *connect.Request[v1.CreateDashboardRequest]) (*connect.Response[v1.CreateDashboardResponse], error)
-	// UpdateDashboard replaces a dashboard and all of its charts. It fails with
-	// ABORTED if the dashboard was saved since the given version.
+	// UpdateDashboard replaces a dashboard and all of its charts, text, and
+	// filters: whatever the input leaves out is removed. It fails with ABORTED if
+	// the dashboard was saved since the given version.
 	UpdateDashboard(context.Context, *connect.Request[v1.UpdateDashboardRequest]) (*connect.Response[v1.UpdateDashboardResponse], error)
 	// RenameDashboard changes only a dashboard's name.
 	RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error)
 	// MoveDashboard moves a dashboard to another folder. Who can see it changes
 	// with the folder, so PreviewMove says who first.
 	MoveDashboard(context.Context, *connect.Request[v1.MoveDashboardRequest]) (*connect.Response[v1.MoveDashboardResponse], error)
-	// DeleteDashboard deletes a dashboard and its charts.
+	// DeleteDashboard deletes a dashboard with its charts and text.
 	DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error)
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
 	// server has. Abandoning the call cancels it.
