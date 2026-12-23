@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { createStore } from '../../store';
@@ -18,9 +19,21 @@ const api = vi.hoisted(() => ({
   listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
 }));
 vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, searchClient: api }));
+const drawn = vi.hoisted(() => vi.fn());
 vi.mock('../../charts/EChart', () => ({
   default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
 }));
+// Counts what the grid draws again, before a chart can tell that nothing in it changed.
+vi.mock('../../charts/Chart', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../charts/Chart')>();
+  return {
+    ...original,
+    Chart: (props: ComponentProps<typeof original.Chart>) => {
+      drawn();
+      return <original.Chart {...props} />;
+    },
+  };
+});
 
 const config = '{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}';
 
@@ -297,6 +310,26 @@ test('dragging a chart shows where it will land, and drops it there', async () =
     ['Orders', { column: 0, row: 12, width: 16, height: 12 }],
     ['Refunds', { column: 0, row: 24, width: 16, height: 12 }],
   ]);
+});
+
+// A busy dashboard would be slow otherwise. How fast it is in a real browser is tested in e2e/speed.
+test('dragging a chart doesn’t draw any chart again until it’s dropped', async () => {
+  await startEditing();
+  await screen.findByRole('img');
+  for (const kind of ['Move', 'Resize']) {
+    const handle = screen.getByRole('button', { name: `${kind} Revenue` });
+    drawn.mockClear();
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500, clientY: 300 });
+    // Only the one that's picked up, which now looks different.
+    expect(drawn.mock.calls.length).toBeLessThanOrEqual(1);
+    drawn.mockClear();
+    for (let i = 1; i <= 8; i++) {
+      fireEvent.pointerMove(handle, { pointerId: 1, clientX: 500 - 33 * i, clientY: 300 + 33 * i });
+    }
+    expect(screen.queryByTestId('landing-shadow')).not.toBeNull();
+    expect(drawn).not.toHaveBeenCalled();
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 500, clientY: 300 });
+  }
 });
 
 test('duplicates and removes charts, and a copy gets its id from the server', async () => {

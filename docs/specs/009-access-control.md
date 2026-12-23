@@ -65,9 +65,12 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
   - The invitation remembers that PocketID user's ID, so signing in later matches on PocketID's ID, not on an email someone could change.
 - Glint emails the person an invitation with a link to Glint, such as `/invite/<token>`. The token is random, stored only as a hash, and lasts 7 days.
 - Opening the link:
-  - For a PocketID user that Glint created, Glint asks PocketID for a one-time login code, which lasts 15 minutes, and sends the person to PocketID's `/lc/<code>?redirect=…`, where the redirect is PocketID's own sign-in for Glint. They add a passkey there and land in Glint signed in. Step 1 checks in a real browser that PocketID keeps the redirect through adding a passkey; if it doesn't, Glint's welcome page says to come back and sign in.
+  - For a PocketID user that Glint created, Glint asks PocketID for a one-time login code, which lasts 15 minutes, and sends the person to PocketID's `/lc/<code>?redirect=…`, where the redirect is PocketID's own sign-in for Glint. They add a passkey there and land in Glint signed in. Step 1 checks in a real browser that PocketID keeps the redirect through adding a passkey; if it doesn't, they open the link again, which then goes straight to signing in.
   - For a PocketID user that already existed, the link goes straight to signing in with their existing passkey.
-- On their first sign-in, Glint makes their account with the invitation's role and groups, and uses up the invitation.
+- On their first sign-in, Glint makes their account with the invitation's role and groups, and uses up the invitation. This needs both the link and the PocketID user it's for:
+  - Without the link, someone who changed their PocketID email to an address about to be invited could take the invitation. PocketID lets people change their own email without checking it, unless its admin turns that off.
+  - With the link but signed in as someone else, they're refused as not invited, since a link can be passed on.
+  - Someone who is invited but signs in without the link is told to open it. That includes someone who added their passkey but didn't get back to Glint.
 - Someone who signs in without an invitation is refused, with a page that shows the email they signed in with, so they can ask an admin.
 - Users lists invitations not yet used. An admin can change, resend, or revoke them, and **Copy link** gives a link so it can be sent another way.
   - Resending makes a new link and the old one stops working.
@@ -193,7 +196,7 @@ Folder Admins get **Share…** in a folder's menu, and on the folder's page in B
 - Everyone's membership is implied, not stored, so new users are in it without a write.
 - `folders.owner_id` stays for My Folders, and makes the owner their Admin. Grants on a My Folder itself are Viewer or Editor only, which `internal/access` enforces. Folders inside it take any grant.
 - An invitation's email is unique among those not yet used, ignoring case.
-- Signing in matches an invitation by PocketID's user ID, which is the OIDC subject.
+- Signing in matches an invitation by its link's token and by PocketID's user ID, which is the OIDC subject. The token goes along in the sign-in cookie, which scripts can't read.
 
 **Existing installs.** So nothing changes on the day this ships:
 

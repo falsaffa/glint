@@ -39,6 +39,8 @@ type attempt struct {
 	state    string
 	nonce    string
 	verifier string
+	// invitation is the token of the invitation link this began with, or "".
+	invitation string
 }
 
 var providerHTTP = &http.Client{Timeout: 10 * time.Second}
