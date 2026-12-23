@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   listConnections: vi.fn(),
   listBookmarks: vi.fn(),
+  reorderBookmarks: vi.fn(),
   listRecentlyOpened: vi.fn(),
   search: vi.fn(),
 }));
@@ -42,6 +43,7 @@ const result = (kind: SearchKind, id: string, name: string, folderPath: string[]
 beforeEach(() => {
   api.listConnections.mockReset().mockResolvedValue({ connections: [{ id: 'c1', name: 'Shop' }] });
   api.listBookmarks.mockReset().mockResolvedValue({ bookmarks: [] });
+  api.reorderBookmarks.mockReset();
   api.listRecentlyOpened.mockReset().mockResolvedValue({ results: [] });
   api.search.mockReset().mockResolvedValue({ results: [], total: 0 });
 });
@@ -88,6 +90,34 @@ test('shows the first 10 bookmarks, in the user’s order, and says there are mo
     ...many.slice(0, 8).map(({ item }) => `/charts/${item.id}`),
   ]);
   expect(screen.getByText(/The first 10 of 14/)).toBeTruthy();
+});
+
+test('a bookmark dragged onto another takes its place, among all of them', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => bookmark(BookmarkKind.CHART, `c${i}`, `Chart ${i}`));
+  api.listBookmarks.mockResolvedValue({ bookmarks: many });
+  await renderHome();
+  const cards = () => within(screen.getByRole('region', { name: 'Bookmarks' })).getAllByRole('listitem');
+  const drag = () => {
+    fireEvent.dragStart(cards()[2]!);
+    fireEvent.dragOver(cards()[0]!);
+  };
+  drag();
+  expect(links('Bookmarks').slice(0, 3).map((link) => link.textContent)).toEqual(['Chart 2', 'Chart 0', 'Chart 1']);
+  // Let go anywhere else, it goes back.
+  fireEvent.dragEnd(cards()[0]!);
+  expect(links('Bookmarks')[0]!.textContent).toBe('Chart 0');
+  expect(api.reorderBookmarks).not.toHaveBeenCalled();
+
+  api.reorderBookmarks.mockRejectedValueOnce(new Error('offline'));
+  drag();
+  fireEvent.drop(cards()[0]!);
+  // The two that aren't shown keep their places.
+  expect(api.reorderBookmarks).toHaveBeenCalledExactlyOnceWith({
+    items: [2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => many[i]!.item),
+  });
+  // It couldn't be saved, so it goes back, and says why.
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  await waitFor(() => expect(links('Bookmarks')[0]!.textContent).toBe('Chart 0'));
 });
 
 test('says how to bookmark something, until something is', async () => {

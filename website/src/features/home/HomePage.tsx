@@ -5,8 +5,9 @@ import { Link, useNavigate } from 'react-router';
 import { BookmarkIcon, ChartIcon } from '../../components/icons';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
-import { bookmarkKey, bookmarksErrorDismissed, fetchBookmarks } from '../bookmarks/bookmarksSlice';
+import { bookmarkKey, bookmarksErrorDismissed, fetchBookmarks, type Bookmark } from '../bookmarks/bookmarksSlice';
 import { bookmarkIconOf, bookmarkPath } from '../bookmarks/look';
+import { useBookmarkDrag } from '../bookmarks/useBookmarkDrag';
 import { noQueryableConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { kinds, type Kind } from '../search/kinds';
@@ -103,6 +104,7 @@ function Bookmarks() {
   // The header loads them first. Later visits load them again, since names, and what the user can see, may have changed.
   useEffect(() => {
     if (store.getState().bookmarks.items !== null) {
+      dispatch(bookmarksErrorDismissed());
       void dispatch(fetchBookmarks());
     }
   }, [store, dispatch]);
@@ -113,6 +115,17 @@ function Bookmarks() {
       title="Bookmarks"
       note={more && `The first ${maxBookmarks} of ${items!.length}. The rest are in Bookmarks, at the top.`}
     >
+      {items !== null && error && (
+        <Alert
+          color="red"
+          mb="sm"
+          withCloseButton
+          closeButtonLabel="Dismiss"
+          onClose={() => dispatch(bookmarksErrorDismissed())}
+        >
+          {error}
+        </Alert>
+      )}
       {items === null ? (
         error ? (
           <Failed
@@ -135,37 +148,51 @@ function Bookmarks() {
           Bookmark a chart, dashboard, or folder with the bookmark icon beside its name, and it’s one click away here.
         </Empty>
       ) : (
-        <ul className="glint-home-list glint-home-cards">
-          {items.slice(0, maxBookmarks).map((item) => {
-            const Icon = bookmarkIconOf(item);
-            return (
-              <li key={bookmarkKey(item)}>
-                <Paper
-                  component={Link}
-                  to={bookmarkPath(item)}
-                  withBorder
-                  radius="md"
-                  className="glint-lift glint-card glint-home-card"
-                  title={item.name}
-                >
-                  <span className="glint-home-tile">
-                    <Icon size={18} />
-                  </span>
-                  <div>
-                    <Text size="sm" fw={500} lineClamp={2} style={{ overflowWrap: 'anywhere' }}>
-                      {item.name}
-                    </Text>
-                    <Text size="xs" c="dimmed" truncate>
-                      {item.folderName || (item.kind === 'folder' ? 'Folder' : '')}
-                    </Text>
-                  </div>
-                </Paper>
-              </li>
-            );
-          })}
-        </ul>
+        <BookmarkCards items={items} />
       )}
     </Section>
+  );
+}
+
+/**
+ * The first bookmarks, as cards. They can be dragged into another order, which
+ * nothing points out: the header's menu has handles, which work from the
+ * keyboard too.
+ */
+function BookmarkCards({ items }: { items: Bookmark[] }) {
+  const { shown, dragging, listProps, itemProps } = useBookmarkDrag(items);
+  return (
+    <ul className="glint-home-list glint-home-cards" {...listProps}>
+      {shown.slice(0, maxBookmarks).map((item) => {
+        const key = bookmarkKey(item);
+        const Icon = bookmarkIconOf(item);
+        return (
+          <li key={key} {...itemProps(key)} style={{ opacity: dragging === key ? 0.4 : 1 }}>
+            <Paper
+              component={Link}
+              to={bookmarkPath(item)}
+              draggable={false}
+              withBorder
+              radius="md"
+              className="glint-lift glint-card glint-home-card"
+              title={item.name}
+            >
+              <span className="glint-home-tile">
+                <Icon size={18} />
+              </span>
+              <div>
+                <Text size="sm" fw={500} lineClamp={2} style={{ overflowWrap: 'anywhere' }}>
+                  {item.name}
+                </Text>
+                <Text size="xs" c="dimmed" truncate>
+                  {item.folderName || (item.kind === 'folder' ? 'Folder' : '')}
+                </Text>
+              </div>
+            </Paper>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

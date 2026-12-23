@@ -39,6 +39,32 @@ test('Home greets the user, and leads back to what they bookmarked and opened', 
   });
 });
 
+test('dragging a bookmark on Home changes the order, and stays that way', async ({ page, data, request }) => {
+  const items: { kind: string; id: string }[] = [];
+  for (const name of ['First', 'Second', 'Third']) {
+    items.push({ kind: 'BOOKMARK_KIND_CHART', id: (await data.chart(name, samples.table)).id });
+    await call(request, 'BookmarkService/AddBookmark', { item: items.at(-1) });
+  }
+  await page.goto('/');
+  // Other tests bookmark things too, so these are found by their folder.
+  const cards = page.getByRole('region', { name: 'Bookmarks' }).getByRole('listitem').filter({ hasText: data.folder.name });
+  await expect(cards).toHaveText([/^First/, /^Second/, /^Third/]);
+
+  const saved = page.waitForResponse('**/glint.v1.BookmarkService/ReorderBookmarks');
+  await cards.filter({ hasText: 'Third' }).dragTo(cards.filter({ hasText: 'First' }));
+  await expect(cards).toHaveText([/^Third/, /^First/, /^Second/]);
+  // Dragging isn't clicking.
+  await expect(page).toHaveURL('/');
+  await saved;
+  await page.reload();
+  await expect(cards).toHaveText([/^Third/, /^First/, /^Second/]);
+
+  // The user is every test's, and Home shows only their first 10 bookmarks.
+  for (const item of items) {
+    await call(request, 'BookmarkService/RemoveBookmark', { item });
+  }
+});
+
 test('Home’s greeting follows the user’s own clock', async ({ page }) => {
   for (const [hour, hello] of [
     ['09', 'Good morning, Ada'],
