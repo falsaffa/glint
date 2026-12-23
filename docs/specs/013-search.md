@@ -49,14 +49,24 @@ It opens in the center, over the page, with the cursor in its text box.
 ```
 
 - Results appear while typing. Until new ones arrive, the last ones stay, so the list doesn't flicker.
-- Before anything is typed, it lists what changed most recently, under "Recently changed". The filters apply to that list too, so choosing a person shows their latest work.
-- Each result has its icon, its name, the folders it's in, and who created it. What matched in the name is marked. If the name doesn't show why it matched, the second line does, with the description or a chart's title.
+- Before anything is typed, it lists what the user opened most recently, under "Recently opened". See below.
+- With a filter on and nothing typed, it lists everything the filter allows, under "Recently changed", with the latest change first. So choosing a person shows their latest work, opened before or not.
+- Each result has its icon, its name, the folders it's in, and who created it. What matched in the name is marked. If the name doesn't show why it matched, the text under it does, with the description, or with the chart that matched on a dashboard: Has the chart “Revenue by city”, with the match marked. If several charts match, it names the best one and counts the rest: “and 2 more”.
 - The best 50 are listed. If there are more, the dialog says how many: "The best 50 of 132. Type more to narrow them down."
 - With no results, it says so and, if any filter is on, offers **Clear filters**.
 - If the search fails, it says why and offers **Try again**.
 - The arrow keys choose a result and Enter opens it. Results are real links, so ⌘-click or Ctrl-click opens one in a new tab. Opening one closes the dialog.
 - Leaving a chart or dashboard with unsaved changes asks first, as any link does.
 - It opens empty each time, without the last search or filters.
+
+### Recently opened
+
+- The last 10 charts and dashboards the user opened, latest first, each listed once.
+- Opening one counts however they got there: from search, Browse, a bookmark, or a link. An AI app reading one for them doesn't count.
+- Folders aren't listed, since going through Browse to reach a chart would fill the list with them.
+- It's each user's own, and nobody else can see it, Admins included. It's kept on the server, so it's the same on every computer.
+- It follows access, as bookmarks do: something the user can't see any more is hidden, and something deleted is gone.
+- Someone who hasn't opened anything yet sees "Recently changed" instead, so the dialog doesn't start blank.
 
 ### Filters
 
@@ -78,7 +88,7 @@ It opens in the center, over the page, with the cursor in its text box.
 - A word matches part of another: "rev" finds "Revenue". A single letter matches only the start of a word.
 - **Typos.** A word of 4 to 7 letters can be one letter off, and one of 8 or more, two. An extra letter, a missing one, a wrong one, and two swapped each count as one. The first letter has to be right. This works on words still being typed too: "revn" finds "Revenue".
 - **Order.** The best matches come first: a whole word, then the start of one, then the middle of one, then a typo. A match in the name beats one in the description, a chart's title, or the folder. Ties go to what changed last.
-- A chart on a dashboard isn't a result of its own. It has no page to view it on, only its place in the dashboard, so it finds the dashboard.
+- A chart on a dashboard isn't a result of its own. It has no page to view it on, only its place in the dashboard, so it finds the dashboard, and the text under the dashboard's name says which chart matched.
 - SQL isn't searched. Viewers can't see it, and a result could reveal what's in it.
 - Nothing from a customer's database is searched.
 
@@ -115,7 +125,8 @@ Those times are from one computer, with a simpler version of the matching and no
 - `kinds.go`: the registry. Each kind has one SQL query that returns the same columns: ID, name, description, the folder that gives access, who created it, when it changed, the chart type for its icon, and any other text to search. The store adds the access check around it, so a kind can't forget it.
 - `match.go`: splitting into words, folding capitals and accents, typos, and scoring. It knows nothing about kinds or the database.
 - `store.go`: gets the user's folders from `access.Levels`, reads every kind's items in those folders, and builds paths with the names `folders.NameFor` gives, such as "Ada's Folder".
-- No migration is needed: charts, dashboards, and folders already keep who created them.
+- `recent.go`: what each user opened. A migration adds its table, `recently_opened`, shaped like `bookmarks`: the user, a chart or a dashboard, and when it was last opened. Rows go with their user, chart, or dashboard. Opening something again updates its row, and only a user's latest 50 are kept, so some remain to list if others are hidden.
+- Searching itself needs no new tables: charts, dashboards, and folders already keep who created them.
 
 `proto/glint/v1/search.proto`:
 
@@ -130,6 +141,15 @@ service SearchService {
   // ListCreators returns the people who created something the user can see.
   rpc ListCreators(ListCreatorsRequest) returns (ListCreatorsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListRecentlyOpened returns the charts and dashboards the user opened last,
+  // latest first.
+  rpc ListRecentlyOpened(ListRecentlyOpenedRequest) returns (ListRecentlyOpenedResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // RecordOpened notes that the user opened a chart or a dashboard they can see.
+  rpc RecordOpened(RecordOpenedRequest) returns (RecordOpenedResponse) {
+    option (mcp) = {hidden_because: "It's for what people open themselves."};
   }
 }
 
@@ -151,13 +171,14 @@ message SearchResponse {
 ```
 
 - A result has its kind, ID, name, chart type, folder path, creator, when it changed, and the text that explains the match if the name doesn't.
-- AI apps get both methods as tools, acting as the person who connected them. That replaces going through folders one by one to find a chart.
-- What people search for is never logged.
+- AI apps get the first three methods as tools, acting as the person who connected them. That replaces going through folders one by one to find a chart.
+- What people search for is never logged, and neither is what they open.
 
 ### Website
 
 - `website/src/features/search/`, using `@mantine/spotlight`. It's Mantine's own package, at the version Glint already uses, so it keeps the rule of using only Mantine components. It brings the dialog, the text box, and the arrow keys. The filter row goes between its text box and its list, and its own filtering is off, since the server does it.
 - Its built-in shortcut, `mod+K`, takes Ctrl+K on a Mac as well as ⌘K. Glint sets the shortcut itself, by platform.
+- The chart and dashboard pages call `RecordOpened` once what they show has loaded. If that fails, nothing is shown: it isn't worth interrupting anyone for.
 - Typing waits 150 ms before searching, and an answer to an older search is ignored if it arrives late.
 - `docs/design-system/navigation.md` changes with it: the track holds the pages and the way to find anything in them.
 
@@ -181,14 +202,15 @@ Today everything takes its access from a folder. The first kind that doesn't wil
 
 Each step is its own branch.
 
-1. **Finding things.** The registry, matching, API, AI tools, the first two checks, and the rule in `CLAUDE.md`.
-2. **The dialog.** The header's box, the shortcut, results, filters, the third check, and the design system.
+1. **Finding things.** The registry, matching, what was recently opened, API, AI tools, the first two checks, and the rule in `CLAUDE.md`.
+2. **The dialog.** The header's box, noting what's opened, the shortcut, results, filters, the third check, and the design system.
 
 ## Acceptance Criteria
 
 - [ ] Folders, charts, and dashboards are found by part of their name, in any order of words, whatever the capitals and accents.
 - [ ] "revnue", "slaes", and "cutsomers" find Revenue, Sales, and Customers, and an exact match always comes above a typo.
-- [ ] A dashboard is found by the title of a chart on it, and the result says so.
+- [ ] A dashboard is found by the title of a chart on it, and the text under its name says which.
+- [ ] Before typing, the dialog lists what the user opened last, on any computer, without what they can't see any more.
 - [ ] Nobody finds, counts, or sees the creator of something they can't open. Losing access removes it from the next search.
 - [ ] Filters by kind and creator work alone, together, and without a search.
 - [ ] More than 50 results says how many there are.
@@ -202,11 +224,10 @@ Each step is its own branch.
 - More filters, as listed above.
 - More kinds as Glint grows, such as connections, or Settings pages for admins.
 - Actions, such as "New chart", in the same dialog.
-- What the user opened recently, before anything is typed. Glint doesn't keep that today.
 - Searching by meaning, so "income" finds "Revenue".
 
-## Open Questions
+## Decisions
 
-1. **Before typing:** is "Recently changed" the right thing to show, or should it be the user's bookmarks?
-2. **Dashboard charts:** should they find their dashboard, as above, or be results of their own?
-3. **The search box's place:** last in the track, as above, or first, before Bookmarks?
+- Before typing, the dialog shows what the user recently opened.
+- A chart on a dashboard finds its dashboard, with text under it saying which chart matched.
+- The search box goes last in the track for now. Its place and look may change once it can be tried.
