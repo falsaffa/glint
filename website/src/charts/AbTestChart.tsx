@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon } from '../components/icons';
 import { verdictOf, writeRate, type Verdict } from './abTestWords';
 import { useChartTheme } from './ChartColorsProvider';
-import { parseColor, readableText } from './colors';
 import { compileGroupFunnel, compileSteps } from './compile';
 import { LazyEChart } from './LazyEChart';
 import type { AbTestGroup, ResolvedAbTest } from './resolve';
@@ -146,7 +145,7 @@ function Result({ chart, group, theme }: { chart: ResolvedAbTest; group: AbTestG
         <Group gap={6} wrap="nowrap" align="flex-start">
           <Mark verdict={verdict} theme={theme} />
           <div>
-            <Text fz={13} fw={verdict.tone === 'none' ? 400 : 600} lh="20px">
+            <Text fz={13} fw={verdict.mark === 'unclear' ? 400 : 600} lh="20px">
               {verdict.line}
             </Text>
             {verdict.users && (
@@ -161,31 +160,32 @@ function Result({ chart, group, theme }: { chart: ResolvedAbTest; group: AbTestG
   );
 }
 
-const meanings = { good: 'Better', bad: 'Worse', none: 'Not certain' };
+const meanings = { higher: 'Higher', lower: 'Lower', within: 'Within the margin', unclear: 'Not certain' };
 
-/** A check, an arrow, or a dash, so the result reads without its color. */
-function Mark({ verdict: { tone, direction }, theme }: { verdict: Verdict; theme: ChartTheme }) {
-  const color = { good: theme.positive, bad: theme.negative, none: theme.gridLine }[tone];
-  const parsed = parseColor(color);
+/**
+ * An arrow, a check, or a dash. What's sure is darker than what isn't, and
+ * there's no green or red, since Glint doesn't know which way is good.
+ */
+function Mark({ verdict: { mark }, theme }: { verdict: Verdict; theme: ChartTheme }) {
+  const sure = mark !== 'unclear';
   return (
     <Box
       role="img"
-      aria-label={meanings[tone]}
+      aria-label={meanings[mark]}
       w={20}
       h={20}
-      bg={color}
-      c={tone === 'none' || !parsed ? theme.mutedText : readableText(parsed)}
+      bg={sure ? theme.text : theme.gridLine}
+      c={sure ? theme.surface : theme.mutedText}
       style={{ borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0 }}
     >
-      {tone === 'good' ? (
-        <CheckIcon size={13} />
-      ) : tone === 'none' ? (
-        <Box w={8} h={2} bg="currentColor" />
-      ) : direction === 'up' ? (
-        <ArrowUpIcon size={13} />
-      ) : (
-        <ArrowDownIcon size={13} />
-      )}
+      {
+        {
+          higher: <ArrowUpIcon size={13} />,
+          lower: <ArrowDownIcon size={13} />,
+          within: <CheckIcon size={13} />,
+          unclear: <Box w={8} h={2} bg="currentColor" />,
+        }[mark]
+      }
     </Box>
   );
 }

@@ -2340,32 +2340,26 @@
             "numbers"
           ]
         },
-        "better": {
-          "description": "Which rates are good. Use lower for refunds, for example. The default is higher.",
-          "type": "string",
-          "enum": [
-            "higher",
-            "lower"
-          ]
-        },
         "test": {
           "description": "How each variant is compared with control.",
           "type": "object",
           "properties": {
             "show": {
-              "description": "What to show about each variant: that its rate is different from control (two-sided), higher, lower, better by at least a margin, not worse by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.",
+              "description": "What to show about each variant: that its rate is different from control (two-sided), higher, lower, higher or lower by at least a margin, not lower or not higher by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.",
               "type": "string",
               "enum": [
                 "different",
                 "higher",
                 "lower",
-                "better-by",
-                "not-worse",
+                "higher-by",
+                "lower-by",
+                "not-lower",
+                "not-higher",
                 "same"
               ]
             },
             "margin": {
-              "description": "In percentage points, so 1 is from 10% to 11%. Only for better-by, not-worse, and same, which need it.",
+              "description": "In percentage points, so 1 is from 10% to 11%. Only for higher-by, lower-by, not-lower, not-higher, and same, which need it.",
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 100

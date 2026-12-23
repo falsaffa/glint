@@ -1109,7 +1109,7 @@ export function compileSteps(chart: ResolvedAbTest, theme: ChartTheme, width: nu
   const shown = steps.length === 2 ? [1] : steps.map((_, i) => i);
   const marks = groups.map((group) => {
     const verdict = verdictOf(chart, group);
-    return !verdict || verdict.tone === 'none' ? '' : verdict.tone === 'good' ? '✓' : verdict.direction === 'up' ? '↑' : '↓';
+    return verdict ? { higher: '↑', lower: '↓', within: '✓', unclear: '' }[verdict.mark] : '';
   });
   // Without the axis, each step has a slot, and most of it is shared by the bars.
   const slot = (width - 50) / shown.length;

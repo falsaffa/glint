@@ -7,7 +7,7 @@ import { barColor, expect, madeUpWord, test } from '../support/test.ts';
 /** The first of Glint's chart colors, which the first variant has until someone chooses another. */
 const firstColor = '#7a45e0';
 
-/** A test of two new checkouts, on phones and laptops. One page wins on laptops, and it's too soon to tell on phones. */
+/** A test of two new checkouts, on phones and laptops. One page is higher on laptops, and it's too soon to tell on phones. */
 const sql = `SELECT variant, sum(visited)::int AS visited, sum(added)::int AS added, sum(paid)::int AS paid
 FROM (VALUES
   ('One page', 'Laptop', 5000, 1900, 640), ('One page', 'Phone', 1184, 389, 139),
@@ -61,10 +61,10 @@ test('a query becomes an A/B test, which is set, saved, and opened again', async
   await choose('Goal', 'paid');
   await page.getByRole('button', { name: 'Test', exact: true }).click();
   await choose('Confidence', '99%');
-  await choose('What to show', 'Not worse, within a margin');
+  await choose('What to show', 'Not lower, within a margin');
   await expect(page.getByText('This kind of test needs a margin, in points.').first()).toBeVisible();
   await page.getByRole('textbox', { name: 'Margin, in points' }).fill('1');
-  await expect(results.first()).toHaveText('Not worse');
+  await expect(results.first()).toHaveText('Not lower by 1+ points');
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Save chart' });
@@ -73,7 +73,7 @@ test('a query becomes an A/B test, which is set, saved, and opened again', async
   await expect(page).toHaveURL(/\/charts\/[0-9a-f-]+$/);
   await page.reload();
   await expectDrawn(chart.getByRole('img', { name: /^Bars of/ }), firstColor);
-  await expect(results.first()).toHaveText('Not worse');
+  await expect(results.first()).toHaveText('Not lower by 1+ points');
   await results.first().hover();
   await expect(details).toContainText('99%, one-sided');
 });

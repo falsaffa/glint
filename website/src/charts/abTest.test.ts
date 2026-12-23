@@ -8,7 +8,6 @@ const asked = (question: Question, more: Partial<Test> = {}): Test => ({
   margin: 0.01,
   confidence: 0.95,
   comparisons: 1,
-  lowerIsBetter: false,
   power: 0.8,
   detect: null,
   ...more,
@@ -114,15 +113,28 @@ describe('comparing with control', () => {
 
   test('asks each question in its own way', () => {
     const outcomes = (variant: Sample, more?: Partial<Test>) =>
-      (['different', 'higher', 'lower', 'better-by', 'not-worse', 'same'] as const).map(
+      (['different', 'higher', 'lower', 'higher-by', 'lower-by', 'not-lower', 'not-higher', 'same'] as const).map(
         (question) => compare(variant, control, asked(question, more)).outcome,
       );
-    expect(outcomes(winner)).toEqual(['shown', 'shown', 'opposite', 'shown', 'shown', 'opposite']);
-    expect(outcomes(close)).toEqual(['open', 'open', 'open', 'open', 'shown', 'open']);
-    // Where lower is better, the last three look the other way.
-    expect(outcomes(winner, { lowerIsBetter: true })).toEqual(['shown', 'shown', 'opposite', 'opposite', 'opposite', 'opposite']);
+    expect(outcomes(winner)).toEqual(['shown', 'shown', 'opposite', 'shown', 'opposite', 'shown', 'opposite', 'opposite']);
+    expect(outcomes(close)).toEqual(['open', 'open', 'open', 'open', 'opposite', 'shown', 'open', 'open']);
     const alike = sample(8420, 9087);
     expect(compare(alike, sample(8463, 9120), asked('same')).outcome).toBe('shown');
+  });
+
+  test('looks the same way up and down', () => {
+    // Counting who didn't convert turns every difference around.
+    const others = ({ users, converted }: Sample): Sample => ({ users, converted: users - converted });
+    const draw = randomizer(5);
+    for (let i = 0; i < 200; i++) {
+      const [a, b] = [draw(900, 0.13), draw(1000, 0.11)];
+      for (const [up, down] of [['higher', 'lower'], ['higher-by', 'lower-by'], ['not-lower', 'not-higher']] as const) {
+        const [one, other] = [compare(a, b, asked(up)), compare(others(a), others(b), asked(down))];
+        expect(other.outcome).toBe(one.outcome);
+        expect(other.low).toBeCloseTo(-one.high, 6);
+        expect(other.needed?.control ?? 0).toBeCloseTo(one.needed?.control ?? 0, -1);
+      }
+    }
   });
 
   test('never disagrees with its own range', () => {
@@ -133,7 +145,7 @@ describe('comparing with control', () => {
       expect(two.outcome === 'shown').toBe(two.low > 0 || two.high < 0);
       expect(two.low).toBeLessThanOrEqual(two.difference);
       expect(two.high).toBeGreaterThanOrEqual(two.difference);
-      const least = compare(a, b, asked('better-by'));
+      const least = compare(a, b, asked('higher-by'));
       expect(least.outcome === 'shown').toBe(least.low > 0.01);
       const same = compare(a, b, asked('same'));
       expect(same.outcome === 'shown').toBe(same.low > -0.01 && same.high < 0.01);
@@ -154,8 +166,8 @@ describe('comparing with control', () => {
   test('leaves one end of a one-sided range open', () => {
     expect(compare(close, control, asked('higher')).high).toBe(Infinity);
     expect(compare(close, control, asked('lower')).low).toBe(-Infinity);
-    expect(compare(close, control, asked('not-worse')).high).toBe(Infinity);
-    expect(compare(close, control, asked('not-worse', { lowerIsBetter: true, margin: 0.03 })).low).toBe(-Infinity);
+    expect(compare(close, control, asked('not-lower')).high).toBe(Infinity);
+    expect(compare(close, control, asked('not-higher', { margin: 0.03 })).low).toBe(-Infinity);
     // When it shows the opposite, the other end is the one that says so.
     const opposite = compare(winner, control, asked('lower'));
     expect(opposite.low).toBeGreaterThan(0);
@@ -182,7 +194,7 @@ describe('users needed', () => {
   test.each([
     ['a difference', { truth: 0.012, line: 0, share: 1, z: quantile(0.975) }],
     ['a difference, with half as many in the variant', { truth: 0.012, line: 0, share: 0.5, z: quantile(0.975) }],
-    ['being no worse', { truth: 0, line: -0.01, share: 1, z: quantile(0.95) }],
+    ['not being lower', { truth: 0, line: -0.01, share: 1, z: quantile(0.95) }],
   ])('gives the chance it promises of showing %s', (_name, plan) => {
     const users = Math.ceil(usersNeeded({ base: 0.105, zPower: quantile(0.8), ...plan }));
     const draw = randomizer(3);

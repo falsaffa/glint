@@ -1,9 +1,11 @@
+import { canDetect } from './config';
 import type { AbTestGroup, ResolvedAbTest } from './resolve';
 
 /*
  * An A/B test's results in words. They're kept very short, and what they leave
  * out is in the details. A result that isn't significant never says there's no
- * difference, since too few people look the same as no difference.
+ * difference, since too few people look the same as no difference. They say
+ * higher or lower, and never whether that's good or bad.
  */
 
 const minus = '−';
@@ -43,10 +45,8 @@ export function roundUp(value: number): number {
 }
 
 export interface Verdict {
-  /** Better or worse than control for sure, or else neither. */
-  tone: 'good' | 'bad' | 'none';
-  /** Which way the rate went. */
-  direction: 'up' | 'down' | 'flat';
+  /** What's sure: higher or lower than control, or that it's within the margin. Or else nothing is. */
+  mark: 'higher' | 'lower' | 'within' | 'unclear';
   /** One short line. */
   line: string;
   /** How many more users it takes to tell, if that would help. */
@@ -73,8 +73,7 @@ export function verdictOf(chart: ResolvedAbTest, group: AbTestGroup): Verdict | 
   ];
   if (result === 'too-few') {
     return {
-      tone: 'none',
-      direction: 'flat',
+      mark: 'unclear',
       line: 'Too few to test',
       users: null,
       details,
@@ -83,27 +82,42 @@ export function verdictOf(chart: ResolvedAbTest, group: AbTestGroup): Verdict | 
   }
 
   const { outcome, difference, low, high, needed } = result;
-  const { question, margin, lowerIsBetter } = test;
+  const { question, margin } = test;
   const change = writeChange(difference, control.shares[goal]!, decimals);
   const by = `${number(margin * 100)}+ points`;
   const yet = needed ? ' yet' : '';
+  const way = difference > 0 ? ('higher' as const) : ('lower' as const);
   const line = {
-    shown: { 'better-by': `Better by ${by}`, 'not-worse': 'Not worse', same: 'The same' } as Record<string, string>,
+    shown: {
+      'higher-by': `Higher by ${by}`,
+      'lower-by': `Lower by ${by}`,
+      'not-lower': `Not lower by ${by}`,
+      'not-higher': `Not higher by ${by}`,
+      same: 'The same',
+    } as Record<string, string>,
     opposite: {
       higher: 'Lower, not higher',
       lower: 'Higher, not lower',
-      'better-by': `Not ${by} better`,
-      'not-worse': 'Worse',
-      same: 'Not the same',
+      'higher-by': `Not ${by} higher`,
+      'lower-by': `Not ${by} lower`,
+      'not-lower': `Lower by ${by}`,
+      'not-higher': `Higher by ${by}`,
+      same: `${way === 'higher' ? 'Higher' : 'Lower'}, not the same`,
     } as Record<string, string>,
-    open: { 'better-by': `Not ${by} better${yet}`, 'not-worse': 'Could be worse', same: 'Could differ' } as Record<string, string>,
+    open: {
+      'higher-by': `Not ${by} higher${yet}`,
+      'lower-by': `Not ${by} lower${yet}`,
+      'not-lower': `Could be ${by} lower`,
+      'not-higher': `Could be ${by} higher`,
+      same: 'Could differ',
+    } as Record<string, string>,
   }[outcome][question];
 
-  const better: Verdict['tone'] = difference > 0 !== lowerIsBetter ? 'good' : 'bad';
-  const tone: Verdict['tone'] = {
-    shown: ['better-by', 'not-worse', 'same'].includes(question) ? ('good' as const) : better,
-    opposite: question === 'higher' || question === 'lower' ? better : question === 'not-worse' ? ('bad' as const) : ('none' as const),
-    open: 'none' as const,
+  const mark: Verdict['mark'] = {
+    shown: ['not-lower', 'not-higher', 'same'].includes(question) ? ('within' as const) : way,
+    // Not being higher by a margin doesn't say whether it's higher at all.
+    opposite: question === 'higher-by' || question === 'lower-by' ? ('unclear' as const) : way,
+    open: 'unclear' as const,
   }[outcome];
 
   const range = !Number.isFinite(high)
@@ -124,15 +138,14 @@ export function verdictOf(chart: ResolvedAbTest, group: AbTestGroup): Verdict | 
     details.push(['Corrected for', `${test.comparisons} variants`]);
   }
   if (needed) {
-    const assumed = question === 'not-worse' || question === 'same';
+    const assumed = !canDetect(question);
     details.push([
       'Users needed',
       `${number(test.power * 100)}% chance to ${assumed ? 'show it' : `detect ${writePoints(needed.truth, decimals)} points`}`,
     ]);
   }
   return {
-    tone,
-    direction: difference > 0 ? 'up' : difference < 0 ? 'down' : 'flat',
+    mark,
     line: line ?? (outcome === 'shown' ? `${change} is significant` : `${change} isn’t significant${yet}`),
     users: needed && writeUsers(needed.control, needed.variant),
     details,

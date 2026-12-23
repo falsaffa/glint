@@ -329,8 +329,7 @@ describe('the form', () => {
         steps: [{ column: 'returning_customers', label: 'All' }, { column: 'new_customers' }],
         goal: 'new_customers',
         layout: 'funnels',
-        better: 'lower',
-        test: { show: 'better-by', margin: 1, confidence: 97, detect: 1, power: 90, correct: false },
+        test: { show: 'higher-by', margin: 1, confidence: 97, detect: 1, power: 90, correct: false },
         tooltip: { show: false },
       },
     ];
@@ -683,11 +682,11 @@ describe('the form', () => {
       ...abTest,
       groups: { column: 'variant', control: 'Control', names: { Control: 'Old' } },
       goal: 'paid',
-      test: { show: 'better-by', margin: 1, detect: 2, confidence: 99 },
+      test: { show: 'higher-by', margin: 1, detect: 2, confidence: 99 },
     };
     const set = (path: (string | number)[], value: unknown) => tidyAbTest(full, setValue(full, path, value)) as AbTestChartConfig;
     expect(set(['groups', 'column'], 'other').groups).toEqual({ column: 'other' });
-    expect(set(['test', 'show'], 'not-worse').test).toEqual({ show: 'not-worse', margin: 1, confidence: 99 });
+    expect(set(['test', 'show'], 'not-lower').test).toEqual({ show: 'not-lower', margin: 1, confidence: 99 });
     expect(set(['test', 'show'], undefined).test).toEqual({ detect: 2, confidence: 99 });
     expect(tidyAbTest(full, removeItem(full, 'steps', 3))).not.toHaveProperty('goal');
     expect(tidyAbTest(full, removeItem(full, 'steps', 1))).toHaveProperty('goal', 'paid');
@@ -724,11 +723,11 @@ describe('the form', () => {
     choose('test.power', '90%');
     expect(latest.config.test).toEqual({ power: 90 });
     choose('test.power', '80%');
-    choose('test.show', 'Not worse, within a margin');
+    choose('test.show', 'Not lower, within a margin');
     expect(screen.getByText('This kind of test needs a margin, in points.')).toBeTruthy();
     expect(field(container, 'test.detect')).toBeNull();
     fireEvent.change(field(container, 'test.margin'), { target: { value: '1' } });
-    expect(latest.config.test).toEqual({ show: 'not-worse', margin: 1 });
+    expect(latest.config.test).toEqual({ show: 'not-lower', margin: 1 });
     choose('test.show', 'Different from control (two-sided)');
     expect(latest.config).toEqual(abTest);
   });
