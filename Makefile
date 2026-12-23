@@ -1,8 +1,10 @@
-.PHONY: install secrets dev stop generate migration spec test lint image
+.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
 	cd backend && go mod download
+	npm --prefix e2e ci
+	cd e2e && npx playwright install chromium
 
 secrets: ## Create the local secrets in 1Password, and register Glint with PocketID
 	./scripts/setup-secrets.sh
@@ -26,16 +28,60 @@ migration: ## Add a migration named by the time, as in `make migration name=add_
 spec: ## Add a spec named by the time, as in `make spec name=saved-views`
 	./scripts/new-spec.sh "$(name)"
 
-test: ## Run all tests
+test: test-backend test-website ## Run all tests
+
+test-backend: ## Run the Go tests, with throwaway Postgres servers
 	docker compose --profile test up --detach --wait postgres-test source-test
 	cd backend && go test -race ./...
+
+test-website: ## Run the website's tests
 	npm --prefix website test
+
+e2e: e2e-build ## Test Glint in a real browser, as a person would use it
+	cd e2e && npx playwright test
+	./scripts/check-e2e-changes.sh
+
+e2e-ui: e2e-build ## Open a window to run the browser tests one by one, and watch each step
+	cd e2e && npx playwright test --ui
+
+e2e-report: ## Open the report from the last `make e2e`, with a screenshot of each test
+	cd e2e && npx playwright show-report report
+
+e2e-repeat: e2e-build ## Run each browser test 10 times, to find any that only pass sometimes
+	cd e2e && npx playwright test --repeat-each 10 --reporter dot
+
+e2e-build:
+	$(MAKE) -j3 e2e-server e2e-website e2e-databases
+
+e2e-server:
+	cd backend && go build -o bin/glint-e2e ./cmd/glint
+
+e2e-website:
+	npm --prefix website run build -- --logLevel error
+
+e2e-databases:
+	docker compose --profile test up --detach --wait postgres-test source-test
+
+screenshots: e2e-website ## Check that charts look the same as in their screenshots
+	./scripts/screenshots.sh
+
+screenshots-update: e2e-website ## Replace the screenshots of charts that were meant to change
+	./scripts/screenshots.sh update
+
+screenshots-report: ## Open the report from the last `make screenshots`, with before, after, and the difference
+	cd e2e && npx playwright show-report visual/report
+
+check: lint test e2e screenshots ## Run every check, before a branch is done
+
+scan: ## Look for vulnerable dependencies and committed secrets, before a release
+	./scripts/scan.sh
 
 lint: ## Check formatting, types, and common mistakes
 	./scripts/check-spec-names.sh
 	cd backend && test -z "$$(gofmt -l .)" && go vet ./... && go tool staticcheck ./...
 	npm --prefix website run lint
 	cd website && npx tsc --noEmit
+	cd e2e && npx tsc
 
 image: ## Build the Docker image
 	docker build -t glint .

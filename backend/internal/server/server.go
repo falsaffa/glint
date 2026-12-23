@@ -91,7 +91,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 // a single origin. Unknown paths get index.html, which handles routing itself.
 func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/invite/") || r.URL.Path == "/healthz" {
 			api.ServeHTTP(w, r)
 			return
@@ -109,6 +109,7 @@ func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+	return withSecurityHeaders(site, web)
 }
 
 // New returns an HTTP server that also accepts HTTP/2 without TLS, which gRPC
