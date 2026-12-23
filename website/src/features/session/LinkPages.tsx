@@ -2,12 +2,19 @@ import { Alert, Anchor, Button, Card, Center, Code, Divider, Loader, Stack, Text
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
-import { createPasskey, describeLink, passkeyMessage, PasskeyError, type LinkInfo } from '../../api/passkeys';
+import {
+  createPasskey,
+  describeInvitation,
+  describeLink,
+  passkeyMessage,
+  PasskeyError,
+  type InvitationInfo,
+} from '../../api/passkeys';
 import { listSignInProviders, signInUrl, type SignInProvider } from '../../api/signIn';
 
 // These pages work without a session. They call only /auth/, never the API.
 
-/** The page a setup or sign-in link opens, in the sign-in page's card. */
+/** The page a setup link, sign-in link, or invitation opens, in the sign-in page's card. */
 function LinkCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Center mih="100vh" p="md">
@@ -23,18 +30,22 @@ function LinkCard({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Loads the link and the providers, and says if the link doesn't work. */
-function useLink(token: string) {
-  const [link, setLink] = useState<LinkInfo | 'loading' | { problem: string; reason: string }>('loading');
+/** Loads the link with describe, and the providers, and says if the link doesn't work. */
+function useLink<T>(token: string, describe: (token: string) => Promise<T>) {
+  const [link, setLink] = useState<T | 'loading' | { problem: string; reason: string }>('loading');
   const [providers, setProviders] = useState<SignInProvider[]>([]);
   useEffect(() => {
-    describeLink(token).then(setLink, (failure: unknown) =>
+    describe(token).then(setLink, (failure: unknown) =>
       setLink({ problem: passkeyMessage(failure), reason: failure instanceof PasskeyError ? failure.reason : 'failed' }),
     );
     // Without them, there's still the passkey.
     listSignInProviders().then(setProviders, () => setProviders([]));
-  }, [token]);
+  }, [token, describe]);
   return { link, providers };
+}
+
+function isProblem(link: unknown): link is { problem: string; reason: string } {
+  return typeof link === 'object' && link !== null && 'problem' in link;
 }
 
 /** Makes a passkey, then opens Glint signed in. */
@@ -74,7 +85,7 @@ function ProviderButtons({ providers, href }: { providers: SignInProvider[]; hre
 /** /setup/:token: makes Glint's first Admin. */
 export function SetupPage() {
   const { token = '' } = useParams();
-  const { link, providers } = useLink(token);
+  const { link, providers } = useLink(token, describeLink);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const passkey = usePasskeyButton(() => createPasskey({ purpose: 'setup', token, name, email }));
@@ -86,7 +97,7 @@ export function SetupPage() {
       </LinkCard>
     );
   }
-  if ('problem' in link) {
+  if (isProblem(link)) {
     return (
       <LinkCard title="Set up Glint">
         <Alert color="orange" title="This setup link doesn't work">
@@ -143,7 +154,7 @@ export function SetupPage() {
 /** /sign-in-link/:token: adds a way in for someone, such as after losing a passkey. */
 export function SignInLinkPage() {
   const { token = '' } = useParams();
-  const { link, providers } = useLink(token);
+  const { link, providers } = useLink(token, describeLink);
   const passkey = usePasskeyButton(() => createPasskey({ purpose: 'link', token }));
 
   if (link === 'loading') {
@@ -153,7 +164,7 @@ export function SignInLinkPage() {
       </LinkCard>
     );
   }
-  if ('problem' in link) {
+  if (isProblem(link)) {
     return (
       <LinkCard title="Add a way to sign in">
         <Alert color="orange" title="This sign-in link doesn't work">
@@ -180,6 +191,68 @@ export function SignInLinkPage() {
       <Text size="xs" c="dimmed">
         The link works once. {link.email && <>It&apos;s for {link.email}.</>}
       </Text>
+    </LinkCard>
+  );
+}
+
+// Why an invitation's link doesn't work.
+const invitationProblems: Record<string, { title: string; message: string }> = {
+  link_expired: { title: 'This invitation has expired', message: 'Ask an admin to send you a new one.' },
+  link_used: { title: 'This invitation was used', message: 'It works only once. If it was you, sign in.' },
+  link_invalid: {
+    title: "This invitation link doesn't work",
+    message: 'It may have been replaced by a newer one. Check for a newer email, or ask an admin to send it again.',
+  },
+};
+
+const roleNames: Record<InvitationInfo['role'], string> = { admin: 'an Admin', editor: 'an Editor', viewer: 'a Viewer' };
+
+/** /invite/:token: joins Glint with an invitation's link. The link is all it takes. */
+export function InvitePage() {
+  const { '*': token = '' } = useParams();
+  const { link, providers } = useLink(token, describeInvitation);
+  const passkey = usePasskeyButton(() => createPasskey({ purpose: 'invite', token }));
+
+  if (link === 'loading') {
+    return (
+      <LinkCard title="Join Glint">
+        <Loader size="sm" aria-label="Checking the invitation" />
+      </LinkCard>
+    );
+  }
+  if (isProblem(link)) {
+    const problem = invitationProblems[link.reason] ?? {
+      title: "Glint couldn't open your invitation",
+      message: 'Try the link again in a few minutes.',
+    };
+    return (
+      <LinkCard title="Join Glint">
+        <Alert color="orange" title={problem.title}>
+          {problem.message} <Anchor href="/">Sign in</Anchor>
+        </Alert>
+      </LinkCard>
+    );
+  }
+  return (
+    <LinkCard title="Join Glint">
+      <Text>
+        {link.invitedBy || 'An admin'} invited you to join as {roleNames[link.role] ?? 'a member'}.
+      </Text>
+      <Text size="sm" c="dimmed">
+        The invitation is for {link.name}, {link.email}.
+      </Text>
+      {passkey.problem && (
+        <Alert color="red" title="You haven't joined yet">
+          {passkey.problem}
+        </Alert>
+      )}
+      <Button onClick={() => void passkey.run()} loading={passkey.busy} fullWidth>
+        Create a passkey
+      </Button>
+      <Text size="xs" c="dimmed">
+        A passkey signs you in with your fingerprint, face, or device PIN. Glint never stores a password.
+      </Text>
+      <ProviderButtons providers={providers} href={(p) => signInUrl(p, { invite: token })} />
     </LinkCard>
   );
 }

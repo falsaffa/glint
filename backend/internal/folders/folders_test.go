@@ -41,7 +41,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
 	store := auth.NewStore(f.pool)
-	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	id := auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
 	token, err := store.SignIn(t.Context(), id)
 	if errors.Is(err, auth.ErrNotInvited) {
 		// Glint is invitation only, so add them first. A new Glint's first

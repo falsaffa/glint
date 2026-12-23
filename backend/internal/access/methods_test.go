@@ -74,7 +74,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	}
 	store := auth.NewStore(pool)
 	as := func(subject string, role auth.Role) context.Context {
-		identity := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+		identity := auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
 		if _, err := store.AddUser(ctx, identity, role); err != nil {
 			t.Fatal(err)
 		}

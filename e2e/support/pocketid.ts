@@ -5,7 +5,7 @@ import { createServer, type Server } from 'node:http';
 
 import { admin, pocketIDPort, pocketIDURL } from './settings.ts';
 
-export const client = { id: 'glint-e2e', secret: 'only-for-tests', apiKey: 'only-for-tests' };
+export const client = { id: 'glint-e2e', secret: 'only-for-tests' };
 
 interface Attempt {
   email: string;
@@ -39,14 +39,6 @@ export function startPocketID(): Promise<Server> {
           response_types_supported: ['code'],
           subject_types_supported: ['public'],
         });
-      case '/api/admin/users': {
-        // Everyone has an account already, so Glint never needs to make one. Their email is their ID.
-        const email = url.searchParams.get('search');
-        if (req.method !== 'GET' || req.headers['x-api-key'] !== client.apiKey || !email) {
-          return json({ error: 'not supported' }, 400);
-        }
-        return json({ data: [{ id: email, email }] });
-      }
       case '/keys':
         return json({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'e2e', alg: 'RS256', use: 'sig' }] });
       case '/authorize': {

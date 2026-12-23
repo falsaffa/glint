@@ -17,60 +17,10 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/email"
-	"github.com/falsaffa/glint/backend/internal/pocketid"
 	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
 )
-
-// fakePocketID keeps users in memory, as PocketID's admin API would.
-type fakePocketID struct {
-	mu       sync.Mutex
-	users    map[string]pocketid.User
-	passkeys map[string]bool
-	codes    int
-	deleted  []string
-}
-
-func (p *fakePocketID) FindByEmail(_ context.Context, address string) (pocketid.User, bool, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, u := range p.users {
-		if strings.EqualFold(u.Email, address) {
-			return u, true, nil
-		}
-	}
-	return pocketid.User{}, false, nil
-}
-
-func (p *fakePocketID) Create(_ context.Context, _, address string) (pocketid.User, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	u := pocketid.User{ID: "pid-" + strings.ToLower(address), Email: address}
-	p.users[u.ID] = u
-	return u, nil
-}
-
-func (p *fakePocketID) HasPasskey(_ context.Context, id string) (bool, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.passkeys[id], nil
-}
-
-func (p *fakePocketID) LoginCode(context.Context, string) (string, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.codes++
-	return "code", nil
-}
-
-func (p *fakePocketID) Delete(_ context.Context, id string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	delete(p.users, id)
-	p.deleted = append(p.deleted, id)
-	return nil
-}
 
 // outbox keeps the email that would be sent.
 type outbox struct {
@@ -108,10 +58,9 @@ func (o *outbox) lastLink(t *testing.T) string {
 
 type fixture struct {
 	*settings.Service
-	pool     *pgxpool.Pool
-	auth     *auth.Store
-	pocketID *fakePocketID
-	outbox   *outbox
+	pool   *pgxpool.Pool
+	auth   *auth.Store
+	outbox *outbox
 	// admin is a context for requests by the first user, an Admin.
 	admin context.Context
 }
@@ -128,13 +77,12 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f := &fixture{
-		pool:     pool,
-		auth:     auth.NewStore(pool),
-		pocketID: &fakePocketID{users: map[string]pocketid.User{}, passkeys: map[string]bool{}},
-		outbox:   &outbox{},
+		pool:   pool,
+		auth:   auth.NewStore(pool),
+		outbox: &outbox{},
 	}
 	f.Service = &settings.Service{
-		Store: settings.NewStore(pool), PocketID: f.pocketID, Email: f.outbox,
+		Store: settings.NewStore(pool), Email: f.outbox,
 		BaseURL: &url.URL{Scheme: "https", Host: "glint.example.com"}, SignInLinks: f.auth,
 	}
 	// A new Glint's first Admin comes from its setup link.
@@ -143,22 +91,33 @@ func newFixture(t *testing.T) *fixture {
 }
 
 func identity(subject string) auth.Identity {
-	return auth.Identity{Provider: settings.Provider, Subject: subject, Email: subject + "@example.com", Name: subject}
+	return auth.Identity{Issuer: "https://id.example.com", Subject: subject, Email: subject + "@example.com", Name: subject}
 }
 
 // signIn signs someone in, and returns a context for their requests.
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
-	return f.accept(t, subject, "")
-}
-
-// accept is signIn for someone who opened an invitation's link.
-func (f *fixture) accept(t *testing.T, subject, link string) context.Context {
-	t.Helper()
-	token, err := f.auth.SignInInvited(t.Context(), identity(subject), token(link))
+	token, err := f.auth.SignIn(t.Context(), identity(subject))
 	if err != nil {
 		t.Fatalf("sign in %s: %v", subject, err)
 	}
+	return f.session(t, token)
+}
+
+// accept is signIn for someone who opened an invitation's link, and joins
+// with the identity provider.
+func (f *fixture) accept(t *testing.T, subject, link string) context.Context {
+	t.Helper()
+	token, err := f.auth.JoinWithIdentity(t.Context(), identity(subject), token(link))
+	if err != nil {
+		t.Fatalf("join as %s: %v", subject, err)
+	}
+	return f.session(t, token)
+}
+
+// session returns a context for requests with a session's token.
+func (f *fixture) session(t *testing.T, token string) context.Context {
+	t.Helper()
 	user, err := f.auth.UserByToken(t.Context(), token)
 	if err != nil {
 		t.Fatal(err)
@@ -212,85 +171,79 @@ func TestInvitationGivesItsRole(t *testing.T) {
 	if !res.Emailed || res.Link != f.outbox.lastLink(t) || !strings.HasPrefix(res.Link, "https://glint.example.com/invite/") {
 		t.Fatalf("got %+v", res)
 	}
-	subject := "pid-ada@example.com"
-	if _, ok := f.pocketID.users[subject]; !ok {
-		t.Fatal("no PocketID user was made")
-	}
 	if got := f.users(t).Invitations; len(got) != 1 || got[0].Email != "ada@example.com" || got[0].InvitedBy != "admin" {
 		t.Fatalf("got %v", got)
 	}
 
-	// Someone new gets a login code to add a passkey with.
-	code, err := f.Open(t.Context(), token(res.Link))
-	if err != nil || code != "code" {
-		t.Fatalf("got %q, %v", code, err)
-	}
-	// Having added one, they sign in as usual.
-	f.pocketID.passkeys[subject] = true
-	if code, err := f.Open(t.Context(), token(res.Link)); err != nil || code != "" {
-		t.Fatalf("got %q, %v", code, err)
+	// Its page says what it's for.
+	invitation, err := f.auth.Invitation(t.Context(), token(res.Link))
+	if err != nil || invitation.Name != "Ada Lovelace" || invitation.Email != "ada@example.com" ||
+		invitation.Role != auth.RoleViewer || invitation.InvitedBy != "admin" {
+		t.Fatalf("got %+v, %v", invitation, err)
 	}
 
-	ada := f.accept(t, subject, res.Link)
-	if user := auth.CurrentUser(ada); user.Role != auth.RoleViewer || user.Name != subject {
+	ada := f.accept(t, "ada", res.Link)
+	if user := auth.CurrentUser(ada); user.Role != auth.RoleViewer || user.Name != "ada" {
 		t.Fatalf("got %+v", user)
 	}
-	if _, err := f.Open(t.Context(), token(res.Link)); !errors.Is(err, auth.ErrInviteUsed) {
+	if _, err := f.auth.Invitation(t.Context(), token(res.Link)); !errors.Is(err, auth.ErrLinkUsed) {
 		t.Fatalf("a used link: %v", err)
+	}
+	if _, err := f.auth.JoinWithIdentity(t.Context(), identity("ada-again"), token(res.Link)); !errors.Is(err, auth.ErrLinkUsed) {
+		t.Fatalf("joining with a used link: %v", err)
 	}
 	if got := f.users(t); len(got.Invitations) != 0 || len(got.Users) != 2 {
 		t.Fatalf("got %v", got)
 	}
+	// After that, they sign in as anyone does.
+	f.signIn(t, "ada")
 }
 
-func TestAnExistingPocketIDUserIsUsed(t *testing.T) {
+// The link is the proof. Someone at the identity provider may have any email,
+// so the invited one proves nothing, and they needn't use it.
+func TestTheLinkIsTheProof(t *testing.T) {
 	f := newFixture(t)
-	f.pocketID.users["existing"] = pocketid.User{ID: "existing", Email: "Ben@Example.com"}
-	res := f.invite(t, "Ben", "ben@example.com", glintv1.Role_ROLE_EDITOR)
-	if len(f.pocketID.users) != 1 {
-		t.Fatal("made a second PocketID user")
-	}
-	// They have a passkey already, so they go straight to signing in.
-	if code, err := f.Open(t.Context(), token(res.Link)); err != nil || code != "" {
-		t.Fatalf("got %q, %v", code, err)
-	}
-	if role := auth.CurrentUser(f.accept(t, "existing", res.Link)).Role; role != auth.RoleEditor {
-		t.Fatalf("got %s", role)
-	}
-
-	// Revoking an invitation for a PocketID user Glint didn't make leaves them alone.
-	f.pocketID.users["other"] = pocketid.User{ID: "other", Email: "cy@example.com"}
-	cy := f.invite(t, "Cy", "cy@example.com", glintv1.Role_ROLE_EDITOR)
-	if _, err := f.RevokeInvitation(f.admin, connect.NewRequest(&glintv1.RevokeInvitationRequest{Id: cy.Invitation.Id})); err != nil {
+	boss := f.invite(t, "Boss", "boss@example.com", glintv1.Role_ROLE_ADMIN)
+	replaced := boss.Link
+	if _, err := f.ResendInvitation(f.admin, connect.NewRequest(&glintv1.ResendInvitationRequest{Id: boss.Invitation.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.pocketID.deleted) != 0 {
-		t.Fatalf("deleted %v", f.pocketID.deleted)
+	mallory := auth.Identity{Issuer: "https://id.example.com", Subject: "mallory", Email: "boss@example.com", Name: "Mallory"}
+	if _, err := f.auth.SignIn(t.Context(), mallory); !errors.Is(err, auth.ErrNotInvited) {
+		t.Errorf("without the link: %v", err)
 	}
-}
-
-// PocketID may let people change their own email, so having the one that was
-// invited proves nothing.
-func TestTakingAnInvitedEmailIsNotEnough(t *testing.T) {
-	f := newFixture(t)
-	f.pocketID.users["mallory"] = pocketid.User{ID: "mallory", Email: "boss@example.com"}
-	first := f.invite(t, "Boss", "boss@example.com", glintv1.Role_ROLE_ADMIN)
-	other := f.invite(t, "Ada", "ada@example.com", glintv1.Role_ROLE_ADMIN)
-	if _, err := f.ResendInvitation(f.admin, connect.NewRequest(&glintv1.ResendInvitationRequest{Id: first.Invitation.Id})); err != nil {
-		t.Fatal(err)
+	if _, err := f.auth.JoinWithIdentity(t.Context(), mallory, token(replaced)); !errors.Is(err, auth.ErrLinkUnknown) {
+		t.Errorf("with a replaced link: %v", err)
 	}
-	for name, link := range map[string]string{"no link": "", "a replaced link": first.Link, "someone else's link": other.Link} {
-		if _, err := f.auth.SignInInvited(t.Context(), identity("mallory"), token(link)); !errors.Is(err, auth.ErrNeedsInviteLink) {
-			t.Errorf("%s: got %v", name, err)
-		}
-	}
-	if got := f.users(t); len(got.Users) != 1 || len(got.Invitations) != 2 {
+	if got := f.users(t); len(got.Users) != 1 || len(got.Invitations) != 1 {
 		t.Fatalf("got %v", got)
 	}
-	// Someone who isn't invited can't use a link that was passed on.
-	if _, err := f.auth.SignInInvited(t.Context(), identity("stranger"), token(other.Link)); !errors.Is(err, auth.ErrNotInvited) {
-		t.Fatalf("got %v", err)
+
+	// With the link, the account takes the provider's name and email, and
+	// the invitation's where it gives none.
+	ada := f.invite(t, "Ada Lovelace", "ada@example.com", glintv1.Role_ROLE_EDITOR)
+	alias := auth.Identity{Issuer: "https://id.example.com", Subject: "ada", Email: "ada.l@example.org"}
+	session, err := f.auth.JoinWithIdentity(t.Context(), alias, token(ada.Link))
+	if err != nil {
+		t.Fatal(err)
 	}
+	if user := auth.CurrentUser(f.session(t, session)); user.Email != "ada.l@example.org" || user.Name != "Ada Lovelace" || user.Role != auth.RoleEditor {
+		t.Fatalf("got %+v", user)
+	}
+}
+
+// Someone who uses Glint already, opening an invitation's link, signs in to
+// their own account, and leaves the invitation for whoever it's for.
+func TestPeopleWithAnAccountKeepIt(t *testing.T) {
+	f := newFixture(t)
+	res := f.invite(t, "Ada", "ada@example.com", glintv1.Role_ROLE_ADMIN)
+	if user := auth.CurrentUser(f.accept(t, "admin", res.Link)); user.Name != "admin" {
+		t.Fatalf("got %+v", user)
+	}
+	if got := f.users(t); len(got.Users) != 1 || len(got.Invitations) != 1 {
+		t.Fatalf("got %v", got)
+	}
+	f.accept(t, "ada", res.Link)
 }
 
 func TestNewLinksReplaceOldOnes(t *testing.T) {
@@ -307,11 +260,11 @@ func TestNewLinksReplaceOldOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, old := range []string{first.Link, resent} {
-		if _, err := f.Open(t.Context(), token(old)); !errors.Is(err, auth.ErrInviteUnknown) {
+		if _, err := f.auth.Invitation(t.Context(), token(old)); !errors.Is(err, auth.ErrLinkUnknown) {
 			t.Errorf("an old link: %v", err)
 		}
 	}
-	if _, err := f.Open(t.Context(), token(copied.Msg.Link)); err != nil {
+	if _, err := f.auth.Invitation(t.Context(), token(copied.Msg.Link)); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.outbox.sent) != 2 {
@@ -319,30 +272,20 @@ func TestNewLinksReplaceOldOnes(t *testing.T) {
 	}
 }
 
-func TestRevokingDeletesTheUnusedPocketIDUser(t *testing.T) {
+func TestRevokedInvitationsDontWork(t *testing.T) {
 	f := newFixture(t)
 	res := f.invite(t, "Ada", "ada@example.com", glintv1.Role_ROLE_EDITOR)
 	if _, err := f.RevokeInvitation(f.admin, connect.NewRequest(&glintv1.RevokeInvitationRequest{Id: res.Invitation.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.pocketID.deleted) != 1 {
-		t.Fatalf("deleted %v", f.pocketID.deleted)
-	}
-	if _, err := f.Open(t.Context(), token(res.Link)); !errors.Is(err, auth.ErrInviteUnknown) {
+	if _, err := f.auth.Invitation(t.Context(), token(res.Link)); !errors.Is(err, auth.ErrLinkUnknown) {
 		t.Fatalf("a revoked link: %v", err)
 	}
-	if _, err := f.auth.SignIn(t.Context(), identity("pid-ada@example.com")); !errors.Is(err, auth.ErrNotInvited) {
+	if _, err := f.auth.JoinWithIdentity(t.Context(), identity("ada"), token(res.Link)); !errors.Is(err, auth.ErrLinkUnknown) {
 		t.Fatalf("got %v", err)
 	}
-
-	// Once they've added a passkey, they may use PocketID for other apps.
-	res = f.invite(t, "Ben", "ben@example.com", glintv1.Role_ROLE_EDITOR)
-	f.pocketID.passkeys["pid-ben@example.com"] = true
-	if _, err := f.RevokeInvitation(f.admin, connect.NewRequest(&glintv1.RevokeInvitationRequest{Id: res.Invitation.Id})); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.pocketID.deleted) != 1 {
-		t.Fatalf("deleted %v", f.pocketID.deleted)
+	if _, err := f.RevokeInvitation(f.admin, connect.NewRequest(&glintv1.RevokeInvitationRequest{Id: res.Invitation.Id})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("revoking again: %v", err)
 	}
 }
 
@@ -352,17 +295,17 @@ func TestExpiredInvitationsDontWork(t *testing.T) {
 	if _, err := f.pool.Exec(t.Context(), `UPDATE invitations SET expires_at = now() - interval '1 second'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Open(t.Context(), token(res.Link)); !errors.Is(err, auth.ErrInviteExpired) {
+	if _, err := f.auth.Invitation(t.Context(), token(res.Link)); !errors.Is(err, auth.ErrLinkExpired) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := f.auth.SignIn(t.Context(), identity("pid-ada@example.com")); !errors.Is(err, auth.ErrNotInvited) {
+	if _, err := f.auth.JoinWithIdentity(t.Context(), identity("ada"), token(res.Link)); !errors.Is(err, auth.ErrLinkExpired) {
 		t.Fatalf("got %v", err)
 	}
 	// Resending makes it work again.
 	if _, err := f.ResendInvitation(f.admin, connect.NewRequest(&glintv1.ResendInvitationRequest{Id: res.Invitation.Id})); err != nil {
 		t.Fatal(err)
 	}
-	f.accept(t, "pid-ada@example.com", f.outbox.lastLink(t))
+	f.accept(t, "ada", f.outbox.lastLink(t))
 }
 
 func TestOneInvitationPerPerson(t *testing.T) {
@@ -374,12 +317,6 @@ func TestOneInvitationPerPerson(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeAlreadyExists {
 			t.Errorf("%s: %v", address, err)
 		}
-	}
-	// A PocketID user who already uses Glint under another email.
-	f.pocketID.users["ben"] = pocketid.User{ID: "ben", Email: "benjamin@example.com"}
-	_, err := f.CreateInvitation(f.admin, connect.NewRequest(&glintv1.CreateInvitationRequest{Name: "Ben", Email: "benjamin@example.com", Role: glintv1.Role_ROLE_EDITOR}))
-	if connect.CodeOf(err) != connect.CodeAlreadyExists {
-		t.Errorf("got %v", err)
 	}
 }
 
@@ -395,10 +332,10 @@ func TestInvitationsAreChecked(t *testing.T) {
 			t.Errorf("%v: %v", in, err)
 		}
 	}
-	f.PocketID = nil
-	_, err := f.CreateInvitation(f.admin, connect.NewRequest(&glintv1.CreateInvitationRequest{Name: "Ada", Email: "ada@example.com", Role: glintv1.Role_ROLE_EDITOR}))
-	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("without an API key: %v", err)
+	for _, token := range []string{"", "unknown", strings.Repeat("x", 101)} {
+		if _, err := f.auth.Invitation(t.Context(), token); !errors.Is(err, auth.ErrLinkUnknown) {
+			t.Errorf("%q: %v", token, err)
+		}
 	}
 }
 

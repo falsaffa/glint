@@ -55,7 +55,9 @@ service SettingsService {
     option (mcp) = {hidden_because: "Only people administer Glint."};
   }
 
-  // Sets up the person's PocketID account and emails them a link.
+  // Invites someone, and emails them the invitation's link if Glint sends
+  // email. The link alone lets them join, with a passkey or with the
+  // identity provider.
   rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {
     option (mcp) = {hidden_because: "Only people administer Glint."};
   }
@@ -218,8 +220,9 @@ message ListUsersResponse {
   repeated Invitation invitations = 2;
   // Without email, admins send invitation links themselves.
   bool email_configured = 3;
-  // Without PocketID's API key, Glint can't invite anyone.
-  bool invitations_configured = 4;
+  // invitations_configured: inviting no longer needs PocketID's API key.
+  reserved 4;
+  reserved "invitations_configured";
 }
 
 message UpdateUserRequest {

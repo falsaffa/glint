@@ -43,7 +43,7 @@ func TestAdminsReachEverything(t *testing.T) {
 	}
 	users := auth.NewStore(pool)
 	as := func(subject string, role auth.Role) context.Context {
-		identity := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+		identity := auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
 		if _, err := users.AddUser(ctx, identity, role); err != nil {
 			t.Fatal(err)
 		}

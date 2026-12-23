@@ -449,6 +449,61 @@ func TestSignInLinksAddAWayIn(t *testing.T) {
 	}
 }
 
+func TestJoiningWithAPasskey(t *testing.T) {
+	a := newApp(t)
+	a.signIn(t, browser(t))
+	a.invite(t, "ben-link", "Ben", "ben@example.com", "editor")
+	_, err := a.pool.Exec(t.Context(), `
+		WITH g AS (INSERT INTO groups (name) VALUES ('Sales') RETURNING id)
+		INSERT INTO invitation_groups (invitation_id, group_id) SELECT invitations.id, g.id FROM invitations, g`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	k := newAuthenticator(t, a.url)
+	client := browser(t)
+	if status, body := a.register(t, client, k, map[string]string{"purpose": "invite", "token": "ben-link"}); status != http.StatusOK {
+		t.Fatalf("joining: %d %s", status, body)
+	}
+	user, err := a.currentUser(t, client)
+	if err != nil || user.Name != "Ben" || user.Email != "ben@example.com" || user.Role != glintv1.Role_ROLE_EDITOR {
+		t.Fatalf("got %v, %v", user, err)
+	}
+	var groups int
+	err = a.pool.QueryRow(t.Context(), `
+		SELECT count(*) FROM group_members m JOIN groups g ON g.id = m.group_id WHERE g.name = 'Sales' AND m.user_id = $1`,
+		user.Id).Scan(&groups)
+	if err != nil || groups != 1 {
+		t.Fatalf("in %d groups: %v", groups, err)
+	}
+	// The passkey signs them in from then on.
+	if status, body := a.passkeySignIn(t, browser(t), k); status != http.StatusOK {
+		t.Fatalf("signing in: %d %s", status, body)
+	}
+
+	// The link works once.
+	if status, body := a.register(t, browser(t), newAuthenticator(t, a.url), map[string]string{"purpose": "invite", "token": "ben-link"}); status == http.StatusOK || reason(body) != "link_used" {
+		t.Fatalf("a used link: %d %s", status, body)
+	}
+	// One revoked between starting and finishing doesn't work either.
+	a.invite(t, "cy-link", "Cy", "cy@example.com", "viewer")
+	cy := browser(t)
+	status, options := post(t, cy, a.url+"/auth/passkey/register/start", []byte(`{"purpose":"invite","token":"cy-link"}`))
+	if status != http.StatusOK {
+		t.Fatalf("starting: %d %s", status, options)
+	}
+	if _, err := a.pool.Exec(t.Context(), `DELETE FROM invitations WHERE used_at IS NULL`); err != nil {
+		t.Fatal(err)
+	}
+	answer := newAuthenticator(t, a.url).create(t, options)
+	if status, body := post(t, cy, a.url+"/auth/passkey/register/finish?purpose=invite", answer); status == http.StatusOK || reason(body) != "link_invalid" {
+		t.Fatalf("a revoked invitation: %d %s", status, body)
+	}
+	if a.count(t, "users") != 2 {
+		t.Fatalf("%d users", a.count(t, "users"))
+	}
+}
+
 func TestPeopleManageTheirWaysIn(t *testing.T) {
 	a := newApp(t)
 	k := newAuthenticator(t, a.url)

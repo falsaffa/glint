@@ -22,7 +22,7 @@ const (
 // as adds a user with a role, and returns a context for their requests.
 func (f *fixture) as(t *testing.T, subject string, role auth.Role) context.Context {
 	t.Helper()
-	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}, role); err != nil {
+	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}, role); err != nil {
 		t.Fatal(err)
 	}
 	return f.signIn(t, subject)

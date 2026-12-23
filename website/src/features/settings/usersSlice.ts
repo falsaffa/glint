@@ -97,7 +97,6 @@ interface UsersState {
   groupsError: string | null;
   invitations: Invitation[];
   emailConfigured: boolean;
-  invitationsConfigured: boolean;
   error: string | null;
 }
 
@@ -107,7 +106,6 @@ const initialState: UsersState = {
   groupsError: null,
   invitations: [],
   emailConfigured: false,
-  invitationsConfigured: false,
   error: null,
 };
 
@@ -118,7 +116,6 @@ export const fetchUsers = createAsyncThunk('users/fetch', async (_: void, api) =
       users: res.users.map(toAccount),
       invitations: res.invitations.map((m) => toInvitation(m)),
       emailConfigured: res.emailConfigured,
-      invitationsConfigured: res.invitationsConfigured,
     };
   } catch (error) {
     return api.rejectWithValue(errorMessage(error));

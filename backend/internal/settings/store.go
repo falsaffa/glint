@@ -61,18 +61,14 @@ type Account struct {
 
 // Invitation is an invitation not yet used.
 type Invitation struct {
-	ID       string
-	Name     string
-	Email    string
-	Role     auth.Role
-	Provider string
-	Subject  string
-	// SubjectCreated is true when Glint made the PocketID user.
-	SubjectCreated bool
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
-	InvitedBy      string
-	UsedAt         *time.Time
+	ID        string
+	Name      string
+	Email     string
+	Role      auth.Role
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	InvitedBy string
+	UsedAt    *time.Time
 	// Groups are those they join on accepting it.
 	Groups []GroupRef
 }
@@ -200,16 +196,10 @@ func (s *Store) Reactivate(ctx context.Context, id string) (Account, error) {
 	return scanAccount(s.pool.QueryRow(ctx, `UPDATE users SET deactivated_at = NULL WHERE id = $1 RETURNING `+accountColumns, id))
 }
 
-// HasAccount reports whether someone uses Glint with this email, or with this
-// identity.
-func (s *Store) HasAccount(ctx context.Context, email, provider, subject string) (bool, error) {
+// HasAccount reports whether someone uses Glint with this email.
+func (s *Store) HasAccount(ctx context.Context, email string) (bool, error) {
 	var found bool
-	err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT FROM users WHERE lower(email) = lower($1)
-			UNION ALL
-			SELECT FROM identities WHERE issuer = $2 AND subject = $3
-		)`, email, provider, subject).Scan(&found)
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT FROM users WHERE lower(email) = lower($1))`, email).Scan(&found)
 	return found, err
 }
 
@@ -221,8 +211,7 @@ func (s *Store) IsInvited(ctx context.Context, email string) (bool, error) {
 }
 
 const invitationColumns = `
-	invitations.id, invitations.name, invitations.email, invitations.role, invitations.provider,
-	invitations.subject, invitations.subject_created, invitations.created_at, invitations.expires_at,
+	invitations.id, invitations.name, invitations.email, invitations.role, invitations.created_at, invitations.expires_at,
 	coalesce(inviter.name, ''), invitations.used_at,
 	ARRAY(SELECT g.id::text FROM invitation_groups ig JOIN groups g ON g.id = ig.group_id
 		WHERE ig.invitation_id = invitations.id ORDER BY lower(g.name), g.id),
@@ -236,7 +225,7 @@ func scanInvitation(row pgx.Row) (Invitation, error) {
 		i          Invitation
 		ids, names []string
 	)
-	err := row.Scan(&i.ID, &i.Name, &i.Email, &i.Role, &i.Provider, &i.Subject, &i.SubjectCreated,
+	err := row.Scan(&i.ID, &i.Name, &i.Email, &i.Role,
 		&i.CreatedAt, &i.ExpiresAt, &i.InvitedBy, &i.UsedAt, &ids, &names)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Invitation{}, ErrNotFound
@@ -265,21 +254,15 @@ func (s *Store) Invitation(ctx context.Context, id string) (Invitation, error) {
 		WHERE invitations.id = $1 AND invitations.used_at IS NULL`, id))
 }
 
-// InvitationByToken returns the invitation a link's token belongs to, used or not.
-func (s *Store) InvitationByToken(ctx context.Context, tokenHash []byte) (Invitation, error) {
-	return scanInvitation(s.pool.QueryRow(ctx, `SELECT `+invitationColumns+invitationFrom+`
-		WHERE invitations.token_hash = $1`, tokenHash))
-}
-
 // CreateInvitation saves an invitation, whose link lasts until expires.
 func (s *Store) CreateInvitation(ctx context.Context, i Invitation, groupIDs []string, invitedBy string, tokenHash []byte, expires time.Time) (Invitation, error) {
 	var id string
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `
-			INSERT INTO invitations (name, email, role, provider, subject, subject_created, token_hash, expires_at, invited_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			INSERT INTO invitations (name, email, role, token_hash, expires_at, invited_by)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			RETURNING id`,
-			i.Name, i.Email, i.Role, i.Provider, i.Subject, i.SubjectCreated, tokenHash, expires, invitedBy,
+			i.Name, i.Email, i.Role, tokenHash, expires, invitedBy,
 		).Scan(&id)
 		if err != nil {
 			return err
@@ -368,15 +351,4 @@ func (s *Store) DeleteInvitation(ctx context.Context, id string) error {
 		return ErrNotFound
 	}
 	return nil
-}
-
-// SubjectInvitedElsewhere reports whether another open invitation names the
-// same PocketID user, so revoking one mustn't delete it.
-func (s *Store) SubjectInvitedElsewhere(ctx context.Context, i Invitation) (bool, error) {
-	var found bool
-	err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT FROM invitations WHERE provider = $1 AND subject = $2 AND id <> $3 AND used_at IS NULL
-		)`, i.Provider, i.Subject, i.ID).Scan(&found)
-	return found, err
 }

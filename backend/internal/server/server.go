@@ -93,7 +93,7 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
 	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/invite/") || r.URL.Path == "/healthz" {
+		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" {
 			api.ServeHTTP(w, r)
 			return
 		}

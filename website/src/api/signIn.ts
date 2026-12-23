@@ -23,8 +23,8 @@ export async function isSetUp(): Promise<boolean> {
   return ((await response.json()) as { setUp: boolean }).setUp;
 }
 
-/** Signs in with the provider. With a setup or sign-in link's token, it uses that link. */
-export function signInUrl(provider: SignInProvider, link?: { setup: string } | { link: string }) {
+/** Signs in with the provider. With a setup link's, sign-in link's, or invitation's token, it uses that link. */
+export function signInUrl(provider: SignInProvider, link?: { setup: string } | { link: string } | { invite: string }) {
   const url = `/auth/${provider.name}/login`;
   if (!link) {
     return url;

@@ -61,7 +61,7 @@ func (a *Auth) CheckAppToken(ctx context.Context, raw, audience string) (AppToke
 		if err := token.Claims(&claims); err != nil {
 			return AppToken{}, fmt.Errorf("read access token: %w", err)
 		}
-		user, err := a.store.recentUser(ctx, p.Name, token.Subject)
+		user, err := a.store.recentUser(ctx, p.IssuerURL, token.Subject)
 		if err != nil {
 			return AppToken{}, err
 		}

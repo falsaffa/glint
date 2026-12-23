@@ -19,8 +19,9 @@ test('someone adds a passkey on their Account page, and signs in with it', async
   const page = await context.newPage();
   await addPasskeyDevice(page);
 
-  // They join with the provider, as before.
+  // They join with the provider.
   await page.goto(link);
+  await page.getByRole('link', { name: 'Continue with PocketID' }).click();
   await expect(page.getByRole('link', { name: /^Continue as/ })).toBeVisible();
   const authorize = new URL(page.url());
   authorize.searchParams.set('email', person.email);

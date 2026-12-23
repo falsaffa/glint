@@ -97,7 +97,7 @@ beforeEach(() => {
   }
   api.getCurrentUser.mockResolvedValue({ user: { id: 'u1', name: 'Ada', email: 'ada@example.com', role: Role.ADMIN } });
   api.getGeneral.mockResolvedValue({ general: { topLevelFolders: TopLevelFolders.EDITORS } });
-  api.listUsers.mockResolvedValue({ users: [ada, ben], invitations: [cy], emailConfigured: true, invitationsConfigured: true });
+  api.listUsers.mockResolvedValue({ users: [ada, ben], invitations: [cy], emailConfigured: true });
   api.listConnections.mockResolvedValue({ connections: [] });
   api.listGroups.mockResolvedValue({ groups: [everyone, finance] });
   api.getGroup.mockImplementation(({ id }: { id: string }) =>
@@ -191,7 +191,7 @@ test('deactivating asks first', async () => {
 });
 
 test('inviting without email shows the link to send', async () => {
-  api.listUsers.mockResolvedValue({ users: [ada], invitations: [], emailConfigured: false, invitationsConfigured: true });
+  api.listUsers.mockResolvedValue({ users: [ada], invitations: [], emailConfigured: false });
   api.createInvitation.mockResolvedValue({ invitation: cy, link: 'https://glint.example.com/invite/abc', emailed: false });
   await renderSettings('/settings/users');
   expect(await screen.findByText("Email isn't set up")).toBeTruthy();
@@ -229,18 +229,18 @@ test('copying a link warns that the old one stops working', async () => {
 });
 
 test('without email, Resend is unavailable', async () => {
-  api.listUsers.mockResolvedValue({ users: [ada], invitations: [cy], emailConfigured: false, invitationsConfigured: true });
+  api.listUsers.mockResolvedValue({ users: [ada], invitations: [cy], emailConfigured: false });
   await renderSettings('/settings/users');
   fireEvent.click(await screen.findByRole('button', { name: 'Actions for the invitation to Cy' }));
   const resend = await screen.findByRole('menuitem', { name: 'Resend' });
   expect(resend.hasAttribute('disabled') || resend.getAttribute('data-disabled') === 'true').toBe(true);
 });
 
-test('without the PocketID API key, nobody can be invited', async () => {
-  api.listUsers.mockResolvedValue({ users: [ada], invitations: [], emailConfigured: true, invitationsConfigured: false });
+test('inviting needs nothing set up beyond Glint', async () => {
+  api.listUsers.mockResolvedValue({ users: [ada], invitations: [], emailConfigured: true });
   await renderSettings('/settings/users');
-  expect(await screen.findByText("Inviting isn't set up")).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Invite' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Invite' })).disabled).toBe(false);
+  expect(screen.queryByText("Inviting isn't set up")).toBeNull();
 });
 
 test('Users shows how each person signs in, and makes a sign-in link', async () => {
@@ -248,7 +248,6 @@ test('Users shows how each person signs in, and makes a sign-in link', async () 
     users: [{ ...ada, passkeys: 2, identities: 0 }, { ...ben, passkeys: 0, identities: 1 }],
     invitations: [],
     emailConfigured: true,
-    invitationsConfigured: true,
   });
   api.createSignInLink.mockResolvedValue({ link: 'https://glint.example.com/sign-in-link/abc', emailed: true });
   await renderSettings('/settings/users');
@@ -286,7 +285,6 @@ test('changing an invitation’s role keeps its groups', async () => {
     users: [ada],
     invitations: [{ ...cy, groups: [{ id: 'g1', name: 'Finance' }] }],
     emailConfigured: true,
-    invitationsConfigured: true,
   });
   await renderSettings('/settings/users');
   fireEvent.click(await screen.findByRole('combobox', { name: 'Role for Cy' }));

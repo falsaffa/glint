@@ -26,7 +26,7 @@ export const sampleConnection = new URL('../.state/connection.json', import.meta
 export const glintBinary = new URL('../../backend/bin/glint-e2e', import.meta.url).pathname;
 
 /** Glint's settings: only these, so nothing from the developer's own Glint is used. */
-export function glintEnvironment(pocketID: { id: string; secret: string; apiKey: string }) {
+export function glintEnvironment(pocketID: { id: string; secret: string }) {
   return {
     PATH: process.env.PATH,
     GLINT_DATABASE_URL: 'postgres://glint:test@localhost:5433/glint_e2e?sslmode=disable',
@@ -40,6 +40,5 @@ export function glintEnvironment(pocketID: { id: string; secret: string; apiKey:
     GLINT_POCKETID_URL: pocketIDURL,
     GLINT_POCKETID_CLIENT_ID: pocketID.id,
     GLINT_POCKETID_CLIENT_SECRET: pocketID.secret,
-    GLINT_POCKETID_API_KEY: pocketID.apiKey,
   };
 }

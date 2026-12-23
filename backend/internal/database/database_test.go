@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -292,17 +293,34 @@ func TestExistingUsersKeepTheirIdentities(t *testing.T) {
 	if _, err := provider.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := pool.Query(ctx, `
-		SELECT users.name || ':' || identities.issuer || ':' || identities.subject || ':' || identities.email
-		FROM identities JOIN users ON users.id = identities.user_id ORDER BY users.name`)
-	if err != nil {
-		t.Fatal(err)
+	identities := func() []string {
+		t.Helper()
+		rows, err := pool.Query(ctx, `
+			SELECT users.name || ':' || identities.issuer || ':' || identities.subject || ':' || identities.email
+			FROM identities JOIN users ON users.id = identities.user_id ORDER BY users.name`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
 	}
-	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"Ada:pocketid:a:ada@example.com", "Ben:pocketid:b:ben@example.com"}; !slices.Equal(got, want) {
+	if got, want := identities(), []string{"Ada:pocketid:a:ada@example.com", "Ben:pocketid:b:ben@example.com"}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	// On startup, Glint gives them the issuer of the PocketID it signs in
+	// with, and they sign in as before.
+	store := auth.NewStore(pool)
+	if err := store.AdoptIssuer(ctx, "pocketid", "https://id.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := identities(), []string{"Ada:https://id.example.com:a:ada@example.com", "Ben:https://id.example.com:b:ben@example.com"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	if _, err := store.SignIn(ctx, auth.Identity{Issuer: "https://id.example.com", Subject: "a", Email: "ada@example.com", Name: "Ada"}); err != nil {
+		t.Fatal(err)
 	}
 }

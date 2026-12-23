@@ -32,7 +32,6 @@ import (
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
-	"github.com/falsaffa/glint/backend/internal/pocketid"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -181,19 +180,13 @@ func run(ctx context.Context) error {
 		// The link itself is never logged, since logs are often sent elsewhere.
 		slog.Warn("Glint isn't set up yet. To get the link that sets it up, run: glint setup-link")
 	}
-	if cfg.PocketIDAPIKey != "" {
-		client, err := pocketid.New(cfg.PocketID.IssuerURL, cfg.PocketIDAPIKey)
-		if err != nil {
-			return err
-		}
-		admin.PocketID = client
-	} else {
-		slog.Warn("GLINT_POCKETID_API_KEY isn't set, so Glint can't invite anyone")
+	// The people who signed in with PocketID before identities had issuers.
+	if err := signIn.Store().AdoptIssuer(ctx, "pocketid", cfg.PocketID.IssuerURL); err != nil {
+		return err
 	}
 	if cfg.Email == nil {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
-	signIn.Invites = admin
 	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
 	services := server.Services{
 		Connections: conns,

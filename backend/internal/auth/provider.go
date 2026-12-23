@@ -15,7 +15,7 @@ import (
 
 // ProviderConfig describes an OpenID Connect provider.
 type ProviderConfig struct {
-	// Name identifies the provider in URLs and in the users table.
+	// Name identifies the provider in URLs.
 	Name string
 	// Label is shown on the sign-in button.
 	Label        string
@@ -125,5 +125,5 @@ func (p *provider) identify(ctx context.Context, code string, a attempt) (Identi
 	if err := idToken.Claims(&claims); err != nil {
 		return Identity{}, fmt.Errorf("read ID token: %w", err)
 	}
-	return Identity{Provider: p.Name, Subject: idToken.Subject, Email: claims.Email, Name: claims.Name}, nil
+	return Identity{Issuer: p.IssuerURL, Subject: idToken.Subject, Email: claims.Email, Name: claims.Name}, nil
 }

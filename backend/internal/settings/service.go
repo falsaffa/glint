@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/mail"
 	"net/url"
@@ -22,30 +21,15 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/email"
-	"github.com/falsaffa/glint/backend/internal/pocketid"
 )
 
 // InvitationDuration is how long an invitation's link works.
 const InvitationDuration = 7 * 24 * time.Hour
 
-// Provider is the sign-in provider whose users Glint invites.
-const Provider = "pocketid"
-
-// PocketID is the part of PocketID's admin API that invitations use.
-type PocketID interface {
-	FindByEmail(ctx context.Context, email string) (pocketid.User, bool, error)
-	Create(ctx context.Context, name, email string) (pocketid.User, error)
-	HasPasskey(ctx context.Context, userID string) (bool, error)
-	LoginCode(ctx context.Context, userID string) (string, error)
-	Delete(ctx context.Context, userID string) error
-}
-
-// Service implements glint.v1.SettingsService, for admins only. It also opens
-// invitation links, for auth.
+// Service implements glint.v1.SettingsService, for admins only. Invitation
+// links are opened by auth.
 type Service struct {
 	Store *Store
-	// PocketID is nil when Glint has no API key for it, and can't invite.
-	PocketID PocketID
 	// Email is nil when Glint sends no email.
 	Email email.Sender
 	// BaseURL is the address people open Glint at.
@@ -119,10 +103,6 @@ func fail(action string, err error) error {
 		return auth.Tell(connect.CodeCanceled, "Cancelled.")
 	}
 	slog.Error("request failed", "action", action, "error", err)
-	var refused *pocketid.Error
-	if errors.As(err, &refused) {
-		return auth.Tell(connect.CodeUnavailable, "PocketID refused the request. Check that Glint's PocketID API key can manage users.")
-	}
 	return auth.Tell(connect.CodeInternal, "Something went wrong in Glint. Try again.")
 }
 
@@ -201,7 +181,7 @@ func (s *Service) ListUsers(ctx context.Context, _ *connect.Request[glintv1.List
 	if err != nil {
 		return nil, fail("list invitations", err)
 	}
-	res := &glintv1.ListUsersResponse{EmailConfigured: s.Email != nil, InvitationsConfigured: s.PocketID != nil}
+	res := &glintv1.ListUsersResponse{EmailConfigured: s.Email != nil}
 	for _, a := range accounts {
 		res.Users = append(res.Users, accountToProto(a))
 	}
@@ -277,13 +257,6 @@ func (s *Service) link(token string) string {
 	return s.BaseURL.JoinPath("invite", token).String()
 }
 
-func (s *Service) requirePocketID() error {
-	if s.PocketID == nil {
-		return auth.Tell(connect.CodeFailedPrecondition, "Glint can't invite anyone until GLINT_POCKETID_API_KEY is set.")
-	}
-	return nil
-}
-
 func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[glintv1.CreateInvitationRequest]) (*connect.Response[glintv1.CreateInvitationResponse], error) {
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
@@ -304,9 +277,6 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[gli
 	if err != nil {
 		return nil, fail("invite", err)
 	}
-	if err := s.requirePocketID(); err != nil {
-		return nil, err
-	}
 	invitation, token, err := s.invite(ctx, name, address, r, groupIDs)
 	if err != nil {
 		return nil, fail("invite", err)
@@ -323,48 +293,21 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[gli
 	return connect.NewResponse(res), nil
 }
 
-// invite sets up the person's PocketID account, if they have none, and saves
-// the invitation.
+// invite saves an invitation for someone without an account or another one.
 func (s *Service) invite(ctx context.Context, name, address string, r auth.Role, groupIDs []string) (Invitation, string, error) {
 	if invited, err := s.Store.IsInvited(ctx, address); err != nil {
 		return Invitation{}, "", err
 	} else if invited {
 		return Invitation{}, "", ErrInvited
 	}
-	if exists, err := s.Store.HasAccount(ctx, address, "", ""); err != nil {
+	if exists, err := s.Store.HasAccount(ctx, address); err != nil {
 		return Invitation{}, "", err
 	} else if exists {
 		return Invitation{}, "", ErrHasAccount
 	}
-
-	user, found, err := s.PocketID.FindByEmail(ctx, address)
-	if err != nil {
-		return Invitation{}, "", err
-	}
-	if found {
-		// Their PocketID account may already be a Glint user's under another email.
-		if exists, err := s.Store.HasAccount(ctx, "", Provider, user.ID); err != nil {
-			return Invitation{}, "", err
-		} else if exists {
-			return Invitation{}, "", ErrHasAccount
-		}
-	} else {
-		user, err = s.PocketID.Create(ctx, name, address)
-		if err != nil {
-			return Invitation{}, "", err
-		}
-	}
-
 	token, tokenHash := newToken()
-	invitation, err := s.Store.CreateInvitation(ctx, Invitation{
-		Name: name, Email: address, Role: r, Provider: Provider, Subject: user.ID, SubjectCreated: !found,
-	}, groupIDs, auth.CurrentUser(ctx).ID, tokenHash, time.Now().Add(InvitationDuration))
-	if err != nil && !found {
-		// Don't leave behind a PocketID account no invitation points to.
-		if cleanup := s.PocketID.Delete(context.WithoutCancel(ctx), user.ID); cleanup != nil {
-			slog.Error("deleting an unused PocketID user failed", "error", cleanup)
-		}
-	}
+	invitation, err := s.Store.CreateInvitation(ctx, Invitation{Name: name, Email: address, Role: r},
+		groupIDs, auth.CurrentUser(ctx).ID, tokenHash, time.Now().Add(InvitationDuration))
 	return invitation, token, err
 }
 
@@ -438,74 +381,10 @@ func (s *Service) RevokeInvitation(ctx context.Context, req *connect.Request[gli
 	if err != nil {
 		return nil, fail("revoke invitation", err)
 	}
-	invitation, err := s.Store.Invitation(ctx, invitationID)
-	if err != nil {
+	if err := s.Store.DeleteInvitation(ctx, invitationID); err != nil {
 		return nil, fail("revoke invitation", err)
-	}
-	if err := s.Store.DeleteInvitation(ctx, invitation.ID); err != nil {
-		return nil, fail("revoke invitation", err)
-	}
-	if invitation.SubjectCreated && s.PocketID != nil {
-		s.deleteUnusedPocketIDUser(ctx, invitation)
 	}
 	return connect.NewResponse(&glintv1.RevokeInvitationResponse{}), nil
-}
-
-// deleteUnusedPocketIDUser deletes the PocketID user Glint made for an
-// invitation, unless they've signed in, since they may use other apps now.
-// Failing leaves an unused PocketID account, so it's only logged.
-func (s *Service) deleteUnusedPocketIDUser(ctx context.Context, i Invitation) {
-	ctx = context.WithoutCancel(ctx)
-	if elsewhere, err := s.Store.SubjectInvitedElsewhere(ctx, i); err != nil || elsewhere {
-		return
-	}
-	if exists, err := s.Store.HasAccount(ctx, "", i.Provider, i.Subject); err != nil || exists {
-		return
-	}
-	signedIn, err := s.PocketID.HasPasskey(ctx, i.Subject)
-	if err != nil {
-		slog.Error("checking a revoked invitation's PocketID user failed", "error", err)
-		return
-	}
-	if signedIn {
-		return
-	}
-	if err := s.PocketID.Delete(ctx, i.Subject); err != nil {
-		slog.Error("deleting a revoked invitation's PocketID user failed", "error", err)
-	}
-}
-
-// Open checks an invitation link's token for auth. Someone Glint made a
-// PocketID account for, who hasn't added a passkey yet, gets a login code.
-func (s *Service) Open(ctx context.Context, token string) (string, error) {
-	if token == "" || len(token) > 100 {
-		return "", auth.ErrInviteUnknown
-	}
-	invitation, err := s.Store.InvitationByToken(ctx, hashToken(token))
-	switch {
-	case errors.Is(err, ErrNotFound):
-		return "", auth.ErrInviteUnknown
-	case err != nil:
-		return "", err
-	case invitation.UsedAt != nil:
-		return "", auth.ErrInviteUsed
-	case !invitation.ExpiresAt.After(time.Now()):
-		return "", auth.ErrInviteExpired
-	case !invitation.SubjectCreated || s.PocketID == nil:
-		return "", nil
-	}
-	hasPasskey, err := s.PocketID.HasPasskey(ctx, invitation.Subject)
-	if err != nil {
-		return "", fmt.Errorf("check passkeys: %w", err)
-	}
-	if hasPasskey {
-		return "", nil
-	}
-	code, err := s.PocketID.LoginCode(ctx, invitation.Subject)
-	if err != nil {
-		return "", fmt.Errorf("make login code: %w", err)
-	}
-	return code, nil
 }
 
 func (s *Service) CreateSignInLink(ctx context.Context, req *connect.Request[glintv1.CreateSignInLinkRequest]) (*connect.Response[glintv1.CreateSignInLinkResponse], error) {

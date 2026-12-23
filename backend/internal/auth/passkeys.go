@@ -38,11 +38,13 @@ var (
 // checking the answer.
 type ceremony struct {
 	Session webauthn.SessionData `json:"session"`
-	// UserID is who it's for. For setting up, it's the new Admin's ID.
+	// UserID is who it's for. For setting up or joining, it's the new
+	// account's ID.
 	UserID string `json:"userId,omitempty"`
 	Name   string `json:"name,omitempty"`
 	Email  string `json:"email,omitempty"`
-	// Link is the token of the setup or sign-in link it began with.
+	// Link is the token of the setup link, sign-in link, or invitation it
+	// began with.
 	Link string `json:"link,omitempty"`
 }
 
@@ -136,9 +138,9 @@ func (a *Auth) finishPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 
 // registration is what a page sends to start making a passkey.
 type registration struct {
-	// Purpose is setup, link, or add.
+	// Purpose is setup, link, invite, or add.
 	Purpose string `json:"purpose"`
-	// Token is the setup or sign-in link's token.
+	// Token is the setup link's, sign-in link's, or invitation's token.
 	Token string `json:"token"`
 	// Name and Email are the first Admin's, for setup.
 	Name  string `json:"name"`
@@ -174,6 +176,14 @@ func (a *Auth) startPasskeyRegistration(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		c.UserID, c.Name, c.Email = l.UserID, l.Name, l.Email
+	case "invite":
+		// The account takes the invitation's name and email.
+		i, err := a.store.Invitation(r.Context(), req.Token)
+		if err != nil {
+			a.linkFailed(w, err)
+			return
+		}
+		c.UserID, c.Name, c.Email = uuid.NewString(), i.Name, i.Email
 	case "add":
 		user, err := a.sessionUser(r)
 		if errors.Is(err, ErrNoSession) {
@@ -211,7 +221,7 @@ func (a *Auth) startPasskeyRegistration(w http.ResponseWriter, r *http.Request) 
 
 func (a *Auth) finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
 	purpose := r.URL.Query().Get("purpose")
-	if purpose != "setup" && purpose != "link" && purpose != "add" {
+	if purpose != "setup" && purpose != "link" && purpose != "invite" && purpose != "add" {
 		a.passkeyFailed(w, "failed", fmt.Errorf("unknown purpose %q", purpose))
 		return
 	}
@@ -245,6 +255,16 @@ func (a *Auth) finishPasskeyRegistration(w http.ResponseWriter, r *http.Request)
 	case "link":
 		token, err = a.store.signInWithLink(ctx, c.Link, c.UserID, func(tx pgx.Tx, userID string) error {
 			return addPasskey(ctx, tx, userID, credential)
+		})
+	case "invite":
+		token, err = a.store.join(ctx, func(tx pgx.Tx) (string, error) {
+			return useInvitation(ctx, tx, c.Link, func(i Invitation) (string, error) {
+				userID, err := addAccount(ctx, tx, c.UserID, i.Email, i.Name, i.Role)
+				if err != nil {
+					return "", err
+				}
+				return userID, addPasskey(ctx, tx, userID, credential)
+			})
 		})
 	case "add":
 		// Still signed in as the same person.

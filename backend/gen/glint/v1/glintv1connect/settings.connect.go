@@ -127,7 +127,9 @@ type SettingsServiceClient interface {
 	DeactivateUser(context.Context, *connect.Request[v1.DeactivateUserRequest]) (*connect.Response[v1.DeactivateUserResponse], error)
 	// ReactivateUser lets a deactivated user sign in again.
 	ReactivateUser(context.Context, *connect.Request[v1.ReactivateUserRequest]) (*connect.Response[v1.ReactivateUserResponse], error)
-	// Sets up the person's PocketID account and emails them a link.
+	// Invites someone, and emails them the invitation's link if Glint sends
+	// email. The link alone lets them join, with a passkey or with the
+	// identity provider.
 	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
 	// UpdateInvitation changes the role and groups an invitation gives.
 	UpdateInvitation(context.Context, *connect.Request[v1.UpdateInvitationRequest]) (*connect.Response[v1.UpdateInvitationResponse], error)
@@ -476,7 +478,9 @@ type SettingsServiceHandler interface {
 	DeactivateUser(context.Context, *connect.Request[v1.DeactivateUserRequest]) (*connect.Response[v1.DeactivateUserResponse], error)
 	// ReactivateUser lets a deactivated user sign in again.
 	ReactivateUser(context.Context, *connect.Request[v1.ReactivateUserRequest]) (*connect.Response[v1.ReactivateUserResponse], error)
-	// Sets up the person's PocketID account and emails them a link.
+	// Invites someone, and emails them the invitation's link if Glint sends
+	// email. The link alone lets them join, with a passkey or with the
+	// identity provider.
 	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
 	// UpdateInvitation changes the role and groups an invitation gives.
 	UpdateInvitation(context.Context, *connect.Request[v1.UpdateInvitationRequest]) (*connect.Response[v1.UpdateInvitationResponse], error)

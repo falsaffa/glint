@@ -232,15 +232,15 @@ test('tells someone uninvited the email they signed in with', async () => {
   expect(screen.getByText('eve@example.com')).toBeTruthy();
 });
 
-test('tells someone invited to open their link', async () => {
-  window.history.replaceState(null, '', '/?sign_in_error=invite_link');
+test('tells someone uninvited to open their invitation’s link, if they have one', async () => {
+  window.history.replaceState(null, '', '/?sign_in_error=not_invited&email=eve%40example.com');
   renderApp();
-  expect(await screen.findByText(/open the link in your invitation to join/)).toBeTruthy();
+  expect(await screen.findByText(/If you have an invitation, open its link to join/)).toBeTruthy();
 });
 
 test('explains an invitation link that no longer works', async () => {
-  window.history.replaceState(null, '', '/?invite_error=expired');
+  window.history.replaceState(null, '', '/?sign_in_error=link_expired');
   renderApp();
-  expect(await screen.findByText('This invitation has expired')).toBeTruthy();
+  expect(await screen.findByText('That link has expired. Ask an admin for a new one.')).toBeTruthy();
   expect(await screen.findByRole('link', { name: 'Sign in with PocketID' })).toBeTruthy();
 });

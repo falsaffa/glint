@@ -77,7 +77,7 @@ func TestSavingOneChart(t *testing.T) {
 	}
 
 	// Someone who can only view the dashboard can't.
-	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
+	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Issuer: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
 		t.Fatal(err)
 	}
 	cy := f.signIn(t, "cy")

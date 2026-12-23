@@ -18,7 +18,7 @@ const (
 
 func (f *fixture) as(t *testing.T, subject string, role auth.Role) context.Context {
 	t.Helper()
-	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	id := auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
 	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), id, role); err != nil {
 		t.Fatal(err)
 	}

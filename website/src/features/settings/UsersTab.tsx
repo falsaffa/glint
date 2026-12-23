@@ -106,18 +106,9 @@ export function UsersTab() {
           onChange={(event) => setSearch(event.currentTarget.value)}
           w={280}
         />
-        <Tooltip label="Set GLINT_POCKETID_API_KEY to invite people" disabled={state.invitationsConfigured}>
-          <Button onClick={() => setInviting(true)} disabled={!state.invitationsConfigured}>
-            Invite
-          </Button>
-        </Tooltip>
+        <Button onClick={() => setInviting(true)}>Invite</Button>
       </Group>
-      {!state.invitationsConfigured && (
-        <Alert color="yellow" title="Inviting isn't set up">
-          Glint needs a PocketID API key, in GLINT_POCKETID_API_KEY, to set up the accounts of people it invites.
-        </Alert>
-      )}
-      {state.invitationsConfigured && !state.emailConfigured && (
+      {!state.emailConfigured && (
         <Alert color="blue" title="Email isn't set up">
           Glint can't email invitations, so copy each invitation's link and send it yourself. Set GLINT_EMAIL to send
           them.

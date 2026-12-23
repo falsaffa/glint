@@ -542,7 +542,7 @@ func TestAppsHaveTheAccessOfTheirPerson(t *testing.T) {
 	// Tess is an Admin. Ben is an Editor who hasn't been granted anything.
 	tess := m.connectAI(t, "read change")
 	benID, err := auth.NewStore(m.pool).AddUser(t.Context(),
-		auth.Identity{Provider: "pocketid", Subject: "subject-2", Email: "ben@example.com", Name: "Ben"}, auth.RoleEditor)
+		auth.Identity{Issuer: m.provider.url, Subject: "subject-2", Email: "ben@example.com", Name: "Ben"}, auth.RoleEditor)
 	if err != nil {
 		t.Fatal(err)
 	}

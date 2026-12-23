@@ -7,8 +7,6 @@ import { isSetUp, listSignInProviders, signInUrl, type SignInProvider } from '..
 const errorMessages: Record<string, string> = {
   denied: "Your account doesn't have access to Glint. Ask your administrator to add you.",
   unavailable: "Glint couldn't reach the sign-in provider. Try again in a few minutes.",
-  invite_link:
-    "You're invited, but you need to open the link in your invitation to join. If you can't find it, ask an admin to send it again.",
   deactivated: 'Your Glint account is deactivated. Ask an admin to reactivate it.',
   not_set_up: "Glint isn't set up yet, so nobody can sign in. Whoever installed it has the link that sets it up.",
   set_up: 'Glint is set up already, so its setup link no longer works. Sign in instead.',
@@ -16,20 +14,6 @@ const errorMessages: Record<string, string> = {
   link_expired: 'That link has expired. Ask an admin for a new one.',
   link_used: 'That link was used already. It works only once.',
   identity_taken: "That account is someone else's way into Glint, so it can't be yours too. Sign in with your own.",
-};
-
-// Why an invitation link didn't work.
-const inviteMessages: Record<string, { title: string; message: string }> = {
-  expired: { title: 'This invitation has expired', message: 'Ask an admin to send you a new one.' },
-  used: { title: 'This invitation was used', message: 'If it was you, sign in below.' },
-  invalid: {
-    title: "This invitation link doesn't work",
-    message: 'It may have been replaced by a newer one. Check for a newer email, or ask an admin to send it again.',
-  },
-  unavailable: {
-    title: "Glint couldn't open your invitation",
-    message: "Glint couldn't reach PocketID. Try the link again in a few minutes.",
-  },
 };
 
 export function SignInPage() {
@@ -40,8 +24,6 @@ export function SignInPage() {
   const [passkeyProblem, setPasskeyProblem] = useState<string | null>(null);
   const query = new URLSearchParams(window.location.search);
   const error = query.get('sign_in_error');
-  const invite = query.get('invite_error');
-  const inviteProblem = invite ? (inviteMessages[invite] ?? inviteMessages.invalid) : null;
 
   useEffect(() => {
     listSignInProviders().then(setProviders, () => setProviders('failed'));
@@ -94,9 +76,9 @@ export function SignInPage() {
           </div>
           {error === 'not_invited' ? (
             <Alert color="red" title="You haven't been invited">
-              Glint is invitation only. Ask an admin to invite{' '}
-              {query.get('email') ? <Text span fw={500} inherit>{query.get('email')}</Text> : 'you'}, the email you
-              signed in with.
+              Glint is invitation only. If you have an invitation, open its link to join. If not, ask an admin to
+              invite {query.get('email') ? <Text span fw={500} inherit>{query.get('email')}</Text> : 'you'}, the
+              email you signed in with.
             </Alert>
           ) : (
             error && (
@@ -104,11 +86,6 @@ export function SignInPage() {
                 {errorMessages[error] ?? 'Something went wrong while signing in. Try again.'}
               </Alert>
             )
-          )}
-          {inviteProblem && (
-            <Alert color="orange" title={inviteProblem.title}>
-              {inviteProblem.message}
-            </Alert>
           )}
           {providers === null && <Loader size="sm" aria-label="Loading sign-in options" />}
           {providers === 'failed' && (

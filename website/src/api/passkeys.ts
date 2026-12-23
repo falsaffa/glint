@@ -151,10 +151,12 @@ export type PasskeyPurpose =
   | { purpose: 'setup'; token: string; name: string; email: string }
   /** Someone with a sign-in link. */
   | { purpose: 'link'; token: string }
+  /** Someone joining with an invitation's link. */
+  | { purpose: 'invite'; token: string }
   /** Whoever is signed in. */
   | { purpose: 'add' };
 
-/** Makes a passkey. For setup and link, it also signs them in. */
+/** Makes a passkey. For setup, link, and invite, it also signs them in. */
 export async function createPasskey(what: PasskeyPurpose): Promise<void> {
   if (!supported()) {
     throw new PasskeyError('unsupported');
@@ -195,17 +197,37 @@ export interface LinkInfo {
   email: string;
 }
 
-/** Checks a setup or sign-in link. It throws a PasskeyError if it doesn't work. */
-export async function describeLink(token: string): Promise<LinkInfo> {
+async function describe<T>(path: string): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/auth/links/${encodeURIComponent(token)}`);
+    response = await fetch(path);
   } catch {
     throw new PasskeyError('failed');
   }
-  const reply = (await response.json().catch(() => ({}))) as LinkInfo & { error?: string };
+  const reply = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
     throw new PasskeyError(reply.error ?? 'failed');
   }
   return reply;
+}
+
+/** Checks a setup or sign-in link. It throws a PasskeyError if it doesn't work. */
+export function describeLink(token: string): Promise<LinkInfo> {
+  return describe(`/auth/links/${encodeURIComponent(token)}`);
+}
+
+export interface InvitationInfo {
+  name: string;
+  email: string;
+  role: 'admin' | 'editor' | 'viewer';
+  /** The admin's name, or empty if they've gone. */
+  invitedBy: string;
+}
+
+/** Checks an invitation's link. It throws a PasskeyError if it doesn't work. */
+export function describeInvitation(token: string): Promise<InvitationInfo> {
+  if (token === '') {
+    return Promise.reject(new PasskeyError('link_invalid'));
+  }
+  return describe(`/auth/invitations/${encodeURIComponent(token)}`);
 }

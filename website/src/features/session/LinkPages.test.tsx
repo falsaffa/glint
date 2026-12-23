@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { App } from '../../App';
@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   listSignInProviders: vi.fn(),
   isSetUp: vi.fn(),
   describeLink: vi.fn(),
+  describeInvitation: vi.fn(),
   createPasskey: vi.fn(),
   signInWithPasskey: vi.fn(),
   assign: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('../../api/signIn', async (original) => ({
 vi.mock('../../api/passkeys', async (original) => ({
   ...(await original<typeof import('../../api/passkeys')>()),
   describeLink: api.describeLink,
+  describeInvitation: api.describeInvitation,
   createPasskey: api.createPasskey,
   signInWithPasskey: api.signInWithPasskey,
 }));
@@ -111,4 +113,53 @@ test('an expired sign-in link says so', async () => {
   renderApp('/sign-in-link/abc');
   expect(await screen.findByText("This sign-in link doesn't work")).toBeTruthy();
   expect(screen.getByText(/This link has expired/)).toBeTruthy();
+});
+
+test('an invitation joins with a passkey, or with the provider', async () => {
+  api.describeInvitation.mockResolvedValue({ name: 'Cy', email: 'cy@example.com', role: 'viewer', invitedBy: 'Ada' });
+  renderApp('/invite/inv');
+  expect(await screen.findByRole('heading', { name: 'Join Glint' })).toBeTruthy();
+  expect(screen.getByText('Ada invited you to join as a Viewer.')).toBeTruthy();
+  expect(screen.getByText('The invitation is for Cy, cy@example.com.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Continue with PocketID' }).getAttribute('href')).toBe(
+    '/auth/pocketid/login?invite=inv',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
+  await waitFor(() => expect(api.createPasskey).toHaveBeenCalledWith({ purpose: 'invite', token: 'inv' }));
+  await waitFor(() => expect(api.assign).toHaveBeenCalledWith('/'));
+  expect(api.describeInvitation).toHaveBeenCalledWith('inv');
+  // It never asks who's signed in.
+  expect(api.getCurrentUser).not.toHaveBeenCalled();
+});
+
+test('an invitation that no longer works says why', async () => {
+  for (const [reason, title] of [
+    ['link_expired', 'This invitation has expired'],
+    ['link_used', 'This invitation was used'],
+    ['link_invalid', "This invitation link doesn't work"],
+    ['failed', "Glint couldn't open your invitation"],
+  ] as [string, string][]) {
+    api.describeInvitation.mockRejectedValue(new PasskeyError(reason));
+    renderApp('/invite/old');
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create a passkey' })).toBeNull();
+    cleanup();
+  }
+});
+
+test('an invitation link mangled in copying says it doesn’t work', async () => {
+  api.describeInvitation.mockRejectedValue(new PasskeyError('link_invalid'));
+  renderApp('/invite/inv/If you have questions');
+  expect(await screen.findByText("This invitation link doesn't work")).toBeTruthy();
+  expect(api.describeInvitation).toHaveBeenCalledWith('inv/If you have questions');
+});
+
+test('a passkey that fails leaves the invitation to try again', async () => {
+  api.describeInvitation.mockResolvedValue({ name: 'Cy', email: 'cy@example.com', role: 'editor', invitedBy: '' });
+  api.createPasskey.mockRejectedValue(new PasskeyError('cancelled'));
+  renderApp('/invite/inv');
+  expect(await screen.findByText('An admin invited you to join as an Editor.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
+  expect(await screen.findByText("You haven't joined yet")).toBeTruthy();
+  expect(api.assign).not.toHaveBeenCalled();
 });

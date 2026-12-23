@@ -75,7 +75,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
 	store := auth.NewStore(f.pool)
-	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	id := auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
 	token, err := store.SignIn(t.Context(), id)
 	if errors.Is(err, auth.ErrNotInvited) {
 		// Glint is invitation only, so add them first. A new Glint's first
@@ -592,7 +592,7 @@ func TestViewersNeverGetTheChartsSQL(t *testing.T) {
 		t.Fatalf("Ada's dashboard: %v", made)
 	}
 
-	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
+	if _, err := auth.NewStore(f.pool).AddUser(t.Context(), auth.Identity{Issuer: "test", Subject: "cy", Email: "cy@example.com", Name: "Cy"}, auth.RoleViewer); err != nil {
 		t.Fatal(err)
 	}
 	cy := f.signIn(t, "cy")

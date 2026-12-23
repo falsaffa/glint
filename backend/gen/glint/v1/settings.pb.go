@@ -962,10 +962,8 @@ type ListUsersResponse struct {
 	Invitations []*Invitation          `protobuf:"bytes,2,rep,name=invitations,proto3" json:"invitations,omitempty"`
 	// Without email, admins send invitation links themselves.
 	EmailConfigured bool `protobuf:"varint,3,opt,name=email_configured,json=emailConfigured,proto3" json:"email_configured,omitempty"`
-	// Without PocketID's API key, Glint can't invite anyone.
-	InvitationsConfigured bool `protobuf:"varint,4,opt,name=invitations_configured,json=invitationsConfigured,proto3" json:"invitations_configured,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListUsersResponse) Reset() {
@@ -1015,13 +1013,6 @@ func (x *ListUsersResponse) GetInvitations() []*Invitation {
 func (x *ListUsersResponse) GetEmailConfigured() bool {
 	if x != nil {
 		return x.EmailConfigured
-	}
-	return false
-}
-
-func (x *ListUsersResponse) GetInvitationsConfigured() bool {
-	if x != nil {
-		return x.InvitationsConfigured
 	}
 	return false
 }
@@ -2695,12 +2686,11 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\n" +
 	"invited_by\x18\a \x01(\tR\tinvitedBy\x12*\n" +
 	"\x06groups\x18\b \x03(\v2\x12.glint.v1.GroupRefR\x06groups\"\x12\n" +
-	"\x10ListUsersRequest\"\xd6\x01\n" +
+	"\x10ListUsersRequest\"\xbd\x01\n" +
 	"\x11ListUsersResponse\x12'\n" +
 	"\x05users\x18\x01 \x03(\v2\x11.glint.v1.AccountR\x05users\x126\n" +
 	"\vinvitations\x18\x02 \x03(\v2\x14.glint.v1.InvitationR\vinvitations\x12)\n" +
-	"\x10email_configured\x18\x03 \x01(\bR\x0femailConfigured\x125\n" +
-	"\x16invitations_configured\x18\x04 \x01(\bR\x15invitationsConfigured\"G\n" +
+	"\x10email_configured\x18\x03 \x01(\bR\x0femailConfiguredJ\x04\b\x04\x10\x05R\x16invitations_configured\"G\n" +
 	"\x11UpdateUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x0e.glint.v1.RoleR\x04role\";\n" +

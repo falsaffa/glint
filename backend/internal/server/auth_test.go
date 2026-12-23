@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -41,8 +40,6 @@ type fakeProvider struct {
 	url     string
 	email   string
 	subject string
-	// loginCodes counts visits to the login code page.
-	loginCodes int
 	// deny makes it refuse access.
 	deny bool
 	// nonce replaces the requested nonce when set.
@@ -104,17 +101,6 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 		json.NewEncoder(w).Encode(map[string]any{
 			"access_token": "a", "token_type": "Bearer", "id_token": token,
 		})
-	})
-	// The login code page: the person adds a passkey, then PocketID goes on
-	// to the redirect, which must be one of its own paths.
-	mux.HandleFunc("/lc/{code}", func(w http.ResponseWriter, r *http.Request) {
-		f.loginCodes++
-		next := r.URL.Query().Get("redirect")
-		if r.PathValue("code") != "the-login-code" || !strings.HasPrefix(next, "/authorize?") {
-			http.Error(w, "bad login code link", http.StatusBadRequest)
-			return
-		}
-		http.Redirect(w, r, next, http.StatusFound)
 	})
 	mux.Handle("/", keys)
 	srv := httptest.NewServer(mux)
@@ -389,88 +375,94 @@ func TestUninvitedPeopleAreRefused(t *testing.T) {
 	}
 }
 
-// invites stands in for the settings service, which opens invitation links.
-type invites map[string]error
-
-func (i invites) Open(_ context.Context, token string) (string, error) {
-	err, ok := i[token]
-	if !ok {
-		return "", auth.ErrInviteUnknown
+// invite saves an open invitation with the token, as an admin would.
+func (a *app) invite(t *testing.T, token, name, email, role string) {
+	t.Helper()
+	_, err := a.pool.Exec(t.Context(), `
+		INSERT INTO invitations (name, email, role, token_hash, expires_at)
+		VALUES ($1, $2, $3, sha256($4::bytea), now() + interval '1 day')`, name, email, role, token)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if token == "new-person" {
-		return "the-login-code", err
-	}
-	return "", err
 }
 
-func TestInvitationLinksSignPeopleIn(t *testing.T) {
-	a := newApp(t)
-	a.auth.Invites = invites{"new-person": nil, "has-passkey": nil, "old": auth.ErrInviteExpired, "done": auth.ErrInviteUsed}
-	a.signIn(t, browser(t))
-	_, err := a.pool.Exec(t.Context(), `
-		INSERT INTO invitations (name, email, role, provider, subject, subject_created, token_hash, expires_at)
-		VALUES ('Ada', 'ada@example.com', 'viewer', 'pocketid', 'subject-ada', true, sha256('new-person'), now() + interval '1 day'),
-		       ('Ben', 'ben@example.com', 'editor', 'pocketid', 'subject-ben', false, sha256('has-passkey'), now() + interval '1 day')`)
+// describeInvitation returns what an invitation's page is told about it.
+func (a *app) describeInvitation(t *testing.T, token string) (int, map[string]string) {
+	t.Helper()
+	res, err := http.Get(a.url + "/auth/invitations/" + url.PathEscape(token))
 	if err != nil {
 		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body := map[string]string{}
+	json.NewDecoder(res.Body).Decode(&body)
+	return res.StatusCode, body
+}
+
+func TestInvitationLinksLetPeopleJoin(t *testing.T) {
+	a := newApp(t)
+	a.signIn(t, browser(t))
+	a.invite(t, "ada-link", "Ada", "ada@example.com", "viewer")
+
+	status, body := a.describeInvitation(t, "ada-link")
+	if status != http.StatusOK || body["name"] != "Ada" || body["email"] != "ada@example.com" || body["role"] != "viewer" {
+		t.Fatalf("got %d %v", status, body)
 	}
 
-	// Without the link, the right PocketID user isn't enough: anyone there can
-	// change their email to one that's about to be invited.
+	// Without the link, someone at the provider isn't let in, even with the
+	// invited email.
 	a.provider.subject, a.provider.email = "subject-ada", "ada@example.com"
-	if end := a.signIn(t, browser(t)); end.Query().Get("sign_in_error") != "invite_link" {
+	if end := a.signIn(t, browser(t)); end.Query().Get("sign_in_error") != "not_invited" {
 		t.Fatalf("without the link, ended at %s", end)
-	}
-	// Nor is the link enough for another PocketID user.
-	a.provider.subject, a.provider.email = "subject-3", "cy@example.com"
-	wrong, err := browser(t).Get(a.url + "/invite/has-passkey")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wrong.Body.Close()
-	if got := wrong.Request.URL.Query().Get("sign_in_error"); got != "not_invited" {
-		t.Fatalf("someone else's link: %s", wrong.Request.URL)
 	}
 	if a.count(t, "users") != 1 {
 		t.Fatal("a user was created")
 	}
 
-	// Someone new goes through PocketID's login code page, and arrives signed in.
-	a.provider.subject, a.provider.email = "subject-ada", "ada@example.com"
+	// With it, they join with the invitation's role, whatever their email is there.
+	a.provider.email = "ada@elsewhere.example.com"
 	client := browser(t)
-	res, err := client.Get(a.url + "/invite/new-person")
+	res, err := client.Get(a.url + "/auth/pocketid/login?invite=ada-link")
 	if err != nil {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if res.Request.URL.Path != "/" || res.Request.URL.RawQuery != "" || a.provider.loginCodes != 1 {
-		t.Fatalf("ended at %s after %d login codes", res.Request.URL, a.provider.loginCodes)
+	if res.Request.URL.Path != "/" || res.Request.URL.RawQuery != "" {
+		t.Fatalf("ended at %s", res.Request.URL)
 	}
-	if user, err := a.currentUser(t, client); err != nil || user.Role != glintv1.Role_ROLE_VIEWER {
+	if user, err := a.currentUser(t, client); err != nil || user.Role != glintv1.Role_ROLE_VIEWER || user.Email != "ada@elsewhere.example.com" {
 		t.Fatalf("got %v, %v", user, err)
 	}
 
-	// Someone with a passkey signs in without a login code.
-	a.provider.subject, a.provider.email = "subject-ben", "ben@example.com"
-	client = browser(t)
-	res, err = client.Get(a.url + "/invite/has-passkey")
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if user, err := a.currentUser(t, client); err != nil || user.Role != glintv1.Role_ROLE_EDITOR || a.provider.loginCodes != 1 {
-		t.Fatalf("got %v, %v", user, err)
-	}
-
-	// A link mangled in copying, with more after the token, says so rather than asking to sign in.
-	for token, reason := range map[string]string{"old": "expired", "done": "used", "unknown": "invalid", "new-person/n/nIf": "invalid", "": "invalid"} {
-		res, err := browser(t).Get(a.url + "/invite/" + token)
+	// The link works once, and says so.
+	a.provider.subject = "subject-other"
+	for token, reason := range map[string]string{"ada-link": "link_used", "unknown": "link_invalid", "a.b": "link_invalid"} {
+		res, err := browser(t).Get(a.url + "/auth/pocketid/login?invite=" + url.QueryEscape(token))
 		if err != nil {
 			t.Fatal(err)
 		}
 		res.Body.Close()
-		if got := res.Request.URL.Query().Get("invite_error"); got != reason {
+		if got := res.Request.URL.Query().Get("sign_in_error"); got != reason {
 			t.Errorf("%s: got %q, want %q", token, got, reason)
 		}
+	}
+	for token, reason := range map[string]string{"ada-link": "link_used", "unknown": "link_invalid"} {
+		if status, body := a.describeInvitation(t, token); status != http.StatusNotFound || body["error"] != reason {
+			t.Errorf("%s: got %d %v", token, status, body)
+		}
+	}
+	if a.count(t, "users") != 2 {
+		t.Fatalf("%d users", a.count(t, "users"))
+	}
+
+	// An old invitation link, from an email, opens the website's page.
+	res, err = http.Get(a.url + "/invite/some-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if string(page) != "website" {
+		t.Fatalf("got %q", page)
 	}
 }

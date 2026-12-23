@@ -12,7 +12,7 @@ import { QueryPage, SavedChartPage } from './features/query/QueryPage';
 import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { Header } from './features/shell/Header';
-import { SetupPage, SignInLinkPage } from './features/session/LinkPages';
+import { InvitePage, SetupPage, SignInLinkPage } from './features/session/LinkPages';
 import { SignInPage } from './features/session/SignInPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
@@ -44,6 +44,8 @@ export function App() {
       {/* Work without a session, and call only /auth/, never the API. */}
       <Route path="/setup/:token" element={<SetupPage />} />
       <Route path="/sign-in-link/:token" element={<SignInLinkPage />} />
+      {/* Also a link mangled in copying, such as one that ran on into the text after it. */}
+      <Route path="/invite/*" element={<InvitePage />} />
       <Route
         path="*"
         element={

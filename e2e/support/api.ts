@@ -11,8 +11,16 @@ export async function call<T>(request: APIRequestContext, method: string, body: 
   return (await response.json()) as T;
 }
 
-/** Signs in through the real redirects, without opening a browser. Joining begins at an invitation's link. */
+/**
+ * Signs in through the real redirects, without opening a browser. Joining
+ * begins at an invitation's link, and goes on with the provider, as the
+ * invitation's page does.
+ */
 export async function signIn(request: APIRequestContext, person = admin, from = `${glintURL}/auth/pocketid/login`) {
+  const invitation = /\/invite\/([\w-]+)$/.exec(from);
+  if (invitation) {
+    from = `${glintURL}/auth/pocketid/login?invite=${invitation[1]}`;
+  }
   const start = await request.get(from, { maxRedirects: 0 });
   const location = start.headers().location;
   if (!location) {

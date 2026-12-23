@@ -48,7 +48,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f := &fixture{t: t, pool: pool, service: &Service{Store: NewStore(pool)}}
 	user := func(name string) context.Context {
-		id, err := auth.NewStore(pool).AddUser(t.Context(), auth.Identity{Provider: "test", Subject: name, Email: name + "@example.com", Name: name}, auth.RoleEditor)
+		id, err := auth.NewStore(pool).AddUser(t.Context(), auth.Identity{Issuer: "test", Subject: name, Email: name + "@example.com", Name: name}, auth.RoleEditor)
 		if err != nil {
 			t.Fatal(err)
 		}

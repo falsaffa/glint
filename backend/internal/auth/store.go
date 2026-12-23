@@ -19,12 +19,9 @@ const SessionDuration = 7 * 24 * time.Hour
 var (
 	// ErrNoSession means a token is unknown, expired, or signed out.
 	ErrNoSession = errors.New("no such session")
-	// ErrNotInvited means someone without an account or an invitation tried
-	// to sign in.
+	// ErrNotInvited means someone without an account tried to sign in with
+	// a provider, without an invitation's link.
 	ErrNotInvited = errors.New("not invited")
-	// ErrNeedsInviteLink means someone who is invited signed in without opening
-	// their invitation's link.
-	ErrNeedsInviteLink = errors.New("invited, but didn't open the link")
 	// ErrDeactivated means a deactivated user tried to sign in.
 	ErrDeactivated = errors.New("deactivated")
 	// ErrNotSetUp means someone tried to sign in to a Glint that has no users
@@ -43,10 +40,11 @@ type User struct {
 
 // Identity is what a provider tells us about someone signing in.
 type Identity struct {
-	Provider string
-	Subject  string
-	Email    string
-	Name     string
+	// Issuer is the provider's issuer URL.
+	Issuer  string
+	Subject string
+	Email   string
+	Name    string
 }
 
 // Store keeps users and sessions in the Glint database. Only a hash of each
@@ -59,30 +57,31 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-// SignIn is SignInInvited for someone who didn't open an invitation's link.
+// SignIn returns a token for a new session for someone with an account. A new
+// Glint returns ErrNotSetUp, since its first Admin comes from its setup link,
+// and someone without an account gets ErrNotInvited: they join with an
+// invitation's link. A deactivated user gets ErrDeactivated.
 func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
-	return s.SignInInvited(ctx, id, "")
-}
-
-// SignInInvited returns a token for a new session. Someone signing in for the
-// first time gets an account only if they opened the link of an invitation
-// that's for them, which is then used up. A new Glint returns ErrNotSetUp,
-// since its first Admin comes from its setup link. invitation is that link's token, or "".
-// Otherwise it returns ErrNeedsInviteLink if they're invited, and
-// ErrNotInvited if not. A deactivated user gets ErrDeactivated.
-func (s *Store) SignInInvited(ctx context.Context, id Identity, invitation string) (string, error) {
 	token := newToken()
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := lockSignIn(ctx, tx); err != nil {
 			return err
 		}
-		userID, err := signInUser(ctx, tx, id, invitation)
+		userID, err := signInUser(ctx, tx, id)
+		if errors.Is(err, errNoAccount) {
+			if setUp, err := isSetUp(ctx, tx); err != nil {
+				return err
+			} else if !setUp {
+				return ErrNotSetUp
+			}
+			return ErrNotInvited
+		}
 		if err != nil {
 			return err
 		}
 		return startSession(ctx, tx, userID, token)
 	})
-	if errors.Is(err, ErrNotInvited) || errors.Is(err, ErrNeedsInviteLink) || errors.Is(err, ErrDeactivated) {
+	if errors.Is(err, ErrNotInvited) || errors.Is(err, ErrDeactivated) {
 		return "", err
 	}
 	if err != nil {
@@ -127,8 +126,12 @@ func startSession(ctx context.Context, tx pgx.Tx, userID, token string) error {
 	return err
 }
 
-// signInUser finds or makes the account for someone signing in.
-func signInUser(ctx context.Context, tx pgx.Tx, id Identity, invitation string) (string, error) {
+// errNoAccount means an identity isn't anyone's way in.
+var errNoAccount = errors.New("no account")
+
+// signInUser finds the account an identity is a way in for, and updates its
+// name and email from the provider. It returns errNoAccount if there's none.
+func signInUser(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
 	var (
 		userID      string
 		deactivated bool
@@ -142,68 +145,17 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity, invitation string) 
 		UPDATE users SET email = $3, name = $4, last_sign_in_at = now()
 		FROM found WHERE users.id = found.user_id
 		RETURNING users.id, users.deactivated_at IS NOT NULL`,
-		id.Provider, id.Subject, id.Email, id.Name,
+		id.Issuer, id.Subject, id.Email, id.Name,
 	).Scan(&userID, &deactivated)
-	if err == nil {
-		if deactivated {
-			return "", ErrDeactivated
-		}
-		return userID, nil
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return "", errNoAccount
+	case err != nil:
 		return "", err
+	case deactivated:
+		return "", ErrDeactivated
 	}
-
-	// A new Glint is set up with a setup link, never by whoever signs in first.
-	if setUp, err := isSetUp(ctx, tx); err != nil {
-		return "", err
-	} else if !setUp {
-		return "", ErrNotSetUp
-	}
-
-	// It takes both the link and the person it's for. An invitation finds its
-	// person by email, which the provider may let people change to any address,
-	// so without the link someone else could take it. The link alone could have
-	// been passed on.
-	var (
-		invitationID, name string
-		role               Role
-		opened             bool
-	)
-	err = tx.QueryRow(ctx, `
-		SELECT id, name, role, token_hash = $3 AS opened FROM invitations
-		WHERE provider = $1 AND subject = $2 AND used_at IS NULL AND expires_at > now()
-		ORDER BY opened DESC
-		LIMIT 1
-		FOR UPDATE`,
-		id.Provider, id.Subject, hash(invitation),
-	).Scan(&invitationID, &name, &role, &opened)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrNotInvited
-	}
-	if err != nil {
-		return "", err
-	}
-	if !opened {
-		return "", ErrNeedsInviteLink
-	}
-	if id.Name == "" {
-		id.Name = name
-	}
-	userID, err = addUser(ctx, tx, id, role)
-	if err != nil {
-		return "", err
-	}
-	_, err = tx.Exec(ctx, `UPDATE invitations SET used_at = now(), used_by = $2 WHERE id = $1`, invitationID, userID)
-	if err != nil {
-		return "", err
-	}
-	// They join the groups the invitation names.
-	_, err = tx.Exec(ctx, `
-		INSERT INTO group_members (group_id, user_id)
-		SELECT group_id, $2 FROM invitation_groups WHERE invitation_id = $1
-		ON CONFLICT DO NOTHING`, invitationID, userID)
-	return userID, err
+	return userID, nil
 }
 
 // AddUser makes an account without an invitation. Tests use it to set up
@@ -258,7 +210,7 @@ func addIdentity(ctx context.Context, tx pgx.Tx, userID string, id Identity) err
 		VALUES ($1, $2, $3, $4, now())
 		ON CONFLICT (issuer, subject) DO UPDATE SET email = excluded.email, last_used_at = now()
 		RETURNING user_id`,
-		userID, id.Provider, id.Subject, id.Email,
+		userID, id.Issuer, id.Subject, id.Email,
 	).Scan(&owner)
 	if err != nil {
 		return fmt.Errorf("add identity: %w", err)
@@ -313,4 +265,15 @@ func (s *Store) SignOut(ctx context.Context, token string) error {
 func hash(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]
+}
+
+// AdoptIssuer gives the identities that name a provider by name its issuer
+// URL. Until identities had issuers, users named the provider they signed in
+// with, and the migration copied those names.
+func (s *Store) AdoptIssuer(ctx context.Context, name, issuer string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE identities SET issuer = $2 WHERE issuer = $1`, name, issuer)
+	if err != nil {
+		return fmt.Errorf("give %s identities their issuer: %w", name, err)
+	}
+	return nil
 }
