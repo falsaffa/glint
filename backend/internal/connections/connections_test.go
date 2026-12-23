@@ -393,7 +393,7 @@ func TestPasswordStaysSecret(t *testing.T) {
 	f.query(t, id, "SELECT broken")
 
 	var stored string
-	if err := f.glint.QueryRow(t.Context(), `SELECT c::text || encode(password_encrypted, 'escape') FROM connections c`).Scan(&stored); err != nil {
+	if err := f.glint.QueryRow(t.Context(), `SELECT c::text || encode(secret_encrypted, 'escape') FROM connections c`).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	response, _ := protojson.Marshal(conn)
@@ -883,6 +883,21 @@ func TestListingATextFiltersValues(t *testing.T) {
 	}
 	if _, err := list(`SELECT * FROM many WHERE length(code) > 3`); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a number target gave %v", err)
+	}
+}
+
+func TestLocalNowIsInTheConnectionsTimeZone(t *testing.T) {
+	f := newFixture(t)
+	f.input.TimeZone = "Asia/Kuwait"
+	id := f.create(t)
+	// Late in the evening in UTC, it's already tomorrow there.
+	f.Now = func() time.Time { return time.Date(2026, 12, 23, 22, 30, 0, 0, time.UTC) }
+	now, err := f.LocalNow(t.Context(), id)
+	if err != nil || now.Format("2006-01-02T15:04") != "2026-12-24T01:30" {
+		t.Errorf("got %v, %v", now, err)
+	}
+	if _, err := f.LocalNow(t.Context(), "nope"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("an unknown connection gave %v", err)
 	}
 }
 

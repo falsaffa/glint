@@ -140,7 +140,7 @@ function textColor(color: string, background: Rgb | null, theme: ChartTheme): st
   return real === color || !parsed || !behind ? real : toHex(withContrast(parsed, behind, 4.5));
 }
 
-function ChartTitle({ title }: { title: TableChartConfig['title'] }) {
+export function ChartTitle({ title }: { title: TableChartConfig['title'] }) {
   if (!title) {
     return null;
   }

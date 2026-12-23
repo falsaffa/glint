@@ -55,7 +55,7 @@ What you're about to use comes off the page. Hovering over a button, a card, a r
 
 ## Still open
 
-- **Browse as cards.** Browse's rows lift now. The playground also shows charts as a grid of cards. Is that a better view, at least as an option?
+- **Browse as cards.** Browse's rows lift now. The design playground also shows charts as a grid of cards, and the chart playground shows real ones that way. Is that a better view, at least as an option?
 - **How much.** 2px and these shadows are a first guess. Should cards rise more than buttons, as well as cast a deeper shadow?
 - **Focus.** Keyboard focus lifts, and Mantine's focus ring still shows. Is the ring still needed once focus lifts?
 - **Inputs.** Text boxes and selects don't lift today. Should a focused input sink into the page instead, as the opposite of lift? Sinking is kept for this, and not used for disabled things, which would read as pressed in.

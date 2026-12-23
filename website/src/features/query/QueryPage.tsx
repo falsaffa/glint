@@ -7,6 +7,7 @@ import {
   Card,
   Center,
   Code,
+  Flex,
   Group,
   Loader,
   ScrollArea,
@@ -40,6 +41,7 @@ import { runRequest } from '../filters/request';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
 import { ChartDescription, ChartHeading } from './ChartHeading';
+import type { EditableSql } from './ChartPanels';
 import { ConnectionPanel } from './ConnectionPanel';
 import { LeaveGuard } from './LeaveGuard';
 import {
@@ -67,6 +69,8 @@ const QueryChartEditor = lazy(() =>
     default: module.QueryChartEditor,
   })),
 );
+
+const QueryAnalysis = lazy(() => import('./ChartPanels').then((module) => ({ default: module.QueryAnalysis })));
 
 const SaveControls = lazy(() => import('./SaveControls'));
 
@@ -110,7 +114,7 @@ export function QueryPage() {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
-          {role === 'admin' && <Text>Connect a Postgres database to start querying.</Text>}
+          {role === 'admin' && <Text>Connect a database to start querying.</Text>}
           <AddConnection />
         </Stack>
       </Card>
@@ -367,6 +371,7 @@ export function Workspace({
         <Tabs.Tab value="chart">Chart</Tabs.Tab>
         <Tabs.Tab value="connection">Connection</Tabs.Tab>
         <Tabs.Tab value="visualization">Visualization</Tabs.Tab>
+        <Tabs.Tab value="analyze">Analyze</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
         <ChartDescription />
@@ -384,6 +389,14 @@ export function Workspace({
         <Suspense fallback={<Loading label="Loading the chart editor" />}>
           <QueryChartEditor />
         </Suspense>
+      </Tabs.Panel>
+      <Tabs.Panel value="analyze" pt="sm" flex={1} mih={0}>
+        {/* Nothing is worked out until it's opened. */}
+        {tab === 'analyze' && (
+          <Suspense fallback={<Loading label="Loading the analysis" />}>
+            <QueryAnalysis canKeep />
+          </Suspense>
+        )}
       </Tabs.Panel>
     </Tabs>
   );
@@ -470,8 +483,7 @@ export function Workspace({
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
-            // Every connection is to Postgres, for now.
-            dialect={dialects.postgres}
+            dialect={dialects[connection?.kind ?? 'postgres']}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
@@ -497,7 +509,13 @@ export function Workspace({
             </Group>
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
-              {!otherDatabase && <Results />}
+              {!otherDatabase && (
+                <Results
+                  analyzing={tab === 'analyze'}
+                  canKeep
+                  editable={locked || !connection ? undefined : { kind: connection.kind, onRun: rerun }}
+                />
+              )}
             </Box>
           </Stack>
         </Splitter.Pane>
@@ -586,6 +604,7 @@ function ChartViewer() {
   const store = useAppStore();
   const role = useRole();
   const { saved, view, runOnOpen } = useAppSelector((state) => state.query);
+  const [analyzing, setAnalyzing] = useState(false);
   const abort = useRef<(() => void) | null>(null);
   const connectionId = saved?.connectionId ?? null;
   const sql = saved?.sql ?? '';
@@ -679,13 +698,29 @@ function ChartViewer() {
           value={view}
           onChange={(value) => dispatch(viewChanged(value as ResultView))}
         />
+        <Button
+          variant={analyzing ? 'light' : 'default'}
+          aria-expanded={analyzing}
+          onClick={() => setAnalyzing((open) => !open)}
+        >
+          Analyze
+        </Button>
         <Box ml="auto">
           <FilterBar onChange={rerun} />
         </Box>
       </Group>
-      <Box h={{ base: '60dvh', md: 'calc(100dvh - 300px)' }} mih={320} style={{ overflow: 'auto' }}>
-        <Results />
-      </Box>
+      <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" h={{ md: 'calc(100dvh - 300px)' }} mih={320}>
+        {analyzing && (
+          <Box component="aside" aria-label="Analyze" w={{ md: 340 }} flex="none">
+            <Suspense fallback={<Loading label="Loading the analysis" />}>
+              <QueryAnalysis canKeep={false} />
+            </Suspense>
+          </Box>
+        )}
+        <Box flex={1} miw={0} h={{ base: '60dvh', md: '100%' }} style={{ overflow: 'auto' }}>
+          <Results analyzing={analyzing} canKeep={false} />
+        </Box>
+      </Flex>
     </Stack>
   );
 }
@@ -696,12 +731,20 @@ const mac = /mac|iphone|ipad/i.test(
 );
 
 /** The left pane's tabs. */
-type LeftTab = 'chart' | 'connection' | 'visualization';
+type LeftTab = 'chart' | 'connection' | 'visualization' | 'analyze';
 
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };
 
-function Results() {
+interface ResultsProps {
+  /** Whether Analyze is open, which draws what's chosen there. */
+  analyzing: boolean;
+  canKeep: boolean;
+  editable?: EditableSql;
+}
+
+/** What the last run gave. With SQL that can change, its chart can offer to count in it. */
+function Results({ analyzing, canKeep, editable }: ResultsProps) {
   const { running, outcome, view } = useAppSelector((state) => state.query);
 
   if (outcome?.kind === 'result') {
@@ -712,7 +755,7 @@ function Results() {
         ) : (
           <Card withBorder padding="md" h="100%">
             <Suspense fallback={<Loading label="Loading the chart" />}>
-              <QueryChart />
+              <QueryChart analyzing={analyzing} canKeep={canKeep} editable={editable} />
             </Suspense>
           </Card>
         )}

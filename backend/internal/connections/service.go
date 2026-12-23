@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +21,8 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
 // Service implements ConnectionService, SchemaService, QueryService, and
@@ -28,7 +31,8 @@ type Service struct {
 	Store  *Store
 	Syncer *Syncer
 	Limits source.Limits
-	// Now is the time relative filters are worked out from. Nil means the clock.
+	// Now is the time relative filters are worked out from, and which decides
+	// which dates aren't over. Nil means the clock.
 	Now func() time.Time
 }
 
@@ -55,14 +59,20 @@ var tableKinds = map[string]glintv1.TableKind{
 
 func toProto(c Connection) *glintv1.Connection {
 	out := &glintv1.Connection{
-		Id: c.ID, Name: c.Name, Host: c.Source.Host, Port: uint32(c.Source.Port),
-		Database: c.Source.Database, Username: c.Source.Username,
-		SyncState: syncStates[c.SyncState], SyncError: c.SyncError, TimeZone: c.TimeZone,
+		Id: c.ID, Name: c.Name, SyncState: syncStates[c.SyncState], SyncError: c.SyncError, TimeZone: c.TimeZone,
 	}
-	for mode, name := range sslModes {
-		if name == c.Source.SSLMode {
-			out.SslMode = mode
+	switch cfg := c.Source.(type) {
+	case postgres.Config:
+		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_POSTGRES
+		out.Host, out.Port, out.Database, out.Username = cfg.Host, uint32(cfg.Port), cfg.Database, cfg.Username
+		for mode, name := range sslModes {
+			if name == cfg.SSLMode {
+				out.SslMode = mode
+			}
 		}
+	case bigquery.Config:
+		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_BIGQUERY
+		out.Bigquery = &glintv1.BigQueryDetails{Project: cfg.Project, ServiceAccount: c.ServiceAccount, MaxQueryBytes: cfg.MaxBytes}
 	}
 	if c.SyncedAt != nil {
 		out.SyncedAt = timestamppb.New(*c.SyncedAt)
@@ -110,11 +120,53 @@ func (s *Service) get(ctx context.Context, id string) (Connection, error) {
 	return s.Store.Get(ctx, id)
 }
 
-// resolve checks the input and fills in the stored password when editing.
-func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (Details, source.Config, error) {
-	name := strings.TrimSpace(in.GetName())
-	d := Details{Name: name, TimeZone: cmp.Or(strings.TrimSpace(in.GetTimeZone()), "UTC")}
-	cfg := source.Config{
+// resolve checks the input and fills in the stored password or key when editing.
+func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (Details, source.Database, error) {
+	d := Details{Name: strings.TrimSpace(in.GetName()), TimeZone: cmp.Or(strings.TrimSpace(in.GetTimeZone()), "UTC")}
+	switch {
+	case d.Name == "":
+		return d, nil, invalid("Enter a name.")
+	case len(d.Name) > 100:
+		return d, nil, invalid("Use a shorter name.")
+	case !validTimeZone(d.TimeZone):
+		return d, nil, invalid("Choose a time zone from the list.")
+	}
+	var stored source.Database
+	if id != "" {
+		conn, err := s.get(ctx, id)
+		if err != nil {
+			return d, nil, err
+		}
+		stored = conn.Source
+	}
+	var (
+		src source.Database
+		err error
+	)
+	switch in.GetKind() {
+	case glintv1.ConnectionKind_CONNECTION_KIND_UNSPECIFIED, glintv1.ConnectionKind_CONNECTION_KIND_POSTGRES:
+		old, same := stored.(postgres.Config)
+		if stored != nil && !same {
+			return d, nil, errKindChanged
+		}
+		src, err = resolvePostgres(in, old)
+	case glintv1.ConnectionKind_CONNECTION_KIND_BIGQUERY:
+		old, same := stored.(bigquery.Config)
+		if stored != nil && !same {
+			return d, nil, errKindChanged
+		}
+		src, err = s.resolveBigQuery(in.GetBigquery(), old)
+	default:
+		err = invalid("Choose Postgres or BigQuery.")
+	}
+	return d, src, err
+}
+
+var errKindChanged = invalid("A connection's kind can't change, because its charts' SQL is written for it. Add another connection instead.")
+
+// resolvePostgres reads a Postgres input. old is what's stored, or empty.
+func resolvePostgres(in *glintv1.ConnectionInput, old postgres.Config) (source.Database, error) {
+	cfg := postgres.Config{
 		Host:     strings.TrimSpace(in.GetHost()),
 		Port:     uint16(in.GetPort()),
 		Database: in.GetDatabase(),
@@ -123,44 +175,69 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 		SSLMode:  sslModes[in.GetSslMode()],
 	}
 	switch {
-	case name == "":
-		return d, cfg, invalid("Enter a name.")
-	case len(name) > 100:
-		return d, cfg, invalid("Use a shorter name.")
 	case cfg.Host == "":
-		return d, cfg, invalid("Enter a host.")
+		return nil, invalid("Enter a host.")
 	// A comma would mean several hosts and a slash a local socket.
 	case strings.ContainsAny(cfg.Host, ",/@?# \t\r\n"):
-		return d, cfg, invalid("Enter only the host name or IP address, without a port or path.")
+		return nil, invalid("Enter only the host name or IP address, without a port or path.")
 	case in.GetPort() < 1 || in.GetPort() > 65535:
-		return d, cfg, invalid("Enter a port between 1 and 65535.")
+		return nil, invalid("Enter a port between 1 and 65535.")
 	case cfg.Database == "":
-		return d, cfg, invalid("Enter a database.")
+		return nil, invalid("Enter a database.")
 	case cfg.Username == "":
-		return d, cfg, invalid("Enter a username.")
+		return nil, invalid("Enter a username.")
 	case cfg.SSLMode == "":
-		return d, cfg, invalid("Choose an SSL mode.")
-	case !validTimeZone(d.TimeZone):
-		return d, cfg, invalid("Choose a time zone from the list.")
-	}
-	if id == "" {
-		return d, cfg, nil
-	}
-
-	stored, err := s.get(ctx, id)
-	if err != nil {
-		return d, cfg, err
+		return nil, invalid("Choose an SSL mode.")
 	}
 	if cfg.Password == "" {
-		old := stored.Source
 		// Otherwise someone could capture the password by pointing the
 		// connection at their own server.
 		if old.Password != "" && (cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode) {
-			return d, cfg, invalid("Enter the password again, because the host, port, or SSL mode changed.")
+			return nil, invalid("Enter the password again, because the host, port, or SSL mode changed.")
 		}
 		cfg.Password = old.Password
 	}
-	return d, cfg, nil
+	return cfg, nil
+}
+
+const (
+	// defaultMaxQueryBytes is what a new BigQuery connection's queries can read.
+	defaultMaxQueryBytes = 100 << 30
+	// minMaxQueryBytes is the least BigQuery charges for, so less refuses every query.
+	minMaxQueryBytes = 10 << 20
+)
+
+// projectID is a project's ID, perhaps with the domain that old ones have.
+var projectID = regexp.MustCompile(`^([a-z0-9.-]+:)?[a-z][a-z0-9-]{3,61}[a-z0-9]$`)
+
+// resolveBigQuery reads a BigQuery input. old is what's stored, or empty. The
+// project can change without the key, since the key only ever goes to Google.
+func (s *Service) resolveBigQuery(in *glintv1.BigQueryInput, old bigquery.Config) (source.Database, error) {
+	cfg := bigquery.Config{
+		Project: strings.TrimSpace(in.GetProject()), Key: strings.TrimSpace(in.GetServiceAccountKey()),
+		MaxBytes: defaultMaxQueryBytes, TestURL: s.Store.BigQueryTestURL,
+	}
+	if cfg.Key == "" {
+		cfg.Key = old.Key
+	}
+	if cfg.Key == "" {
+		return nil, invalid("Add the service account's key.")
+	}
+	key, err := bigquery.ParseKey(cfg.Key)
+	if err != nil {
+		return nil, invalid(err.Error())
+	}
+	cfg.Project = cmp.Or(cfg.Project, key.Project)
+	if !projectID.MatchString(cfg.Project) {
+		return nil, invalid("Enter the project's ID, such as my-shop-123456, rather than its name or number.")
+	}
+	if in.MaxQueryBytes != nil {
+		cfg.MaxBytes = in.GetMaxQueryBytes()
+	}
+	if cfg.MaxBytes != 0 && cfg.MaxBytes < minMaxQueryBytes {
+		return nil, invalid("Let each query read at least 10 MB, which is the least BigQuery charges for.")
+	}
+	return cfg, nil
 }
 
 func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glintv1.TestConnectionRequest]) (*connect.Response[glintv1.TestConnectionResponse], error) {
@@ -168,27 +245,27 @@ func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glint
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	_, cfg, err := s.resolve(ctx, req.Msg.Id, req.Msg.Input)
+	_, src, err := s.resolve(ctx, req.Msg.Id, req.Msg.Input)
 	if err != nil {
 		return nil, fail("test connection", err)
 	}
-	canWrite, err := source.Test(ctx, cfg)
+	report, err := src.Test(ctx)
 	if err != nil {
 		return nil, fail("test connection", err)
 	}
-	return connect.NewResponse(&glintv1.TestConnectionResponse{CanWrite: canWrite}), nil
+	return connect.NewResponse(&glintv1.TestConnectionResponse{CanWrite: report.CanWrite, SeesNothing: report.SeesNothing}), nil
 }
 
 // save tests the connection, stores it with write, and starts a sync.
-func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(d Details, cfg source.Config) (string, error)) (*glintv1.Connection, error) {
-	d, cfg, err := s.resolve(ctx, existingID, in)
+func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(d Details, src source.Database) (string, error)) (*glintv1.Connection, error) {
+	d, src, err := s.resolve(ctx, existingID, in)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := source.Test(ctx, cfg); err != nil {
+	if _, err := src.Test(ctx); err != nil {
 		return nil, err
 	}
-	id, err := write(d, cfg)
+	id, err := write(d, src)
 	if err != nil {
 		return nil, err
 	}
@@ -209,9 +286,9 @@ func (s *Service) CreateConnection(ctx context.Context, req *connect.Request[gli
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	conn, err := s.save(ctx, "", req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
+	conn, err := s.save(ctx, "", req.Msg.Input, func(d Details, src source.Database) (string, error) {
 		id := uuid.NewString()
-		return id, s.Store.Create(ctx, id, d, cfg)
+		return id, s.Store.Create(ctx, id, d, src)
 	})
 	if err != nil {
 		return nil, fail("create connection", err)
@@ -228,8 +305,8 @@ func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[gli
 	if id == "" {
 		return nil, fail("update connection", ErrNotFound)
 	}
-	conn, err := s.save(ctx, id, req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
-		return id, s.Store.Update(ctx, id, d, cfg)
+	conn, err := s.save(ctx, id, req.Msg.Input, func(d Details, src source.Database) (string, error) {
+		return id, s.Store.Update(ctx, id, d, src)
 	})
 	if err != nil {
 		return nil, fail("update connection", err)
@@ -365,7 +442,7 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 	sql, params, err := s.applyFilters(ctx, conn, sql, values)
 	var result *source.Result
 	if err == nil {
-		result, err = source.Query(ctx, conn.Source, sql, params, s.Limits)
+		result, err = conn.Source.Query(ctx, sql, params, s.Limits)
 	}
 	var (
 		queryErr  *source.QueryError

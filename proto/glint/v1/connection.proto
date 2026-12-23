@@ -9,16 +9,17 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // ConnectionService manages the customer databases Glint can query. Responses
-// never include a password.
+// never include a password or a key.
 service ConnectionService {
   // TestConnection fails with a message for the user if Glint can't connect.
   rpc TestConnection(TestConnectionRequest) returns (TestConnectionResponse) {
     option (mcp) = {hidden_because: "Creating a connection already tests it."};
   }
   // CreateConnection saves a connection, if Glint can connect with it, and
-  // starts a schema sync. For admins. AI apps: the password becomes part of the
-  // conversation, so first offer that the user adds the connection in Glint
-  // instead. Never look for a password the user didn't give you.
+  // starts a schema sync. For admins. AI apps: the password or service account
+  // key becomes part of the conversation, so first offer that the user adds the
+  // connection in Glint instead. Never look for a password or key the user
+  // didn't give you.
   rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse) {
     option (mcp) = {effect: MCP_EFFECT_ADDS};
   }
@@ -54,6 +55,15 @@ service ConnectionService {
   }
 }
 
+// ConnectionKind is what a connection is to, which also says what SQL it takes:
+// PostgreSQL's, or GoogleSQL for BigQuery.
+enum ConnectionKind {
+  // Means Postgres in an input.
+  CONNECTION_KIND_UNSPECIFIED = 0;
+  CONNECTION_KIND_POSTGRES = 1;
+  CONNECTION_KIND_BIGQUERY = 2;
+}
+
 enum SslMode {
   SSL_MODE_UNSPECIFIED = 0;
   SSL_MODE_DISABLE = 1;
@@ -73,6 +83,7 @@ enum SyncState {
 message Connection {
   string id = 1;
   string name = 2;
+  // host, port, database, username, and ssl_mode are only for Postgres.
   string host = 3;
   uint32 port = 4;
   string database = 5;
@@ -86,10 +97,35 @@ message Connection {
   // The IANA time zone the data is in, such as America/New_York. Filters use it
   // to work out when days, weeks, and months start.
   string time_zone = 11;
+  ConnectionKind kind = 12;
+  // Set for BigQuery.
+  BigQueryDetails bigquery = 13;
+}
+
+message BigQueryDetails {
+  // The ID of the Google Cloud project where queries run and are billed.
+  string project = 1;
+  // The service account's email address.
+  string service_account = 2;
+  // The most data one query can read, in bytes. Zero means no limit.
+  int64 max_query_bytes = 3;
+}
+
+message BigQueryInput {
+  // Empty means the project the key is from.
+  string project = 1;
+  // The whole JSON key file of a service account. When editing, leave empty to
+  // keep the stored one.
+  string service_account_key = 2;
+  // The most data one query can read, in bytes, and at least 10485760. Zero
+  // means no limit. Unset means 107374182400, which is 100 GB. BigQuery charges
+  // for what queries read.
+  optional int64 max_query_bytes = 3;
 }
 
 message ConnectionInput {
   string name = 1;
+  // host, port, database, username, password, and ssl_mode are only for Postgres.
   string host = 2;
   uint32 port = 3;
   string database = 4;
@@ -100,6 +136,10 @@ message ConnectionInput {
   SslMode ssl_mode = 7;
   // An IANA time zone. Empty means UTC.
   string time_zone = 8;
+  // Can't be changed when editing.
+  ConnectionKind kind = 9;
+  // For BigQuery.
+  BigQueryInput bigquery = 10;
 }
 
 message TestConnectionRequest {
@@ -111,6 +151,8 @@ message TestConnectionRequest {
 message TestConnectionResponse {
   // Whether the database user is able to change data.
   bool can_write = 1;
+  // Whether a BigQuery service account can't see any datasets.
+  bool sees_nothing = 2;
 }
 
 message CreateConnectionRequest {

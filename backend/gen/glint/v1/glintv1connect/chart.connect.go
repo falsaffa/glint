@@ -62,6 +62,9 @@ const (
 	ChartServiceCountChartsProcedure = "/glint.v1.ChartService/CountCharts"
 	// ChartServiceRunChartProcedure is the fully-qualified name of the ChartService's RunChart RPC.
 	ChartServiceRunChartProcedure = "/glint.v1.ChartService/RunChart"
+	// ChartServiceAnalyzeChartProcedure is the fully-qualified name of the ChartService's AnalyzeChart
+	// RPC.
+	ChartServiceAnalyzeChartProcedure = "/glint.v1.ChartService/AnalyzeChart"
 	// ChartServiceListChartFilterValuesProcedure is the fully-qualified name of the ChartService's
 	// ListChartFilterValues RPC.
 	ChartServiceListChartFilterValuesProcedure = "/glint.v1.ChartService/ListChartFilterValues"
@@ -102,8 +105,21 @@ type ChartServiceClient interface {
 	// on dashboards included. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
-	// what the SQL says. Abandoning the call cancels it.
+	// what the SQL says. Abandoning the call cancels it. For what the values say,
+	// such as a trend or whether last week was different, use AnalyzeChart.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
+	// AnalyzeChart runs a saved bar or line chart as RunChart does, and works out
+	// what its values say: averages, trends, patterns, lasting changes, and which
+	// days, weeks, and months are outside what's expected. Use it for any question
+	// about these, or about whether something is different, instead of working
+	// them out from rows: most differences are chance, and it tests for that. The
+	// chart needs dates on X, with one value for each hour, day, week, or month.
+	// When reporting an answer, include its expected range, its confidence, and
+	// what the notes say was left out. If the latest period is different, the
+	// trend is for the values before it. If cannot_tell is set, say that it can't
+	// be told, and why. Glint doesn't know whether a change is good or bad, or what
+	// caused it.
+	AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error)
 	// ListChartFilterValues lists the values a text filter on a saved chart can
 	// offer, from the SQL the server has, for anyone who can view the chart.
 	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
@@ -190,6 +206,12 @@ func NewChartServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(chartServiceMethods.ByName("RunChart")),
 			connect.WithClientOptions(opts...),
 		),
+		analyzeChart: connect.NewClient[v1.AnalyzeChartRequest, v1.AnalyzeChartResponse](
+			httpClient,
+			baseURL+ChartServiceAnalyzeChartProcedure,
+			connect.WithSchema(chartServiceMethods.ByName("AnalyzeChart")),
+			connect.WithClientOptions(opts...),
+		),
 		listChartFilterValues: connect.NewClient[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse](
 			httpClient,
 			baseURL+ChartServiceListChartFilterValuesProcedure,
@@ -218,6 +240,7 @@ type chartServiceClient struct {
 	setChartGrants        *connect.Client[v1.SetChartGrantsRequest, v1.SetChartGrantsResponse]
 	countCharts           *connect.Client[v1.CountChartsRequest, v1.CountChartsResponse]
 	runChart              *connect.Client[v1.RunChartRequest, v1.RunChartResponse]
+	analyzeChart          *connect.Client[v1.AnalyzeChartRequest, v1.AnalyzeChartResponse]
 	listChartFilterValues *connect.Client[v1.ListChartFilterValuesRequest, v1.ListChartFilterValuesResponse]
 	getChartColors        *connect.Client[v1.GetChartColorsRequest, v1.GetChartColorsResponse]
 }
@@ -277,6 +300,11 @@ func (c *chartServiceClient) RunChart(ctx context.Context, req *connect.Request[
 	return c.runChart.CallUnary(ctx, req)
 }
 
+// AnalyzeChart calls glint.v1.ChartService.AnalyzeChart.
+func (c *chartServiceClient) AnalyzeChart(ctx context.Context, req *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error) {
+	return c.analyzeChart.CallUnary(ctx, req)
+}
+
 // ListChartFilterValues calls glint.v1.ChartService.ListChartFilterValues.
 func (c *chartServiceClient) ListChartFilterValues(ctx context.Context, req *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {
 	return c.listChartFilterValues.CallUnary(ctx, req)
@@ -319,8 +347,21 @@ type ChartServiceHandler interface {
 	// on dashboards included. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
-	// what the SQL says. Abandoning the call cancels it.
+	// what the SQL says. Abandoning the call cancels it. For what the values say,
+	// such as a trend or whether last week was different, use AnalyzeChart.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
+	// AnalyzeChart runs a saved bar or line chart as RunChart does, and works out
+	// what its values say: averages, trends, patterns, lasting changes, and which
+	// days, weeks, and months are outside what's expected. Use it for any question
+	// about these, or about whether something is different, instead of working
+	// them out from rows: most differences are chance, and it tests for that. The
+	// chart needs dates on X, with one value for each hour, day, week, or month.
+	// When reporting an answer, include its expected range, its confidence, and
+	// what the notes say was left out. If the latest period is different, the
+	// trend is for the values before it. If cannot_tell is set, say that it can't
+	// be told, and why. Glint doesn't know whether a change is good or bad, or what
+	// caused it.
+	AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error)
 	// ListChartFilterValues lists the values a text filter on a saved chart can
 	// offer, from the SQL the server has, for anyone who can view the chart.
 	ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error)
@@ -403,6 +444,12 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(chartServiceMethods.ByName("RunChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	chartServiceAnalyzeChartHandler := connect.NewUnaryHandler(
+		ChartServiceAnalyzeChartProcedure,
+		svc.AnalyzeChart,
+		connect.WithSchema(chartServiceMethods.ByName("AnalyzeChart")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chartServiceListChartFilterValuesHandler := connect.NewUnaryHandler(
 		ChartServiceListChartFilterValuesProcedure,
 		svc.ListChartFilterValues,
@@ -439,6 +486,8 @@ func NewChartServiceHandler(svc ChartServiceHandler, opts ...connect.HandlerOpti
 			chartServiceCountChartsHandler.ServeHTTP(w, r)
 		case ChartServiceRunChartProcedure:
 			chartServiceRunChartHandler.ServeHTTP(w, r)
+		case ChartServiceAnalyzeChartProcedure:
+			chartServiceAnalyzeChartHandler.ServeHTTP(w, r)
 		case ChartServiceListChartFilterValuesProcedure:
 			chartServiceListChartFilterValuesHandler.ServeHTTP(w, r)
 		case ChartServiceGetChartColorsProcedure:
@@ -494,6 +543,10 @@ func (UnimplementedChartServiceHandler) CountCharts(context.Context, *connect.Re
 
 func (UnimplementedChartServiceHandler) RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.RunChart is not implemented"))
+}
+
+func (UnimplementedChartServiceHandler) AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ChartService.AnalyzeChart is not implemented"))
 }
 
 func (UnimplementedChartServiceHandler) ListChartFilterValues(context.Context, *connect.Request[v1.ListChartFilterValuesRequest]) (*connect.Response[v1.ListChartFilterValuesResponse], error) {

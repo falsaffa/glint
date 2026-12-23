@@ -39,6 +39,9 @@ type Config struct {
 	EncryptionKey string
 	// QueryLimits apply to every query on a customer's database.
 	QueryLimits source.Limits
+	// BigQueryTestURL stands in for Google in the browser tests. It must be on
+	// this computer, since service account keys' tokens are asked for there.
+	BigQueryTestURL string
 	// PocketID is nil when it isn't configured.
 	PocketID *OIDCClient
 	// PocketIDAPIKey lets Glint set up the PocketID accounts of people it
@@ -107,6 +110,13 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.QueryLimits.Bytes, err = strconv.Atoi(or("GLINT_QUERY_MAX_BYTES", "10485760"))
 	if err != nil || cfg.QueryLimits.Bytes < 1024 {
 		return Config{}, errors.New("GLINT_QUERY_MAX_BYTES must be a number of at least 1024")
+	}
+
+	if cfg.BigQueryTestURL = getenv("GLINT_BIGQUERY_TEST_URL"); cfg.BigQueryTestURL != "" {
+		u, err := url.Parse(cfg.BigQueryTestURL)
+		if err != nil || u.Scheme != "http" || u.Hostname() != "localhost" {
+			return Config{}, errors.New("GLINT_BIGQUERY_TEST_URL is only for tests, and must start with http://localhost")
+		}
 	}
 
 	pocketID := OIDCClient{

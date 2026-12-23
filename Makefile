@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
+.PHONY: install secrets dev stop generate analysis-accuracy migration spec test test-backend test-website test-bigquery e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -15,12 +15,16 @@ dev: ## Run Glint at http://localhost:1228
 stop: ## Stop the Docker services, keeping the development data
 	docker compose --profile dev --profile test down
 
-generate: ## Regenerate code and MCP tools from proto/, and the JSON Schema for chart configs
+generate: ## Regenerate code and MCP tools from proto/, the JSON Schema for chart configs, and the compiled chart analysis
+	./scripts/build-analysis.sh
 	website/node_modules/.bin/buf lint proto
 	website/node_modules/.bin/buf generate proto --template proto/buf.gen.yaml
 	website/node_modules/.bin/buf build proto --exclude-imports -o backend/internal/mcpserver/api.binpb
-	cd website && npx vitest run src/charts/schema.test.ts --update
+	cd website && npx vitest run src/charts/schema.test.ts src/charts/analyze/analyze.test.ts --update
 	cp schemas/chart-config.v1.json backend/internal/mcpserver/chart-config.v1.json
+
+analysis-accuracy: ## Measure how often the chart analysis is right, on made-up charts
+	./scripts/build-analysis.sh measure
 
 migration: ## Add a migration named by the time, as in `make migration name=add_widgets`
 	./scripts/new-migration.sh "$(name)"
@@ -36,6 +40,9 @@ test-backend: ## Run the Go tests, with throwaway Postgres servers
 
 test-website: ## Run the website's tests
 	npm --prefix website test
+
+test-bigquery: ## Test against the real BigQuery, with the key in 1Password
+	./scripts/test-bigquery.sh
 
 e2e: e2e-build ## Test Glint in a real browser, as a person would use it
 	cd e2e && npx playwright test
@@ -60,6 +67,7 @@ e2e-build:
 
 e2e-server:
 	cd backend && go build -o bin/glint-e2e ./cmd/glint
+	cd backend && go build -o bin/bigquery-e2e ./internal/source/bigquery/bigquerytest/serve
 
 e2e-website:
 	npm --prefix website run build -- --logLevel error
@@ -83,6 +91,7 @@ scan: ## Look for vulnerable dependencies and committed secrets, before a releas
 
 lint: ## Check formatting, types, and common mistakes
 	./scripts/check-spec-names.sh
+	./scripts/build-analysis.sh check
 	cd backend && test -z "$$(gofmt -l .)" && go vet ./... && go tool staticcheck ./...
 	npm --prefix website run lint
 	cd website && npx tsc --noEmit

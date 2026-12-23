@@ -9,6 +9,8 @@ import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { renderRoutes } from '../../test-utils';
 import { fetchCurrentUser } from '../session/sessionSlice';
 import { QueryPage, SavedChartPage } from './QueryPage';
+import { editorSnapshot } from './querySlice';
+import { dailySales } from '../../charts/analyze/dailySales';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 
 const api = vi.hoisted(() => ({
@@ -40,6 +42,10 @@ vi.mock('./SqlEditor', () => ({
 }));
 vi.mock('../../charts/EChart', () => ({
   default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
+}));
+vi.mock('../../charts/analyze/engine', async (original) => ({
+  ...(await original<typeof import('../../charts/analyze/engine')>()),
+  loadEngine: async () => (await import('../../charts/analyze/testEngine')).testEngine,
 }));
 
 const connection = {
@@ -353,6 +359,47 @@ test('a Viewer sees a chart and its filters, but no SQL, chart editor, or Save',
   // Nothing is asked of the database directly.
   expect(api.findFilters).not.toHaveBeenCalled();
   expect(api.runQuery).not.toHaveBeenCalled();
+});
+
+/** Sales of 98 days, the last 7 of them 40% lower. */
+const daily = (() => {
+  const { columns, rows } = dailySales({ days: 98, change: (i) => (i >= 91 ? 0.6 : 1) });
+  const values = rows.map((row) => ({ values: row.map((text) => ({ text })) }));
+  return { outcome: { case: 'result', value: { columns, rows: values, truncated: false, durationMs: 1n } } };
+})();
+const dailyConfig = { version: 1, type: 'series', x: { column: 'day' }, series: [{ type: 'bar', column: 'sales' }] };
+
+test('a Viewer can analyze a chart, from the results already there', async () => {
+  api.getChart.mockResolvedValue({
+    chart: stored({ sql: '', access: FolderAccess.VIEWER, config: JSON.stringify(dailyConfig) }),
+  });
+  api.runChart.mockResolvedValue(daily);
+  renderAs('viewer', '/charts/k1');
+  await screen.findByRole('img', { name: /bar chart of sales by day/ });
+  const button = screen.getByRole('button', { name: 'Analyze' });
+  fireEvent.click(button);
+  expect(await screen.findByRole('heading', { name: 'Patterns' })).toBeTruthy();
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  expect(api.runChart).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  expect(screen.queryByRole('heading', { name: 'Patterns' })).toBeNull();
+});
+
+test('analyzing runs no query, and is not a change to the chart', async () => {
+  api.getChart.mockResolvedValue({ chart: stored({ config: JSON.stringify(dailyConfig) }) });
+  api.runQuery.mockResolvedValue(daily);
+  api.runChart.mockResolvedValue(daily);
+  const { store } = renderAs('editor', '/charts/k1');
+  await screen.findByRole('img', { name: /bar chart of sales by day/ });
+  const before = editorSnapshot(store.getState().query);
+  const calls = () => Object.values(api).reduce((sum, call) => sum + call.mock.calls.length, 0);
+  const called = calls();
+  fireEvent.click(screen.getByRole('tab', { name: 'Analyze' }));
+  expect(await screen.findByRole('heading', { name: 'Patterns' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: '99%' }));
+  expect(await screen.findByText(/^At 99%, a day has to be/)).toBeTruthy();
+  expect(calls()).toBe(called);
+  expect(editorSnapshot(store.getState().query)).toBe(before);
 });
 
 test('an Editor with Viewer access sees the SQL, read-only, and no Save', async () => {

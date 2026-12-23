@@ -1,18 +1,22 @@
-import type {
-  ChartConfig,
-  ChartType,
-  FunnelChartConfig,
-  MatrixChartConfig,
-  PieChartConfig,
-  TableChartConfig,
-  TableColumnConfig,
-  ScatterChartConfig,
-  TreemapChartConfig,
-  ShadeConfig,
-  SeriesChartConfig,
-  SeriesConfig,
-  ValueFormat,
-  YAxisConfig,
+import {
+  canDetect,
+  needsMargin,
+  type AbTestChartConfig,
+  type ChartConfig,
+  type ChartType,
+  type DistributionChartConfig,
+  type FunnelChartConfig,
+  type MatrixChartConfig,
+  type PieChartConfig,
+  type TableChartConfig,
+  type TableColumnConfig,
+  type ScatterChartConfig,
+  type TreemapChartConfig,
+  type ShadeConfig,
+  type SeriesChartConfig,
+  type SeriesConfig,
+  type ValueFormat,
+  type YAxisConfig,
 } from '../config';
 import type { Path } from '../jsonSchema';
 import { parseNumber } from '../format';
@@ -71,6 +75,11 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
           delete series.splitBy;
         }
       });
+      if (next.type === 'series' && next.analysis?.series === index) {
+        const analysis = { ...next.analysis };
+        delete analysis.group;
+        next = { ...next, analysis };
+      }
     }
   }
   if (top === 'groupBy' && index === 'column' && next.type === 'treemap') {
@@ -103,6 +112,16 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
     next = { ...next, shading: { ...(show !== undefined && { show }), ...(scale && { scale }) } };
     if (Object.keys(next.shading!).length === 0) {
       delete next.shading;
+    }
+  }
+  if (top === 'bins' && index === 'by' && next.type === 'distribution' && next.bins) {
+    // A width only goes with bins by width, and a number of bins only with bins by number.
+    const bins = { ...next.bins };
+    delete bins.width;
+    delete bins.count;
+    next = { ...next, bins };
+    if (Object.keys(bins).length === 0) {
+      delete next.bins;
     }
   }
   if (top === 'title' && next.title) {
@@ -251,7 +270,68 @@ export function addSeries(config: SeriesChartConfig, data: ChartData): SeriesCha
   return { ...config, series: [...config.series, added] };
 }
 
-type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns';
+/**
+ * Drops the settings of a distribution that its new values can't use, after
+ * they've changed to another column: where bins start and end belongs to the old
+ * values, lines need numbers, and only text can be sorted.
+ */
+export function tidyDistribution(before: ChartConfig, after: ChartConfig, data: ChartData): ChartConfig {
+  if (after.type !== 'distribution' || before.type !== 'distribution' || before.values.column === after.values.column) {
+    return after;
+  }
+  const next = { ...after };
+  delete next.bins;
+  delete next[holdsNumbers(data, after.values.column) ? 'sort' : 'markers'];
+  return next;
+}
+
+/** Whether a distribution of a column has bins and lines. Going by its type keeps ZIP codes as text. */
+export function holdsNumbers(data: ChartData, name: string): boolean {
+  return numericTypes.has(data.columns.find((column) => column.name === name)?.type ?? '');
+}
+
+/**
+ * Drops the settings of an A/B test that a change has left without a meaning:
+ * control, names, and colors belong to the old column's groups, the goal is one
+ * of the steps, and each kind of test has its own settings.
+ */
+export function tidyAbTest(before: ChartConfig, after: ChartConfig): ChartConfig {
+  if (after.type !== 'ab-test' || before.type !== 'ab-test') {
+    return after;
+  }
+  const next: AbTestChartConfig = { ...after };
+  if (before.groups.column !== after.groups.column) {
+    next.groups = { column: after.groups.column };
+  }
+  if (next.goal !== undefined && !next.steps.slice(1).some(({ column }) => column === next.goal)) {
+    delete next.goal;
+  }
+  if (next.test && before.test?.show !== next.test.show) {
+    const { margin, detect, ...test } = next.test;
+    next.test = {
+      ...test,
+      ...(needsMargin(test.show) && margin !== undefined && { margin }),
+      ...(canDetect(test.show) && detect !== undefined && { detect }),
+    };
+    if (Object.keys(next.test).length === 0) {
+      delete next.test;
+    }
+  }
+  return next;
+}
+
+/** The most steps an A/B test can have. */
+export const maxSteps = 10;
+
+/** Adds a step to an A/B test, for the first number column that isn't one yet. */
+export function addStep(config: AbTestChartConfig, data: ChartData): AbTestChartConfig {
+  const used = new Set([config.groups.column, ...config.steps.map(({ column }) => column)]);
+  const free = data.columns.filter(({ name }) => !used.has(name));
+  const column = data.columns.find(({ name }, i) => !used.has(name) && isNumeric(data, i)) ?? free[0];
+  return { ...config, steps: [...config.steps, { column: column?.name ?? '' }] };
+}
+
+type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns' | 'steps';
 
 export function addItem<T extends ChartConfig>(config: T, list: Exclude<List, 'series'>, item: unknown): T {
   const items = (config as Record<string, unknown>)[list] as unknown[] | undefined;
@@ -264,6 +344,15 @@ export function removeItem<T extends ChartConfig>(config: T, list: List, index: 
   const next = { ...config, [list]: items } as Record<string, unknown>;
   if (items.length === 0 && list !== 'series') {
     delete next[list];
+  }
+  if (list === 'series' && config.type === 'series' && config.analysis) {
+    // Its lines stay with their series, or go with it.
+    const { series } = config.analysis;
+    if (series === index) {
+      delete next.analysis;
+    } else if (series > index) {
+      next.analysis = { ...config.analysis, series: series - 1 };
+    }
   }
   return next as T;
 }
@@ -296,6 +385,13 @@ function rolesOf(config: ChartConfig): Roles {
       return { category: config.tiles.column, value: config.value.column, format: config.value.format };
     case 'funnel':
       return { category: config.stages.column, value: config.value.column, format: config.value.format };
+    case 'distribution':
+      // Values that are already counted make bars by themselves.
+      return config.counts
+        ? { category: config.values.column, value: config.counts.column }
+        : { value: config.values.column, value2: config.values.column, format: config.values.format };
+    case 'ab-test':
+      return { category: config.groups.column, value: config.goal ?? config.steps.at(-1)?.column };
     case 'table':
       // A table holds no roles, so the new type takes its columns from the data.
       return {};
@@ -389,6 +485,21 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
       };
       return scatter;
     }
+    case 'distribution': {
+      // A scatter plot's X is as good as its Y, and comes first.
+      const measured = (config.type === 'scatter' ? roles.value2 : undefined) ?? value;
+      // Bars of a count for each number are a distribution already.
+      const counted = category !== value && holdsNumbers(data, category) && /count/i.test(value);
+      const distribution: DistributionChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'distribution',
+        ...(counted
+          ? { values: { column: category }, counts: { column: value } }
+          : { values: { column: measured, ...(format && measured === value && { format }) } }),
+      };
+      return distribution;
+    }
     case 'funnel': {
       const funnel: FunnelChartConfig = {
         ...shared,
@@ -398,6 +509,21 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         value: { column: value, ...(format && { format }) },
       };
       return funnel;
+    }
+    case 'ab-test': {
+      // One row for each group, with its steps across in order.
+      const groups = names[0] ?? category;
+      const abTest: AbTestChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'ab-test',
+        groups: { column: groups },
+        steps: [...new Set(numbers)]
+          .filter((name) => name !== groups)
+          .slice(0, maxSteps)
+          .map((column) => ({ column })),
+      };
+      return abTest;
     }
     case 'matrix': {
       // A second name column goes across the top, if there is one.

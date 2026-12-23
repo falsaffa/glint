@@ -1,7 +1,10 @@
+import { canCompare, compare, type Comparison, type Sample, type Test } from './abTest';
 import {
   numberTests,
+  type AbTestChartConfig,
   type ChartConfig,
   type ColorRuleConfig,
+  type DistributionChartConfig,
   type ShadeConfig,
   type FunnelChartConfig,
   type MatrixChartConfig,
@@ -12,16 +15,28 @@ import {
   type TableChartConfig,
   type TableColumnConfig,
   type TreemapChartConfig,
+  type ValueFormat,
   type YAxisConfig,
 } from './config';
+import {
+  average,
+  countValues,
+  decimalsOf,
+  makeBars,
+  maxBars,
+  percentile,
+  tidy,
+  type Bins,
+  type Counted,
+} from './distribution';
 import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
 import type { Checked, Problem } from './validate';
 
 /** The shape that queries return. */
 export interface ChartData {
-  /** Types are Postgres's own, such as "int8". */
+  /** Types are the database's own, such as "int8" in Postgres or "int64" in BigQuery. */
   columns: { name: string; type: string }[];
-  /** Values as Postgres prints them. Null means NULL. */
+  /** Values as the database prints them. Null means NULL. */
   rows: (string | null)[][];
   /** Whether the query result was cut off at a limit. */
   truncated?: boolean;
@@ -34,11 +49,13 @@ export type ResolvedChart =
   | ResolvedTreemap
   | ResolvedScatterChart
   | ResolvedFunnelChart
+  | ResolvedDistribution
+  | ResolvedAbTest
   | ResolvedTable
   | ResolvedMatrix;
 
-/** The charts that ECharts draws. Tables and matrices are drawn as real tables. */
-export type DrawnChart = Exclude<ResolvedChart, ResolvedTable | ResolvedMatrix>;
+/** The charts that ECharts draws whole. Tables, matrices, and the results of A/B tests are real text. */
+export type DrawnChart = Exclude<ResolvedChart, ResolvedAbTest | ResolvedTable | ResolvedMatrix>;
 
 export interface ResolvedMatrix {
   type: 'matrix';
@@ -131,10 +148,18 @@ export interface ResolvedSeriesChart {
 }
 
 export type ResolvedX =
-  { type: 'category'; labels: string[] } | { type: 'time' | 'number'; label: (value: number) => string };
+  | {
+      type: 'category';
+      labels: string[];
+      /** What each label stands for, as Postgres printed it. */
+      texts: (string | null)[];
+    }
+  | { type: 'time' | 'number'; label: (value: number) => string };
 
 export interface ResolvedSeries {
   name: string;
+  /** For a split series, the value it's for. NULL is "null", as in configs. */
+  group: string | null;
   config: SeriesConfig;
   /** An index into the chart's axes. */
   axis: number;
@@ -148,7 +173,7 @@ export interface Point {
   x: number;
   /** Null where the value is missing. */
   y: number | null;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string | null;
 }
 
@@ -164,7 +189,7 @@ export interface ResolvedPieChart {
 export interface Slice {
   name: string;
   value: number;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string;
   /** A color from the config, if it has one for this slice. */
   color: string | null;
@@ -193,7 +218,7 @@ export interface TileGroup {
 export interface Tile {
   name: string;
   value: number;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string;
 }
 
@@ -211,10 +236,85 @@ export interface Stage {
   name: string;
   /** Null where the row has no value: the stage is drawn empty. */
   value: number | null;
-  /** The value as Postgres printed it. */
+  /** The value as the database printed it. */
   text: string | null;
   /** A color from the config, if it has one for this stage. */
   color: string | null;
+}
+
+export interface ResolvedDistribution {
+  type: 'distribution';
+  config: DistributionChartConfig;
+  /** From left to right. */
+  bars: DistributionBar[];
+  /** How many places for a bar there are, including the empty ones that set a tail apart. */
+  slots: number;
+  /** What's written under the bars. Only for numbers: each of the others is named by its value. */
+  ticks: DistributionTick[] | null;
+  /** The median, percentiles, and average, if they're on. */
+  lines: DistributionLine[];
+  /** How many values there are in all. */
+  total: number;
+  /** The smallest and largest value, as written. Null for text. */
+  range: { from: string; to: string } | null;
+  warnings: string[];
+}
+
+export interface DistributionBar {
+  /** Its place, counted from the left. */
+  slot: number;
+  /** The values it holds, such as "$20 to under $30". */
+  name: string;
+  count: number;
+  /** Its part of all values, from 0 to 1. */
+  share: number;
+  /** How much of the whole is in it and the bars before it, such as 0.5 "under $30". Null where that says nothing new. */
+  upTo: { share: number; limit: string } | null;
+}
+
+export interface DistributionTick {
+  text: string;
+  /** Where it is, in slots from the left edge. The middle of the first slot is 0.5. */
+  at: number;
+  /** For showing only some: those whose rank is a multiple of 2, 5, or 10. Null for a tail, which always shows. */
+  rank: number | null;
+}
+
+export interface DistributionLine {
+  kind: 'median' | 'percentile' | 'average';
+  /** Such as "Median", or "90% ≤". */
+  name: string;
+  value: string;
+  /** Where it is, in slots from the left edge. */
+  at: number;
+}
+
+export interface ResolvedAbTest {
+  type: 'ab-test';
+  config: AbTestChartConfig;
+  /** The names of the steps. The first is everyone. */
+  steps: string[];
+  /** Which step is tested. */
+  goal: number;
+  /** Control, then the variants in the query's order. */
+  groups: AbTestGroup[];
+  /** How the variants were compared with control, with every default filled in. */
+  test: Test;
+  /** Digits after the decimal point that tell the rates apart. */
+  decimals: number;
+  warnings: string[];
+}
+
+export interface AbTestGroup {
+  name: string;
+  /** Its own color, from the config. */
+  color: string | null;
+  /** How many reached each step. */
+  counts: number[];
+  /** The share of the group that reached each step. Null if nobody's in it. */
+  shares: (number | null)[];
+  /** How it compares with control. "too-few" if there aren't enough people to say, and null for control itself. */
+  result: Comparison | 'too-few' | null;
 }
 
 export interface ResolvedScatterChart {
@@ -243,7 +343,7 @@ export interface ScatterPoint {
   y: number;
   /** Null without a size column, or where the row has no size. */
   size: number | null;
-  /** The values as Postgres printed them. */
+  /** The values as the database printed them. */
   xText: string;
   yText: string;
   sizeText: string | null;
@@ -258,9 +358,12 @@ export const maxTiles = 200;
 const tinyShare = 0.0001;
 /** How many chart colors there are, unless an organization adds more. */
 export const paletteSize = 8;
-/** Postgres types that hold dates, and those that hold numbers. */
-export const timeTypes = new Set(['date', 'timestamp', 'timestamptz']);
-export const numericTypes = new Set(['int2', 'int4', 'int8', 'float4', 'float8', 'numeric']);
+/** Types that hold dates, and those that hold numbers, by Postgres's names and BigQuery's. */
+export const timeTypes = new Set(['date', 'timestamp', 'timestamptz', 'datetime']);
+export const numericTypes = new Set([
+  ...['int2', 'int4', 'int8', 'float4', 'float8', 'numeric'],
+  ...['int64', 'float64', 'bignumeric'],
+]);
 
 /** Collects problems, so that someone sees all of them at once. */
 class Unresolvable extends Error {
@@ -288,6 +391,10 @@ export function resolveChart(config: ChartConfig, data: ChartData, colorCount = 
         return { ok: true, value: resolveScatter(config, data, colorCount) };
       case 'funnel':
         return { ok: true, value: resolveFunnel(config, data) };
+      case 'distribution':
+        return { ok: true, value: resolveDistribution(config, data) };
+      case 'ab-test':
+        return { ok: true, value: resolveAbTest(config, data) };
       case 'table':
         return { ok: true, value: resolveTable(config, data) };
       case 'matrix':
@@ -379,6 +486,7 @@ function resolve(config: SeriesChartConfig, data: ChartData, colorCount: number)
       names.set(name, uses);
       series.push({
         name: uses > 1 ? `${name} (${uses})` : name,
+        group: split === null ? null : key,
         config: item,
         axis,
         color: (split === null ? item.color : item.splitBy?.colors?.[key]) ?? null,
@@ -425,7 +533,7 @@ function resolveX(config: SeriesChartConfig, data: ChartData, column: number, wa
       categories.sort((a, b) => (sort === 'descending' ? -1 : 1) * compareText(a, b, holdsTimes));
     }
     const index = new Map(categories.map((text, i) => [text, i]));
-    const x: ResolvedX = { type: 'category', labels: categories.map(label) };
+    const x: ResolvedX = { type: 'category', labels: categories.map(label), texts: categories };
     return { x, positions: texts.map((text): number | null => index.get(text)!) };
   }
 
@@ -789,6 +897,433 @@ function resolveFunnel(config: FunnelChartConfig, data: ChartData): ResolvedFunn
   return { type: 'funnel', config, stages, largest, warnings };
 }
 
+/** With fewer values than this, how they spread out may be chance. */
+const fewValues = 20;
+/** Text values past this are too many to compare as bars. */
+const maxTextBars = 50;
+/** Lengths and times of day, which have no axis yet. */
+const durationTypes = new Set(['interval', 'time', 'timetz']);
+
+function resolveDistribution(config: DistributionChartConfig, data: ChartData): ResolvedDistribution {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const valueColumn = find(config.values.column, ['values', 'column']);
+  const countColumn = config.counts ? find(config.counts.column, ['counts', 'column']) : null;
+  if (countColumn === -1) {
+    // Such as after going back to SQL that doesn't count.
+    problems.at(-1)!.message += ' To count each row as one, clear the count column.';
+  }
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  const { column } = config.values;
+  const { type } = data.columns[valueColumn]!;
+  if (timeTypes.has(type)) {
+    throw new Unresolvable({
+      path: ['values', 'column'],
+      message: `"${column}" holds dates, which a distribution can't show yet. Count them by day or month in the SQL, and use a bar chart.`,
+    });
+  }
+  if (durationTypes.has(type)) {
+    throw new Unresolvable({
+      path: ['values', 'column'],
+      message: `"${column}" holds times, which a distribution can't show yet. Turn them into numbers in the SQL, such as minutes with extract(epoch from ${column}) / 60.`,
+    });
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+
+  const warnings = data.truncated
+    ? [
+        `This shows only the first ${data.rows.length.toLocaleString()} rows. The query returns more, so the shape and any percentiles may be wrong.`,
+      ]
+    : [];
+  const countOf = (text: string | null): number => {
+    const value = text === null ? null : parseNumber(text);
+    if (value === null || value < 0 || !Number.isInteger(value)) {
+      throw new Unresolvable({
+        path: ['counts', 'column'],
+        message:
+          text === null
+            ? `"${config.counts!.column}" has no value in one of the rows, so it can't say how many there are.`
+            : `"${config.counts!.column}" contains ${quote(text)}, which isn't a count. Counts are whole numbers from zero up.`,
+      });
+    }
+    return value;
+  };
+  const items: { text: string; count: number }[] = [];
+  let missing = 0;
+  for (const row of data.rows) {
+    const text = row[valueColumn]!;
+    const count = countColumn === null ? 1 : countOf(row[countColumn]!);
+    if (text === null) {
+      missing += count;
+    } else {
+      items.push({ text, count });
+    }
+  }
+  const total = items.reduce((sum, item) => sum + item.count, 0);
+  if (total === 0) {
+    throw new Unresolvable({ path: ['values', 'column'], message: `"${column}" has no values to draw.` });
+  }
+  if (missing > 0) {
+    warnings.push(`${count(missing, 'missing value')} in "${column}" ${missing === 1 ? 'is' : 'are'} left out.`);
+  }
+  if (total < fewValues) {
+    warnings.push(`There ${total === 1 ? 'is' : 'are'} only ${count(total, 'value')}, too few to say much about how they spread out.`);
+  }
+
+  return numericTypes.has(type)
+    ? { ...spreadNumbers(config, items, total), type: 'distribution', config, total, warnings }
+    : { ...countTexts(config, items, total), type: 'distribution', config, total, warnings };
+}
+
+type Spread = Pick<ResolvedDistribution, 'bars' | 'slots' | 'ticks' | 'lines' | 'range'>;
+
+/** One bar for each text, in the query's order or the largest first. */
+function countTexts(config: DistributionChartConfig, items: { text: string; count: number }[], total: number): Spread {
+  const { column } = config.values;
+  for (const setting of ['bins', 'markers'] as const) {
+    if (config[setting]) {
+      throw new Unresolvable({
+        path: [setting],
+        message: `${setting === 'bins' ? 'Bins' : 'Lines'} only work with numbers, and "${column}" holds text. If its values are numbers, turn them into numbers in the SQL, such as with ${column}::numeric.`,
+      });
+    }
+  }
+  const counts = new Map<string, number>();
+  for (const { text, count } of items) {
+    counts.set(text, (counts.get(text) ?? 0) + count);
+  }
+  if (counts.size > maxTextBars) {
+    throw new Unresolvable({
+      path: ['values', 'column'],
+      message: `"${column}" has ${counts.size.toLocaleString()} different values, too many to compare as bars. Combine the smallest ones in the SQL, or use a table.`,
+    });
+  }
+  const list = [...counts];
+  if (config.sort === 'descending') {
+    list.sort(([, a], [, b]) => b - a);
+  }
+  const bars = list.map(([name, count], slot) => ({ slot, name, count, share: count / total, upTo: null }));
+  return { bars, slots: bars.length, ticks: null, lines: [], range: null };
+}
+
+function spreadNumbers(config: DistributionChartConfig, items: { text: string; count: number }[], total: number): Spread {
+  const { column, format } = config.values;
+  if (config.sort && config.sort !== 'none') {
+    throw new Unresolvable({
+      path: ['sort'],
+      message: `Only text can be sorted by size. "${column}" holds numbers, which stay in order so that the shape shows.`,
+    });
+  }
+  let decimals = 0;
+  const values = countValues(
+    items.map(({ text, count }) => {
+      const value = parseNumber(text);
+      if (value === null) {
+        throw new Unresolvable({
+          path: ['values', 'column'],
+          message: `"${column}" contains ${quote(text)}, which can't be placed among the other numbers. Leave it out in the SQL.`,
+        });
+      }
+      decimals = Math.max(decimals, decimalsOf(value));
+      return { value, count };
+    }),
+  );
+  const made = makeBars(values, config.bins);
+  if (made.type === 'too-many') {
+    const by = config.bins?.by === 'value';
+    throw new Unresolvable({
+      path: ['bins', ...(by ? ['by'] : config.bins?.by === 'width' ? ['width'] : [])],
+      message: `This makes ${made.bars.toLocaleString()} bars, and more than ${maxBars} are too thin to read. ${by ? 'Use ranges instead of a bar for each value.' : 'Make the bins wider.'}`,
+    });
+  }
+
+  const write = numberFormatter(fullFormat(format));
+  const { bars, slots, ticks, place } =
+    made.type === 'bins' ? binBars(made, format, total) : singleBars(made.values, format, total);
+
+  // Values between two others have no end of decimals, so round them to about what the data has.
+  const digits = 10 ** Math.min(Math.max(decimals, 2), 10);
+  const line = (kind: DistributionLine['kind'], name: string, value: number): DistributionLine => ({
+    kind,
+    name,
+    value: write(tidy(Math.round(value * digits) / digits)),
+    at: place(value),
+  });
+  const { median, percentiles = [], average: mean } = config.markers ?? {};
+  const lines = [
+    ...(median ? [line('median', 'Median', percentile(values, 50))] : []),
+    ...[...percentiles].sort((a, b) => a - b).map((percent) => line('percentile', `${percent}% ≤`, percentile(values, percent))),
+    ...(mean ? [line('average', 'Average', average(values))] : []),
+  ];
+  return { bars, slots, ticks, lines, range: { from: write(values[0]!.value), to: write(values.at(-1)!.value) } };
+}
+
+type Placed = Pick<ResolvedDistribution, 'bars' | 'slots'> & {
+  ticks: DistributionTick[];
+  /** Where a value is, in slots from the left edge. */
+  place: (value: number) => number;
+};
+
+/** One bar for each of some values that aren't whole numbers. */
+function singleBars(values: Counted[], format: ValueFormat | undefined, total: number): Placed {
+  const write = numberFormatter(fullFormat(format));
+  const short = edgeFormatter(format, values.map(({ value }) => value));
+  let passed = 0;
+  const bars = values.map(({ value, count }, slot) => {
+    passed += count;
+    const middle = slot > 0 && slot < values.length - 1;
+    const upTo = middle ? { share: passed / total, limit: `${write(value)} or less` } : null;
+    return { slot, name: write(value), count, share: count / total, upTo };
+  });
+  return {
+    bars,
+    slots: bars.length,
+    ticks: values.map(({ value }, i) => ({ text: short(value), at: i + 0.5, rank: i })),
+    // Between two bars, in proportion.
+    place: (value) => {
+      const after = values.findIndex((item) => item.value >= value);
+      if (after <= 0) {
+        return after === 0 ? 0.5 : values.length - 0.5;
+      }
+      const [a, b] = [values[after - 1]!.value, values[after]!.value];
+      return after - 0.5 + (value - a) / (b - a);
+    },
+  };
+}
+
+/** Bars side by side, with a gap before a tail at either end. */
+function binBars(bins: Bins, format: ValueFormat | undefined, total: number): Placed {
+  const { start, width, counts, under, over, whole } = bins;
+  const edges = Array.from({ length: counts.length + 1 }, (_, i) => tidy(start + i * width));
+  const write = edgeFormatter(fullFormat(format), edges, false);
+  const short = edgeFormatter(format, edges);
+  const end = edges.at(-1)!;
+  const one = whole && width === 1;
+  const offset = under > 0 ? 2 : 0;
+
+  const bars: DistributionBar[] = [];
+  let passed = 0;
+  const add = (slot: number, name: string, count: number, limit: string | null) => {
+    const before = passed;
+    passed += count;
+    // The first bar's own share says it already, and so does the last one's.
+    const upTo = limit === null || before === 0 || passed === total ? null : { share: passed / total, limit };
+    bars.push({ slot, name, count, share: count / total, upTo });
+  };
+  if (under > 0) {
+    add(0, `Under ${write(start)}`, under, null);
+  }
+  counts.forEach((count, i) => {
+    const [from, to] = [edges[i]!, edges[i + 1]!];
+    const name = one ? write(from) : whole ? `${write(from)} to ${write(to - 1)}` : `${write(from)} to under ${write(to)}`;
+    add(offset + i, name, count, one ? `${write(from)} or less` : whole ? `${write(to - 1)} or less` : `under ${write(to)}`);
+  });
+  if (over > 0) {
+    const share = passed / total;
+    add(offset + counts.length + 1, `${write(end)} or more`, over, null);
+    bars.at(-1)!.upTo = passed > over ? { share, limit: `under ${write(end)}` } : null;
+  }
+
+  const ticks: DistributionTick[] = one
+    ? counts.map((_, i) => ({ text: short(edges[i]!), at: offset + i + 0.5, rank: Math.round(edges[i]!) }))
+    : edges
+        // A tail's label has the number at its edge already.
+        .map((edge, i) => ({ text: short(edge), at: offset + i, rank: Math.round(edge / width) }))
+        .filter((_, i) => !(i === 0 && under > 0) && !(i === counts.length && over > 0));
+  if (under > 0) {
+    ticks.unshift({ text: `<${short(start)}`, at: 0.5, rank: null });
+  }
+  const slots = offset + counts.length + (over > 0 ? 2 : 0);
+  if (over > 0) {
+    ticks.push({ text: `${short(end)}+`, at: slots - 0.5, rank: null });
+  }
+  return {
+    bars,
+    slots,
+    ticks,
+    place: (value) => {
+      if (value < start) {
+        return 0.5;
+      }
+      // Past the last bin, but not in a tail, only happens between the two.
+      if (value >= end) {
+        return over > 0 ? slots - 0.5 : slots;
+      }
+      // A whole number stands for the middle of its place in the bar.
+      return offset + (value - start + (whole ? 0.5 : 0)) / width;
+    },
+  };
+}
+
+/** The format with nothing shortened. */
+function fullFormat(format: ValueFormat | undefined): ValueFormat | undefined {
+  return format && 'compact' in format ? { ...format, compact: false } : format;
+}
+
+function decimalsNeeded(format: ValueFormat, numbers: number[]): number {
+  const most = Math.max(0, ...numbers.map(decimalsOf));
+  return Math.min(10, format.type === 'percent' ? Math.max(0, most - 2) : most);
+}
+
+/** Writes the edges of bins as short as they can be without changing any: $20 and not $20.00, and 20K if asked to shorten. */
+function edgeFormatter(
+  format: ValueFormat | undefined,
+  numbers: number[],
+  shorten = true,
+): (value: number | string) => string {
+  if (format && 'compact' in format && format.compact) {
+    return numberFormatter(format);
+  }
+  const chosen: ValueFormat = format ?? { type: 'number' };
+  const large = Math.max(...numbers.map(Math.abs)) >= 10_000;
+  if (shorten && large && chosen.type !== 'percent' && numbers.every(staysExact)) {
+    return numberFormatter({ ...chosen, decimals: undefined, compact: true });
+  }
+  const needed = decimalsNeeded(chosen, numbers);
+  // 50 cents is $0.50, not $0.5.
+  const decimals = chosen.type === 'currency' && needed > 0 ? Math.max(needed, 2) : needed;
+  return numberFormatter({ ...chosen, decimals });
+}
+
+/** Whether a number is still itself when it's shortened, as 1.5M is and 1.25M, which becomes 1.3M, isn't. */
+function staysExact(value: number): boolean {
+  const size = Math.abs(value);
+  if (size < 1000) {
+    return Number.isInteger(value);
+  }
+  const unit = 1000 ** Math.floor(tidy(Math.log10(size) / 3));
+  const short = tidy(size / unit);
+  return Number.isInteger(short) || (short < 10 && decimalsOf(short) === 1);
+}
+
+/** Names that control usually has, the likeliest first. */
+const controlNames = ['control', 'baseline', 'original', 'a'];
+/** Control, and as many variants as there are colors. */
+const maxGroups = 9;
+
+/** Which group to compare with, when the config doesn't say: one that's named like it, or else the first. */
+export function likelyControl(keys: string[]): string | undefined {
+  const plain = keys.map((key) => key.trim().toLowerCase());
+  const named = controlNames.map((name) => plain.indexOf(name)).find((i) => i >= 0);
+  return keys[named ?? 0];
+}
+
+function resolveAbTest(config: AbTestChartConfig, data: ChartData): ResolvedAbTest {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const groupColumn = find(config.groups.column, ['groups', 'column']);
+  const stepColumns = config.steps.map(({ column }, i) => find(column, ['steps', i, 'column']));
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+
+  const steps = config.steps.map(({ column, label }) => label ?? column);
+  const everyone = config.steps[0]!.column;
+  const found = new Map<string, number[]>();
+  for (const row of data.rows) {
+    const key = row[groupColumn] ?? 'null';
+    if (found.has(key)) {
+      throw new Unresolvable({
+        path: ['groups', 'column'],
+        message: `"${config.groups.column}" has several rows for ${quote(key)}, but each group can only have one. Add up the rows in the SQL with GROUP BY.`,
+      });
+    }
+    const counts = stepColumns.map((column, i) => {
+      const text = row[column] ?? null;
+      const value = text === null ? null : parseNumber(text);
+      if (value === null || value < 0 || !Number.isInteger(value)) {
+        throw new Unresolvable({
+          path: ['steps', i, 'column'],
+          message: `"${config.steps[i]!.column}" ${text === null ? 'is empty' : `is ${quote(text)}`} for ${quote(key)}, but it must be a number of people.`,
+        });
+      }
+      return value;
+    });
+    const over = counts.findIndex((value) => value > counts[0]!);
+    if (over > 0) {
+      const { column } = config.steps[over]!;
+      throw new Unresolvable({
+        path: ['steps', over, 'column'],
+        message: `"${column}" has ${counts[over]!.toLocaleString()} for ${quote(key)}, more than the ${counts[0]!.toLocaleString()} in "${everyone}", which should be everyone in the group. Count each person once, with count(DISTINCT …), and check that the first step is everyone.`,
+      });
+    }
+    found.set(key, counts);
+  }
+
+  const keys = [...found.keys()];
+  if (keys.length < 2) {
+    throw new Unresolvable({
+      path: ['groups', 'column'],
+      message: `The result only has one group, ${quote(keys[0]!)}. A test needs at least two to compare.`,
+    });
+  }
+  if (keys.length > maxGroups) {
+    throw new Unresolvable({
+      path: ['groups', 'column'],
+      message: `This makes ${keys.length.toLocaleString()} groups, but a test can have at most ${maxGroups}. Check that "${config.groups.column}" is the column that names them.`,
+    });
+  }
+  const control = config.groups.control ?? likelyControl(keys)!;
+  if (!found.has(control)) {
+    throw new Unresolvable({
+      path: ['groups', 'control'],
+      message: `The result has no group named ${quote(control)}. It has: ${keys.join(', ')}.`,
+    });
+  }
+
+  const goal = config.goal === undefined ? steps.length - 1 : config.steps.findIndex(({ column }) => column === config.goal);
+  const { show = 'different', margin = 0, confidence = 95, detect, power = 80, correct = true } = config.test ?? {};
+  const test: Test = {
+    question: show,
+    margin: margin / 100,
+    confidence: confidence / 100,
+    comparisons: correct ? keys.length - 1 : 1,
+    lowerIsBetter: config.better === 'lower',
+    power: power / 100,
+    detect: detect === undefined ? null : detect / 100,
+  };
+  const sampleOf = (key: string): Sample => ({ users: found.get(key)![0]!, converted: found.get(key)![goal]! });
+  const groups = [control, ...keys.filter((key) => key !== control)].map((key): AbTestGroup => {
+    const counts = found.get(key)!;
+    const [everyone] = counts as [number];
+    const [variant, base] = [sampleOf(key), sampleOf(control)];
+    return {
+      name: config.groups.names?.[key] ?? key,
+      color: config.groups.colors?.[key] ?? null,
+      counts,
+      shares: counts.map((value) => (everyone === 0 ? null : value / everyone)),
+      result: key === control ? null : canCompare(variant, base) ? compare(variant, base, test) : 'too-few',
+    };
+  });
+  return { type: 'ab-test', config, steps, goal, groups, test, decimals: rateDecimals(groups, goal), warnings: initialWarnings(data) };
+}
+
+/**
+ * One digit after the decimal point, or more when that would write a small rate
+ * as 0%, a large one as 100%, or two that differ significantly as the same.
+ */
+function rateDecimals(groups: AbTestGroup[], goal: number): number {
+  const rates = groups.map(({ shares }) => shares[goal] ?? 0);
+  const write = (rate: number, decimals: number) => (rate * 100).toFixed(decimals);
+  const isClear = (decimals: number) =>
+    rates.every(
+      (rate, i) =>
+        (rate === 0 || Number(write(rate, decimals)) > 0) &&
+        (rate === 1 || Number(write(rate, decimals)) < 100) &&
+        (outcomeOf(groups[i]!) !== 'shown' || rate === rates[0] || write(rate, decimals) !== write(rates[0]!, decimals)),
+    );
+  return [1, 2, 3].find(isClear) ?? 4;
+}
+
+const outcomeOf = ({ result }: AbTestGroup) => (result === null || result === 'too-few' ? null : result.outcome);
+
 function resolveTable(config: TableChartConfig, data: ChartData): ResolvedTable {
   const problems: Problem[] = [];
   const find = columnFinder(data, problems);
@@ -947,7 +1482,7 @@ function shadeKey(settings: ShadeConfig | undefined, write: (middle: number) => 
 /** The rows that fall in one cell of a matrix. */
 interface Bucket {
   values: number[];
-  /** The value as Postgres printed it, for a cell of one row. */
+  /** The value as the database printed it, for a cell of one row. */
   text: string | null;
   rows: number;
   /** Values that aren't null, which is what count counts. */

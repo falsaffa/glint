@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/connection.proto.
  */
 export const file_glint_v1_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChlnbGludC92MS9jb25uZWN0aW9uLnByb3RvEghnbGludC52MSKKAgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDAoEcG9ydBgEIAEoDRIQCghkYXRhYmFzZRgFIAEoCRIQCgh1c2VybmFtZRgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSJwoKc3luY19zdGF0ZRgIIAEoDjITLmdsaW50LnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAkgASgJEi0KCXN5bmNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJIqkBCg9Db25uZWN0aW9uSW5wdXQSDAoEbmFtZRgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0SEAoIZGF0YWJhc2UYBCABKAkSEAoIdXNlcm5hbWUYBSABKAkSEAoIcGFzc3dvcmQYBiABKAkSIwoIc3NsX21vZGUYByABKA4yES5nbGludC52MS5Tc2xNb2RlEhEKCXRpbWVfem9uZRgIIAEoCSJNChVUZXN0Q29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkSKAoFaW5wdXQYAiABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiKwoWVGVzdENvbm5lY3Rpb25SZXNwb25zZRIRCgljYW5fd3JpdGUYASABKAgiQwoXQ3JlYXRlQ29ubmVjdGlvblJlcXVlc3QSKAoFaW5wdXQYASABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiRAoYQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEigKCmNvbm5lY3Rpb24YASABKAsyFC5nbGludC52MS5Db25uZWN0aW9uIiIKFEdldENvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJIkEKFUdldENvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIYChZMaXN0Q29ubmVjdGlvbnNSZXF1ZXN0IkQKF0xpc3RDb25uZWN0aW9uc1Jlc3BvbnNlEikKC2Nvbm5lY3Rpb25zGAEgAygLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiJPChdVcGRhdGVDb25uZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIoCgVpbnB1dBgCIAEoCzIZLmdsaW50LnYxLkNvbm5lY3Rpb25JbnB1dCJEChhVcGRhdGVDb25uZWN0aW9uUmVzcG9uc2USKAoKY29ubmVjdGlvbhgBIAEoCzIULmdsaW50LnYxLkNvbm5lY3Rpb24iJQoXRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQ29ubmVjdGlvblJlc3BvbnNlIjMKGkdldENvbm5lY3Rpb25HcmFudHNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiRgobR2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlEicKCnByaW5jaXBhbHMYASADKAsyEy5nbGludC52MS5QcmluY2lwYWwiXAoaU2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRInCgpwcmluY2lwYWxzGAIgAygLMhMuZ2xpbnQudjEuUHJpbmNpcGFsIh0KG1NldENvbm5lY3Rpb25HcmFudHNSZXNwb25zZSp+CgdTc2xNb2RlEhgKFFNTTF9NT0RFX1VOU1BFQ0lGSUVEEAASFAoQU1NMX01PREVfRElTQUJMRRABEhMKD1NTTF9NT0RFX1BSRUZFUhACEhQKEFNTTF9NT0RFX1JFUVVJUkUQAxIYChRTU0xfTU9ERV9WRVJJRllfRlVMTBAEKogBCglTeW5jU3RhdGUSGgoWU1lOQ19TVEFURV9VTlNQRUNJRklFRBAAEhYKElNZTkNfU1RBVEVfUEVORElORxABEhYKElNZTkNfU1RBVEVfUlVOTklORxACEhgKFFNZTkNfU1RBVEVfU1VDQ0VFREVEEAMSFQoRU1lOQ19TVEFURV9GQUlMRUQQBDK5CAoRQ29ubmVjdGlvblNlcnZpY2USggEKDlRlc3RDb25uZWN0aW9uEh8uZ2xpbnQudjEuVGVzdENvbm5lY3Rpb25SZXF1ZXN0GiAuZ2xpbnQudjEuVGVzdENvbm5lY3Rpb25SZXNwb25zZSItirUYKRInQ3JlYXRpbmcgYSBjb25uZWN0aW9uIGFscmVhZHkgdGVzdHMgaXQuEmEKEENyZWF0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5DcmVhdGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXNwb25zZSIGirUYAggCElgKDUdldENvbm5lY3Rpb24SHi5nbGludC52MS5HZXRDb25uZWN0aW9uUmVxdWVzdBofLmdsaW50LnYxLkdldENvbm5lY3Rpb25SZXNwb25zZSIGirUYAggBEl4KD0xpc3RDb25uZWN0aW9ucxIgLmdsaW50LnYxLkxpc3RDb25uZWN0aW9uc1JlcXVlc3QaIS5nbGludC52MS5MaXN0Q29ubmVjdGlvbnNSZXNwb25zZSIGirUYAggBEqgBChBVcGRhdGVDb25uZWN0aW9uEiEuZ2xpbnQudjEuVXBkYXRlQ29ubmVjdGlvblJlcXVlc3QaIi5nbGludC52MS5VcGRhdGVDb25uZWN0aW9uUmVzcG9uc2UiTYq1GEkSR0FJIGFwcHMgY2FuIGFkZCBjb25uZWN0aW9ucywgYnV0IG9ubHkgcGVvcGxlIGNhbiBjaGFuZ2Ugb3IgZGVsZXRlIHRoZW0uEqgBChBEZWxldGVDb25uZWN0aW9uEiEuZ2xpbnQudjEuRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QaIi5nbGludC52MS5EZWxldGVDb25uZWN0aW9uUmVzcG9uc2UiTYq1GEkSR0FJIGFwcHMgY2FuIGFkZCBjb25uZWN0aW9ucywgYnV0IG9ubHkgcGVvcGxlIGNhbiBjaGFuZ2Ugb3IgZGVsZXRlIHRoZW0uEpQBChNHZXRDb25uZWN0aW9uR3JhbnRzEiQuZ2xpbnQudjEuR2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QaJS5nbGludC52MS5HZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2UiMIq1GCwSKk9ubHkgcGVvcGxlIGRlY2lkZSB3aG8gaGFzIGFjY2VzcyB0byB3aGF0LhKUAQoTU2V0Q29ubmVjdGlvbkdyYW50cxIkLmdsaW50LnYxLlNldENvbm5lY3Rpb25HcmFudHNSZXF1ZXN0GiUuZ2xpbnQudjEuU2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlIjCKtRgsEipPbmx5IHBlb3BsZSBkZWNpZGUgd2hvIGhhcyBhY2Nlc3MgdG8gd2hhdC5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_folder, file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("ChlnbGludC92MS9jb25uZWN0aW9uLnByb3RvEghnbGludC52MSLfAgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDAoEcG9ydBgEIAEoDRIQCghkYXRhYmFzZRgFIAEoCRIQCgh1c2VybmFtZRgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSJwoKc3luY19zdGF0ZRgIIAEoDjITLmdsaW50LnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAkgASgJEi0KCXN5bmNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJEiYKBGtpbmQYDCABKA4yGC5nbGludC52MS5Db25uZWN0aW9uS2luZBIrCghiaWdxdWVyeRgNIAEoCzIZLmdsaW50LnYxLkJpZ1F1ZXJ5RGV0YWlscyJUCg9CaWdRdWVyeURldGFpbHMSDwoHcHJvamVjdBgBIAEoCRIXCg9zZXJ2aWNlX2FjY291bnQYAiABKAkSFwoPbWF4X3F1ZXJ5X2J5dGVzGAMgASgDIm8KDUJpZ1F1ZXJ5SW5wdXQSDwoHcHJvamVjdBgBIAEoCRIbChNzZXJ2aWNlX2FjY291bnRfa2V5GAIgASgJEhwKD21heF9xdWVyeV9ieXRlcxgDIAEoA0gAiAEBQhIKEF9tYXhfcXVlcnlfYnl0ZXMi/AEKD0Nvbm5lY3Rpb25JbnB1dBIMCgRuYW1lGAEgASgJEgwKBGhvc3QYAiABKAkSDAoEcG9ydBgDIAEoDRIQCghkYXRhYmFzZRgEIAEoCRIQCgh1c2VybmFtZRgFIAEoCRIQCghwYXNzd29yZBgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSEQoJdGltZV96b25lGAggASgJEiYKBGtpbmQYCSABKA4yGC5nbGludC52MS5Db25uZWN0aW9uS2luZBIpCghiaWdxdWVyeRgKIAEoCzIXLmdsaW50LnYxLkJpZ1F1ZXJ5SW5wdXQiTQoVVGVzdENvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJEigKBWlucHV0GAIgASgLMhkuZ2xpbnQudjEuQ29ubmVjdGlvbklucHV0IkEKFlRlc3RDb25uZWN0aW9uUmVzcG9uc2USEQoJY2FuX3dyaXRlGAEgASgIEhQKDHNlZXNfbm90aGluZxgCIAEoCCJDChdDcmVhdGVDb25uZWN0aW9uUmVxdWVzdBIoCgVpbnB1dBgBIAEoCzIZLmdsaW50LnYxLkNvbm5lY3Rpb25JbnB1dCJEChhDcmVhdGVDb25uZWN0aW9uUmVzcG9uc2USKAoKY29ubmVjdGlvbhgBIAEoCzIULmdsaW50LnYxLkNvbm5lY3Rpb24iIgoUR2V0Q29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkiQQoVR2V0Q29ubmVjdGlvblJlc3BvbnNlEigKCmNvbm5lY3Rpb24YASABKAsyFC5nbGludC52MS5Db25uZWN0aW9uIhgKFkxpc3RDb25uZWN0aW9uc1JlcXVlc3QiRAoXTGlzdENvbm5lY3Rpb25zUmVzcG9uc2USKQoLY29ubmVjdGlvbnMYASADKAsyFC5nbGludC52MS5Db25uZWN0aW9uIk8KF1VwZGF0ZUNvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJEigKBWlucHV0GAIgASgLMhkuZ2xpbnQudjEuQ29ubmVjdGlvbklucHV0IkQKGFVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIlChdEZWxldGVDb25uZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhEZWxldGVDb25uZWN0aW9uUmVzcG9uc2UiMwoaR2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSJGChtHZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2USJwoKcHJpbmNpcGFscxgBIAMoCzITLmdsaW50LnYxLlByaW5jaXBhbCJcChpTZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEicKCnByaW5jaXBhbHMYAiADKAsyEy5nbGludC52MS5QcmluY2lwYWwiHQobU2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlKm0KDkNvbm5lY3Rpb25LaW5kEh8KG0NPTk5FQ1RJT05fS0lORF9VTlNQRUNJRklFRBAAEhwKGENPTk5FQ1RJT05fS0lORF9QT1NUR1JFUxABEhwKGENPTk5FQ1RJT05fS0lORF9CSUdRVUVSWRACKn4KB1NzbE1vZGUSGAoUU1NMX01PREVfVU5TUEVDSUZJRUQQABIUChBTU0xfTU9ERV9ESVNBQkxFEAESEwoPU1NMX01PREVfUFJFRkVSEAISFAoQU1NMX01PREVfUkVRVUlSRRADEhgKFFNTTF9NT0RFX1ZFUklGWV9GVUxMEAQqiAEKCVN5bmNTdGF0ZRIaChZTWU5DX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU1lOQ19TVEFURV9QRU5ESU5HEAESFgoSU1lOQ19TVEFURV9SVU5OSU5HEAISGAoUU1lOQ19TVEFURV9TVUNDRUVERUQQAxIVChFTWU5DX1NUQVRFX0ZBSUxFRBAEMrkIChFDb25uZWN0aW9uU2VydmljZRKCAQoOVGVzdENvbm5lY3Rpb24SHy5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlcXVlc3QaIC5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlc3BvbnNlIi2KtRgpEidDcmVhdGluZyBhIGNvbm5lY3Rpb24gYWxyZWFkeSB0ZXN0cyBpdC4SYQoQQ3JlYXRlQ29ubmVjdGlvbhIhLmdsaW50LnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiIuZ2xpbnQudjEuQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlIgaKtRgCCAISWAoNR2V0Q29ubmVjdGlvbhIeLmdsaW50LnYxLkdldENvbm5lY3Rpb25SZXF1ZXN0Gh8uZ2xpbnQudjEuR2V0Q29ubmVjdGlvblJlc3BvbnNlIgaKtRgCCAESXgoPTGlzdENvbm5lY3Rpb25zEiAuZ2xpbnQudjEuTGlzdENvbm5lY3Rpb25zUmVxdWVzdBohLmdsaW50LnYxLkxpc3RDb25uZWN0aW9uc1Jlc3BvbnNlIgaKtRgCCAESqAEKEFVwZGF0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5VcGRhdGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZSJNirUYSRJHQUkgYXBwcyBjYW4gYWRkIGNvbm5lY3Rpb25zLCBidXQgb25seSBwZW9wbGUgY2FuIGNoYW5nZSBvciBkZWxldGUgdGhlbS4SqAEKEERlbGV0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5EZWxldGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLkRlbGV0ZUNvbm5lY3Rpb25SZXNwb25zZSJNirUYSRJHQUkgYXBwcyBjYW4gYWRkIGNvbm5lY3Rpb25zLCBidXQgb25seSBwZW9wbGUgY2FuIGNoYW5nZSBvciBkZWxldGUgdGhlbS4SlAEKE0dldENvbm5lY3Rpb25HcmFudHMSJC5nbGludC52MS5HZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBolLmdsaW50LnYxLkdldENvbm5lY3Rpb25HcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuEpQBChNTZXRDb25uZWN0aW9uR3JhbnRzEiQuZ2xpbnQudjEuU2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QaJS5nbGludC52MS5TZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2UiMIq1GCwSKk9ubHkgcGVvcGxlIGRlY2lkZSB3aG8gaGFzIGFjY2VzcyB0byB3aGF0LkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_folder, file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.Connection
@@ -32,6 +32,8 @@ export type Connection = Message<"glint.v1.Connection"> & {
   name: string;
 
   /**
+   * host, port, database, username, and ssl_mode are only for Postgres.
+   *
    * @generated from field: string host = 3;
    */
   host: string;
@@ -82,6 +84,18 @@ export type Connection = Message<"glint.v1.Connection"> & {
    * @generated from field: string time_zone = 11;
    */
   timeZone: string;
+
+  /**
+   * @generated from field: glint.v1.ConnectionKind kind = 12;
+   */
+  kind: ConnectionKind;
+
+  /**
+   * Set for BigQuery.
+   *
+   * @generated from field: glint.v1.BigQueryDetails bigquery = 13;
+   */
+  bigquery?: BigQueryDetails | undefined;
 };
 
 /**
@@ -90,6 +104,75 @@ export type Connection = Message<"glint.v1.Connection"> & {
  */
 export const ConnectionSchema: GenMessage<Connection> = /*@__PURE__*/
   messageDesc(file_glint_v1_connection, 0);
+
+/**
+ * @generated from message glint.v1.BigQueryDetails
+ */
+export type BigQueryDetails = Message<"glint.v1.BigQueryDetails"> & {
+  /**
+   * The ID of the Google Cloud project where queries run and are billed.
+   *
+   * @generated from field: string project = 1;
+   */
+  project: string;
+
+  /**
+   * The service account's email address.
+   *
+   * @generated from field: string service_account = 2;
+   */
+  serviceAccount: string;
+
+  /**
+   * The most data one query can read, in bytes. Zero means no limit.
+   *
+   * @generated from field: int64 max_query_bytes = 3;
+   */
+  maxQueryBytes: bigint;
+};
+
+/**
+ * Describes the message glint.v1.BigQueryDetails.
+ * Use `create(BigQueryDetailsSchema)` to create a new message.
+ */
+export const BigQueryDetailsSchema: GenMessage<BigQueryDetails> = /*@__PURE__*/
+  messageDesc(file_glint_v1_connection, 1);
+
+/**
+ * @generated from message glint.v1.BigQueryInput
+ */
+export type BigQueryInput = Message<"glint.v1.BigQueryInput"> & {
+  /**
+   * Empty means the project the key is from.
+   *
+   * @generated from field: string project = 1;
+   */
+  project: string;
+
+  /**
+   * The whole JSON key file of a service account. When editing, leave empty to
+   * keep the stored one.
+   *
+   * @generated from field: string service_account_key = 2;
+   */
+  serviceAccountKey: string;
+
+  /**
+   * The most data one query can read, in bytes, and at least 10485760. Zero
+   * means no limit. Unset means 107374182400, which is 100 GB. BigQuery charges
+   * for what queries read.
+   *
+   * @generated from field: optional int64 max_query_bytes = 3;
+   */
+  maxQueryBytes?: bigint | undefined;
+};
+
+/**
+ * Describes the message glint.v1.BigQueryInput.
+ * Use `create(BigQueryInputSchema)` to create a new message.
+ */
+export const BigQueryInputSchema: GenMessage<BigQueryInput> = /*@__PURE__*/
+  messageDesc(file_glint_v1_connection, 2);
 
 /**
  * @generated from message glint.v1.ConnectionInput
@@ -101,6 +184,8 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
   name: string;
 
   /**
+   * host, port, database, username, password, and ssl_mode are only for Postgres.
+   *
    * @generated from field: string host = 2;
    */
   host: string;
@@ -139,6 +224,20 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
    * @generated from field: string time_zone = 8;
    */
   timeZone: string;
+
+  /**
+   * Can't be changed when editing.
+   *
+   * @generated from field: glint.v1.ConnectionKind kind = 9;
+   */
+  kind: ConnectionKind;
+
+  /**
+   * For BigQuery.
+   *
+   * @generated from field: glint.v1.BigQueryInput bigquery = 10;
+   */
+  bigquery?: BigQueryInput | undefined;
 };
 
 /**
@@ -146,7 +245,7 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
  * Use `create(ConnectionInputSchema)` to create a new message.
  */
 export const ConnectionInputSchema: GenMessage<ConnectionInput> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 1);
+  messageDesc(file_glint_v1_connection, 3);
 
 /**
  * @generated from message glint.v1.TestConnectionRequest
@@ -170,7 +269,7 @@ export type TestConnectionRequest = Message<"glint.v1.TestConnectionRequest"> & 
  * Use `create(TestConnectionRequestSchema)` to create a new message.
  */
 export const TestConnectionRequestSchema: GenMessage<TestConnectionRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 2);
+  messageDesc(file_glint_v1_connection, 4);
 
 /**
  * @generated from message glint.v1.TestConnectionResponse
@@ -182,6 +281,13 @@ export type TestConnectionResponse = Message<"glint.v1.TestConnectionResponse"> 
    * @generated from field: bool can_write = 1;
    */
   canWrite: boolean;
+
+  /**
+   * Whether a BigQuery service account can't see any datasets.
+   *
+   * @generated from field: bool sees_nothing = 2;
+   */
+  seesNothing: boolean;
 };
 
 /**
@@ -189,7 +295,7 @@ export type TestConnectionResponse = Message<"glint.v1.TestConnectionResponse"> 
  * Use `create(TestConnectionResponseSchema)` to create a new message.
  */
 export const TestConnectionResponseSchema: GenMessage<TestConnectionResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 3);
+  messageDesc(file_glint_v1_connection, 5);
 
 /**
  * @generated from message glint.v1.CreateConnectionRequest
@@ -206,7 +312,7 @@ export type CreateConnectionRequest = Message<"glint.v1.CreateConnectionRequest"
  * Use `create(CreateConnectionRequestSchema)` to create a new message.
  */
 export const CreateConnectionRequestSchema: GenMessage<CreateConnectionRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 4);
+  messageDesc(file_glint_v1_connection, 6);
 
 /**
  * @generated from message glint.v1.CreateConnectionResponse
@@ -223,7 +329,7 @@ export type CreateConnectionResponse = Message<"glint.v1.CreateConnectionRespons
  * Use `create(CreateConnectionResponseSchema)` to create a new message.
  */
 export const CreateConnectionResponseSchema: GenMessage<CreateConnectionResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 5);
+  messageDesc(file_glint_v1_connection, 7);
 
 /**
  * @generated from message glint.v1.GetConnectionRequest
@@ -240,7 +346,7 @@ export type GetConnectionRequest = Message<"glint.v1.GetConnectionRequest"> & {
  * Use `create(GetConnectionRequestSchema)` to create a new message.
  */
 export const GetConnectionRequestSchema: GenMessage<GetConnectionRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 6);
+  messageDesc(file_glint_v1_connection, 8);
 
 /**
  * @generated from message glint.v1.GetConnectionResponse
@@ -257,7 +363,7 @@ export type GetConnectionResponse = Message<"glint.v1.GetConnectionResponse"> & 
  * Use `create(GetConnectionResponseSchema)` to create a new message.
  */
 export const GetConnectionResponseSchema: GenMessage<GetConnectionResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 7);
+  messageDesc(file_glint_v1_connection, 9);
 
 /**
  * @generated from message glint.v1.ListConnectionsRequest
@@ -270,7 +376,7 @@ export type ListConnectionsRequest = Message<"glint.v1.ListConnectionsRequest"> 
  * Use `create(ListConnectionsRequestSchema)` to create a new message.
  */
 export const ListConnectionsRequestSchema: GenMessage<ListConnectionsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 8);
+  messageDesc(file_glint_v1_connection, 10);
 
 /**
  * @generated from message glint.v1.ListConnectionsResponse
@@ -287,7 +393,7 @@ export type ListConnectionsResponse = Message<"glint.v1.ListConnectionsResponse"
  * Use `create(ListConnectionsResponseSchema)` to create a new message.
  */
 export const ListConnectionsResponseSchema: GenMessage<ListConnectionsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 9);
+  messageDesc(file_glint_v1_connection, 11);
 
 /**
  * @generated from message glint.v1.UpdateConnectionRequest
@@ -309,7 +415,7 @@ export type UpdateConnectionRequest = Message<"glint.v1.UpdateConnectionRequest"
  * Use `create(UpdateConnectionRequestSchema)` to create a new message.
  */
 export const UpdateConnectionRequestSchema: GenMessage<UpdateConnectionRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 10);
+  messageDesc(file_glint_v1_connection, 12);
 
 /**
  * @generated from message glint.v1.UpdateConnectionResponse
@@ -326,7 +432,7 @@ export type UpdateConnectionResponse = Message<"glint.v1.UpdateConnectionRespons
  * Use `create(UpdateConnectionResponseSchema)` to create a new message.
  */
 export const UpdateConnectionResponseSchema: GenMessage<UpdateConnectionResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 11);
+  messageDesc(file_glint_v1_connection, 13);
 
 /**
  * @generated from message glint.v1.DeleteConnectionRequest
@@ -343,7 +449,7 @@ export type DeleteConnectionRequest = Message<"glint.v1.DeleteConnectionRequest"
  * Use `create(DeleteConnectionRequestSchema)` to create a new message.
  */
 export const DeleteConnectionRequestSchema: GenMessage<DeleteConnectionRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 12);
+  messageDesc(file_glint_v1_connection, 14);
 
 /**
  * @generated from message glint.v1.DeleteConnectionResponse
@@ -356,7 +462,7 @@ export type DeleteConnectionResponse = Message<"glint.v1.DeleteConnectionRespons
  * Use `create(DeleteConnectionResponseSchema)` to create a new message.
  */
 export const DeleteConnectionResponseSchema: GenMessage<DeleteConnectionResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 13);
+  messageDesc(file_glint_v1_connection, 15);
 
 /**
  * @generated from message glint.v1.GetConnectionGrantsRequest
@@ -373,7 +479,7 @@ export type GetConnectionGrantsRequest = Message<"glint.v1.GetConnectionGrantsRe
  * Use `create(GetConnectionGrantsRequestSchema)` to create a new message.
  */
 export const GetConnectionGrantsRequestSchema: GenMessage<GetConnectionGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 14);
+  messageDesc(file_glint_v1_connection, 16);
 
 /**
  * @generated from message glint.v1.GetConnectionGrantsResponse
@@ -392,7 +498,7 @@ export type GetConnectionGrantsResponse = Message<"glint.v1.GetConnectionGrantsR
  * Use `create(GetConnectionGrantsResponseSchema)` to create a new message.
  */
 export const GetConnectionGrantsResponseSchema: GenMessage<GetConnectionGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 15);
+  messageDesc(file_glint_v1_connection, 17);
 
 /**
  * @generated from message glint.v1.SetConnectionGrantsRequest
@@ -416,7 +522,7 @@ export type SetConnectionGrantsRequest = Message<"glint.v1.SetConnectionGrantsRe
  * Use `create(SetConnectionGrantsRequestSchema)` to create a new message.
  */
 export const SetConnectionGrantsRequestSchema: GenMessage<SetConnectionGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 16);
+  messageDesc(file_glint_v1_connection, 18);
 
 /**
  * @generated from message glint.v1.SetConnectionGrantsResponse
@@ -429,7 +535,38 @@ export type SetConnectionGrantsResponse = Message<"glint.v1.SetConnectionGrantsR
  * Use `create(SetConnectionGrantsResponseSchema)` to create a new message.
  */
 export const SetConnectionGrantsResponseSchema: GenMessage<SetConnectionGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_connection, 17);
+  messageDesc(file_glint_v1_connection, 19);
+
+/**
+ * ConnectionKind is what a connection is to, which also says what SQL it takes:
+ * PostgreSQL's, or GoogleSQL for BigQuery.
+ *
+ * @generated from enum glint.v1.ConnectionKind
+ */
+export enum ConnectionKind {
+  /**
+   * Means Postgres in an input.
+   *
+   * @generated from enum value: CONNECTION_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CONNECTION_KIND_POSTGRES = 1;
+   */
+  POSTGRES = 1,
+
+  /**
+   * @generated from enum value: CONNECTION_KIND_BIGQUERY = 2;
+   */
+  BIGQUERY = 2,
+}
+
+/**
+ * Describes the enum glint.v1.ConnectionKind.
+ */
+export const ConnectionKindSchema: GenEnum<ConnectionKind> = /*@__PURE__*/
+  enumDesc(file_glint_v1_connection, 0);
 
 /**
  * @generated from enum glint.v1.SslMode
@@ -465,7 +602,7 @@ export enum SslMode {
  * Describes the enum glint.v1.SslMode.
  */
 export const SslModeSchema: GenEnum<SslMode> = /*@__PURE__*/
-  enumDesc(file_glint_v1_connection, 0);
+  enumDesc(file_glint_v1_connection, 1);
 
 /**
  * @generated from enum glint.v1.SyncState
@@ -501,11 +638,11 @@ export enum SyncState {
  * Describes the enum glint.v1.SyncState.
  */
 export const SyncStateSchema: GenEnum<SyncState> = /*@__PURE__*/
-  enumDesc(file_glint_v1_connection, 1);
+  enumDesc(file_glint_v1_connection, 2);
 
 /**
  * ConnectionService manages the customer databases Glint can query. Responses
- * never include a password.
+ * never include a password or a key.
  *
  * @generated from service glint.v1.ConnectionService
  */
@@ -522,9 +659,10 @@ export const ConnectionService: GenService<{
   },
   /**
    * CreateConnection saves a connection, if Glint can connect with it, and
-   * starts a schema sync. For admins. AI apps: the password becomes part of the
-   * conversation, so first offer that the user adds the connection in Glint
-   * instead. Never look for a password the user didn't give you.
+   * starts a schema sync. For admins. AI apps: the password or service account
+   * key becomes part of the conversation, so first offer that the user adds the
+   * connection in Glint instead. Never look for a password or key the user
+   * didn't give you.
    *
    * @generated from rpc glint.v1.ConnectionService.CreateConnection
    */

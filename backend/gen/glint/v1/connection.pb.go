@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ConnectionKind is what a connection is to, which also says what SQL it takes:
+// PostgreSQL's, or GoogleSQL for BigQuery.
+type ConnectionKind int32
+
+const (
+	// Means Postgres in an input.
+	ConnectionKind_CONNECTION_KIND_UNSPECIFIED ConnectionKind = 0
+	ConnectionKind_CONNECTION_KIND_POSTGRES    ConnectionKind = 1
+	ConnectionKind_CONNECTION_KIND_BIGQUERY    ConnectionKind = 2
+)
+
+// Enum value maps for ConnectionKind.
+var (
+	ConnectionKind_name = map[int32]string{
+		0: "CONNECTION_KIND_UNSPECIFIED",
+		1: "CONNECTION_KIND_POSTGRES",
+		2: "CONNECTION_KIND_BIGQUERY",
+	}
+	ConnectionKind_value = map[string]int32{
+		"CONNECTION_KIND_UNSPECIFIED": 0,
+		"CONNECTION_KIND_POSTGRES":    1,
+		"CONNECTION_KIND_BIGQUERY":    2,
+	}
+)
+
+func (x ConnectionKind) Enum() *ConnectionKind {
+	p := new(ConnectionKind)
+	*p = x
+	return p
+}
+
+func (x ConnectionKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ConnectionKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_connection_proto_enumTypes[0].Descriptor()
+}
+
+func (ConnectionKind) Type() protoreflect.EnumType {
+	return &file_glint_v1_connection_proto_enumTypes[0]
+}
+
+func (x ConnectionKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ConnectionKind.Descriptor instead.
+func (ConnectionKind) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{0}
+}
+
 type SslMode int32
 
 const (
@@ -61,11 +113,11 @@ func (x SslMode) String() string {
 }
 
 func (SslMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_connection_proto_enumTypes[0].Descriptor()
+	return file_glint_v1_connection_proto_enumTypes[1].Descriptor()
 }
 
 func (SslMode) Type() protoreflect.EnumType {
-	return &file_glint_v1_connection_proto_enumTypes[0]
+	return &file_glint_v1_connection_proto_enumTypes[1]
 }
 
 func (x SslMode) Number() protoreflect.EnumNumber {
@@ -74,7 +126,7 @@ func (x SslMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SslMode.Descriptor instead.
 func (SslMode) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{0}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{1}
 }
 
 type SyncState int32
@@ -116,11 +168,11 @@ func (x SyncState) String() string {
 }
 
 func (SyncState) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_connection_proto_enumTypes[1].Descriptor()
+	return file_glint_v1_connection_proto_enumTypes[2].Descriptor()
 }
 
 func (SyncState) Type() protoreflect.EnumType {
-	return &file_glint_v1_connection_proto_enumTypes[1]
+	return &file_glint_v1_connection_proto_enumTypes[2]
 }
 
 func (x SyncState) Number() protoreflect.EnumNumber {
@@ -129,26 +181,30 @@ func (x SyncState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SyncState.Descriptor instead.
 func (SyncState) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{1}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{2}
 }
 
 type Connection struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Host      string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
-	Port      uint32                 `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
-	Database  string                 `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
-	Username  string                 `protobuf:"bytes,6,opt,name=username,proto3" json:"username,omitempty"`
-	SslMode   SslMode                `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
-	SyncState SyncState              `protobuf:"varint,8,opt,name=sync_state,json=syncState,proto3,enum=glint.v1.SyncState" json:"sync_state,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// host, port, database, username, and ssl_mode are only for Postgres.
+	Host      string    `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	Port      uint32    `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
+	Database  string    `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
+	Username  string    `protobuf:"bytes,6,opt,name=username,proto3" json:"username,omitempty"`
+	SslMode   SslMode   `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
+	SyncState SyncState `protobuf:"varint,8,opt,name=sync_state,json=syncState,proto3,enum=glint.v1.SyncState" json:"sync_state,omitempty"`
 	// Set when sync_state is FAILED.
 	SyncError string `protobuf:"bytes,9,opt,name=sync_error,json=syncError,proto3" json:"sync_error,omitempty"`
 	// When the schema last synced successfully. Unset if it never has.
 	SyncedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=synced_at,json=syncedAt,proto3" json:"synced_at,omitempty"`
 	// The IANA time zone the data is in, such as America/New_York. Filters use it
 	// to work out when days, weeks, and months start.
-	TimeZone      string `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	TimeZone string         `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	Kind     ConnectionKind `protobuf:"varint,12,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
+	// Set for BigQuery.
+	Bigquery      *BigQueryDetails `protobuf:"bytes,13,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -260,26 +316,174 @@ func (x *Connection) GetTimeZone() string {
 	return ""
 }
 
+func (x *Connection) GetKind() ConnectionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ConnectionKind_CONNECTION_KIND_UNSPECIFIED
+}
+
+func (x *Connection) GetBigquery() *BigQueryDetails {
+	if x != nil {
+		return x.Bigquery
+	}
+	return nil
+}
+
+type BigQueryDetails struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the Google Cloud project where queries run and are billed.
+	Project string `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	// The service account's email address.
+	ServiceAccount string `protobuf:"bytes,2,opt,name=service_account,json=serviceAccount,proto3" json:"service_account,omitempty"`
+	// The most data one query can read, in bytes. Zero means no limit.
+	MaxQueryBytes int64 `protobuf:"varint,3,opt,name=max_query_bytes,json=maxQueryBytes,proto3" json:"max_query_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BigQueryDetails) Reset() {
+	*x = BigQueryDetails{}
+	mi := &file_glint_v1_connection_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BigQueryDetails) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BigQueryDetails) ProtoMessage() {}
+
+func (x *BigQueryDetails) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_connection_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BigQueryDetails.ProtoReflect.Descriptor instead.
+func (*BigQueryDetails) Descriptor() ([]byte, []int) {
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BigQueryDetails) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *BigQueryDetails) GetServiceAccount() string {
+	if x != nil {
+		return x.ServiceAccount
+	}
+	return ""
+}
+
+func (x *BigQueryDetails) GetMaxQueryBytes() int64 {
+	if x != nil {
+		return x.MaxQueryBytes
+	}
+	return 0
+}
+
+type BigQueryInput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty means the project the key is from.
+	Project string `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	// The whole JSON key file of a service account. When editing, leave empty to
+	// keep the stored one.
+	ServiceAccountKey string `protobuf:"bytes,2,opt,name=service_account_key,json=serviceAccountKey,proto3" json:"service_account_key,omitempty"`
+	// The most data one query can read, in bytes, and at least 10485760. Zero
+	// means no limit. Unset means 107374182400, which is 100 GB. BigQuery charges
+	// for what queries read.
+	MaxQueryBytes *int64 `protobuf:"varint,3,opt,name=max_query_bytes,json=maxQueryBytes,proto3,oneof" json:"max_query_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BigQueryInput) Reset() {
+	*x = BigQueryInput{}
+	mi := &file_glint_v1_connection_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BigQueryInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BigQueryInput) ProtoMessage() {}
+
+func (x *BigQueryInput) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_connection_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BigQueryInput.ProtoReflect.Descriptor instead.
+func (*BigQueryInput) Descriptor() ([]byte, []int) {
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BigQueryInput) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *BigQueryInput) GetServiceAccountKey() string {
+	if x != nil {
+		return x.ServiceAccountKey
+	}
+	return ""
+}
+
+func (x *BigQueryInput) GetMaxQueryBytes() int64 {
+	if x != nil && x.MaxQueryBytes != nil {
+		return *x.MaxQueryBytes
+	}
+	return 0
+}
+
 type ConnectionInput struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Host     string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
-	Port     uint32                 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
-	Database string                 `protobuf:"bytes,4,opt,name=database,proto3" json:"database,omitempty"`
-	Username string                 `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// host, port, database, username, password, and ssl_mode are only for Postgres.
+	Host     string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	Port     uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	Database string `protobuf:"bytes,4,opt,name=database,proto3" json:"database,omitempty"`
+	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// When editing, leave empty to keep the stored password. That isn't allowed
 	// if the host, port, or SSL mode changes.
 	Password string  `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
 	SslMode  SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
 	// An IANA time zone. Empty means UTC.
-	TimeZone      string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	TimeZone string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// Can't be changed when editing.
+	Kind ConnectionKind `protobuf:"varint,9,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
+	// For BigQuery.
+	Bigquery      *BigQueryInput `protobuf:"bytes,10,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConnectionInput) Reset() {
 	*x = ConnectionInput{}
-	mi := &file_glint_v1_connection_proto_msgTypes[1]
+	mi := &file_glint_v1_connection_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -291,7 +495,7 @@ func (x *ConnectionInput) String() string {
 func (*ConnectionInput) ProtoMessage() {}
 
 func (x *ConnectionInput) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[1]
+	mi := &file_glint_v1_connection_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -304,7 +508,7 @@ func (x *ConnectionInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectionInput.ProtoReflect.Descriptor instead.
 func (*ConnectionInput) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{1}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ConnectionInput) GetName() string {
@@ -363,6 +567,20 @@ func (x *ConnectionInput) GetTimeZone() string {
 	return ""
 }
 
+func (x *ConnectionInput) GetKind() ConnectionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ConnectionKind_CONNECTION_KIND_UNSPECIFIED
+}
+
+func (x *ConnectionInput) GetBigquery() *BigQueryInput {
+	if x != nil {
+		return x.Bigquery
+	}
+	return nil
+}
+
 type TestConnectionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set when editing, so that an empty password means the stored one.
@@ -374,7 +592,7 @@ type TestConnectionRequest struct {
 
 func (x *TestConnectionRequest) Reset() {
 	*x = TestConnectionRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[2]
+	mi := &file_glint_v1_connection_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -386,7 +604,7 @@ func (x *TestConnectionRequest) String() string {
 func (*TestConnectionRequest) ProtoMessage() {}
 
 func (x *TestConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[2]
+	mi := &file_glint_v1_connection_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -399,7 +617,7 @@ func (x *TestConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestConnectionRequest.ProtoReflect.Descriptor instead.
 func (*TestConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{2}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TestConnectionRequest) GetId() string {
@@ -419,14 +637,16 @@ func (x *TestConnectionRequest) GetInput() *ConnectionInput {
 type TestConnectionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the database user is able to change data.
-	CanWrite      bool `protobuf:"varint,1,opt,name=can_write,json=canWrite,proto3" json:"can_write,omitempty"`
+	CanWrite bool `protobuf:"varint,1,opt,name=can_write,json=canWrite,proto3" json:"can_write,omitempty"`
+	// Whether a BigQuery service account can't see any datasets.
+	SeesNothing   bool `protobuf:"varint,2,opt,name=sees_nothing,json=seesNothing,proto3" json:"sees_nothing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TestConnectionResponse) Reset() {
 	*x = TestConnectionResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[3]
+	mi := &file_glint_v1_connection_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -438,7 +658,7 @@ func (x *TestConnectionResponse) String() string {
 func (*TestConnectionResponse) ProtoMessage() {}
 
 func (x *TestConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[3]
+	mi := &file_glint_v1_connection_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -451,12 +671,19 @@ func (x *TestConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestConnectionResponse.ProtoReflect.Descriptor instead.
 func (*TestConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TestConnectionResponse) GetCanWrite() bool {
 	if x != nil {
 		return x.CanWrite
+	}
+	return false
+}
+
+func (x *TestConnectionResponse) GetSeesNothing() bool {
+	if x != nil {
+		return x.SeesNothing
 	}
 	return false
 }
@@ -470,7 +697,7 @@ type CreateConnectionRequest struct {
 
 func (x *CreateConnectionRequest) Reset() {
 	*x = CreateConnectionRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[4]
+	mi := &file_glint_v1_connection_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -482,7 +709,7 @@ func (x *CreateConnectionRequest) String() string {
 func (*CreateConnectionRequest) ProtoMessage() {}
 
 func (x *CreateConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[4]
+	mi := &file_glint_v1_connection_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -495,7 +722,7 @@ func (x *CreateConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateConnectionRequest.ProtoReflect.Descriptor instead.
 func (*CreateConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{4}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateConnectionRequest) GetInput() *ConnectionInput {
@@ -514,7 +741,7 @@ type CreateConnectionResponse struct {
 
 func (x *CreateConnectionResponse) Reset() {
 	*x = CreateConnectionResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[5]
+	mi := &file_glint_v1_connection_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -526,7 +753,7 @@ func (x *CreateConnectionResponse) String() string {
 func (*CreateConnectionResponse) ProtoMessage() {}
 
 func (x *CreateConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[5]
+	mi := &file_glint_v1_connection_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -539,7 +766,7 @@ func (x *CreateConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateConnectionResponse.ProtoReflect.Descriptor instead.
 func (*CreateConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateConnectionResponse) GetConnection() *Connection {
@@ -558,7 +785,7 @@ type GetConnectionRequest struct {
 
 func (x *GetConnectionRequest) Reset() {
 	*x = GetConnectionRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[6]
+	mi := &file_glint_v1_connection_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -570,7 +797,7 @@ func (x *GetConnectionRequest) String() string {
 func (*GetConnectionRequest) ProtoMessage() {}
 
 func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[6]
+	mi := &file_glint_v1_connection_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -583,7 +810,7 @@ func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetConnectionRequest) GetId() string {
@@ -602,7 +829,7 @@ type GetConnectionResponse struct {
 
 func (x *GetConnectionResponse) Reset() {
 	*x = GetConnectionResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[7]
+	mi := &file_glint_v1_connection_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -614,7 +841,7 @@ func (x *GetConnectionResponse) String() string {
 func (*GetConnectionResponse) ProtoMessage() {}
 
 func (x *GetConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[7]
+	mi := &file_glint_v1_connection_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -627,7 +854,7 @@ func (x *GetConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionResponse.ProtoReflect.Descriptor instead.
 func (*GetConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetConnectionResponse) GetConnection() *Connection {
@@ -645,7 +872,7 @@ type ListConnectionsRequest struct {
 
 func (x *ListConnectionsRequest) Reset() {
 	*x = ListConnectionsRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[8]
+	mi := &file_glint_v1_connection_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +884,7 @@ func (x *ListConnectionsRequest) String() string {
 func (*ListConnectionsRequest) ProtoMessage() {}
 
 func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[8]
+	mi := &file_glint_v1_connection_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +897,7 @@ func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{10}
 }
 
 type ListConnectionsResponse struct {
@@ -682,7 +909,7 @@ type ListConnectionsResponse struct {
 
 func (x *ListConnectionsResponse) Reset() {
 	*x = ListConnectionsResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[9]
+	mi := &file_glint_v1_connection_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +921,7 @@ func (x *ListConnectionsResponse) String() string {
 func (*ListConnectionsResponse) ProtoMessage() {}
 
 func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[9]
+	mi := &file_glint_v1_connection_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +934,7 @@ func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListConnectionsResponse) GetConnections() []*Connection {
@@ -727,7 +954,7 @@ type UpdateConnectionRequest struct {
 
 func (x *UpdateConnectionRequest) Reset() {
 	*x = UpdateConnectionRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[10]
+	mi := &file_glint_v1_connection_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -739,7 +966,7 @@ func (x *UpdateConnectionRequest) String() string {
 func (*UpdateConnectionRequest) ProtoMessage() {}
 
 func (x *UpdateConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[10]
+	mi := &file_glint_v1_connection_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -752,7 +979,7 @@ func (x *UpdateConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateConnectionRequest.ProtoReflect.Descriptor instead.
 func (*UpdateConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateConnectionRequest) GetId() string {
@@ -778,7 +1005,7 @@ type UpdateConnectionResponse struct {
 
 func (x *UpdateConnectionResponse) Reset() {
 	*x = UpdateConnectionResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[11]
+	mi := &file_glint_v1_connection_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +1017,7 @@ func (x *UpdateConnectionResponse) String() string {
 func (*UpdateConnectionResponse) ProtoMessage() {}
 
 func (x *UpdateConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[11]
+	mi := &file_glint_v1_connection_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +1030,7 @@ func (x *UpdateConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateConnectionResponse.ProtoReflect.Descriptor instead.
 func (*UpdateConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateConnectionResponse) GetConnection() *Connection {
@@ -822,7 +1049,7 @@ type DeleteConnectionRequest struct {
 
 func (x *DeleteConnectionRequest) Reset() {
 	*x = DeleteConnectionRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[12]
+	mi := &file_glint_v1_connection_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -834,7 +1061,7 @@ func (x *DeleteConnectionRequest) String() string {
 func (*DeleteConnectionRequest) ProtoMessage() {}
 
 func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[12]
+	mi := &file_glint_v1_connection_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -847,7 +1074,7 @@ func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteConnectionRequest) GetId() string {
@@ -865,7 +1092,7 @@ type DeleteConnectionResponse struct {
 
 func (x *DeleteConnectionResponse) Reset() {
 	*x = DeleteConnectionResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[13]
+	mi := &file_glint_v1_connection_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +1104,7 @@ func (x *DeleteConnectionResponse) String() string {
 func (*DeleteConnectionResponse) ProtoMessage() {}
 
 func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[13]
+	mi := &file_glint_v1_connection_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +1117,7 @@ func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{15}
 }
 
 type GetConnectionGrantsRequest struct {
@@ -902,7 +1129,7 @@ type GetConnectionGrantsRequest struct {
 
 func (x *GetConnectionGrantsRequest) Reset() {
 	*x = GetConnectionGrantsRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[14]
+	mi := &file_glint_v1_connection_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -914,7 +1141,7 @@ func (x *GetConnectionGrantsRequest) String() string {
 func (*GetConnectionGrantsRequest) ProtoMessage() {}
 
 func (x *GetConnectionGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[14]
+	mi := &file_glint_v1_connection_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -927,7 +1154,7 @@ func (x *GetConnectionGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionGrantsRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectionGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{14}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetConnectionGrantsRequest) GetConnectionId() string {
@@ -947,7 +1174,7 @@ type GetConnectionGrantsResponse struct {
 
 func (x *GetConnectionGrantsResponse) Reset() {
 	*x = GetConnectionGrantsResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[15]
+	mi := &file_glint_v1_connection_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -959,7 +1186,7 @@ func (x *GetConnectionGrantsResponse) String() string {
 func (*GetConnectionGrantsResponse) ProtoMessage() {}
 
 func (x *GetConnectionGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[15]
+	mi := &file_glint_v1_connection_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -972,7 +1199,7 @@ func (x *GetConnectionGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionGrantsResponse.ProtoReflect.Descriptor instead.
 func (*GetConnectionGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{15}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetConnectionGrantsResponse) GetPrincipals() []*Principal {
@@ -993,7 +1220,7 @@ type SetConnectionGrantsRequest struct {
 
 func (x *SetConnectionGrantsRequest) Reset() {
 	*x = SetConnectionGrantsRequest{}
-	mi := &file_glint_v1_connection_proto_msgTypes[16]
+	mi := &file_glint_v1_connection_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1005,7 +1232,7 @@ func (x *SetConnectionGrantsRequest) String() string {
 func (*SetConnectionGrantsRequest) ProtoMessage() {}
 
 func (x *SetConnectionGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[16]
+	mi := &file_glint_v1_connection_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1018,7 +1245,7 @@ func (x *SetConnectionGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetConnectionGrantsRequest.ProtoReflect.Descriptor instead.
 func (*SetConnectionGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{16}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetConnectionGrantsRequest) GetConnectionId() string {
@@ -1043,7 +1270,7 @@ type SetConnectionGrantsResponse struct {
 
 func (x *SetConnectionGrantsResponse) Reset() {
 	*x = SetConnectionGrantsResponse{}
-	mi := &file_glint_v1_connection_proto_msgTypes[17]
+	mi := &file_glint_v1_connection_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +1282,7 @@ func (x *SetConnectionGrantsResponse) String() string {
 func (*SetConnectionGrantsResponse) ProtoMessage() {}
 
 func (x *SetConnectionGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_connection_proto_msgTypes[17]
+	mi := &file_glint_v1_connection_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,14 +1295,14 @@ func (x *SetConnectionGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetConnectionGrantsResponse.ProtoReflect.Descriptor instead.
 func (*SetConnectionGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_connection_proto_rawDescGZIP(), []int{17}
+	return file_glint_v1_connection_proto_rawDescGZIP(), []int{19}
 }
 
 var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe7\x02\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcc\x03\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1091,7 +1318,18 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"sync_error\x18\t \x01(\tR\tsyncError\x127\n" +
 	"\tsynced_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bsyncedAt\x12\x1b\n" +
-	"\ttime_zone\x18\v \x01(\tR\btimeZone\"\xec\x01\n" +
+	"\ttime_zone\x18\v \x01(\tR\btimeZone\x12,\n" +
+	"\x04kind\x18\f \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x125\n" +
+	"\bbigquery\x18\r \x01(\v2\x19.glint.v1.BigQueryDetailsR\bbigquery\"|\n" +
+	"\x0fBigQueryDetails\x12\x18\n" +
+	"\aproject\x18\x01 \x01(\tR\aproject\x12'\n" +
+	"\x0fservice_account\x18\x02 \x01(\tR\x0eserviceAccount\x12&\n" +
+	"\x0fmax_query_bytes\x18\x03 \x01(\x03R\rmaxQueryBytes\"\x9a\x01\n" +
+	"\rBigQueryInput\x12\x18\n" +
+	"\aproject\x18\x01 \x01(\tR\aproject\x12.\n" +
+	"\x13service_account_key\x18\x02 \x01(\tR\x11serviceAccountKey\x12+\n" +
+	"\x0fmax_query_bytes\x18\x03 \x01(\x03H\x00R\rmaxQueryBytes\x88\x01\x01B\x12\n" +
+	"\x10_max_query_bytes\"\xcf\x02\n" +
 	"\x0fConnectionInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
@@ -1100,12 +1338,16 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\busername\x18\x05 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x06 \x01(\tR\bpassword\x12,\n" +
 	"\bssl_mode\x18\a \x01(\x0e2\x11.glint.v1.SslModeR\asslMode\x12\x1b\n" +
-	"\ttime_zone\x18\b \x01(\tR\btimeZone\"X\n" +
+	"\ttime_zone\x18\b \x01(\tR\btimeZone\x12,\n" +
+	"\x04kind\x18\t \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x123\n" +
+	"\bbigquery\x18\n" +
+	" \x01(\v2\x17.glint.v1.BigQueryInputR\bbigquery\"X\n" +
 	"\x15TestConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
-	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"5\n" +
+	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"X\n" +
 	"\x16TestConnectionResponse\x12\x1b\n" +
-	"\tcan_write\x18\x01 \x01(\bR\bcanWrite\"J\n" +
+	"\tcan_write\x18\x01 \x01(\bR\bcanWrite\x12!\n" +
+	"\fsees_nothing\x18\x02 \x01(\bR\vseesNothing\"J\n" +
 	"\x17CreateConnectionRequest\x12/\n" +
 	"\x05input\x18\x01 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"P\n" +
 	"\x18CreateConnectionResponse\x124\n" +
@@ -1142,7 +1384,11 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"principals\x18\x02 \x03(\v2\x13.glint.v1.PrincipalR\n" +
 	"principals\"\x1d\n" +
-	"\x1bSetConnectionGrantsResponse*~\n" +
+	"\x1bSetConnectionGrantsResponse*m\n" +
+	"\x0eConnectionKind\x12\x1f\n" +
+	"\x1bCONNECTION_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18CONNECTION_KIND_POSTGRES\x10\x01\x12\x1c\n" +
+	"\x18CONNECTION_KIND_BIGQUERY\x10\x02*~\n" +
 	"\aSslMode\x12\x18\n" +
 	"\x14SSL_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10SSL_MODE_DISABLE\x10\x01\x12\x13\n" +
@@ -1177,67 +1423,74 @@ func file_glint_v1_connection_proto_rawDescGZIP() []byte {
 	return file_glint_v1_connection_proto_rawDescData
 }
 
-var file_glint_v1_connection_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_glint_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_glint_v1_connection_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_glint_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_glint_v1_connection_proto_goTypes = []any{
-	(SslMode)(0),                        // 0: glint.v1.SslMode
-	(SyncState)(0),                      // 1: glint.v1.SyncState
-	(*Connection)(nil),                  // 2: glint.v1.Connection
-	(*ConnectionInput)(nil),             // 3: glint.v1.ConnectionInput
-	(*TestConnectionRequest)(nil),       // 4: glint.v1.TestConnectionRequest
-	(*TestConnectionResponse)(nil),      // 5: glint.v1.TestConnectionResponse
-	(*CreateConnectionRequest)(nil),     // 6: glint.v1.CreateConnectionRequest
-	(*CreateConnectionResponse)(nil),    // 7: glint.v1.CreateConnectionResponse
-	(*GetConnectionRequest)(nil),        // 8: glint.v1.GetConnectionRequest
-	(*GetConnectionResponse)(nil),       // 9: glint.v1.GetConnectionResponse
-	(*ListConnectionsRequest)(nil),      // 10: glint.v1.ListConnectionsRequest
-	(*ListConnectionsResponse)(nil),     // 11: glint.v1.ListConnectionsResponse
-	(*UpdateConnectionRequest)(nil),     // 12: glint.v1.UpdateConnectionRequest
-	(*UpdateConnectionResponse)(nil),    // 13: glint.v1.UpdateConnectionResponse
-	(*DeleteConnectionRequest)(nil),     // 14: glint.v1.DeleteConnectionRequest
-	(*DeleteConnectionResponse)(nil),    // 15: glint.v1.DeleteConnectionResponse
-	(*GetConnectionGrantsRequest)(nil),  // 16: glint.v1.GetConnectionGrantsRequest
-	(*GetConnectionGrantsResponse)(nil), // 17: glint.v1.GetConnectionGrantsResponse
-	(*SetConnectionGrantsRequest)(nil),  // 18: glint.v1.SetConnectionGrantsRequest
-	(*SetConnectionGrantsResponse)(nil), // 19: glint.v1.SetConnectionGrantsResponse
-	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
-	(*Principal)(nil),                   // 21: glint.v1.Principal
+	(ConnectionKind)(0),                 // 0: glint.v1.ConnectionKind
+	(SslMode)(0),                        // 1: glint.v1.SslMode
+	(SyncState)(0),                      // 2: glint.v1.SyncState
+	(*Connection)(nil),                  // 3: glint.v1.Connection
+	(*BigQueryDetails)(nil),             // 4: glint.v1.BigQueryDetails
+	(*BigQueryInput)(nil),               // 5: glint.v1.BigQueryInput
+	(*ConnectionInput)(nil),             // 6: glint.v1.ConnectionInput
+	(*TestConnectionRequest)(nil),       // 7: glint.v1.TestConnectionRequest
+	(*TestConnectionResponse)(nil),      // 8: glint.v1.TestConnectionResponse
+	(*CreateConnectionRequest)(nil),     // 9: glint.v1.CreateConnectionRequest
+	(*CreateConnectionResponse)(nil),    // 10: glint.v1.CreateConnectionResponse
+	(*GetConnectionRequest)(nil),        // 11: glint.v1.GetConnectionRequest
+	(*GetConnectionResponse)(nil),       // 12: glint.v1.GetConnectionResponse
+	(*ListConnectionsRequest)(nil),      // 13: glint.v1.ListConnectionsRequest
+	(*ListConnectionsResponse)(nil),     // 14: glint.v1.ListConnectionsResponse
+	(*UpdateConnectionRequest)(nil),     // 15: glint.v1.UpdateConnectionRequest
+	(*UpdateConnectionResponse)(nil),    // 16: glint.v1.UpdateConnectionResponse
+	(*DeleteConnectionRequest)(nil),     // 17: glint.v1.DeleteConnectionRequest
+	(*DeleteConnectionResponse)(nil),    // 18: glint.v1.DeleteConnectionResponse
+	(*GetConnectionGrantsRequest)(nil),  // 19: glint.v1.GetConnectionGrantsRequest
+	(*GetConnectionGrantsResponse)(nil), // 20: glint.v1.GetConnectionGrantsResponse
+	(*SetConnectionGrantsRequest)(nil),  // 21: glint.v1.SetConnectionGrantsRequest
+	(*SetConnectionGrantsResponse)(nil), // 22: glint.v1.SetConnectionGrantsResponse
+	(*timestamppb.Timestamp)(nil),       // 23: google.protobuf.Timestamp
+	(*Principal)(nil),                   // 24: glint.v1.Principal
 }
 var file_glint_v1_connection_proto_depIdxs = []int32{
-	0,  // 0: glint.v1.Connection.ssl_mode:type_name -> glint.v1.SslMode
-	1,  // 1: glint.v1.Connection.sync_state:type_name -> glint.v1.SyncState
-	20, // 2: glint.v1.Connection.synced_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: glint.v1.ConnectionInput.ssl_mode:type_name -> glint.v1.SslMode
-	3,  // 4: glint.v1.TestConnectionRequest.input:type_name -> glint.v1.ConnectionInput
-	3,  // 5: glint.v1.CreateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
-	2,  // 6: glint.v1.CreateConnectionResponse.connection:type_name -> glint.v1.Connection
-	2,  // 7: glint.v1.GetConnectionResponse.connection:type_name -> glint.v1.Connection
-	2,  // 8: glint.v1.ListConnectionsResponse.connections:type_name -> glint.v1.Connection
-	3,  // 9: glint.v1.UpdateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
-	2,  // 10: glint.v1.UpdateConnectionResponse.connection:type_name -> glint.v1.Connection
-	21, // 11: glint.v1.GetConnectionGrantsResponse.principals:type_name -> glint.v1.Principal
-	21, // 12: glint.v1.SetConnectionGrantsRequest.principals:type_name -> glint.v1.Principal
-	4,  // 13: glint.v1.ConnectionService.TestConnection:input_type -> glint.v1.TestConnectionRequest
-	6,  // 14: glint.v1.ConnectionService.CreateConnection:input_type -> glint.v1.CreateConnectionRequest
-	8,  // 15: glint.v1.ConnectionService.GetConnection:input_type -> glint.v1.GetConnectionRequest
-	10, // 16: glint.v1.ConnectionService.ListConnections:input_type -> glint.v1.ListConnectionsRequest
-	12, // 17: glint.v1.ConnectionService.UpdateConnection:input_type -> glint.v1.UpdateConnectionRequest
-	14, // 18: glint.v1.ConnectionService.DeleteConnection:input_type -> glint.v1.DeleteConnectionRequest
-	16, // 19: glint.v1.ConnectionService.GetConnectionGrants:input_type -> glint.v1.GetConnectionGrantsRequest
-	18, // 20: glint.v1.ConnectionService.SetConnectionGrants:input_type -> glint.v1.SetConnectionGrantsRequest
-	5,  // 21: glint.v1.ConnectionService.TestConnection:output_type -> glint.v1.TestConnectionResponse
-	7,  // 22: glint.v1.ConnectionService.CreateConnection:output_type -> glint.v1.CreateConnectionResponse
-	9,  // 23: glint.v1.ConnectionService.GetConnection:output_type -> glint.v1.GetConnectionResponse
-	11, // 24: glint.v1.ConnectionService.ListConnections:output_type -> glint.v1.ListConnectionsResponse
-	13, // 25: glint.v1.ConnectionService.UpdateConnection:output_type -> glint.v1.UpdateConnectionResponse
-	15, // 26: glint.v1.ConnectionService.DeleteConnection:output_type -> glint.v1.DeleteConnectionResponse
-	17, // 27: glint.v1.ConnectionService.GetConnectionGrants:output_type -> glint.v1.GetConnectionGrantsResponse
-	19, // 28: glint.v1.ConnectionService.SetConnectionGrants:output_type -> glint.v1.SetConnectionGrantsResponse
-	21, // [21:29] is the sub-list for method output_type
-	13, // [13:21] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	1,  // 0: glint.v1.Connection.ssl_mode:type_name -> glint.v1.SslMode
+	2,  // 1: glint.v1.Connection.sync_state:type_name -> glint.v1.SyncState
+	23, // 2: glint.v1.Connection.synced_at:type_name -> google.protobuf.Timestamp
+	0,  // 3: glint.v1.Connection.kind:type_name -> glint.v1.ConnectionKind
+	4,  // 4: glint.v1.Connection.bigquery:type_name -> glint.v1.BigQueryDetails
+	1,  // 5: glint.v1.ConnectionInput.ssl_mode:type_name -> glint.v1.SslMode
+	0,  // 6: glint.v1.ConnectionInput.kind:type_name -> glint.v1.ConnectionKind
+	5,  // 7: glint.v1.ConnectionInput.bigquery:type_name -> glint.v1.BigQueryInput
+	6,  // 8: glint.v1.TestConnectionRequest.input:type_name -> glint.v1.ConnectionInput
+	6,  // 9: glint.v1.CreateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
+	3,  // 10: glint.v1.CreateConnectionResponse.connection:type_name -> glint.v1.Connection
+	3,  // 11: glint.v1.GetConnectionResponse.connection:type_name -> glint.v1.Connection
+	3,  // 12: glint.v1.ListConnectionsResponse.connections:type_name -> glint.v1.Connection
+	6,  // 13: glint.v1.UpdateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
+	3,  // 14: glint.v1.UpdateConnectionResponse.connection:type_name -> glint.v1.Connection
+	24, // 15: glint.v1.GetConnectionGrantsResponse.principals:type_name -> glint.v1.Principal
+	24, // 16: glint.v1.SetConnectionGrantsRequest.principals:type_name -> glint.v1.Principal
+	7,  // 17: glint.v1.ConnectionService.TestConnection:input_type -> glint.v1.TestConnectionRequest
+	9,  // 18: glint.v1.ConnectionService.CreateConnection:input_type -> glint.v1.CreateConnectionRequest
+	11, // 19: glint.v1.ConnectionService.GetConnection:input_type -> glint.v1.GetConnectionRequest
+	13, // 20: glint.v1.ConnectionService.ListConnections:input_type -> glint.v1.ListConnectionsRequest
+	15, // 21: glint.v1.ConnectionService.UpdateConnection:input_type -> glint.v1.UpdateConnectionRequest
+	17, // 22: glint.v1.ConnectionService.DeleteConnection:input_type -> glint.v1.DeleteConnectionRequest
+	19, // 23: glint.v1.ConnectionService.GetConnectionGrants:input_type -> glint.v1.GetConnectionGrantsRequest
+	21, // 24: glint.v1.ConnectionService.SetConnectionGrants:input_type -> glint.v1.SetConnectionGrantsRequest
+	8,  // 25: glint.v1.ConnectionService.TestConnection:output_type -> glint.v1.TestConnectionResponse
+	10, // 26: glint.v1.ConnectionService.CreateConnection:output_type -> glint.v1.CreateConnectionResponse
+	12, // 27: glint.v1.ConnectionService.GetConnection:output_type -> glint.v1.GetConnectionResponse
+	14, // 28: glint.v1.ConnectionService.ListConnections:output_type -> glint.v1.ListConnectionsResponse
+	16, // 29: glint.v1.ConnectionService.UpdateConnection:output_type -> glint.v1.UpdateConnectionResponse
+	18, // 30: glint.v1.ConnectionService.DeleteConnection:output_type -> glint.v1.DeleteConnectionResponse
+	20, // 31: glint.v1.ConnectionService.GetConnectionGrants:output_type -> glint.v1.GetConnectionGrantsResponse
+	22, // 32: glint.v1.ConnectionService.SetConnectionGrants:output_type -> glint.v1.SetConnectionGrantsResponse
+	25, // [25:33] is the sub-list for method output_type
+	17, // [17:25] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_connection_proto_init() }
@@ -1247,13 +1500,14 @@ func file_glint_v1_connection_proto_init() {
 	}
 	file_glint_v1_folder_proto_init()
 	file_glint_v1_mcp_proto_init()
+	file_glint_v1_connection_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_connection_proto_rawDesc), len(file_glint_v1_connection_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   18,
+			NumEnums:      3,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

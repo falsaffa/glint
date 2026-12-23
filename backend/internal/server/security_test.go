@@ -50,7 +50,7 @@ func TestSecurityHeaders(t *testing.T) {
 		}
 		for name, want := range map[string]string{
 			"default-src":     "'none'",
-			"script-src":      "'self' " + hash,
+			"script-src":      "'self' 'wasm-unsafe-eval' " + hash,
 			"connect-src":     "'self'",
 			"base-uri":        "'none'",
 			"frame-ancestors": "'none'",
@@ -214,6 +214,17 @@ func TestSecretsStaySecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	must("ChartService/RunChart", object(map[string]any{"chartId": chart.Chart.ID}))
+	must("ChartService/AnalyzeChart", object(map[string]any{"chartId": chart.Chart.ID}))
+	reply = must("ChartService/CreateChart", object(map[string]any{"folderId": in.Folder.ID, "input": map[string]any{
+		"name": "Names", "connectionId": id, "sql": "SELECT name, 1 AS n FROM people",
+		"config": `{"version":1,"type":"series","x":{"column":"name"},"series":[{"type":"bar","column":"n"}]}`,
+	}}))
+	if err := json.Unmarshal([]byte(reply), &chart); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(must("ChartService/AnalyzeChart", object(map[string]any{"chartId": chart.Chart.ID})), row) {
+		t.Error("the analysis didn't name the row, so this test proves nothing")
+	}
 	use(t, m.connectAI(t, "read"), "run_query", map[string]any{"connection_id": id, "sql": "SELECT name::int FROM people"})
 
 	// With the password changed in the database, everything that connects fails.

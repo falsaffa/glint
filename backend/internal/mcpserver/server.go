@@ -35,6 +35,7 @@ const instructions = `Glint is an analytics tool: it runs read-only SQL on the o
 
 - Start with list_connections, then get_schema for the tables. In a large database, first ask get_schema for names_only, then for the tables you need.
 - Try SQL with run_query before saving it in a chart. Aggregate in SQL instead of reading many rows.
+- For any question about trends, averages, patterns, or whether something is different, use analyze_chart on a saved bar or line chart, rather than judging rows yourself. It says how sure it is, and leaves what's good or bad to you and the user.
 - Before writing a chart's config, call get_chart_config_schema for the type of chart you want.
 - update_chart and update_dashboard replace everything, so get the current one first, and send back all you want to keep, with its version.
 - You act as the user, and can do only what they can. Their role and the access that folders and connections give them decide; list_folders has their access to each folder.

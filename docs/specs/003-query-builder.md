@@ -99,6 +99,8 @@ Opening Chart suggests a config from the results, so there's something to adjust
 3. **Type** is a line if X is a date or timestamp, and bars otherwise.
 4. **Split by:** if an X value has several rows, the series is split by the first text column with 2 to 8 values that leaves one row per X value in each group.
 
+A result with a single column of numbers, other than an ID, starts as a [distribution](20261223142214-distribution-chart.md) instead.
+
 Columns that share a name with another are skipped. If rows still repeat after step 4, the form shows the usual error suggesting `GROUP BY` or a split. If no column can be Y, a message explains what a chart needs.
 
 ### When the results change

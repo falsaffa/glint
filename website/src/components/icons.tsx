@@ -37,6 +37,16 @@ export function WarningIcon(props: IconProps) {
   );
 }
 
+/** An i in a circle, for an explanation. */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx={12} cy={12} r={9} />
+      <path d="M12 11v5M12 8v.01" />
+    </Icon>
+  );
+}
+
 /** A plus over a minus, for the positive and negative colors. */
 export function PlusMinusIcon(props: IconProps) {
   return (
@@ -97,11 +107,29 @@ export function ScatterChartIcon(props: IconProps) {
   );
 }
 
+/** Bars that rise to the middle and fall away, for a distribution. */
+export function DistributionChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 21h18M5 21v-3M8.5 21v-9M12 21V4M15.5 21v-7M19 21v-4" />
+    </Icon>
+  );
+}
+
 /** Bars that narrow from the top, for a funnel. */
 export function FunnelChartIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M3 5h18M6 10h12M9 15h6M11 20h2" />
+    </Icon>
+  );
+}
+
+/** Two pairs of bars, with a check by the winner, for an A/B test. */
+export function AbTestChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 21h18M6 21V9M10 21v-8M15 21v-6M19 21V11M14 5l2.5 2.5L21 3" />
     </Icon>
   );
 }

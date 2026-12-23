@@ -1,5 +1,13 @@
 import { parseColor, toHex, withContrast } from './colors';
-import type { ResolvedFunnelChart, ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart, ResolvedTreemap } from './resolve';
+import type {
+  ResolvedAbTest,
+  ResolvedDistribution,
+  ResolvedFunnelChart,
+  ResolvedPieChart,
+  ResolvedScatterChart,
+  ResolvedSeriesChart,
+  ResolvedTreemap,
+} from './resolve';
 
 export interface ChartTheme {
   surface: string;
@@ -155,6 +163,18 @@ export function tileColors(chart: ResolvedTreemap, theme: ChartTheme): string[] 
 /** The color of each stage: one color for all, since they're steps of one thing. */
 export function stageColors(chart: ResolvedFunnelChart, theme: ChartTheme): string[] {
   return chart.stages.map((stage) => colorAt(0, stage.color ?? chart.config.color ?? null, undefined, theme));
+}
+
+/** The color of a distribution's bars: one for all, since they're parts of one thing. */
+export function barColor(chart: ResolvedDistribution, theme: ChartTheme): string {
+  return colorAt(0, chart.config.color ?? null, undefined, theme);
+}
+
+/** The color of each group in an A/B test: gray for control, so the variants stand out from it. */
+export function abTestColors(chart: ResolvedAbTest, theme: ChartTheme): string[] {
+  return chart.groups.map(({ color, result }, i) =>
+    result === null ? (color ? configColor(color, theme) : theme.extra) : colorAt(i - 1, color, undefined, theme),
+  );
 }
 
 /** The color of each group of points. */

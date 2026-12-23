@@ -75,3 +75,25 @@ export function numberFormatter(format?: ValueFormat): (value: number | string) 
   // Intl reads numeric text exactly. Its types only allow literal strings.
   return (value) => affixes.prefix + intl.format(value as number) + affixes.suffix;
 }
+
+/**
+ * Writes numbers that Glint worked out, such as averages, as an axis does, but
+ * without shortening them, and to 3 digits at least rather than all of them.
+ */
+export function amountFormatter(format: ValueFormat | undefined): (value: number) => string {
+  const full = format && 'compact' in format ? { ...format, compact: false } : (format ?? { type: 'number' as const });
+  if (full.decimals !== undefined) {
+    return numberFormatter(full);
+  }
+  const most = full.type === 'percent' ? 2 : 0;
+  return (value) => {
+    if (value === 0) {
+      return numberFormatter({ ...full, decimals: 0 })(0);
+    }
+    const digits = Math.floor(Math.log10(Math.abs(value)));
+    const rounded = Number(value.toFixed(Math.min(20, Math.max(0, 2 - digits))));
+    const shown = Math.min(10, Math.max(0, (String(rounded).split('.')[1]?.length ?? 0) - most));
+    // Money has either no cents or two.
+    return numberFormatter({ ...full, decimals: full.type === 'currency' && shown === 1 ? 2 : shown })(rounded);
+  };
+}

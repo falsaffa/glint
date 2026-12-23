@@ -1,0 +1,127 @@
+/*
+ * The home page: its backdrop, and what's on it. See
+ * docs/design-system/backdrop.md.
+ */
+
+/* The light over the dots follows the time of day. */
+.glint-backdrop {
+  --glint-backdrop-dots: var(--mantine-color-glint-6);
+  --glint-backdrop-sky: #f7a35c;
+  --glint-backdrop-light: 16%;
+}
+.glint-backdrop[data-time='noon'] {
+  --glint-backdrop-sky: #4cb8e8;
+}
+.glint-backdrop[data-time='afternoon'] {
+  --glint-backdrop-sky: #f2b83a;
+}
+.glint-backdrop[data-time='evening'] {
+  --glint-backdrop-sky: #ee6fa0;
+}
+.glint-backdrop[data-time='night'] {
+  --glint-backdrop-sky: #4c62d9;
+}
+[data-mantine-color-scheme='dark'] .glint-backdrop {
+  --glint-backdrop-dots: var(--mantine-color-glint-4);
+}
+/* A yellow glow turns olive on a dark page, so there the afternoon is amber. */
+[data-mantine-color-scheme='dark'] .glint-backdrop[data-time='afternoon'] {
+  --glint-backdrop-sky: #d8702a;
+}
+
+.glint-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 55% 70% at 18% 0%,
+      color-mix(in srgb, var(--mantine-color-glint-5) var(--glint-backdrop-light), transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 55% 75% at 84% 0%,
+      color-mix(in srgb, var(--glint-backdrop-sky) var(--glint-backdrop-light), transparent),
+      transparent
+    );
+}
+.glint-backdrop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--glint-backdrop-dots);
+  /* The sea fades out at its near edge, above the lists, which sit on the plain page. */
+  mask-image: linear-gradient(#000 56%, transparent 72%);
+}
+
+/* Behind the page and its header, from the very top of the window. */
+.glint-home-backdrop {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 620px;
+  z-index: -1;
+}
+/* On the home page, the header is clear until the page scrolls under it. */
+.glint-header-root[data-clear]:not([data-scrolled]) {
+  background-color: transparent;
+}
+
+/* Clearer than dimmed text, which is hard to read on the backdrop's light. */
+.glint-home-saying {
+  color: color-mix(in srgb, var(--mantine-color-text) 68%, transparent);
+}
+
+.glint-home-list {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.glint-home-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(165px, 100%), 1fr));
+}
+.glint-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  padding: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+/* What was opened last, latest first, reading down one column and then the next. */
+.glint-home-rows {
+  gap: 2px var(--mantine-spacing-sm);
+}
+@media (min-width: 48em) {
+  .glint-home-rows {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--glint-home-rows), auto);
+  }
+}
+.glint-home-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--glint-radius-item);
+  color: inherit;
+  text-decoration: none;
+}
+.glint-home-row:where(:hover, :focus-visible) {
+  background-color: var(--mantine-color-default-hover);
+}
+/* An item's icon, on a small tile. */
+.glint-home-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-glint-light-color);
+  background-color: var(--mantine-color-glint-light);
+}

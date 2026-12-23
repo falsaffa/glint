@@ -219,15 +219,23 @@ export function hasDashboardChanges({ saved, draft }: DashboardState): boolean {
 
 export type SaveFailure = { conflict: boolean; message: string };
 
-/** Saves the draft over the dashboard, if no one else has saved it since it was opened. */
-export const saveDashboard = createAsyncThunk<Dashboard, Dashboard, { rejectValue: SaveFailure }>(
+/**
+ * Saves the draft over the dashboard, if no one else has saved it since it was
+ * opened, or with overwrite, whatever they saved.
+ */
+export const saveDashboard = createAsyncThunk<
+  Dashboard,
+  { draft: Dashboard; overwrite?: boolean },
+  { rejectValue: SaveFailure }
+>(
   'dashboard/save',
-  async (draft, { rejectWithValue }) => {
+  async ({ draft, overwrite = false }, { rejectWithValue }) => {
     try {
       const { dashboard } = await dashboardClient.updateDashboard({
         id: draft.id,
         version: BigInt(draft.version),
         input: toInput(draft),
+        overwrite,
       });
       return fromMessage(dashboard!);
     } catch (error) {
@@ -469,6 +477,15 @@ const dashboardSlice = createSlice({
   name: 'dashboard',
   initialState,
   reducers: {
+    /** One chart was saved straight to the dashboard, which is now as the server returned it. Its old run is gone. */
+    dashboardChartSaved(state, { payload }: PayloadAction<{ dashboard: Dashboard; chartId: string }>) {
+      if (state.id !== payload.dashboard.id) {
+        return;
+      }
+      state.saved = payload.dashboard;
+      delete state.runs[payload.chartId];
+      state.values = keepFitting(state.values, payload.dashboard.filters);
+    },
     editStarted(state) {
       state.draft = state.saved;
     },
@@ -712,6 +729,17 @@ const dashboardSlice = createSlice({
         state.runs[payload.chartId] = payload.run;
       }
     },
+    /**
+     * Leaving the dashboard cancelled its runs, and no answer will come for
+     * those still going. Forgotten, they run again where they're next shown.
+     */
+    chartRunsCancelled(state) {
+      for (const [chartId, run] of Object.entries(state.runs)) {
+        if (run.kind === 'waiting' || run.kind === 'running') {
+          delete state.runs[chartId];
+        }
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -744,7 +772,7 @@ const dashboardSlice = createSlice({
           return;
         }
         // Charts keep their order, so new ones' results move to the ids the server gave them.
-        meta.arg.charts.forEach((chart, i) => {
+        meta.arg.draft.charts.forEach((chart, i) => {
           const saved = payload.charts[i];
           const run = state.runs[chart.id];
           if (saved && run && saved.id !== chart.id) {
@@ -771,6 +799,7 @@ const dashboardSlice = createSlice({
 });
 
 export const {
+  dashboardChartSaved,
   dashboardFilterAdded,
   dashboardFilterRenamed,
   dashboardFilterStartsAs,
@@ -781,6 +810,7 @@ export const {
   dashboardValuesLoaded,
   chartRunStarted,
   chartRunFinished,
+  chartRunsCancelled,
   editStarted,
   editCancelled,
   dashboardNamed,

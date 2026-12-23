@@ -18,7 +18,8 @@ var inlineScript = regexp.MustCompile(`(?s)<script>(.*?)</script>`)
 // The scripts written in index.html are allowed by their hashes, which are
 // worked out from the file, so changing one needs no change here.
 func contentSecurityPolicy(web fs.FS) string {
-	scripts := []string{"'self'"}
+	// The analysis of charts is WebAssembly. This allows only that: eval stays blocked.
+	scripts := []string{"'self'", "'wasm-unsafe-eval'"}
 	if index, err := fs.ReadFile(web, "index.html"); err == nil {
 		for _, match := range inlineScript.FindAllSubmatch(index, -1) {
 			sum := sha256.Sum256(match[1])

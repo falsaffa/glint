@@ -4,6 +4,7 @@ import { searchClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { SearchResult } from '../../gen/glint/v1/search_pb';
 import type { Kind } from './kinds';
+import { openedNoted } from './useRecordOpened';
 
 export interface SearchFilters {
   /** Empty means all. */
@@ -42,6 +43,7 @@ export function useSearch(text: string, { kinds, createdBy }: SearchFilters) {
     const { signal } = searching;
     const search = async (): Promise<Omit<Found, 'key' | 'error'>> => {
       if (!query && kinds.length === 0 && !createdBy) {
+        await openedNoted();
         const { results } = await searchClient.listRecentlyOpened({}, { signal });
         if (results.length > 0) {
           return { heading: 'Recently opened', results, total: results.length };

@@ -2,15 +2,12 @@ import {
   Alert,
   Anchor,
   Button,
-  Code,
   Group,
+  Input,
   Loader,
-  NumberInput,
-  PasswordInput,
+  SegmentedControl,
   Select,
-  Spoiler,
   Stack,
-  Text,
   TextInput,
   Title,
 } from '@mantine/core';
@@ -20,27 +17,14 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { connectionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { SslMode } from '../../gen/glint/v1/connection_pb';
 import { useAppDispatch } from '../../store';
+import { BigQueryFields, ReadOnlyServiceAccount } from './BigQueryFields';
+import { bigQueryValues, commonValues, postgresValues, toInput, validate, type FormValues } from './connectionForm';
 import { fetchConnections, type Connection } from './connectionsSlice';
+import { PostgresFields, ReadOnlyUser } from './PostgresFields';
 import { useConnections } from './useConnections';
 
-const sslModes = [
-  { value: String(SslMode.PREFER), label: 'Prefer: use SSL if the server supports it' },
-  { value: String(SslMode.REQUIRE), label: 'Require: always use SSL' },
-  { value: String(SslMode.VERIFY_FULL), label: "Verify: require SSL and check the server's certificate" },
-  { value: String(SslMode.DISABLE), label: 'Disable: never use SSL' },
-];
-
 const timeZones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
-
-const readOnlyUserSql = `CREATE ROLE glint_reader LOGIN PASSWORD 'choose-a-password';
-
--- Repeat these for each schema Glint should see.
-GRANT USAGE ON SCHEMA public TO glint_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO glint_reader;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT ON TABLES TO glint_reader;`;
 
 export function ConnectionFormPage() {
   const { connectionId } = useParams();
@@ -68,53 +52,35 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<'testing' | 'saving' | null>(null);
-  const [outcome, setOutcome] = useState<{ ok: boolean; canWrite?: boolean; message?: string } | null>(null);
-  const form = useForm({
-    initialValues: {
-      name: existing?.name ?? '',
-      host: existing?.host ?? '',
-      port: (existing?.port ?? 5432) as number | string,
-      database: existing?.database ?? '',
-      username: existing?.username ?? '',
-      password: '',
-      sslMode: String(existing?.sslMode ?? SslMode.PREFER),
-      timeZone: existing?.timeZone || 'UTC',
-    },
-    validate: {
-      name: (value) => (value.trim() ? null : 'Enter a name'),
-      host: (value) => (value.trim() ? null : 'Enter a host'),
-      port: (value) => (Number(value) >= 1 ? null : 'Enter a port'),
-      database: (value) => (value ? null : 'Enter a database'),
-      username: (value) => (value ? null : 'Enter a username'),
-    },
+  const [outcome, setOutcome] = useState<{ ok: boolean; warning?: string; message?: string } | null>(null);
+  const form = useForm<FormValues>({
+    initialValues: { ...commonValues(existing), ...postgresValues(existing), ...bigQueryValues(existing) },
+    validate: (values) => validate(values, existing),
     // A result says nothing about details that were edited since.
     onValuesChange: () => setOutcome(null),
   });
+  const { kind } = form.values;
 
-  function input(values: typeof form.values) {
-    return { ...values, port: Number(values.port), sslMode: Number(values.sslMode) as SslMode };
-  }
-
-  async function test(values: typeof form.values) {
+  async function test(values: FormValues) {
     setBusy('testing');
     setOutcome(null);
     try {
-      const { canWrite } = await connectionClient.testConnection({ id: existing?.id ?? '', input: input(values) });
-      setOutcome({ ok: true, canWrite });
+      const { canWrite, seesNothing } = await connectionClient.testConnection({ id: existing?.id ?? '', input: toInput(values, existing) });
+      setOutcome({ ok: true, warning: warningFor(values.kind, canWrite, seesNothing) });
     } catch (error) {
       setOutcome({ ok: false, message: errorMessage(error) });
     }
     setBusy(null);
   }
 
-  async function save(values: typeof form.values) {
+  async function save(values: FormValues) {
     setBusy('saving');
     setOutcome(null);
     try {
       if (existing) {
-        await connectionClient.updateConnection({ id: existing.id, input: input(values) });
+        await connectionClient.updateConnection({ id: existing.id, input: toInput(values, existing) });
       } else {
-        await connectionClient.createConnection({ input: input(values) });
+        await connectionClient.createConnection({ input: toInput(values, existing) });
       }
     } catch (error) {
       setOutcome({ ok: false, message: errorMessage(error) });
@@ -127,32 +93,28 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
 
   return (
     <Stack maw={560}>
-      <Title order={2}>{existing ? `Edit ${existing.name}` : 'Add a Postgres connection'}</Title>
+      <Title order={2}>{existing ? `Edit ${existing.name}` : 'Add a connection'}</Title>
       <form onSubmit={form.onSubmit((values) => void save(values))} noValidate>
         <Stack>
+          {!existing && (
+            <Input.Wrapper label="Database" labelElement="div" description="This can't be changed later.">
+              <SegmentedControl
+                aria-label="Kind of database"
+                mt={4}
+                data={[
+                  { value: 'postgres', label: 'Postgres' },
+                  { value: 'bigquery', label: 'BigQuery' },
+                ]}
+                {...form.getInputProps('kind')}
+              />
+            </Input.Wrapper>
+          )}
           <TextInput label="Name" description="What your team calls this database" {...form.getInputProps('name')} />
-          <Group align="flex-start" grow preventGrowOverflow={false}>
-            <TextInput label="Host" {...form.getInputProps('host')} />
-            <NumberInput
-              label="Port"
-              min={1}
-              max={65535}
-              allowDecimal={false}
-              hideControls
-              thousandSeparator=""
-              maw={110}
-              {...form.getInputProps('port')}
-            />
-          </Group>
-          <TextInput label="Database" {...form.getInputProps('database')} />
-          <TextInput label="Username" autoComplete="off" {...form.getInputProps('username')} />
-          <PasswordInput
-            label="Password"
-            description={existing && 'Leave empty to keep the current password'}
-            autoComplete="new-password"
-            {...form.getInputProps('password')}
-          />
-          <Select label="SSL" data={sslModes} allowDeselect={false} {...form.getInputProps('sslMode')} />
+          {kind === 'postgres' ? (
+            <PostgresFields form={form} editing={existing !== undefined} />
+          ) : (
+            <BigQueryFields form={form} storedAccount={existing?.bigquery?.serviceAccount} />
+          )}
           <Select
             label="Time zone"
             description="Where the data's days start. Filters such as “This month” use it."
@@ -161,24 +123,15 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
             allowDeselect={false}
             {...form.getInputProps('timeZone')}
           />
-          <Alert color="blue" title="Use a read-only database user">
-            <Text size="sm">
-              Glint only runs read-only queries. A read-only user adds protection on the database&apos;s side.
-            </Text>
-            <Spoiler maxHeight={0} showLabel="Show the SQL to create one" hideLabel="Hide the SQL">
-              <Code block my="xs">
-                {readOnlyUserSql}
-              </Code>
-            </Spoiler>
-          </Alert>
+          {kind === 'postgres' ? <ReadOnlyUser /> : <ReadOnlyServiceAccount />}
           {outcome && !outcome.ok && (
             <Alert color="red" title={busy === null ? "That didn't work" : undefined}>
               {outcome.message}
             </Alert>
           )}
           {outcome?.ok && (
-            <Alert color={outcome.canWrite ? 'yellow' : 'green'} title="Glint can connect">
-              {outcome.canWrite && "This user can change data. Glint won't, but a read-only user is safer."}
+            <Alert color={outcome.warning ? 'yellow' : 'green'} title="Glint can connect">
+              {outcome.warning}
             </Alert>
           )}
           <Group>
@@ -201,4 +154,17 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
       </form>
     </Stack>
   );
+}
+
+/** What to know about a database that Glint can reach. */
+function warningFor(kind: FormValues['kind'], canWrite: boolean, seesNothing: boolean): string | undefined {
+  if (seesNothing) {
+    return "But this service account can't see any datasets. Give it the role BigQuery Data Viewer on the project, or on the datasets Glint should see.";
+  }
+  if (canWrite) {
+    return kind === 'bigquery'
+      ? "This service account can change data. Glint won't, but one with only the two roles above is safer."
+      : "This user can change data. Glint won't, but a read-only user is safer.";
+  }
+  return undefined;
 }

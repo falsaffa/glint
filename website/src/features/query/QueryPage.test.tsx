@@ -4,7 +4,7 @@ import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { QueryPage, SavedChartPage } from './QueryPage';
 import { locate } from './querySlice';
@@ -100,7 +100,7 @@ test('the Connection tab shows the database’s schema', async () => {
   renderPage('/query/c1');
   // A new chart opens on its connection, between the chart's own settings and its visualization.
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map((tab) => tab.textContent)).toEqual(['Chart', 'Connection', 'Visualization']);
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['Chart', 'Connection', 'Visualization', 'Analyze']);
   expect(screen.getByRole('tab', { name: 'Connection' }).getAttribute('aria-selected')).toBe('true');
 
   expect((screen.getByRole('combobox', { name: 'Database' }) as HTMLInputElement).value).toBe('Shop');
@@ -324,6 +324,90 @@ describe('the chart view', () => {
     api.runQuery.mockResolvedValueOnce(cities);
     await run('SELECT 3');
     expect((await screen.findAllByText(/The result has no column named "month"/)).length).toBeGreaterThan(0);
+  });
+
+  test('offers to count a distribution’s values in the SQL when there are more rows than Glint loads', async () => {
+    const cutOff = (...columns: [string, string][]) => {
+      const answer = table(columns, ...Array.from({ length: 30 }, (_, i) => columns.map((_, j) => String(j ? 500 : i))));
+      answer.outcome.value.truncated = true;
+      return answer;
+    };
+    const total: [string, string] = ['total', 'int4'];
+    api.runQuery.mockResolvedValueOnce(cutOff(total));
+    renderPage();
+    await run('SELECT total FROM orders');
+    showChart();
+    expect(await screen.findByRole('img', { name: /^A distribution of 30 values of total/ })).toBeTruthy();
+    expect(screen.getByText('This shows only the first 30 rows')).toBeTruthy();
+    // It's said once: by the callout, and not by the chart as well.
+    expect(screen.queryByText(/^This shows only the first 30 rows\./)).toBeNull();
+    // Nothing has changed or run by itself.
+    expect(api.runQuery).toHaveBeenCalledTimes(1);
+
+    // With other SQL in the editor, the button would count something else.
+    const editor = screen.getByLabelText<HTMLTextAreaElement>('SQL');
+    fireEvent.change(editor, { target: { value: 'SELECT total FROM refunds' } });
+    const button = () => screen.getByRole('button', { name: 'Count in the SQL' });
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button());
+    expect(editor.value).toBe('SELECT total FROM refunds');
+    fireEvent.change(editor, { target: { value: 'SELECT total FROM orders' } });
+
+    const counted = table([total, ['count', 'int8']], ['1', '20000'], ['2', '30000']);
+    api.runQuery.mockResolvedValueOnce(counted);
+    fireEvent.click(button());
+    // What runs is what the editor shows.
+    expect(editor.value).toContain('SELECT total, count(*) AS count\nFROM (\n  SELECT total FROM orders\n) AS q');
+    expect(await screen.findByRole('img', { name: /^A distribution of 50,000 values of total/ })).toBeTruthy();
+    expect(api.runQuery.mock.lastCall![0]).toMatchObject({ sql: editor.value });
+    expect(screen.queryByText(/^This shows only/)).toBeNull();
+
+    // With the old SQL back, as after an undo, each row counts as one again. Doing it again counts them again.
+    const after = editor.value;
+    const rerun = (sql: string, answer: ReturnType<typeof table>) => {
+      api.runQuery.mockResolvedValueOnce(answer);
+      fireEvent.change(editor, { target: { value: sql } });
+      fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    };
+    rerun('SELECT total FROM orders', cutOff(total));
+    expect(await screen.findByRole('img', { name: /^A distribution of 30 values of total/ })).toBeTruthy();
+    rerun(after, counted);
+    expect(await screen.findByRole('img', { name: /^A distribution of 50,000 values of total/ })).toBeTruthy();
+    // But a count column that's only renamed is a mistake, and counting its rows would draw the wrong shape.
+    rerun(after.replace('AS count', 'AS n'), table([total, ['n', 'int8']], ['1', '20000'], ['2', '30000']));
+    expect(await screen.findAllByText(/To count each row as one, clear the count column/)).not.toHaveLength(0);
+    rerun(after, counted);
+    await waitFor(() => expect(screen.queryAllByText(/clear the count column/)).toHaveLength(0));
+
+    // Counted already, and still too many: wrapping it again wouldn't help.
+    api.runQuery.mockResolvedValueOnce(cutOff(total, ['count', 'int8']));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(await screen.findByText(/round\(total\)/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Count in the SQL' })).toBeNull();
+  });
+
+  test('counts in the SQL of the kind of database it runs on', async () => {
+    api.listConnections.mockResolvedValue({ connections: [{ ...connection, kind: ConnectionKind.BIGQUERY }] });
+    const answer = table([['order', 'int64']], ...Array.from({ length: 30 }, (_, i) => [String(i)]));
+    answer.outcome.value.truncated = true;
+    api.runQuery.mockResolvedValue(answer);
+    renderPage();
+    await run('SELECT `order` FROM shop.orders # all of them');
+    showChart();
+    fireEvent.click(await screen.findByRole('button', { name: 'Count in the SQL' }));
+    // In double quotes it would be the same text on every row.
+    expect(screen.getByLabelText<HTMLTextAreaElement>('SQL').value).toContain('SELECT `order`, count(*) AS count');
+  });
+
+  test('says when values can’t be counted in the SQL for them', async () => {
+    const answer = table([['total', 'int4']], ...Array.from({ length: 30 }, (_, i) => [String(i)]));
+    answer.outcome.value.truncated = true;
+    api.runQuery.mockResolvedValueOnce(answer);
+    renderPage();
+    await run('SELECT 1; SELECT 2');
+    showChart();
+    expect(await screen.findByText(/count each value in the SQL/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Count in the SQL' })).toBeNull();
   });
 
   test('shows results with nothing to draw as a table, and explains no rows', async () => {

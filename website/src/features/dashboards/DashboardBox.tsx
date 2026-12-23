@@ -1,11 +1,13 @@
-import { ActionIcon, Alert, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 
 import { Chart, ChartProblems } from '../../charts/Chart';
 import type { ChartConfig } from '../../charts/config';
 import { upgradeConfig } from '../../charts/upgrade';
 import { validateConfig, type Checked } from '../../charts/validate';
 import { DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
+import { useAppSelector } from '../../store';
 import type { ChartRun, DashboardChart } from './dashboardSlice';
 import type { Handles } from './DashboardGrid';
 
@@ -26,6 +28,8 @@ export function openConfig(json: string): Checked<ChartConfig> {
 interface Props {
   chart: DashboardChart;
   run: ChartRun | undefined;
+  /** Where its title goes, to open it in the chart editor, outside edit mode. */
+  to?: string;
   /** In edit mode: the handles that move and resize it, and what its buttons do. */
   editing?: {
     handles: Handles | null;
@@ -40,7 +44,7 @@ interface Props {
 }
 
 /** One chart on a dashboard: its title, its description, and the chart, or why it isn't there. */
-export function DashboardBox({ chart, run, editing }: Props) {
+export function DashboardBox({ chart, run, to, editing }: Props) {
   const handles = editing?.handles;
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   return (
@@ -75,7 +79,14 @@ export function DashboardBox({ chart, run, editing }: Props) {
           </ActionIcon>
         )}
         <Text fw={600} size="sm" truncate="end" title={chart.title} flex={1}>
-          {chart.title}
+          {to ? (
+            // A title first, in the text's color, and a link on hover.
+            <Anchor component={Link} to={to} c="inherit" underline="hover" inherit>
+              {chart.title}
+            </Anchor>
+          ) : (
+            chart.title
+          )}
         </Text>
         {editing && (
           <Group gap={2} wrap="nowrap">
@@ -132,7 +143,7 @@ export function DashboardBox({ chart, run, editing }: Props) {
       {/* The chart takes the rest of the box, whatever the box's size. */}
       <Box pos="relative" flex={1} mt="xs" mih={0}>
         <Box pos="absolute" inset={0}>
-          <Body title={chart.title} config={config} run={run} hasDatabase={chart.connectionId !== null} />
+          <Body title={chart.title} config={config} run={run} connectionId={chart.connectionId} />
         </Box>
       </Box>
       {handles && (
@@ -158,14 +169,15 @@ interface BodyProps {
   title: string;
   config: Checked<ChartConfig>;
   run: ChartRun | undefined;
-  hasDatabase: boolean;
+  connectionId: string | null;
 }
 
-function Body({ title, config, run, hasDatabase }: BodyProps) {
+function Body({ title, config, run, connectionId }: BodyProps) {
+  const timeZone = useAppSelector((state) => state.connections.items?.find(({ id }) => id === connectionId)?.timeZone);
   if (!config.ok) {
     return <ChartProblems problems={config.problems} />;
   }
-  if (!hasDatabase) {
+  if (connectionId === null) {
     return (
       <Alert color="yellow" p="xs" title="No database">
         <Text size="sm">This chart’s database connection was deleted. Edit the dashboard to choose another.</Text>
@@ -197,5 +209,5 @@ function Body({ title, config, run, hasDatabase }: BodyProps) {
       </Center>
     );
   }
-  return <Chart config={config.value} data={run.result} height="fill" minHeight={0} />;
+  return <Chart config={config.value} data={run.result} height="fill" minHeight={0} timeZone={timeZone} />;
 }

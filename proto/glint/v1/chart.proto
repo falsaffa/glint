@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/analysis.proto";
 import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
@@ -64,8 +65,23 @@ service ChartService {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
-  // what the SQL says. Abandoning the call cancels it.
+  // what the SQL says. Abandoning the call cancels it. For what the values say,
+  // such as a trend or whether last week was different, use AnalyzeChart.
   rpc RunChart(RunChartRequest) returns (RunChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // AnalyzeChart runs a saved bar or line chart as RunChart does, and works out
+  // what its values say: averages, trends, patterns, lasting changes, and which
+  // days, weeks, and months are outside what's expected. Use it for any question
+  // about these, or about whether something is different, instead of working
+  // them out from rows: most differences are chance, and it tests for that. The
+  // chart needs dates on X, with one value for each hour, day, week, or month.
+  // When reporting an answer, include its expected range, its confidence, and
+  // what the notes say was left out. If the latest period is different, the
+  // trend is for the values before it. If cannot_tell is set, say that it can't
+  // be told, and why. Glint doesn't know whether a change is good or bad, or what
+  // caused it.
+  rpc AnalyzeChart(AnalyzeChartRequest) returns (AnalyzeChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // ListChartFilterValues lists the values a text filter on a saved chart can
@@ -250,6 +266,31 @@ message ChartFilterValue {
 message RunChartResponse {
   oneof outcome {
     QueryResult result = 1;
+    QueryError error = 2;
+  }
+}
+
+message AnalyzeChartRequest {
+  string chart_id = 1;
+  repeated ChartFilterValue filters = 2;
+  // How sure to be before calling something different, increasing, or
+  // decreasing: 90, 95, or 99 percent. A higher one is wrong less often, and
+  // misses more. Without it, as the chart says, or 95.
+  int32 confidence_percent = 3;
+  // Which of the chart config's series to analyze, from 0. Without it, as the
+  // chart says, or the first.
+  optional int32 series = 4;
+  // For a split series, the value to analyze. Without it, as the chart says, or
+  // the first. The answer lists them in all_series.
+  optional string group = 5;
+  // How to count dates without a row. Count them as 0 only if they mean that
+  // nothing happened, such as days without sales.
+  MissingDates missing_dates = 6;
+}
+
+message AnalyzeChartResponse {
+  oneof outcome {
+    ChartAnalysis analysis = 1;
     QueryError error = 2;
   }
 }

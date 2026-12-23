@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ChartAnalysis, MissingDates } from "./analysis_pb";
+import { file_glint_v1_analysis } from "./analysis_pb";
 import type { DashboardSummary } from "./dashboard_pb";
 import { file_glint_v1_dashboard } from "./dashboard_pb";
 import type { AnyValue, BoolValue, ChartFilter, NumberRange, TextValues, TimeRange } from "./filter_pb";
@@ -21,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/chart.proto.
  */
 export const file_glint_v1_chart: GenFile = /*@__PURE__*/
-  fileDesc("ChRnbGludC92MS9jaGFydC5wcm90bxIIZ2xpbnQudjEiXAoLQ2hhcnRDb2xvcnMSJgoFbGlnaHQYASABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0EiUKBGRhcmsYAiABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0IkQKDUNoYXJ0Q29sb3JTZXQSDwoHcGFsZXR0ZRgBIAMoCRIQCghwb3NpdGl2ZRgCIAEoCRIQCghuZWdhdGl2ZRgDIAEoCSIXChVHZXRDaGFydENvbG9yc1JlcXVlc3QiPwoWR2V0Q2hhcnRDb2xvcnNSZXNwb25zZRIlCgZjb2xvcnMYASABKAsyFS5nbGludC52MS5DaGFydENvbG9ycyKuAwoFQ2hhcnQSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRILCgNzcWwYBiABKAkSFAoGY29uZmlnGAcgASgJQgSItRgBEg8KB3ZlcnNpb24YCCABKAMSEgoKY3JlYXRlZF9ieRgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1cGRhdGVkX2J5GAsgASgJEi4KCnVwZGF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKB2ZpbHRlcnMYDSADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchImCgZhY2Nlc3MYDiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSEQoJY2FuX3F1ZXJ5GA8gASgIEi0KDWZvbGRlcl9hY2Nlc3MYECABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MiogEKDENoYXJ0U3VtbWFyeRIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIMCgR0eXBlGAUgASgJEhIKCnVwZGF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikQEKCkNoYXJ0SW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIVCg1jb25uZWN0aW9uX2lkGAMgASgJEgsKA3NxbBgEIAEoCRIUCgZjb25maWcYBSABKAlCBIi1GAESJgoHZmlsdGVycxgGIAMoCzIVLmdsaW50LnYxLkNoYXJ0RmlsdGVyIh0KD0dldENoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCSIyChBHZXRDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiJgoRTGlzdENoYXJ0c1JlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJImwKEkxpc3RDaGFydHNSZXNwb25zZRImCgZjaGFydHMYASADKAsyFi5nbGludC52MS5DaGFydFN1bW1hcnkSLgoKZGFzaGJvYXJkcxgCIAMoCzIaLmdsaW50LnYxLkRhc2hib2FyZFN1bW1hcnkiTAoSQ3JlYXRlQ2hhcnRSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIjCgVpbnB1dBgCIAEoCzIULmdsaW50LnYxLkNoYXJ0SW5wdXQiNQoTQ3JlYXRlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IlYKElVwZGF0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDEiMKBWlucHV0GAMgASgLMhQuZ2xpbnQudjEuQ2hhcnRJbnB1dCI1ChNVcGRhdGVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiLgoSUmVuYW1lQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiNQoTUmVuYW1lQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IjEKEE1vdmVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJIjMKEU1vdmVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiIAoSRGVsZXRlQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE0RlbGV0ZUNoYXJ0UmVzcG9uc2UiKwoSQ291bnRDaGFydHNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiJAoTQ291bnRDaGFydHNSZXNwb25zZRINCgVjb3VudBgBIAEoAyJQCg9SdW5DaGFydFJlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSKwoHZmlsdGVycxgCIAMoCzIaLmdsaW50LnYxLkNoYXJ0RmlsdGVyVmFsdWUi7QEKEENoYXJ0RmlsdGVyVmFsdWUSEQoJZmlsdGVyX2lkGAEgASgJEiMKBHRpbWUYAiABKAsyEy5nbGludC52MS5UaW1lUmFuZ2VIABIkCgR0ZXh0GAMgASgLMhQuZ2xpbnQudjEuVGV4dFZhbHVlc0gAEicKBm51bWJlchgEIAEoCzIVLmdsaW50LnYxLk51bWJlclJhbmdlSAASJgoHYm9vbGVhbhgFIAEoCzITLmdsaW50LnYxLkJvb2xWYWx1ZUgAEiEKA2FueRgGIAEoCzISLmdsaW50LnYxLkFueVZhbHVlSABCBwoFdmFsdWUibQoQUnVuQ2hhcnRSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAQgkKB291dGNvbWUiQAocTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVxdWVzdBIQCghjaGFydF9pZBgBIAEoCRIOCgZ0YXJnZXQYAiABKAkiUgodTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJEgwKBG1vcmUYAiABKAgSEwoLZnJvbV9jb2x1bW4YAyABKAgiKQoVR2V0Q2hhcnRHcmFudHNSZXF1ZXN0EhAKCGNoYXJ0X2lkGAEgASgJIkAKFkdldENoYXJ0R3JhbnRzUmVzcG9uc2USJgoHc2hhcmluZxgBIAEoCzIVLmdsaW50LnYxLkl0ZW1TaGFyaW5nIlAKFVNldENoYXJ0R3JhbnRzUmVxdWVzdBIQCghjaGFydF9pZBgBIAEoCRIlCgZncmFudHMYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudCIYChZTZXRDaGFydEdyYW50c1Jlc3BvbnNlMuYJCgxDaGFydFNlcnZpY2USSQoIR2V0Q2hhcnQSGS5nbGludC52MS5HZXRDaGFydFJlcXVlc3QaGi5nbGludC52MS5HZXRDaGFydFJlc3BvbnNlIgaKtRgCCAESTwoKTGlzdENoYXJ0cxIbLmdsaW50LnYxLkxpc3RDaGFydHNSZXF1ZXN0GhwuZ2xpbnQudjEuTGlzdENoYXJ0c1Jlc3BvbnNlIgaKtRgCCAESUgoLQ3JlYXRlQ2hhcnQSHC5nbGludC52MS5DcmVhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5DcmVhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAISUgoLVXBkYXRlQ2hhcnQSHC5nbGludC52MS5VcGRhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5VcGRhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLUmVuYW1lQ2hhcnQSHC5nbGludC52MS5SZW5hbWVDaGFydFJlcXVlc3QaHS5nbGludC52MS5SZW5hbWVDaGFydFJlc3BvbnNlIgaKtRgCCAMSTAoJTW92ZUNoYXJ0EhouZ2xpbnQudjEuTW92ZUNoYXJ0UmVxdWVzdBobLmdsaW50LnYxLk1vdmVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLRGVsZXRlQ2hhcnQSHC5nbGludC52MS5EZWxldGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5EZWxldGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSWwoOR2V0Q2hhcnRHcmFudHMSHy5nbGludC52MS5HZXRDaGFydEdyYW50c1JlcXVlc3QaIC5nbGludC52MS5HZXRDaGFydEdyYW50c1Jlc3BvbnNlIgaKtRgCCAEShQEKDlNldENoYXJ0R3JhbnRzEh8uZ2xpbnQudjEuU2V0Q2hhcnRHcmFudHNSZXF1ZXN0GiAuZ2xpbnQudjEuU2V0Q2hhcnRHcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuElIKC0NvdW50Q2hhcnRzEhwuZ2xpbnQudjEuQ291bnRDaGFydHNSZXF1ZXN0Gh0uZ2xpbnQudjEuQ291bnRDaGFydHNSZXNwb25zZSIGirUYAggBEkkKCFJ1bkNoYXJ0EhkuZ2xpbnQudjEuUnVuQ2hhcnRSZXF1ZXN0GhouZ2xpbnQudjEuUnVuQ2hhcnRSZXNwb25zZSIGirUYAggBEnAKFUxpc3RDaGFydEZpbHRlclZhbHVlcxImLmdsaW50LnYxLkxpc3RDaGFydEZpbHRlclZhbHVlc1JlcXVlc3QaJy5nbGludC52MS5MaXN0Q2hhcnRGaWx0ZXJWYWx1ZXNSZXNwb25zZSIGirUYAggBEqUBCg5HZXRDaGFydENvbG9ycxIfLmdsaW50LnYxLkdldENoYXJ0Q29sb3JzUmVxdWVzdBogLmdsaW50LnYxLkdldENoYXJ0Q29sb3JzUmVzcG9uc2UiUIq1GEwSSkNoYXJ0cyB1c2UgdGhlc2UgY29sb3JzIHdpdGhvdXQgYmVpbmcgdG9sZCwgc28gYW4gQUkgYXBwIG5ldmVyIG5lZWRzIHRoZW0uQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
+  fileDesc("ChRnbGludC92MS9jaGFydC5wcm90bxIIZ2xpbnQudjEiXAoLQ2hhcnRDb2xvcnMSJgoFbGlnaHQYASABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0EiUKBGRhcmsYAiABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0IkQKDUNoYXJ0Q29sb3JTZXQSDwoHcGFsZXR0ZRgBIAMoCRIQCghwb3NpdGl2ZRgCIAEoCRIQCghuZWdhdGl2ZRgDIAEoCSIXChVHZXRDaGFydENvbG9yc1JlcXVlc3QiPwoWR2V0Q2hhcnRDb2xvcnNSZXNwb25zZRIlCgZjb2xvcnMYASABKAsyFS5nbGludC52MS5DaGFydENvbG9ycyKuAwoFQ2hhcnQSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRILCgNzcWwYBiABKAkSFAoGY29uZmlnGAcgASgJQgSItRgBEg8KB3ZlcnNpb24YCCABKAMSEgoKY3JlYXRlZF9ieRgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1cGRhdGVkX2J5GAsgASgJEi4KCnVwZGF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKB2ZpbHRlcnMYDSADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchImCgZhY2Nlc3MYDiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSEQoJY2FuX3F1ZXJ5GA8gASgIEi0KDWZvbGRlcl9hY2Nlc3MYECABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MiogEKDENoYXJ0U3VtbWFyeRIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIMCgR0eXBlGAUgASgJEhIKCnVwZGF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikQEKCkNoYXJ0SW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIVCg1jb25uZWN0aW9uX2lkGAMgASgJEgsKA3NxbBgEIAEoCRIUCgZjb25maWcYBSABKAlCBIi1GAESJgoHZmlsdGVycxgGIAMoCzIVLmdsaW50LnYxLkNoYXJ0RmlsdGVyIh0KD0dldENoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCSIyChBHZXRDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiJgoRTGlzdENoYXJ0c1JlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJImwKEkxpc3RDaGFydHNSZXNwb25zZRImCgZjaGFydHMYASADKAsyFi5nbGludC52MS5DaGFydFN1bW1hcnkSLgoKZGFzaGJvYXJkcxgCIAMoCzIaLmdsaW50LnYxLkRhc2hib2FyZFN1bW1hcnkiTAoSQ3JlYXRlQ2hhcnRSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIjCgVpbnB1dBgCIAEoCzIULmdsaW50LnYxLkNoYXJ0SW5wdXQiNQoTQ3JlYXRlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IlYKElVwZGF0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDEiMKBWlucHV0GAMgASgLMhQuZ2xpbnQudjEuQ2hhcnRJbnB1dCI1ChNVcGRhdGVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiLgoSUmVuYW1lQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiNQoTUmVuYW1lQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IjEKEE1vdmVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJIjMKEU1vdmVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiIAoSRGVsZXRlQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE0RlbGV0ZUNoYXJ0UmVzcG9uc2UiKwoSQ291bnRDaGFydHNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiJAoTQ291bnRDaGFydHNSZXNwb25zZRINCgVjb3VudBgBIAEoAyJQCg9SdW5DaGFydFJlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSKwoHZmlsdGVycxgCIAMoCzIaLmdsaW50LnYxLkNoYXJ0RmlsdGVyVmFsdWUi7QEKEENoYXJ0RmlsdGVyVmFsdWUSEQoJZmlsdGVyX2lkGAEgASgJEiMKBHRpbWUYAiABKAsyEy5nbGludC52MS5UaW1lUmFuZ2VIABIkCgR0ZXh0GAMgASgLMhQuZ2xpbnQudjEuVGV4dFZhbHVlc0gAEicKBm51bWJlchgEIAEoCzIVLmdsaW50LnYxLk51bWJlclJhbmdlSAASJgoHYm9vbGVhbhgFIAEoCzITLmdsaW50LnYxLkJvb2xWYWx1ZUgAEiEKA2FueRgGIAEoCzISLmdsaW50LnYxLkFueVZhbHVlSABCBwoFdmFsdWUibQoQUnVuQ2hhcnRSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAQgkKB291dGNvbWUi3QEKE0FuYWx5emVDaGFydFJlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSKwoHZmlsdGVycxgCIAMoCzIaLmdsaW50LnYxLkNoYXJ0RmlsdGVyVmFsdWUSGgoSY29uZmlkZW5jZV9wZXJjZW50GAMgASgFEhMKBnNlcmllcxgEIAEoBUgAiAEBEhIKBWdyb3VwGAUgASgJSAGIAQESLQoNbWlzc2luZ19kYXRlcxgGIAEoDjIWLmdsaW50LnYxLk1pc3NpbmdEYXRlc0IJCgdfc2VyaWVzQggKBl9ncm91cCJ1ChRBbmFseXplQ2hhcnRSZXNwb25zZRIrCghhbmFseXNpcxgBIAEoCzIXLmdsaW50LnYxLkNoYXJ0QW5hbHlzaXNIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lIkAKHExpc3RDaGFydEZpbHRlclZhbHVlc1JlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSDgoGdGFyZ2V0GAIgASgJIlIKHUxpc3RDaGFydEZpbHRlclZhbHVlc1Jlc3BvbnNlEg4KBnZhbHVlcxgBIAMoCRIMCgRtb3JlGAIgASgIEhMKC2Zyb21fY29sdW1uGAMgASgIIikKFUdldENoYXJ0R3JhbnRzUmVxdWVzdBIQCghjaGFydF9pZBgBIAEoCSJAChZHZXRDaGFydEdyYW50c1Jlc3BvbnNlEiYKB3NoYXJpbmcYASABKAsyFS5nbGludC52MS5JdGVtU2hhcmluZyJQChVTZXRDaGFydEdyYW50c1JlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSJQoGZ3JhbnRzGAIgAygLMhUuZ2xpbnQudjEuRm9sZGVyR3JhbnQiGAoWU2V0Q2hhcnRHcmFudHNSZXNwb25zZTK9CgoMQ2hhcnRTZXJ2aWNlEkkKCEdldENoYXJ0EhkuZ2xpbnQudjEuR2V0Q2hhcnRSZXF1ZXN0GhouZ2xpbnQudjEuR2V0Q2hhcnRSZXNwb25zZSIGirUYAggBEk8KCkxpc3RDaGFydHMSGy5nbGludC52MS5MaXN0Q2hhcnRzUmVxdWVzdBocLmdsaW50LnYxLkxpc3RDaGFydHNSZXNwb25zZSIGirUYAggBElIKC0NyZWF0ZUNoYXJ0EhwuZ2xpbnQudjEuQ3JlYXRlQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuQ3JlYXRlQ2hhcnRSZXNwb25zZSIGirUYAggCElIKC1VwZGF0ZUNoYXJ0EhwuZ2xpbnQudjEuVXBkYXRlQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuVXBkYXRlQ2hhcnRSZXNwb25zZSIGirUYAggDElIKC1JlbmFtZUNoYXJ0EhwuZ2xpbnQudjEuUmVuYW1lQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuUmVuYW1lQ2hhcnRSZXNwb25zZSIGirUYAggDEkwKCU1vdmVDaGFydBIaLmdsaW50LnYxLk1vdmVDaGFydFJlcXVlc3QaGy5nbGludC52MS5Nb3ZlQ2hhcnRSZXNwb25zZSIGirUYAggDElIKC0RlbGV0ZUNoYXJ0EhwuZ2xpbnQudjEuRGVsZXRlQ2hhcnRSZXF1ZXN0Gh0uZ2xpbnQudjEuRGVsZXRlQ2hhcnRSZXNwb25zZSIGirUYAggDElsKDkdldENoYXJ0R3JhbnRzEh8uZ2xpbnQudjEuR2V0Q2hhcnRHcmFudHNSZXF1ZXN0GiAuZ2xpbnQudjEuR2V0Q2hhcnRHcmFudHNSZXNwb25zZSIGirUYAggBEoUBCg5TZXRDaGFydEdyYW50cxIfLmdsaW50LnYxLlNldENoYXJ0R3JhbnRzUmVxdWVzdBogLmdsaW50LnYxLlNldENoYXJ0R3JhbnRzUmVzcG9uc2UiMIq1GCwSKk9ubHkgcGVvcGxlIGRlY2lkZSB3aG8gaGFzIGFjY2VzcyB0byB3aGF0LhJSCgtDb3VudENoYXJ0cxIcLmdsaW50LnYxLkNvdW50Q2hhcnRzUmVxdWVzdBodLmdsaW50LnYxLkNvdW50Q2hhcnRzUmVzcG9uc2UiBoq1GAIIARJJCghSdW5DaGFydBIZLmdsaW50LnYxLlJ1bkNoYXJ0UmVxdWVzdBoaLmdsaW50LnYxLlJ1bkNoYXJ0UmVzcG9uc2UiBoq1GAIIARJVCgxBbmFseXplQ2hhcnQSHS5nbGludC52MS5BbmFseXplQ2hhcnRSZXF1ZXN0Gh4uZ2xpbnQudjEuQW5hbHl6ZUNoYXJ0UmVzcG9uc2UiBoq1GAIIARJwChVMaXN0Q2hhcnRGaWx0ZXJWYWx1ZXMSJi5nbGludC52MS5MaXN0Q2hhcnRGaWx0ZXJWYWx1ZXNSZXF1ZXN0GicuZ2xpbnQudjEuTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVzcG9uc2UiBoq1GAIIARKlAQoOR2V0Q2hhcnRDb2xvcnMSHy5nbGludC52MS5HZXRDaGFydENvbG9yc1JlcXVlc3QaIC5nbGludC52MS5HZXRDaGFydENvbG9yc1Jlc3BvbnNlIlCKtRhMEkpDaGFydHMgdXNlIHRoZXNlIGNvbG9ycyB3aXRob3V0IGJlaW5nIHRvbGQsIHNvIGFuIEFJIGFwcCBuZXZlciBuZWVkcyB0aGVtLkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_analysis, file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
 
 /**
  * The organization's chart colors.
@@ -733,6 +735,90 @@ export const RunChartResponseSchema: GenMessage<RunChartResponse> = /*@__PURE__*
   messageDesc(file_glint_v1_chart, 25);
 
 /**
+ * @generated from message glint.v1.AnalyzeChartRequest
+ */
+export type AnalyzeChartRequest = Message<"glint.v1.AnalyzeChartRequest"> & {
+  /**
+   * @generated from field: string chart_id = 1;
+   */
+  chartId: string;
+
+  /**
+   * @generated from field: repeated glint.v1.ChartFilterValue filters = 2;
+   */
+  filters: ChartFilterValue[];
+
+  /**
+   * How sure to be before calling something different, increasing, or
+   * decreasing: 90, 95, or 99 percent. A higher one is wrong less often, and
+   * misses more. Without it, as the chart says, or 95.
+   *
+   * @generated from field: int32 confidence_percent = 3;
+   */
+  confidencePercent: number;
+
+  /**
+   * Which of the chart config's series to analyze, from 0. Without it, as the
+   * chart says, or the first.
+   *
+   * @generated from field: optional int32 series = 4;
+   */
+  series?: number | undefined;
+
+  /**
+   * For a split series, the value to analyze. Without it, as the chart says, or
+   * the first. The answer lists them in all_series.
+   *
+   * @generated from field: optional string group = 5;
+   */
+  group?: string | undefined;
+
+  /**
+   * How to count dates without a row. Count them as 0 only if they mean that
+   * nothing happened, such as days without sales.
+   *
+   * @generated from field: glint.v1.MissingDates missing_dates = 6;
+   */
+  missingDates: MissingDates;
+};
+
+/**
+ * Describes the message glint.v1.AnalyzeChartRequest.
+ * Use `create(AnalyzeChartRequestSchema)` to create a new message.
+ */
+export const AnalyzeChartRequestSchema: GenMessage<AnalyzeChartRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 26);
+
+/**
+ * @generated from message glint.v1.AnalyzeChartResponse
+ */
+export type AnalyzeChartResponse = Message<"glint.v1.AnalyzeChartResponse"> & {
+  /**
+   * @generated from oneof glint.v1.AnalyzeChartResponse.outcome
+   */
+  outcome: {
+    /**
+     * @generated from field: glint.v1.ChartAnalysis analysis = 1;
+     */
+    value: ChartAnalysis;
+    case: "analysis";
+  } | {
+    /**
+     * @generated from field: glint.v1.QueryError error = 2;
+     */
+    value: QueryError;
+    case: "error";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message glint.v1.AnalyzeChartResponse.
+ * Use `create(AnalyzeChartResponseSchema)` to create a new message.
+ */
+export const AnalyzeChartResponseSchema: GenMessage<AnalyzeChartResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 27);
+
+/**
  * @generated from message glint.v1.ListChartFilterValuesRequest
  */
 export type ListChartFilterValuesRequest = Message<"glint.v1.ListChartFilterValuesRequest"> & {
@@ -754,7 +840,7 @@ export type ListChartFilterValuesRequest = Message<"glint.v1.ListChartFilterValu
  * Use `create(ListChartFilterValuesRequestSchema)` to create a new message.
  */
 export const ListChartFilterValuesRequestSchema: GenMessage<ListChartFilterValuesRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 26);
+  messageDesc(file_glint_v1_chart, 28);
 
 /**
  * As ListFilterValuesResponse.
@@ -783,7 +869,7 @@ export type ListChartFilterValuesResponse = Message<"glint.v1.ListChartFilterVal
  * Use `create(ListChartFilterValuesResponseSchema)` to create a new message.
  */
 export const ListChartFilterValuesResponseSchema: GenMessage<ListChartFilterValuesResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 27);
+  messageDesc(file_glint_v1_chart, 29);
 
 /**
  * @generated from message glint.v1.GetChartGrantsRequest
@@ -800,7 +886,7 @@ export type GetChartGrantsRequest = Message<"glint.v1.GetChartGrantsRequest"> & 
  * Use `create(GetChartGrantsRequestSchema)` to create a new message.
  */
 export const GetChartGrantsRequestSchema: GenMessage<GetChartGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 28);
+  messageDesc(file_glint_v1_chart, 30);
 
 /**
  * @generated from message glint.v1.GetChartGrantsResponse
@@ -817,7 +903,7 @@ export type GetChartGrantsResponse = Message<"glint.v1.GetChartGrantsResponse"> 
  * Use `create(GetChartGrantsResponseSchema)` to create a new message.
  */
 export const GetChartGrantsResponseSchema: GenMessage<GetChartGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 29);
+  messageDesc(file_glint_v1_chart, 31);
 
 /**
  * @generated from message glint.v1.SetChartGrantsRequest
@@ -841,7 +927,7 @@ export type SetChartGrantsRequest = Message<"glint.v1.SetChartGrantsRequest"> & 
  * Use `create(SetChartGrantsRequestSchema)` to create a new message.
  */
 export const SetChartGrantsRequestSchema: GenMessage<SetChartGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 30);
+  messageDesc(file_glint_v1_chart, 32);
 
 /**
  * @generated from message glint.v1.SetChartGrantsResponse
@@ -854,7 +940,7 @@ export type SetChartGrantsResponse = Message<"glint.v1.SetChartGrantsResponse"> 
  * Use `create(SetChartGrantsResponseSchema)` to create a new message.
  */
 export const SetChartGrantsResponseSchema: GenMessage<SetChartGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_chart, 31);
+  messageDesc(file_glint_v1_chart, 33);
 
 /**
  * ChartService keeps saved charts: a database connection, SQL, and a chart
@@ -974,7 +1060,8 @@ export const ChartService: GenService<{
   },
   /**
    * RunChart runs a saved chart's SQL, with periods for its filters in place of
-   * what the SQL says. Abandoning the call cancels it.
+   * what the SQL says. Abandoning the call cancels it. For what the values say,
+   * such as a trend or whether last week was different, use AnalyzeChart.
    *
    * @generated from rpc glint.v1.ChartService.RunChart
    */
@@ -982,6 +1069,26 @@ export const ChartService: GenService<{
     methodKind: "unary";
     input: typeof RunChartRequestSchema;
     output: typeof RunChartResponseSchema;
+  },
+  /**
+   * AnalyzeChart runs a saved bar or line chart as RunChart does, and works out
+   * what its values say: averages, trends, patterns, lasting changes, and which
+   * days, weeks, and months are outside what's expected. Use it for any question
+   * about these, or about whether something is different, instead of working
+   * them out from rows: most differences are chance, and it tests for that. The
+   * chart needs dates on X, with one value for each hour, day, week, or month.
+   * When reporting an answer, include its expected range, its confidence, and
+   * what the notes say was left out. If the latest period is different, the
+   * trend is for the values before it. If cannot_tell is set, say that it can't
+   * be told, and why. Glint doesn't know whether a change is good or bad, or what
+   * caused it.
+   *
+   * @generated from rpc glint.v1.ChartService.AnalyzeChart
+   */
+  analyzeChart: {
+    methodKind: "unary";
+    input: typeof AnalyzeChartRequestSchema;
+    output: typeof AnalyzeChartResponseSchema;
   },
   /**
    * ListChartFilterValues lists the values a text filter on a saved chart can

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -28,6 +29,8 @@ const (
 type Runner interface {
 	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
+	// LocalNow is the time now on the clock of the connection's time zone.
+	LocalNow(ctx context.Context, connectionID string) (time.Time, error)
 	ValueLister
 }
 
@@ -163,34 +166,55 @@ func FiltersToProto(list []Filter) []*glintv1.ChartFilter {
 // RunChart runs a saved chart's own SQL, with periods for its filters. Callers
 // send only the chart and the periods, never SQL.
 func (s *Service) RunChart(ctx context.Context, req *connect.Request[glintv1.RunChartRequest]) (*connect.Response[glintv1.RunChartResponse], error) {
-	if !validID(req.Msg.ChartId) {
-		return nil, fail("run chart", ErrNotFound)
+	_, result, queryErr, err := s.run(ctx, "run chart", req.Msg.ChartId, req.Msg.Filters)
+	switch {
+	case err != nil:
+		return nil, err
+	case queryErr != nil:
+		return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Error{Error: queryErr}}), nil
 	}
-	c, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, req.Msg.ChartId)
+	return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Result{Result: result}}), nil
+}
+
+// run runs a saved chart that the caller can open. Its error is ready to return
+// from the API.
+func (s *Service) run(ctx context.Context, action, chartID string, in []*glintv1.ChartFilterValue) (Chart, *glintv1.QueryResult, *glintv1.QueryError, error) {
+	if !validID(chartID) {
+		return Chart{}, nil, nil, fail(action, ErrNotFound)
+	}
+	c, err := s.Store.Get(ctx, auth.CurrentUser(ctx).ID, chartID)
 	if err != nil {
-		return nil, fail("run chart", err)
+		return Chart{}, nil, nil, fail(action, err)
 	}
 	if c.ConnectionID == "" {
-		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Choose a database for it, and save it.")
+		return Chart{}, nil, nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Choose a database for it, and save it.")
 	}
-	refuse := func(message string) (*connect.Response[glintv1.RunChartResponse], error) {
-		return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Error{
-			Error: &glintv1.QueryError{Message: message},
-		}}), nil
+	values, refused, err := s.filterValues(ctx, c, in)
+	if err != nil {
+		return Chart{}, nil, nil, fail(action, err)
 	}
+	if refused != "" {
+		return c, nil, &glintv1.QueryError{Message: refused}, nil
+	}
+	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	if err != nil {
+		return Chart{}, nil, nil, fail(action, err)
+	}
+	return c, result, queryErr, nil
+}
 
+// filterValues matches values with a chart's filters. If they don't fit, it
+// says why.
+func (s *Service) filterValues(ctx context.Context, c Chart, in []*glintv1.ChartFilterValue) (values []*glintv1.FilterValue, refused string, err error) {
 	byID := map[string]Filter{}
 	for _, f := range c.Filters {
 		byID[f.ID] = f
 	}
-	var (
-		values []*glintv1.FilterValue
-		used   []Filter
-	)
-	for _, v := range req.Msg.Filters {
+	var used []Filter
+	for _, v := range in {
 		f, ok := byID[v.FilterId]
 		if !ok {
-			return refuse("This chart doesn't have one of the filters any more. Open the chart again to see its filters.")
+			return nil, "This chart doesn't have one of the filters any more. Open the chart again to see its filters.", nil
 		}
 		delete(byID, v.FilterId)
 		used = append(used, f)
@@ -207,29 +231,21 @@ func (s *Service) RunChart(ctx context.Context, req *connect.Request[glintv1.Run
 		case *glintv1.ChartFilterValue_Any:
 			value.Value = &glintv1.FilterValue_Any{Any: x.Any}
 		default:
-			return refuse(fmt.Sprintf("Choose a value for the filter “%s”.", f.Name))
+			return nil, fmt.Sprintf("Choose a value for the filter “%s”.", f.Name), nil
 		}
 		values = append(values, value)
 	}
 	if len(values) > 0 {
 		found, err := s.Runner.FindTargets(ctx, c.ConnectionID, c.SQL)
 		if err != nil {
-			return nil, fail("run chart", err)
+			return nil, "", err
 		}
 		// Unreadable SQL is explained when the values are applied.
 		if f, ok := missing(used, found); ok && found.Unreadable == "" {
-			return refuse(fmt.Sprintf("The filter “%s” isn't in the chart's SQL any more, so the chart can't run with a period for it.", f.Name))
+			return nil, fmt.Sprintf("The filter “%s” isn't in the chart's SQL any more, so the chart can't run with a period for it.", f.Name), nil
 		}
 	}
-
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
-	switch {
-	case err != nil:
-		return nil, fail("run chart", err)
-	case queryErr != nil:
-		return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Error{Error: queryErr}}), nil
-	}
-	return connect.NewResponse(&glintv1.RunChartResponse{Outcome: &glintv1.RunChartResponse_Result{Result: result}}), nil
+	return values, "", nil
 }
 
 // ListChartFilterValues lists the values a text filter on a saved chart can

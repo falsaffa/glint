@@ -30,6 +30,19 @@ export const samples = {
       series: [{ type: 'line', column: 'total', color: lineColor, line: { width: 6 } }],
     },
   },
+  /** 14 weeks of daily sales from Monday, January 5, 2026, busy on Saturdays. The last week is 40% lower. */
+  daily: {
+    sql: `SELECT ('2026-01-05'::date + n) AS day,
+  round((1000 + CASE WHEN n % 7 = 5 THEN 250 ELSE 0 END) * (1 + 0.08 * sin(n * n)) * CASE WHEN n >= 91 THEN 0.6 ELSE 1 END) AS sales
+FROM generate_series(0, 97) AS n
+ORDER BY n`,
+    config: {
+      version: 1,
+      type: 'series',
+      x: { column: 'day' },
+      series: [{ type: 'bar', column: 'sales', color: barColor }],
+    },
+  },
   table: {
     sql: 'SELECT region, amount FROM orders ORDER BY id',
     config: { version: 1, type: 'table' },

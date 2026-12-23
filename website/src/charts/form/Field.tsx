@@ -51,7 +51,7 @@ interface FieldProps {
   description?: string;
   placeholder?: string;
   /** What the chart does without this setting. Choosing it removes the setting. */
-  fallback?: string | boolean;
+  fallback?: string | number | boolean;
   /**
    * How to edit the value. By default this comes from the config format, along
    * with the choices and limits.
@@ -59,6 +59,8 @@ interface FieldProps {
   kind?: 'column' | 'number-column' | 'color' | 'show';
   /** Suggestions for a text value. */
   suggestions?: string[];
+  /** What to choose from, when it depends on the data. Clearing it goes back to the default. */
+  options?: { value: string; label: string }[];
   /** Names for this field's choices, where the usual ones don't fit. */
   choiceLabels?: Record<string, string>;
   required?: boolean;
@@ -73,6 +75,7 @@ export function Field({
   fallback,
   kind,
   suggestions,
+  options,
   required,
   choiceLabels,
 }: FieldProps) {
@@ -97,7 +100,7 @@ export function Field({
   if (kind === 'column' || kind === 'number-column') {
     const names = data.columns.map((column) => column.name);
     const numbers = names.filter((_, i) => isNumeric(data, i));
-    const options =
+    const columns =
       kind === 'number-column'
         ? [
             { group: 'Numbers', items: numbers },
@@ -108,7 +111,7 @@ export function Field({
       <Select
         {...common}
         // Repeated names can't be chosen: the chart couldn't tell them apart.
-        data={dedupe(options)}
+        data={dedupe(columns)}
         value={(value as string | undefined) ?? null}
         placeholder={placeholder}
         onChange={(next) => set(next ?? undefined)}
@@ -144,18 +147,32 @@ export function Field({
     );
   }
 
-  const choices = [...new Set(schemas.flatMap((item) => item.enum ?? []))] as string[];
+  if (options) {
+    return (
+      <Select
+        {...common}
+        data={options}
+        value={(value as string | undefined) ?? null}
+        placeholder={placeholder}
+        onChange={(next) => set(next ?? undefined)}
+        allowDeselect={false}
+        clearable
+      />
+    );
+  }
+
+  const choices = [...new Set(schemas.flatMap((item) => item.enum ?? []))] as (string | number)[];
   if (choices.length > 0) {
     return (
       <Select
         {...common}
         data={choices.map((choice) => ({
-          value: choice,
-          label: choiceLabels?.[choice] ?? choiceNames[choice] ?? capitalize(choice),
+          value: String(choice),
+          label: choiceLabels?.[choice] ?? choiceNames[choice] ?? capitalize(String(choice)),
         }))}
         placeholder={placeholder}
-        value={(value as string | undefined) ?? (fallback as string | undefined) ?? null}
-        onChange={(next) => set(next ?? undefined)}
+        value={value === undefined ? (fallback === undefined ? null : String(fallback)) : String(value)}
+        onChange={(next) => set(choices.find((choice) => String(choice) === next))}
         allowDeselect={false}
         // With no fallback to choose, this is the way back to the default.
         clearable={fallback === undefined}

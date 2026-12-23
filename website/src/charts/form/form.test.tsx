@@ -1,12 +1,17 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-import { sampleData } from '../../features/playground/samples';
+import { dailySales } from '../analyze/dailySales';
+import { AnalyzePanel } from '../analyze/AnalyzePanel';
+import { analyzeControls } from '../analyze/kept';
+import { checkoutTest, sampleData } from '../samples/data';
 import {
   chartJsonSchema,
+  type AbTestChartConfig,
   type ChartConfig,
+  type DistributionChartConfig,
   type MatrixChartConfig,
   type SeriesChartConfig,
   type TableChartConfig,
@@ -17,7 +22,12 @@ import { resolveChart } from '../resolve';
 import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
-import { addAxis, addSeries, removeAxis, removeItem, setSeriesSide, setValue } from './edit';
+import { addAxis, addSeries, addStep, changeType, removeAxis, removeItem, setSeriesSide, setValue, tidyAbTest } from './edit';
+
+vi.mock('../analyze/engine', async (original) => ({
+  ...(await original<typeof import('../analyze/engine')>()),
+  loadEngine: async () => (await import('../analyze/testEngine')).testEngine,
+}));
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
 
@@ -121,7 +131,7 @@ describe('changing a config', () => {
 });
 
 /** Shows the form, and reports the config it has produced. */
-function show<T extends ChartConfig>(initial: T) {
+function show<T extends ChartConfig>(initial: T, data = sampleData) {
   const latest = { config: initial };
   function Harness() {
     const [config, setConfig] = useState<ChartConfig>(initial);
@@ -129,7 +139,7 @@ function show<T extends ChartConfig>(initial: T) {
     return (
       <ChartForm
         config={config}
-        data={sampleData}
+        data={data}
         problems={checked.ok ? [] : checked.problems}
         onChange={(next) => {
           latest.config = next as T;
@@ -149,8 +159,22 @@ function show<T extends ChartConfig>(initial: T) {
 
 const field = (container: HTMLElement, path: string) => container.querySelector<HTMLInputElement>(`[data-path="${path}"]`)!;
 
+test('what Analyze keeps stays with its series', () => {
+  const analysis = { series: 1, group: 'Q1', show: ['range' as const] };
+  const config: SeriesChartConfig = {
+    ...base,
+    series: [base.series[0]!, { type: 'bar', column: 'revenue', splitBy: { column: 'quarter' } }],
+    analysis,
+  };
+  expect(removeItem(config, 'series', 0).analysis).toEqual({ ...analysis, series: 0 });
+  expect(removeItem(config, 'series', 1)).not.toHaveProperty('analysis');
+  // Another column has other groups.
+  expect(setValue(config, ['series', 1, 'splitBy', 'column'], 'week').analysis).toEqual({ series: 1, show: ['range'] });
+  expect(setValue(config, ['series', 0, 'splitBy', 'column'], 'week').analysis).toEqual(analysis);
+});
+
 describe('the form', () => {
-  test('has a field for every setting in the format', () => {
+  test('has a field for every setting in the format', async () => {
     const everything: string[] = [];
     const walk = (schema: JsonSchema, path: string[]) => {
       const choices = [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])];
@@ -236,6 +260,22 @@ describe('the form', () => {
         color: 'red',
         tooltip: { show: false },
       })),
+      ...formats.flatMap((format, i): ChartConfig[] => [
+        {
+          version: 1,
+          type: 'distribution',
+          title: { text: 'A' },
+          values: { column: 'revenue', label: 'A', format },
+          counts: { column: 'new_customers' },
+          bins: i === 0 ? { by: 'width', width: 5, from: 1, to: 9 } : { by: 'count', count: 5 },
+          markers: { median: true, percentiles: [90], average: true },
+          measure: 'count',
+          labels: { show: true },
+          color: 'red',
+          tooltip: { show: false },
+        },
+        { version: 1, type: 'distribution', values: { column: 'quarter' }, sort: 'descending' },
+      ]),
       ...[...formats, { type: 'date', pattern: 'YYYY' } as const].map((format): ChartConfig => ({
         version: 1,
         type: 'table',
@@ -281,6 +321,18 @@ describe('the form', () => {
         type: 'table',
         columns: [{ column: 'revenue', shade: { scale: 'positive-negative', middle: 9, better: 'lower' } }],
       },
+      {
+        version: 1,
+        type: 'ab-test',
+        title: { text: 'A' },
+        groups: { column: 'quarter', control: 'Q1', names: { Q1: 'First' }, colors: { Q1: 'red' } },
+        steps: [{ column: 'returning_customers', label: 'All' }, { column: 'new_customers' }],
+        goal: 'new_customers',
+        layout: 'funnels',
+        better: 'lower',
+        test: { show: 'better-by', margin: 1, confidence: 97, detect: 1, power: 90, correct: false },
+        tooltip: { show: false },
+      },
     ];
     const shown = new Set(
       configs.flatMap((config) => {
@@ -290,6 +342,30 @@ describe('the form', () => {
         );
       }),
     );
+
+    // What Analyze keeps on the chart is chosen there.
+    const { columns, rows } = dailySales({ days: 98 });
+    const analyzed: ChartConfig = {
+      version: 1,
+      type: 'series',
+      x: { column: 'day' },
+      series: [
+        { type: 'line', column: 'sales', splitBy: { column: 'shop' } },
+        { type: 'line', column: 'sales' },
+      ],
+      analysis: { series: 0, group: 'East', confidence: 99, missingDates: 'zero', show: ['range'] },
+    };
+    const { container } = render(
+      <MantineProvider env="test">
+        <AnalyzePanel
+          config={analyzed}
+          data={{ columns: [...columns, { name: 'shop', type: 'text' }], rows: rows.map((row) => [...row, 'East']) }}
+          {...analyzeControls(analyzed, null, () => {}, () => {})}
+        />
+      </MantineProvider>,
+    );
+    await within(container).findByRole('switch', { name: /^Keep on the chart/ });
+    container.querySelectorAll('[data-path]').forEach((item) => shown.add(item.getAttribute('data-path')!));
 
     // The version is fixed, and the form looks after axis IDs by itself.
     const managed = ['version', 'y.*.id'];
@@ -515,6 +591,146 @@ describe('the form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 2', hidden: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove rule 1', hidden: true }));
     expect(rules()).toBeUndefined();
+  });
+
+  test('turns on the lines of a distribution, which has none at first', async () => {
+    const { latest, container } = show<DistributionChartConfig>({
+      version: 1,
+      type: 'distribution',
+      values: { column: 'revenue' },
+    });
+    fireEvent.click(within(container).getByRole('button', { name: 'Lines' }));
+    expect(field(container, 'markers.median').checked).toBe(false);
+    expect(field(container, 'markers.average').checked).toBe(false);
+    fireEvent.click(field(container, 'markers.median'));
+    expect(latest.config.markers).toEqual({ median: true });
+    const percentiles = field(container, 'markers.percentiles.*');
+    // The section takes a moment to open.
+    await waitFor(() => {
+      percentiles.focus();
+      expect(document.activeElement).toBe(percentiles);
+    });
+    for (const typed of ['90th', '25%', 'most', '100', '25']) {
+      fireEvent.change(percentiles, { target: { value: typed } });
+      fireEvent.keyDown(percentiles, { key: 'Enter' });
+    }
+    expect(latest.config.markers).toEqual({ median: true, percentiles: [25, 90] });
+    fireEvent.click(field(container, 'markers.median'));
+    expect(latest.config.markers).toEqual({ percentiles: [25, 90] });
+  });
+
+  test('drops the settings of a distribution that no longer apply', () => {
+    const distribution: DistributionChartConfig = {
+      version: 1,
+      type: 'distribution',
+      values: { column: 'revenue' },
+      bins: { by: 'width', width: 500, from: 0 },
+      markers: { median: true },
+    };
+    // A width doesn't go with a number of bins.
+    expect(setValue(distribution, ['bins', 'by'], 'count').bins).toEqual({ by: 'count', from: 0 });
+    expect(setValue(distribution, ['bins', 'by'], undefined).bins).toEqual({ from: 0 });
+
+    const choose = (name: string) => {
+      const { latest, container } = show(distribution);
+      const input = field(container, 'values.column');
+      fireEvent.click(input);
+      const options = document.getElementById(input.getAttribute('aria-controls')!)!;
+      fireEvent.click(within(options).getByRole('option', { name, hidden: true }));
+      return latest.config;
+    };
+    // Bins belong to the old column's values, and lines need numbers.
+    expect(choose('new_customers')).toEqual({ ...distribution, values: { column: 'new_customers' }, bins: undefined });
+    expect(choose('quarter')).toEqual({ version: 1, type: 'distribution', values: { column: 'quarter' } });
+  });
+
+  test('switches to a distribution and back with the same values', () => {
+    const chart = changeType(base, 'distribution', sampleData);
+    expect(chart).toEqual({ version: 1, type: 'distribution', values: { column: 'revenue' } });
+    expect(changeType(chart, 'series', sampleData)).toMatchObject({ series: [{ column: 'revenue' }] });
+    const scatter: ChartConfig = { version: 1, type: 'scatter', x: { column: 'new_customers' }, y: { column: 'revenue' } };
+    expect(changeType(scatter, 'distribution', sampleData)).toMatchObject({ values: { column: 'new_customers' } });
+
+    // Bars of how many have each number are a distribution already.
+    const counts = { columns: [{ name: 'items', type: 'int4' }, { name: 'count', type: 'int8' }], rows: [['1', '5']] };
+    const bars: ChartConfig = { version: 1, type: 'series', x: { column: 'items' }, series: [{ type: 'bar', column: 'count' }] };
+    const counted = changeType(bars, 'distribution', counts);
+    expect(counted).toMatchObject({ values: { column: 'items' }, counts: { column: 'count' } });
+    expect(changeType(counted, 'series', counts)).toEqual(bars);
+  });
+
+  const abTest: AbTestChartConfig = {
+    version: 1,
+    type: 'ab-test',
+    groups: { column: 'variant' },
+    steps: [{ column: 'visited' }, { column: 'added_to_cart' }, { column: 'started_checkout' }, { column: 'paid' }],
+  };
+
+  test('makes an A/B test of a query with nothing else to set', () => {
+    const bars: ChartConfig = { version: 1, type: 'series', x: { column: 'variant' }, series: [{ type: 'bar', column: 'visited' }] };
+    const chart = changeType(bars, 'ab-test', checkoutTest);
+    expect(chart).toEqual(abTest);
+    expect(resolveChart(chart, checkoutTest).ok).toBe(true);
+    expect(changeType(chart, 'series', checkoutTest)).toMatchObject({ x: { column: 'variant' }, series: [{ column: 'paid' }] });
+    // Without two steps, it says what's missing.
+    const counts = { columns: [{ name: 'variant', type: 'text' }, { name: 'n', type: 'int8' }], rows: [['A', '1']] };
+    const problems = validateConfig(changeType(bars, 'ab-test', counts));
+    expect(problems.ok || problems.problems[0]!.message).toMatch(/needs two steps/);
+  });
+
+  test('drops the settings of an A/B test that no longer mean anything', () => {
+    const full: AbTestChartConfig = {
+      ...abTest,
+      groups: { column: 'variant', control: 'Control', names: { Control: 'Old' } },
+      goal: 'paid',
+      test: { show: 'better-by', margin: 1, detect: 2, confidence: 99 },
+    };
+    const set = (path: (string | number)[], value: unknown) => tidyAbTest(full, setValue(full, path, value)) as AbTestChartConfig;
+    expect(set(['groups', 'column'], 'other').groups).toEqual({ column: 'other' });
+    expect(set(['test', 'show'], 'not-worse').test).toEqual({ show: 'not-worse', margin: 1, confidence: 99 });
+    expect(set(['test', 'show'], undefined).test).toEqual({ detect: 2, confidence: 99 });
+    expect(tidyAbTest(full, removeItem(full, 'steps', 3))).not.toHaveProperty('goal');
+    expect(tidyAbTest(full, removeItem(full, 'steps', 1))).toHaveProperty('goal', 'paid');
+  });
+
+  test('adds and removes steps, but keeps two', () => {
+    const two = { ...abTest, steps: abTest.steps.slice(0, 2) };
+    expect(addStep(two, checkoutTest).steps).toEqual(abTest.steps.slice(0, 3));
+    const { latest } = show(two, checkoutTest);
+    expect(screen.queryByRole('button', { name: 'Remove visited' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    expect(latest.config.steps).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove visited' }));
+    expect(latest.config.steps.map(({ column }) => column)).toEqual(['added_to_cart', 'started_checkout']);
+  });
+
+  test('sets how sure an A/B test has to be', () => {
+    const { latest, container } = show(abTest, checkoutTest);
+    const choose = (path: string, option: string) => {
+      const input = field(container, path);
+      fireEvent.click(input);
+      const options = document.getElementById(input.getAttribute('aria-controls')!)!;
+      fireEvent.click(within(options).getByRole('option', { name: option, hidden: true }));
+    };
+    expect(field(container, 'groups.control').placeholder).toBe('Control');
+    choose('test.confidence', '99%');
+    expect(latest.config.test).toEqual({ confidence: 99 });
+    choose('test.confidence', 'Another level');
+    const level = screen.getByLabelText<HTMLInputElement>('Level, in percent');
+    fireEvent.change(level, { target: { value: '97.5' } });
+    expect(latest.config.test).toEqual({ confidence: 97.5 });
+    choose('test.confidence', '95%');
+    expect(latest.config).not.toHaveProperty('test');
+    choose('test.power', '90%');
+    expect(latest.config.test).toEqual({ power: 90 });
+    choose('test.power', '80%');
+    choose('test.show', 'Not worse, within a margin');
+    expect(screen.getByText('This kind of test needs a margin, in points.')).toBeTruthy();
+    expect(field(container, 'test.detect')).toBeNull();
+    fireEvent.change(field(container, 'test.margin'), { target: { value: '1' } });
+    expect(latest.config.test).toEqual({ show: 'not-worse', margin: 1 });
+    choose('test.show', 'Different from control (two-sided)');
+    expect(latest.config).toEqual(abTest);
   });
 
   test('shows a problem at its field, and recovers', () => {

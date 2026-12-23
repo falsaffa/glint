@@ -48,7 +48,7 @@ message ResultRow {
   repeated ResultValue values = 1;
 }
 
-// ResultValue holds a value as Postgres prints it, which keeps the precision of
+// ResultValue holds a value as the database prints it, which keeps the precision of
 // large numbers. Unset text means null.
 message ResultValue {
   optional string text = 1;

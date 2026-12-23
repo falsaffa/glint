@@ -1,6 +1,10 @@
-import { numberFormatter } from './format';
+import { writeRate } from './abTestWords';
+import type { Overlay } from './analyze/overlay';
+import { amountFormatter, numberFormatter } from './format';
 import {
   stageShares,
+  type ResolvedAbTest,
+  type ResolvedDistribution,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
@@ -23,10 +27,11 @@ export function tooltipContent(
   colors: string[],
   theme: ChartTheme,
   params: unknown,
+  overlay: Overlay | null = null,
 ): HTMLElement | string {
   const { x, axes } = chart;
   const isCategory = x.type === 'category';
-  // Reference lines come after the real series.
+  // Reference lines, and what an analysis adds, come after the real series.
   const items = ([params].flat() as Hovered[]).filter((item) => item.seriesIndex < chart.series.length);
   const root = document.createElement('div');
 
@@ -48,6 +53,13 @@ export function tooltipContent(
       element('span', series.name, { color: theme.mutedText }),
     );
     root.append(row);
+    const expected = seriesIndex === overlay?.series ? overlay.expected.get(point.x) : undefined;
+    if (expected) {
+      const amount = amountFormatter(axes[series.axis]!.format);
+      const place = { inside: 'Within', above: 'Above', below: 'Below' }[expected.place];
+      const text = `${place} the expected ${amount(expected.low)} to ${amount(expected.high)}`;
+      root.append(element('div', text, { color: theme.mutedText, marginLeft: '20px' }));
+    }
   }
   return root.hasChildNodes() ? root : '';
 }
@@ -144,6 +156,74 @@ export function funnelTooltipContent(
       root.append(row);
     }
   }
+  return root;
+}
+
+/** Builds the tooltip for a bar of a distribution: its values, how many there are, and how much of the whole. */
+export function distributionTooltipContent(
+  chart: ResolvedDistribution,
+  color: string,
+  theme: ChartTheme,
+  params: unknown,
+): HTMLElement | string {
+  // Pointing anywhere above or on a bar shows it, since the bars of a tail can be very low.
+  const { dataIndex } = (params as Hovered[])[0] ?? { dataIndex: -1 };
+  const bar = chart.bars.find(({ slot }) => slot === dataIndex);
+  if (!bar) {
+    return '';
+  }
+  const percent = numberFormatter({ type: 'percent', decimals: 1 });
+  const root = document.createElement('div');
+  const heading = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+  heading.append(
+    element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: color }),
+    element('span', bar.name, { fontWeight: '600' }),
+  );
+  root.append(heading);
+  for (const [label, value] of [
+    ['Share', percent(bar.share)],
+    ['Count', bar.count.toLocaleString()],
+  ] as const) {
+    const row = element('div', '', { display: 'flex', justifyContent: 'space-between', gap: '12px', lineHeight: '20px' });
+    row.append(element('span', label, { color: theme.mutedText }), element('span', value, { fontWeight: '600' }));
+    root.append(row);
+  }
+  if (bar.upTo) {
+    const { share, limit } = bar.upTo;
+    root.append(element('div', `${percent(share)} are ${limit}`, { color: theme.mutedText, lineHeight: '20px' }));
+  }
+  return root;
+}
+
+/** Builds the tooltip for a step of an A/B test: how many reached it, in every group or in one. */
+export function abTestTooltipContent(
+  chart: ResolvedAbTest,
+  colors: string[],
+  theme: ChartTheme,
+  step: number | undefined,
+  only: number | null,
+): HTMLElement | string {
+  const name = step === undefined ? undefined : chart.steps[step];
+  if (step === undefined || name === undefined) {
+    return '';
+  }
+  const root = document.createElement('div');
+  root.append(element('div', name, { color: theme.mutedText, marginBottom: '4px' }));
+  chart.groups.forEach((group, i) => {
+    if (only !== null && only !== i) {
+      return;
+    }
+    const share = group.shares[step] ?? null;
+    const numbers = `${group.counts[step]!.toLocaleString()} of ${group.counts[0]!.toLocaleString()}`;
+    const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+    row.append(
+      element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: colors[i]! }),
+      element('span', share === null ? '–' : writeRate(share, chart.decimals), { fontWeight: '600' }),
+      element('span', group.name, { color: theme.mutedText }),
+      element('span', numbers, { color: theme.mutedText, marginLeft: 'auto', paddingLeft: '12px' }),
+    );
+    root.append(row);
+  });
   return root;
 }
 

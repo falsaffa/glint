@@ -3,7 +3,7 @@ import { extname, join } from 'node:path';
 
 import { expect, test as base, type Page } from '@playwright/test';
 
-/** Every example on `/playground/charts`, and its type of chart. */
+/** Every example in the gallery at `/playground/charts`, and its type of chart. */
 const examples = {
   'Simple bar': 'series',
   'Simple line': 'series',
@@ -11,11 +11,25 @@ const examples = {
   'Stacked bars': 'series',
   'Horizontal bars': 'series',
   'Bars and a line': 'series',
+  'Daily sales': 'series',
+  'Daily sales with lines': 'series',
   Pie: 'pie',
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',
   Scatter: 'scatter',
+  Distribution: 'distribution',
+  'Distribution with lines': 'distribution',
+  'Distribution of whole numbers': 'distribution',
+  'Distribution below zero': 'distribution',
+  'Distribution of counts': 'distribution',
+  'Distribution of text': 'distribution',
   Funnel: 'funnel',
+  'A/B test': 'ab-test',
+  'A/B test, as funnels': 'ab-test',
+  'A/B test, only the results': 'ab-test',
+  'A/B test, too soon to tell': 'ab-test',
+  'A/B test, a worse variant': 'ab-test',
+  'A/B test, not worse': 'ab-test',
   Matrix: 'matrix',
   'Matrix, good and bad': 'matrix',
   Table: 'table',
@@ -28,6 +42,7 @@ const types: Record<string, string> = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
 };
 
 /** The built website, read from disk. The playground calls no API, so it needs no server. */
@@ -49,13 +64,35 @@ async function choose(page: Page, example: string) {
   await page.getByRole('option', { name: example, exact: true }).click();
 }
 
+/** Lines kept from Analyze, where they're drawn another way. */
+const lines = {
+  'sideways bars': {
+    orientation: 'horizontal',
+    series: [{ type: 'bar', column: 'sales' }],
+    analysis: { series: 0, show: ['range', 'outside', 'trend', 'average', 'median'] },
+  },
+  'a log scale': {
+    y: [{ id: 'sales', scale: 'log' }],
+    series: [{ type: 'line', column: 'sales' }],
+    analysis: { series: 0, confidence: 99, show: ['range', 'outside', 'trend', 'median'] },
+  },
+};
+
+/** Replaces the example's config with another. */
+async function write(page: Page, config: object) {
+  await page.getByText('JSON', { exact: true }).click();
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.evaluate((text) => document.execCommand('insertText', false, text), JSON.stringify(config));
+}
+
 for (const mode of ['light', 'dark'] as const) {
   test.describe(`in ${mode} mode`, () => {
     test.use({ colorScheme: mode });
 
     for (const [example, type] of Object.entries(examples)) {
       test(example, async ({ page }) => {
-        await page.goto('/playground/charts');
+        await page.goto('/playground/charts/simple-bar');
         await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', mode);
         await expect(page.locator('canvas').first()).toBeVisible();
         // Text on a canvas isn't drawn again when its font arrives, so the
@@ -69,17 +106,50 @@ for (const mode of ['light', 'dark'] as const) {
         const isTable = type === 'table' || type === 'matrix';
         const chart = isTable
           ? page.getByRole('table').first().locator('xpath=../..')
-          : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel/ });
+          : type === 'ab-test'
+            ? // Its bars are pictures, and its results are text around them.
+              page.getByRole('figure', { name: /A\/B test/ })
+            : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
         await expect(chart).toBeVisible();
+        if (type === 'ab-test') {
+          const pictures = { 'A/B test, as funnels': 3, 'A/B test, only the results': 0 }[example] ?? 1;
+          await expect(chart.locator('canvas')).toHaveCount(pictures);
+        }
         const name = example.toLowerCase().replace(/[^a-z]+/g, '-');
         await expect(chart).toHaveScreenshot(`${name}-${mode}.png`);
       });
     }
+
+    for (const [where, config] of Object.entries(lines)) {
+      test(`lines on ${where}`, async ({ page }) => {
+        await page.goto('/playground/charts/simple-bar');
+        await expect(page.locator('canvas').first()).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await choose(page, 'Daily sales');
+        await write(page, { version: 1, type: 'series', x: { column: 'day' }, ...config });
+        await page.mouse.move(0, 0);
+        const chart = page.getByRole('img', { name: /It shows the expected range, trend/ });
+        await expect(chart).toHaveScreenshot(`lines-on-${where.replaceAll(' ', '-')}-${mode}.png`);
+      });
+    }
+
+    test('Daily sales, with every line from Analyze', async ({ page }) => {
+      await page.goto('/playground/charts/daily-sales');
+      await expect(page.locator('canvas').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.getByRole('tab', { name: 'Analyze' }).click();
+      const panel = page.getByRole('tabpanel', { name: 'Analyze' });
+      for (const line of ['Average', 'Median']) {
+        await panel.getByRole('switch', { name: line }).click();
+      }
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole('img', { name: /chart of sales/ })).toHaveScreenshot(`daily-sales-analyzed-${mode}.png`);
+    });
   });
 }
 
 test('every example and every type of chart has a screenshot', async ({ page }) => {
-  await page.goto('/playground/charts');
+  await page.goto('/playground/charts/simple-bar');
   await page.getByRole('combobox', { name: 'Example' }).click();
   await expect(page.getByRole('option')).toHaveText(Object.keys(examples));
 

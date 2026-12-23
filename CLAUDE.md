@@ -18,14 +18,16 @@ Read before starting work:
 | `make secrets` | Create any missing local secrets in 1Password, and register Glint and its MCP server with the local PocketID. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434). `make test-backend` and `make test-website` run half each |
-| `make e2e` | Test Glint in a real browser, on ports 1238 to 1241, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
+| `make test-bigquery` | Test against the real BigQuery, with the key in 1Password. Run it after changing `backend/internal/source/bigquery` or how filters read GoogleSQL. It isn't part of `make check` |
+| `make e2e` | Test Glint in a real browser, on ports 1238 to 1242, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
 | `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
 | `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
 | `make check` | Run `make lint`, `make test`, `make e2e`, and `make screenshots` |
 | `make lint` | Formatting, types, and static checks |
-| `make generate` | Regenerate code and MCP tools after changing `proto/`, or the chart config |
+| `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
+| `make analysis-accuracy` | Measure how often the chart analysis is right, on made-up charts |
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
 | `make image` | Build the Docker image |
@@ -39,6 +41,7 @@ Read before starting work:
   - Glint applies a migration even when it sorts before one a database already has, so merge order doesn't matter.
   - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
+- `analysis/`: the math behind Analyze, in Rust. `make generate` tests and compiles it in Docker to one WebAssembly file, which the server (`backend/internal/analysis`) and the website (`website/src/charts/analyze`) both run.
 - `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, and `support/` starts Glint and holds the shared checks.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
@@ -52,16 +55,18 @@ Read before starting work:
 - UI uses Mantine components only, except CodeMirror for code editors and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
 - Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. After changing the config, run `make generate` and add the setting to the form in `website/src/charts/form/`; a test fails if a setting has no field.
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
+- Everything Glint says about a chart's numbers, such as a trend or an expected range, is worked out in `analysis/`, never again in Go or TypeScript. It gives no opinion: values are different, increasing, or decreasing, never good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the false alarms within the limits in `docs/specs/20261223142220-analyze-charts.md`.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
+- Made-up chart data and examples live only in `website/src/charts/samples/`. The gallery at `/playground/charts`, the tests, and the screenshots all use them, and a test fails if a type of chart has no example.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
 - MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/010-mcp.md`.
 - An AI app acts as the person who connected it, with their current role and access. Methods that change who has access, and all of Settings, stay hidden from AI apps. Admins turn MCP on or off in Settings › AI, which is checked on every request.
 - AI apps can read and add connections, but never change or delete them. No other method that takes or returns a password or token may be exposed over MCP.
 - AI apps get their access tokens, which are JWTs, from PocketID. Glint only checks them (`backend/internal/auth/apps.go`). The website still uses session tokens.
-- All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
-- Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
+- All access to a customer's database goes through the Glint server, and only the packages in `backend/internal/source` connect to it. Nothing else may, least of all the browser, and no API may return a stored password.
+- Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - Never store or log rows from a customer's database.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.

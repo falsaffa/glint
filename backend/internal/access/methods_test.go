@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -39,7 +40,7 @@ func (r runner) ListValues(context.Context, string, string, string) (*glintv1.Li
 }
 
 func (r runner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
-	return filters.Find(sql, nil), nil
+	return filters.Find(filters.Postgres, sql, nil), nil
 }
 
 func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
@@ -49,6 +50,8 @@ func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*g
 	}
 	return &glintv1.QueryResult{}, nil, nil
 }
+
+func (r runner) LocalNow(context.Context, string) (time.Time, error) { return time.Now(), nil }
 
 // methods lists a service interface's methods, so a new one can't be forgotten here.
 func methods[T any]() []string {
@@ -267,6 +270,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			_, err := c.CountCharts(ben, connect.NewRequest(&glintv1.CountChartsRequest{ConnectionId: chart.Id}))
 			return err
 		},
+		"AnalyzeChart": func() error {
+			_, err := c.AnalyzeChart(ben, connect.NewRequest(&glintv1.AnalyzeChartRequest{ChartId: chart.Id}))
+			return err
+		},
 		"RunChart": func() error {
 			_, err := c.RunChart(ben, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id}))
 			return err
@@ -288,6 +295,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"UpdateDashboard": func() error {
 			_, err := d.UpdateDashboard(ben, connect.NewRequest(&glintv1.UpdateDashboardRequest{Id: dashboard.Id, Version: dashboard.Version, Input: dashboardInput}))
+			return err
+		},
+		"UpdateDashboardChart": func() error {
+			_, err := d.UpdateDashboardChart(ben, connect.NewRequest(&glintv1.UpdateDashboardChartRequest{DashboardId: dashboard.Id, Chart: dashboard.Charts[0]}))
 			return err
 		},
 		"RenameDashboard": func() error {
