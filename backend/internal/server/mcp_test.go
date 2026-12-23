@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"connectrpc.com/connect"
@@ -62,6 +63,13 @@ func listen(t *testing.T) (net.Listener, *url.URL) {
 
 func newMCPApp(t *testing.T) *mcpApp {
 	t.Helper()
+	return newMCPAppOn(t, false)
+}
+
+// newMCPAppOn can serve MCP on the website's port too, as the address apps
+// use, instead of on a port of its own.
+func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
+	t.Helper()
 	ctx := t.Context()
 	pool, err := database.Open(ctx, testdb.New(t), "")
 	if err != nil {
@@ -75,6 +83,9 @@ func newMCPApp(t *testing.T) *mcpApp {
 
 	siteListener, site := listen(t)
 	mcpListener, mcpURL := listen(t)
+	if websitePort {
+		mcpURL = site
+	}
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), site, addProvider(t, pool, provider))
 	store := settings.NewStore(pool)
@@ -93,7 +104,10 @@ func newMCPApp(t *testing.T) *mcpApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for listener, h := range map[net.Listener]http.Handler{siteListener: server.API(a, services, ok, ok), mcpListener: handler} {
+	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
+	for listener, h := range map[net.Listener]http.Handler{
+		siteListener: server.WithWebsite(server.API(a, services, ok, ok), handler, web), mcpListener: handler,
+	} {
 		srv := server.New("", h)
 		go srv.Serve(listener)
 		t.Cleanup(func() { srv.Close() })
@@ -816,6 +830,59 @@ func TestTurningAIAppsOffStopsThoseConnected(t *testing.T) {
 
 	m.exec(t, `UPDATE users SET role = 'editor'`)
 	wantCode(t, turn(false), connect.CodePermissionDenied)
+}
+
+// A host such as DigitalOcean's App Platform gives Glint one public port, so AI
+// apps have to be able to use the website's.
+func TestAIAppsCanUseTheWebsitesPort(t *testing.T) {
+	m := newMCPAppOn(t, true)
+	ai := m.connectAI(t, "read")
+	if got := ask(t, ai, "list_connections", nil)["connections"].([]any); len(got) != 1 {
+		t.Fatalf("got connections %v", got)
+	}
+	ask(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "SELECT id FROM orders"})
+
+	// The website is still there, and MCP's headers are as strict as its own.
+	if code, body := get(t, m.url+"/charts/1"); code != http.StatusOK || body != "website" {
+		t.Errorf("the website: got %d %q", code, body)
+	}
+	if code, _ := get(t, m.url+"/mcp/"); code != http.StatusNotFound {
+		t.Errorf("/mcp/: got %d, not that it's the wrong address", code)
+	}
+
+	// The browser's session, which it sends to this address by itself, is no use
+	// for MCP, and an app's token is no use for the website's API.
+	res, err := m.person.Post(m.url+"/mcp", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized || res.Header.Get("Content-Security-Policy") == "" {
+		t.Errorf("a browser that's signed in: got %d %v", res.StatusCode, res.Header)
+	}
+	req, _ := http.NewRequest("POST", m.url+glintv1connect.ConnectionServiceListConnectionsProcedure, strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+m.getTokens(t, "read change").AccessToken)
+	if res, err = http.DefaultClient.Do(req); err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the API got %d", res.StatusCode)
+	}
+
+	// Turning AI apps off stops them here too, and nothing else.
+	admin := glintv1connect.NewSettingsServiceClient(m.person, m.url)
+	if _, err := admin.UpdateAiSettings(t.Context(), connect.NewRequest(&glintv1.UpdateAiSettingsRequest{Settings: &glintv1.AiSettings{}})); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{
+		"/mcp": http.StatusForbidden, "/.well-known/oauth-protected-resource/mcp": http.StatusForbidden, "/": http.StatusOK,
+	} {
+		if code, _ := get(t, m.url+path); code != want {
+			t.Errorf("with AI apps off, %s: got %d, want %d", path, code, want)
+		}
+	}
 }
 
 func TestAIAppsAreOffUntilTurnedOn(t *testing.T) {

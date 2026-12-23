@@ -27,7 +27,7 @@ import (
 // Every address on the website's port sends the headers, whatever answers it.
 func TestSecurityHeaders(t *testing.T) {
 	script := "\n  document.title = 'x';\n"
-	base := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), fstest.MapFS{
+	base := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), http.NotFoundHandler(), fstest.MapFS{
 		"index.html":    {Data: []byte("<script>" + script + `</script><script type="module" src="/assets/app.js"></script>`)},
 		"assets/app.js": {Data: []byte("script")},
 	}))
@@ -35,7 +35,7 @@ func TestSecurityHeaders(t *testing.T) {
 	hash := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	for _, path := range []string{
 		"/", "/charts/1", "/playground/charts", "/assets/app.js", "/assets/missing.js", "/healthz", "/auth/providers",
-		"/invite/unknown", "/glint.v1.ChartService/GetChart",
+		"/invite/unknown", "/mcp", "/glint.v1.ChartService/GetChart",
 	} {
 		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		res, err := client.Get(base + path)

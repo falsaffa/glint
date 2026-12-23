@@ -150,7 +150,7 @@ func newApp(t *testing.T) *app {
 		Settings:          &settings.Service{Store: settings.NewStore(pool)},
 		SCIM:              scim.New(pool, providers, settings.NewStore(pool), base),
 	}
-	srv := server.New("", server.WithWebsite(server.API(a, services, ok, broken), web))
+	srv := server.New("", server.WithWebsite(server.API(a, services, ok, broken), http.NotFoundHandler(), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })
 	return &app{url: base.String(), pool: pool, provider: provider, auth: a, providers: providers}
