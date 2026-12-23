@@ -28,6 +28,7 @@ After this change, a bar or line chart can **highlight** part of itself: a shade
     - Along Y, numbers on a Y axis, such as `95` and `105`. To must be greater than From.
   - **Axis**, along Y: the ID of a Y axis, for a chart with two. The default is the first.
   - A **label**, optional, at most 50 characters.
+  - **Show the label on the chart**, on by default. Off, the label shows only on hover, with the note, so a busy chart, or a zone that's always there, stays clean.
   - A **note**, optional, at most 500 characters.
   - A **color**, optional. The default is gray, since color carries meaning in Glint and a highlight shouldn't look like a series. Any chart color works, including `"positive"` and `"negative"`, through `configColor` as every other color in a config does. A target zone in `"positive"` reads as "good to be here".
 - Highlights only add to how the chart looks. They don't change its data, its totals, or what Analyze works out.
@@ -45,6 +46,7 @@ After this change, a bar or line chart can **highlight** part of itself: a shade
   - Along X, at the top of the band. On a horizontal chart, at its start.
   - Along Y, at the band's left end, at its top, so it doesn't cover the values at the right end, which are the latest on a time axis. On a horizontal chart, at its top.
   - A label that doesn't fit the band is cut short with an ellipsis. A band too small for any label shows none.
+  - A highlight whose label isn't shown on the chart has only its band.
 - Highlights that overlap are all drawn, the later ones on top. Where a stretch and a zone cross, the two fills add up, so the crossing shows.
 - In dark mode the fill and edges come from the dark theme's version of the color.
 - **Zooming** moves and clips stretches along X with the values. A stretch wholly outside the values shown isn't drawn.
@@ -57,7 +59,7 @@ After this change, a bar or line chart can **highlight** part of itself: a shade
   - A value inside a zone has the zone's label after it, such as "Sales  $12,400 · Target". Zones aren't listed at the top, since every tooltip would repeat them.
 - Pointing at a label, or at an empty part of a band, shows its label and note.
 - On a touch screen, tapping does the same as pointing.
-- With the tooltip off, pointing at a label still shows its note.
+- With the tooltip off, pointing at a label, or at the band of a highlight whose label isn't shown, still shows its label and note.
 - A highlight with neither a label nor a note adds nothing to the tooltip.
 
 ### Making one in the editor
@@ -68,11 +70,11 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
   - The pointer is a crosshair, and the preview's tooltip and zoom pause, so a drag only marks.
   - The drag's direction says which way it marks: mostly sideways marks along X, and mostly up or down marks a zone along Y. On a horizontal chart, the other way round.
   - The band shades as it grows. Along X it snaps to whole values. Along Y it snaps to round numbers, a tenth of the axis's step between its labels, such as to 100 on an axis labeled every 1,000. On a chart with two Y axes, the zone is on the axis on the side the drag started.
-  - Letting go opens a small box beside it with **From**, **To**, **Label**, **Note**, and **Color**, already focused on the label. From and To can be adjusted there, such as to make a zone exactly 95 to 105. The box can also switch between X and Y, for a drag that went the wrong way.
+  - Letting go opens a small box beside it with **From**, **To**, **Label**, **Show the label on the chart**, **Note**, and **Color**, already focused on the label. From and To can be adjusted there, such as to make a zone exactly 95 to 105. The box can also switch between X and Y, for a drag that went the wrong way.
   - **Add** saves it to the draft, and marking mode ends. **Cancel**, Escape, or a click outside adds nothing.
   - A click without a drag marks the one X value under the pointer.
 - **By clicking one.** Outside marking mode, clicking a highlight in the preview opens the same box for it, with **Remove** too. Where bands overlap, the click opens the one on top.
-- **In the form.** A **Highlights** section, beside **Reference lines**, lists each highlight with **Along**, **From**, **To**, **Axis** (along Y, on a chart with two), **Label**, **Note**, and **Color**.
+- **In the form.** A **Highlights** section, beside **Reference lines**, lists each highlight with **Along**, **From**, **To**, **Axis** (along Y, on a chart with two), **Label**, **Show the label on the chart**, **Note**, and **Color**.
   - Along X, From and To offer the X values in the current result, and accept others typed in.
   - Along Y, From and To are numbers, in the axis's format.
   - **Add a highlight** adds one over the latest X value, ready to change.
@@ -114,12 +116,14 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
     "from": 95,
     "to": 105,
     "label": "Target",
+    "showLabel": false,
     "color": "positive"
   }
 ]
 ```
 
 - `along` is `"x"` or `"y"`, and `"x"` when left out.
+- `showLabel` is `true` when left out.
 - Along X, `from` and `to` are strings or numbers, read as the X axis reads its values: dates on a time axis, the values themselves on a category axis, numbers on a number axis.
 - Along Y, `from` and `to` are numbers, and `axis` is a Y axis's ID.
 - The config's checks refuse:
@@ -184,5 +188,6 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
 4. **The label on the band, the note on hover.** A short label reads at a glance; the note has room to explain without covering the chart. (Confirmed.)
 5. **Highlights outside the data are hidden quietly,** on the chart, and named only in the form, since filters often leave them out on purpose. (Confirmed.)
 6. **Search includes labels and notes,** so searching for "Black Friday" finds the chart that marks it. (Confirmed.)
-7. **A Y axis makes room for its zones,** as for reference lines, so a target the values haven't reached yet still shows. A fixed minimum or maximum wins over it.
-8. **Zones are named after values in the tooltip,** such as "· Target", instead of at its top, which every tooltip would repeat.
+7. **A Y axis makes room for its zones,** as for reference lines, so a target the values haven't reached yet still shows. A fixed minimum or maximum wins over it. (Confirmed.)
+8. **Zones are named after values in the tooltip,** such as "· Target", instead of at its top, which every tooltip would repeat. (Confirmed.)
+9. **Showing the label on the chart is a choice for each highlight,** on by default. Off, it shows only on hover. (Confirmed.)
