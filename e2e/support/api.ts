@@ -11,9 +11,9 @@ export async function call<T>(request: APIRequestContext, method: string, body: 
   return (await response.json()) as T;
 }
 
-/** Signs in through the real redirects, without opening a browser. */
-export async function signIn(request: APIRequestContext, person = admin) {
-  const start = await request.get(`${glintURL}/auth/pocketid/login`, { maxRedirects: 0 });
+/** Signs in through the real redirects, without opening a browser. Joining begins at an invitation's link. */
+export async function signIn(request: APIRequestContext, person = admin, from = `${glintURL}/auth/pocketid/login`) {
+  const start = await request.get(from, { maxRedirects: 0 });
   const location = start.headers().location;
   if (!location) {
     throw new Error(`Glint didn't start signing in: ${start.status()}`);

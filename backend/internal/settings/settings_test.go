@@ -148,7 +148,13 @@ func identity(subject string) auth.Identity {
 // signIn signs someone in, and returns a context for their requests.
 func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	t.Helper()
-	token, err := f.auth.SignIn(t.Context(), identity(subject))
+	return f.accept(t, subject, "")
+}
+
+// accept is signIn for someone who opened an invitation's link.
+func (f *fixture) accept(t *testing.T, subject, link string) context.Context {
+	t.Helper()
+	token, err := f.auth.SignInInvited(t.Context(), identity(subject), token(link))
 	if err != nil {
 		t.Fatalf("sign in %s: %v", subject, err)
 	}
@@ -227,7 +233,7 @@ func TestInvitationGivesItsRole(t *testing.T) {
 		t.Fatalf("got %q, %v", code, err)
 	}
 
-	ada := f.signIn(t, subject)
+	ada := f.accept(t, subject, res.Link)
 	if user := auth.CurrentUser(ada); user.Role != auth.RoleViewer || user.Name != subject {
 		t.Fatalf("got %+v", user)
 	}
@@ -250,7 +256,7 @@ func TestAnExistingPocketIDUserIsUsed(t *testing.T) {
 	if code, err := f.Open(t.Context(), token(res.Link)); err != nil || code != "" {
 		t.Fatalf("got %q, %v", code, err)
 	}
-	if role := auth.CurrentUser(f.signIn(t, "existing")).Role; role != auth.RoleEditor {
+	if role := auth.CurrentUser(f.accept(t, "existing", res.Link)).Role; role != auth.RoleEditor {
 		t.Fatalf("got %s", role)
 	}
 
@@ -262,6 +268,30 @@ func TestAnExistingPocketIDUserIsUsed(t *testing.T) {
 	}
 	if len(f.pocketID.deleted) != 0 {
 		t.Fatalf("deleted %v", f.pocketID.deleted)
+	}
+}
+
+// PocketID may let people change their own email, so having the one that was
+// invited proves nothing.
+func TestTakingAnInvitedEmailIsNotEnough(t *testing.T) {
+	f := newFixture(t)
+	f.pocketID.users["mallory"] = pocketid.User{ID: "mallory", Email: "boss@example.com"}
+	first := f.invite(t, "Boss", "boss@example.com", glintv1.Role_ROLE_ADMIN)
+	other := f.invite(t, "Ada", "ada@example.com", glintv1.Role_ROLE_ADMIN)
+	if _, err := f.ResendInvitation(f.admin, connect.NewRequest(&glintv1.ResendInvitationRequest{Id: first.Invitation.Id})); err != nil {
+		t.Fatal(err)
+	}
+	for name, link := range map[string]string{"no link": "", "a replaced link": first.Link, "someone else's link": other.Link} {
+		if _, err := f.auth.SignInInvited(t.Context(), identity("mallory"), token(link)); !errors.Is(err, auth.ErrNeedsInviteLink) {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	if got := f.users(t); len(got.Users) != 1 || len(got.Invitations) != 2 {
+		t.Fatalf("got %v", got)
+	}
+	// Someone who isn't invited can't use a link that was passed on.
+	if _, err := f.auth.SignInInvited(t.Context(), identity("stranger"), token(other.Link)); !errors.Is(err, auth.ErrNotInvited) {
+		t.Fatalf("got %v", err)
 	}
 }
 
@@ -334,7 +364,7 @@ func TestExpiredInvitationsDontWork(t *testing.T) {
 	if _, err := f.ResendInvitation(f.admin, connect.NewRequest(&glintv1.ResendInvitationRequest{Id: res.Invitation.Id})); err != nil {
 		t.Fatal(err)
 	}
-	f.signIn(t, "pid-ada@example.com")
+	f.accept(t, "pid-ada@example.com", f.outbox.lastLink(t))
 }
 
 func TestOneInvitationPerPerson(t *testing.T) {

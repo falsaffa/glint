@@ -87,7 +87,7 @@ func (a *Auth) listProviders(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
-	target, err := a.startAttempt(w, p, 10*time.Minute)
+	target, err := a.startAttempt(w, p, "", 10*time.Minute)
 	if err != nil {
 		a.fail(w, r, p, "unavailable", err)
 		return
@@ -96,14 +96,15 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
 }
 
 // startAttempt begins signing in, and returns the provider's address for it.
-func (a *Auth) startAttempt(w http.ResponseWriter, p *provider, lasts time.Duration) (string, error) {
-	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier()}
+// invitation is the token of the link they opened, or "" without one.
+func (a *Auth) startAttempt(w http.ResponseWriter, p *provider, invitation string, lasts time.Duration) (string, error) {
+	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier(), invitation: invitation}
 	target, err := p.loginURL(try)
 	if err != nil {
 		return "", err
 	}
 	// None of these values contain a dot.
-	value := strings.Join([]string{try.state, try.nonce, try.verifier}, ".")
+	value := strings.Join([]string{try.state, try.nonce, try.verifier, try.invitation}, ".")
 	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/"+p.Name+"/", int(lasts.Seconds())))
 	w.Header().Set("Cache-Control", "no-store")
 	return target, nil
@@ -125,13 +126,14 @@ func (a *Auth) invite(w http.ResponseWriter, r *http.Request) {
 		a.inviteFailed(w, r, ErrInviteUnknown)
 		return
 	}
-	code, err := a.Invites.Open(r.Context(), r.PathValue("token"))
+	token := r.PathValue("token")
+	code, err := a.Invites.Open(r.Context(), token)
 	if err != nil {
 		a.inviteFailed(w, r, err)
 		return
 	}
 	// Adding a passkey takes a while, so the attempt lasts as long as the login code.
-	target, err := a.startAttempt(w, p, 30*time.Minute)
+	target, err := a.startAttempt(w, p, token, 30*time.Minute)
 	if err != nil {
 		a.fail(w, r, p, "unavailable", err)
 		return
@@ -176,8 +178,8 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 
 	var try attempt
 	if c, err := r.Cookie(attemptCookie); err == nil {
-		if parts := strings.Split(c.Value, "."); len(parts) == 3 {
-			try = attempt{state: parts[0], nonce: parts[1], verifier: parts[2]}
+		if parts := strings.Split(c.Value, "."); len(parts) == 4 {
+			try = attempt{state: parts[0], nonce: parts[1], verifier: parts[2], invitation: parts[3]}
 		}
 	}
 	query := r.URL.Query()
@@ -198,13 +200,17 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 		a.fail(w, r, p, "failed", err)
 		return
 	}
-	token, err := a.store.SignIn(r.Context(), identity)
+	token, err := a.store.SignInInvited(r.Context(), identity, try.invitation)
 	if errors.Is(err, ErrNotInvited) {
 		// Shows the email they signed in with, so they can ask an admin.
 		slog.Warn("sign-in refused", "provider", p.Name, "reason", "not invited")
 		target := a.baseURL.JoinPath("/")
 		target.RawQuery = url.Values{"sign_in_error": {"not_invited"}, "email": {identity.Email}}.Encode()
 		http.Redirect(w, r, target.String(), http.StatusFound)
+		return
+	}
+	if errors.Is(err, ErrNeedsInviteLink) {
+		a.fail(w, r, p, "invite_link", err)
 		return
 	}
 	if errors.Is(err, ErrDeactivated) {

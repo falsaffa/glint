@@ -396,10 +396,30 @@ func TestInvitationLinksSignPeopleIn(t *testing.T) {
 	a.signIn(t, browser(t))
 	_, err := a.pool.Exec(t.Context(), `
 		INSERT INTO invitations (name, email, role, provider, subject, subject_created, token_hash, expires_at)
-		VALUES ('Ada', 'ada@example.com', 'viewer', 'pocketid', 'subject-ada', true, 'x', now() + interval '1 day'),
-		       ('Ben', 'ben@example.com', 'editor', 'pocketid', 'subject-ben', false, 'y', now() + interval '1 day')`)
+		VALUES ('Ada', 'ada@example.com', 'viewer', 'pocketid', 'subject-ada', true, sha256('new-person'), now() + interval '1 day'),
+		       ('Ben', 'ben@example.com', 'editor', 'pocketid', 'subject-ben', false, sha256('has-passkey'), now() + interval '1 day')`)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	// Without the link, the right PocketID user isn't enough: anyone there can
+	// change their email to one that's about to be invited.
+	a.provider.subject, a.provider.email = "subject-ada", "ada@example.com"
+	if end := a.signIn(t, browser(t)); end.Query().Get("sign_in_error") != "invite_link" {
+		t.Fatalf("without the link, ended at %s", end)
+	}
+	// Nor is the link enough for another PocketID user.
+	a.provider.subject, a.provider.email = "subject-3", "cy@example.com"
+	wrong, err := browser(t).Get(a.url + "/invite/has-passkey")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong.Body.Close()
+	if got := wrong.Request.URL.Query().Get("sign_in_error"); got != "not_invited" {
+		t.Fatalf("someone else's link: %s", wrong.Request.URL)
+	}
+	if a.count(t, "users") != 1 {
+		t.Fatal("a user was created")
 	}
 
 	// Someone new goes through PocketID's login code page, and arrives signed in.

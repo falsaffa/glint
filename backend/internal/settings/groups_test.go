@@ -174,7 +174,7 @@ func TestInvitationsAddPeopleToGroups(t *testing.T) {
 	if err != nil || updated.Msg.Invitation.Role != glintv1.Role_ROLE_VIEWER || len(updated.Msg.Invitation.Groups) != 2 {
 		t.Fatalf("got %v, %v", updated, err)
 	}
-	f.signIn(t, "pid-ada@example.com")
+	f.accept(t, "pid-ada@example.com", f.outbox.lastLink(t))
 	if got := f.members(t, sales.Id); !slices.Equal(got, []string{"pid-ada@example.com"}) {
 		t.Fatalf("got %v", got)
 	}
