@@ -115,6 +115,15 @@ export function FunnelChartIcon(props: IconProps) {
   );
 }
 
+/** Two pairs of bars, with a check by the winner, for an A/B test. */
+export function AbTestChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 21h18M6 21V9M10 21v-8M15 21v-6M19 21V11M14 5l2.5 2.5L21 3" />
+    </Icon>
+  );
+}
+
 /** A grid of cells, some filled, for a matrix. */
 export function MatrixChartIcon(props: IconProps) {
   return (

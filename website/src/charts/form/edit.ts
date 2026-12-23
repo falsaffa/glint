@@ -1,19 +1,22 @@
-import type {
-  ChartConfig,
-  ChartType,
-  DistributionChartConfig,
-  FunnelChartConfig,
-  MatrixChartConfig,
-  PieChartConfig,
-  TableChartConfig,
-  TableColumnConfig,
-  ScatterChartConfig,
-  TreemapChartConfig,
-  ShadeConfig,
-  SeriesChartConfig,
-  SeriesConfig,
-  ValueFormat,
-  YAxisConfig,
+import {
+  canDetect,
+  needsMargin,
+  type AbTestChartConfig,
+  type ChartConfig,
+  type ChartType,
+  type DistributionChartConfig,
+  type FunnelChartConfig,
+  type MatrixChartConfig,
+  type PieChartConfig,
+  type TableChartConfig,
+  type TableColumnConfig,
+  type ScatterChartConfig,
+  type TreemapChartConfig,
+  type ShadeConfig,
+  type SeriesChartConfig,
+  type SeriesConfig,
+  type ValueFormat,
+  type YAxisConfig,
 } from '../config';
 import type { Path } from '../jsonSchema';
 import { parseNumber } from '../format';
@@ -282,7 +285,48 @@ export function holdsNumbers(data: ChartData, name: string): boolean {
   return numericTypes.has(data.columns.find((column) => column.name === name)?.type ?? '');
 }
 
-type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns';
+/**
+ * Drops the settings of an A/B test that a change has left without a meaning:
+ * control, names, and colors belong to the old column's groups, the goal is one
+ * of the steps, and each kind of test has its own settings.
+ */
+export function tidyAbTest(before: ChartConfig, after: ChartConfig): ChartConfig {
+  if (after.type !== 'ab-test' || before.type !== 'ab-test') {
+    return after;
+  }
+  const next: AbTestChartConfig = { ...after };
+  if (before.groups.column !== after.groups.column) {
+    next.groups = { column: after.groups.column };
+  }
+  if (next.goal !== undefined && !next.steps.slice(1).some(({ column }) => column === next.goal)) {
+    delete next.goal;
+  }
+  if (next.test && before.test?.show !== next.test.show) {
+    const { margin, detect, ...test } = next.test;
+    next.test = {
+      ...test,
+      ...(needsMargin(test.show) && margin !== undefined && { margin }),
+      ...(canDetect(test.show) && detect !== undefined && { detect }),
+    };
+    if (Object.keys(next.test).length === 0) {
+      delete next.test;
+    }
+  }
+  return next;
+}
+
+/** The most steps an A/B test can have. */
+export const maxSteps = 10;
+
+/** Adds a step to an A/B test, for the first number column that isn't one yet. */
+export function addStep(config: AbTestChartConfig, data: ChartData): AbTestChartConfig {
+  const used = new Set([config.groups.column, ...config.steps.map(({ column }) => column)]);
+  const free = data.columns.filter(({ name }) => !used.has(name));
+  const column = data.columns.find(({ name }, i) => !used.has(name) && isNumeric(data, i)) ?? free[0];
+  return { ...config, steps: [...config.steps, { column: column?.name ?? '' }] };
+}
+
+type List = 'series' | 'referenceLines' | 'colors' | 'colorRules' | 'columns' | 'steps';
 
 export function addItem<T extends ChartConfig>(config: T, list: Exclude<List, 'series'>, item: unknown): T {
   const items = (config as Record<string, unknown>)[list] as unknown[] | undefined;
@@ -332,6 +376,8 @@ function rolesOf(config: ChartConfig): Roles {
       return config.counts
         ? { category: config.values.column, value: config.counts.column }
         : { value: config.values.column, value2: config.values.column, format: config.values.format };
+    case 'ab-test':
+      return { category: config.groups.column, value: config.goal ?? config.steps.at(-1)?.column };
     case 'table':
       // A table holds no roles, so the new type takes its columns from the data.
       return {};
@@ -449,6 +495,21 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         value: { column: value, ...(format && { format }) },
       };
       return funnel;
+    }
+    case 'ab-test': {
+      // One row for each group, with its steps across in order.
+      const groups = names[0] ?? category;
+      const abTest: AbTestChartConfig = {
+        ...shared,
+        ...hidden,
+        type: 'ab-test',
+        groups: { column: groups },
+        steps: [...new Set(numbers)]
+          .filter((name) => name !== groups)
+          .slice(0, maxSteps)
+          .map((column) => ({ column })),
+      };
+      return abTest;
     }
     case 'matrix': {
       // A second name column goes across the top, if there is one.

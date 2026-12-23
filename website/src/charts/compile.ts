@@ -8,6 +8,7 @@ import type {
 import type { EChartsCoreOption } from 'echarts/core';
 
 import { contrast, parseColor, readableText } from './colors';
+import { verdictOf, writeRate } from './abTestWords';
 import type { SeriesChartConfig, YAxisConfig } from './config';
 import { placeLabels } from './distribution';
 import { numberFormatter } from './format';
@@ -18,6 +19,7 @@ import {
   type DistributionLine,
   type DistributionTick,
   type DrawnChart,
+  type ResolvedAbTest,
   type ResolvedDistribution,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
@@ -27,8 +29,19 @@ import {
   type ResolvedTreemap,
 } from './resolve';
 import { inset, squarify, type Box } from './squarify';
-import { barColor, configColor, groupColors, seriesColors, sliceColors, stageColors, tileColors, type ChartTheme } from './theme';
 import {
+  abTestColors,
+  barColor,
+  configColor,
+  groupColors,
+  seriesColors,
+  sliceColors,
+  stageColors,
+  tileColors,
+  type ChartTheme,
+} from './theme';
+import {
+  abTestTooltipContent,
   distributionTooltipContent,
   funnelTooltipContent,
   pieTooltipContent,
@@ -972,3 +985,162 @@ function compileScatter(chart: ResolvedScatterChart, theme: ChartTheme): ECharts
     }),
   };
 }
+
+/**
+ * The bars of an A/B test: its groups side by side at each step. The title and
+ * results are drawn as text around them. The width, in pixels, says what
+ * labels there's room for.
+ */
+export function compileSteps(chart: ResolvedAbTest, theme: ChartTheme, width: number): EChartsCoreOption {
+  const { config, steps, groups, goal, decimals } = chart;
+  const colors = abTestColors(chart, theme);
+  // Everyone is at the first step, so with only two there's one worth drawing.
+  const shown = steps.length === 2 ? [1] : steps.map((_, i) => i);
+  const marks = groups.map((group) => {
+    const verdict = verdictOf(chart, group);
+    return !verdict || verdict.tone === 'none' ? '' : verdict.tone === 'good' ? '✓' : verdict.direction === 'up' ? '↑' : '↓';
+  });
+  // Without the axis, each step has a slot, and most of it is shared by the bars.
+  const slot = (width - 50) / shown.length;
+  const space = Math.min(53, (slot * 0.86) / groups.length);
+  const fontSize = space < 42 ? 11 : smallText;
+  const longest = Math.max(
+    ...groups.flatMap(({ shares }) => shown.map((step) => (step > 0 && shares[step] ? writeRate(shares[step], decimals).length : 0))),
+  );
+  const hasRoom = space >= longest * fontSize * 0.57 + 2;
+  // Labels go above the bars, so tall bars need room there.
+  const tallest = Math.max(...groups.flatMap(({ shares }) => shown.filter((step) => step > 0).map((step) => shares[step] ?? 0)));
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    grid: { outerBoundsMode: 'same', outerBoundsContain: 'all', top: shown.length === 1 || tallest > 0.8 ? 34 : 8, bottom: 4, left: 4, right: 8 },
+    tooltip: {
+      ...abTestTooltip(config, theme),
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: unknown) => {
+        const { dataIndex } = (params as { dataIndex: number }[])[0] ?? { dataIndex: -1 };
+        return abTestTooltipContent(chart, colors, theme, shown[dataIndex], null);
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: shown.map((step) => ({
+        value: steps[step]!,
+        textStyle: step === goal ? { color: theme.text, fontWeight: 600 } : { color: theme.mutedText },
+      })),
+      axisLabel: { interval: 0, width: Math.max(20, slot - 8), overflow: 'truncate' },
+      axisLine: { lineStyle: { color: theme.axisLine } },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      ...(shown.length > 1 ? { max: 1, interval: 0.25 } : { splitNumber: 4 }),
+      axisLabel: { color: theme.mutedText, formatter: numberFormatter({ type: 'percent' }), hideOverlap: true },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: theme.gridLine, type: 'solid' } },
+    },
+    series: groups.map(
+      ({ name, shares }, i): BarSeriesOption => ({
+        type: 'bar',
+        name,
+        barMaxWidth: 50,
+        barGap: '6%',
+        barCategoryGap: '14%',
+        itemStyle: { color: colors[i], borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: 'top', color: theme.text, fontSize, lineHeight: 14 },
+        data: shown.map((step) => {
+          const share = shares[step] ?? null;
+          const isGoal = step === goal;
+          const mark = isGoal ? marks[i]! : '';
+          const rate = share !== null && hasRoom ? writeRate(share, decimals) : '';
+          return {
+            value: share,
+            label: {
+              // The first step is always everyone, which needs no label.
+              show: share !== null && step > 0,
+              fontWeight: isGoal ? 600 : 400,
+              formatter: () => [mark, rate].filter(Boolean).join('\n'),
+            },
+          };
+        }),
+      }),
+    ),
+  };
+}
+
+/** One group of an A/B test as a funnel, with each step's name and numbers above its bar, in some width in pixels. */
+export function compileGroupFunnel(chart: ResolvedAbTest, index: number, theme: ChartTheme, width: number): EChartsCoreOption {
+  const { config, steps, goal, decimals } = chart;
+  const colors = abTestColors(chart, theme);
+  const { counts, shares } = chart.groups[index]!;
+  const weight = (step: number) => (step === goal ? 600 : 400);
+  const above = { show: true, fontSize: smallText, silent: true };
+  const numbers = steps.map((_, step) => {
+    const share = shares[step] ?? null;
+    return `${counts[step]!.toLocaleString()}${step === 0 || share === null ? '' : `  ${writeRate(share, decimals)}`}`;
+  });
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    grid: { top: 14, bottom: -8, left: 0, right: 0 },
+    tooltip: {
+      ...abTestTooltip(config, theme),
+      trigger: 'item',
+      formatter: (params: unknown) =>
+        abTestTooltipContent(chart, colors, theme, (params as { dataIndex: number }).dataIndex, index),
+    },
+    xAxis: { type: 'value', show: false, min: 0, max: 1 },
+    yAxis: { type: 'category', show: false, inverse: true, data: steps.map((_, i) => String(i)) },
+    series: [
+      {
+        // The whole width of each step, which holds the numbers at its end.
+        type: 'bar',
+        barWidth: 12,
+        itemStyle: { color: theme.gridLine, borderRadius: 3 },
+        emphasis: { disabled: true },
+        data: numbers.map((text, step) => ({
+          value: 1,
+          label: {
+            ...above,
+            position: ['100%', -17],
+            align: 'right',
+            color: theme.text,
+            fontWeight: weight(step),
+            formatter: () => text,
+          },
+        })),
+      },
+      {
+        type: 'bar',
+        barWidth: 12,
+        barGap: '-100%',
+        itemStyle: { color: colors[index], borderRadius: 3 },
+        data: steps.map((name, step) => ({
+          value: shares[step] ?? 0,
+          label: {
+            ...above,
+            position: [0, -17],
+            color: step === goal ? theme.text : theme.mutedText,
+            fontWeight: weight(step),
+            width: Math.max(30, width - smallWidth(numbers[step]!) - 8),
+            overflow: 'truncate',
+            formatter: () => name,
+          },
+        })),
+      },
+    ] as BarSeriesOption[],
+  };
+}
+
+const abTestTooltip = (config: ResolvedAbTest['config'], theme: ChartTheme) => ({
+  show: config.tooltip?.show ?? true,
+  confine: true,
+  backgroundColor: theme.surface,
+  borderColor: theme.axisLine,
+  textStyle: { color: theme.text, fontSize: 13, fontFamily },
+});

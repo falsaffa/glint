@@ -488,6 +488,117 @@ const distributionChart = z
     });
   });
 
+/** What an A/B test can try to show, and which of those need a margin. */
+export const marginTests = ['better-by', 'not-worse', 'same'] as const;
+export const abTestKinds = ['different', 'higher', 'lower', ...marginTests] as const;
+
+/** Whether a kind of test compares with a margin, so it needs one. */
+export const needsMargin = (show: string | undefined) => (marginTests as readonly string[]).includes(show ?? '');
+/** Whether users needed can start from a difference. The other two assume there's none. */
+export const canDetect = (show: string | undefined) => show !== 'not-worse' && show !== 'same';
+
+/** Whether groups in a test really differ. See docs/specs/20261223153826-ab-test-chart.md. */
+const abTestChart = z
+  .strictObject({
+    ...common,
+    type: z.literal('ab-test'),
+    groups: z
+      .strictObject({
+        column: columnName.describe('The column that names the groups. Each group has one row.'),
+        control: z
+          .string()
+          .optional()
+          .describe(
+            'The group to compare the others with. The default is one named "control", "baseline", "original", or "A", or else the first row.',
+          ),
+        names: z.record(z.string(), text).optional().describe('Names to show in place of values.'),
+        colors: z
+          .record(z.string(), color)
+          .optional()
+          .describe('Colors for particular groups. By default control is gray, and the others take the chart colors.'),
+      })
+      .describe('The groups of the test: control, and up to 8 variants.'),
+    steps: z
+      .array(
+        z.strictObject({
+          column: columnName.describe('How many people in each group reached this step, counting each person once.'),
+          label: text.optional().describe("The default is the column's name."),
+        }),
+      )
+      .min(2, { error: 'An A/B test needs two steps: everyone in each group, and how many converted.' })
+      .max(10)
+      .describe('What people did, in order. The first step is everyone in the group.'),
+    goal: columnName.optional().describe("The column of the step that's tested. The default is the last step."),
+    layout: z
+      .enum(['steps', 'funnels', 'numbers'])
+      .optional()
+      .describe(
+        'Groups side by side at each step, or a funnel for each group, or only the rates and results. The default is steps.',
+      ),
+    better: z
+      .enum(['higher', 'lower'])
+      .optional()
+      .describe('Which rates are good. Use lower for refunds, for example. The default is higher.'),
+    test: z
+      .strictObject({
+        show: z
+          .enum(abTestKinds)
+          .optional()
+          .describe(
+            'What to show about each variant: that its rate is different from control (two-sided), higher, lower, better by at least a margin, not worse by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.',
+          ),
+        margin: z
+          .number()
+          .positive()
+          .max(100)
+          .optional()
+          .describe('In percentage points, so 1 is from 10% to 11%. Only for better-by, not-worse, and same, which need it.'),
+        confidence: z.number().min(80).max(99.9).optional().describe('A percentage. The default is 95.'),
+        detect: z
+          .number()
+          .positive()
+          .max(100)
+          .optional()
+          .describe(
+            'The smallest difference that matters, in percentage points, which the users needed are for. The default is the difference so far.',
+          ),
+        power: z
+          .literal([80, 90])
+          .optional()
+          .describe('The chance of detecting that difference with the users needed, as a percentage. The default is 80.'),
+        correct: z
+          .boolean()
+          .optional()
+          .describe(
+            'Asks for more evidence when there are several variants, since each is another chance of a false alarm. The default is true.',
+          ),
+      })
+      .optional()
+      .describe('How each variant is compared with control.'),
+    tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
+  })
+  .superRefine(({ steps, goal, test }, ctx) => {
+    const problem = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+    const columns = steps.map(({ column }) => column);
+    columns.forEach((column, i) => {
+      if (columns.indexOf(column) < i) {
+        problem(['steps', i, 'column'], `"${column}" is already a step.`);
+      }
+    });
+    if (goal !== undefined && !columns.slice(1).includes(goal)) {
+      problem(['goal'], 'The goal must be one of the steps after the first.');
+    }
+    if (needsMargin(test?.show) && test?.margin === undefined) {
+      problem(['test', 'margin'], 'This kind of test needs a margin, in points.');
+    }
+    if (!needsMargin(test?.show) && test?.margin !== undefined) {
+      problem(['test', 'margin'], 'A margin only works when "show" is "better-by", "not-worse", or "same".');
+    }
+    if (!canDetect(test?.show) && test?.detect !== undefined) {
+      problem(['test', 'detect'], `"${test?.show}" works out the users needed as if there's no difference, so remove "detect".`);
+    }
+  });
+
 /** Tests that compare the text as Postgres printed it. */
 export const textTests = ['is', 'is-not', 'contains', 'is-empty', 'is-not-empty'] as const;
 /** Tests that compare numbers, so "greater than 9" is true of 10. */
@@ -680,6 +791,7 @@ export const chartConfigSchema = z.discriminatedUnion('type', [
   scatterChart,
   funnelChart,
   distributionChart,
+  abTestChart,
   tableChart,
   matrixChart,
 ]);
@@ -691,6 +803,8 @@ export type PieChartConfig = z.infer<typeof pieChart>;
 export type TreemapChartConfig = z.infer<typeof treemapChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
 export type DistributionChartConfig = z.infer<typeof distributionChart>;
+export type AbTestChartConfig = z.infer<typeof abTestChart>;
+export type AbTestKind = (typeof abTestKinds)[number];
 export type TableChartConfig = z.infer<typeof tableChart>;
 export type MatrixChartConfig = z.infer<typeof matrixChart>;
 export type ShadeConfig = NonNullable<z.infer<typeof tableColumn>['shade']>;

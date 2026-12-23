@@ -148,6 +148,60 @@ export const stepData: ChartData = {
   ],
 };
 
+const checkoutColumns: ChartData['columns'] = [
+  { name: 'variant', type: 'text' },
+  { name: 'visited', type: 'int8' },
+  { name: 'added_to_cart', type: 'int8' },
+  { name: 'started_checkout', type: 'int8' },
+  { name: 'paid', type: 'int8' },
+];
+
+/** A made-up test of two new checkouts, for the A/B tests. One of them clearly wins. */
+export const checkoutTest: ChartData = {
+  columns: checkoutColumns,
+  rows: [
+    ['Control', '6210', '2174', '1118', '652'],
+    ['One page', '6184', '2289', '1301', '779'],
+    ['Express pay', '6235', '2207', '1170', '694'],
+  ],
+};
+
+/** The same test on its second day, when it's too soon to tell. */
+export const earlyCheckoutTest: ChartData = {
+  columns: checkoutColumns,
+  rows: [
+    ['Control', '1382', '480', '246', '143'],
+    ['One page', '1371', '502', '281', '166'],
+    ['Express pay', '1390', '497', '262', '151'],
+  ],
+};
+
+/** A made-up test of a button's color, where the new one does worse. */
+export const buttonTest: ChartData = {
+  columns: [
+    { name: 'button', type: 'text' },
+    { name: 'saw_the_page', type: 'int8' },
+    { name: 'signed_up', type: 'int8' },
+  ],
+  rows: [
+    ['Blue', '18420', '2210'],
+    ['Green', '18377', '1921'],
+  ],
+};
+
+/** A made-up test of a cheaper supplier, which only has to be about as good. */
+export const supplierTest: ChartData = {
+  columns: [
+    { name: 'supplier', type: 'text' },
+    { name: 'orders', type: 'int8' },
+    { name: 'kept', type: 'int8' },
+  ],
+  rows: [
+    ['Current', '9120', '8463'],
+    ['Cheaper', '9087', '8420'],
+  ],
+};
+
 /** Made-up orders: several in each region and category, for the matrix to combine. */
 export const orderData: ChartData = {
   columns: [
