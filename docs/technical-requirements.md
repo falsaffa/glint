@@ -19,6 +19,7 @@
 - Uses [goose](https://github.com/pressly/goose) for Postgres migrations. New migrations are named by the time they were made (`YYYYMMDDHHMMSS_name.sql`, UTC), not by serial number, so branches can add them at once.
 - Uses NATS Jetstream for anything that requires pubsub or queues. NATS is embedded in the Go binary.
 - Models should be hand written, I don't want a DB dependency like sqlboiler.
+- Everything people can make and open is searchable, including every new kind of thing added later. See `docs/specs/013-search.md`.
 - All queries to a customer's database go through the Glint server, read-only. The browser never connects to it directly or receives its credentials.
 
 ## Website
