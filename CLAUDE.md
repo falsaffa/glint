@@ -67,7 +67,8 @@ Read before starting work:
 
 The tests in `e2e/` protect what already works, so they aren't adjusted to fit new code. See `docs/specs/20261223075200-end-to-end-tests.md`.
 
-- Adding tests is always fine. A new feature adds its main journey, and a fixed bug adds a test that failed before the fix.
+- A feature isn't done until its main journey has an end-to-end test. Extending a feature extends its tests, in the same branch.
+- A fixed bug adds a test that failed before the fix. Adding tests is always fine.
 - Change an existing test only if this branch deliberately changes the behavior it checks. A branch that changes the Browse page updates the Browse tests, and no others.
 - Remove a test only when its feature is removed, or changed so that the test no longer applies. Cover the new behavior in the same branch.
 - If a test fails and this branch wasn't meant to change what it checks, the code is wrong: fix the code, not the test.

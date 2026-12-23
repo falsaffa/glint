@@ -31,6 +31,7 @@ Status: Draft
 ## Acceptance Criteria
 
 - [ ] 
+- [ ] Its main journey has an end-to-end test.
 
 ## Build Order
 
