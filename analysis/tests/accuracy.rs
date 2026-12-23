@@ -2,7 +2,7 @@
 //! every run, so these pass or fail for good. `make analysis-accuracy` measures
 //! more kinds of charts.
 
-use glint_analysis::analysis::{Analysis, PeriodKind, Place, analyze};
+use glint_analysis::analysis::{Analysis, PatternKind, PeriodKind, Place, analyze};
 use glint_analysis::made_up::{Chance, Noise, request, values};
 use glint_analysis::timeline::{Limit, Step};
 
@@ -146,4 +146,18 @@ fn a_week_can_be_different_without_any_day_standing_out() {
     all.retain(|a| a.latest.as_ref().is_some_and(|l| l.place == Place::Below));
     assert!(all.len() >= 340);
     assert!(percent(&all, |a| a.values[83..].iter().all(|v| !v.far)) >= 80.0);
+}
+
+#[test]
+fn few_charts_have_a_pattern_that_is_not_there() {
+    use PatternKind::{Month, Quarter, WeekOfMonth};
+    for (step, length, count) in [(Step::Day, 90, 400), (Step::Day, 760, 80), (Step::Week, 110, 400)] {
+        for noise in KINDS {
+            let all = charts(count, step, length, noise, |_| 1.0);
+            for kind in [WeekOfMonth, Month, Quarter] {
+                let clear = percent(&all, |a| a.patterns.iter().any(|p| p.kind == kind && p.clear));
+                assert!(clear <= 5.0, "{step:?} {length} {noise:?}: {clear}% have a pattern by {kind:?}");
+            }
+        }
+    }
 }

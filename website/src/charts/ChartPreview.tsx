@@ -1,7 +1,8 @@
 import { Box, Stack } from '@mantine/core';
 import { useState } from 'react';
 
-import { Chart, ChartProblems, type ChartAnalysis } from './Chart';
+import type { AnalyzeSettings } from './analyze/analysis';
+import { Chart, ChartProblems } from './Chart';
 import type { CheckedDraft } from './draft';
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
   /** In pixels, or "fill" to take the height of the parent. */
   height: number | 'fill';
   /** What to draw of an analysis. Keep it the same between renders. */
-  analyze?: ChartAnalysis | null;
+  analyze?: AnalyzeSettings | null;
   timeZone?: string;
 }
 

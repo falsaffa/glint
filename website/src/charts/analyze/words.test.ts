@@ -18,83 +18,110 @@ const config: SeriesChartConfig = {
 const words = (data: ChartData, { now, ...choices }: Choices & { now?: string } = {}, chart = config) =>
   say(testEngine({ config: chart, data, now, choices }), chart);
 
-test('an ordinary chart is as expected', () => {
-  const { answer, facts, confidence, outside, patterns, summary } = words(dailySales({ days: 98 }));
-  expect(answer.title).toBe('As expected');
-  expect(answer.text).toMatch(
-    /^The last 7 days, June 1 to 7, averaged \$\d,\d{3} a day, and \$\d,\d{3} to \$\d,\d{3} is expected\.$/,
-  );
-  expect(facts.map(({ about }) => about)).toEqual(['trend']);
-  expect(confidence).toMatch(/^At 95%, a week has to be about [\d.]+% off to count as different\.$/);
-  expect(outside).toMatch(/of 98 days (is|are) outside the expected range\. About 5 would be outside by chance\.$/);
-  expect(patterns[0]!.text).toMatch(/^Saturdays are usually \d+% higher than average, and Mondays \d+% lower\.$/);
-  expect(patterns[0]!.parts).toHaveLength(7);
+test('an ordinary chart has its patterns, trend, and summary', () => {
+  const { limit, moves, confidence, patterns, summary } = words(dailySales({ days: 98 }));
+  expect(limit).toBeNull();
+  expect(moves).toHaveLength(1);
+  expect(confidence).toMatch(/^At 95%, a day has to be about [\d.]+% off to be outside the expected range\.$/);
+  expect(patterns.map(({ title, missing }) => [title, missing])).toEqual([
+    ['Day of the week', null],
+    ['Week of the month', null],
+    ['Month', null],
+    ['Quarter', null],
+  ]);
   expect(summary.map(([name]) => name)).toEqual(['Average', 'Median', 'Lowest', 'Highest', 'Middle half']);
 });
 
-test('a low last week is different', () => {
-  const { answer } = words(dailySales({ days: 98, change: (i) => (i >= 91 ? 0.7 : 1) }));
-  expect(answer.title).toBe('Different');
-  expect(answer.text).toMatch(/^Lower than expected\. The last 7 days, June 1 to 7, averaged .* is expected\.$/);
+describe('patterns', () => {
+  const patternsOf = (data: ChartData) => Object.fromEntries(words(data).patterns.map((pattern) => [pattern.kind, pattern]));
+  test('have a row for each part, and say when they may mean nothing', () => {
+    const { weekday, weekOfMonth, month, quarter } = patternsOf(dailySales({ days: 98 }));
+    expect(weekday!.parts.map(([name]) => name)).toEqual([
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ]);
+    expect(weekday!.parts[5]![1]).toMatch(/^\d+% higher$/);
+    expect(weekday!.parts[0]![1]).toMatch(/^\d+% lower$/);
+    expect(weekday!.doubt).toBeNull();
+    expect(weekOfMonth!.parts.map(([name]) => name)).toEqual(['1 to 7', '8 to 14', '15 to 21', '22 to 28', '29 to the end']);
+    expect(weekOfMonth!.doubt).toMatch(/chance/);
+    expect(month!.parts.map(([name]) => name)).toEqual(['March', 'April', 'May', 'June']);
+    expect(month!.doubt).toMatch(/under 2 years/);
+    expect(quarter!.parts.map(([name]) => name)).toEqual(['Q1', 'Q2']);
+    expect(quarter!.doubt).toMatch(/under 2 years/);
+  });
+  test('that a chart can’t have say why', () => {
+    const missing = ({ patterns }: ReturnType<typeof words>) =>
+      Object.fromEntries(patterns.map((pattern) => [pattern.kind, pattern.missing]));
+    // Every Monday of a year.
+    const { columns, rows } = dailySales({ days: 364 });
+    expect(missing(words({ columns, rows: rows.filter((_, i) => i % 7 === 0) }))).toEqual({
+      weekday: 'needs daily values',
+      weekOfMonth: null,
+      month: null,
+      quarter: null,
+    });
+    expect(missing(words(dailySales({ days: 30 })))).toMatchObject({ weekday: null, quarter: 'too few values' });
+  });
 });
 
-test('a low last week is said once, and isn’t called a trend', () => {
-  const { facts } = words(dailySales({ days: 98, change: (i) => (i >= 91 ? 0.5 : 1) }));
-  expect(facts.map(({ about }) => about)).toEqual(['trend']);
-  expect(facts[0]!.title).toMatch(/Steady|No clear trend/);
-  expect(facts[0]!.text).toMatch(/ The last 7 days aren’t counted\.$/);
-});
-
-test('a strange latest day is different, and comes after a different week', () => {
-  const { answer } = words(dailySales({ days: 98, change: (i) => (i === 97 ? 0.4 : 1) }));
-  expect(answer).toMatchObject({ about: 'value', title: 'Different' });
-  expect(answer.text).toMatch(/^Sunday, June 7 was far below the expected range: \$2,\d{3}, where /);
+test('a low last week isn’t called a trend, and the notes say it’s left out', () => {
+  const { moves, notes } = words(dailySales({ days: 98, change: (i) => (i >= 91 ? 0.5 : 1) }));
+  expect(moves).toHaveLength(1);
+  expect(moves[0]!.title).toMatch(/Steady|No clear trend/);
+  expect(notes).toEqual(['The last 7 days are outside what’s expected, so the trend and patterns leave them out.']);
+  expect(words(dailySales({ days: 98 })).notes).toEqual([]);
 });
 
 test('a drop that stays has changed, and growth is increasing', () => {
-  const changed = words(dailySales({ days: 120, change: (i) => (i >= 70 ? 0.7 : 1) })).answer;
+  const changed = words(dailySales({ days: 120, change: (i) => (i >= 70 ? 0.7 : 1) })).moves[0]!;
   expect(changed.title).toBe('Changed');
   expect(changed.text).toMatch(/^Since about \w+day, May \d+, values have been around \d+% lower\.$/);
-  const growing = words(dailySales({ days: 364, change: (i) => 1 + i / 700 })).answer;
+  const growing = words(dailySales({ days: 364, change: (i) => 1 + i / 700 })).moves[0]!;
   expect(growing.title).toBe('Increasing');
   expect(growing.text).toMatch(/^By about [\d.]+% a month \(between [\d.]+% and [\d.]+%\)\.$/);
 });
 
 test('a flat chart says what could still fit', () => {
-  const trend = words(dailySales({ days: 60 })).facts.find(({ about }) => about === 'trend')!;
+  const trend = words(dailySales({ days: 60 })).moves[0]!;
   expect(trend.title).toMatch(/Steady|No clear trend/);
   expect(trend.text).toMatch(/between .*% lower and .*% higher by the end of the chart/);
 });
 
 describe('when it can’t tell, it says why', () => {
   const { columns, rows } = dailySales({ days: 98 });
-  const answer = (data: ChartData, chart = config) => {
-    const { title, text } = words(data, {}, chart).answer;
+  const limit = (data: ChartData) => {
+    const { title, text } = words(data).limit!;
     return [title, text];
   };
   test('too little history', () => {
-    expect(answer(dailySales({ days: 19 }))).toEqual([
+    expect(limit(dailySales({ days: 19 }))).toEqual([
       'Can’t tell',
       'Needs 28 days to say what’s normal. This chart has 19.',
     ]);
   });
   test('no dates', () => {
     const named = { columns: [{ name: 'day', type: 'text' }, columns[1]!], rows: rows.map(([, y], i) => [`Shop ${i}`, y!]) };
-    expect(answer(named)).toEqual(['Can’t tell', 'The X axis has no dates, so there’s nothing to compare over time.']);
+    expect(limit(named)).toEqual(['Can’t tell', 'The X axis has no dates, so there’s nothing to compare over time.']);
     expect(words(named).summary[2]![1]).toMatch(/, Shop \d+$/);
   });
   test('the same value every day', () => {
-    expect(answer({ columns, rows: rows.map(([day]) => [day!, '120']) })).toEqual(['No change', 'Every value is $120.']);
+    expect(limit({ columns, rows: rows.map(([day]) => [day!, '120']) })).toEqual(['No change', 'Every value is $120.']);
   });
   test('cut off', () => {
-    expect(answer({ columns, rows, truncated: true })[1]).toMatch(/more rows than Glint loads/);
+    expect(limit({ columns, rows, truncated: true })[1]).toMatch(/more rows than Glint loads/);
   });
   test('days without rows', () => {
     const some = { columns, rows: rows.filter((_, i) => i % 3 === 0) };
-    expect(answer(some)[1]).toMatch(/^\d+ of \d+ dates have no row\. Count them as 0/);
+    expect(limit(some)[1]).toMatch(/^\d+ of \d+ dates have no row\. Count them as 0/);
   });
   test('several values for a day', () => {
-    expect(answer({ columns, rows: [...rows, rows[3]!] })[1]).toMatch(/^There are several values for Thursday, March 5\./);
+    expect(limit({ columns, rows: [...rows, rows[3]!] })[1]).toMatch(/^There are several values for Thursday, March 5\./);
   });
 });
 

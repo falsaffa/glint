@@ -91,7 +91,7 @@ fn main() {
                 share(&all, |a| a.values.iter().any(|v| v.far)),
                 share(&all, |a| a.change.is_some()),
                 outside,
-                share(&all, |a| a.patterns.iter().any(|p| p.kind == PatternKind::PartOfMonth)),
+                share(&all, |a| a.patterns.iter().any(|p| p.kind == PatternKind::WeekOfMonth && p.clear)),
                 share(&all, |a| a.limit == Some(Limit::Wanders)),
                 share(&all, |a| a.values.first().is_some_and(|v| v
                     .high

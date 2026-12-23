@@ -91,7 +91,10 @@ type Change struct {
 }
 
 type Pattern struct {
-	Kind  string `json:"kind"`
+	Kind    string `json:"kind"`
+	Repeats bool   `json:"repeats"`
+	// Clear is whether chance hardly explains the differences.
+	Clear bool   `json:"clear"`
 	Parts []Part `json:"parts"`
 }
 

@@ -236,12 +236,14 @@ enum PatternKind {
   PATTERN_KIND_UNSPECIFIED = 0;
   PATTERN_KIND_DAY_OF_WEEK = 1;
   PATTERN_KIND_HOUR_OF_DAY = 2;
-  PATTERN_KIND_PART_OF_MONTH = 3;
+  // Days 1 to 7, 8 to 14, and so on.
+  PATTERN_KIND_WEEK_OF_MONTH = 3;
   PATTERN_KIND_MONTH_OF_YEAR = 4;
+  PATTERN_KIND_QUARTER_OF_YEAR = 5;
 }
 
 message PatternPart {
-  // Such as "Monday", "14:00", "days 1 to 10", or "January".
+  // Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
   string part = 1;
   // How far values usually are from the average.
   double amount_from_average = 2;

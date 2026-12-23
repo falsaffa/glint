@@ -2,7 +2,7 @@ import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Tabs, Text, Title }
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
-import type { AnalyzeSettings, Span } from '../../charts/analyze/analysis';
+import type { AnalyzeSettings } from '../../charts/analyze/analysis';
 import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
 import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
 import { ChartEditor } from '../../charts/ChartEditor';
@@ -29,12 +29,11 @@ function ExampleEditor({ example: { id, about, config, data } }: { example: Exam
   const [draft, setDraft] = useState(() => draftFromConfig(config));
   const [tab, setTab] = useState<string | null>('chart');
   const [chosen, setChosen] = useState<AnalyzeSettings | null>(null);
-  const [marked, setMarked] = useState<Span | null>(null);
   const checked = useMemo(() => checkDraft(draft, data), [draft, data]);
   const drawn = checked.drawable?.config;
   const analyze = useMemo(
-    () => (tab === 'analyze' && drawn ? { settings: analyzeSettings(drawn, chosen, true), marked } : null),
-    [tab, drawn, chosen, marked],
+    () => (tab === 'analyze' && drawn ? analyzeSettings(drawn, chosen, true) : null),
+    [tab, drawn, chosen],
   );
 
   return (
@@ -78,8 +77,6 @@ function ExampleEditor({ example: { id, about, config, data } }: { example: Exam
                 <AnalyzePanel
                   {...checked.drawable}
                   {...analyzeControls(checked.drawable.config, chosen, setChosen, (next) => setDraft(draftFromConfig(next)))}
-                  marked={marked}
-                  onMark={setMarked}
                 />
               )}
             </Tabs.Panel>

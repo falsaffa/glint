@@ -1,6 +1,6 @@
 import { Alert, Button, Center, Stack, Text, Tooltip } from '@mantine/core';
 import { createSelector } from '@reduxjs/toolkit';
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 
 import { AnalyzePanel } from '../../charts/analyze/AnalyzePanel';
 import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
@@ -12,7 +12,7 @@ import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { countInSql } from './countInSql';
-import { analyzeChanged, chartEdited, datesMarked, sqlCounted } from './querySlice';
+import { analyzeChanged, chartEdited, sqlCounted } from './querySlice';
 
 /*
  * The two halves of the chart view: the editor beside the SQL, and the chart
@@ -78,12 +78,12 @@ interface QueryChartProps {
 /** The chart, with the lines it keeps, or while Analyze is open, those chosen there. */
 export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
   const { data, chart, cutOff } = useAppSelector(selectChart);
-  const { analyze: chosen, marked } = useAppSelector((state) => state.query);
+  const chosen = useAppSelector((state) => state.query.analyze);
   const timeZone = useTimeZone();
   const config = chart?.checked.drawable?.config;
   const analyze = useMemo(
-    () => (analyzing && config ? { settings: analyzeSettings(config, chosen, canKeep), marked } : null),
-    [analyzing, config, chosen, canKeep, marked],
+    () => (analyzing && config ? analyzeSettings(config, chosen, canKeep) : null),
+    [analyzing, config, chosen, canKeep],
   );
   if (data?.rows.length === 0) {
     return <Message>The query returned no rows, so there’s nothing to draw.</Message>;
@@ -116,9 +116,8 @@ function useTimeZone() {
 export function QueryAnalysis({ canKeep }: { canKeep: boolean }) {
   const dispatch = useAppDispatch();
   const { data, chart } = useAppSelector(selectChart);
-  const { analyze: chosen, marked } = useAppSelector((state) => state.query);
+  const chosen = useAppSelector((state) => state.query.analyze);
   const timeZone = useTimeZone();
-  useEffect(() => () => void dispatch(datesMarked(null)), [dispatch]);
 
   if (!data || !chart) {
     return <Message>Run a query to analyze its chart.</Message>;
@@ -137,8 +136,6 @@ export function QueryAnalysis({ canKeep }: { canKeep: boolean }) {
         canKeep ? (config) => dispatch(chartEdited(draftFromConfig(config))) : null,
       )}
       timeZone={timeZone}
-      marked={marked}
-      onMark={(span) => dispatch(datesMarked(span))}
     />
   );
 }

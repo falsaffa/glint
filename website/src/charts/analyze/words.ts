@@ -1,34 +1,27 @@
 import type { SeriesChartConfig } from '../config';
 import { amountFormatter, formatTime, parseTime } from '../format';
-import type { Analysis, Change, Judged, Limit, LineName, Note, Pattern, Period, Range, Span, Step, Trend } from './analysis';
+import type { Analysis, Change, Limit, LineName, Note, Pattern, Range, Step, Trend } from './analysis';
 
 /*
- * Puts an analysis into words. They say what's different, higher, lower,
- * increasing, or decreasing, and never whether that's good or bad.
+ * Puts an analysis into words. They say what's higher, lower, increasing, or
+ * decreasing, and never whether that's good or bad. The chart itself shows which
+ * values are outside what's expected.
  */
 
 /** One thing to say, with a title of a word or a few. */
 export interface Fact {
-  about: 'limit' | 'latest' | 'value' | 'change' | 'trend';
   title: string;
   text: string;
-  /** The dates it's about, which can be marked on the chart. */
-  span?: Span;
 }
 
 export interface Words {
-  /** What matters most, for the top. */
-  answer: Fact;
-  /** The rest of what's known about change over time. */
-  facts: Fact[];
-  /** What the confidence means for this chart. Null if it can't be told. */
+  /** Why nothing can be said about change over time, if it can't. */
+  limit: Fact | null;
+  /** How values move: to another level, or along a trend. */
+  moves: Fact[];
+  /** What the confidence means for this chart. Null if values aren't judged. */
   confidence: string | null;
-  /** How many values are outside the range, and how many to expect. Null if values aren't judged. */
-  outside: string | null;
   patterns: PatternWords[];
-  /** The latest calendar weeks and months, newest first. */
-  weeks: PeriodWords[];
-  months: PeriodWords[];
   summary: [name: string, value: string][];
   /** Why the average and median differ, if they do. */
   pulled: string | null;
@@ -36,22 +29,17 @@ export interface Words {
   notes: string[];
 }
 
+/** A way to compare dates, such as by the day of the week. */
 export interface PatternWords {
+  kind: Pattern['kind'];
   title: string;
-  text: string;
-  /** What shows every part. */
-  more: string;
+  /** Why it can't be shown for this chart, in a few words. */
+  missing: string | null;
+  /** What one part is, such as "Day". */
+  part: string;
   parts: [name: string, difference: string][];
-}
-
-/** A week or month, compared with what was expected of it. */
-export interface PeriodWords {
-  name: string;
-  /** Such as "Higher" or "As expected". */
-  place: string;
-  different: boolean;
-  text: string;
-  span: Span;
+  /** Why its differences may mean nothing, if so. */
+  doubt: string | null;
 }
 
 /** How the values of one chart are written. */
@@ -59,11 +47,10 @@ export interface Writer {
   amount: (value: number) => string;
   /** A date, or whatever X holds. */
   date: (at: string) => string;
-  /** A whole week or month, or the last 7 days. */
-  period: (period: Period) => string;
 }
 
 const each: Record<Step, string> = { hour: 'an hour', day: 'a day', week: 'a week', month: 'a month' };
+const fromFinest: Step[] = ['hour', 'day', 'week', 'month'];
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** A share without its sign, such as "14%", "4.3%", or "0.2%". */
@@ -93,84 +80,43 @@ export function writer(analysis: Analysis, config: SeriesChartConfig): Writer {
     }
     return formatTime(time, `dddd, MMMM D${year}${at.includes('T') ? ', HH:mm' : ''}`);
   };
-  const period = ({ kind, from, to }: Period) => {
-    const [start, end] = [parseTime(from)!, parseTime(to)!];
-    if (step === 'week' || step === 'month') {
-      return date(from);
-    }
-    if (kind === 'month') {
-      return formatTime(start, 'MMMM YYYY');
-    }
-    const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-    return `${formatTime(start, 'MMMM D')} to ${formatTime(end, sameMonth ? `D${year}` : `MMMM D${year}`)}`;
-  };
-  return { amount, date, period };
+  return { amount, date };
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const plural = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
-const isMarked = (value: Judged) => value.place === 'above' || value.place === 'below';
 
 export function describe(analysis: Analysis, config: SeriesChartConfig): Words {
   const write = writer(analysis, config);
-  const facts = findFacts(analysis, write);
-  const periods = (kind: Period['kind']) =>
-    analysis.periods.filter((period) => period.kind === kind).map((period) => describePeriod(period, analysis.step!, write));
   return {
-    answer: facts[0]!,
-    facts: facts.slice(1),
+    limit: findLimit(analysis, write),
+    moves: findMoves(analysis, write),
     confidence: describeConfidence(analysis, write),
-    outside: describeOutside(analysis),
-    patterns: analysis.patterns.map((pattern) => describePattern(pattern, write)),
-    weeks: periods('week'),
-    months: periods('month'),
+    patterns: describePatterns(analysis, write),
     summary: summarize(analysis, write),
     pulled: analysis.summary?.pulled
       ? `A few ${analysis.summary.average > analysis.summary.median ? 'large' : 'small'} values pull the average away from the median, so the median says more about a typical value.`
       : null,
-    notes: analysis.notes.map((note) => describeNote(note, analysis, write)),
+    notes: [
+      ...describeLeftOut(analysis),
+      ...analysis.notes.map((note) => describeNote(note, analysis, write)),
+    ],
   };
 }
 
-/** Everything to say about change over time. What matters most comes first. */
-function findFacts(analysis: Analysis, write: Writer): Fact[] {
-  const { problem, limit, latest, values, change, trend } = analysis;
+function findLimit(analysis: Analysis, write: Writer): Fact | null {
+  const { problem, limit } = analysis;
   if (problem) {
-    return [{ about: 'limit', title: 'Can’t tell', text: problems[problem] }];
+    return { title: 'Can’t tell', text: problems[problem] };
   }
-  if (limit) {
-    const text = describeLimit(limit, analysis, write);
-    return [{ about: 'limit', title: limit.code === 'constant' ? 'No change' : 'Can’t tell', text }];
-  }
-  const moves = trend?.direction === 'increasing' || trend?.direction === 'decreasing';
-  const different = latest !== null && latest.place !== 'inside';
-  const last = values.at(-1);
-  // A low day at the end of a low week adds nothing, and with one value for each week, they're the same.
-  const lastStandsOut = last?.far && !(different && last.place === latest.place);
-  const single = analysis.step === 'week' || analysis.step === 'month';
+  return limit && { title: limit.code === 'constant' ? 'No change' : 'Can’t tell', text: describeLimit(limit, analysis, write) };
+}
 
-  const latestFact: Fact | null = latest && {
-    about: 'latest',
-    title: different ? 'Different' : 'As expected',
-    text: describeLatest(latest, analysis.step!, write),
-    span: { from: latest.from, to: latest.to },
-  };
-  // The analysis leaves a different last period out of the trend.
-  const uncounted = single ? `The latest ${analysis.step} isn’t counted.` : 'The last 7 days aren’t counted.';
-  const trendFact: Fact | null = trend && {
-    about: 'trend',
-    title: directions[trend.direction],
-    text: different ? `${describeTrend(trend, write)} ${uncounted}` : describeTrend(trend, write),
-  };
-  const facts = [
-    different && latestFact,
-    lastStandsOut && { about: 'value' as const, title: 'Different', text: describeValue(last, write), span: { from: last.at, to: last.at } },
-    change && { about: 'change' as const, title: 'Changed', text: describeChange(change, write), span: { from: change.at, to: last!.at } },
-    moves && trendFact,
-    !different && latestFact,
-    !moves && trendFact,
-  ].filter((fact) => !!fact);
-  return facts.length > 0 ? facts : [{ about: 'latest', title: 'As expected', text: 'Nothing stands out.' }];
+function findMoves({ change, trend }: Analysis, write: Writer): Fact[] {
+  return [
+    change && { title: 'Changed', text: describeChange(change, write) },
+    trend && { title: directions[trend.direction], text: describeTrend(trend, write) },
+  ].filter((fact) => fact !== null);
 }
 
 const directions: Record<Trend['direction'], string> = {
@@ -244,41 +190,6 @@ function describeChange({ at, before, after, share }: Change, write: Writer): st
   return `Since about ${write.date(at)}, values have been around ${size} ${after > before ? 'higher' : 'lower'}.`;
 }
 
-function describeLatest(latest: Period, step: Step, write: Writer): string {
-  const { average, low, high, place } = latest;
-  const range = `${write.amount(low)} to ${write.amount(high)}`;
-  const only = latest.count < latest.of ? ` Only ${latest.count} of ${latest.of} have a value.` : '';
-  const [name, verb] =
-    step === 'week' || step === 'month'
-      ? [`The latest ${step}, ${write.period(latest)},`, 'was']
-      : [`The last 7 days, ${write.period(latest)},`, 'averaged'];
-  const amount = verb === 'was' ? write.amount(average) : `${write.amount(average)} ${each[step]}`;
-  if (place === 'inside') {
-    return `${name} ${verb} ${amount}, and ${range} is expected.${only}`;
-  }
-  const side = place === 'above' ? 'Higher' : 'Lower';
-  return `${side} than expected. ${name} ${verb} ${amount}, where ${range} is expected.${only}`;
-}
-
-function describePeriod(period: Period, step: Step, write: Writer): PeriodWords {
-  const { place, average, low, high, count, of, from, to } = period;
-  const only = count < of ? `, with ${count} of ${of} values` : '';
-  return {
-    name: write.period(period),
-    place: { inside: 'As expected', above: 'Higher', below: 'Lower' }[place],
-    different: place !== 'inside',
-    text: `${write.amount(average)} ${each[step]}${only}. ${write.amount(low)} to ${write.amount(high)} is expected.`,
-    span: { from, to },
-  };
-}
-
-/** Such as "Tuesday, November 24 was far below the expected range: $1,900, where $4,100 to $8,300 is expected." */
-export function describeValue(value: Judged, write: Writer): string {
-  const side = `${value.far ? 'far ' : ''}${value.place}`;
-  const place = value.place === 'inside' ? 'within' : side;
-  return `${capital(write.date(value.at))} was ${place} the expected range: ${write.amount(value.value)}, where ${write.amount(value.low!)} to ${write.amount(value.high!)} is expected.`;
-}
-
 function describeTrend({ direction, per, amount, share, overall }: Trend, write: Writer): string {
   const size = share ? percent : (value: number) => write.amount(Math.abs(value));
   const rate = share ?? amount;
@@ -297,60 +208,76 @@ function describeTrend({ direction, per, amount, share, overall }: Trend, write:
     : `Values vary too much to say. Anything between ${change(range.low)} and ${change(range.high)} ${over} fits them.`;
 }
 
-function describeConfidence({ settings, latest, step }: Analysis, write: Writer): string | null {
-  if (!settings || !latest || !step) {
+/** How far off a value has to be, which is about the same for each of them, as a share of what's expected. */
+function describeConfidence({ settings, values, step }: Analysis, write: Writer): string | null {
+  const ranges = values.flatMap(({ expected, low, high }) => (low === null || high === null ? [] : [{ expected, low, high }]));
+  if (!settings || !step || ranges.length === 0) {
     return null;
   }
-  const off = (latest.high - latest.low) / 2;
-  const period = step === 'month' ? 'a month' : 'a week';
-  const size = latest.expected > 0 && latest.low >= 0 ? percent(off / latest.expected) : write.amount(off);
-  return `At ${settings.confidence}%, ${period} has to be about ${size} off to count as different.`;
+  const middle = (sizes: number[]) => sizes.sort((a, b) => a - b)[Math.floor(sizes.length / 2)]!;
+  const size = ranges.every(({ expected, low }) => expected > 0 && low >= 0)
+    ? percent(middle(ranges.map(({ expected, low, high }) => (high - low) / 2 / expected)))
+    : write.amount(middle(ranges.map(({ low, high }) => (high - low) / 2)));
+  return `At ${settings.confidence}%, ${each[step]} has to be about ${size} off to be outside the expected range.`;
 }
 
-function describeOutside({ values, outsideByChance, step }: Analysis): string | null {
-  if (outsideByChance === null || !step) {
-    return null;
-  }
-  const count = values.filter(isMarked).length;
-  const chance = Math.round(outsideByChance);
-  const expected = chance < 1 ? 'Fewer than 1' : `About ${chance}`;
-  return `${count === 0 ? 'None' : count.toLocaleString()} of ${plural(values.length, step)} ${count === 1 ? 'is' : 'are'} outside the expected range. ${expected} would be outside by chance.`;
-}
-
-const patternNames: Record<Pattern['kind'], [title: string, part: string]> = {
-  weekday: ['Day of the week', 'day'],
-  hour: ['Hour of the day', 'hour'],
-  partOfMonth: ['Part of the month', 'part'],
-  month: ['Month of the year', 'month'],
-};
+/** Each way to compare dates, and the longest step that values can have for it. */
+const ways: { kind: Pattern['kind']; title: string; part: string; upTo: Step }[] = [
+  { kind: 'weekday', title: 'Day of the week', part: 'Day', upTo: 'day' },
+  { kind: 'hour', title: 'Hour of the day', part: 'Hour', upTo: 'hour' },
+  { kind: 'weekOfMonth', title: 'Week of the month', part: 'Days', upTo: 'week' },
+  { kind: 'month', title: 'Month', part: 'Month', upTo: 'month' },
+  { kind: 'quarter', title: 'Quarter', part: 'Quarter', upTo: 'month' },
+];
 
 function partName(kind: Pattern['kind'], part: number): string {
   switch (kind) {
     case 'weekday':
-      return `${weekdays[part - 1]!}s`;
+      return weekdays[part - 1]!;
     case 'hour':
       return `${String(part).padStart(2, '0')}:00`;
-    case 'partOfMonth':
-      return ['Days 1 to 10', 'Days 11 to 20', 'Days 21 to the end'][part - 1]!;
+    case 'weekOfMonth':
+      return part < 5 ? `${part * 7 - 6} to ${part * 7}` : '29 to the end';
     case 'month':
       return formatTime(Date.UTC(2000, part - 1, 1), 'MMMM');
+    case 'quarter':
+      return `Q${part}`;
   }
 }
 
-function describePattern({ kind, parts }: Pattern, write: Writer): PatternWords {
+/** Every way to compare dates, so that one that this chart can't have says why. */
+function describePatterns({ patterns, step }: Analysis, write: Writer): PatternWords[] {
+  if (patterns.length === 0 || !step) {
+    return [];
+  }
   const difference = ({ amount, share }: Pattern['parts'][number]) => {
     const text = share === null ? write.amount(Math.abs(amount)) : percent(share);
     const none = text === (share === null ? write.amount(0) : percent(0));
-    return none ? 'usual' : `${text} ${amount < 0 ? 'lower' : 'higher'}`;
+    return none ? 'About average' : `${text} ${amount < 0 ? 'lower' : 'higher'}`;
   };
-  const sorted = [...parts].sort((a, b) => b.amount - a.amount);
-  const [highest, lowest] = [sorted[0]!, sorted.at(-1)!];
-  return {
-    title: patternNames[kind][0],
-    more: `Show each ${patternNames[kind][1]}`,
-    text: `${partName(kind, highest.part)} are usually ${difference(highest)} than average, and ${partName(kind, lowest.part).replace('Days', 'days')} ${difference(lowest)}.`,
-    parts: parts.map((part) => [partName(kind, part.part), difference(part)]),
-  };
+  return ways
+    .filter(({ kind }) => kind !== 'hour' || step === 'hour')
+    .map(({ kind, title, part, upTo }) => {
+      const found = patterns.find((pattern) => pattern.kind === kind);
+      const tooCoarse = fromFinest.indexOf(step) > fromFinest.indexOf(upTo);
+      return {
+        kind,
+        title,
+        part,
+        missing: found ? null : tooCoarse ? `needs ${upTo === 'day' ? 'daily' : 'weekly'} values` : 'too few values',
+        parts: found?.parts.map((one) => [partName(kind, one.part), difference(one)] as [string, string]) ?? [],
+        doubt: found ? describeDoubt(found) : null,
+      };
+    });
+}
+
+function describeDoubt({ kind, repeats, clear }: Pattern): string | null {
+  if (!repeats) {
+    return kind === 'weekOfMonth'
+      ? 'With under 3 months of values, this may not be a pattern.'
+      : 'With under 2 years of values, this can be a trend rather than a pattern.';
+  }
+  return clear ? null : 'Differences this small could be chance.';
 }
 
 function summarize({ summary }: Analysis, write: Writer): Words['summary'] {
@@ -365,6 +292,18 @@ function summarize({ summary }: Analysis, write: Writer): Words['summary'] {
     ['Lowest', extreme(summary.lowest)],
     ['Highest', extreme(summary.highest)],
     ['Middle half', `${write.amount(summary.middleLow)} to ${write.amount(summary.middleHigh)}`],
+  ];
+}
+
+/** The analysis leaves a different last period out of what's normal, so that it isn't taken for a trend. */
+function describeLeftOut({ latest, step }: Analysis): string[] {
+  if (!latest || latest.place === 'inside') {
+    return [];
+  }
+  return [
+    step === 'week' || step === 'month'
+      ? `The latest ${step} is outside what’s expected, so the trend and patterns leave it out.`
+      : 'The last 7 days are outside what’s expected, so the trend and patterns leave them out.',
   ];
 }
 

@@ -29,12 +29,6 @@ export interface AnalyzeSettings extends Choices {
   show: LineName[];
 }
 
-/** A stretch of dates, from the first value in it to the last. */
-export interface Span {
-  from: string;
-  to: string;
-}
-
 export const firstSettings: AnalyzeSettings = { show: ['range', 'outside', 'trend'] };
 
 export interface AnalysisRequest {
@@ -127,7 +121,11 @@ export interface Change {
 }
 
 export interface Pattern {
-  kind: 'weekday' | 'hour' | 'partOfMonth' | 'month';
+  kind: 'weekday' | 'hour' | 'weekOfMonth' | 'month' | 'quarter';
+  /** Whether the chart is long enough to tell a pattern from something that happened once. */
+  repeats: boolean;
+  /** Whether chance hardly explains the differences. */
+  clear: boolean;
   parts: { part: number; amount: number; share: number | null }[];
 }
 

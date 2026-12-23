@@ -120,7 +120,7 @@ for (const mode of ['light', 'dark'] as const) {
       });
     }
 
-    test('Daily sales, with every line from Analyze and a week marked', async ({ page }) => {
+    test('Daily sales, with every line from Analyze', async ({ page }) => {
       await page.goto('/playground/charts/simple-bar');
       await expect(page.locator('canvas').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -130,8 +130,6 @@ for (const mode of ['light', 'dark'] as const) {
       for (const line of ['Average', 'Median']) {
         await panel.getByRole('switch', { name: line }).click();
       }
-      await panel.getByRole('button', { name: 'Show all 12' }).click();
-      await panel.getByRole('button', { name: /^April 6 to 12/ }).click();
       await page.mouse.move(0, 0);
       await expect(page.getByRole('img', { name: /chart of sales/ })).toHaveScreenshot(`daily-sales-analyzed-${mode}.png`);
     });

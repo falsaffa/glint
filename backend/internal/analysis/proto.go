@@ -55,7 +55,8 @@ var (
 	}
 	patternKinds = map[string]glintv1.PatternKind{
 		"weekday": glintv1.PatternKind_PATTERN_KIND_DAY_OF_WEEK, "hour": glintv1.PatternKind_PATTERN_KIND_HOUR_OF_DAY,
-		"partOfMonth": glintv1.PatternKind_PATTERN_KIND_PART_OF_MONTH, "month": glintv1.PatternKind_PATTERN_KIND_MONTH_OF_YEAR,
+		"weekOfMonth": glintv1.PatternKind_PATTERN_KIND_WEEK_OF_MONTH, "month": glintv1.PatternKind_PATTERN_KIND_MONTH_OF_YEAR,
+		"quarter": glintv1.PatternKind_PATTERN_KIND_QUARTER_OF_YEAR,
 	}
 	missingDates = map[string]glintv1.MissingDates{
 		"skip": glintv1.MissingDates_MISSING_DATES_LEFT_OUT, "zero": glintv1.MissingDates_MISSING_DATES_COUNTED_AS_ZERO,
@@ -114,6 +115,10 @@ func (a *Analysis) ToProto() *glintv1.ChartAnalysis {
 		out.LastingChange = &glintv1.LastingChange{SinceAbout: c.At, LevelBefore: c.Before, LevelAfter: c.After, Percent: percent(c.Share)}
 	}
 	for _, p := range a.Patterns {
+		// The tab shows the others too, but says that they could be chance.
+		if !p.Clear {
+			continue
+		}
 		pattern := &glintv1.ValuePattern{Kind: patternKinds[p.Kind]}
 		for _, part := range p.Parts {
 			pattern.Parts = append(pattern.Parts, &glintv1.PatternPart{
@@ -188,8 +193,13 @@ func partName(kind string, part int) string {
 		return time.Weekday(part % 7).String()
 	case "hour":
 		return fmt.Sprintf("%02d:00", part)
-	case "partOfMonth":
-		return [...]string{"days 1 to 10", "days 11 to 20", "days 21 to the end"}[part-1]
+	case "weekOfMonth":
+		if part == 5 {
+			return "days 29 to the end"
+		}
+		return fmt.Sprintf("days %d to %d", part*7-6, part*7)
+	case "quarter":
+		return fmt.Sprintf("Q%d", part)
 	}
 	return time.Month(part).String()
 }

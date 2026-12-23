@@ -1,7 +1,7 @@
 import { Alert, Box, Center, List, Loader, Stack } from '@mantine/core';
 import { lazy, memo, Suspense, useMemo } from 'react';
 
-import type { AnalyzeSettings, Span } from './analyze/analysis';
+import type { AnalyzeSettings } from './analyze/analysis';
 import { hourNow } from './analyze/clock';
 import { keptSettings } from './analyze/kept';
 import { makeOverlay, type Overlay } from './analyze/overlay';
@@ -24,17 +24,13 @@ interface Props {
   height?: number | 'fill';
   /** The least height to fill, in pixels. */
   minHeight?: number;
-  /** What to draw of an analysis, while Analyze is open. Otherwise, it's what the chart keeps. */
-  analyze?: ChartAnalysis | null;
+  /**
+   * What to draw of an analysis, while Analyze is open. Otherwise, it's what the
+   * chart keeps. Keep it the same between renders, such as with useMemo.
+   */
+  analyze?: AnalyzeSettings | null;
   /** The time zone of the chart's database, if it's known, to tell which day isn't over. */
   timeZone?: string;
-}
-
-/** Keep it the same between renders, such as with useMemo. */
-export interface ChartAnalysis {
-  settings: AnalyzeSettings;
-  /** Dates to mark, chosen under Analyze. */
-  marked?: Span | null;
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
@@ -42,25 +38,24 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
   // The lines appear once they're worked out. Until then, the chart is drawn without them.
-  const settings = analyze?.settings ?? keptSettings(config);
+  const settings = analyze ?? keptSettings(config);
   const { show } = settings ?? {};
-  const marked = analyze?.marked;
   const exactly = !analyze;
   const now = hourNow(timeZone);
   const request = useMemo(() => {
-    if (!settings || config.type !== 'series' || (settings.show.length === 0 && !marked)) {
+    if (!settings || config.type !== 'series' || settings.show.length === 0) {
       return null;
     }
     return makeRequest(config, data, now, settings, exactly);
-  }, [config, data, now, settings, marked, exactly]);
+  }, [config, data, now, settings, exactly]);
   const state = useAnalysis(request);
   const analysis = state?.status === 'done' ? state.analysis : null;
   const overlay = useMemo(
     () =>
       analysis && show && resolved.ok && resolved.value.type === 'series'
-        ? makeOverlay(resolved.value, analysis, show, marked)
+        ? makeOverlay(resolved.value, analysis, show)
         : null,
-    [analysis, show, marked, resolved],
+    [analysis, show, resolved],
   );
   const option = useMemo(
     () =>

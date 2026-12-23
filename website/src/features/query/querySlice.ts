@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { chartClient, dashboardClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import type { AnalyzeSettings, Span } from '../../charts/analyze/analysis';
+import type { AnalyzeSettings } from '../../charts/analyze/analysis';
 import type { DistributionChartConfig } from '../../charts/config';
 import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
@@ -147,8 +147,6 @@ interface QueryState {
   chart: ChartDraft | null;
   /** What's chosen under Analyze for this viewing, once it is. It isn't a change to the chart. */
   analyze: AnalyzeSettings | null;
-  /** The dates marked on the chart from Analyze, until it closes. */
-  marked: Span | null;
   /**
    * What the SQL was before and after counting its values, and the column that
    * has the counts. `inside` is whether the filters' conditions are inside it.
@@ -171,7 +169,6 @@ const initialState: QueryState = {
   view: 'table',
   chart: null,
   analyze: null,
-  marked: null,
   counting: null,
   filters: noFilters,
 };
@@ -387,13 +384,6 @@ const querySlice = createSlice({
     analyzeChanged: (state, { payload }: PayloadAction<AnalyzeSettings>) => {
       state.analyze = payload;
     },
-    /** Marks some dates on the chart, and shows the chart if it isn't there. */
-    datesMarked: (state, { payload }: PayloadAction<Span | null>) => {
-      state.marked = payload;
-      if (payload) {
-        state.view = 'chart';
-      }
-    },
     nameChanged: (state, { payload }: PayloadAction<string>) => {
       state.name = payload;
     },
@@ -410,7 +400,6 @@ const querySlice = createSlice({
       state.counting = null;
       restore(state, payload);
       state.analyze = null;
-      state.marked = null;
       state.running = null;
       state.ranOn = null;
       state.outcome = null;
@@ -605,7 +594,6 @@ export const {
   viewChanged,
   chartEdited,
   analyzeChanged,
-  datesMarked,
   runDiscarded,
   nameChanged,
   descriptionChanged,

@@ -3,20 +3,29 @@ import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
 import { barColor, expect, samples, test } from '../support/test.ts';
 
-test('a chart whose last week is lower says so under Analyze', async ({ page, data }) => {
+test('Analyze shows a chart’s patterns and summary, and its lines on the chart', async ({ page, data }) => {
   const chart = await data.chart('Daily sales', samples.daily);
   await page.goto(`/charts/${chart.id}`);
   await expectDrawn(page.getByRole('img', { name: /bar chart of sales by day/ }), barColor);
   await page.getByRole('tab', { name: 'Analyze' }).click();
 
   const panel = page.getByRole('tabpanel', { name: 'Analyze' });
-  await expect(panel.getByRole('heading', { name: 'Different' })).toBeVisible();
-  await expect(panel.getByText(/^Lower than expected\. The last 7 days, April 6 to 12, averaged/)).toBeVisible();
-  await expect(panel.getByText(/^At 95%, a week has to be about [\d.]+% off to count as different\.$/)).toBeVisible();
+  await expect(panel.getByRole('table', { name: 'Summary' }).getByText('Average')).toBeVisible();
+  await expect(panel.getByText(/^At 95%, a day has to be about [\d.]+% off to be outside the expected range\.$/)).toBeVisible();
 
-  const week = panel.getByRole('button', { name: /^April 6 to 12 Lower/ });
-  await week.click();
-  await expect(week).toHaveAttribute('aria-pressed', 'true');
+  // Each way to compare has its own table.
+  const compareBy = panel.getByRole('combobox', { name: 'Compare by' });
+  await expect(compareBy).toHaveValue('Day of the week');
+  await expect(panel.getByRole('table', { name: 'Day of the week' }).getByRole('row', { name: /^Saturday [\d.]+% higher$/ })).toBeVisible();
+  for (const [name, row] of [
+    ['Week of the month', /^1 to 7 /],
+    ['Month', /^January /],
+    ['Quarter', /^Q1 /],
+  ] as const) {
+    await compareBy.click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await expect(panel.getByRole('table', { name }).getByRole('row', { name: row })).toBeVisible();
+  }
 
   // Its lines are on the chart, which hasn't changed.
   const range = panel.getByRole('switch', { name: 'Expected range' });
@@ -26,7 +35,7 @@ test('a chart whose last week is lower says so under Analyze', async ({ page, da
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
 
   await panel.getByText('99%').click();
-  await expect(panel.getByText(/^At 99%, a week has to be about/)).toBeVisible();
+  await expect(panel.getByText(/^At 99%, a day has to be about/)).toBeVisible();
   await page.keyboard.press('Shift+Tab');
   await expect(panel.getByRole('img', { name: 'What confidence means' })).toBeFocused();
   await expect(page.getByText(/about 1 in 20 by chance/)).toBeVisible();
@@ -42,7 +51,7 @@ test('someone who can only view a chart can analyze it too', async ({ request, d
   await viewerPage.goto(`/charts/${chart.id}`);
   await expectDrawn(viewerPage.getByRole('img', { name: /bar chart of sales by day/ }), barColor);
   await viewerPage.getByRole('button', { name: 'Analyze' }).click();
-  await expect(viewerPage.getByRole('heading', { name: 'Different' })).toBeVisible();
+  await expect(viewerPage.getByRole('table', { name: 'Day of the week' })).toBeVisible();
 });
 
 test('lines kept on a chart show when it opens again, and on a dashboard, until they’re taken off', async ({ page, data }) => {

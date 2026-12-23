@@ -385,11 +385,13 @@ func (RatePeriod) EnumDescriptor() ([]byte, []int) {
 type PatternKind int32
 
 const (
-	PatternKind_PATTERN_KIND_UNSPECIFIED   PatternKind = 0
-	PatternKind_PATTERN_KIND_DAY_OF_WEEK   PatternKind = 1
-	PatternKind_PATTERN_KIND_HOUR_OF_DAY   PatternKind = 2
-	PatternKind_PATTERN_KIND_PART_OF_MONTH PatternKind = 3
-	PatternKind_PATTERN_KIND_MONTH_OF_YEAR PatternKind = 4
+	PatternKind_PATTERN_KIND_UNSPECIFIED PatternKind = 0
+	PatternKind_PATTERN_KIND_DAY_OF_WEEK PatternKind = 1
+	PatternKind_PATTERN_KIND_HOUR_OF_DAY PatternKind = 2
+	// Days 1 to 7, 8 to 14, and so on.
+	PatternKind_PATTERN_KIND_WEEK_OF_MONTH   PatternKind = 3
+	PatternKind_PATTERN_KIND_MONTH_OF_YEAR   PatternKind = 4
+	PatternKind_PATTERN_KIND_QUARTER_OF_YEAR PatternKind = 5
 )
 
 // Enum value maps for PatternKind.
@@ -398,15 +400,17 @@ var (
 		0: "PATTERN_KIND_UNSPECIFIED",
 		1: "PATTERN_KIND_DAY_OF_WEEK",
 		2: "PATTERN_KIND_HOUR_OF_DAY",
-		3: "PATTERN_KIND_PART_OF_MONTH",
+		3: "PATTERN_KIND_WEEK_OF_MONTH",
 		4: "PATTERN_KIND_MONTH_OF_YEAR",
+		5: "PATTERN_KIND_QUARTER_OF_YEAR",
 	}
 	PatternKind_value = map[string]int32{
-		"PATTERN_KIND_UNSPECIFIED":   0,
-		"PATTERN_KIND_DAY_OF_WEEK":   1,
-		"PATTERN_KIND_HOUR_OF_DAY":   2,
-		"PATTERN_KIND_PART_OF_MONTH": 3,
-		"PATTERN_KIND_MONTH_OF_YEAR": 4,
+		"PATTERN_KIND_UNSPECIFIED":     0,
+		"PATTERN_KIND_DAY_OF_WEEK":     1,
+		"PATTERN_KIND_HOUR_OF_DAY":     2,
+		"PATTERN_KIND_WEEK_OF_MONTH":   3,
+		"PATTERN_KIND_MONTH_OF_YEAR":   4,
+		"PATTERN_KIND_QUARTER_OF_YEAR": 5,
 	}
 )
 
@@ -1538,7 +1542,7 @@ func (x *ValuePattern) GetParts() []*PatternPart {
 
 type PatternPart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Such as "Monday", "14:00", "days 1 to 10", or "January".
+	// Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
 	Part string `protobuf:"bytes,1,opt,name=part,proto3" json:"part,omitempty"`
 	// How far values usually are from the average.
 	AmountFromAverage float64 `protobuf:"fixed64,2,opt,name=amount_from_average,json=amountFromAverage,proto3" json:"amount_from_average,omitempty"`
@@ -1840,13 +1844,14 @@ const file_glint_v1_analysis_proto_rawDesc = "" +
 	"\x17RATE_PERIOD_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10RATE_PERIOD_WEEK\x10\x01\x12\x15\n" +
 	"\x11RATE_PERIOD_MONTH\x10\x02\x12\x14\n" +
-	"\x10RATE_PERIOD_YEAR\x10\x03*\xa7\x01\n" +
+	"\x10RATE_PERIOD_YEAR\x10\x03*\xc9\x01\n" +
 	"\vPatternKind\x12\x1c\n" +
 	"\x18PATTERN_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18PATTERN_KIND_DAY_OF_WEEK\x10\x01\x12\x1c\n" +
 	"\x18PATTERN_KIND_HOUR_OF_DAY\x10\x02\x12\x1e\n" +
-	"\x1aPATTERN_KIND_PART_OF_MONTH\x10\x03\x12\x1e\n" +
-	"\x1aPATTERN_KIND_MONTH_OF_YEAR\x10\x04*\xcb\x04\n" +
+	"\x1aPATTERN_KIND_WEEK_OF_MONTH\x10\x03\x12\x1e\n" +
+	"\x1aPATTERN_KIND_MONTH_OF_YEAR\x10\x04\x12 \n" +
+	"\x1cPATTERN_KIND_QUARTER_OF_YEAR\x10\x05*\xcb\x04\n" +
 	"\x10AnalysisNoteKind\x12\"\n" +
 	"\x1eANALYSIS_NOTE_KIND_UNSPECIFIED\x10\x00\x12/\n" +
 	"+ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT\x10\x01\x12:\n" +

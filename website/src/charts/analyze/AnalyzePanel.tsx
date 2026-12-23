@@ -14,18 +14,17 @@ import {
   Text,
   Title,
   Tooltip,
-  UnstyledButton,
 } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { InfoIcon } from '../../components/icons';
 import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
-import { lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName, type Span } from './analysis';
+import { lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName } from './analysis';
 import { chosenSeries, listSeries, makeRequest } from './request';
 import { hourNow } from './clock';
 import { useAnalysis } from './useAnalysis';
-import { describe, describeValue, stackedReason, writer, type Fact, type PatternWords, type PeriodWords } from './words';
+import { describe, stackedReason, type PatternWords } from './words';
 
 interface Props {
   config: ChartConfig;
@@ -34,14 +33,11 @@ interface Props {
   timeZone?: string;
   settings: AnalyzeSettings;
   onChange: (settings: AnalyzeSettings) => void;
-  /** The dates marked on the chart. They're never saved. */
-  marked: Span | null;
-  onMark: (span: Span | null) => void;
   /** Whether the lines are kept on the chart. Null for someone who can't change it. */
   keep: { on: boolean; onChange: (on: boolean, settings: AnalyzeSettings) => void } | null;
 }
 
-/** Says what a bar or line chart's values add up to: what's typical, expected, different, and changing. */
+/** Chooses what the chart shows of its analysis, and says what the chart can't: patterns, trends, and what's typical. */
 export function AnalyzePanel(props: Props) {
   const { config } = props;
   return (
@@ -57,7 +53,7 @@ export function AnalyzePanel(props: Props) {
   );
 }
 
-function SeriesPanel({ config, data, timeZone, settings, onChange, marked, onMark, keep }: Props & { config: SeriesChartConfig }) {
+function SeriesPanel({ config, data, timeZone, settings, onChange, keep }: Props & { config: SeriesChartConfig }) {
   const now = hourNow(timeZone);
   const series = useMemo(() => listSeries(config, data), [config, data]);
   const current = chosenSeries(series, settings);
@@ -100,7 +96,6 @@ function SeriesPanel({ config, data, timeZone, settings, onChange, marked, onMar
           config={config}
           show={settings.show}
           onChange={change}
-          marks={{ marked, onMark }}
           keep={keep && { on: keep.on, onChange: (on) => keep.onChange(on, whole) }}
         />
       )}
@@ -113,13 +108,10 @@ interface AnswersProps {
   config: SeriesChartConfig;
   show: LineName[];
   onChange: (settings: Partial<AnalyzeSettings>) => void;
-  marks: Marks;
   keep: { on: boolean; onChange: (on: boolean) => void } | null;
 }
 
-type Marks = Pick<Props, 'marked' | 'onMark'>;
-
-function Answers({ analysis, config, show, onChange, marks, keep }: AnswersProps) {
+function Answers({ analysis, config, show, onChange, keep }: AnswersProps) {
   const words = useMemo(() => describe(analysis, config), [analysis, config]);
   const { settings, limit, notes, step } = analysis;
   const missing =
@@ -129,13 +121,11 @@ function Answers({ analysis, config, show, onChange, marks, keep }: AnswersProps
 
   return (
     <>
-      <Box role="status">
-        <Title order={3}>{words.answer.title}</Title>
-        <Text size="sm" mt={4}>
-          {words.answer.text}
-        </Text>
-        <MarkButton fact={words.answer} marks={marks} />
-      </Box>
+      {words.limit && (
+        <Section title={words.limit.title}>
+          <Text size="sm">{words.limit.text}</Text>
+        </Section>
+      )}
 
       {compared && settings && (
         <ConfidenceChoice value={settings.confidence} onChange={(confidence) => onChange({ confidence })}>
@@ -167,31 +157,13 @@ function Answers({ analysis, config, show, onChange, marks, keep }: AnswersProps
         </Section>
       )}
 
-      {words.facts.map((fact) => (
-        <Section key={fact.about} title={fact.title}>
-          <Text size="sm">{fact.text}</Text>
-          <MarkButton fact={fact} marks={marks} />
+      {words.moves.map(({ title, text }) => (
+        <Section key={title} title={title}>
+          <Text size="sm">{text}</Text>
         </Section>
       ))}
 
-      {words.outside && (
-        <Section title="Values that stand out">
-          <Text size="sm">{words.outside}</Text>
-          <Outside analysis={analysis} config={config} marks={marks} />
-        </Section>
-      )}
-
-      {(words.weeks.length > 0 || words.months.length > 0) && (
-        <Periods weeks={words.weeks} months={words.months} marks={marks} />
-      )}
-
-      {words.patterns.length > 0 && (
-        <Section title="Patterns">
-          {words.patterns.map((pattern) => (
-            <PatternDetails key={pattern.title} pattern={pattern} />
-          ))}
-        </Section>
-      )}
+      {words.patterns.length > 0 && <Patterns patterns={words.patterns} />}
 
       {words.summary.length > 0 && (
         <Section title="Summary">
@@ -283,10 +255,9 @@ function ConfidenceChoice({ value, onChange, children }: ConfidenceProps) {
           events={{ hover: true, focus: true, touch: true }}
           label={
             <Stack gap={6} py={4}>
-              <span>How sure Glint has to be before it calls something different.</span>
+              <span>How sure Glint has to be before it circles a value, or says that there’s a trend.</span>
               <span>
-                <strong>90%</strong> notices smaller changes, but about 1 in 10 ordinary days or weeks is called different
-                by chance.
+                <strong>90%</strong> notices smaller changes, but circles about 1 in 10 ordinary values by chance.
               </span>
               <span>
                 <strong>95%</strong> is in between: about 1 in 20 by chance.
@@ -321,123 +292,56 @@ function ConfidenceChoice({ value, onChange, children }: ConfidenceProps) {
   );
 }
 
-/** Values to list before asking for the rest. */
-const few = 5;
-
-/** Values outside their range, far ones first, then the newest. */
-function Outside({ analysis, config, marks }: Pick<AnswersProps, 'analysis' | 'config' | 'marks'>) {
-  const [all, setAll] = useState(false);
-  const write = writer(analysis, config);
-  const outside = analysis.values.filter(({ place }) => place === 'above' || place === 'below').reverse();
-  const far = outside.filter((value) => value.far);
-  const listed = all ? [...far, ...outside.filter((value) => !value.far)] : far.slice(0, few);
+/** How one way to divide dates compares, such as the days of the week. */
+function Patterns({ patterns }: { patterns: PatternWords[] }) {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const there = patterns.filter(({ missing }) => missing === null);
+  const { kind, title, part, parts, doubt } = there.find((pattern) => pattern.kind === chosen) ?? there[0]!;
   return (
-    <>
-      {listed.map((value) => (
-        <Markable key={value.at} span={{ from: value.at, to: value.at }} marks={marks}>
-          <Text size="sm">{describeValue(value, write)}</Text>
-        </Markable>
-      ))}
-      {outside.length > listed.length && <More onClick={() => setAll(true)}>Show all {outside.length}</More>}
-    </>
-  );
-}
-
-/** The latest weeks or months, each beside what was expected of it. */
-function Periods({ weeks, months, marks }: { weeks: PeriodWords[]; months: PeriodWords[]; marks: Marks }) {
-  const [kind, setKind] = useState<'weeks' | 'months'>('weeks');
-  const [all, setAll] = useState(false);
-  const both = weeks.length > 0 && months.length > 0;
-  const shown = both ? { weeks, months }[kind] : [...weeks, ...months];
-  const listed = all ? shown : shown.slice(0, few);
-  const names = both ? 'Weeks and months' : weeks.length > 0 ? 'Weeks' : 'Months';
-  return (
-    <Section title={names}>
-      {both && (
-        <SegmentedControl
-          aria-label="Compare by"
-          size="xs"
-          data={[
-            { value: 'weeks', label: 'Weeks' },
-            { value: 'months', label: 'Months' },
-          ]}
-          value={kind}
-          onChange={(next) => setKind(next as typeof kind)}
-        />
+    <Section title="Patterns">
+      <Select
+        aria-label="Compare by"
+        size="sm"
+        data={patterns.map((pattern) => ({
+          value: pattern.kind,
+          label: pattern.missing ? `${pattern.title} (${pattern.missing})` : pattern.title,
+          disabled: pattern.missing !== null,
+        }))}
+        value={kind}
+        allowDeselect={false}
+        onChange={setChosen}
+      />
+      <Pairs label={title} head={[part, 'Compared with average']} pairs={parts} />
+      {doubt && (
+        <Text size="sm" c="dimmed">
+          {doubt}
+        </Text>
       )}
-      <Text size="sm" c="dimmed">
-        Choose one to mark it on the chart.
-      </Text>
-      {listed.map((period) => (
-        <Markable key={period.name} span={period.span} marks={marks}>
-          <Group justify="space-between" gap="xs">
-            <Text size="sm" fw={500}>
-              {period.name}
-            </Text>
-            <Text size="sm" fw={period.different ? 600 : 400} c={period.different ? undefined : 'dimmed'}>
-              {period.place}
-            </Text>
-          </Group>
-          <Text size="sm" c="dimmed">
-            {period.text}
-          </Text>
-        </Markable>
-      ))}
-      {shown.length > listed.length && <More onClick={() => setAll(true)}>Show all {shown.length}</More>}
     </Section>
   );
 }
 
-const sameSpan = (a: Span | null, b: Span) => a?.from === b.from && a.to === b.to;
-
-/** Something that's marked on the chart when chosen, and unmarked when chosen again. */
-function Markable({ span, marks: { marked, onMark }, children }: { span: Span; marks: Marks; children: ReactNode }) {
-  const on = sameSpan(marked, span);
-  return (
-    <UnstyledButton
-      className="glint-lift"
-      aria-pressed={on}
-      onClick={() => onMark(on ? null : span)}
-      px="xs"
-      py={6}
-      mx={-2}
-      bdrs="sm"
-      bg={on ? 'var(--mantine-primary-color-light)' : undefined}
-    >
-      {children}
-    </UnstyledButton>
-  );
+interface PairsProps {
+  label: string;
+  /** What the columns hold, where it isn't plain. */
+  head?: [name: string, value: string];
+  pairs: [name: string, value: string][];
 }
 
-function MarkButton({ fact: { span }, marks: { marked, onMark } }: { fact: Fact; marks: Marks }) {
-  if (!span) {
-    return null;
-  }
-  const on = sameSpan(marked, span);
-  return <More onClick={() => onMark(on ? null : span)}>{on ? 'Remove the mark' : 'Mark on the chart'}</More>;
-}
-
-function PatternDetails({ pattern: { title, text, more, parts } }: { pattern: PatternWords }) {
-  const [all, setAll] = useState(false);
-  return (
-    <>
-      <Text size="sm">{text}</Text>
-      {all ? <Pairs label={title} pairs={parts} /> : <More onClick={() => setAll(true)}>{more}</More>}
-    </>
-  );
-}
-
-function More({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <Button variant="subtle" size="compact-sm" ml={-8} style={{ alignSelf: 'flex-start' }} onClick={onClick}>
-      {children}
-    </Button>
-  );
-}
-
-function Pairs({ label, pairs }: { label: string; pairs: [name: string, value: string][] }) {
+function Pairs({ label, head, pairs }: PairsProps) {
   return (
     <Table aria-label={label} verticalSpacing={4} horizontalSpacing={0} fz="sm">
+      {head && (
+        <Table.Thead>
+          <Table.Tr>
+            {head.map((name) => (
+              <Table.Th key={name} fw={600}>
+                {name}
+              </Table.Th>
+            ))}
+          </Table.Tr>
+        </Table.Thead>
+      )}
       <Table.Tbody>
         {pairs.map(([name, value]) => (
           <Table.Tr key={name}>

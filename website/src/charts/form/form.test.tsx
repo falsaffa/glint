@@ -348,8 +348,6 @@ describe('the form', () => {
           config={analyzed}
           data={{ columns: [...columns, { name: 'shop', type: 'text' }], rows: rows.map((row) => [...row, 'East']) }}
           {...analyzeControls(analyzed, null, () => {}, () => {})}
-          marked={null}
-          onMark={() => {}}
         />
       </MantineProvider>,
     );

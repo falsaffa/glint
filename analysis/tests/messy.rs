@@ -1,6 +1,7 @@
 //! What happens with data that isn't simple.
 
-use glint_analysis::analysis::{Analysis, Direction, PatternKind, PeriodKind, Place, analyze};
+use glint_analysis::analysis::{Analysis, Direction, Pattern, PatternKind, PeriodKind, Place, analyze};
+use glint_analysis::dates;
 use glint_analysis::made_up::{Chance, Noise, request, values};
 use glint_analysis::request::{Problem, Request};
 use glint_analysis::timeline::{Limit, Note, Step};
@@ -214,22 +215,79 @@ fn ranges_never_go_below_zero_for_values_that_never_do() {
     assert!(a.values.iter().all(|v| v.low.unwrap() >= 0.0));
 }
 
-#[test]
-fn weekdays_and_parts_of_the_month_are_found() {
-    let y: Vec<_> = values(&mut Chance::new(9), Noise::Plain(0.0), Step::Day, 180)
+/// Daily values from June 1, 2026, each multiplied by what `change` says for its month and day.
+fn dated(count: usize, change: impl Fn(i64, i64) -> f64) -> Vec<Option<f64>> {
+    let first = dates::days(2026, 6, 1);
+    days(count)
         .into_iter()
         .enumerate()
         .map(|(i, v)| {
-            let (_, _, day) = glint_analysis::dates::date(glint_analysis::dates::days(2026, 6, 1) + i as i64);
-            Some(if day > 20 { v * 1.25 } else { v })
+            let (_, month, day) = dates::date(first + i as i64);
+            v.map(|v| v * change(month, day))
         })
-        .collect();
+        .collect()
+}
+
+fn pattern(a: &Analysis, kind: PatternKind) -> &Pattern {
+    a.patterns.iter().find(|p| p.kind == kind).unwrap()
+}
+
+fn shares(pattern: &Pattern) -> Vec<f64> {
+    pattern.parts.iter().map(|p| p.share.unwrap()).collect()
+}
+
+#[test]
+fn weekdays_and_weeks_of_the_month_are_found() {
+    let a = analyze(&request(Step::Day, &dated(180, |_, day| if day > 21 { 1.25 } else { 1.0 }), 95));
+    let weekdays = pattern(&a, PatternKind::Weekday);
+    assert!(weekdays.clear && weekdays.repeats);
+    assert!((shares(weekdays)[6] + 0.18).abs() < 0.06 && (shares(weekdays)[5] - 0.15).abs() < 0.06);
+    let weeks = pattern(&a, PatternKind::WeekOfMonth);
+    assert!(weeks.clear && weeks.repeats);
+    assert_eq!(weeks.parts.iter().map(|p| p.part).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    let share = shares(weeks);
+    assert!(share[..3].iter().all(|s| *s < -0.05) && share[3..].iter().all(|s| *s > 0.08), "{share:?}");
+}
+
+#[test]
+fn months_and_quarters_are_found_over_two_years() {
+    // Busy from October to December.
+    let y = dated(760, |month, _| if month >= 10 { 1.3 } else { 1.0 });
     let a = analyze(&request(Step::Day, &y, 95));
-    let part = |kind| a.patterns.iter().find(|p| p.kind == kind).unwrap();
-    let share = |kind, i: usize| part(kind).parts[i].share.unwrap();
-    assert!((share(PatternKind::Weekday, 6) + 0.18).abs() < 0.06);
-    assert!((share(PatternKind::Weekday, 5) - 0.15).abs() < 0.06);
-    assert!(share(PatternKind::PartOfMonth, 2) > 0.1 && share(PatternKind::PartOfMonth, 0) < 0.0);
+    let (months, quarters) = (pattern(&a, PatternKind::Month), pattern(&a, PatternKind::Quarter));
+    assert!(months.clear && quarters.clear && months.repeats && quarters.repeats);
+    assert_eq!((months.parts.len(), quarters.parts.len()), (12, 4));
+    assert!(shares(months)[9..].iter().all(|s| *s > 0.12) && shares(months)[..9].iter().all(|s| *s < 0.0));
+    assert!((shares(quarters)[3] - 0.21).abs() < 0.05, "{:?}", shares(quarters));
+}
+
+#[test]
+fn months_seen_once_are_compared_but_are_no_pattern() {
+    // June, July, and August, one after another, each higher.
+    let y = dated(92, |month, _| 1.0 + 0.3 * (month - 6) as f64);
+    let a = analyze(&request(Step::Day, &y, 95));
+    let months = pattern(&a, PatternKind::Month);
+    assert!(!months.repeats && !months.clear);
+    assert_eq!(months.parts.iter().map(|p| p.part).collect::<Vec<_>>(), [6, 7, 8]);
+    // Their averages as they are, with the rise still in them.
+    let share = shares(months);
+    assert!(share[0] < -0.18 && share[1].abs() < 0.08 && share[2] > 0.18, "{share:?}");
+    assert_eq!(pattern(&a, PatternKind::Quarter).parts.len(), 2);
+}
+
+#[test]
+fn only_what_the_chart_has_several_of_is_compared() {
+    let kinds = |step, count| {
+        let y = values(&mut Chance::new(3), Noise::Plain(0.0), step, count).into_iter().map(Some).collect::<Vec<_>>();
+        analyze(&request(step, &y, 95)).patterns.iter().map(|p| p.kind).collect::<Vec<_>>()
+    };
+    use PatternKind::*;
+    // All of it is in June.
+    assert_eq!(kinds(Step::Day, 29), [Weekday, WeekOfMonth]);
+    assert_eq!(kinds(Step::Hour, 40 * 24), [Weekday, Hour, WeekOfMonth, Month, Quarter]);
+    assert_eq!(kinds(Step::Week, 60), [WeekOfMonth, Month, Quarter]);
+    assert_eq!(kinds(Step::Month, 26), [Month, Quarter]);
+    assert_eq!(kinds(Step::Month, 49), [Month, Quarter]);
 }
 
 #[test]
@@ -289,11 +347,8 @@ fn strange_requests_never_stop_it() {
         assert!(serde_json::from_slice::<Value>(&glint_analysis::answer(text.as_bytes())).is_ok());
     }
     // Dates far apart, huge values, and tiny ones.
-    let rows = |f: fn(i64) -> String| {
-        (0..60)
-            .map(|i| json!([glint_analysis::dates::write(glint_analysis::dates::DAY * i, false), f(i)]))
-            .collect::<Vec<_>>()
-    };
+    let rows =
+        |f: fn(i64) -> String| (0..60).map(|i| json!([dates::write(dates::DAY * i, false), f(i)])).collect::<Vec<_>>();
     for f in [
         |i: i64| format!("{}e300", i % 5 + 1),
         |i: i64| format!("{}e-300", i % 5 + 1),

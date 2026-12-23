@@ -89,8 +89,6 @@ function Editor({ initial, canChange = true, onConfig }: { initial: SeriesChartC
         config={config}
         data={data}
         {...analyzeControls(config, chosen, setChosen, canChange ? change : null)}
-        marked={null}
-        onMark={() => {}}
       />
     </MantineProvider>
   );

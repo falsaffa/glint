@@ -25,6 +25,7 @@ pub struct Analysis {
     pub notes: Vec<Note>,
     pub trend: Option<Trend>,
     pub change: Option<Change>,
+    /// Every way to compare dates that the chart has at least two parts of, clear or not.
     pub patterns: Vec<Pattern>,
     /// Every value that was used, in order.
     pub values: Vec<Judged>,
@@ -121,16 +122,22 @@ pub enum PatternKind {
     Weekday,
     /// Parts 0 to 23 are hours.
     Hour,
-    /// Part 1 is days 1 to 10 of a month, 2 is days 11 to 20, and 3 the rest.
-    PartOfMonth,
+    /// Part 1 is days 1 to 7 of a month, 2 is days 8 to 14, and so on. Part 5 is the 29th to the end.
+    WeekOfMonth,
     /// Parts 1 to 12 are January to December.
     Month,
+    /// Parts 1 to 4 begin with January, April, July, and October.
+    Quarter,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Pattern {
     pub kind: PatternKind,
+    /// Whether the chart is long enough to tell a pattern from something that happened once.
+    pub repeats: bool,
+    /// Whether chance hardly explains the differences.
+    pub clear: bool,
     pub parts: Vec<Part>,
 }
 
@@ -301,6 +308,40 @@ fn latest(step: Step) -> i64 {
     }
 }
 
+/// How many steps a year has.
+fn year(step: Step) -> i64 {
+    match step {
+        Step::Hour => 365 * 24,
+        Step::Day => 365,
+        Step::Week => 52,
+        Step::Month => 12,
+    }
+}
+
+/// The ways to compare dates that may repeat, as far as the values allow.
+fn ways_to_compare(step: Step) -> &'static [PatternKind] {
+    use PatternKind::{Hour, Month, Quarter, WeekOfMonth, Weekday};
+    match step {
+        Step::Hour => &[Weekday, Hour, WeekOfMonth, Month, Quarter],
+        Step::Day => &[Weekday, WeekOfMonth, Month, Quarter],
+        Step::Week => &[WeekOfMonth, Month, Quarter],
+        Step::Month => &[Month, Quarter],
+    }
+}
+
+/// Whether the chart covers something often enough to call it a pattern: two
+/// years for months and quarters, and three months for the weeks of a month.
+fn repeats(kind: PatternKind, step: Step, spots: &[Spot]) -> bool {
+    let (first, last) = (&spots[0], &spots[spots.len() - 1]);
+    match kind {
+        // Any chart with enough history has several weeks.
+        PatternKind::Weekday | PatternKind::Hour => true,
+        // The shortest three months, February to April, have 89 days.
+        PatternKind::WeekOfMonth => (last.time - first.time).div_euclid(DAY) >= 88,
+        PatternKind::Month | PatternKind::Quarter => last.slot - first.slot + 1 >= 2 * year(step),
+    }
+}
+
 /// Whether values may have no level that they return to. The fewer there are,
 /// the less sure the carry-over is, so the lower it has to be.
 fn wanders(fit: &Fit, count: usize) -> bool {
@@ -338,8 +379,9 @@ impl Factor {
                 match kind {
                     PatternKind::Weekday => dates::weekday(day),
                     PatternKind::Hour => spot.time.rem_euclid(DAY) / dates::HOUR,
-                    PatternKind::PartOfMonth => ((dates::date(day).2 - 1) / 10).min(2) + 1,
+                    PatternKind::WeekOfMonth => (dates::date(day).2 - 1) / 7 + 1,
                     PatternKind::Month => dates::date(day).1,
+                    PatternKind::Quarter => (dates::date(day).1 - 1) / 3 + 1,
                 }
             })
             .collect();
@@ -494,7 +536,7 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
 
     let aside = normal_until(&judge(&design, PeriodKind::Latest, first_of_latest, last, i64::MAX));
     if step == Step::Day && whole_months(spots) >= 3 {
-        let more: Vec<PatternKind> = kinds.iter().copied().chain([PatternKind::PartOfMonth]).collect();
+        let more: Vec<PatternKind> = kinds.iter().copied().chain([PatternKind::WeekOfMonth]).collect();
         let wider = Design::new(spots, &more, None, true);
         if wider.suits(spots.len()) {
             let columns = wider.factors.last().map(Factor::columns).unwrap_or_default();
@@ -522,11 +564,33 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
     let share_of = (positive && level > 0.0).then_some(level);
     analysis.trend = Some(judge_trend(&fit, &scale, step, span, share_of, chance));
     analysis.change = design.change.map(|slot| describe_change(&design, &fit, &scale, spots, slot, step, positive));
-    analysis.patterns = design
-        .factors
+    let earlier = slots.partition_point(|slot| *slot < aside);
+    analysis.patterns = ways_to_compare(step)
         .iter()
-        .filter(|factor| stats::together_chance(&fit, &factor.columns()) < PATTERN_CHANCE)
-        .map(|factor| describe_pattern(factor, &fit, &scale, level, share_of))
+        .filter_map(|&kind| {
+            let repeats = repeats(kind, step, spots);
+            let describe = |factor: &Factor, fit: &Fit| {
+                let clear = repeats && stats::together_chance(fit, &factor.columns()) < PATTERN_CHANCE;
+                describe_pattern(factor, fit, &scale, level, share_of, repeats, clear)
+            };
+            if let Some(factor) = design.factors.iter().find(|factor| factor.kind == kind) {
+                return Some(describe(factor, &fit));
+            }
+            // The expected range doesn't need this one, so it's added to what it does need. Months
+            // that come only once can't be told from a trend, so there they're compared as they are.
+            let yearly = matches!(kind, PatternKind::Month | PatternKind::Quarter);
+            let moves = repeats || !yearly;
+            let mut others = kinds.clone();
+            others.retain(|other| !(yearly && *other == PatternKind::Month));
+            others.push(kind);
+            let own = Design::new(&spots[..earlier], &others, design.change.filter(|_| moves), moves);
+            let factor = own.factors.iter().find(|factor| factor.kind == kind)?;
+            if earlier < own.size + 4 {
+                return None;
+            }
+            let fit = stats::fit(&own.rows, &scale.y[..earlier], &slots[..earlier], own.size, scale.least);
+            Some(describe(factor, &fit))
+        })
         .collect();
 
     let small = positive && values.iter().all(|v| v.fract() == 0.0) && stats::median(&values) < 5.0;
@@ -546,15 +610,9 @@ fn compare(analysis: &mut Analysis, step: Step, spots: &[Spot], confidence: u32)
         }
     }
 
-    let year = match step {
-        Step::Hour => 365 * 24,
-        Step::Day => 365,
-        Step::Week => 52,
-        Step::Month => 12,
-    };
     let trending =
         analysis.trend.as_ref().is_some_and(|t| matches!(t.direction, Direction::Increasing | Direction::Decreasing));
-    if span < year && (trending || analysis.change.is_some()) {
+    if span < year(step) && (trending || analysis.change.is_some()) {
         analysis.notes.push(Note::UnderAYear);
     }
 }
@@ -736,7 +794,15 @@ fn describe_change(
     }
 }
 
-fn describe_pattern(factor: &Factor, fit: &Fit, scale: &Scale, level: f64, share_of: Option<f64>) -> Pattern {
+fn describe_pattern(
+    factor: &Factor,
+    fit: &Fit,
+    scale: &Scale,
+    level: f64,
+    share_of: Option<f64>,
+    repeats: bool,
+    clear: bool,
+) -> Pattern {
     let parts = factor
         .parts
         .iter()
@@ -749,7 +815,7 @@ fn describe_pattern(factor: &Factor, fit: &Fit, scale: &Scale, level: f64, share
             }
         })
         .collect();
-    Pattern { kind: factor.kind, parts }
+    Pattern { kind: factor.kind, repeats, clear, parts }
 }
 
 #[allow(clippy::too_many_arguments)]

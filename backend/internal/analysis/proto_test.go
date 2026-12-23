@@ -78,7 +78,7 @@ func TestPartsOfAPatternHaveNames(t *testing.T) {
 		want string
 	}{
 		{"weekday", 1, "Monday"}, {"weekday", 7, "Sunday"}, {"hour", 0, "00:00"}, {"hour", 14, "14:00"},
-		{"partOfMonth", 3, "days 21 to the end"}, {"month", 12, "December"},
+		{"weekOfMonth", 3, "days 15 to 21"}, {"weekOfMonth", 5, "days 29 to the end"}, {"month", 12, "December"}, {"quarter", 4, "Q4"},
 	} {
 		if got := partName(tt.kind, tt.part); got != tt.want {
 			t.Errorf("%s %d: got %q, want %q", tt.kind, tt.part, got, tt.want)
