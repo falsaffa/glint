@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -49,6 +50,8 @@ func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*g
 	}
 	return &glintv1.QueryResult{}, nil, nil
 }
+
+func (r runner) LocalNow(context.Context, string) (time.Time, error) { return time.Now(), nil }
 
 // methods lists a service interface's methods, so a new one can't be forgotten here.
 func methods[T any]() []string {
@@ -265,6 +268,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"CountCharts": func() error {
 			_, err := c.CountCharts(ben, connect.NewRequest(&glintv1.CountChartsRequest{ConnectionId: chart.Id}))
+			return err
+		},
+		"AnalyzeChart": func() error {
+			_, err := c.AnalyzeChart(ben, connect.NewRequest(&glintv1.AnalyzeChartRequest{ChartId: chart.Id}))
 			return err
 		},
 		"RunChart": func() error {

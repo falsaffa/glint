@@ -35,8 +35,8 @@ const (
 // Service implements ChartService.
 type Service struct {
 	Store *Store
-	// Runner checks filters against SQL and runs charts. Only RunChart and
-	// saving filters need it.
+	// Runner checks filters against SQL and runs charts. Only RunChart,
+	// AnalyzeChart, and filters need it.
 	Runner Runner
 }
 

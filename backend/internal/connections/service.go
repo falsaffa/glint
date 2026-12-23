@@ -28,7 +28,8 @@ type Service struct {
 	Store  *Store
 	Syncer *Syncer
 	Limits source.Limits
-	// Now is the time relative filters are worked out from. Nil means the clock.
+	// Now is the time relative filters are worked out from, and which decides
+	// which dates aren't over. Nil means the clock.
 	Now func() time.Time
 }
 

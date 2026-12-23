@@ -264,11 +264,7 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 	if err != nil {
 		return "", nil, err
 	}
-	now := time.Now
-	if s.Now != nil {
-		now = s.Now
-	}
-	applied, err := filters.Apply(sql, tables, in, now(), loc)
+	applied, err := filters.Apply(sql, tables, in, s.now(), loc)
 	if err != nil {
 		return "", nil, err
 	}
@@ -287,6 +283,26 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 		return texts, nil
 	}
 	return applied.SQL, params, nil
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// LocalNow is the time now on the clock of a connection's time zone.
+func (s *Service) LocalNow(ctx context.Context, connectionID string) (time.Time, error) {
+	conn, err := s.get(ctx, connectionID)
+	if err != nil {
+		return time.Time{}, fail("read time zone", err)
+	}
+	loc, err := time.LoadLocation(conn.TimeZone)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("time zone of connection %s: %w", conn.ID, err)
+	}
+	return s.now().In(loc), nil
 }
 
 // validTimeZone reports whether tz is an IANA time zone Glint knows.

@@ -886,6 +886,21 @@ func TestListingATextFiltersValues(t *testing.T) {
 	}
 }
 
+func TestLocalNowIsInTheConnectionsTimeZone(t *testing.T) {
+	f := newFixture(t)
+	f.input.TimeZone = "Asia/Kuwait"
+	id := f.create(t)
+	// Late in the evening in UTC, it's already tomorrow there.
+	f.Now = func() time.Time { return time.Date(2026, 12, 23, 22, 30, 0, 0, time.UTC) }
+	now, err := f.LocalNow(t.Context(), id)
+	if err != nil || now.Format("2006-01-02T15:04") != "2026-12-24T01:30" {
+		t.Errorf("got %v, %v", now, err)
+	}
+	if _, err := f.LocalNow(t.Context(), "nope"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("an unknown connection gave %v", err)
+	}
+}
+
 func TestTimeZonesAreChecked(t *testing.T) {
 	f := newFixture(t)
 	f.input.TimeZone = "Mars/Olympus_Mons"

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -33,7 +34,13 @@ type fixture struct {
 
 // fakeRunner finds filters without a schema, and records what it's asked to
 // run. The real one is tested with the connections.
-type fakeRunner struct{ runs, listed []run }
+type fakeRunner struct {
+	runs, listed []run
+	// What running gives, and the time in the database's time zone.
+	result   *glintv1.QueryResult
+	queryErr *glintv1.QueryError
+	now      time.Time
+}
 
 type run struct {
 	connectionID, sql string
@@ -52,8 +59,16 @@ func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Resu
 
 func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
 	r.runs = append(r.runs, run{connectionID, sql, values})
+	if r.queryErr != nil {
+		return nil, r.queryErr, nil
+	}
+	if r.result != nil {
+		return r.result, nil, nil
+	}
 	return &glintv1.QueryResult{}, nil, nil
 }
+
+func (r *fakeRunner) LocalNow(context.Context, string) (time.Time, error) { return r.now, nil }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
