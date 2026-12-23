@@ -90,6 +90,12 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
+	return newFixtureOn(t, testdb.NewSource(t))
+}
+
+// newFixtureOn is like newFixture, with a source database of its own.
+func newFixtureOn(t *testing.T, sourceURL string) *fixture {
+	t.Helper()
 	ctx := t.Context()
 	pool, err := database.Open(ctx, testdb.New(t), "")
 	if err != nil {
@@ -118,7 +124,6 @@ func newFixture(t *testing.T) *fixture {
 	go func() { syncer.Run(syncCtx); close(done) }()
 	t.Cleanup(func() { stop(); <-done })
 
-	sourceURL := testdb.NewSource(t)
 	conn, err := pgx.Connect(ctx, sourceURL)
 	if err != nil {
 		t.Fatal(err)
@@ -475,13 +480,32 @@ func TestQueryResults(t *testing.T) {
 	}
 }
 
+// On the oldest Postgres that Glint supports, and on the newest, since newer
+// versions add ways of writing, such as procedures that commit.
 func TestQueriesCannotWrite(t *testing.T) {
-	f := newFixture(t)
+	for _, on := range []struct {
+		name   string
+		source func(*testing.T) string
+	}{{"oldest", testdb.NewSource}, {"newest", testdb.NewNewestSource}} {
+		t.Run(on.name, func(t *testing.T) { queriesCannotWrite(t, newFixtureOn(t, on.source(t)), on.name == "newest") })
+	}
+}
+
+func queriesCannotWrite(t *testing.T, f *fixture, newest bool) {
+	// Postgres 11 added procedures. The newest must have them, so that they're always tried.
+	major, _, _ := strings.Cut(f.source.PgConn().ParameterStatus("server_version"), ".")
+	version, _ := strconv.Atoi(major)
+	procedures := version >= 11
+	if newest && !procedures {
+		t.Fatalf("the newest Postgres is version %d, which has no procedures to try", version)
+	}
 	f.exec(t, `CREATE TABLE things (id int); INSERT INTO things VALUES (1);
-		CREATE FUNCTION sneaky() RETURNS void LANGUAGE sql AS 'DELETE FROM things';
-		CREATE PROCEDURE sneakier() LANGUAGE plpgsql AS 'BEGIN COMMIT; DELETE FROM things; END'`)
+		CREATE FUNCTION sneaky() RETURNS void LANGUAGE sql AS 'DELETE FROM things'`)
+	if procedures {
+		f.exec(t, `CREATE PROCEDURE sneakier() LANGUAGE plpgsql AS 'BEGIN COMMIT; DELETE FROM things; END'`)
+	}
 	id := f.create(t) // The user is a superuser, so only Glint stands in the way.
-	for _, sql := range []string{
+	writes := []string{
 		`INSERT INTO things VALUES (2)`,
 		`UPDATE things SET id = 2`,
 		`DELETE FROM things`,
@@ -491,13 +515,16 @@ func TestQueriesCannotWrite(t *testing.T) {
 		`WITH gone AS (DELETE FROM things RETURNING id) SELECT * FROM gone`,
 		`EXPLAIN ANALYZE DELETE FROM things`,
 		`SELECT sneaky()`,
-		`CALL sneakier()`,
 		`DO $$ BEGIN COMMIT; DELETE FROM things; END $$`,
 		`SELECT set_config('transaction_read_only', 'off', true), sneaky()`,
 		`SELECT 1; DELETE FROM things`,
 		`COMMIT; DELETE FROM things`,
 		`ROLLBACK; BEGIN READ WRITE; DELETE FROM things; COMMIT`,
-	} {
+	}
+	if procedures {
+		writes = append(writes, `CALL sneakier()`)
+	}
+	for _, sql := range writes {
 		if _, queryErr := f.query(t, id, sql); queryErr == nil {
 			t.Errorf("%s: expected an error", sql)
 		}
