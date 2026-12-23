@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { Role } from '../../gen/glint/v1/session_pb';
 import { renderRoutes } from '../../test-utils';
 import { providerId, SignInTab } from './SignInTab';
 
@@ -11,6 +12,7 @@ const api = vi.hoisted(() => ({
   updateIdentityProvider: vi.fn(),
   deleteIdentityProvider: vi.fn(),
   setUpScim: vi.fn(),
+  updateScim: vi.fn(),
   turnOffScim: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({ identityProviderClient: api }));
@@ -27,6 +29,8 @@ const acme = {
   scimEnabled: false,
   scimPeople: 0,
   scimProblem: '',
+  scimAddsPeople: false,
+  scimRole: Role.VIEWER,
 };
 
 beforeEach(() => {
@@ -148,7 +152,7 @@ test('setting up SCIM shows its token once', async () => {
 
   expect((await within(dialog).findByLabelText('Token')).textContent).toBe('glint_scim_abc');
   expect(within(dialog).getByLabelText('SCIM address').textContent).toBe('https://glint.example.com/scim/v2');
-  expect(api.setUpScim).toHaveBeenCalledWith({ id: 'acme-sso' });
+  expect(api.setUpScim).toHaveBeenCalledWith({ id: 'acme-sso', addsPeople: false, role: Role.VIEWER });
   expect(await screen.findByText('Manages 0 people')).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByText('glint_scim_abc')).toBeNull());
@@ -182,4 +186,41 @@ test('says what SCIM couldn’t do', async () => {
   renderTab();
   expect(await screen.findByText("Acme SSO couldn't make a change through SCIM")).toBeTruthy();
   expect(screen.getByText('Ada is the last active Admin, so Glint kept them active.')).toBeTruthy();
+});
+
+test('setting up SCIM can let the provider add people, as Editors', async () => {
+  api.setUpScim.mockResolvedValue({ token: 'glint_scim_abc', scimUrl: 'https://glint.example.com/scim/v2' });
+  renderTab();
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Acme SSO' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Set up SCIM…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'SCIM for Acme SSO' });
+  expect(within(dialog).queryByRole('combobox', { name: /^As/ })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: /Add the people it assigns Glint to/ }));
+  fireEvent.click(within(dialog).getByRole('combobox', { name: /^As/ }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Editors' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Make a token' }));
+  await waitFor(() =>
+    expect(api.setUpScim).toHaveBeenCalledWith({ id: 'acme-sso', addsPeople: true, role: Role.EDITOR }),
+  );
+});
+
+test('who SCIM adds can change without a new token', async () => {
+  api.listIdentityProviders.mockResolvedValue({
+    providers: [{ ...acme, scimEnabled: true, scimAddsPeople: true, scimRole: Role.EDITOR }],
+    callbackBase: 'https://glint.example.com/auth/oidc/',
+  });
+  renderTab();
+  const row = await screen.findByRole('row', { name: /Acme SSO/ });
+  expect(within(row).getByText('Adds people as Editors')).toBeTruthy();
+  fireEvent.click(within(row).getByRole('button', { name: 'Actions for Acme SSO' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Who SCIM adds…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Who Acme SSO adds through SCIM' });
+  const adds = within(dialog).getByRole<HTMLInputElement>('checkbox', { name: /Add the people it assigns Glint to/ });
+  expect(adds.checked).toBe(true);
+  fireEvent.click(adds);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(api.updateScim).toHaveBeenCalledWith({ id: 'acme-sso', addsPeople: false, role: Role.EDITOR }),
+  );
+  expect(api.setUpScim).not.toHaveBeenCalled();
 });

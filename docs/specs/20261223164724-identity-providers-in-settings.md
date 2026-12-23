@@ -1,6 +1,6 @@
 # Identity providers in settings
 
-Status: Building: steps 1 and 2 of 3 are built
+Status: Built, except trying Okta and Microsoft Entra by hand
 
 ## Goal
 
@@ -46,7 +46,8 @@ Passkeys, invitations, setup links, and sign-in links stay as they are.
 - Each provider's row has **Set up SCIM**, which shows:
   - the SCIM address, `{GLINT_BASE_URL}/scim/v2`
   - a token, shown once, which the Admin pastes into the provider
-  - **Add the people it assigns Glint to**, off by default, and the role they get, Viewer by default. Some companies assign apps to everyone, and don't want all of them in Glint.
+  - **Add the people it assigns Glint to**, off by default, and the role they get: Viewer, the default, or Editor. Admins are made only by Admins. Some companies assign apps to everyone, and don't want all of them in Glint.
+- **Who SCIM adds** changes that choice later, without a new token.
 - The token is random, stored only as a hash, and identifies the provider. **Make a new token** replaces it at once. **Turn off SCIM** deletes it.
 - Glint offers SCIM 2.0's `Users`, with the requests Okta and Microsoft Entra make:
   - list them, filtered by `userName` or `externalId`
@@ -59,7 +60,8 @@ Passkeys, invitations, setup links, and sign-in links stay as they are.
   - If an account has their email, Glint links it to the provider and changes nothing else. Their role and groups stay as an Admin set them. This happens whether or not the provider may add people.
   - If no account has their email and the provider may add people, Glint makes one with the provider's role, in Everyone. They join no other groups.
   - If no account has their email and the provider may not add people, Glint makes nothing. The provider gets an error saying to invite them in Glint, or to let the provider add people in Settings › Sign-in.
-  - On their first sign-in with that provider, Glint matches them by the provider's subject when `externalId` is it. Otherwise it matches by email, but only when the provider says the email is verified (`email_verified`).
+  - On their first sign-in with that provider, Glint matches them by the provider's subject when `externalId` is it. Otherwise it matches by email, but only when the provider says the email is verified (`email_verified`). It matches only accounts the provider made, not ones it linked.
+  - A provider that sends neither, as Microsoft Entra doesn't by default, can't be matched. An Admin gives such a person a sign-in link from Settings › Users, and they link the provider on their Account page.
 - **Deactivating:** `active: false`, or deleting them, deactivates the account. Their sessions end and their AI apps stop at once, as when an Admin deactivates someone. Glint never deletes an account, so what they made stays where it is.
 - **Reactivating:** `active: true` reactivates someone only if SCIM deactivated them. Someone an Admin deactivated stays deactivated.
 - **Changes:** a new name or email from the provider replaces the account's.
@@ -109,7 +111,7 @@ Passkeys, invitations, setup links, and sign-in links stay as they are.
 - [x] Glint refuses to start while a `GLINT_OIDC_*` or `GLINT_POCKETID_*` setting is set.
 - [x] Deprovisioning someone at the provider deactivates them in Glint: their sessions and AI apps stop at once.
 - [x] Reactivating at the provider undoes only SCIM's deactivation, never an Admin's.
-- [ ] A provider that may add people adds someone new, who signs in with it with the provider's role and no invitation. One that may not adds no one.
+- [x] A provider that may add people adds someone new, who signs in with it with the provider's role and no invitation. One that may not adds no one.
 - [x] A provider can't see or change people it didn't add or link, and can't deactivate the last Admin.
 - [ ] Okta and Microsoft Entra provision and deprovision a test user. (Run by hand, with their free developer accounts.)
 - [x] Its main journeys have end-to-end tests: adding a provider and signing in with it, and SCIM deactivating someone.

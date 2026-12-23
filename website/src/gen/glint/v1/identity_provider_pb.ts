@@ -5,6 +5,8 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_glint_v1_mcp } from "./mcp_pb";
+import type { Role } from "./session_pb";
+import { file_glint_v1_session } from "./session_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -13,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/identity_provider.proto.
  */
 export const file_glint_v1_identity_provider: GenFile = /*@__PURE__*/
-  fileDesc("CiBnbGludC92MS9pZGVudGl0eV9wcm92aWRlci5wcm90bxIIZ2xpbnQudjEijAIKEElkZW50aXR5UHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZpc3N1ZXIYAyABKAkSEQoJY2xpZW50X2lkGAQgASgJEg8KB2VuYWJsZWQYBSABKAgSFAoMY2FsbGJhY2tfdXJsGAYgASgJEg4KBnBlb3BsZRgHIAEoBRITCgtvbmx5X3dheV9pbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxzY2ltX2VuYWJsZWQYCiABKAgSEwoLc2NpbV9wZW9wbGUYCyABKAUSFAoMc2NpbV9wcm9ibGVtGAwgASgJIh4KHExpc3RJZGVudGl0eVByb3ZpZGVyc1JlcXVlc3QidwodTGlzdElkZW50aXR5UHJvdmlkZXJzUmVzcG9uc2USLQoJcHJvdmlkZXJzGAEgAygLMhouZ2xpbnQudjEuSWRlbnRpdHlQcm92aWRlchIVCg1jYWxsYmFja19iYXNlGAIgASgJEhAKCHNjaW1fdXJsGAMgASgJInMKHUNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGaXNzdWVyGAMgASgJEhEKCWNsaWVudF9pZBgEIAEoCRIVCg1jbGllbnRfc2VjcmV0GAUgASgJIk4KHkNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZRIsCghwcm92aWRlchgBIAEoCzIaLmdsaW50LnYxLklkZW50aXR5UHJvdmlkZXIiiwEKHVVwZGF0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJY2xpZW50X2lkGAMgASgJEhoKDWNsaWVudF9zZWNyZXQYBCABKAlIAIgBARIPCgdlbmFibGVkGAUgASgIQhAKDl9jbGllbnRfc2VjcmV0Ik4KHlVwZGF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZRIsCghwcm92aWRlchgBIAEoCzIaLmdsaW50LnYxLklkZW50aXR5UHJvdmlkZXIiKwodRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlcXVlc3QSCgoCaWQYASABKAkiIAoeRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlc3BvbnNlIh4KEFNldFVwU2NpbVJlcXVlc3QSCgoCaWQYASABKAkiYgoRU2V0VXBTY2ltUmVzcG9uc2USDQoFdG9rZW4YASABKAkSEAoIc2NpbV91cmwYAiABKAkSLAoIcHJvdmlkZXIYAyABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIiAKElR1cm5PZmZTY2ltUmVxdWVzdBIKCgJpZBgBIAEoCSJDChNUdXJuT2ZmU2NpbVJlc3BvbnNlEiwKCHByb3ZpZGVyGAEgASgLMhouZ2xpbnQudjEuSWRlbnRpdHlQcm92aWRlcjLhBgoXSWRlbnRpdHlQcm92aWRlclNlcnZpY2USjQEKFUxpc3RJZGVudGl0eVByb3ZpZGVycxImLmdsaW50LnYxLkxpc3RJZGVudGl0eVByb3ZpZGVyc1JlcXVlc3QaJy5nbGludC52MS5MaXN0SWRlbnRpdHlQcm92aWRlcnNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SlwEKFkNyZWF0ZUlkZW50aXR5UHJvdmlkZXISJy5nbGludC52MS5DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBooLmdsaW50LnYxLkNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZSIqirUYJhIkSXQgY2hhbmdlcyB3aG8gY2FuIHNpZ24gaW4gdG8gR2xpbnQuEpcBChZVcGRhdGVJZGVudGl0eVByb3ZpZGVyEicuZ2xpbnQudjEuVXBkYXRlSWRlbnRpdHlQcm92aWRlclJlcXVlc3QaKC5nbGludC52MS5VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2UiKoq1GCYSJEl0IGNoYW5nZXMgd2hvIGNhbiBzaWduIGluIHRvIEdsaW50LhKXAQoWRGVsZXRlSWRlbnRpdHlQcm92aWRlchInLmdsaW50LnYxLkRlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0GiguZ2xpbnQudjEuRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4ScAoJU2V0VXBTY2ltEhouZ2xpbnQudjEuU2V0VXBTY2ltUmVxdWVzdBobLmdsaW50LnYxLlNldFVwU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4SdgoLVHVybk9mZlNjaW0SHC5nbGludC52MS5UdXJuT2ZmU2NpbVJlcXVlc3QaHS5nbGludC52MS5UdXJuT2ZmU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("CiBnbGludC92MS9pZGVudGl0eV9wcm92aWRlci5wcm90bxIIZ2xpbnQudjEiyQIKEElkZW50aXR5UHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZpc3N1ZXIYAyABKAkSEQoJY2xpZW50X2lkGAQgASgJEg8KB2VuYWJsZWQYBSABKAgSFAoMY2FsbGJhY2tfdXJsGAYgASgJEg4KBnBlb3BsZRgHIAEoBRITCgtvbmx5X3dheV9pbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxzY2ltX2VuYWJsZWQYCiABKAgSEwoLc2NpbV9wZW9wbGUYCyABKAUSFAoMc2NpbV9wcm9ibGVtGAwgASgJEhgKEHNjaW1fYWRkc19wZW9wbGUYDSABKAgSIQoJc2NpbV9yb2xlGA4gASgOMg4uZ2xpbnQudjEuUm9sZSIeChxMaXN0SWRlbnRpdHlQcm92aWRlcnNSZXF1ZXN0IncKHUxpc3RJZGVudGl0eVByb3ZpZGVyc1Jlc3BvbnNlEi0KCXByb3ZpZGVycxgBIAMoCzIaLmdsaW50LnYxLklkZW50aXR5UHJvdmlkZXISFQoNY2FsbGJhY2tfYmFzZRgCIAEoCRIQCghzY2ltX3VybBgDIAEoCSJzCh1DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBmlzc3VlchgDIAEoCRIRCgljbGllbnRfaWQYBCABKAkSFQoNY2xpZW50X3NlY3JldBgFIAEoCSJOCh5DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2USLAoIcHJvdmlkZXIYASABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIosBCh1VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCWNsaWVudF9pZBgDIAEoCRIaCg1jbGllbnRfc2VjcmV0GAQgASgJSACIAQESDwoHZW5hYmxlZBgFIAEoCEIQCg5fY2xpZW50X3NlY3JldCJOCh5VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2USLAoIcHJvdmlkZXIYASABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIisKHURlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgJIiAKHkRlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZSJRChBTZXRVcFNjaW1SZXF1ZXN0EgoKAmlkGAEgASgJEhMKC2FkZHNfcGVvcGxlGAIgASgIEhwKBHJvbGUYAyABKA4yDi5nbGludC52MS5Sb2xlImIKEVNldFVwU2NpbVJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhAKCHNjaW1fdXJsGAIgASgJEiwKCHByb3ZpZGVyGAMgASgLMhouZ2xpbnQudjEuSWRlbnRpdHlQcm92aWRlciJSChFVcGRhdGVTY2ltUmVxdWVzdBIKCgJpZBgBIAEoCRITCgthZGRzX3Blb3BsZRgCIAEoCBIcCgRyb2xlGAMgASgOMg4uZ2xpbnQudjEuUm9sZSJCChJVcGRhdGVTY2ltUmVzcG9uc2USLAoIcHJvdmlkZXIYASABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIiAKElR1cm5PZmZTY2ltUmVxdWVzdBIKCgJpZBgBIAEoCSJDChNUdXJuT2ZmU2NpbVJlc3BvbnNlEiwKCHByb3ZpZGVyGAEgASgLMhouZ2xpbnQudjEuSWRlbnRpdHlQcm92aWRlcjLWBwoXSWRlbnRpdHlQcm92aWRlclNlcnZpY2USjQEKFUxpc3RJZGVudGl0eVByb3ZpZGVycxImLmdsaW50LnYxLkxpc3RJZGVudGl0eVByb3ZpZGVyc1JlcXVlc3QaJy5nbGludC52MS5MaXN0SWRlbnRpdHlQcm92aWRlcnNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SlwEKFkNyZWF0ZUlkZW50aXR5UHJvdmlkZXISJy5nbGludC52MS5DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBooLmdsaW50LnYxLkNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZSIqirUYJhIkSXQgY2hhbmdlcyB3aG8gY2FuIHNpZ24gaW4gdG8gR2xpbnQuEpcBChZVcGRhdGVJZGVudGl0eVByb3ZpZGVyEicuZ2xpbnQudjEuVXBkYXRlSWRlbnRpdHlQcm92aWRlclJlcXVlc3QaKC5nbGludC52MS5VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2UiKoq1GCYSJEl0IGNoYW5nZXMgd2hvIGNhbiBzaWduIGluIHRvIEdsaW50LhKXAQoWRGVsZXRlSWRlbnRpdHlQcm92aWRlchInLmdsaW50LnYxLkRlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0GiguZ2xpbnQudjEuRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4ScAoJU2V0VXBTY2ltEhouZ2xpbnQudjEuU2V0VXBTY2ltUmVxdWVzdBobLmdsaW50LnYxLlNldFVwU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4ScwoKVXBkYXRlU2NpbRIbLmdsaW50LnYxLlVwZGF0ZVNjaW1SZXF1ZXN0GhwuZ2xpbnQudjEuVXBkYXRlU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4SdgoLVHVybk9mZlNjaW0SHC5nbGludC52MS5UdXJuT2ZmU2NpbVJlcXVlc3QaHS5nbGludC52MS5UdXJuT2ZmU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp, file_glint_v1_session, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.IdentityProvider
@@ -95,6 +97,22 @@ export type IdentityProvider = Message<"glint.v1.IdentityProvider"> & {
    * @generated from field: string scim_problem = 12;
    */
   scimProblem: string;
+
+  /**
+   * scim_adds_people is whether SCIM may make accounts for the people the
+   * provider assigns Glint to, without invitations. Otherwise it only links
+   * and deactivates people who already have one.
+   *
+   * @generated from field: bool scim_adds_people = 13;
+   */
+  scimAddsPeople: boolean;
+
+  /**
+   * scim_role is the role of the people it adds: Viewer or Editor.
+   *
+   * @generated from field: glint.v1.Role scim_role = 14;
+   */
+  scimRole: Role;
 };
 
 /**
@@ -299,6 +317,19 @@ export type SetUpScimRequest = Message<"glint.v1.SetUpScimRequest"> & {
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * adds_people and role are as in UpdateScim, for a provider setting up SCIM
+   * for the first time. Making a new token leaves them as they are.
+   *
+   * @generated from field: bool adds_people = 2;
+   */
+  addsPeople: boolean;
+
+  /**
+   * @generated from field: glint.v1.Role role = 3;
+   */
+  role: Role;
 };
 
 /**
@@ -338,6 +369,52 @@ export const SetUpScimResponseSchema: GenMessage<SetUpScimResponse> = /*@__PURE_
   messageDesc(file_glint_v1_identity_provider, 10);
 
 /**
+ * @generated from message glint.v1.UpdateScimRequest
+ */
+export type UpdateScimRequest = Message<"glint.v1.UpdateScimRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool adds_people = 2;
+   */
+  addsPeople: boolean;
+
+  /**
+   * role is Viewer or Editor. Admins are made only by Admins.
+   *
+   * @generated from field: glint.v1.Role role = 3;
+   */
+  role: Role;
+};
+
+/**
+ * Describes the message glint.v1.UpdateScimRequest.
+ * Use `create(UpdateScimRequestSchema)` to create a new message.
+ */
+export const UpdateScimRequestSchema: GenMessage<UpdateScimRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_identity_provider, 11);
+
+/**
+ * @generated from message glint.v1.UpdateScimResponse
+ */
+export type UpdateScimResponse = Message<"glint.v1.UpdateScimResponse"> & {
+  /**
+   * @generated from field: glint.v1.IdentityProvider provider = 1;
+   */
+  provider?: IdentityProvider | undefined;
+};
+
+/**
+ * Describes the message glint.v1.UpdateScimResponse.
+ * Use `create(UpdateScimResponseSchema)` to create a new message.
+ */
+export const UpdateScimResponseSchema: GenMessage<UpdateScimResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_identity_provider, 12);
+
+/**
  * @generated from message glint.v1.TurnOffScimRequest
  */
 export type TurnOffScimRequest = Message<"glint.v1.TurnOffScimRequest"> & {
@@ -352,7 +429,7 @@ export type TurnOffScimRequest = Message<"glint.v1.TurnOffScimRequest"> & {
  * Use `create(TurnOffScimRequestSchema)` to create a new message.
  */
 export const TurnOffScimRequestSchema: GenMessage<TurnOffScimRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_identity_provider, 11);
+  messageDesc(file_glint_v1_identity_provider, 13);
 
 /**
  * @generated from message glint.v1.TurnOffScimResponse
@@ -369,7 +446,7 @@ export type TurnOffScimResponse = Message<"glint.v1.TurnOffScimResponse"> & {
  * Use `create(TurnOffScimResponseSchema)` to create a new message.
  */
 export const TurnOffScimResponseSchema: GenMessage<TurnOffScimResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_identity_provider, 12);
+  messageDesc(file_glint_v1_identity_provider, 14);
 
 /**
  * IdentityProviderService is how Admins set up the OpenID Connect providers
@@ -434,6 +511,17 @@ export const IdentityProviderService: GenService<{
     methodKind: "unary";
     input: typeof SetUpScimRequestSchema;
     output: typeof SetUpScimResponseSchema;
+  },
+  /**
+   * UpdateScim changes whether a provider adds people through SCIM, and the
+   * role they get. Its token stays as it is.
+   *
+   * @generated from rpc glint.v1.IdentityProviderService.UpdateScim
+   */
+  updateScim: {
+    methodKind: "unary";
+    input: typeof UpdateScimRequestSchema;
+    output: typeof UpdateScimResponseSchema;
   },
   /**
    * TurnOffScim deletes a provider's SCIM token. The people it managed keep

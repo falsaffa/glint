@@ -52,6 +52,7 @@ func (s *Service) toProto(p Provider) *glintv1.IdentityProvider {
 		CallbackUrl: s.callbackBase() + p.ID + "/callback",
 		People:      int32(p.People), OnlyWayIn: int32(p.OnlyWayIn), CreatedAt: timestamppb.New(p.CreatedAt),
 		ScimEnabled: p.SCIMEnabled, ScimPeople: int32(p.SCIMPeople), ScimProblem: p.SCIMProblem,
+		ScimAddsPeople: p.AddsPeople, ScimRole: auth.RoleToProto(p.Role),
 	}
 }
 
@@ -165,13 +166,46 @@ func (s *Service) SetUpScim(ctx context.Context, req *connect.Request[glintv1.Se
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	token, p, err := s.Store.SetUpSCIM(ctx, req.Msg.Id)
+	o, err := scimOptions(req.Msg.AddsPeople, req.Msg.Role)
+	if err != nil {
+		return nil, err
+	}
+	token, p, err := s.Store.SetUpSCIM(ctx, req.Msg.Id, o)
 	if err != nil {
 		return nil, fail("make SCIM token", err)
 	}
 	// The token itself is never logged.
 	slog.Info("SCIM token made", "provider", p.ID, "by", auth.CurrentUser(ctx).ID)
 	return connect.NewResponse(&glintv1.SetUpScimResponse{Token: token, ScimUrl: s.SCIMURL(), Provider: s.toProto(p)}), nil
+}
+
+func (s *Service) UpdateScim(ctx context.Context, req *connect.Request[glintv1.UpdateScimRequest]) (*connect.Response[glintv1.UpdateScimResponse], error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	o, err := scimOptions(req.Msg.AddsPeople, req.Msg.Role)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.Store.UpdateSCIM(ctx, req.Msg.Id, o)
+	if err != nil {
+		return nil, fail("change SCIM", err)
+	}
+	slog.Info("SCIM changed", "provider", p.ID, "adds_people", o.AddsPeople, "role", o.Role, "by", auth.CurrentUser(ctx).ID)
+	return connect.NewResponse(&glintv1.UpdateScimResponse{Provider: s.toProto(p)}), nil
+}
+
+// scimOptions reads SCIM's options from a request. With no role, people it
+// adds are Viewers.
+func scimOptions(addsPeople bool, r glintv1.Role) (SCIMOptions, error) {
+	o := SCIMOptions{AddsPeople: addsPeople, Role: auth.RoleViewer}
+	if r != glintv1.Role_ROLE_UNSPECIFIED {
+		o.Role, _ = auth.RoleFromProto(r)
+	}
+	if err := o.check(); err != nil {
+		return SCIMOptions{}, invalid("SCIM adds people as Viewers or Editors. Admins make Admins themselves, in Settings › Users.")
+	}
+	return o, nil
 }
 
 func (s *Service) TurnOffScim(ctx context.Context, req *connect.Request[glintv1.TurnOffScimRequest]) (*connect.Response[glintv1.TurnOffScimResponse], error) {

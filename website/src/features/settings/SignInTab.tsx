@@ -2,12 +2,14 @@ import {
   ActionIcon,
   Alert,
   Button,
+  Checkbox,
   CopyButton,
   Group,
   Loader,
   Menu,
   Modal,
   PasswordInput,
+  Select,
   Stack,
   Table,
   Text,
@@ -19,6 +21,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { identityProviderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { IdentityProvider } from '../../gen/glint/v1/identity_provider_pb';
+import { roleFromProto, roleToProto, type UserRole } from '../session/sessionSlice';
 
 /**
  * The part of a provider's addresses that comes from its name, such as
@@ -48,6 +51,7 @@ export function SignInTab() {
   const [editing, setEditing] = useState<IdentityProvider | null>(null);
   const [removing, setRemoving] = useState<IdentityProvider | null>(null);
   const [scim, setScim] = useState<IdentityProvider | null>(null);
+  const [scimOptions, setScimOptions] = useState<IdentityProvider | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -99,8 +103,8 @@ export function SignInTab() {
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Text size="sm" c="dimmed">
           People sign in with passkeys, which Glint keeps itself. Add your company&apos;s identity provider, such as
-          Okta, Microsoft Entra, Keycloak, or PocketID, to let them sign in with it too. Either way, people join
-          only by invitation.
+          Okta, Microsoft Entra, Keycloak, or PocketID, to let them sign in with it too. People join by invitation,
+          unless you let a provider add them through SCIM.
         </Text>
         <Button onClick={() => setAdding(true)} style={{ flexShrink: 0 }}>
           Add an identity provider
@@ -148,6 +152,11 @@ export function SignInTab() {
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm">{provider.scimEnabled ? `Manages ${people(provider.scimPeople)}` : 'Off'}</Text>
+                  {provider.scimEnabled && provider.scimAddsPeople && (
+                    <Text size="xs" c="dimmed">
+                      Adds people as {roleFromProto(provider.scimRole) === 'editor' ? 'Editors' : 'Viewers'}
+                    </Text>
+                  )}
                 </Table.Td>
                 <Table.Td>
                   <Group justify="flex-end">
@@ -165,6 +174,7 @@ export function SignInTab() {
                         <Menu.Divider />
                         {provider.scimEnabled ? (
                           <>
+                            <Menu.Item onClick={() => setScimOptions(provider)}>Who SCIM adds…</Menu.Item>
                             <Menu.Item onClick={() => setScim(provider)}>Make a new SCIM token…</Menu.Item>
                             <Menu.Item onClick={() => void turnOffScim(provider)}>Turn off SCIM</Menu.Item>
                           </>
@@ -209,6 +219,15 @@ export function SignInTab() {
         provider={scim}
         onClose={() => setScim(null)}
         onMade={load}
+      />
+      <ScimOptionsDialog
+        key={`scim-options-${scimOptions?.id ?? ''}`}
+        provider={scimOptions}
+        onClose={() => setScimOptions(null)}
+        onSaved={async () => {
+          setScimOptions(null);
+          await load();
+        }}
       />
       <RemoveDialog
         provider={removing}
@@ -520,6 +539,7 @@ function ScimDialog({
   const [made, setMade] = useState<{ token: string; scimUrl: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState<ScimOptionValues>({ addsPeople: false, role: 'viewer' });
   const replacing = provider?.scimEnabled ?? false;
 
   async function make() {
@@ -529,7 +549,11 @@ function ScimDialog({
     setBusy(true);
     setProblem(null);
     try {
-      const res = await identityProviderClient.setUpScim({ id: provider.id });
+      const res = await identityProviderClient.setUpScim({
+        id: provider.id,
+        addsPeople: options.addsPeople,
+        role: roleToProto(options.role),
+      });
       setMade({ token: res.token, scimUrl: res.scimUrl });
       await onMade();
     } catch (failure) {
@@ -568,11 +592,14 @@ function ScimDialog({
               new one.
             </Text>
           ) : (
-            <Text size="sm">
-              With SCIM, when someone is unassigned from Glint or leaves your company, {provider?.name} deactivates them
-              here, and signs them out. It manages only the people it assigns Glint to who already have an account,
-              matched by email. Admins can still deactivate anyone themselves.
-            </Text>
+            <>
+              <Text size="sm">
+                With SCIM, when someone is unassigned from Glint or leaves your company, {provider?.name} deactivates
+                them here, and signs them out. It manages the people it assigns Glint to who have an account, matched by
+                email. Admins can still deactivate anyone themselves.
+              </Text>
+              <ScimOptions name={provider?.name ?? ''} value={options} onChange={setOptions} />
+            </>
           )}
           {problem && (
             <Alert color="red" title="Nothing changed">
@@ -589,6 +616,111 @@ function ScimDialog({
           </Group>
         </Stack>
       )}
+    </Modal>
+  );
+}
+
+interface ScimOptionValues {
+  addsPeople: boolean;
+  /** Admins are made only by Admins. */
+  role: Extract<UserRole, 'viewer' | 'editor'>;
+}
+
+/** Whether a provider adds people through SCIM, and as what. */
+function ScimOptions({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: ScimOptionValues;
+  onChange: (value: ScimOptionValues) => void;
+}) {
+  return (
+    <Stack gap="xs">
+      <Checkbox
+        label="Add the people it assigns Glint to"
+        description={`Without this, they need an invitation first. With it, everyone ${name} assigns Glint to can sign in.`}
+        checked={value.addsPeople}
+        onChange={(e) => onChange({ ...value, addsPeople: e.currentTarget.checked })}
+      />
+      {value.addsPeople && (
+        <Select
+          label="As"
+          description="Change anyone's role later in Settings › Users. Admins make Admins themselves."
+          data={[
+            { value: 'viewer', label: 'Viewers' },
+            { value: 'editor', label: 'Editors' },
+          ]}
+          value={value.role}
+          onChange={(next) => next && onChange({ ...value, role: next as ScimOptionValues['role'] })}
+          allowDeselect={false}
+          w={220}
+          ml={32}
+          comboboxProps={{ withinPortal: true }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+function ScimOptionsDialog({
+  provider,
+  onClose,
+  onSaved,
+}: {
+  provider: IdentityProvider | null;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [options, setOptions] = useState<ScimOptionValues>({
+    addsPeople: provider?.scimAddsPeople ?? false,
+    role: provider && roleFromProto(provider.scimRole) === 'editor' ? 'editor' : 'viewer',
+  });
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!provider) {
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      await identityProviderClient.updateScim({
+        id: provider.id,
+        addsPeople: options.addsPeople,
+        role: roleToProto(options.role),
+      });
+      await onSaved();
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal opened={provider !== null} onClose={onClose} title={`Who ${provider?.name ?? ''} adds through SCIM`} size="lg">
+      <form onSubmit={(event) => void save(event)}>
+        <Stack>
+          <ScimOptions name={provider?.name ?? ''} value={options} onChange={setOptions} />
+          {problem && (
+            <Alert color="red" title="Nothing changed">
+              {problem}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={busy}>
+              Save
+            </Button>
+          </Group>
+        </Stack>
+      </form>
     </Modal>
   );
 }

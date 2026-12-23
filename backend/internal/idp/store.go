@@ -47,6 +47,25 @@ type Provider struct {
 	SCIMEnabled bool
 	SCIMPeople  int
 	SCIMProblem string
+	SCIMOptions
+}
+
+// SCIMOptions are whether a provider adds people through SCIM, and as what.
+type SCIMOptions struct {
+	// AddsPeople lets it make accounts for people without an invitation.
+	AddsPeople bool
+	// Role is Viewer or Editor.
+	Role auth.Role
+}
+
+// ErrSCIMRole refuses adding people through SCIM as Admins.
+var ErrSCIMRole = errors.New("SCIM adds only Viewers and Editors")
+
+func (o SCIMOptions) check() error {
+	if o.Role != auth.RoleViewer && o.Role != auth.RoleEditor {
+		return ErrSCIMRole
+	}
+	return nil
 }
 
 // Store keeps identity providers, with their client secrets sealed.
@@ -92,12 +111,12 @@ const providerColumns = `p.id, p.name, p.issuer, p.client_id, p.enabled, p.creat
 		AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.user_id = i.user_id AND o.issuer <> p.issuer)),
 	p.scim_token_hash IS NOT NULL,
 	(SELECT count(*) FROM scim_links l WHERE l.provider_id = p.id AND NOT l.removed),
-	p.scim_problem`
+	p.scim_problem, p.scim_adds_people, p.scim_role`
 
 func scanProvider(row pgx.Row) (Provider, error) {
 	var p Provider
 	err := row.Scan(&p.ID, &p.Name, &p.Issuer, &p.ClientID, &p.Enabled, &p.CreatedAt, &p.People, &p.OnlyWayIn,
-		&p.SCIMEnabled, &p.SCIMPeople, &p.SCIMProblem)
+		&p.SCIMEnabled, &p.SCIMPeople, &p.SCIMProblem, &p.AddsPeople, &p.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Provider{}, ErrNotFound
 	}
@@ -216,10 +235,19 @@ func hashToken(token string) []byte {
 }
 
 // SetUpSCIM makes a provider a new SCIM token, which replaces any it had. Only
-// its hash is kept.
-func (s *Store) SetUpSCIM(ctx context.Context, id string) (string, Provider, error) {
+// its hash is kept. A provider setting up SCIM for the first time takes the
+// options; one that had a token keeps its own.
+func (s *Store) SetUpSCIM(ctx context.Context, id string, o SCIMOptions) (string, Provider, error) {
+	if err := o.check(); err != nil {
+		return "", Provider{}, err
+	}
 	token := scimTokenPrefix + rand.Text() + rand.Text()
-	tag, err := s.pool.Exec(ctx, `UPDATE identity_providers SET scim_token_hash = $2, updated_at = now() WHERE id = $1`, id, hashToken(token))
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE identity_providers SET scim_token_hash = $2,
+			scim_adds_people = CASE WHEN scim_token_hash IS NULL THEN $3 ELSE scim_adds_people END,
+			scim_role = CASE WHEN scim_token_hash IS NULL THEN $4 ELSE scim_role END,
+			updated_at = now()
+		WHERE id = $1`, id, hashToken(token), o.AddsPeople, o.Role)
 	if err != nil {
 		return "", Provider{}, fmt.Errorf("make SCIM token: %w", err)
 	}
@@ -228,6 +256,33 @@ func (s *Store) SetUpSCIM(ctx context.Context, id string) (string, Provider, err
 	}
 	p, err := s.get(ctx, id)
 	return token, p, err
+}
+
+// UpdateSCIM changes whether a provider adds people, and as what.
+func (s *Store) UpdateSCIM(ctx context.Context, id string, o SCIMOptions) (Provider, error) {
+	if err := o.check(); err != nil {
+		return Provider{}, err
+	}
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE identity_providers SET scim_adds_people = $2, scim_role = $3, updated_at = now() WHERE id = $1`,
+		id, o.AddsPeople, o.Role)
+	if err != nil {
+		return Provider{}, fmt.Errorf("change SCIM: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return Provider{}, ErrNotFound
+	}
+	return s.get(ctx, id)
+}
+
+// SCIMOptionsOf returns a provider's SCIM options.
+func (s *Store) SCIMOptionsOf(ctx context.Context, id string) (SCIMOptions, error) {
+	var o SCIMOptions
+	err := s.pool.QueryRow(ctx, `SELECT scim_adds_people, scim_role FROM identity_providers WHERE id = $1`, id).Scan(&o.AddsPeople, &o.Role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SCIMOptions{}, ErrNotFound
+	}
+	return o, err
 }
 
 // TurnOffSCIM deletes a provider's SCIM token.

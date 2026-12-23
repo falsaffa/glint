@@ -45,6 +45,8 @@ type Identity struct {
 	Subject string
 	Email   string
 	Name    string
+	// EmailVerified is whether the provider says the email is theirs.
+	EmailVerified bool
 }
 
 // Store keeps users and sessions in the Glint database. Only a hash of each
@@ -69,6 +71,19 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 		}
 		userID, err := signInUser(ctx, tx, id)
 		if errors.Is(err, errNoAccount) {
+			// Someone the provider added through SCIM signs in with it for the
+			// first time.
+			if userID, err = claimAdded(ctx, tx, id); err != nil {
+				return err
+			}
+			if userID != "" {
+				if err := addIdentity(ctx, tx, userID, id); err != nil {
+					return err
+				}
+				userID, err = signInUser(ctx, tx, id)
+			}
+		}
+		if errors.Is(err, errNoAccount) || (err == nil && userID == "") {
 			if setUp, err := isSetUp(ctx, tx); err != nil {
 				return err
 			} else if !setUp {
@@ -88,6 +103,38 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 		return "", fmt.Errorf("save session: %w", err)
 	}
 	return token, nil
+}
+
+// claimAdded finds the account an identity provider added through SCIM for
+// the person signing in with it, who has no identity there yet. It matches the
+// provider's externalId for them to their subject, or else their email, but
+// only when the provider says the email is verified: otherwise someone who
+// could change their own email there could take another person's account. It
+// returns "" if there's no such account.
+func claimAdded(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
+	const unclaimed = `
+		FROM scim_links l
+		JOIN identity_providers p ON p.id = l.provider_id
+		JOIN users u ON u.id = l.user_id
+		WHERE p.issuer = $1 AND l.made_by_scim AND NOT l.removed
+		AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.user_id = l.user_id AND i.issuer = p.issuer)`
+	var userID string
+	err := tx.QueryRow(ctx, `SELECT l.user_id::text`+unclaimed+` AND l.external_id = $2 AND $2 <> ''`, id.Issuer, id.Subject).Scan(&userID)
+	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
+		return userID, err
+	}
+	if !id.EmailVerified || id.Email == "" {
+		return "", nil
+	}
+	rows, err := tx.Query(ctx, `SELECT l.user_id::text`+unclaimed+` AND lower(u.email) = lower($2) LIMIT 2`, id.Issuer, id.Email)
+	if err != nil {
+		return "", err
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(found) != 1 {
+		return "", err
+	}
+	return found[0], nil
 }
 
 // newToken makes a random token for a session or a link.
@@ -179,6 +226,12 @@ func addUser(ctx context.Context, tx pgx.Tx, id Identity, role Role) (string, er
 		return "", err
 	}
 	return userID, nil
+}
+
+// AddAccount makes a user with no way in yet, within tx. SCIM uses it to add
+// the people an identity provider assigns Glint to.
+func AddAccount(ctx context.Context, tx pgx.Tx, email, name string, role Role) (string, error) {
+	return addAccount(ctx, tx, "", email, name, role)
 }
 
 // addAccount makes a user with no way in yet. userID is the ID to give them,

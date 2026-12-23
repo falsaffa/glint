@@ -13,13 +13,14 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/idp"
 )
 
 // scimToken sets up SCIM for a provider, as an Admin would.
 func (a *app) scimToken(t *testing.T, provider string) string {
 	t.Helper()
-	token, _, err := a.providers.SetUpSCIM(t.Context(), provider)
+	token, _, err := a.providers.SetUpSCIM(t.Context(), provider, idp.SCIMOptions{Role: auth.RoleViewer})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,5 +391,115 @@ func TestAdminsSetUpSCIM(t *testing.T) {
 	}
 	if status, _ := a.scim(t, token, "GET", "/Users", nil); status != http.StatusUnauthorized {
 		t.Fatalf("turned off: %d", status)
+	}
+}
+
+func TestAProviderAddsPeopleOnlyIfAllowed(t *testing.T) {
+	a := newApp(t)
+	admin := browser(t)
+	a.signIn(t, admin)
+	providers := glintv1connect.NewIdentityProviderServiceClient(admin, a.url)
+	res, err := providers.SetUpScim(t.Context(), connect.NewRequest(&glintv1.SetUpScimRequest{Id: "acme"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := res.Msg.Token
+	if res.Msg.Provider.ScimAddsPeople || res.Msg.Provider.ScimRole != glintv1.Role_ROLE_VIEWER {
+		t.Fatalf("by default, it adds people: %v", res.Msg.Provider)
+	}
+	dana := map[string]any{
+		"userName": "dana@example.com", "externalId": "subject-dana", "active": true,
+		"name": map[string]any{"givenName": "Dana", "familyName": "Dee"},
+	}
+	if status, _ := a.scim(t, token, "POST", "/Users", dana); status != http.StatusForbidden {
+		t.Fatalf("adding Dana without leave: %d", status)
+	}
+	if a.count(t, "users") != 1 {
+		t.Fatal("an account was made")
+	}
+
+	// Admins are made only by Admins.
+	_, err = providers.UpdateScim(t.Context(), connect.NewRequest(&glintv1.UpdateScimRequest{Id: "acme", AddsPeople: true, Role: glintv1.Role_ROLE_ADMIN}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("adding Admins: %v", err)
+	}
+	up, err := providers.UpdateScim(t.Context(), connect.NewRequest(&glintv1.UpdateScimRequest{Id: "acme", AddsPeople: true, Role: glintv1.Role_ROLE_EDITOR}))
+	if err != nil || !up.Msg.Provider.ScimAddsPeople || up.Msg.Provider.ScimRole != glintv1.Role_ROLE_EDITOR {
+		t.Fatalf("letting it add Editors: %v %v", up, err)
+	}
+	// A new token keeps what it may do.
+	again, err := providers.SetUpScim(t.Context(), connect.NewRequest(&glintv1.SetUpScimRequest{Id: "acme"}))
+	if err != nil || !again.Msg.Provider.ScimAddsPeople || again.Msg.Provider.ScimRole != glintv1.Role_ROLE_EDITOR {
+		t.Fatalf("a new token: %v %v", again, err)
+	}
+	token = again.Msg.Token
+
+	status, body := a.scim(t, token, "POST", "/Users", dana)
+	if status != http.StatusCreated || body["displayName"] != "Dana Dee" || body["active"] != true {
+		t.Fatalf("adding Dana: %d %v", status, body)
+	}
+	danaID := body["id"].(string)
+	var role string
+	if err := a.pool.QueryRow(t.Context(), `SELECT role FROM users WHERE id = $1`, danaID).Scan(&role); err != nil || role != "editor" {
+		t.Fatalf("Dana is %q: %v", role, err)
+	}
+
+	// Dana signs in with no invitation, matched by the subject the provider gave as her externalId.
+	a.provider.subject, a.provider.email = "subject-dana", "dana.dee@elsewhere.example.com"
+	dana2 := browser(t)
+	a.signIn(t, dana2)
+	me, err := a.currentUser(t, dana2)
+	if err != nil || me.Id != danaID {
+		t.Fatalf("Dana signed in as %v: %v", me, err)
+	}
+
+	// Without an externalId, the email matches, but only when it's verified.
+	if status, body = a.scim(t, token, "POST", "/Users", map[string]any{"userName": "eve@example.com"}); status != http.StatusCreated || body["displayName"] != "eve" {
+		t.Fatalf("adding Eve: %d %v", status, body)
+	}
+	a.provider.subject, a.provider.email, a.provider.unverified = "subject-eve", "eve@example.com", true
+	if a.signsIn(t) {
+		t.Fatal("an unverified email matched")
+	}
+	a.provider.unverified = false
+	eve := browser(t)
+	a.signIn(t, eve)
+	if me, err := a.currentUser(t, eve); err != nil || me.Email != "eve@example.com" {
+		t.Fatalf("Eve signed in as %v: %v", me, err)
+	}
+
+	// Someone SCIM only linked joined some other way, so their email isn't a way in.
+	if _, err := auth.NewStore(a.pool).AddUser(t.Context(), auth.Identity{Issuer: "https://other.example.com", Subject: "fay", Email: "fay@example.com", Name: "Fay"}, auth.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := a.scim(t, token, "POST", "/Users", map[string]any{"userName": "fay@example.com"}); status != http.StatusCreated {
+		t.Fatalf("linking Fay: %d", status)
+	}
+	a.provider.subject, a.provider.email = "subject-fay", "fay@example.com"
+	if a.signsIn(t) {
+		t.Fatal("Fay's email signed her in")
+	}
+	if a.count(t, "users") != 4 {
+		t.Fatalf("%d accounts", a.count(t, "users"))
+	}
+}
+
+func TestSomeoneSCIMDeactivatedBeforeSigningInCant(t *testing.T) {
+	a := newApp(t)
+	a.signIn(t, browser(t))
+	token, _, err := a.providers.SetUpSCIM(t.Context(), "acme", idp.SCIMOptions{AddsPeople: true, Role: auth.RoleViewer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := a.scim(t, token, "POST", "/Users", map[string]any{"userName": "gus@example.com", "externalId": "subject-gus", "active": false})
+	if status != http.StatusCreated || body["active"] != false {
+		t.Fatalf("adding Gus deactivated: %d %v", status, body)
+	}
+	a.provider.subject, a.provider.email = "subject-gus", "gus@example.com"
+	if a.signsIn(t) {
+		t.Fatal("Gus signed in")
+	}
+	if a.count(t, "identities") != 1 {
+		t.Fatal("Gus kept an identity")
 	}
 }

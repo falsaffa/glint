@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/settings"
 )
 
@@ -271,7 +272,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	id, err := s.link(ctx, provider, *c.email, deref(c.externalID))
+	id, made, err := s.link(ctx, provider, c)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -284,7 +285,11 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.done(ctx, provider)
-	slog.Info("SCIM linked someone", "provider", provider, "user", m.ID)
+	if made {
+		slog.Info("SCIM added someone", "provider", provider, "user", m.ID)
+	} else {
+		slog.Info("SCIM linked someone", "provider", provider, "user", m.ID)
+	}
 	w.Header().Set("Location", s.base.JoinPath("Users", m.ID).String())
 	writeJSON(w, http.StatusCreated, s.resource(m))
 }
@@ -296,11 +301,34 @@ func deref(s *string) string {
 	return *s
 }
 
-// link starts managing the account with this email, and returns its ID.
-func (s *Server) link(ctx context.Context, provider, email, externalID string) (string, error) {
-	var id string
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id::text FROM users WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 2`, strings.TrimSpace(email))
+// newName is the name of someone SCIM adds: the provider's, or else their
+// email's first part.
+func (c change) newName() string {
+	name := strings.TrimSpace(deref(c.name))
+	if name == "" {
+		name = strings.TrimSpace(deref(c.given) + " " + deref(c.family))
+	}
+	if name == "" {
+		name, _, _ = strings.Cut(strings.TrimSpace(*c.email), "@")
+	}
+	return name
+}
+
+// link starts managing the account with the change's email, and returns its
+// ID. With no such account, it makes one if the provider may add people, and
+// says so with made.
+func (s *Server) link(ctx context.Context, provider string, c change) (id string, made bool, err error) {
+	options, err := s.providers.SCIMOptionsOf(ctx, provider)
+	if err != nil {
+		return "", false, err
+	}
+	email, externalID := strings.TrimSpace(*c.email), deref(c.externalID)
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Two providers adding the same person at once make only one account.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.scim_add'))`); err != nil {
+			return fmt.Errorf("wait for other SCIM requests: %w", err)
+		}
+		rows, err := tx.Query(ctx, `SELECT id::text FROM users WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 2`, email)
 		if err != nil {
 			return fmt.Errorf("find account: %w", err)
 		}
@@ -308,20 +336,26 @@ func (s *Server) link(ctx context.Context, provider, email, externalID string) (
 		if err != nil {
 			return fmt.Errorf("find account: %w", err)
 		}
-		switch len(ids) {
-		case 0:
+		switch {
+		case len(ids) == 0 && options.AddsPeople:
+			if id, err = auth.AddAccount(ctx, tx, email, c.newName(), options.Role); err != nil {
+				return err
+			}
+			made = true
+		case len(ids) == 0:
 			return &scimError{
 				status: http.StatusForbidden,
 				detail: "Glint adds only invited people from this provider. Invite them in Glint, or let this provider add people in Glint's Settings › Sign-in.",
 			}
-		case 2:
+		case len(ids) == 2:
 			return &scimError{status: http.StatusConflict, scimType: "uniqueness", detail: "Several Glint accounts have this email, so Glint can't tell which this is. Ask a Glint Admin."}
+		default:
+			id = ids[0]
 		}
-		id = ids[0]
 		tag, err := tx.Exec(ctx, `
-			INSERT INTO scim_links (provider_id, user_id, external_id) VALUES ($1, $2, $3)
+			INSERT INTO scim_links (provider_id, user_id, external_id, made_by_scim) VALUES ($1, $2, $3, $4)
 			ON CONFLICT (provider_id, user_id) DO UPDATE SET removed = false, external_id = excluded.external_id, updated_at = now()
-			WHERE scim_links.removed`, provider, id, externalID)
+			WHERE scim_links.removed`, provider, id, externalID, made)
 		if err != nil {
 			return fmt.Errorf("link account: %w", err)
 		}
@@ -330,7 +364,7 @@ func (s *Server) link(ctx context.Context, provider, email, externalID string) (
 		}
 		return nil
 	})
-	return id, err
+	return id, made, err
 }
 
 func (s *Server) replaceUser(w http.ResponseWriter, r *http.Request) {

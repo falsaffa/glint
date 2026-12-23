@@ -46,6 +46,8 @@ type fakeProvider struct {
 	subject string
 	// deny makes it refuse access.
 	deny bool
+	// unverified makes it say the email isn't verified.
+	unverified bool
 	// nonce replaces the requested nonce when set.
 	nonce string
 	// sign makes a token from claims, as the provider would.
@@ -99,7 +101,7 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 		}
 		token := f.sign(map[string]any{
 			"iss": f.url, "aud": "glint", "sub": f.subject, "exp": time.Now().Add(time.Hour).Unix(),
-			"nonce": nonce, "email": f.email, "name": "Tess Ting",
+			"nonce": nonce, "email": f.email, "name": "Tess Ting", "email_verified": !f.unverified,
 		})
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{

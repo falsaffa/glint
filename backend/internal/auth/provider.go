@@ -119,9 +119,12 @@ func (p *provider) identify(ctx context.Context, code string, a attempt) (Identi
 	var claims struct {
 		Email string `json:"email"`
 		Name  string `json:"name"`
+		// Some providers send "true" as a string.
+		EmailVerified any `json:"email_verified"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		return Identity{}, fmt.Errorf("read ID token: %w", err)
 	}
-	return Identity{Issuer: p.IssuerURL, Subject: idToken.Subject, Email: claims.Email, Name: claims.Name}, nil
+	verified := claims.EmailVerified == true || claims.EmailVerified == "true"
+	return Identity{Issuer: p.IssuerURL, Subject: idToken.Subject, Email: claims.Email, Name: claims.Name, EmailVerified: verified}, nil
 }

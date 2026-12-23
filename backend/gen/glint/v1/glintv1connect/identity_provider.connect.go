@@ -48,6 +48,9 @@ const (
 	// IdentityProviderServiceSetUpScimProcedure is the fully-qualified name of the
 	// IdentityProviderService's SetUpScim RPC.
 	IdentityProviderServiceSetUpScimProcedure = "/glint.v1.IdentityProviderService/SetUpScim"
+	// IdentityProviderServiceUpdateScimProcedure is the fully-qualified name of the
+	// IdentityProviderService's UpdateScim RPC.
+	IdentityProviderServiceUpdateScimProcedure = "/glint.v1.IdentityProviderService/UpdateScim"
 	// IdentityProviderServiceTurnOffScimProcedure is the fully-qualified name of the
 	// IdentityProviderService's TurnOffScim RPC.
 	IdentityProviderServiceTurnOffScimProcedure = "/glint.v1.IdentityProviderService/TurnOffScim"
@@ -71,6 +74,9 @@ type IdentityProviderServiceClient interface {
 	// changed, and left, through SCIM at scim_url. It's shown only this once,
 	// and replaces any token the provider had.
 	SetUpScim(context.Context, *connect.Request[v1.SetUpScimRequest]) (*connect.Response[v1.SetUpScimResponse], error)
+	// UpdateScim changes whether a provider adds people through SCIM, and the
+	// role they get. Its token stays as it is.
+	UpdateScim(context.Context, *connect.Request[v1.UpdateScimRequest]) (*connect.Response[v1.UpdateScimResponse], error)
 	// TurnOffScim deletes a provider's SCIM token. The people it managed keep
 	// their accounts as they are.
 	TurnOffScim(context.Context, *connect.Request[v1.TurnOffScimRequest]) (*connect.Response[v1.TurnOffScimResponse], error)
@@ -117,6 +123,12 @@ func NewIdentityProviderServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithSchema(identityProviderServiceMethods.ByName("SetUpScim")),
 			connect.WithClientOptions(opts...),
 		),
+		updateScim: connect.NewClient[v1.UpdateScimRequest, v1.UpdateScimResponse](
+			httpClient,
+			baseURL+IdentityProviderServiceUpdateScimProcedure,
+			connect.WithSchema(identityProviderServiceMethods.ByName("UpdateScim")),
+			connect.WithClientOptions(opts...),
+		),
 		turnOffScim: connect.NewClient[v1.TurnOffScimRequest, v1.TurnOffScimResponse](
 			httpClient,
 			baseURL+IdentityProviderServiceTurnOffScimProcedure,
@@ -133,6 +145,7 @@ type identityProviderServiceClient struct {
 	updateIdentityProvider *connect.Client[v1.UpdateIdentityProviderRequest, v1.UpdateIdentityProviderResponse]
 	deleteIdentityProvider *connect.Client[v1.DeleteIdentityProviderRequest, v1.DeleteIdentityProviderResponse]
 	setUpScim              *connect.Client[v1.SetUpScimRequest, v1.SetUpScimResponse]
+	updateScim             *connect.Client[v1.UpdateScimRequest, v1.UpdateScimResponse]
 	turnOffScim            *connect.Client[v1.TurnOffScimRequest, v1.TurnOffScimResponse]
 }
 
@@ -161,6 +174,11 @@ func (c *identityProviderServiceClient) SetUpScim(ctx context.Context, req *conn
 	return c.setUpScim.CallUnary(ctx, req)
 }
 
+// UpdateScim calls glint.v1.IdentityProviderService.UpdateScim.
+func (c *identityProviderServiceClient) UpdateScim(ctx context.Context, req *connect.Request[v1.UpdateScimRequest]) (*connect.Response[v1.UpdateScimResponse], error) {
+	return c.updateScim.CallUnary(ctx, req)
+}
+
 // TurnOffScim calls glint.v1.IdentityProviderService.TurnOffScim.
 func (c *identityProviderServiceClient) TurnOffScim(ctx context.Context, req *connect.Request[v1.TurnOffScimRequest]) (*connect.Response[v1.TurnOffScimResponse], error) {
 	return c.turnOffScim.CallUnary(ctx, req)
@@ -185,6 +203,9 @@ type IdentityProviderServiceHandler interface {
 	// changed, and left, through SCIM at scim_url. It's shown only this once,
 	// and replaces any token the provider had.
 	SetUpScim(context.Context, *connect.Request[v1.SetUpScimRequest]) (*connect.Response[v1.SetUpScimResponse], error)
+	// UpdateScim changes whether a provider adds people through SCIM, and the
+	// role they get. Its token stays as it is.
+	UpdateScim(context.Context, *connect.Request[v1.UpdateScimRequest]) (*connect.Response[v1.UpdateScimResponse], error)
 	// TurnOffScim deletes a provider's SCIM token. The people it managed keep
 	// their accounts as they are.
 	TurnOffScim(context.Context, *connect.Request[v1.TurnOffScimRequest]) (*connect.Response[v1.TurnOffScimResponse], error)
@@ -227,6 +248,12 @@ func NewIdentityProviderServiceHandler(svc IdentityProviderServiceHandler, opts 
 		connect.WithSchema(identityProviderServiceMethods.ByName("SetUpScim")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityProviderServiceUpdateScimHandler := connect.NewUnaryHandler(
+		IdentityProviderServiceUpdateScimProcedure,
+		svc.UpdateScim,
+		connect.WithSchema(identityProviderServiceMethods.ByName("UpdateScim")),
+		connect.WithHandlerOptions(opts...),
+	)
 	identityProviderServiceTurnOffScimHandler := connect.NewUnaryHandler(
 		IdentityProviderServiceTurnOffScimProcedure,
 		svc.TurnOffScim,
@@ -245,6 +272,8 @@ func NewIdentityProviderServiceHandler(svc IdentityProviderServiceHandler, opts 
 			identityProviderServiceDeleteIdentityProviderHandler.ServeHTTP(w, r)
 		case IdentityProviderServiceSetUpScimProcedure:
 			identityProviderServiceSetUpScimHandler.ServeHTTP(w, r)
+		case IdentityProviderServiceUpdateScimProcedure:
+			identityProviderServiceUpdateScimHandler.ServeHTTP(w, r)
 		case IdentityProviderServiceTurnOffScimProcedure:
 			identityProviderServiceTurnOffScimHandler.ServeHTTP(w, r)
 		default:
@@ -274,6 +303,10 @@ func (UnimplementedIdentityProviderServiceHandler) DeleteIdentityProvider(contex
 
 func (UnimplementedIdentityProviderServiceHandler) SetUpScim(context.Context, *connect.Request[v1.SetUpScimRequest]) (*connect.Response[v1.SetUpScimResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.IdentityProviderService.SetUpScim is not implemented"))
+}
+
+func (UnimplementedIdentityProviderServiceHandler) UpdateScim(context.Context, *connect.Request[v1.UpdateScimRequest]) (*connect.Response[v1.UpdateScimResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.IdentityProviderService.UpdateScim is not implemented"))
 }
 
 func (UnimplementedIdentityProviderServiceHandler) TurnOffScim(context.Context, *connect.Request[v1.TurnOffScimRequest]) (*connect.Response[v1.TurnOffScimResponse], error) {

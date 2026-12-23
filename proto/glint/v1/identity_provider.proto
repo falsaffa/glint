@@ -3,6 +3,7 @@ syntax = "proto3";
 package glint.v1;
 
 import "glint/v1/mcp.proto";
+import "glint/v1/session.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -37,6 +38,11 @@ service IdentityProviderService {
   rpc SetUpScim(SetUpScimRequest) returns (SetUpScimResponse) {
     option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
   }
+  // UpdateScim changes whether a provider adds people through SCIM, and the
+  // role they get. Its token stays as it is.
+  rpc UpdateScim(UpdateScimRequest) returns (UpdateScimResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
+  }
   // TurnOffScim deletes a provider's SCIM token. The people it managed keep
   // their accounts as they are.
   rpc TurnOffScim(TurnOffScimRequest) returns (TurnOffScimResponse) {
@@ -66,6 +72,12 @@ message IdentityProvider {
   int32 scim_people = 11;
   // scim_problem is something SCIM couldn't do, until it next changes someone.
   string scim_problem = 12;
+  // scim_adds_people is whether SCIM may make accounts for the people the
+  // provider assigns Glint to, without invitations. Otherwise it only links
+  // and deactivates people who already have one.
+  bool scim_adds_people = 13;
+  // scim_role is the role of the people it adds: Viewer or Editor.
+  Role scim_role = 14;
 }
 
 message ListIdentityProvidersRequest {}
@@ -113,6 +125,10 @@ message DeleteIdentityProviderResponse {}
 
 message SetUpScimRequest {
   string id = 1;
+  // adds_people and role are as in UpdateScim, for a provider setting up SCIM
+  // for the first time. Making a new token leaves them as they are.
+  bool adds_people = 2;
+  Role role = 3;
 }
 
 message SetUpScimResponse {
@@ -120,6 +136,17 @@ message SetUpScimResponse {
   string token = 1;
   string scim_url = 2;
   IdentityProvider provider = 3;
+}
+
+message UpdateScimRequest {
+  string id = 1;
+  bool adds_people = 2;
+  // role is Viewer or Editor. Admins are made only by Admins.
+  Role role = 3;
+}
+
+message UpdateScimResponse {
+  IdentityProvider provider = 1;
 }
 
 message TurnOffScimRequest {
