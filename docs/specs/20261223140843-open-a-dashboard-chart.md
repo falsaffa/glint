@@ -60,7 +60,17 @@ It's the same editor as for a saved chart. Its name and description are the char
 - It saves at once, as a new version of the dashboard, says "Saved to the dashboard", and goes back to the dashboard, which runs the chart again.
 - **The last save wins.** If someone else saved the dashboard, or this chart, since it was opened, Save to the dashboard still goes through, and this chart becomes what was saved last. Nothing asks first.
 - **Unless the chart is gone.** If the dashboard no longer has this chart, because it was removed or the dashboard deleted, Save to the dashboard is refused. Glint says so, and offers Save as a new chart instead, so that nothing is lost.
-- **Someone in edit mode** who saves the whole dashboard later is refused, because the dashboard's version changed. They get the same choice they get today. That rule belongs to the dashboard's own Save, which replaces every chart at once, and stays as it is.
+- **Someone in edit mode** who saves the whole dashboard later is warned, as below.
+
+### The dashboard's own Save
+
+The dashboard's Save in edit mode replaces every chart at once. Until now, if someone else had saved the dashboard since it was opened, Save was refused, and only Save as… was offered. Now it warns, and the person decides:
+
+- The dialog says: **Someone else saved this dashboard.** "Someone else made changes to this dashboard since you opened it. Saving yours will overwrite their changes. Do you want to continue?"
+- **Save anyway** saves the dashboard as it is in the draft, over theirs. It's the primary button.
+- **Save as…** saves the draft as a new dashboard instead, as now.
+- **Cancel** goes back to edit mode, with the draft as it was.
+- A save to one chart, from Save to the dashboard, counts as someone else's change here, so it's warned about too.
 
 ### Addresses and reloading
 
@@ -77,6 +87,7 @@ It's the same editor as for a saved chart. Its name and description are the char
   - Changing the SQL or the connection needs Can query on the connection, as it does for `UpdateDashboard`.
   - It drops links from dashboard filters to Chart Filters the chart no longer has, in the same transaction.
   - It's open to AI apps, with an `mcp` option saying it changes one chart on a dashboard.
+- **`UpdateDashboard`** gets `overwrite`. Without it, a stale version is refused as now, so the website can warn. With it, the version isn't checked, and the save goes through. Its comment tells AI apps to set it only after the person has agreed to overwrite someone else's changes.
 - **Save as a new chart** is `CreateChart`, as Save as… is today. A Viewer of the dashboard has already seen the chart's SQL, so it gives them nothing new.
 - **Running it** works as now: unchanged, it runs through `RunDashboardChart`, which needs only access to the dashboard. Changed SQL runs through `RunQuery`, which needs Can query.
 
@@ -98,11 +109,12 @@ It's the same editor as for a saved chart. Its name and description are the char
 - [ ] Save to the dashboard for a chart the dashboard no longer has is refused, says so, and offers Save as a new chart.
 - [ ] `UpdateDashboardChart` refuses someone who can't edit the dashboard, a chart the dashboard doesn't have, and changed SQL without Can query. The test that calls every method with no access covers it.
 - [ ] In edit mode, the title isn't a link, and Edit chart and Done work as before.
+- [ ] Saving a dashboard that someone else saved since it was opened warns that it will overwrite their changes. Save anyway saves over them, Save as… makes a new dashboard, and Cancel keeps the draft.
 - [ ] Leaving the editor with changes asks first. Reloading it, or opening its address from a link, opens the chart.
 
 ## Build Order
 
-1. **API:** `UpdateDashboardChart`, with its access checks, the missing chart, and filter links, and its tests.
+1. **API:** `UpdateDashboardChart`, with its access checks, the missing chart, and filter links, and `overwrite` on `UpdateDashboard`, with their tests.
 2. **Opening:** the title link, the opened mode of `DashboardChartPage`, loading the dashboard when it isn't loaded, and carrying the dashboard's filter values in.
 3. **Saving:** Save as a new chart and Save to the dashboard, with the conflict, the dropped links, and the notifications.
 
@@ -112,3 +124,4 @@ It's the same editor as for a saved chart. Its name and description are the char
 - **The dashboard's filter values carry into the editor,** so the chart opens as it looked.
 - **Save to the dashboard saves at once,** as its own version of the dashboard, rather than into a draft that still needs the dashboard's Save.
 - **The last save to a chart wins.** Saving it to the dashboard is refused only when the dashboard no longer has the chart.
+- **Saving a whole dashboard over someone else's changes warns, and then goes through** if the person says so. It's no longer refused.

@@ -85,7 +85,7 @@ At `/dashboards/{id}`.
 
 - **Save** saves the whole dashboard at once: its name, description, charts, and their places. Changes made in the chart editor are part of it.
 - **Cancel** drops every change since Edit, after a confirmation if there are any.
-- A dashboard has a version, like a saved chart. If someone else saved it since you opened it, Save is refused, and Glint offers **Save as…** a new dashboard, so that nothing is lost.
+- A dashboard has a version, like a saved chart. If someone else saved it since you opened it, Save warns that it will overwrite their changes, and offers **Save anyway** and **Save as…** a new dashboard. See [Open a dashboard chart](20261223140843-open-a-dashboard-chart.md), which changed this from refusing.
 - Leaving or reloading the page with unsaved changes asks first. The draft survives going into the chart editor and back.
 
 ## Browse
