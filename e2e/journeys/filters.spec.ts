@@ -130,4 +130,19 @@ test('a dashboard filter changes a chart of BigQuery data, with values from its 
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(chart).toHaveAccessibleName(/with 1 categories/);
   await expectDrawn(chart, barColor);
+
+  // Opened from the dashboard, it keeps the value, runs with it, and saves back.
+  await page.getByRole('link', { name: 'By status', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Chart name' });
+  await expect(name).toHaveValue('By status');
+  const preview = page.getByRole('img', { name: /bar chart of orders by status/ });
+  await expect(preview).toHaveAccessibleName(/with 1 categories/);
+  const ran = page.waitForResponse((response) => response.url().endsWith('/RunDashboardChart'));
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  expect((await ran).ok()).toBe(true);
+  await expect(preview).toHaveAccessibleName(/with 1 categories/);
+  await name.fill('Orders by status');
+  await page.getByRole('button', { name: 'Save to the dashboard' }).click();
+  await expect(page).toHaveURL(`/dashboards/${dashboard.id}`);
+  await expectDrawn(page.getByRole('region', { name: 'Orders by status', exact: true }).getByRole('img'), barColor);
 });
