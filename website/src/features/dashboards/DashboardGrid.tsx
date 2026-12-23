@@ -1,5 +1,4 @@
 import { ActionIcon, Box, Menu, Stack } from '@mantine/core';
-import { useElementSize } from '@mantine/hooks';
 import {
   memo,
   useEffect,
@@ -15,6 +14,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { useWidth } from '../../components/useWidth';
 import {
   arrange,
   columns,
@@ -124,7 +124,7 @@ const keySteps: Record<string, [number, number]> = {
  * opens a menu of what to add.
  */
 export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsContent, children }: Props<T>) {
-  const { ref, width } = useElementSize();
+  const { ref, width } = useWidth();
   const [drag, setDrag] = useState<Drag | null>(null);
   /** The empty box with the plus sign, which stays there while its menu is open. */
   const [plus, setPlus] = useState<(GridBox & { open: boolean }) | null>(null);
