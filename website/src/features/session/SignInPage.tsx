@@ -6,6 +6,8 @@ import { listSignInProviders, signInUrl, type SignInProvider } from '../../api/s
 const errorMessages: Record<string, string> = {
   denied: "Your account doesn't have access to Glint. Ask your administrator to add you.",
   unavailable: "Glint couldn't reach the sign-in provider. Try again in a few minutes.",
+  invite_link:
+    "You're invited, but you need to open the link in your invitation to join. If you can't find it, ask an admin to send it again.",
   deactivated: 'Your Glint account is deactivated. Ask an admin to reactivate it.',
 };
 

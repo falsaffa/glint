@@ -232,6 +232,12 @@ test('tells someone uninvited the email they signed in with', async () => {
   expect(screen.getByText('eve@example.com')).toBeTruthy();
 });
 
+test('tells someone invited to open their link', async () => {
+  window.history.replaceState(null, '', '/?sign_in_error=invite_link');
+  renderApp();
+  expect(await screen.findByText(/open the link in your invitation to join/)).toBeTruthy();
+});
+
 test('explains an invitation link that no longer works', async () => {
   window.history.replaceState(null, '', '/?invite_error=expired');
   renderApp();

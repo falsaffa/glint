@@ -22,6 +22,9 @@ var (
 	// ErrNotInvited means someone without an account or an invitation tried
 	// to sign in.
 	ErrNotInvited = errors.New("not invited")
+	// ErrNeedsInviteLink means someone who is invited signed in without opening
+	// their invitation's link.
+	ErrNeedsInviteLink = errors.New("invited, but didn't open the link")
 	// ErrDeactivated means a deactivated user tried to sign in.
 	ErrDeactivated = errors.New("deactivated")
 )
@@ -51,11 +54,18 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-// SignIn returns a token for a new session. Someone signing in for the first
-// time gets an account only if they're the first person on a new Glint, who
-// becomes its Admin, or they have an invitation, which is then used up.
-// Otherwise it returns ErrNotInvited. A deactivated user gets ErrDeactivated.
+// SignIn is SignInInvited for someone who didn't open an invitation's link.
 func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
+	return s.SignInInvited(ctx, id, "")
+}
+
+// SignInInvited returns a token for a new session. Someone signing in for the
+// first time gets an account only if they're the first person on a new Glint,
+// who becomes its Admin, or they opened the link of an invitation that's for
+// them, which is then used up. invitation is that link's token, or "".
+// Otherwise it returns ErrNeedsInviteLink if they're invited, and
+// ErrNotInvited if not. A deactivated user gets ErrDeactivated.
+func (s *Store) SignInInvited(ctx context.Context, id Identity, invitation string) (string, error) {
 	random := make([]byte, 32)
 	rand.Read(random)
 	token := base64.RawURLEncoding.EncodeToString(random)
@@ -70,7 +80,7 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= now()`); err != nil {
 			return err
 		}
-		userID, err := signInUser(ctx, tx, id)
+		userID, err := signInUser(ctx, tx, id, invitation)
 		if err != nil {
 			return err
 		}
@@ -80,7 +90,7 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 			hash(token), userID, time.Now().Add(SessionDuration))
 		return err
 	})
-	if errors.Is(err, ErrNotInvited) || errors.Is(err, ErrDeactivated) {
+	if errors.Is(err, ErrNotInvited) || errors.Is(err, ErrNeedsInviteLink) || errors.Is(err, ErrDeactivated) {
 		return "", err
 	}
 	if err != nil {
@@ -90,7 +100,7 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 }
 
 // signInUser finds or makes the account for someone signing in.
-func signInUser(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
+func signInUser(ctx context.Context, tx pgx.Tx, id Identity, invitation string) (string, error) {
 	var (
 		userID      string
 		deactivated bool
@@ -119,23 +129,31 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
 		return addUser(ctx, tx, id, RoleAdmin)
 	}
 
+	// It takes both the link and the person it's for. An invitation finds its
+	// person by email, which the provider may let people change to any address,
+	// so without the link someone else could take it. The link alone could have
+	// been passed on.
 	var (
 		invitationID, name string
 		role               Role
+		opened             bool
 	)
 	err = tx.QueryRow(ctx, `
-		SELECT id, name, role FROM invitations
+		SELECT id, name, role, token_hash = $3 AS opened FROM invitations
 		WHERE provider = $1 AND subject = $2 AND used_at IS NULL AND expires_at > now()
-		ORDER BY created_at DESC
+		ORDER BY opened DESC
 		LIMIT 1
 		FOR UPDATE`,
-		id.Provider, id.Subject,
-	).Scan(&invitationID, &name, &role)
+		id.Provider, id.Subject, hash(invitation),
+	).Scan(&invitationID, &name, &role, &opened)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotInvited
 	}
 	if err != nil {
 		return "", err
+	}
+	if !opened {
+		return "", ErrNeedsInviteLink
 	}
 	if id.Name == "" {
 		id.Name = name

@@ -44,9 +44,9 @@ export default async function setup() {
       [editor, 'ROLE_EDITOR', editorSession],
       [viewer, 'ROLE_VIEWER', viewerSession],
     ] as const) {
-      await call(request, 'SettingsService/CreateInvitation', { ...person, role });
+      const { link } = await call<{ link: string }>(request, 'SettingsService/CreateInvitation', { ...person, role });
       const theirs = await requests.newContext();
-      await signIn(theirs, person);
+      await signIn(theirs, person, link);
       await theirs.storageState({ path });
       await theirs.dispose();
     }
