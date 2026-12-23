@@ -1,5 +1,6 @@
 import { parseColor, toHex, withContrast } from './colors';
 import type {
+  ResolvedAbTest,
   ResolvedDistribution,
   ResolvedFunnelChart,
   ResolvedPieChart,
@@ -167,6 +168,13 @@ export function stageColors(chart: ResolvedFunnelChart, theme: ChartTheme): stri
 /** The color of a distribution's bars: one for all, since they're parts of one thing. */
 export function barColor(chart: ResolvedDistribution, theme: ChartTheme): string {
   return colorAt(0, chart.config.color ?? null, undefined, theme);
+}
+
+/** The color of each group in an A/B test: gray for control, so the variants stand out from it. */
+export function abTestColors(chart: ResolvedAbTest, theme: ChartTheme): string[] {
+  return chart.groups.map(({ color, result }, i) =>
+    result === null ? (color ? configColor(color, theme) : theme.extra) : colorAt(i - 1, color, undefined, theme),
+  );
 }
 
 /** The color of each group of points. */

@@ -22,6 +22,12 @@ const examples = {
   'Distribution of counts': 'distribution',
   'Distribution of text': 'distribution',
   Funnel: 'funnel',
+  'A/B test': 'ab-test',
+  'A/B test, as funnels': 'ab-test',
+  'A/B test, only the results': 'ab-test',
+  'A/B test, too soon to tell': 'ab-test',
+  'A/B test, a worse variant': 'ab-test',
+  'A/B test, not worse': 'ab-test',
   Matrix: 'matrix',
   'Matrix, good and bad': 'matrix',
   Table: 'table',
@@ -75,8 +81,15 @@ for (const mode of ['light', 'dark'] as const) {
         const isTable = type === 'table' || type === 'matrix';
         const chart = isTable
           ? page.getByRole('table').first().locator('xpath=../..')
-          : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
+          : type === 'ab-test'
+            ? // Its bars are pictures, and its results are text around them.
+              page.getByRole('figure', { name: /A\/B test/ })
+            : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
         await expect(chart).toBeVisible();
+        if (type === 'ab-test') {
+          const pictures = { 'A/B test, as funnels': 3, 'A/B test, only the results': 0 }[example] ?? 1;
+          await expect(chart.locator('canvas')).toHaveCount(pictures);
+        }
         const name = example.toLowerCase().replace(/[^a-z]+/g, '-');
         await expect(chart).toHaveScreenshot(`${name}-${mode}.png`);
       });

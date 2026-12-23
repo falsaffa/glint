@@ -3,9 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 
-import { sampleData } from '../samples/data';
+import { checkoutTest, sampleData } from '../samples/data';
 import {
   chartJsonSchema,
+  type AbTestChartConfig,
   type ChartConfig,
   type DistributionChartConfig,
   type MatrixChartConfig,
@@ -18,7 +19,7 @@ import { resolveChart } from '../resolve';
 import { chartThemes } from '../theme';
 import { validateConfig } from '../validate';
 import { ChartForm } from './ChartForm';
-import { addAxis, addSeries, changeType, removeAxis, removeItem, setSeriesSide, setValue } from './edit';
+import { addAxis, addSeries, addStep, changeType, removeAxis, removeItem, setSeriesSide, setValue, tidyAbTest } from './edit';
 
 const base: SeriesChartConfig = { version: 1, type: 'series', x: { column: 'week' }, series: [{ type: 'bar', column: 'revenue' }] };
 
@@ -122,7 +123,7 @@ describe('changing a config', () => {
 });
 
 /** Shows the form, and reports the config it has produced. */
-function show<T extends ChartConfig>(initial: T) {
+function show<T extends ChartConfig>(initial: T, data = sampleData) {
   const latest = { config: initial };
   function Harness() {
     const [config, setConfig] = useState<ChartConfig>(initial);
@@ -130,7 +131,7 @@ function show<T extends ChartConfig>(initial: T) {
     return (
       <ChartForm
         config={config}
-        data={sampleData}
+        data={data}
         problems={checked.ok ? [] : checked.problems}
         onChange={(next) => {
           latest.config = next as T;
@@ -297,6 +298,18 @@ describe('the form', () => {
         version: 1,
         type: 'table',
         columns: [{ column: 'revenue', shade: { scale: 'positive-negative', middle: 9, better: 'lower' } }],
+      },
+      {
+        version: 1,
+        type: 'ab-test',
+        title: { text: 'A' },
+        groups: { column: 'quarter', control: 'Q1', names: { Q1: 'First' }, colors: { Q1: 'red' } },
+        steps: [{ column: 'returning_customers', label: 'All' }, { column: 'new_customers' }],
+        goal: 'new_customers',
+        layout: 'funnels',
+        better: 'lower',
+        test: { show: 'better-by', margin: 1, confidence: 97, detect: 1, power: 90, correct: false },
+        tooltip: { show: false },
       },
     ];
     const shown = new Set(
@@ -598,6 +611,80 @@ describe('the form', () => {
     const counted = changeType(bars, 'distribution', counts);
     expect(counted).toMatchObject({ values: { column: 'items' }, counts: { column: 'count' } });
     expect(changeType(counted, 'series', counts)).toEqual(bars);
+  });
+
+  const abTest: AbTestChartConfig = {
+    version: 1,
+    type: 'ab-test',
+    groups: { column: 'variant' },
+    steps: [{ column: 'visited' }, { column: 'added_to_cart' }, { column: 'started_checkout' }, { column: 'paid' }],
+  };
+
+  test('makes an A/B test of a query with nothing else to set', () => {
+    const bars: ChartConfig = { version: 1, type: 'series', x: { column: 'variant' }, series: [{ type: 'bar', column: 'visited' }] };
+    const chart = changeType(bars, 'ab-test', checkoutTest);
+    expect(chart).toEqual(abTest);
+    expect(resolveChart(chart, checkoutTest).ok).toBe(true);
+    expect(changeType(chart, 'series', checkoutTest)).toMatchObject({ x: { column: 'variant' }, series: [{ column: 'paid' }] });
+    // Without two steps, it says what's missing.
+    const counts = { columns: [{ name: 'variant', type: 'text' }, { name: 'n', type: 'int8' }], rows: [['A', '1']] };
+    const problems = validateConfig(changeType(bars, 'ab-test', counts));
+    expect(problems.ok || problems.problems[0]!.message).toMatch(/needs two steps/);
+  });
+
+  test('drops the settings of an A/B test that no longer mean anything', () => {
+    const full: AbTestChartConfig = {
+      ...abTest,
+      groups: { column: 'variant', control: 'Control', names: { Control: 'Old' } },
+      goal: 'paid',
+      test: { show: 'better-by', margin: 1, detect: 2, confidence: 99 },
+    };
+    const set = (path: (string | number)[], value: unknown) => tidyAbTest(full, setValue(full, path, value)) as AbTestChartConfig;
+    expect(set(['groups', 'column'], 'other').groups).toEqual({ column: 'other' });
+    expect(set(['test', 'show'], 'not-worse').test).toEqual({ show: 'not-worse', margin: 1, confidence: 99 });
+    expect(set(['test', 'show'], undefined).test).toEqual({ detect: 2, confidence: 99 });
+    expect(tidyAbTest(full, removeItem(full, 'steps', 3))).not.toHaveProperty('goal');
+    expect(tidyAbTest(full, removeItem(full, 'steps', 1))).toHaveProperty('goal', 'paid');
+  });
+
+  test('adds and removes steps, but keeps two', () => {
+    const two = { ...abTest, steps: abTest.steps.slice(0, 2) };
+    expect(addStep(two, checkoutTest).steps).toEqual(abTest.steps.slice(0, 3));
+    const { latest } = show(two, checkoutTest);
+    expect(screen.queryByRole('button', { name: 'Remove visited' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a step' }));
+    expect(latest.config.steps).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove visited' }));
+    expect(latest.config.steps.map(({ column }) => column)).toEqual(['added_to_cart', 'started_checkout']);
+  });
+
+  test('sets how sure an A/B test has to be', () => {
+    const { latest, container } = show(abTest, checkoutTest);
+    const choose = (path: string, option: string) => {
+      const input = field(container, path);
+      fireEvent.click(input);
+      const options = document.getElementById(input.getAttribute('aria-controls')!)!;
+      fireEvent.click(within(options).getByRole('option', { name: option, hidden: true }));
+    };
+    expect(field(container, 'groups.control').placeholder).toBe('Control');
+    choose('test.confidence', '99%');
+    expect(latest.config.test).toEqual({ confidence: 99 });
+    choose('test.confidence', 'Another level');
+    const level = screen.getByLabelText<HTMLInputElement>('Level, in percent');
+    fireEvent.change(level, { target: { value: '97.5' } });
+    expect(latest.config.test).toEqual({ confidence: 97.5 });
+    choose('test.confidence', '95%');
+    expect(latest.config).not.toHaveProperty('test');
+    choose('test.power', '90%');
+    expect(latest.config.test).toEqual({ power: 90 });
+    choose('test.power', '80%');
+    choose('test.show', 'Not worse, within a margin');
+    expect(screen.getByText('This kind of test needs a margin, in points.')).toBeTruthy();
+    expect(field(container, 'test.detect')).toBeNull();
+    fireEvent.change(field(container, 'test.margin'), { target: { value: '1' } });
+    expect(latest.config.test).toEqual({ show: 'not-worse', margin: 1 });
+    choose('test.show', 'Different from control (two-sided)');
+    expect(latest.config).toEqual(abTest);
   });
 
   test('shows a problem at its field, and recovers', () => {

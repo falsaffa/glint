@@ -17,11 +17,14 @@ import {
   Text,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { useChartTheme, useHasOwnColors } from '../ChartColorsProvider';
 import {
+  canDetect,
+  needsMargin,
   textTests,
+  type AbTestChartConfig,
   type ChartConfig,
   type ColorRuleConfig,
   type DistributionChartConfig,
@@ -36,16 +39,18 @@ import {
 } from '../config';
 import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
 import type { Path } from '../jsonSchema';
-import { resolveChart, type ChartData } from '../resolve';
+import { likelyControl, resolveChart, type ChartData } from '../resolve';
 import { colorAt, seriesColors } from '../theme';
 import { validateConfig, type Problem } from '../validate';
 import {
   addAxis,
   addItem,
   addSeries,
+  addStep,
   axisSide,
   changeType,
   holdsNumbers,
+  maxSteps,
   moveItem,
   removeAxis,
   removeItem,
@@ -54,6 +59,7 @@ import {
   setSeriesSide,
   setValue,
   tableColumnsOf,
+  tidyAbTest,
   tidyDistribution,
   tidyTableColumns,
   withTableColumns,
@@ -80,7 +86,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
       config,
       data,
       problems,
-      change: (next: ChartConfig) => onChange(tidyDistribution(config, next, data)),
+      change: (next: ChartConfig) => onChange(tidyAbTest(config, tidyDistribution(config, next, data))),
     }),
     [config, data, problems, onChange],
   );
@@ -94,6 +100,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         {config.type === 'scatter' && <ScatterChartSections />}
         {config.type === 'distribution' && <DistributionSections />}
         {config.type === 'funnel' && <FunnelChartSections />}
+        {config.type === 'ab-test' && <AbTestSections />}
         {config.type === 'table' && <TableChartSections />}
         {config.type === 'matrix' && <MatrixChartSections />}
       </Stack>
@@ -725,6 +732,155 @@ function PercentilesField() {
       maxTags={10}
       acceptValueOnBlur
     />
+  );
+}
+
+const abTestLayouts = { steps: 'Groups side by side', funnels: 'A funnel for each group', numbers: 'Only the results' };
+const abTestShows = {
+  different: 'Different from control (two-sided)',
+  higher: 'Higher than control (one-sided)',
+  lower: 'Lower than control (one-sided)',
+  'better-by': 'Better by at least a margin',
+  'not-worse': 'Not worse, within a margin',
+  same: 'The same, within a margin',
+};
+
+function AbTestSections() {
+  const { config, data, change } = useChartForm();
+  const test = config as AbTestChartConfig;
+  const { groups, steps } = test;
+  const { show } = test.test ?? {};
+  const index = data.columns.findIndex(({ name }) => name === groups.column);
+  const keys = index < 0 ? [] : [...new Set(data.rows.map((row) => row[index] ?? 'null'))];
+  const nameOf = (key: string) => groups.names?.[key] ?? key;
+  const control = likelyControl(keys);
+  const stepName = ({ column, label }: (typeof steps)[number]) => label ?? column;
+  const goals = steps.slice(1).filter(({ column }, i, all) => all.findIndex((step) => step.column === column) === i);
+  return (
+    <Accordion defaultValue="groups" variant="separated">
+      <Section id="groups" title="Groups and steps">
+        <Pair>
+          <Field path={['groups', 'column']} label="Group column" kind="column" required />
+          <Field
+            path={['groups', 'control']}
+            label="Control"
+            placeholder={control === undefined ? 'Automatic' : nameOf(control)}
+            options={keys.map((key) => ({ value: key, label: nameOf(key) }))}
+          />
+        </Pair>
+        <Pair>
+          <Field
+            path={['goal']}
+            label="Goal"
+            placeholder={goals.length > 0 ? stepName(goals.at(-1)!) : 'The last step'}
+            options={goals.map((step) => ({ value: step.column, label: stepName(step) }))}
+          />
+          <Field path={['better']} label="Good is" fallback="higher" choiceLabels={betterWhen} />
+        </Pair>
+        <Text size="xs" c="dimmed">
+          One row for each group. The first step is everyone in it.
+        </Text>
+        {steps.map((step, i) => (
+          <StepCard key={i} index={i} name={stepName(step)} count={steps.length} />
+        ))}
+        {steps.length < maxSteps && <AddButton onClick={() => change(addStep(test, data))}>Add a step</AddButton>}
+      </Section>
+      <Section id="test" title="Test">
+        <Field path={['test', 'show']} label="What to show" fallback="different" choiceLabels={abTestShows} />
+        {needsMargin(show) && <Field path={['test', 'margin']} label="Margin, in points" placeholder="Such as 1" />}
+        <ConfidenceField />
+        <Pair>
+          {canDetect(show) && (
+            <Field path={['test', 'detect']} label="Smallest difference that matters" placeholder="Difference so far" />
+          )}
+          <Field
+            path={['test', 'power']}
+            label="Chance of detecting it"
+            fallback={80}
+            choiceLabels={{ 80: '80%', 90: '90%' }}
+          />
+        </Pair>
+        <Text size="xs" c="dimmed">
+          {canDetect(show) ? 'These are for the users needed. The difference is in points.' : 'This is for the users needed.'}
+        </Text>
+        <Field
+          path={['test', 'correct']}
+          label="Correct for several variants"
+          description="Keeps the odds of a false alarm the same, however many variants there are."
+          fallback={true}
+        />
+      </Section>
+      <Section id="layout" title="Layout and tooltip">
+        <Field path={['layout']} label="Layout" fallback="steps" choiceLabels={abTestLayouts} />
+        <Field path={['tooltip', 'show']} label="Show details when pointing at the chart" fallback={true} />
+      </Section>
+      <Section id="names" title="Names and colors of groups">
+        <SplitValues column={groups.column} data={data} path={['groups']} />
+      </Section>
+      <TitleSection />
+    </Accordion>
+  );
+}
+
+function StepCard({ index, name, count }: { index: number; name: string; count: number }) {
+  const { config, change } = useChartForm();
+  const move = (step: -1 | 1) => change(moveItem(config, 'steps', index, step));
+  return (
+    <ItemCard
+      title={index === 0 ? `${name} (everyone)` : name}
+      extra={
+        <Group gap={0} wrap="nowrap">
+          <ActionIcon variant="subtle" color="gray" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => move(-1)}>
+            <ArrowUpIcon />
+          </ActionIcon>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            aria-label={`Move ${name} down`}
+            disabled={index === count - 1}
+            onClick={() => move(1)}
+          >
+            <ArrowDownIcon />
+          </ActionIcon>
+        </Group>
+      }
+      onRemove={count > 2 ? () => change(removeItem(config, 'steps', index)) : undefined}
+      removeLabel={`Remove ${name}`}
+    >
+      <Pair>
+        <Field path={['steps', index, 'column']} label="Column" kind="number-column" required />
+        <Field path={['steps', index, 'label']} label="Name" placeholder={name} />
+      </Pair>
+    </ItemCard>
+  );
+}
+
+const confidences = ['90', '95', '99'];
+
+/** The usual levels of confidence, or another one typed in. */
+function ConfidenceField() {
+  const { config, change } = useChartForm();
+  const { confidence = 95 } = (config as AbTestChartConfig).test ?? {};
+  const [typing, setTyping] = useState(false);
+  const other = typing || !confidences.includes(String(confidence));
+  return (
+    <Pair>
+      <Select
+        label="Confidence"
+        size="sm"
+        data-path="test.confidence"
+        data={[...confidences.map((value) => ({ value, label: `${value}%` })), { value: 'other', label: 'Another level' }]}
+        value={other ? 'other' : String(confidence)}
+        onChange={(next) => {
+          setTyping(next === 'other');
+          if (next !== 'other') {
+            change(setValue(config, ['test', 'confidence'], next === '95' ? undefined : Number(next)));
+          }
+        }}
+        allowDeselect={false}
+      />
+      {other && <Field path={['test', 'confidence']} label="Level, in percent" placeholder="95" />}
+    </Pair>
   );
 }
 

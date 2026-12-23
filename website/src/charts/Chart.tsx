@@ -1,14 +1,14 @@
-import { Alert, Box, Center, List, Loader, Stack } from '@mantine/core';
-import { lazy, memo, Suspense, useMemo } from 'react';
+import { Alert, Box, List, Stack } from '@mantine/core';
+import { memo, useMemo } from 'react';
 
+import { AbTestChart } from './AbTestChart';
 import { useChartTheme } from './ChartColorsProvider';
 import { compileChart } from './compile';
 import type { ChartConfig } from './config';
-import { resolveChart, type ChartData, type DrawnChart } from './resolve';
+import { LazyEChart } from './LazyEChart';
+import { resolveChart, type ChartData, type DrawnChart, type ResolvedChart } from './resolve';
 import { MatrixChart, TableChart } from './TableChart';
 import { formatPath, type Problem } from './validate';
-
-const EChart = lazy(() => import('./EChart'));
 
 interface Props {
   config: ChartConfig;
@@ -24,10 +24,7 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
   const option = useMemo(
-    () =>
-      resolved.ok && resolved.value.type !== 'table' && resolved.value.type !== 'matrix'
-        ? compileChart(resolved.value, theme)
-        : null,
+    () => (resolved.ok && isDrawn(resolved.value) ? compileChart(resolved.value, theme) : null),
     [resolved, theme],
   );
 
@@ -50,22 +47,20 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
             <TableChart chart={chart} />
           ) : chart.type === 'matrix' ? (
             <MatrixChart chart={chart} />
+          ) : chart.type === 'ab-test' ? (
+            <AbTestChart chart={chart} />
           ) : (
-            <Suspense
-              fallback={
-                <Center h="100%">
-                  <Loader aria-label="Loading chart" />
-                </Center>
-              }
-            >
-              <EChart option={option!} label={describe(chart)} />
-            </Suspense>
+            <LazyEChart option={option!} label={describe(chart)} />
           )}
         </Box>
       </Box>
     </Stack>
   );
 });
+
+/** Whether ECharts draws all of a chart. */
+const isDrawn = (chart: ResolvedChart): chart is DrawnChart =>
+  chart.type !== 'table' && chart.type !== 'matrix' && chart.type !== 'ab-test';
 
 export function ChartProblems({ problems }: { problems: Problem[] }) {
   return (

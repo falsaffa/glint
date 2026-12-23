@@ -13,6 +13,7 @@ export const chartTypes: { value: ChartType; label: string; description: string 
   { value: 'scatter', label: 'Scatter', description: 'See how two numbers relate, one point per row.' },
   { value: 'distribution', label: 'Distribution', description: 'See how values spread out, and where most are.' },
   { value: 'funnel', label: 'Funnel', description: 'Follow how many make it through each step.' },
+  { value: 'ab-test', label: 'A/B test', description: 'Compare groups in a test, and see if the difference is real.' },
   { value: 'matrix', label: 'Matrix', description: 'Cross two columns, with a value where they meet.' },
   { value: 'table', label: 'Table', description: 'The results as a table, with formats and colors.' },
 ];
