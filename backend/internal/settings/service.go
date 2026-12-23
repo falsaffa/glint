@@ -204,7 +204,7 @@ func (s *Service) UpdateUser(ctx context.Context, req *connect.Request[glintv1.U
 	if err != nil {
 		return nil, fail("change user", err)
 	}
-	a, err := s.Store.SetRole(ctx, userID, r)
+	a, err := s.Store.SetRole(ctx, actor(ctx), userID, r)
 	if err != nil {
 		return nil, fail("change user", err)
 	}
@@ -219,7 +219,7 @@ func (s *Service) DeactivateUser(ctx context.Context, req *connect.Request[glint
 	if err != nil {
 		return nil, fail("deactivate user", err)
 	}
-	a, err := s.Store.Deactivate(ctx, userID)
+	a, err := s.Store.Deactivate(ctx, actor(ctx), userID)
 	if err != nil {
 		return nil, fail("deactivate user", err)
 	}
@@ -234,7 +234,7 @@ func (s *Service) ReactivateUser(ctx context.Context, req *connect.Request[glint
 	if err != nil {
 		return nil, fail("reactivate user", err)
 	}
-	a, err := s.Store.Reactivate(ctx, userID)
+	a, err := s.Store.Reactivate(ctx, actor(ctx), userID)
 	if err != nil {
 		return nil, fail("reactivate user", err)
 	}

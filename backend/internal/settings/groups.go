@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
 // Group is a group of users. Everyone is built in, and every user is in it.
@@ -83,11 +85,15 @@ func (s *Store) CreateGroup(ctx context.Context, name string) (Group, error) {
 	return s.Group(ctx, id)
 }
 
-// changeGroup runs a change on a group other than Everyone.
-func (s *Store) changeGroup(ctx context.Context, id string, change func(tx pgx.Tx) error) error {
+// changeGroup runs a change on a group other than Everyone, and gives it the
+// group's name.
+func (s *Store) changeGroup(ctx context.Context, id string, change func(tx pgx.Tx, name string) error) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var everyone bool
-		err := tx.QueryRow(ctx, `SELECT everyone FROM groups WHERE id = $1 FOR UPDATE`, id).Scan(&everyone)
+		var (
+			name     string
+			everyone bool
+		)
+		err := tx.QueryRow(ctx, `SELECT name, everyone FROM groups WHERE id = $1 FOR UPDATE`, id).Scan(&name, &everyone)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -97,12 +103,12 @@ func (s *Store) changeGroup(ctx context.Context, id string, change func(tx pgx.T
 		if everyone {
 			return ErrEveryone
 		}
-		return change(tx)
+		return change(tx, name)
 	})
 }
 
 func (s *Store) RenameGroup(ctx context.Context, id, name string) (Group, error) {
-	err := s.changeGroup(ctx, id, func(tx pgx.Tx) error {
+	err := s.changeGroup(ctx, id, func(tx pgx.Tx, _ string) error {
 		_, err := tx.Exec(ctx, `UPDATE groups SET name = $2 WHERE id = $1`, id, name)
 		if nameTaken(err) {
 			return ErrGroupNameTaken
@@ -116,15 +122,21 @@ func (s *Store) RenameGroup(ctx context.Context, id, name string) (Group, error)
 }
 
 // DeleteGroup removes a group, and with it its members and what it was granted.
-func (s *Store) DeleteGroup(ctx context.Context, id string) error {
-	return s.changeGroup(ctx, id, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `DELETE FROM groups WHERE id = $1`, id)
-		return err
+func (s *Store) DeleteGroup(ctx context.Context, by notify.Actor, id string) error {
+	return s.changeGroup(ctx, id, func(tx pgx.Tx, name string) error {
+		members, err := people(tx.Query(ctx, personIn+`JOIN group_members m ON m.user_id = users.id WHERE m.group_id = $1`+byName, id))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM groups WHERE id = $1`, id); err != nil {
+			return err
+		}
+		return tell(ctx, tx, by, groupDeleted(by, name, members))
 	})
 }
 
-func (s *Store) AddMembers(ctx context.Context, id string, userIDs []string) (Group, error) {
-	err := s.changeGroup(ctx, id, func(tx pgx.Tx) error {
+func (s *Store) AddMembers(ctx context.Context, by notify.Actor, id string, userIDs []string) (Group, error) {
+	err := s.changeGroup(ctx, id, func(tx pgx.Tx, name string) error {
 		var found int
 		if err := tx.QueryRow(ctx, `SELECT count(DISTINCT id) FROM users WHERE id = ANY($1::uuid[])`, userIDs).Scan(&found); err != nil {
 			return err
@@ -136,10 +148,17 @@ func (s *Store) AddMembers(ctx context.Context, id string, userIDs []string) (Gr
 		if found != len(unique) {
 			return ErrNotFound
 		}
-		_, err := tx.Exec(ctx, `
-			INSERT INTO group_members (group_id, user_id)
-			SELECT $1, u FROM unnest($2::uuid[]) u ON CONFLICT DO NOTHING`, id, userIDs)
-		return err
+		// Only those who weren't in it already.
+		added, err := people(tx.Query(ctx, `
+			WITH added AS (
+				INSERT INTO group_members (group_id, user_id)
+				SELECT $1, u FROM unnest($2::uuid[]) u ON CONFLICT DO NOTHING
+				RETURNING user_id
+			) `+personIn+`JOIN added ON added.user_id = users.id`+byName, id, userIDs))
+		if err != nil {
+			return err
+		}
+		return tell(ctx, tx, by, membersAdded(by, GroupRef{ID: id, Name: name}, added))
 	})
 	if err != nil {
 		return Group{}, err
@@ -147,10 +166,15 @@ func (s *Store) AddMembers(ctx context.Context, id string, userIDs []string) (Gr
 	return s.Group(ctx, id)
 }
 
-func (s *Store) RemoveMember(ctx context.Context, id, userID string) (Group, error) {
-	err := s.changeGroup(ctx, id, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `DELETE FROM group_members WHERE group_id = $1 AND user_id = $2`, id, userID)
-		return err
+func (s *Store) RemoveMember(ctx context.Context, by notify.Actor, id, userID string) (Group, error) {
+	err := s.changeGroup(ctx, id, func(tx pgx.Tx, name string) error {
+		removed, err := people(tx.Query(ctx, `
+			WITH removed AS (DELETE FROM group_members WHERE group_id = $1 AND user_id = $2 RETURNING user_id)
+			`+personIn+`JOIN removed ON removed.user_id = users.id`, id, userID))
+		if err != nil || len(removed) == 0 {
+			return err
+		}
+		return tell(ctx, tx, by, groupsChanged(by, removed[0], nil, []string{name}))
 	})
 	if err != nil {
 		return Group{}, err
@@ -159,14 +183,11 @@ func (s *Store) RemoveMember(ctx context.Context, id, userID string) (Group, err
 }
 
 // SetUserGroups sets the groups a user is in, other than Everyone.
-func (s *Store) SetUserGroups(ctx context.Context, userID string, groupIDs []string) (Account, error) {
+func (s *Store) SetUserGroups(ctx context.Context, by notify.Actor, userID string, groupIDs []string) (Account, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM users WHERE id = $1)`, userID).Scan(&exists); err != nil {
+		before, err := scanAccount(tx.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1`, userID))
+		if err != nil {
 			return err
-		}
-		if !exists {
-			return ErrNotFound
 		}
 		if err := checkGroups(ctx, tx, groupIDs); err != nil {
 			return err
@@ -174,10 +195,16 @@ func (s *Store) SetUserGroups(ctx context.Context, userID string, groupIDs []str
 		if _, err := tx.Exec(ctx, `DELETE FROM group_members WHERE user_id = $1`, userID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `
+		if _, err := tx.Exec(ctx, `
 			INSERT INTO group_members (group_id, user_id)
-			SELECT g, $1 FROM unnest($2::uuid[]) g ON CONFLICT DO NOTHING`, userID, groupIDs)
-		return err
+			SELECT g, $1 FROM unnest($2::uuid[]) g ON CONFLICT DO NOTHING`, userID, groupIDs); err != nil {
+			return err
+		}
+		after, err := scanAccount(tx.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1`, userID))
+		if err != nil {
+			return err
+		}
+		return tell(ctx, tx, by, groupsChanged(by, personOf(before), without(after.Groups, before.Groups), without(before.Groups, after.Groups)))
 	})
 	if err != nil {
 		return Account{}, err

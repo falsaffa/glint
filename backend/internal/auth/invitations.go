@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
 // Invitation is an invitation whose link still works, as its page shows it.
@@ -84,7 +86,22 @@ func useInvitation(ctx context.Context, tx pgx.Tx, token string, add func(Invita
 	if err != nil {
 		return "", err
 	}
-	return userID, nil
+	return userID, notifyJoined(ctx, tx, userID, invitation)
+}
+
+// notifyJoined tells the admins that someone used their invitation.
+func notifyJoined(ctx context.Context, tx pgx.Tx, userID string, i Invitation) error {
+	var name string
+	if err := tx.QueryRow(ctx, `SELECT coalesce(nullif(name, ''), email) FROM users WHERE id = $1`, userID).Scan(&name); err != nil {
+		return err
+	}
+	detail := "As " + i.Role.WithArticle()
+	if i.InvitedBy != "" {
+		detail += ", invited by " + i.InvitedBy
+	}
+	return notify.Admins(ctx, tx, notify.Actor{ID: userID, Name: name}, notify.Event{
+		Title: name + " joined Glint", Detail: detail, Target: notify.Target{Kind: notify.User, ID: userID},
+	})
 }
 
 // JoinWithIdentity uses an invitation's link to make an account whose way in

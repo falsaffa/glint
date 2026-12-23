@@ -1,6 +1,6 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
@@ -175,6 +175,21 @@ test('Users lists users and invitations, and searches them', async () => {
   expect(within(users).queryByText('Ada')).toBeNull();
   expect(within(users).getByText('Ben')).toBeTruthy();
   expect(within(invitations).getByText('No invitations match.')).toBeTruthy();
+});
+
+test('a user’s own address points them out, whatever was searched for', async () => {
+  const { router } = await renderSettings('/settings/users/u2');
+  const pointedOut = () => screen.getAllByRole('row').filter((row) => row.getAttribute('aria-current') === 'true');
+  expect(await screen.findByRole('table', { name: 'Users' })).toBeTruthy();
+  expect(pointedOut().map((row) => within(row).queryByText('Ben') !== null)).toEqual([true]);
+
+  // As from a notification, about someone the list doesn't have yet.
+  fireEvent.change(screen.getByLabelText('Search users'), { target: { value: 'ada' } });
+  expect(pointedOut()).toEqual([]);
+  api.listUsers.mockResolvedValue({ users: [ada, ben, { ...ben, id: 'u9', name: 'Zoe' }], invitations: [] });
+  await act(() => router.navigate('/settings/users/u9'));
+  await waitFor(() => expect(pointedOut().map((row) => within(row).queryByText('Zoe') !== null)).toEqual([true]));
+  expect(screen.getByLabelText<HTMLInputElement>('Search users').value).toBe('');
 });
 
 test("changing a role says why it can't be done", async () => {

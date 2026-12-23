@@ -3,6 +3,7 @@ import { useWindowScroll } from '@mantine/hooks';
 import { Link, useLocation } from 'react-router';
 
 import { BookmarksMenu } from '../bookmarks/BookmarksMenu';
+import { NotificationsMenu } from '../notifications/NotificationsMenu';
 import { SearchBox } from '../search/SearchBox';
 import type { CurrentUser } from '../session/sessionSlice';
 import { UserMenu } from '../session/UserMenu';
@@ -67,6 +68,8 @@ export function Header({ user }: { user: CurrentUser }) {
         <Group gap="sm" wrap="nowrap" justify="flex-end">
           {/* Viewers can't create anything. */}
           {user.role !== 'viewer' && <NewMenu />}
+          {/* So far, only admins are told about anything. */}
+          {user.role === 'admin' && <NotificationsMenu />}
           <UserMenu user={user} />
         </Group>
       </div>
