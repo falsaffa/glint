@@ -56,7 +56,10 @@ export function SettingsPage() {
           <GeneralTab />
         </Tabs.Panel>
         <Tabs.Panel value="users" pt="md">
-          <UsersTab />
+          <Routes>
+            {/* With a user, their row is pointed out, such as from a notification. */}
+            <Route path="users/:userId?" element={<UsersTab />} />
+          </Routes>
         </Tabs.Panel>
         <Tabs.Panel value="groups" pt="md">
           <Routes>

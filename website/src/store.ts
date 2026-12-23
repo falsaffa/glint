@@ -5,6 +5,7 @@ import { bookmarksReducer } from './features/bookmarks/bookmarksSlice';
 import { connectionsReducer } from './features/connections/connectionsSlice';
 import { dashboardReducer } from './features/dashboards/dashboardSlice';
 import { foldersReducer } from './features/folders/foldersSlice';
+import { notificationsReducer } from './features/notifications/notificationsSlice';
 import { queryReducer } from './features/query/querySlice';
 import { schemaReducer } from './features/query/schemaSlice';
 import { appsReducer } from './features/session/appsSlice';
@@ -22,6 +23,7 @@ export function createStore() {
       connections: connectionsReducer,
       dashboard: dashboardReducer,
       folders: foldersReducer,
+      notifications: notificationsReducer,
       query: queryReducer,
       schema: schemaReducer,
       session: sessionReducer,

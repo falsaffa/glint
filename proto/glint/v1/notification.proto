@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// NotificationService has what Glint told the signed-in user about, such as
+// someone joining, for admins. Nobody else sees it.
+service NotificationService {
+  // ListNotifications returns the user's notifications, read and unread,
+  // newest first, a page at a time.
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse) {
+    option (mcp) = {hidden_because: "They tell admins who joined and whose access changed, which only people administer."};
+  }
+  // CountUnreadNotifications says how many the user hasn't read.
+  rpc CountUnreadNotifications(CountUnreadNotificationsRequest) returns (CountUnreadNotificationsResponse) {
+    option (mcp) = {hidden_because: "Reading notifications is for people."};
+  }
+  // MarkNotificationsRead marks some of the user's notifications as read.
+  // Any that aren't theirs are ignored.
+  rpc MarkNotificationsRead(MarkNotificationsReadRequest) returns (MarkNotificationsReadResponse) {
+    option (mcp) = {hidden_because: "Reading notifications is for people."};
+  }
+  // MarkAllNotificationsRead marks all of them as read, including older ones
+  // that haven't been listed.
+  rpc MarkAllNotificationsRead(MarkAllNotificationsReadRequest) returns (MarkAllNotificationsReadResponse) {
+    option (mcp) = {hidden_because: "Reading notifications is for people."};
+  }
+}
+
+// What a notification is about, which clicking it opens.
+enum NotificationTargetKind {
+  NOTIFICATION_TARGET_KIND_UNSPECIFIED = 0;
+  NOTIFICATION_TARGET_KIND_USER = 1;
+  NOTIFICATION_TARGET_KIND_GROUP = 2;
+  NOTIFICATION_TARGET_KIND_CHART = 3;
+  NOTIFICATION_TARGET_KIND_DASHBOARD = 4;
+  NOTIFICATION_TARGET_KIND_FOLDER = 5;
+}
+
+message NotificationTarget {
+  NotificationTargetKind kind = 1;
+  // Empty if it's gone, such as a group that was deleted.
+  string id = 2;
+}
+
+message Notification {
+  string id = 1;
+  // What happened, such as "Ada made Ben an Editor".
+  string title = 2;
+  // More about it, such as "Was a Viewer". May be empty.
+  string detail = 3;
+  NotificationTarget target = 4;
+  google.protobuf.Timestamp created_at = 5;
+  bool read = 6;
+}
+
+message ListNotificationsRequest {
+  // Lists those older than the one with this ID. Empty starts at the newest.
+  string before = 1;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  // Whether there are older ones.
+  bool more = 2;
+  // How many the user hasn't read, listed here or not.
+  uint32 unread = 3;
+}
+
+message CountUnreadNotificationsRequest {}
+
+message CountUnreadNotificationsResponse {
+  uint32 unread = 1;
+}
+
+message MarkNotificationsReadRequest {
+  repeated string ids = 1;
+}
+
+message MarkNotificationsReadResponse {
+  // How many are still unread.
+  uint32 unread = 1;
+}
+
+message MarkAllNotificationsReadRequest {}
+
+message MarkAllNotificationsReadResponse {
+  // How many are still unread.
+  uint32 unread = 1;
+}

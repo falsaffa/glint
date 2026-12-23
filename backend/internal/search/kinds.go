@@ -82,6 +82,7 @@ var notSearched = map[string]string{
 	"groups":              "managed in Settings",
 	"invitation_groups":   "managed in Settings",
 	"invitations":         "managed in Settings",
+	"notifications":       "each user's own, which the header's bell lists",
 	"recently_opened":     "each user's own list of things search already finds",
 	"sessions":            "not something people open",
 	"identities":          "ways to sign in, not something people open",

@@ -18,7 +18,8 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useLocation, useParams } from 'react-router';
 
 import { identityProviderClient, settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
@@ -54,9 +55,22 @@ export function UsersTab() {
   const [busy, setBusy] = useState(false);
   // The names of the identity providers, on or off, by issuer.
   const [providerNames, setProviderNames] = useState<ReadonlyMap<string, string>>(new Map());
+  // The user the address names, such as from a notification.
+  const { userId } = useParams();
+  const { key: visit } = useLocation();
+  const [visited, setVisited] = useState(visit);
+  if (visit !== visited) {
+    setVisited(visit);
+    // A search could hide them.
+    setSearch('');
+  }
 
   useEffect(() => {
+    // Each visit, since a notification may be about someone who has just joined.
     void dispatch(fetchUsers());
+  }, [dispatch, visit]);
+
+  useEffect(() => {
     void dispatch(fetchGroups());
     identityProviderClient.listIdentityProviders({}).then(
       (res) => setProviderNames(new Map(res.providers.map((p) => [p.issuer, p.name]))),
@@ -138,6 +152,8 @@ export function UsersTab() {
                 key={user.id}
                 user={user}
                 isMe={user.id === me}
+                // Another visit to the same user points them out again.
+                pointedOut={user.id === userId ? visit : null}
                 busy={busy}
                 providerNames={providerNames}
                 emailConfigured={state.emailConfigured}
@@ -325,6 +341,7 @@ function waysIn(user: Account, providerNames: ReadonlyMap<string, string>) {
 function UserRow({
   user,
   isMe,
+  pointedOut,
   busy,
   providerNames,
   emailConfigured,
@@ -336,6 +353,8 @@ function UserRow({
 }: {
   user: Account;
   isMe: boolean;
+  /** Set for the user the address names, to a key for each visit to it. */
+  pointedOut: string | null;
   busy: boolean;
   providerNames: ReadonlyMap<string, string>;
   emailConfigured: boolean;
@@ -349,8 +368,19 @@ function UserRow({
   const [choosingGroups, setChoosingGroups] = useState(false);
   const [linking, setLinking] = useState(false);
   const name = user.name || user.email;
+  const row = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (pointedOut !== null) {
+      row.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [pointedOut]);
   return (
-    <Table.Tr c={user.deactivated ? 'dimmed' : undefined}>
+    <Table.Tr
+      ref={row}
+      c={user.deactivated ? 'dimmed' : undefined}
+      bg={pointedOut === null ? undefined : 'var(--mantine-primary-color-light)'}
+      aria-current={pointedOut !== null || undefined}
+    >
       <Table.Td>
         <Group gap="xs" wrap="nowrap">
           <Text size="sm">{name}</Text>

@@ -70,6 +70,7 @@ Read before starting work:
 - All access to a customer's database goes through the Glint server, and only the packages in `backend/internal/source` connect to it. Nothing else may, least of all the browser, and no API may return a stored password.
 - Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
+- To tell people something happened, call `backend/internal/notify` in the same transaction as the change. Anything that adds a user, or changes someone's role, groups, or whether they're active, must tell the admins. See `docs/specs/20261223191022-notifications.md`.
 - Never store or log rows from a customer's database.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.

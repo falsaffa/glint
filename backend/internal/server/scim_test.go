@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
@@ -501,5 +503,45 @@ func TestSomeoneSCIMDeactivatedBeforeSigningInCant(t *testing.T) {
 	}
 	if a.count(t, "identities") != 1 {
 		t.Fatal("Gus kept an identity")
+	}
+}
+
+func TestAdminsHearWhatAProviderChanged(t *testing.T) {
+	a := newApp(t)
+	a.signIn(t, browser(t))
+	token, _, err := a.providers.SetUpSCIM(t.Context(), "acme", idp.SCIMOptions{AddsPeople: true, Role: auth.RoleViewer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := a.scim(t, token, "POST", "/Users", map[string]any{"userName": "dana@example.com", "displayName": "Dana Dee", "active": true})
+	if status != http.StatusCreated {
+		t.Fatalf("adding Dana: %d %v", status, body)
+	}
+	id := body["id"].(string)
+	for _, active := range []bool{false, false, true} {
+		patch := map[string]any{"Operations": []map[string]any{{"op": "replace", "path": "active", "value": active}}}
+		if status, body := a.scim(t, token, "PATCH", "/Users/"+id, patch); status != http.StatusOK {
+			t.Fatalf("active %v: %d %v", active, status, body)
+		}
+	}
+	rows, err := a.pool.Query(t.Context(), `SELECT title || ' | ' || detail FROM notifications WHERE target_id = $1 ORDER BY id`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var provider string
+	if err := a.pool.QueryRow(t.Context(), `SELECT name FROM identity_providers WHERE id = 'acme'`).Scan(&provider); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		provider + " added Dana Dee to Glint | As a Viewer",
+		provider + " deactivated Dana Dee | Signed out everywhere, and can't sign in",
+		provider + " reactivated Dana Dee | Can sign in again, as a Viewer",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }

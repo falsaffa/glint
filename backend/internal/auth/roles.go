@@ -23,6 +23,17 @@ func (r Role) Valid() bool {
 	return r == RoleAdmin || r == RoleEditor || r == RoleViewer
 }
 
+// WithArticle names the role in a sentence, such as "an Editor".
+func (r Role) WithArticle() string {
+	switch r {
+	case RoleAdmin:
+		return "an Admin"
+	case RoleEditor:
+		return "an Editor"
+	}
+	return "a Viewer"
+}
+
 // RequireAdmin refuses anyone but an Admin. Services call it first in methods
 // that only admins may use.
 func RequireAdmin(ctx context.Context) error {

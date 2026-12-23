@@ -336,3 +336,23 @@ export function SharedIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** One person, for a user. */
+export function PersonIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" />
+    </Icon>
+  );
+}
+
+/** A bell, for notifications. */
+export function BellIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
+      <path d="M10 20.5a2.3 2.3 0 0 0 4 0" />
+    </Icon>
+  );
+}
