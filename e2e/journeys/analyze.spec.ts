@@ -14,6 +14,8 @@ test('Analyze shows a chart’s patterns and summary, and its lines on the chart
   await expect(panel.getByText(/^At 95%, a day has to be about [\d.]+% off to be outside the expected range\.$/)).toBeVisible();
 
   // Each way to compare has its own table.
+  await panel.getByRole('img', { name: 'How patterns are compared' }).hover();
+  await expect(page.getByText(/^Glint takes the average for each day of the week,/)).toBeVisible();
   const compareBy = panel.getByRole('combobox', { name: 'Compare by' });
   await expect(compareBy).toHaveValue('Day of the week');
   await expect(panel.getByRole('table', { name: 'Day of the week' }).getByRole('row', { name: /^Saturday [\d.]+% higher$/ })).toBeVisible();

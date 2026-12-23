@@ -38,6 +38,8 @@ export interface PatternWords {
   /** What one part is, such as "Day". */
   part: string;
   parts: [name: string, difference: string][];
+  /** How its differences are worked out. */
+  about: string[];
   /** Why its differences may mean nothing, if so. */
   doubt: string | null;
 }
@@ -266,9 +268,38 @@ function describePatterns({ patterns, step }: Analysis, write: Writer): PatternW
         part,
         missing: found ? null : tooCoarse ? `needs ${upTo === 'day' ? 'daily' : 'weekly'} values` : 'too few values',
         parts: found?.parts.map((one) => [partName(kind, one.part), difference(one)] as [string, string]) ?? [],
+        about: found ? explainPattern(found, step) : [],
         doubt: found ? describeDoubt(found) : null,
       };
     });
+}
+
+/** Says how a pattern's table is worked out, such as "Glint takes the average day in each month". */
+function explainPattern({ kind, repeats }: Pattern, step: Step): string[] {
+  const [average, name, example] = {
+    weekday:
+      step === 'day'
+        ? ['average for each day of the week', 'Saturday', 'Saturday']
+        : [`average ${step} on each day of the week`, 'Saturday', `${step} on a Saturday`],
+    hour: ['average for each hour of the day', '14:00', 'value at 14:00'],
+    weekOfMonth:
+      step === 'week'
+        ? ['average for the weeks starting in each part of the month', '1 to 7', 'week starting from the 1st to the 7th']
+        : [`average ${step} in each week of the month`, '1 to 7', `${step} from the 1st to the 7th`],
+    month:
+      step === 'month'
+        ? ['average for each month of the year', 'March', 'March']
+        : [`average ${step} in each month`, 'March', `${step} in March`],
+    quarter: [`average ${step} in each quarter`, 'Q1', `${step} in Q1`],
+  }[kind] as [string, string, string];
+  return [
+    `Glint takes the ${average}, then compares each one with the average of them all.`,
+    `For example, “10% higher” for ${name} means that the average ${example} is 10% above that.`,
+    // Months and quarters that come only once are compared as they are.
+    repeats || kind === 'weekOfMonth'
+      ? 'Trends and unusual values are evened out first, so that they don’t skew it.'
+      : 'Unusual values are evened out first, so that they don’t skew it.',
+  ];
 }
 
 function describeDoubt({ kind, repeats, clear }: Pattern): string | null {

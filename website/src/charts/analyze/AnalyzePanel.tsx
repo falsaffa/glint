@@ -196,12 +196,22 @@ function Answers({ analysis, config, show, onChange, keep }: AnswersProps) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+interface SectionProps {
+  title: string;
+  /** An explanation, beside the title. */
+  info?: ReactNode;
+  children: ReactNode;
+}
+
+function Section({ title, info, children }: SectionProps) {
   return (
     <Stack component="section" aria-label={title} gap={6}>
-      <Title order={4} size="sm">
-        {title}
-      </Title>
+      <Group gap={6}>
+        <Title order={4} size="sm">
+          {title}
+        </Title>
+        {info}
+      </Group>
       {children}
     </Stack>
   );
@@ -232,6 +242,28 @@ function Lines({ names, show, onChange }: Pick<AnswersProps, 'show' | 'onChange'
   ));
 }
 
+/** An i in a circle that explains what's beside it. */
+function Info({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip
+      multiline
+      w={300}
+      position="bottom-start"
+      events={{ hover: true, focus: true, touch: true }}
+      label={
+        <Stack gap={6} py={4}>
+          {children}
+        </Stack>
+      }
+    >
+      {/* Focusable, so the keyboard can reach the explanation too. */}
+      <Box component="span" display="inline-flex" bdrs="xl" tabIndex={0} role="img" aria-label={label}>
+        <InfoIcon size={16} color="var(--mantine-color-dimmed)" />
+      </Box>
+    </Tooltip>
+  );
+}
+
 const levels: Confidence[] = [90, 95, 99];
 
 interface ConfidenceProps {
@@ -248,31 +280,18 @@ function ConfidenceChoice({ value, onChange, children }: ConfidenceProps) {
         <Text size="sm" fw={600}>
           Confidence
         </Text>
-        <Tooltip
-          multiline
-          w={300}
-          position="bottom-start"
-          events={{ hover: true, focus: true, touch: true }}
-          label={
-            <Stack gap={6} py={4}>
-              <span>How sure Glint has to be before it circles a value, or says that there’s a trend.</span>
-              <span>
-                <strong>90%</strong> notices smaller changes, but circles about 1 in 10 ordinary values by chance.
-              </span>
-              <span>
-                <strong>95%</strong> is in between: about 1 in 20 by chance.
-              </span>
-              <span>
-                <strong>99%</strong> is rarely wrong, about 1 in 100, but misses smaller changes.
-              </span>
-            </Stack>
-          }
-        >
-          {/* Focusable, so the keyboard can reach the explanation too. */}
-          <Box component="span" display="inline-flex" bdrs="xl" tabIndex={0} role="img" aria-label="What confidence means">
-            <InfoIcon size={16} color="var(--mantine-color-dimmed)" />
-          </Box>
-        </Tooltip>
+        <Info label="What confidence means">
+          <span>How sure Glint has to be before it circles a value, or says that there’s a trend.</span>
+          <span>
+            <strong>90%</strong> notices smaller changes, but circles about 1 in 10 ordinary values by chance.
+          </span>
+          <span>
+            <strong>95%</strong> is in between: about 1 in 20 by chance.
+          </span>
+          <span>
+            <strong>99%</strong> is rarely wrong, about 1 in 100, but misses smaller changes.
+          </span>
+        </Info>
       </Group>
       <SegmentedControl
         aria-label="Confidence"
@@ -296,9 +315,18 @@ function ConfidenceChoice({ value, onChange, children }: ConfidenceProps) {
 function Patterns({ patterns }: { patterns: PatternWords[] }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const there = patterns.filter(({ missing }) => missing === null);
-  const { kind, title, part, parts, doubt } = there.find((pattern) => pattern.kind === chosen) ?? there[0]!;
+  const { kind, title, part, parts, about, doubt } = there.find((pattern) => pattern.kind === chosen) ?? there[0]!;
   return (
-    <Section title="Patterns">
+    <Section
+      title="Patterns"
+      info={
+        <Info label="How patterns are compared">
+          {about.map((sentence) => (
+            <span key={sentence}>{sentence}</span>
+          ))}
+        </Info>
+      }
+    >
       <Select
         aria-label="Compare by"
         size="sm"

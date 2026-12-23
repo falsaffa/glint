@@ -145,7 +145,7 @@ pub struct Pattern {
 #[serde(rename_all = "camelCase")]
 pub struct Part {
     pub part: i64,
-    /// How far values are from what's usual, as an amount.
+    /// How far its average is from the average of all the parts, as an amount.
     pub amount: f64,
     pub share: Option<f64>,
 }
@@ -803,13 +803,17 @@ fn describe_pattern(
     repeats: bool,
     clear: bool,
 ) -> Pattern {
+    let effects = factor.effects(&fit.b);
+    // Logarithms average to a lower level than the parts themselves do, by a lot if some are far lower.
+    let average = effects.iter().map(|e| e.exp()).sum::<f64>() / effects.len() as f64;
     let parts = factor
         .parts
         .iter()
-        .zip(factor.effects(&fit.b))
+        .zip(effects)
         .map(|(&part, effect)| {
             if scale.logs {
-                Part { part, amount: effect.exp_m1() * level, share: Some(effect.exp_m1()) }
+                let above = effect.exp() - average;
+                Part { part, amount: above * level, share: Some(above / average) }
             } else {
                 Part { part, amount: effect, share: share_of.map(|l| effect / l) }
             }

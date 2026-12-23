@@ -245,7 +245,8 @@ enum PatternKind {
 message PatternPart {
   // Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
   string part = 1;
-  // How far values usually are from the average.
+  // How far its average is from the average of all the parts, which count the
+  // same. Trends and unusual values are evened out first.
   double amount_from_average = 2;
   // Unset for values that can be negative.
   optional double percent_from_average = 3;

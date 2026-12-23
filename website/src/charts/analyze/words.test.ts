@@ -55,6 +55,22 @@ describe('patterns', () => {
     expect(quarter!.parts.map(([name]) => name)).toEqual(['Q1', 'Q2']);
     expect(quarter!.doubt).toMatch(/under 2 years/);
   });
+  test('explain how they’re compared', () => {
+    const daily = patternsOf(dailySales({ days: 98 }));
+    expect(daily.weekday!.about).toEqual([
+      'Glint takes the average for each day of the week, then compares each one with the average of them all.',
+      'For example, “10% higher” for Saturday means that the average Saturday is 10% above that.',
+      'Trends and unusual values are evened out first, so that they don’t skew it.',
+    ]);
+    expect(daily.weekOfMonth!.about[0]).toMatch(/^Glint takes the average day in each week of the month,/);
+    expect(daily.month!.about).toEqual([
+      'Glint takes the average day in each month, then compares each one with the average of them all.',
+      'For example, “10% higher” for March means that the average day in March is 10% above that.',
+      // With only one of each month, a trend can't be told apart, so it's still in there.
+      'Unusual values are evened out first, so that they don’t skew it.',
+    ]);
+    expect(daily.quarter!.about[1]).toMatch(/the average day in Q1 is 10% above that\.$/);
+  });
   test('that a chart can’t have say why', () => {
     const missing = ({ patterns }: ReturnType<typeof words>) =>
       Object.fromEntries(patterns.map((pattern) => [pattern.kind, pattern.missing]));

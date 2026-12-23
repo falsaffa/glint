@@ -1544,7 +1544,8 @@ type PatternPart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
 	Part string `protobuf:"bytes,1,opt,name=part,proto3" json:"part,omitempty"`
-	// How far values usually are from the average.
+	// How far its average is from the average of all the parts, which count the
+	// same. Trends and unusual values are evened out first.
 	AmountFromAverage float64 `protobuf:"fixed64,2,opt,name=amount_from_average,json=amountFromAverage,proto3" json:"amount_from_average,omitempty"`
 	// Unset for values that can be negative.
 	PercentFromAverage *float64 `protobuf:"fixed64,3,opt,name=percent_from_average,json=percentFromAverage,proto3,oneof" json:"percent_from_average,omitempty"`

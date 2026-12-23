@@ -250,6 +250,32 @@ fn weekdays_and_weeks_of_the_month_are_found() {
 }
 
 #[test]
+fn differences_match_ordinary_averages() {
+    let average = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    // Two days far lower than the others, as for a shop that's quiet on weekends.
+    for weekend in [[1.0, 1.0], [0.3, 0.1]] {
+        for noise in [Noise::Plain(0.0), Noise::Percentage(0.1), Noise::Percentage(0.25)] {
+            let charts = 60;
+            let mut off = [0.0; 7];
+            for seed in 0..charts {
+                let y: Vec<f64> = values(&mut Chance::new(seed), noise, Step::Day, 182)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, v)| if i % 7 >= 5 { v * weekend[i % 7 - 5] } else { v })
+                    .collect();
+                let a = analyze(&request(Step::Day, &y.iter().copied().map(Some).collect::<Vec<_>>(), 95));
+                let days: Vec<f64> =
+                    (0..7).map(|day| average(&y.iter().skip(day).step_by(7).copied().collect::<Vec<_>>())).collect();
+                for (day, share) in shares(pattern(&a, PatternKind::Weekday)).into_iter().enumerate() {
+                    off[day] += (share - (days[day] / average(&days) - 1.0)) / charts as f64;
+                }
+            }
+            assert!(off.iter().all(|o| o.abs() < 0.03), "{noise:?} {weekend:?}: {off:.3?}");
+        }
+    }
+}
+
+#[test]
 fn months_and_quarters_are_found_over_two_years() {
     // Busy from October to December.
     let y = dated(760, |month, _| if month >= 10 { 1.3 } else { 1.0 });

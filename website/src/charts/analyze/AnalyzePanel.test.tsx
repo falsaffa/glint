@@ -68,6 +68,19 @@ test('a menu chooses how patterns are compared', async () => {
   expect(screen.queryByRole('table', { name: 'Day of the week' })).toBeNull();
 });
 
+test('how patterns are compared is explained, by keyboard too, for the one that’s chosen', async () => {
+  show(line, dailySales({ days: 98 }));
+  const info = await screen.findByRole('img', { name: 'How patterns are compared' });
+  expect(screen.queryByText(/^Glint takes the average/)).toBeNull();
+  fireEvent.focus(info);
+  expect(await screen.findByText(/^Glint takes the average for each day of the week,/)).toBeTruthy();
+  fireEvent.blur(info);
+  fireEvent.click(screen.getByRole('combobox', { name: 'Compare by' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Month' }));
+  fireEvent.focus(info);
+  expect(await screen.findByText(/^Glint takes the average day in each month,/)).toBeTruthy();
+});
+
 test('a way to compare that the chart can’t have says why', async () => {
   const { columns, rows } = dailySales({ days: 364 });
   show(line, { columns, rows: rows.filter((_, i) => i % 7 === 0) });

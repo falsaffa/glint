@@ -121,10 +121,9 @@ for (const mode of ['light', 'dark'] as const) {
     }
 
     test('Daily sales, with every line from Analyze', async ({ page }) => {
-      await page.goto('/playground/charts/simple-bar');
+      await page.goto('/playground/charts/daily-sales');
       await expect(page.locator('canvas').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      await choose(page, 'Daily sales');
       await page.getByRole('tab', { name: 'Analyze' }).click();
       const panel = page.getByRole('tabpanel', { name: 'Analyze' });
       for (const line of ['Average', 'Median']) {

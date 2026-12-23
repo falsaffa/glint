@@ -609,7 +609,8 @@ export type PatternPart = Message<"glint.v1.PatternPart"> & {
   part: string;
 
   /**
-   * How far values usually are from the average.
+   * How far its average is from the average of all the parts, which count the
+   * same. Trends and unusual values are evened out first.
    *
    * @generated from field: double amount_from_average = 2;
    */
