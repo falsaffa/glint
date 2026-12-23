@@ -1,10 +1,11 @@
-// Starts everything the tests need: new databases, the stand-in for the identity provider,
-// and the real Glint server with the built website. Playwright runs this.
+// Starts everything the tests need: new databases, the stand-ins for the
+// identity provider and BigQuery, and the real Glint server with the built
+// website. Playwright runs this.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 
 import { client, startProvider } from './provider.ts';
-import { glintBinary, glintEnvironment } from './settings.ts';
+import { bigQueryPort, glintBinary, glintEnvironment } from './settings.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 
@@ -32,11 +33,14 @@ mkdirSync(state, { recursive: true });
 const log = openSync(`${state}glint.log`, 'w');
 let stopping = false;
 
+const bigQuery = spawn(`${root}backend/bin/bigquery-e2e`, [String(bigQueryPort)], { stdio: ['ignore', log, log] });
+
 const glint = spawn(glintBinary, { stdio: ['ignore', log, log], env: glintEnvironment(client) });
 glint.on('exit', (code) => {
   if (!stopping) {
     console.error(readFileSync(`${state}glint.log`, 'utf8'));
   }
+  bigQuery.kill();
   provider.closeAllConnections();
   provider.close();
   process.exitCode = code ?? 1;

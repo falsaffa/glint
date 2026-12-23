@@ -19,7 +19,8 @@ Read before starting work:
 | `make dev` | Run everything at http://localhost:1228 |
 | `make sign-in-link email=…` | Print a link that lets a local Admin add a passkey, such as to get back into a Glint set up before passkeys. A new Glint's setup link is printed by `make dev` |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434). `make test-backend` and `make test-website` run half each |
-| `make e2e` | Test Glint in a real browser, on ports 1238 to 1241, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
+| `make test-bigquery` | Test against the real BigQuery, with the key in 1Password. Run it after changing `backend/internal/source/bigquery` or how filters read GoogleSQL. It isn't part of `make check` |
+| `make e2e` | Test Glint in a real browser, on ports 1238 to 1242, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
 | `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
@@ -55,6 +56,7 @@ Read before starting work:
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
+- Made-up chart data and examples live only in `website/src/charts/samples/`. The gallery at `/playground/charts`, the tests, and the screenshots all use them, and a test fails if a type of chart has no example.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
 - MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/010-mcp.md`.
@@ -62,8 +64,8 @@ Read before starting work:
 - AI apps can read and add connections, but never change or delete them. No other method that takes or returns a password or token may be exposed over MCP.
 - Glint never stores passwords. People sign in with passkeys, through go-webauthn in `backend/internal/auth`, or with the one OpenID Connect provider set in `GLINT_OIDC_*`. They join only by invitation, and the first Admin with the setup link from `glint setup-link`.
 - Glint is the OAuth authorization server for AI apps (`backend/internal/appauth`): people approve an app at `/apps/authorize`, and its tokens are opaque and stored only as hashes. The website still uses session tokens.
-- All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
-- Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
+- All access to a customer's database goes through the Glint server, and only the packages in `backend/internal/source` connect to it. Nothing else may, least of all the browser, and no API may return a stored password.
+- Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - Never store or log rows from a customer's database.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.

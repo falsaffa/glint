@@ -15,7 +15,7 @@ export interface PictureColors {
   muted: string;
 }
 
-export type PictureType = 'series' | 'pie' | 'treemap' | 'scatter' | 'funnel' | 'matrix' | 'table';
+export type PictureType = 'series' | 'pie' | 'treemap' | 'scatter' | 'distribution' | 'funnel' | 'ab-test' | 'matrix' | 'table';
 
 interface Props {
   type: PictureType;
@@ -97,6 +97,14 @@ const pictures: Record<PictureType, (colors: PictureColors) => ReactNode> = {
       ))}
     </>
   ),
+  distribution: ({ palette, line }) => (
+    <>
+      <path d="M8 56h80" stroke={line} strokeWidth={1.5} />
+      {[8, 22, 38, 46, 36, 24, 15, 9, 5].map((height, i) => (
+        <rect key={i} x={11 + i * 8.3} y={56 - height} width={7.3} height={height} rx={1} fill={palette[0]} />
+      ))}
+    </>
+  ),
   funnel: ({ palette }) => (
     <>
       {[
@@ -112,6 +120,29 @@ const pictures: Record<PictureType, (colors: PictureColors) => ReactNode> = {
           fillOpacity={1 - i * 0.18}
         />
       ))}
+    </>
+  ),
+  'ab-test': ({ palette, line }) => (
+    <>
+      <path d="M8 56h80" stroke={line} strokeWidth={1.5} />
+      {[
+        [14, 40, 42],
+        [42, 26, 31],
+        [70, 14, 24],
+      ].map(([x, control, variant]) => (
+        <g key={x}>
+          <rect x={x} y={56 - control!} width={9} height={control} rx={1.5} fill={line} />
+          <rect x={x! + 10.5} y={56 - variant!} width={9} height={variant} rx={1.5} fill={palette[0]} />
+        </g>
+      ))}
+      <path
+        d="M79.5 22l4 4 8-9"
+        fill="none"
+        stroke={palette[5]}
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </>
   ),
   matrix: ({ palette, line }) => (

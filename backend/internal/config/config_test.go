@@ -49,6 +49,7 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"short key":                       with("GLINT_ENCRYPTION_KEY", "short"),
 		"bad query timeout":               with("GLINT_QUERY_TIMEOUT", "30"),
 		"bad row limit":                   with("GLINT_QUERY_MAX_ROWS", "0"),
+		"BigQuery elsewhere":              with("GLINT_BIGQUERY_TEST_URL", "http://example.com"),
 		"bad base URL":                    with("GLINT_BASE_URL", "localhost:1228"),
 		"plain HTTP elsewhere":            with("GLINT_BASE_URL", "http://glint.example"),
 		"an IP address":                   with("GLINT_BASE_URL", "https://192.0.2.1"),

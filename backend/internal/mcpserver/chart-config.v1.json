@@ -1938,6 +1938,464 @@
         },
         "type": {
           "type": "string",
+          "const": "distribution"
+        },
+        "values": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column that holds the values: numbers, or text such as a size."
+            },
+            "label": {
+              "description": "A title for the X axis.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "The values. Glint counts them, so the query can return one row for each thing, such as an order."
+        },
+        "counts": {
+          "description": "How many have each value, when the query has already counted them. By default each row counts as one.",
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A column of whole numbers."
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "bins": {
+          "description": "How values are grouped into bars. Only for numbers.",
+          "type": "object",
+          "properties": {
+            "by": {
+              "description": "What gets a bar: each value, or a range of values of a chosen width, or about a chosen number of ranges. The default is auto, which picks what reads well.",
+              "type": "string",
+              "enum": [
+                "auto",
+                "value",
+                "width",
+                "count"
+              ]
+            },
+            "width": {
+              "description": "How much each bin spans, with by \"width\".",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "count": {
+              "description": "About how many bins to make, with by \"count\". Their width is rounded.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "from": {
+              "description": "Where the first bin starts. Lower values share one bar before it. By default only far-off values do.",
+              "type": "number"
+            },
+            "to": {
+              "description": "Where the last bin ends. Values from there up share one bar after it. By default only far-off values do.",
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "markers": {
+          "description": "Lines to compare the bars with. Only for numbers, and there are none by default.",
+          "type": "object",
+          "properties": {
+            "median": {
+              "description": "A line at the middle value. The default is false.",
+              "type": "boolean"
+            },
+            "percentiles": {
+              "description": "Lines at percentiles, such as [25, 75, 90]. The default is none.",
+              "minItems": 1,
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 99.9
+              }
+            },
+            "average": {
+              "description": "A line at the average. The default is false.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "measure": {
+          "description": "What a bar's height shows: its share of all values, or how many it holds. The default is share.",
+          "type": "string",
+          "enum": [
+            "share",
+            "count"
+          ]
+        },
+        "sort": {
+          "description": "The order of the bars, only for text. The default is the query's own order.",
+          "type": "string",
+          "enum": [
+            "none",
+            "descending"
+          ]
+        },
+        "labels": {
+          "description": "Each bar's share or count, above it.",
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "The default is false.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "color": {
+          "description": "The color of the bars. The default is the first chart color.",
+          "type": "string",
+          "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
+          "const": "ab-test"
+        },
+        "groups": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column that names the groups. Each group has one row."
+            },
+            "control": {
+              "description": "The group to compare the others with. The default is one named \"control\", \"baseline\", \"original\", or \"A\", or else the first row.",
+              "type": "string"
+            },
+            "names": {
+              "description": "Names to show in place of values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "colors": {
+              "description": "Colors for particular groups. By default control is gray, and the others take the chart colors.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
+              }
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "The groups of the test: control, and up to 8 variants."
+        },
+        "steps": {
+          "minItems": 2,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string",
+                "minLength": 1,
+                "description": "How many people in each group reached this step, counting each person once."
+              },
+              "label": {
+                "description": "The default is the column's name.",
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "column"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What people did, in order. The first step is everyone in the group."
+        },
+        "goal": {
+          "description": "The column of the step that's tested. The default is the last step.",
+          "type": "string",
+          "minLength": 1
+        },
+        "layout": {
+          "description": "Groups side by side at each step, or a funnel for each group, or only the rates and results. The default is steps.",
+          "type": "string",
+          "enum": [
+            "steps",
+            "funnels",
+            "numbers"
+          ]
+        },
+        "better": {
+          "description": "Which rates are good. Use lower for refunds, for example. The default is higher.",
+          "type": "string",
+          "enum": [
+            "higher",
+            "lower"
+          ]
+        },
+        "test": {
+          "description": "How each variant is compared with control.",
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "What to show about each variant: that its rate is different from control (two-sided), higher, lower, better by at least a margin, not worse by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.",
+              "type": "string",
+              "enum": [
+                "different",
+                "higher",
+                "lower",
+                "better-by",
+                "not-worse",
+                "same"
+              ]
+            },
+            "margin": {
+              "description": "In percentage points, so 1 is from 10% to 11%. Only for better-by, not-worse, and same, which need it.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "confidence": {
+              "description": "A percentage. The default is 95.",
+              "type": "number",
+              "minimum": 80,
+              "maximum": 99.9
+            },
+            "detect": {
+              "description": "The smallest difference that matters, in percentage points, which the users needed are for. The default is the difference so far.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "power": {
+              "description": "The chance of detecting that difference with the users needed, as a percentage. The default is 80.",
+              "type": "number",
+              "enum": [
+                80,
+                90
+              ]
+            },
+            "correct": {
+              "description": "Asks for more evidence when there are several variants, since each is another chance of a false alarm. The default is true.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "groups",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
           "const": "table"
         },
         "columns": {

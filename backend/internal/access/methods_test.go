@@ -39,7 +39,7 @@ func (r runner) ListValues(context.Context, string, string, string) (*glintv1.Li
 }
 
 func (r runner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
-	return filters.Find(sql, nil), nil
+	return filters.Find(filters.Postgres, sql, nil), nil
 }
 
 func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {

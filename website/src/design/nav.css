@@ -29,6 +29,17 @@
   padding-inline: var(--mantine-spacing-md);
 }
 
+/* Glint's mark and name, which go home. A pill, as the track and New are, and set in from the edge by its own padding. */
+.glint-brand {
+  justify-self: start;
+  margin-inline-start: -8px;
+  padding: 5px 14px 5px 8px;
+  border-radius: 999px;
+}
+.glint-brand:where(:hover, :focus-visible) {
+  background-color: var(--glint-nav-track);
+}
+
 /* The header's line shows only once the page has scrolled under it. */
 .glint-header-root {
   transition: border-color var(--glint-lift-duration) var(--glint-lift-ease);
@@ -86,6 +97,12 @@
 }
 span.glint-nav-search-label {
   min-width: 76px;
+}
+/* With little room, Glint's mark is enough to go home. */
+@media (max-width: 52em) {
+  .glint-nav-home {
+    display: none;
+  }
 }
 @media (max-width: 48em) {
   .glint-nav-search {

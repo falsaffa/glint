@@ -1,3 +1,4 @@
+import type { Completion } from '@codemirror/autocomplete';
 import { sql, type SQLNamespace } from '@codemirror/lang-sql';
 import { EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -20,13 +21,20 @@ interface Props {
   readOnly?: boolean;
 }
 
-function language(tables: SchemaTable[], dialect: Dialect) {
-  const schema: Record<string, Record<string, string[]>> = {};
+/** The tables and columns to suggest, by schema. */
+export function suggestions(tables: SchemaTable[], dialect: Dialect): SQLNamespace {
+  const schema: Record<string, Record<string, (string | Completion)[]>> = {};
   for (const table of tables) {
-    (schema[table.schema] ??= {})[table.name] = table.columns.map((column) => column.name);
+    (schema[table.schema] ??= {})[table.name] = table.columns.map(({ name }) =>
+      dialect.hasRecords && name.includes('.') ? { label: name, type: 'property' } : name,
+    );
   }
+  return schema;
+}
+
+function language(tables: SchemaTable[], dialect: Dialect) {
   return [
-    sql({ dialect: dialect.editor, schema: schema as SQLNamespace, defaultSchema: 'public' }),
+    sql({ dialect: dialect.editor, schema: suggestions(tables, dialect), defaultSchema: dialect.defaultSchema }),
     // Ahead of the editor's own keys, as the browser may use this one too.
     Prec.highest(keymap.of([{ key: 'Mod-Shift-f', run: (view) => format(view, dialect) }])),
   ];

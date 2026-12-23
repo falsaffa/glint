@@ -11,6 +11,7 @@ import { fetchCurrentUser } from '../session/sessionSlice';
 import { Marked } from './Marked';
 import { SearchBox } from './SearchBox';
 import { useRecordOpened } from './useRecordOpened';
+import { useSearch } from './useSearch';
 
 const api = vi.hoisted(() => ({
   search: vi.fn(),
@@ -256,4 +257,21 @@ test('notes each visit once what’s opened has loaded, and never complains', as
   expect(api.recordOpened).toHaveBeenCalledExactlyOnceWith({ kind: SearchKind.CHART, id: 'c1' });
   await act(() => router.navigate('/charts/c1'));
   expect(api.recordOpened).toHaveBeenCalledTimes(2);
+});
+
+test('what was opened last is listed only once what was just opened is noted', async () => {
+  let noted: () => void = () => {};
+  api.recordOpened.mockReturnValue(new Promise<void>((resolve) => (noted = resolve)));
+  api.listRecentlyOpened.mockReset().mockResolvedValue({ results: [] });
+  function Page() {
+    useRecordOpened(SearchKind.CHART, 'c1');
+    useSearch('', { kinds: [], createdBy: null });
+    return null;
+  }
+  renderRoutes([{ path: '*', element: <Page /> }], '/');
+  await waitFor(() => expect(api.recordOpened).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(api.listRecentlyOpened).not.toHaveBeenCalled();
+  noted();
+  await waitFor(() => expect(api.listRecentlyOpened).toHaveBeenCalled());
 });

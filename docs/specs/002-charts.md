@@ -234,18 +234,18 @@ A wrong chart is worse than no chart, so Glint never sums, drops, or fills in ro
 
 ## Playground
 
-A page at `/playground/charts` that works without signing in.
+`/playground/charts` works without signing in. It shows an example of every kind of chart at once, as [Distribution chart](20261223142214-distribution-chart.md) describes. Each example opens at its own address, such as `/playground/charts/pie`:
 
 - **Left:** a switch between the form (see "Form") and a JSON editor with autocomplete and errors marked in place.
 - **Right:** the chart, updated as you type, with the sample data in a table below.
-- A menu of example configs is at the top.
+- A menu at the top goes to another example.
 - While the config is invalid, the last valid chart stays visible but faded, next to the error.
 
 The sample data has 20 rows: 10 weeks in each of 2 quarters, with the columns `week`, `quarter`, `week_of_quarter`, `revenue`, `new_customers`, `returning_customers`, and `conversion_rate`. One value is null. Each week has one row, so simple charts work, and the quarters can be compared with `splitBy`. It covers time, categories, both series shapes, percentages, and gaps.
 
-The examples are: simple bar, simple line, grouped bars, stacked bars, horizontal bars, bars and a line on two axes, and a pie. The pie uses a second table of 5 sales channels, because each slice needs its own row.
+The examples and their data are in `website/src/charts/samples/`, which the tests and the screenshots use too. The first were a simple bar, a simple line, grouped bars, stacked bars, horizontal bars, bars and a line on two axes, and a pie. The pie uses a second table of 5 sales channels, because each slice needs its own row.
 
-The page runs entirely in the browser. It makes no API calls and can't reach any customer data, which is why it's safe to make public.
+Both pages run entirely in the browser. They make no API calls and can't reach any customer data, which is why they're safe to make public.
 
 ## Form
 

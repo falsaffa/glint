@@ -13,7 +13,6 @@ import {
   NavLink,
   Paper,
   Radio,
-  SegmentedControl,
   SimpleGrid,
   Stack,
   Table,
@@ -21,10 +20,9 @@ import {
   Title,
   UnstyledButton,
   useComputedColorScheme,
-  useMantineColorScheme,
-  type MantineColorScheme,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { usePictureColors } from '../../charts/form/ChartTypePicker';
 import { chartThemes } from '../../charts/theme';
@@ -32,13 +30,15 @@ import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import Markdown from '../../components/Markdown';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
 import { ClearHalf } from '../filters/ClearHalf';
+import { Backdrop } from '../home/Backdrop';
+import { greeting, sayings, type TimeOfDay } from '../home/greetings';
+import { ColorSchemeSwitch } from './ColorSchemeSwitch';
 
 /**
  * A public page that shows Glint's design system at work, for deciding how it
  * should look. It runs entirely in the browser: don't call the API from here.
  */
 export default function DesignPlayground() {
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
   return (
     <Container size="lg" py="xl">
       <Stack gap="xl">
@@ -49,22 +49,18 @@ export default function DesignPlayground() {
             </Title>
             <Text c="dimmed" maw={620}>
               How Glint looks, one idea at a time. The ideas are written up in <Code>docs/design-system/</Code>. Nothing
-              here is saved or sent anywhere.
+              here is saved or sent anywhere. The charts themselves are in the{' '}
+              <Anchor component={Link} to="/playground/charts" inherit>
+                chart playground
+              </Anchor>
+              .
             </Text>
           </div>
-          <SegmentedControl
-            aria-label="Color scheme"
-            value={colorScheme}
-            onChange={(value) => setColorScheme(value as MantineColorScheme)}
-            data={[
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'auto', label: 'System' },
-            ]}
-          />
+          <ColorSchemeSwitch />
         </Group>
         <Foundations />
         <Lift />
+        <Backdrops />
       </Stack>
     </Container>
   );
@@ -245,6 +241,46 @@ function Section({ title, children, intro }: { title: string; intro: ReactNode; 
       </div>
       {children}
     </Stack>
+  );
+}
+
+const times = Object.keys(sayings) as TimeOfDay[];
+
+/** The home page's backdrop at every time of day, and all it can say. */
+function Backdrops() {
+  return (
+    <Section
+      title="Backdrop"
+      intro="The home page alone has an abstract background: a sea of dots in Glint’s violet, rolling slowly away under the greeting, and a soft light over it that follows the time of day. It keeps still for anyone who asks for less motion. Everywhere else, the page stays plain, so that charts are the only color on it."
+    >
+      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        {times.map((time) => (
+          <Paper key={time} withBorder radius="md" style={{ overflow: 'hidden' }}>
+            <Box pos="relative" h={300} style={{ overflow: 'hidden', isolation: 'isolate' }}>
+              {/* Cut off where it has faded out. */}
+              <Box pos="absolute" inset="0 0 auto" h={420} style={{ zIndex: -1 }}>
+                <Backdrop time={time} />
+              </Box>
+              <Stack gap={4} align="center" pt={40}>
+                <Title order={3} size="h1">
+                  {greeting(time, 'Ada')}
+                </Title>
+                <Text size="xs" c="dimmed">
+                  {time[0]!.toUpperCase() + time.slice(1)}
+                </Text>
+              </Stack>
+            </Box>
+            <Stack gap={4} p="md" pt={0}>
+              {sayings[time].map((saying) => (
+                <Text key={saying} size="sm" className="glint-home-saying">
+                  {saying}
+                </Text>
+              ))}
+            </Stack>
+          </Paper>
+        ))}
+      </SimpleGrid>
+    </Section>
   );
 }
 

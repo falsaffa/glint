@@ -99,7 +99,7 @@ The header gets two changes:
 
 ### Home
 
-At `/`. Empty for now, apart from its heading. After signing in, Glint opens here instead of on the Query page.
+At `/`. What's on it is in [Home page](20261223152919-home-page.md). After signing in, Glint opens here instead of on the Query page.
 
 ### Browse
 

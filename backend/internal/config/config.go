@@ -50,6 +50,9 @@ type Config struct {
 	// OIDC is the identity provider people may sign in with, or nil when
 	// they sign in only with passkeys.
 	OIDC *OIDCClient
+	// BigQueryTestURL stands in for Google in the browser tests. It must be on
+	// this computer, since service account keys' tokens are asked for there.
+	BigQueryTestURL string
 	// Email is nil when Glint sends no email.
 	Email email.Sender
 }
@@ -131,6 +134,13 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.QueryLimits.Bytes, err = strconv.Atoi(or("GLINT_QUERY_MAX_BYTES", "10485760"))
 	if err != nil || cfg.QueryLimits.Bytes < 1024 {
 		return Config{}, errors.New("GLINT_QUERY_MAX_BYTES must be a number of at least 1024")
+	}
+
+	if cfg.BigQueryTestURL = getenv("GLINT_BIGQUERY_TEST_URL"); cfg.BigQueryTestURL != "" {
+		u, err := url.Parse(cfg.BigQueryTestURL)
+		if err != nil || u.Scheme != "http" || u.Hostname() != "localhost" {
+			return Config{}, errors.New("GLINT_BIGQUERY_TEST_URL is only for tests, and must start with http://localhost")
+		}
 	}
 
 	cfg.OIDC, err = loadOIDC(getenv)

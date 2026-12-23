@@ -729,6 +729,17 @@ const dashboardSlice = createSlice({
         state.runs[payload.chartId] = payload.run;
       }
     },
+    /**
+     * Leaving the dashboard cancelled its runs, and no answer will come for
+     * those still going. Forgotten, they run again where they're next shown.
+     */
+    chartRunsCancelled(state) {
+      for (const [chartId, run] of Object.entries(state.runs)) {
+        if (run.kind === 'waiting' || run.kind === 'running') {
+          delete state.runs[chartId];
+        }
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -799,6 +810,7 @@ export const {
   dashboardValuesLoaded,
   chartRunStarted,
   chartRunFinished,
+  chartRunsCancelled,
   editStarted,
   editCancelled,
   dashboardNamed,

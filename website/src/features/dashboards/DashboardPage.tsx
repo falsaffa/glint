@@ -40,6 +40,7 @@ import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 import {
   chartDuplicated,
   chartRemoved,
+  chartRunsCancelled,
   currentValue,
   dashboardDescribed,
   dashboardFilterAdded,
@@ -114,8 +115,19 @@ export function DashboardPage() {
   const openInEdit = (location.state as { edit?: boolean } | null)?.edit === true;
   useEffect(() => {
     // Back from the chart editor, the dashboard is still being edited, and its draft stays.
-    if (store.getState().dashboard.draft?.id === dashboardId) {
-      return;
+    const { draft, saved, runs } = store.getState().dashboard;
+    if (saved && draft?.id === dashboardId) {
+      // Charts still running when the editor opened were cancelled, so they run now. One changed since runs on its own.
+      const only = saved.charts
+        .filter(({ id, sql, connectionId }) =>
+          draft.charts.some((c) => c.id === id && c.sql === sql && c.connectionId === connectionId && !runs[id]),
+        )
+        .map(({ id }) => id);
+      const request = only.length > 0 ? dispatch(runCharts({ dashboard: saved, only })) : null;
+      return () => {
+        request?.abort();
+        dispatch(chartRunsCancelled());
+      };
     }
     // A link can choose the filters' values.
     dispatch(dashboardValuesLoaded(valuesFromSearch(window.location.search)));
@@ -135,6 +147,7 @@ export function DashboardPage() {
       running.current?.abort();
       running.current = null;
       reruns.forEach((r) => r.abort());
+      dispatch(chartRunsCancelled());
     };
     // `run` reads the store when it's called, so it needn't be a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps

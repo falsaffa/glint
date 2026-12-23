@@ -1,6 +1,9 @@
+import { writeRate } from './abTestWords';
 import { numberFormatter } from './format';
 import {
   stageShares,
+  type ResolvedAbTest,
+  type ResolvedDistribution,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
@@ -144,6 +147,74 @@ export function funnelTooltipContent(
       root.append(row);
     }
   }
+  return root;
+}
+
+/** Builds the tooltip for a bar of a distribution: its values, how many there are, and how much of the whole. */
+export function distributionTooltipContent(
+  chart: ResolvedDistribution,
+  color: string,
+  theme: ChartTheme,
+  params: unknown,
+): HTMLElement | string {
+  // Pointing anywhere above or on a bar shows it, since the bars of a tail can be very low.
+  const { dataIndex } = (params as Hovered[])[0] ?? { dataIndex: -1 };
+  const bar = chart.bars.find(({ slot }) => slot === dataIndex);
+  if (!bar) {
+    return '';
+  }
+  const percent = numberFormatter({ type: 'percent', decimals: 1 });
+  const root = document.createElement('div');
+  const heading = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+  heading.append(
+    element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: color }),
+    element('span', bar.name, { fontWeight: '600' }),
+  );
+  root.append(heading);
+  for (const [label, value] of [
+    ['Share', percent(bar.share)],
+    ['Count', bar.count.toLocaleString()],
+  ] as const) {
+    const row = element('div', '', { display: 'flex', justifyContent: 'space-between', gap: '12px', lineHeight: '20px' });
+    row.append(element('span', label, { color: theme.mutedText }), element('span', value, { fontWeight: '600' }));
+    root.append(row);
+  }
+  if (bar.upTo) {
+    const { share, limit } = bar.upTo;
+    root.append(element('div', `${percent(share)} are ${limit}`, { color: theme.mutedText, lineHeight: '20px' }));
+  }
+  return root;
+}
+
+/** Builds the tooltip for a step of an A/B test: how many reached it, in every group or in one. */
+export function abTestTooltipContent(
+  chart: ResolvedAbTest,
+  colors: string[],
+  theme: ChartTheme,
+  step: number | undefined,
+  only: number | null,
+): HTMLElement | string {
+  const name = step === undefined ? undefined : chart.steps[step];
+  if (step === undefined || name === undefined) {
+    return '';
+  }
+  const root = document.createElement('div');
+  root.append(element('div', name, { color: theme.mutedText, marginBottom: '4px' }));
+  chart.groups.forEach((group, i) => {
+    if (only !== null && only !== i) {
+      return;
+    }
+    const share = group.shares[step] ?? null;
+    const numbers = `${group.counts[step]!.toLocaleString()} of ${group.counts[0]!.toLocaleString()}`;
+    const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
+    row.append(
+      element('span', '', { width: '10px', height: '10px', borderRadius: '2px', background: colors[i]! }),
+      element('span', share === null ? '–' : writeRate(share, chart.decimals), { fontWeight: '600' }),
+      element('span', group.name, { color: theme.mutedText }),
+      element('span', numbers, { color: theme.mutedText, marginLeft: 'auto', paddingLeft: '12px' }),
+    );
+    root.append(row);
+  });
   return root;
 }
 

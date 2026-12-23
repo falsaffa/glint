@@ -8,12 +8,19 @@ import type {
 import type { EChartsCoreOption } from 'echarts/core';
 
 import { contrast, parseColor, readableText } from './colors';
+import { verdictOf, writeRate } from './abTestWords';
 import type { SeriesChartConfig, YAxisConfig } from './config';
+import { placeLabels } from './distribution';
 import { numberFormatter } from './format';
 import {
   stageShares,
   type Point,
+  type DistributionBar,
+  type DistributionLine,
+  type DistributionTick,
   type DrawnChart,
+  type ResolvedAbTest,
+  type ResolvedDistribution,
   type ResolvedFunnelChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
@@ -22,8 +29,20 @@ import {
   type ResolvedTreemap,
 } from './resolve';
 import { inset, squarify, type Box } from './squarify';
-import { configColor, groupColors, seriesColors, sliceColors, stageColors, tileColors, type ChartTheme } from './theme';
 import {
+  abTestColors,
+  barColor,
+  configColor,
+  groupColors,
+  seriesColors,
+  sliceColors,
+  stageColors,
+  tileColors,
+  type ChartTheme,
+} from './theme';
+import {
+  abTestTooltipContent,
+  distributionTooltipContent,
   funnelTooltipContent,
   pieTooltipContent,
   scatterTooltipContent,
@@ -51,6 +70,8 @@ export function compileChart(chart: DrawnChart, theme: ChartTheme): EChartsCoreO
       return compileScatter(chart, theme);
     case 'funnel':
       return compileFunnel(chart, theme);
+    case 'distribution':
+      return compileDistribution(chart, theme);
   }
 }
 
@@ -668,6 +689,201 @@ function compileFunnel(chart: ResolvedFunnelChart, theme: ChartTheme): EChartsCo
   };
 }
 
+/** The size of the text under the bars and on the lines, and about how wide its characters are. */
+const smallText = 12;
+const smallCharacter = 6.8;
+const smallWidth = (text: string) => Math.ceil(text.length * smallCharacter);
+/** The height of a row of labels above the bars. */
+const labelRow = 18;
+
+function compileDistribution(chart: ResolvedDistribution, theme: ChartTheme): EChartsCoreOption {
+  const { config, bars, slots, ticks, lines } = chart;
+  const color = barColor(chart, theme);
+  const byCount = config.measure === 'count';
+  const measure = (bar: DistributionBar) => (byCount ? bar.count : bar.share);
+  const largest = Math.max(...bars.map(measure));
+  const tick = numberFormatter(byCount ? { type: 'number', compact: largest >= 10_000 } : { type: 'percent' });
+  const label = numberFormatter(byCount ? undefined : { type: 'percent', decimals: 1 });
+  const { titleHeight } = layout(config, false);
+  // Two rows are enough for most labels, and leave the bars their room.
+  const rows = Math.min(lines.length, 2);
+
+  const heights = Array.from({ length: slots }, (): number | null => null);
+  for (const bar of bars) {
+    heights[bar.slot] = measure(bar);
+  }
+  const series: SeriesOption[] = [
+    {
+      type: 'bar',
+      // Bins touch, since where one ends the next one starts. Texts stand apart.
+      barCategoryGap: ticks === null ? '24%' : slots > 60 ? '0%' : '6%',
+      barMaxWidth: ticks === null ? 120 : undefined,
+      itemStyle: { color, borderRadius: slots > 60 ? 0 : [3, 3, 0, 0] },
+      label: {
+        show: config.labels?.show ?? false,
+        position: 'top',
+        color: theme.text,
+        formatter: ({ dataIndex }: { dataIndex: number }) => (heights[dataIndex] ? label(heights[dataIndex]) : ''),
+      },
+      labelLayout: { hideOverlap: true },
+      data: heights,
+    },
+  ];
+  if (ticks !== null) {
+    series.push(compileMarks(ticks, lines, slots, rows, theme) as unknown as SeriesOption);
+  }
+
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    title: compileTitle(config, theme),
+    grid: {
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'all',
+      top: titleHeight + rows * labelRow + 8 + (config.labels?.show ? 12 : 0),
+      // The text under the bars is drawn with the lines, so ECharts leaves no room for it.
+      bottom: 8 + (ticks !== null && !config.values.label ? 20 : 0),
+      left: 8,
+      right: 16,
+    },
+    tooltip: {
+      show: config.tooltip?.show ?? true,
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      formatter: (params: unknown) => distributionTooltipContent(chart, color, theme, params),
+    },
+    xAxis: {
+      type: 'category',
+      data: ticks === null ? bars.map((bar) => bar.name) : heights.map((_, i) => String(i)),
+      name: config.values.label,
+      nameLocation: 'middle',
+      nameGap: 28,
+      nameTextStyle: { color: theme.mutedText },
+      axisLabel: { show: ticks === null, color: theme.mutedText, hideOverlap: true, width: 140, overflow: 'truncate' },
+      axisLine: { lineStyle: { color: theme.axisLine } },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      // Counts are whole, so there's nothing between 1 and 2.
+      minInterval: byCount ? 1 : undefined,
+      axisLabel: { color: theme.mutedText, formatter: (value: number) => tick(value), hideOverlap: true },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: theme.gridLine, type: 'solid' } },
+    },
+    series,
+  };
+}
+
+/** The dashes of each kind of line, so they differ without color. */
+const lineDashes = { median: undefined, percentile: [5, 4], average: [2, 3] };
+
+/**
+ * Draws what goes with a distribution's bars: the numbers under them, and the
+ * lines through them with their labels. It's one custom series, because what
+ * fits depends on the chart's size.
+ */
+function compileMarks(
+  ticks: DistributionTick[],
+  lines: DistributionLine[],
+  slots: number,
+  rows: number,
+  theme: ChartTheme,
+): CustomSeriesOption {
+  // The median keeps its label if only one fits.
+  const byImportance = [...lines].sort((a, b) => Number(b.kind === 'median') - Number(a.kind === 'median'));
+  return {
+    type: 'custom',
+    silent: true,
+    animation: false,
+    z: 5,
+    data: [[0, 0]],
+    renderItem: (params) => {
+      const { x, y, width, height } = params.coordSys as unknown as Box;
+      const at = (place: number) => (place / slots) * width;
+      const labels = placeLabels(
+        byImportance.map((line) => ({ at: at(line.at), width: smallWidth(`${line.name} ${line.value}`) })),
+        width,
+        rows,
+      );
+      return {
+        type: 'group',
+        silent: true,
+        children: [
+          ...shownTicks(ticks, width / slots).map(({ text, at: place }) => ({
+            type: 'text' as const,
+            style: {
+              text,
+              x: x + at(place),
+              y: y + height + 8,
+              fill: theme.mutedText,
+              fontSize: smallText,
+              fontFamily,
+              align: 'center' as const,
+            },
+          })),
+          ...byImportance.flatMap((line, i) => {
+            const label = labels[i];
+            const across = Math.round(x + at(line.at));
+            const top = y - 4 - (label ? label.row * labelRow : -4);
+            const shape = { x1: across, x2: across, y1: top, y2: y + height };
+            return [
+              {
+                type: 'line' as const,
+                shape,
+                style: { stroke: theme.text, lineWidth: line.kind === 'median' ? 2 : 1.5, lineDash: lineDashes[line.kind] },
+              },
+              ...(label
+                ? [
+                    {
+                      type: 'text' as const,
+                      style: {
+                        text: `${line.name} ${line.value}`,
+                        x: x + label.left,
+                        y: top - labelRow + 3,
+                        fill: theme.text,
+                        fontSize: smallText,
+                        fontFamily,
+                      },
+                    },
+                  ]
+                : []),
+            ];
+          }),
+        ],
+      };
+    },
+  };
+}
+
+/** The numbers under the bars that fit: every one, or each second, fifth, or tenth, and so on. */
+export function shownTicks(ticks: DistributionTick[], slot: number): DistributionTick[] {
+  const gap = 10;
+  const span = ({ text, at }: DistributionTick) => {
+    const half = smallWidth(text) / 2;
+    return [at * slot - half, at * slot + half] as const;
+  };
+  const apart = (a: DistributionTick, b: DistributionTick) => span(a)[1] + gap <= span(b)[0] || span(b)[1] + gap <= span(a)[0];
+  const tails = ticks.filter(({ rank }) => rank === null);
+  const others = ticks.filter((item) => item.rank !== null && tails.every((tail) => apart(item, tail)));
+  for (let power = 1; power <= 1e6; power *= 10) {
+    for (const step of [power, 2 * power, 5 * power]) {
+      const chosen = others.filter(({ rank }) => rank! % step === 0);
+      if (chosen.every((item, i) => i === 0 || apart(chosen[i - 1]!, item))) {
+        return [...tails, ...chosen];
+      }
+    }
+  }
+  return tails;
+}
+
 /** A point's width in pixels: its area follows its size, so the largest is this wide. */
 const largestPoint = 40;
 const smallestPoint = 4;
@@ -769,3 +985,162 @@ function compileScatter(chart: ResolvedScatterChart, theme: ChartTheme): ECharts
     }),
   };
 }
+
+/**
+ * The bars of an A/B test: its groups side by side at each step. The title and
+ * results are drawn as text around them. The width, in pixels, says what
+ * labels there's room for.
+ */
+export function compileSteps(chart: ResolvedAbTest, theme: ChartTheme, width: number): EChartsCoreOption {
+  const { config, steps, groups, goal, decimals } = chart;
+  const colors = abTestColors(chart, theme);
+  // Everyone is at the first step, so with only two there's one worth drawing.
+  const shown = steps.length === 2 ? [1] : steps.map((_, i) => i);
+  const marks = groups.map((group) => {
+    const verdict = verdictOf(chart, group);
+    return !verdict || verdict.tone === 'none' ? '' : verdict.tone === 'good' ? '✓' : verdict.direction === 'up' ? '↑' : '↓';
+  });
+  // Without the axis, each step has a slot, and most of it is shared by the bars.
+  const slot = (width - 50) / shown.length;
+  const space = Math.min(53, (slot * 0.86) / groups.length);
+  const fontSize = space < 42 ? 11 : smallText;
+  const longest = Math.max(
+    ...groups.flatMap(({ shares }) => shown.map((step) => (step > 0 && shares[step] ? writeRate(shares[step], decimals).length : 0))),
+  );
+  const hasRoom = space >= longest * fontSize * 0.57 + 2;
+  // Labels go above the bars, so tall bars need room there.
+  const tallest = Math.max(...groups.flatMap(({ shares }) => shown.filter((step) => step > 0).map((step) => shares[step] ?? 0)));
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    grid: { outerBoundsMode: 'same', outerBoundsContain: 'all', top: shown.length === 1 || tallest > 0.8 ? 34 : 8, bottom: 4, left: 4, right: 8 },
+    tooltip: {
+      ...abTestTooltip(config, theme),
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: unknown) => {
+        const { dataIndex } = (params as { dataIndex: number }[])[0] ?? { dataIndex: -1 };
+        return abTestTooltipContent(chart, colors, theme, shown[dataIndex], null);
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: shown.map((step) => ({
+        value: steps[step]!,
+        textStyle: step === goal ? { color: theme.text, fontWeight: 600 } : { color: theme.mutedText },
+      })),
+      axisLabel: { interval: 0, width: Math.max(20, slot - 8), overflow: 'truncate' },
+      axisLine: { lineStyle: { color: theme.axisLine } },
+      axisTick: { show: false },
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      ...(shown.length > 1 ? { max: 1, interval: 0.25 } : { splitNumber: 4 }),
+      axisLabel: { color: theme.mutedText, formatter: numberFormatter({ type: 'percent' }), hideOverlap: true },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: theme.gridLine, type: 'solid' } },
+    },
+    series: groups.map(
+      ({ name, shares }, i): BarSeriesOption => ({
+        type: 'bar',
+        name,
+        barMaxWidth: 50,
+        barGap: '6%',
+        barCategoryGap: '14%',
+        itemStyle: { color: colors[i], borderRadius: [4, 4, 0, 0] },
+        label: { show: true, position: 'top', color: theme.text, fontSize, lineHeight: 14 },
+        data: shown.map((step) => {
+          const share = shares[step] ?? null;
+          const isGoal = step === goal;
+          const mark = isGoal ? marks[i]! : '';
+          const rate = share !== null && hasRoom ? writeRate(share, decimals) : '';
+          return {
+            value: share,
+            label: {
+              // The first step is always everyone, which needs no label.
+              show: share !== null && step > 0,
+              fontWeight: isGoal ? 600 : 400,
+              formatter: () => [mark, rate].filter(Boolean).join('\n'),
+            },
+          };
+        }),
+      }),
+    ),
+  };
+}
+
+/** One group of an A/B test as a funnel, with each step's name and numbers above its bar, in some width in pixels. */
+export function compileGroupFunnel(chart: ResolvedAbTest, index: number, theme: ChartTheme, width: number): EChartsCoreOption {
+  const { config, steps, goal, decimals } = chart;
+  const colors = abTestColors(chart, theme);
+  const { counts, shares } = chart.groups[index]!;
+  const weight = (step: number) => (step === goal ? 600 : 400);
+  const above = { show: true, fontSize: smallText, silent: true };
+  const numbers = steps.map((_, step) => {
+    const share = shares[step] ?? null;
+    return `${counts[step]!.toLocaleString()}${step === 0 || share === null ? '' : `  ${writeRate(share, decimals)}`}`;
+  });
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    grid: { top: 14, bottom: -8, left: 0, right: 0 },
+    tooltip: {
+      ...abTestTooltip(config, theme),
+      trigger: 'item',
+      formatter: (params: unknown) =>
+        abTestTooltipContent(chart, colors, theme, (params as { dataIndex: number }).dataIndex, index),
+    },
+    xAxis: { type: 'value', show: false, min: 0, max: 1 },
+    yAxis: { type: 'category', show: false, inverse: true, data: steps.map((_, i) => String(i)) },
+    series: [
+      {
+        // The whole width of each step, which holds the numbers at its end.
+        type: 'bar',
+        barWidth: 12,
+        itemStyle: { color: theme.gridLine, borderRadius: 3 },
+        emphasis: { disabled: true },
+        data: numbers.map((text, step) => ({
+          value: 1,
+          label: {
+            ...above,
+            position: ['100%', -17],
+            align: 'right',
+            color: theme.text,
+            fontWeight: weight(step),
+            formatter: () => text,
+          },
+        })),
+      },
+      {
+        type: 'bar',
+        barWidth: 12,
+        barGap: '-100%',
+        itemStyle: { color: colors[index], borderRadius: 3 },
+        data: steps.map((name, step) => ({
+          value: shares[step] ?? 0,
+          label: {
+            ...above,
+            position: [0, -17],
+            color: step === goal ? theme.text : theme.mutedText,
+            fontWeight: weight(step),
+            width: Math.max(30, width - smallWidth(numbers[step]!) - 8),
+            overflow: 'truncate',
+            formatter: () => name,
+          },
+        })),
+      },
+    ] as BarSeriesOption[],
+  };
+}
+
+const abTestTooltip = (config: ResolvedAbTest['config'], theme: ChartTheme) => ({
+  show: config.tooltip?.show ?? true,
+  confine: true,
+  backgroundColor: theme.surface,
+  borderColor: theme.axisLine,
+  textStyle: { color: theme.text, fontSize: 13, fontFamily },
+});

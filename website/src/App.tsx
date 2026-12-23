@@ -18,22 +18,30 @@ import { AuthorizePage } from './features/apps/AuthorizePage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
 
+const ChartGallery = lazy(() => import('./features/playground/ChartGallery'));
 const ChartPlayground = lazy(() => import('./features/playground/ChartPlayground'));
 const DesignPlayground = lazy(() => import('./features/playground/DesignPlayground'));
 
 export function App() {
   return (
     <Routes>
-      {/* Public: this page works without a session, so it must never call the API. */}
+      {/* Public: these pages work without a session, so they must never call the API. */}
       <Route
         path="/playground/charts"
+        element={
+          <Suspense fallback={<Loading />}>
+            <ChartGallery />
+          </Suspense>
+        }
+      />
+      <Route
+        path="/playground/charts/:exampleId"
         element={
           <Suspense fallback={<Loading />}>
             <ChartPlayground />
           </Suspense>
         }
       />
-      {/* Public too, and for the same reason never calls the API. */}
       <Route
         path="/playground/design"
         element={

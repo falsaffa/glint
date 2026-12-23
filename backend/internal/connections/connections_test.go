@@ -393,7 +393,7 @@ func TestPasswordStaysSecret(t *testing.T) {
 	f.query(t, id, "SELECT broken")
 
 	var stored string
-	if err := f.glint.QueryRow(t.Context(), `SELECT c::text || encode(password_encrypted, 'escape') FROM connections c`).Scan(&stored); err != nil {
+	if err := f.glint.QueryRow(t.Context(), `SELECT c::text || encode(secret_encrypted, 'escape') FROM connections c`).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	response, _ := protojson.Marshal(conn)

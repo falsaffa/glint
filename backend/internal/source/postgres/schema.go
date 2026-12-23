@@ -1,48 +1,13 @@
-package source
+package postgres
 
 import (
 	"context"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/falsaffa/glint/backend/internal/source"
 )
-
-// Schema describes the tables that the connection's user can read.
-type Schema struct {
-	Tables      []Table
-	ForeignKeys []ForeignKey
-}
-
-type TableName struct {
-	Schema string
-	Name   string
-}
-
-type Table struct {
-	TableName
-	// Kind is table, view, materialized_view, or foreign_table.
-	Kind    string
-	Comment string
-	Columns []Column
-}
-
-type Column struct {
-	Name     string
-	Type     string
-	Nullable bool
-	Position int32
-	// PrimaryKeyPosition is nil for columns outside the primary key.
-	PrimaryKeyPosition *int32
-	Comment            string
-}
-
-type ForeignKey struct {
-	Name          string
-	Table         TableName
-	Columns       []string
-	Target        TableName
-	TargetColumns []string
-}
 
 // visible selects what to sync. It leaves out system schemas, individual
 // partitions (their parent table covers them), and anything the user can't read.
@@ -59,21 +24,21 @@ const visible = `
 	)`
 
 // ReadSchema reads the system catalogs. It never reads table rows.
-func ReadSchema(ctx context.Context, cfg Config) (*Schema, error) {
+func (cfg Config) ReadSchema(ctx context.Context) (*source.Schema, error) {
 	conn, err := connect(ctx, cfg, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer closeConn(conn)
 
-	schema := &Schema{}
+	schema := &source.Schema{}
 	// One snapshot keeps the three queries consistent with each other.
 	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err = pgx.BeginTxFunc(ctx, conn, options, func(tx pgx.Tx) error {
-		if err := schema.readTables(ctx, tx); err != nil {
+		if err := readTables(ctx, tx, schema); err != nil {
 			return fmt.Errorf("read tables: %w", err)
 		}
-		if err := schema.readForeignKeys(ctx, tx); err != nil {
+		if err := readForeignKeys(ctx, tx, schema); err != nil {
 			return fmt.Errorf("read foreign keys: %w", err)
 		}
 		return nil
@@ -84,7 +49,7 @@ func ReadSchema(ctx context.Context, cfg Config) (*Schema, error) {
 	return schema, nil
 }
 
-func (s *Schema) readTables(ctx context.Context, tx pgx.Tx) error {
+func readTables(ctx context.Context, tx pgx.Tx, s *source.Schema) error {
 	rows, err := tx.Query(ctx, visible+`
 		SELECT oid, nspname, relname,
 			CASE relkind
@@ -102,7 +67,7 @@ func (s *Schema) readTables(ctx context.Context, tx pgx.Tx) error {
 	index := map[uint32]int{}
 	var (
 		oid uint32
-		t   Table
+		t   source.Table
 	)
 	_, err = pgx.ForEachRow(rows, []any{&oid, &t.Schema, &t.Name, &t.Kind, &t.Comment}, func() error {
 		index[oid] = len(s.Tables)
@@ -125,7 +90,7 @@ func (s *Schema) readTables(ctx context.Context, tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
-	var c Column
+	var c source.Column
 	_, err = pgx.ForEachRow(rows, []any{&oid, &c.Name, &c.Type, &c.Nullable, &c.Position, &c.PrimaryKeyPosition, &c.Comment}, func() error {
 		table := &s.Tables[index[oid]]
 		column := c
@@ -139,7 +104,7 @@ func (s *Schema) readTables(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-func (s *Schema) readForeignKeys(ctx context.Context, tx pgx.Tx) error {
+func readForeignKeys(ctx context.Context, tx pgx.Tx, s *source.Schema) error {
 	rows, err := tx.Query(ctx, visible+`
 		SELECT fk.conname, v.nspname, v.relname,
 			ARRAY(
@@ -163,8 +128,8 @@ func (s *Schema) readForeignKeys(ctx context.Context, tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
-	s.ForeignKeys, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (ForeignKey, error) {
-		var fk ForeignKey
+	s.ForeignKeys, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (source.ForeignKey, error) {
+		var fk source.ForeignKey
 		err := row.Scan(&fk.Name, &fk.Table.Schema, &fk.Table.Name, &fk.Columns, &fk.Target.Schema, &fk.Target.Name, &fk.TargetColumns)
 		return fk, err
 	})

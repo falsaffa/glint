@@ -252,7 +252,7 @@ export function DashboardChartPage() {
     return (
       <Card withBorder maw={560}>
         <Stack align="flex-start">
-          <Text>Connect a Postgres database to make a chart.</Text>
+          <Text>Connect a database to make a chart.</Text>
           <AddConnection />
         </Stack>
       </Card>

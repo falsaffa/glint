@@ -149,6 +149,10 @@ func run(ctx context.Context) error {
 		return err
 	}
 	store := connections.NewStore(pool, box)
+	if cfg.BigQueryTestURL != "" {
+		slog.Warn("GLINT_BIGQUERY_TEST_URL is set, so BigQuery connections use a stand-in instead of Google")
+		store.BigQueryTestURL = cfg.BigQueryTestURL
+	}
 	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
 	if err != nil {
 		return err

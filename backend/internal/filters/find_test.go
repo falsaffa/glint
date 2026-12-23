@@ -223,7 +223,7 @@ func TestFindingTimeConditions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res := Find(tt.sql, orders)
+			res := Find(Postgres, tt.sql, orders)
 			if res.Unreadable != "" {
 				t.Fatalf("unreadable: %s", res.Unreadable)
 			}
@@ -249,8 +249,8 @@ func TestFindingTimeConditions(t *testing.T) {
 }
 
 func TestTargetsKeepTheirKeys(t *testing.T) {
-	before := Find(`SELECT * FROM orders o WHERE o.created_at >= '2026-01-01'`, orders)
-	after := Find(`-- moved down a line
+	before := Find(Postgres, `SELECT * FROM orders o WHERE o.created_at >= '2026-01-01'`, orders)
+	after := Find(Postgres, `-- moved down a line
 		SELECT * FROM orders o WHERE status = 'paid' AND O.Created_At >= now() - interval '3 months'`, orders)
 	// The date target is second now, after status.
 	if len(after.Targets) != 2 || after.Targets[1].Kind != Date {
@@ -263,7 +263,7 @@ func TestTargetsKeepTheirKeys(t *testing.T) {
 		t.Errorf("the key changed from %q to %q", before.Targets[0].Key, after.Targets[1].Key)
 	}
 
-	inCTE := Find(`WITH a AS (SELECT * FROM orders WHERE created_at >= '2026-01-01'),
+	inCTE := Find(Postgres, `WITH a AS (SELECT * FROM orders WHERE created_at >= '2026-01-01'),
 		b AS (SELECT * FROM orders WHERE created_at >= '2026-01-01') SELECT * FROM a, b`, orders)
 	if len(inCTE.Targets) != 2 || inCTE.Targets[0].Key == inCTE.Targets[1].Key {
 		t.Errorf("conditions in different CTEs should be different targets: %+v", inCTE.Targets)
@@ -279,7 +279,7 @@ func TestSQLThatCantBeFiltered(t *testing.T) {
 		"  -- nothing\n":                                     "",
 	}
 	for sql, want := range tests {
-		res := Find(sql, nil)
+		res := Find(Postgres, sql, nil)
 		if res.Unreadable != want || len(res.Targets) != 0 {
 			t.Errorf("%q: got %q and %d targets, want %q", sql, res.Unreadable, len(res.Targets), want)
 		}
@@ -291,7 +291,7 @@ func TestFindingIsSafeToRunAtOnce(t *testing.T) {
 	for range 8 {
 		wg.Go(func() {
 			for range 20 {
-				res := Find(`SELECT * FROM orders WHERE created_at >= '2026-01-01'`, orders)
+				res := Find(Postgres, `SELECT * FROM orders WHERE created_at >= '2026-01-01'`, orders)
 				if len(res.Targets) != 1 {
 					t.Error("missing target")
 				}
@@ -436,7 +436,7 @@ func TestFindingOtherKinds(t *testing.T) {
 			if tables == nil {
 				tables = orders
 			}
-			res := Find(tt.sql, tables)
+			res := Find(Postgres, tt.sql, tables)
 			if res.Unreadable != "" {
 				t.Fatalf("unreadable: %s", res.Unreadable)
 			}
@@ -459,7 +459,7 @@ func TestFindingOtherKinds(t *testing.T) {
 }
 
 func TestOneColumnWithTwoKindsIsTwoTargets(t *testing.T) {
-	res := Find(`SELECT * FROM somewhere WHERE x >= '2026-01-01' AND x <> 'none'`, nil)
+	res := Find(Postgres, `SELECT * FROM somewhere WHERE x >= '2026-01-01' AND x <> 'none'`, nil)
 	var keys []string
 	for _, target := range res.Targets {
 		keys = append(keys, target.Key+" "+string(target.Kind))
@@ -480,7 +480,7 @@ WHERE o.status = 'paid' AND lower(o.region) = 'south' AND r.kind = 'web' AND NOT
 		"r.kind":          "",
 		"o.is_paid":       "public.orders.is_paid",
 	}
-	found := Find(sql, orders)
+	found := Find(Postgres, sql, orders)
 	if len(found.Targets) != len(want) {
 		t.Fatalf("found %+v", found.Targets)
 	}

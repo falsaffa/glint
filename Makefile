@@ -1,4 +1,4 @@
-.PHONY: install secrets dev sign-in-link stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
+.PHONY: install secrets dev sign-in-link stop generate migration spec test test-backend test-website test-bigquery e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -42,6 +42,9 @@ test-backend: ## Run the Go tests, with throwaway Postgres servers
 test-website: ## Run the website's tests
 	npm --prefix website test
 
+test-bigquery: ## Test against the real BigQuery, with the key in 1Password
+	./scripts/test-bigquery.sh
+
 e2e: e2e-build ## Test Glint in a real browser, as a person would use it
 	cd e2e && npx playwright test
 	./scripts/check-e2e-changes.sh
@@ -65,6 +68,7 @@ e2e-build:
 
 e2e-server:
 	cd backend && go build -o bin/glint-e2e ./cmd/glint
+	cd backend && go build -o bin/bigquery-e2e ./internal/source/bigquery/bigquerytest/serve
 
 e2e-website:
 	npm --prefix website run build -- --logLevel error
