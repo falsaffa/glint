@@ -391,6 +391,8 @@ test('analyzing runs no query, and is not a change to the chart', async () => {
   api.runChart.mockResolvedValue(daily);
   const { store } = renderAs('editor', '/charts/k1');
   await screen.findByRole('img', { name: /bar chart of sales by day/ });
+  // The page looks for filters in the SQL a moment after it opens, whether or not anyone analyzes.
+  await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
   const before = editorSnapshot(store.getState().query);
   const calls = () => Object.values(api).reduce((sum, call) => sum + call.mock.calls.length, 0);
   const called = calls();

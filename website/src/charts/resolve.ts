@@ -1285,7 +1285,6 @@ function resolveAbTest(config: AbTestChartConfig, data: ChartData): ResolvedAbTe
     margin: margin / 100,
     confidence: confidence / 100,
     comparisons: correct ? keys.length - 1 : 1,
-    lowerIsBetter: config.better === 'lower',
     power: power / 100,
     detect: detect === undefined ? null : detect / 100,
   };

@@ -740,8 +740,10 @@ const abTestShows = {
   different: 'Different from control (two-sided)',
   higher: 'Higher than control (one-sided)',
   lower: 'Lower than control (one-sided)',
-  'better-by': 'Better by at least a margin',
-  'not-worse': 'Not worse, within a margin',
+  'higher-by': 'Higher by at least a margin',
+  'lower-by': 'Lower by at least a margin',
+  'not-lower': 'Not lower, within a margin',
+  'not-higher': 'Not higher, within a margin',
   same: 'The same, within a margin',
 };
 
@@ -768,15 +770,12 @@ function AbTestSections() {
             options={keys.map((key) => ({ value: key, label: nameOf(key) }))}
           />
         </Pair>
-        <Pair>
-          <Field
-            path={['goal']}
-            label="Goal"
-            placeholder={goals.length > 0 ? stepName(goals.at(-1)!) : 'The last step'}
-            options={goals.map((step) => ({ value: step.column, label: stepName(step) }))}
-          />
-          <Field path={['better']} label="Good is" fallback="higher" choiceLabels={betterWhen} />
-        </Pair>
+        <Field
+          path={['goal']}
+          label="Goal"
+          placeholder={goals.length > 0 ? stepName(goals.at(-1)!) : 'The last step'}
+          options={goals.map((step) => ({ value: step.column, label: stepName(step) }))}
+        />
         <Text size="xs" c="dimmed">
           One row for each group. The first step is everyone in it.
         </Text>

@@ -399,8 +399,8 @@ export const examples: Example[] = [
     },
   },
   {
-    id: 'ab-test-worse',
-    name: 'A/B test, a worse variant',
+    id: 'ab-test-lower',
+    name: 'A/B test, a lower variant',
     about: 'Two steps are enough: everyone, and who signed up.',
     data: buttonTest,
     config: {
@@ -415,9 +415,9 @@ export const examples: Example[] = [
     },
   },
   {
-    id: 'ab-test-not-worse',
-    name: 'A/B test, not worse',
-    about: 'Shows that a cheaper choice is no worse, within one point.',
+    id: 'ab-test-not-lower',
+    name: 'A/B test, not lower',
+    about: 'Shows that a cheaper choice isn’t lower by a point or more.',
     data: supplierTest,
     config: {
       version: 1,
@@ -428,7 +428,7 @@ export const examples: Example[] = [
         { column: 'orders', label: 'Ordered' },
         { column: 'kept', label: 'Kept it' },
       ],
-      test: { show: 'not-worse', margin: 1 },
+      test: { show: 'not-lower', margin: 1 },
     },
   },
   {

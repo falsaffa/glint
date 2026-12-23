@@ -180,7 +180,7 @@ export const earlyCheckoutTest: ChartData = {
   ],
 };
 
-/** A made-up test of a button's color, where the new one does worse. */
+/** A made-up test of a button's color, where the new one's rate is lower. */
 export const buttonTest: ChartData = {
   columns: [
     { name: 'button', type: 'text' },
@@ -193,7 +193,7 @@ export const buttonTest: ChartData = {
   ],
 };
 
-/** A made-up test of a cheaper supplier, which only has to be about as good. */
+/** A made-up test of a cheaper supplier, whose rate only has to be about the same. */
 export const supplierTest: ChartData = {
   columns: [
     { name: 'supplier', type: 'text' },
