@@ -107,13 +107,21 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 }
 
 // WithWebsite serves the built website alongside the API, so the browser uses
-// a single origin. Unknown paths get index.html, which handles routing itself.
-func WithWebsite(api http.Handler, web fs.FS) http.Handler {
+// a single origin, and alongside MCP, so Glint needs only one public port.
+// Unknown paths get index.html, which handles routing itself.
+//
+// MCP takes only its own tokens, never the website's session, so sharing an
+// origin with the website gives a page nothing it couldn't do already.
+func WithWebsite(api, mcp http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
 	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" ||
 			r.URL.Path == appauth.MetadataPath || r.URL.Path == appauth.TokenPath || strings.HasPrefix(r.URL.Path, scim.Path) {
 			api.ServeHTTP(w, r)
+			return
+		}
+		if mcpserver.Serves(r.URL.Path) {
+			mcp.ServeHTTP(w, r)
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")

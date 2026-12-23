@@ -10,10 +10,12 @@ import { expect, test } from '../support/test.ts';
 /** Where the AI app, Glint's own MCP client, waits for its code. Nothing listens there: the test catches it. */
 const callback = 'http://localhost:4199/callback';
 const mcp = `http://localhost:${mcpPort}/mcp`;
+/** The same MCP on the website's port, for a Glint with only one public port. */
+const mcpOnWebsite = `${glintURL}/mcp`;
 
 /** Asks the MCP who it's talking to, as an AI app does first. */
-function startMCP(request: APIRequestContext, token: string) {
-  return request.post(mcp, {
+function startMCP(request: APIRequestContext, token: string, address = mcp) {
+  return request.post(address, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
     data: {
       jsonrpc: '2.0',
@@ -92,6 +94,9 @@ test('an AI app is approved in Glint, works for the person, and stops when they 
   expect(tokens.ok()).toBe(true);
   const { access_token: token } = (await tokens.json()) as { access_token: string };
   expect((await startMCP(request, token)).ok()).toBe(true);
+  const onWebsite = await startMCP(request, token, mcpOnWebsite);
+  expect(onWebsite.ok()).toBe(true);
+  expect(await onWebsite.json()).toMatchObject({ result: { serverInfo: { name: 'glint' } } });
 
   // On their Account page, they see it, and disconnect it.
   await page.goto('/');
@@ -105,4 +110,5 @@ test('an AI app is approved in Glint, works for the person, and stops when they 
 
   // At once, the app can't use Glint.
   expect((await startMCP(request, token)).status()).toBe(401);
+  expect((await startMCP(request, token, mcpOnWebsite)).status()).toBe(401);
 });

@@ -213,7 +213,7 @@ func run(ctx context.Context) error {
 		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), mcp),
 	}
 	if cfg.WebDir != "" {
-		site := server.WithWebsite(api, os.DirFS(cfg.WebDir))
+		site := server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir))
 		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site))
 	}
 	return serve(ctx, servers)

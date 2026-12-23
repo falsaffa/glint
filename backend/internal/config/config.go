@@ -28,17 +28,18 @@ type Config struct {
 	DatabasePassword string
 	// Host is the interface to listen on.
 	Host string
-	// ClientPort serves the website, and the API on the same origin.
+	// ClientPort serves the website, and the API and MCP on the same origin.
 	ClientPort string
 	// RPCPort serves only the API.
 	RPCPort string
-	// MCPPort serves AI apps.
+	// MCPPort serves only AI apps.
 	MCPPort string
 	// WebDir holds the built website. When empty, ClientPort is not opened.
 	WebDir string
 	// BaseURL is the address people open Glint at. Sign-in redirects back to it.
 	BaseURL *url.URL
-	// MCPURL is the address AI apps reach MCPPort at, without a path.
+	// MCPURL is the address AI apps reach Glint at, without a path. It's
+	// BaseURL's, unless they use MCPPort.
 	MCPURL *url.URL
 	// MCPApps are the metadata documents of the AI apps that may ask for
 	// access. Each is an https address, or one ending in * for any below it.
@@ -92,7 +93,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("GLINT_BASE_URL must use a host name, not an IP address, since browsers don't allow passkeys at an IP address")
 	}
 
-	cfg.MCPURL, err = url.Parse(or("GLINT_MCP_URL", "http://localhost:1230"))
+	cfg.MCPURL, err = url.Parse(or("GLINT_MCP_URL", (&url.URL{Scheme: cfg.BaseURL.Scheme, Host: cfg.BaseURL.Host}).String()))
 	if err != nil || cfg.MCPURL.Host == "" || strings.Trim(cfg.MCPURL.Path, "/") != "" || cfg.MCPURL.RawQuery != "" ||
 		(cfg.MCPURL.Scheme != "http" && cfg.MCPURL.Scheme != "https") {
 		return Config{}, errors.New("GLINT_MCP_URL must be a full http or https address without a path")

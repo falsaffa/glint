@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
@@ -23,8 +24,20 @@ const (
 	allScopes   = scopeRead + " " + scopeChange
 )
 
-// metadataPath is where apps look up who can give them access (RFC 9728).
-const metadataPath = "/.well-known/oauth-protected-resource"
+const (
+	// Path is where apps reach the MCP server.
+	Path = "/mcp"
+	// MetadataPath is where apps look up who can give them access (RFC 9728),
+	// alone or with Path after it.
+	MetadataPath = "/.well-known/oauth-protected-resource"
+)
+
+// Serves reports whether an address is the MCP server's, for a port that it
+// shares with the website.
+func Serves(path string) bool {
+	return path == Path || strings.HasPrefix(path, Path+"/") ||
+		path == MetadataPath || strings.HasPrefix(path, MetadataPath+"/")
+}
 
 const userKey = "user"
 
@@ -40,7 +53,7 @@ func (a *access) at(path string) string {
 
 func (a *access) metadata() http.Handler {
 	return sdkauth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
-		Resource:               a.at("/mcp"),
+		Resource:               a.at(Path),
 		ResourceName:           "Glint",
 		AuthorizationServers:   []string{a.apps.Issuer()},
 		ScopesSupported:        []string{scopeRead, scopeChange},
@@ -67,14 +80,14 @@ func (a *access) require(next http.Handler) http.Handler {
 	}
 	// Its Scopes option isn't used, since a token would then need all of them.
 	check := sdkauth.RequireBearerToken(verify, &sdkauth.RequireBearerTokenOptions{
-		ResourceMetadataURL: a.at(metadataPath + "/mcp"),
+		ResourceMetadataURL: a.at(MetadataPath + Path),
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Only refusals go through scopeHint.
 		check(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			if !slices.Contains(sdkauth.TokenInfoFromContext(r.Context()).Scopes, scopeRead) {
 				w.Header().Set("WWW-Authenticate",
-					fmt.Sprintf("Bearer error=%q, resource_metadata=%q, scope=%q", "insufficient_scope", a.at(metadataPath+"/mcp"), allScopes))
+					fmt.Sprintf("Bearer error=%q, resource_metadata=%q, scope=%q", "insufficient_scope", a.at(MetadataPath+Path), allScopes))
 				http.Error(w, "insufficient scope", http.StatusForbidden)
 				return
 			}

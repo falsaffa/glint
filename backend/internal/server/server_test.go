@@ -86,7 +86,7 @@ func TestHealthz(t *testing.T) {
 }
 
 func TestWebsite(t *testing.T) {
-	url := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), fstest.MapFS{
+	url := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), http.NotFoundHandler(), fstest.MapFS{
 		"index.html":    {Data: []byte("index")},
 		"assets/app.js": {Data: []byte("script")},
 	}))
