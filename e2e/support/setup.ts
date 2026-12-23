@@ -1,12 +1,12 @@
 // Runs once, before the tests: signs in the admin, who
-// connects the sample database and invites an editor.
+// connects the sample database and invites an editor and a viewer.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import { request as requests } from '@playwright/test';
 
 import { call, signIn } from './api.ts';
-import { adminSession, editor, editorSession, sampleConnection } from './settings.ts';
+import { adminSession, editor, editorSession, sampleConnection, sampleDatabase, viewer, viewerSession } from './settings.ts';
 
 interface Connection {
   id: string;
@@ -22,11 +22,7 @@ export default async function setup() {
     const { connection } = await call<{ connection: Connection }>(request, 'ConnectionService/CreateConnection', {
       input: {
         name: 'Sample shop',
-        host: 'localhost',
-        port: 5434,
-        database: 'glint_e2e_source',
-        username: 'glint',
-        password: 'test',
+        ...sampleDatabase,
         sslMode: 'SSL_MODE_DISABLE',
         timeZone: 'UTC',
       },
@@ -44,11 +40,16 @@ export default async function setup() {
     writeFileSync(sampleConnection, JSON.stringify({ id: connection.id }));
     await request.storageState({ path: adminSession });
 
-    await call(request, 'SettingsService/CreateInvitation', { ...editor, role: 'ROLE_EDITOR' });
-    const other = await requests.newContext();
-    await signIn(other, editor);
-    await other.storageState({ path: editorSession });
-    await other.dispose();
+    for (const [person, role, path] of [
+      [editor, 'ROLE_EDITOR', editorSession],
+      [viewer, 'ROLE_VIEWER', viewerSession],
+    ] as const) {
+      await call(request, 'SettingsService/CreateInvitation', { ...person, role });
+      const theirs = await requests.newContext();
+      await signIn(theirs, person);
+      await theirs.storageState({ path });
+      await theirs.dispose();
+    }
   } finally {
     await request.dispose();
   }

@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-import { test as base, expect, type APIRequestContext } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
 
 import { call } from './api.ts';
 import { Problems } from './problems.ts';
-import { editorSession, sampleConnection } from './settings.ts';
+import { editorSession, sampleConnection, viewerSession } from './settings.ts';
 
 export const barColor = '#c2185b';
 export const lineColor = '#00796b';
@@ -49,6 +49,8 @@ export function madeUpWord() {
 
 /** Makes what a test needs through the API, in a folder of its own. */
 export interface Data {
+  /** The sample database's connection. */
+  connectionId: string;
   folder: { id: string; name: string };
   /** Makes another folder, inside the test's own. */
   subfolder: (name: string) => Promise<{ id: string; name: string }>;
@@ -57,7 +59,7 @@ export interface Data {
 }
 
 /** Each test starts signed in as the admin, in a browser that has never opened Glint. */
-export const test = base.extend<{ problems: Problems; data: Data; editorRequest: APIRequestContext }>({
+export const test = base.extend<{ problems: Problems; data: Data; editorRequest: APIRequestContext; viewerPage: Page }>({
   // Calls the API as the editor, while the page is the admin's.
   editorRequest: async ({ playwright }, use) => {
     const request = await playwright.request.newContext({ storageState: editorSession });
@@ -73,12 +75,20 @@ export const test = base.extend<{ problems: Problems; data: Data; editorRequest:
     },
     { auto: true },
   ],
+  // The viewer's own browser, beside the admin's. What goes wrong in it counts too.
+  viewerPage: async ({ browser, problems }, use) => {
+    const context = await browser.newContext({ storageState: viewerSession });
+    problems.watch(context);
+    await use(await context.newPage());
+    await context.close();
+  },
   data: async ({ request }, use) => {
     const { id: connectionId } = JSON.parse(readFileSync(sampleConnection, 'utf8')) as { id: string };
     const { folder } = await call<{ folder: Data['folder'] }>(request, 'FolderService/CreateFolder', {
       name: `Test ${randomUUID().slice(0, 8)}`,
     });
     await use({
+      connectionId,
       folder,
       subfolder: async (name) => {
         const { folder: made } = await call<{ folder: Data['folder'] }>(request, 'FolderService/CreateFolder', {
