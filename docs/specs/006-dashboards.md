@@ -20,7 +20,7 @@ A dashboard **owns its charts**. A chart on a dashboard is a copy, not a link: c
 - Chart Filters on dashboards. A chart copied in keeps its SQL, so it runs for the period the SQL says, but its filters aren't copied and there's no filter bar. How dashboards use filters comes in its own spec.
 - Text, headings, or images on a dashboard. Every box is a chart. Text comes in [Text on dashboards](20261223080649-dashboard-text.md).
 - Sharing, embedding, and scheduled refreshes
-- Copying a chart back out of a dashboard as a saved chart
+- Copying a chart back out of a dashboard as a saved chart. [Open a dashboard chart](20261223140843-open-a-dashboard-chart.md) adds it.
 - Tabs
 
 ## Words
