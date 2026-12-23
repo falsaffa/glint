@@ -84,8 +84,10 @@ export interface Dashboard {
   texts: DashboardText[];
   /** In the order the filter bar shows them. */
   filters: DashboardFilter[];
-  /** The user's access to the dashboard's folder. Below Editor, it can't be edited. */
+  /** The user's access to the dashboard, through its folder or its own grants. Below Editor, it can't be edited. */
   access: Access;
+  /** The user's access to its folder. None means it was shared with them on its own, and folderId is empty. */
+  folderAccess: Access;
 }
 
 /** Where one chart's query is. Results are kept only while the dashboard is open. */
@@ -282,6 +284,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
       startsAs: f.startsAs ? choiceFromProto(f.startsAs.value) : null,
     })),
     access: accessFromProto(d.access),
+    folderAccess: accessFromProto(d.folderAccess),
   };
 }
 

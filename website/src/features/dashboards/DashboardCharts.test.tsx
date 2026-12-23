@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   runDashboardChart: vi.fn(),
   updateDashboard: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   listCharts: vi.fn(),
   getChart: vi.fn(),
   runChart: vi.fn(),

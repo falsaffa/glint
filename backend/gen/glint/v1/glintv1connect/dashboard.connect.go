@@ -48,6 +48,12 @@ const (
 	// DashboardServiceMoveDashboardProcedure is the fully-qualified name of the DashboardService's
 	// MoveDashboard RPC.
 	DashboardServiceMoveDashboardProcedure = "/glint.v1.DashboardService/MoveDashboard"
+	// DashboardServiceGetDashboardGrantsProcedure is the fully-qualified name of the DashboardService's
+	// GetDashboardGrants RPC.
+	DashboardServiceGetDashboardGrantsProcedure = "/glint.v1.DashboardService/GetDashboardGrants"
+	// DashboardServiceSetDashboardGrantsProcedure is the fully-qualified name of the DashboardService's
+	// SetDashboardGrants RPC.
+	DashboardServiceSetDashboardGrantsProcedure = "/glint.v1.DashboardService/SetDashboardGrants"
 	// DashboardServiceDeleteDashboardProcedure is the fully-qualified name of the DashboardService's
 	// DeleteDashboard RPC.
 	DashboardServiceDeleteDashboardProcedure = "/glint.v1.DashboardService/DeleteDashboard"
@@ -72,9 +78,19 @@ type DashboardServiceClient interface {
 	// RenameDashboard changes only a dashboard's name.
 	RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error)
 	// MoveDashboard moves a dashboard to another folder. Who can see it changes
-	// with the folder, so PreviewMove says who first.
+	// with the folder, so PreviewMove says who first. It needs Editor on both
+	// folders: being shared the dashboard isn't enough. Its own grants go with it.
 	MoveDashboard(context.Context, *connect.Request[v1.MoveDashboardRequest]) (*connect.Response[v1.MoveDashboardResponse], error)
-	// DeleteDashboard deletes a dashboard with its charts and text.
+	// GetDashboardGrants says who a dashboard is shared with on its own, who
+	// has access through its folder, and the most the caller can share it as.
+	// Anyone who can open the dashboard can see this, and share it up to their
+	// own access. Sharing a dashboard shares the charts on it.
+	GetDashboardGrants(context.Context, *connect.Request[v1.GetDashboardGrantsRequest]) (*connect.Response[v1.GetDashboardGrantsResponse], error)
+	// SetDashboardGrants replaces who a dashboard is shared with on its own. The
+	// caller can add, change, or remove only grants at or below their own access.
+	SetDashboardGrants(context.Context, *connect.Request[v1.SetDashboardGrantsRequest]) (*connect.Response[v1.SetDashboardGrantsResponse], error)
+	// DeleteDashboard deletes a dashboard with its charts and text. It needs
+	// Editor on the dashboard's folder: being shared the dashboard isn't enough.
 	DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error)
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
 	// server has. Abandoning the call cancels it.
@@ -125,6 +141,18 @@ func NewDashboardServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(dashboardServiceMethods.ByName("MoveDashboard")),
 			connect.WithClientOptions(opts...),
 		),
+		getDashboardGrants: connect.NewClient[v1.GetDashboardGrantsRequest, v1.GetDashboardGrantsResponse](
+			httpClient,
+			baseURL+DashboardServiceGetDashboardGrantsProcedure,
+			connect.WithSchema(dashboardServiceMethods.ByName("GetDashboardGrants")),
+			connect.WithClientOptions(opts...),
+		),
+		setDashboardGrants: connect.NewClient[v1.SetDashboardGrantsRequest, v1.SetDashboardGrantsResponse](
+			httpClient,
+			baseURL+DashboardServiceSetDashboardGrantsProcedure,
+			connect.WithSchema(dashboardServiceMethods.ByName("SetDashboardGrants")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteDashboard: connect.NewClient[v1.DeleteDashboardRequest, v1.DeleteDashboardResponse](
 			httpClient,
 			baseURL+DashboardServiceDeleteDashboardProcedure,
@@ -153,6 +181,8 @@ type dashboardServiceClient struct {
 	updateDashboard           *connect.Client[v1.UpdateDashboardRequest, v1.UpdateDashboardResponse]
 	renameDashboard           *connect.Client[v1.RenameDashboardRequest, v1.RenameDashboardResponse]
 	moveDashboard             *connect.Client[v1.MoveDashboardRequest, v1.MoveDashboardResponse]
+	getDashboardGrants        *connect.Client[v1.GetDashboardGrantsRequest, v1.GetDashboardGrantsResponse]
+	setDashboardGrants        *connect.Client[v1.SetDashboardGrantsRequest, v1.SetDashboardGrantsResponse]
 	deleteDashboard           *connect.Client[v1.DeleteDashboardRequest, v1.DeleteDashboardResponse]
 	runDashboardChart         *connect.Client[v1.RunDashboardChartRequest, v1.RunDashboardChartResponse]
 	listDashboardFilterValues *connect.Client[v1.ListDashboardFilterValuesRequest, v1.ListDashboardFilterValuesResponse]
@@ -183,6 +213,16 @@ func (c *dashboardServiceClient) MoveDashboard(ctx context.Context, req *connect
 	return c.moveDashboard.CallUnary(ctx, req)
 }
 
+// GetDashboardGrants calls glint.v1.DashboardService.GetDashboardGrants.
+func (c *dashboardServiceClient) GetDashboardGrants(ctx context.Context, req *connect.Request[v1.GetDashboardGrantsRequest]) (*connect.Response[v1.GetDashboardGrantsResponse], error) {
+	return c.getDashboardGrants.CallUnary(ctx, req)
+}
+
+// SetDashboardGrants calls glint.v1.DashboardService.SetDashboardGrants.
+func (c *dashboardServiceClient) SetDashboardGrants(ctx context.Context, req *connect.Request[v1.SetDashboardGrantsRequest]) (*connect.Response[v1.SetDashboardGrantsResponse], error) {
+	return c.setDashboardGrants.CallUnary(ctx, req)
+}
+
 // DeleteDashboard calls glint.v1.DashboardService.DeleteDashboard.
 func (c *dashboardServiceClient) DeleteDashboard(ctx context.Context, req *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error) {
 	return c.deleteDashboard.CallUnary(ctx, req)
@@ -211,9 +251,19 @@ type DashboardServiceHandler interface {
 	// RenameDashboard changes only a dashboard's name.
 	RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error)
 	// MoveDashboard moves a dashboard to another folder. Who can see it changes
-	// with the folder, so PreviewMove says who first.
+	// with the folder, so PreviewMove says who first. It needs Editor on both
+	// folders: being shared the dashboard isn't enough. Its own grants go with it.
 	MoveDashboard(context.Context, *connect.Request[v1.MoveDashboardRequest]) (*connect.Response[v1.MoveDashboardResponse], error)
-	// DeleteDashboard deletes a dashboard with its charts and text.
+	// GetDashboardGrants says who a dashboard is shared with on its own, who
+	// has access through its folder, and the most the caller can share it as.
+	// Anyone who can open the dashboard can see this, and share it up to their
+	// own access. Sharing a dashboard shares the charts on it.
+	GetDashboardGrants(context.Context, *connect.Request[v1.GetDashboardGrantsRequest]) (*connect.Response[v1.GetDashboardGrantsResponse], error)
+	// SetDashboardGrants replaces who a dashboard is shared with on its own. The
+	// caller can add, change, or remove only grants at or below their own access.
+	SetDashboardGrants(context.Context, *connect.Request[v1.SetDashboardGrantsRequest]) (*connect.Response[v1.SetDashboardGrantsResponse], error)
+	// DeleteDashboard deletes a dashboard with its charts and text. It needs
+	// Editor on the dashboard's folder: being shared the dashboard isn't enough.
 	DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error)
 	// RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
 	// server has. Abandoning the call cancels it.
@@ -260,6 +310,18 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 		connect.WithSchema(dashboardServiceMethods.ByName("MoveDashboard")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dashboardServiceGetDashboardGrantsHandler := connect.NewUnaryHandler(
+		DashboardServiceGetDashboardGrantsProcedure,
+		svc.GetDashboardGrants,
+		connect.WithSchema(dashboardServiceMethods.ByName("GetDashboardGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
+	dashboardServiceSetDashboardGrantsHandler := connect.NewUnaryHandler(
+		DashboardServiceSetDashboardGrantsProcedure,
+		svc.SetDashboardGrants,
+		connect.WithSchema(dashboardServiceMethods.ByName("SetDashboardGrants")),
+		connect.WithHandlerOptions(opts...),
+	)
 	dashboardServiceDeleteDashboardHandler := connect.NewUnaryHandler(
 		DashboardServiceDeleteDashboardProcedure,
 		svc.DeleteDashboard,
@@ -290,6 +352,10 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 			dashboardServiceRenameDashboardHandler.ServeHTTP(w, r)
 		case DashboardServiceMoveDashboardProcedure:
 			dashboardServiceMoveDashboardHandler.ServeHTTP(w, r)
+		case DashboardServiceGetDashboardGrantsProcedure:
+			dashboardServiceGetDashboardGrantsHandler.ServeHTTP(w, r)
+		case DashboardServiceSetDashboardGrantsProcedure:
+			dashboardServiceSetDashboardGrantsHandler.ServeHTTP(w, r)
 		case DashboardServiceDeleteDashboardProcedure:
 			dashboardServiceDeleteDashboardHandler.ServeHTTP(w, r)
 		case DashboardServiceRunDashboardChartProcedure:
@@ -323,6 +389,14 @@ func (UnimplementedDashboardServiceHandler) RenameDashboard(context.Context, *co
 
 func (UnimplementedDashboardServiceHandler) MoveDashboard(context.Context, *connect.Request[v1.MoveDashboardRequest]) (*connect.Response[v1.MoveDashboardResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.MoveDashboard is not implemented"))
+}
+
+func (UnimplementedDashboardServiceHandler) GetDashboardGrants(context.Context, *connect.Request[v1.GetDashboardGrantsRequest]) (*connect.Response[v1.GetDashboardGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.GetDashboardGrants is not implemented"))
+}
+
+func (UnimplementedDashboardServiceHandler) SetDashboardGrants(context.Context, *connect.Request[v1.SetDashboardGrantsRequest]) (*connect.Response[v1.SetDashboardGrantsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.SetDashboardGrants is not implemented"))
 }
 
 func (UnimplementedDashboardServiceHandler) DeleteDashboard(context.Context, *connect.Request[v1.DeleteDashboardRequest]) (*connect.Response[v1.DeleteDashboardResponse], error) {

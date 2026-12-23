@@ -3,7 +3,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import type { Folder } from './foldersSlice';
-import { FolderIcon } from '../../components/icons';
+import { FolderIcon, SharedIcon } from '../../components/icons';
 import { childrenOf, isPersonal, pathTo } from './tree';
 
 interface Props {
@@ -25,9 +25,15 @@ interface Props {
   itemProps?: (folder: Folder) => Record<string, unknown>;
   /** More props for the Organization heading, such as for dropping on it. */
   organizationProps?: Record<string, unknown>;
+  /** Adds Shared with me under My Folder, linking to `to`, as Browse has. */
+  sharedWithMe?: { to: string; active: boolean };
 }
 
-/** My Folder, then other people's shared with the user, then the organization's folders, each opening to show what's inside. */
+/**
+ * My Folder, Shared with me if asked for, then other people's My Folders
+ * shared with the user, then the organization's folders, each opening to show
+ * what's inside.
+ */
 export function FolderTree({
   folders,
   selected,
@@ -39,6 +45,7 @@ export function FolderTree({
   onCreateInOrganization,
   itemProps,
   organizationProps,
+  sharedWithMe,
 }: Props) {
   // The selected folder and those above it are open, so it's in view, also when it's chosen elsewhere.
   const opening = () => pathTo(folders, selected ?? reveal).map((folder) => folder.id);
@@ -123,7 +130,18 @@ export function FolderTree({
 
   return (
     <nav aria-label="Folders">
-      {mine.map(node)}
+      {mine.filter((folder) => folder.myFolder).map(node)}
+      {sharedWithMe && (
+        <NavLink
+          component={Link}
+          to={sharedWithMe.to}
+          label="Shared with me"
+          leftSection={<SharedIcon size={16} />}
+          active={sharedWithMe.active}
+          aria-current={sharedWithMe.active ? 'page' : undefined}
+        />
+      )}
+      {mine.filter((folder) => !folder.myFolder).map(node)}
       {topLevel ? (
         <NavLink
           component="button"

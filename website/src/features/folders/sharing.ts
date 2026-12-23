@@ -50,11 +50,19 @@ export interface AccessChange {
 export interface Moving {
   /** The folder being moved, or undefined for a chart or a dashboard. */
   folderId?: string;
+  /** The chart or dashboard being moved, whose own grants go with it. */
+  item?: { kind: 'chart' | 'dashboard'; id: string };
   from: string;
 }
 
-export async function previewMove({ folderId, from }: Moving, to: string): Promise<AccessChange[]> {
-  const { changes } = await folderClient.previewMove({ folderId: folderId ?? '', fromFolderId: from, toFolderId: to });
+export async function previewMove({ folderId, item, from }: Moving, to: string): Promise<AccessChange[]> {
+  const { changes } = await folderClient.previewMove({
+    folderId: folderId ?? '',
+    chartId: item?.kind === 'chart' ? item.id : '',
+    dashboardId: item?.kind === 'dashboard' ? item.id : '',
+    fromFolderId: from,
+    toFolderId: to,
+  });
   return changes.map((change) => ({
     principal: principalFromProto(change.principal),
     before: accessFromProto(change.before),

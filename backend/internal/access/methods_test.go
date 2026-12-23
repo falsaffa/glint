@@ -140,6 +140,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}},
 		Level:     glintv1.FolderAccess_FOLDER_ACCESS_ADMIN,
 	}}
+	bensChartGrant := []*glintv1.FolderGrant{{
+		Principal: bensGrant[0].Principal,
+		Level:     glintv1.FolderAccess_FOLDER_ACCESS_EDITOR,
+	}}
 	refused := func(err error) bool {
 		code := connect.CodeOf(err)
 		return err != nil && (code == connect.CodeNotFound || code == connect.CodePermissionDenied)
@@ -150,6 +154,13 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			res, err := f.ListFolders(ben, connect.NewRequest(&glintv1.ListFoldersRequest{}))
 			if err != nil || slices.ContainsFunc(res.Msg.Folders, func(x *glintv1.Folder) bool { return x.Id == finance }) {
 				t.Errorf("ListFolders: %v, %v", res, err)
+			}
+		},
+		// Each user's own Shared with me.
+		"ListShared": func() {
+			res, err := f.ListShared(ben, connect.NewRequest(&glintv1.ListSharedRequest{}))
+			if err != nil || len(res.Msg.Items) != 0 {
+				t.Errorf("ListShared: %v, %v", res, err)
 			}
 		},
 		// For finding people to share one's own folders with.
@@ -244,6 +255,14 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			_, err := c.DeleteChart(ben, connect.NewRequest(&glintv1.DeleteChartRequest{Id: chart.Id}))
 			return err
 		},
+		"GetChartGrants": func() error {
+			_, err := c.GetChartGrants(ben, connect.NewRequest(&glintv1.GetChartGrantsRequest{ChartId: chart.Id}))
+			return err
+		},
+		"SetChartGrants": func() error {
+			_, err := c.SetChartGrants(ben, connect.NewRequest(&glintv1.SetChartGrantsRequest{ChartId: chart.Id, Grants: bensChartGrant}))
+			return err
+		},
 		"CountCharts": func() error {
 			_, err := c.CountCharts(ben, connect.NewRequest(&glintv1.CountChartsRequest{ConnectionId: chart.Id}))
 			return err
@@ -281,6 +300,14 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"DeleteDashboard": func() error {
 			_, err := d.DeleteDashboard(ben, connect.NewRequest(&glintv1.DeleteDashboardRequest{Id: dashboard.Id}))
+			return err
+		},
+		"GetDashboardGrants": func() error {
+			_, err := d.GetDashboardGrants(ben, connect.NewRequest(&glintv1.GetDashboardGrantsRequest{DashboardId: dashboard.Id}))
+			return err
+		},
+		"SetDashboardGrants": func() error {
+			_, err := d.SetDashboardGrants(ben, connect.NewRequest(&glintv1.SetDashboardGrantsRequest{DashboardId: dashboard.Id, Grants: bensChartGrant}))
 			return err
 		},
 		"ListDashboardFilterValues": func() error {

@@ -297,3 +297,14 @@ export function CogIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Two people, for what's shared with the user. */
+export function SharedIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" />
+      <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 13.9c2.1.9 3.5 3.2 3.5 6.1" />
+    </Icon>
+  );
+}

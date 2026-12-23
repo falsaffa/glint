@@ -18,7 +18,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { chartClient, dashboardClient, folderClient } from '../../api/clients';
@@ -38,6 +38,9 @@ import { locationLabel, organizationTop } from './FolderPicker';
 import { atLeast, type Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
 import { previewMove, type AccessChange } from './sharing';
+import { Row } from './BrowseRow';
+import { ItemShareDialog } from './ItemShareDialog';
+import { SharedWithMe, sharedWithMe } from './SharedWithMe';
 import { ShareDialog } from './ShareDialog';
 import { childrenOf, myFolderOf, pathTo } from './tree';
 import { itemKind, useCharts, type ChartRow } from './useCharts';
@@ -46,7 +49,7 @@ import { useFolders } from './useFolders';
 type Dialog =
   | { kind: 'create' | 'create-dashboard'; location: string }
   | { kind: 'rename' | 'move' | 'delete' | 'share'; folder: Folder }
-  | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
+  | { kind: 'rename-chart' | 'move-chart' | 'delete-chart' | 'share-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string; changes: AccessChange[] };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -61,9 +64,12 @@ export function BrowsePage() {
   const { items, canCreateTopLevel, error, reload } = useFolders();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const current = items
-    ? (items.find((folder) => folder.id === folderId) ?? (folderId ? undefined : home(items)))
-    : undefined;
+  // Shared with me has an address of its own beside the folders'.
+  const sharedView = folderId === sharedWithMe;
+  const current =
+    items && !sharedView
+      ? (items.find((folder) => folder.id === folderId) ?? (folderId ? undefined : home(items)))
+      : undefined;
   // A folder shown only on the way to others shows nothing else.
   const charts = useCharts(current && atLeast(current.access, 'viewer') ? current.id : undefined);
   const dispatch = useAppDispatch();
@@ -117,7 +123,12 @@ export function BrowsePage() {
   // A dropped item moves at once, unless that changes who has access to it.
   const dropped = (item: Dragged, target: string) => {
     setMoveError(null);
-    previewMove({ folderId: item.kind === 'folder' ? item.id : undefined, from: item.from }, target)
+    previewMove(
+      item.kind === 'folder'
+        ? { folderId: item.id, from: item.from }
+        : { item: { kind: item.kind, id: item.id }, from: item.from },
+      target,
+    )
       .then((changes) =>
         changes.length > 0 ? setDialog({ kind: 'confirm-move', item, target, changes }) : move(item, target),
       )
@@ -132,6 +143,7 @@ export function BrowsePage() {
             <BrowseTree
               folders={items}
               selected={current?.id ?? null}
+              sharedView={sharedView}
               onCreateInOrganization={
                 canCreateTopLevel ? () => setDialog({ kind: 'create', location: organizationTop }) : undefined
               }
@@ -146,13 +158,12 @@ export function BrowsePage() {
           )}
           {current ? (
             <FolderView folder={current} folders={items} charts={charts} onAction={setDialog} />
-          ) : folderId ? (
+          ) : sharedView || !folderId ? (
+            // With no folders of their own, what's shared with them is where they start.
+            <SharedWithMe />
+          ) : (
             <Alert color="yellow" title="This folder isn't here">
               It may have been deleted or moved somewhere you can&apos;t see. Choose another folder.
-            </Alert>
-          ) : (
-            <Alert color="gray" title="Nothing here yet">
-              No folders have been shared with you yet.
             </Alert>
           )}
         </Grid.Col>
@@ -227,7 +238,11 @@ export function BrowsePage() {
         {dialog?.kind === 'move-chart' && current && (
           <MoveDialog
             folders={items}
-            item={{ name: dialog.chart.name, parentId: dialog.chart.folderId }}
+            item={{
+              name: dialog.chart.name,
+              shared: { kind: dialog.chart.kind, id: dialog.chart.id },
+              parentId: dialog.chart.folderId,
+            }}
             allowTop={false}
             onClose={close}
             onSubmit={(folderId) => move(draggedItem(dialog.chart), folderId)}
@@ -256,6 +271,12 @@ export function BrowsePage() {
           />
         )}
         {dialog?.kind === 'share' && <ShareDialog folder={dialog.folder} onClose={close} />}
+        {dialog?.kind === 'share-chart' && (
+          <ItemShareDialog
+            item={{ kind: dialog.chart.kind, id: dialog.chart.id, name: dialog.chart.name }}
+            onClose={close}
+          />
+        )}
       </Grid>
     </DragMoveProvider>
   );
@@ -264,11 +285,12 @@ export function BrowsePage() {
 interface BrowseTreeProps {
   folders: Folder[];
   selected: string | null;
+  sharedView: boolean;
   onCreateInOrganization?: () => void;
 }
 
 /** The folder tree, whose folders can be dragged, and dropped on. */
-function BrowseTree({ folders, selected, onCreateInOrganization }: BrowseTreeProps) {
+function BrowseTree({ folders, selected, sharedView, onCreateInOrganization }: BrowseTreeProps) {
   const source = useDragSource();
   const target = useDropTarget();
   return (
@@ -276,6 +298,7 @@ function BrowseTree({ folders, selected, onCreateInOrganization }: BrowseTreePro
       folders={folders}
       selected={selected}
       linkTo={(id) => `/browse/${id}`}
+      sharedWithMe={{ to: `/browse/${sharedWithMe}`, active: sharedView }}
       onCreateInOrganization={onCreateInOrganization}
       itemProps={(folder) =>
         canMove(folder) ? mergeDragProps(source(draggedFolder(folder)), target(folder.id)) : target(folder.id)
@@ -464,6 +487,8 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
               >
                 <ItemMenu
                   target={itemTarget(chart)}
+                  // Anyone who can open it can share it, up to their own access.
+                  onShare={() => onAction({ kind: 'share-chart', chart })}
                   onRename={canEdit ? () => onAction({ kind: 'rename-chart', chart }) : undefined}
                   onMove={canEdit ? () => onAction({ kind: 'move-chart', chart }) : undefined}
                   onDelete={canEdit ? () => onAction({ kind: 'delete-chart', chart }) : undefined}
@@ -536,80 +561,6 @@ function SortHeader({ by, sort, onSort, children }: SortHeaderProps) {
   );
 }
 
-interface RowProps {
-  /** Where the row goes: clicking anywhere on it opens this, as its name's link does. */
-  to: string;
-  icon: ReactNode;
-  name: ReactNode;
-  kind: string;
-  saved?: string;
-  /** What its bookmark icon is for, if it has one. */
-  bookmark?: BookmarkTarget;
-  /** For dragging the row, and dropping on it. */
-  rowProps?: Record<string, unknown>;
-  children: ReactNode;
-}
-
-/** Clicks on these do their own thing, not the row's. Menus count, though they're in a portal, since React passes their clicks up. */
-const ownClicks = 'a, button, input, [role="menu"], [role="menuitem"], [role="dialog"]';
-
-/**
- * A folder, chart, or dashboard. It lifts when the pointer or keyboard is on
- * it, and opens when clicked anywhere, so lifting keeps its promise.
- */
-function Row({ to, icon, name, kind, saved, bookmark, rowProps, children }: RowProps) {
-  const navigate = useNavigate();
-  // The bookmark icon shows on the row being looked at, and on those bookmarked.
-  const [active, setActive] = useState(false);
-  const open = (event: MouseEvent<HTMLTableRowElement>) => {
-    const target = event.target as HTMLElement;
-    // Leave selecting text alone, and a click meant for something in the row.
-    if (target.closest(ownClicks) || !window.getSelection()?.isCollapsed) {
-      return;
-    }
-    if (event.metaKey || event.ctrlKey) {
-      window.open(to, '_blank', 'noopener');
-      return;
-    }
-    void navigate(to);
-  };
-  return (
-    <Table.Tr
-      {...rowProps}
-      className="glint-lift-row"
-      onClick={open}
-      onMouseEnter={() => setActive(true)}
-      onMouseLeave={() => setActive(false)}
-      onFocus={() => setActive(true)}
-      onBlur={() => setActive(false)}
-    >
-      <Table.Td>
-        <Group gap="sm" wrap="nowrap" align="flex-start">
-          <Text component="span" c="dimmed" mt={3} style={{ display: 'flex' }}>
-            {icon}
-          </Text>
-          {name}
-        </Group>
-      </Table.Td>
-      <Table.Td>
-        <Text size="sm" c="dimmed">
-          {kind}
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        <Text size="sm" c="dimmed">
-          {saved}
-        </Text>
-      </Table.Td>
-      <Table.Td w={1}>
-        <Group gap={4} wrap="nowrap" justify="flex-end">
-          {bookmark && <BookmarkButton target={bookmark} quiet={!active} />}
-          {children}
-        </Group>
-      </Table.Td>
-    </Table.Tr>
-  );
-}
 
 interface FolderMenuProps {
   folder: Folder;
