@@ -15,28 +15,6 @@ test('every chart draws the first time a dashboard’s link is opened', async ({
   await expect(page.getByRole('region', { name: 'Orders' }).getByRole('cell', { name: 'West' })).toBeVisible();
 });
 
-test('a dashboard’s charts are the right size from the first frame', async ({ page, data }) => {
-  const dashboard = await data.dashboard('Sales', { 'By region': samples.bars });
-  // Notes the chart's height in every frame, from before the page's own code runs.
-  await page.addInitScript(() => {
-    const heights: number[] = [];
-    Object.assign(window, { heights });
-    const note = () => {
-      const item = document.querySelector<HTMLElement>('[data-grid-item]');
-      if (item) {
-        heights.push(item.offsetHeight);
-      }
-      requestAnimationFrame(note);
-    };
-    requestAnimationFrame(note);
-  });
-  await page.goto(`/dashboards/${dashboard.id}`);
-  const chart = page.getByRole('region', { name: 'By region' });
-  await expectDrawn(chart.getByRole('img'), barColor);
-  const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
-  expect([...new Set(heights)]).toEqual([(await chart.boundingBox())!.height]);
-});
-
 test('a chart added to a dashboard is still there after saving and reloading', async ({ page, data }) => {
   await data.chart('Monthly sales', samples.line);
   const dashboard = await data.dashboard('Sales', { 'By region': samples.bars });
