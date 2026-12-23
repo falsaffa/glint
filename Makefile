@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate migration test lint image
+.PHONY: install secrets dev stop generate migration spec test lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -23,12 +23,16 @@ generate: ## Regenerate code and MCP tools from proto/, and the JSON Schema for 
 migration: ## Add a migration named by the time, as in `make migration name=add_widgets`
 	./scripts/new-migration.sh "$(name)"
 
+spec: ## Add a spec named by the time, as in `make spec name=saved-views`
+	./scripts/new-spec.sh "$(name)"
+
 test: ## Run all tests
 	docker compose --profile test up --detach --wait postgres-test source-test
 	cd backend && go test -race ./...
 	npm --prefix website test
 
 lint: ## Check formatting, types, and common mistakes
+	./scripts/check-spec-names.sh
 	cd backend && test -z "$$(gofmt -l .)" && go vet ./... && go tool staticcheck ./...
 	npm --prefix website run lint
 	cd website && npx tsc --noEmit

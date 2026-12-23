@@ -6,6 +6,8 @@ Read before starting work:
 - `docs/project-overview.md` and `docs/business-case.md`: what we're building and for whom
 - `docs/technical-requirements.md`: stack choices, which are firm
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
+  - Name new specs by the time they were made, in UTC, never with the next serial number: `20261223153000-saved-views.md`, made with `make spec`. Several branches can then add specs at once without clashing. `001` to `013` keep their names, and `make lint` enforces the rest.
+  - Refer to a spec by its title, linked to its file. Don't put a number in its heading.
 - `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Read it before changing the UI
 
 ## Commands
@@ -19,6 +21,7 @@ Read before starting work:
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, or the chart config |
 | `make migration name=add_widgets` | Add a migration named by the current time |
+| `make spec name=saved-views` | Add a spec named by the current time |
 | `make image` | Build the Docker image |
 
 ## Layout

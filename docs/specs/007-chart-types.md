@@ -26,7 +26,7 @@ Every type works everywhere charts do: the Query page, saved charts, dashboards,
 
 ## Words
 
-- **Chart type:** what the config's `type` says: `series` (shown as **Bar and line**), `pie`, `scatter`, `funnel`, `matrix`, or `table`. `treemap` came later: see [014](014-treemap.md).
+- **Chart type:** what the config's `type` says: `series` (shown as **Bar and line**), `pie`, `scatter`, `funnel`, `matrix`, or `table`. `treemap` came later: see [Treemap](20261223080301-treemap.md).
 - **Color rule:** a test on a table's values, such as "Status is Overdue" or "Margin is below 0", and the colors a cell or row gets when it passes.
 - **Summary:** how a matrix combines several rows that fall in one cell: sum, average, count, minimum, or maximum.
 
