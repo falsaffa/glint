@@ -22,6 +22,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { listSignInProviders } from '../../api/signIn';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { roleToProto, type UserRole } from '../session/sessionSlice';
 import { fetchGroups, fetchUsers, type Account, type GroupRef, type Invitation } from './usersSlice';
@@ -52,10 +53,16 @@ export function UsersTab() {
   const [inviting, setInviting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // What to call an identity at the sign-in provider. Glint has at most one.
+  const [providerLabel, setProviderLabel] = useState('Sign-in provider');
 
   useEffect(() => {
     void dispatch(fetchUsers());
     void dispatch(fetchGroups());
+    listSignInProviders().then(
+      (providers) => providers[0] && setProviderLabel(providers[0].label),
+      () => {},
+    );
   }, [dispatch]);
 
   // Groups people can be put in: all but Everyone, which has every user.
@@ -130,6 +137,7 @@ export function UsersTab() {
               <Table.Th>Email</Table.Th>
               <Table.Th>Role</Table.Th>
               <Table.Th>Groups</Table.Th>
+              <Table.Th>Signs in with</Table.Th>
               <Table.Th>Last signed in</Table.Th>
               <Table.Th aria-label="Actions" />
             </Table.Tr>
@@ -141,6 +149,8 @@ export function UsersTab() {
                 user={user}
                 isMe={user.id === me}
                 busy={busy}
+                providerLabel={providerLabel}
+                emailConfigured={state.emailConfigured}
                 groupOptions={groupOptions}
                 onGroups={(groupIds) => act(() => settingsClient.setUserGroups({ userId: user.id, groupIds }))}
                 onRole={(role) =>
@@ -156,7 +166,7 @@ export function UsersTab() {
             ))}
             {users.length === 0 && (
               <Table.Tr>
-                <Table.Td colSpan={6}>
+                <Table.Td colSpan={7}>
                   <Text c="dimmed" size="sm">
                     No users match.
                   </Text>
@@ -310,10 +320,24 @@ function GroupsDialog({
   );
 }
 
+/** How someone signs in, such as "2 passkeys · PocketID". */
+function waysIn(user: Account, providerLabel: string) {
+  const ways = [];
+  if (user.passkeys > 0) {
+    ways.push(user.passkeys === 1 ? '1 passkey' : `${user.passkeys} passkeys`);
+  }
+  if (user.identities > 0) {
+    ways.push(providerLabel);
+  }
+  return ways.length > 0 ? ways.join(' · ') : 'Nothing yet';
+}
+
 function UserRow({
   user,
   isMe,
   busy,
+  providerLabel,
+  emailConfigured,
   groupOptions,
   onRole,
   onGroups,
@@ -323,6 +347,8 @@ function UserRow({
   user: Account;
   isMe: boolean;
   busy: boolean;
+  providerLabel: string;
+  emailConfigured: boolean;
   groupOptions: GroupOption[];
   onRole: (role: UserRole) => void;
   onGroups: (groupIds: string[]) => Promise<void>;
@@ -331,6 +357,7 @@ function UserRow({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [choosingGroups, setChoosingGroups] = useState(false);
+  const [linking, setLinking] = useState(false);
   const name = user.name || user.email;
   return (
     <Table.Tr c={user.deactivated ? 'dimmed' : undefined}>
@@ -359,6 +386,9 @@ function UserRow({
         <GroupNames groups={user.groups} />
       </Table.Td>
       <Table.Td>
+        <Text size="sm">{waysIn(user, providerLabel)}</Text>
+      </Table.Td>
+      <Table.Td>
         <Text size="sm">{formatDate(user.lastSignInAt)}</Text>
       </Table.Td>
       <Table.Td>
@@ -371,6 +401,9 @@ function UserRow({
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item onClick={() => setChoosingGroups(true)}>Change groups…</Menu.Item>
+              <Menu.Item onClick={() => setLinking(true)} disabled={user.deactivated}>
+                Make a sign-in link…
+              </Menu.Item>
               {user.deactivated ? (
                 <Menu.Item onClick={onReactivate}>Reactivate</Menu.Item>
               ) : (
@@ -381,6 +414,9 @@ function UserRow({
             </Menu.Dropdown>
           </Menu>
         </Group>
+        {linking && (
+          <SignInLinkDialog user={user} isMe={isMe} emailConfigured={emailConfigured} onClose={() => setLinking(false)} />
+        )}
         <GroupsDialog
           key={String(choosingGroups)}
           opened={choosingGroups}
@@ -414,6 +450,69 @@ function UserRow({
         </Modal>
       </Table.Td>
     </Table.Tr>
+  );
+}
+
+/** Makes a link that lets someone add a way in, such as after losing a passkey. */
+function SignInLinkDialog({
+  user,
+  isMe,
+  emailConfigured,
+  onClose,
+}: {
+  user: Account;
+  isMe: boolean;
+  emailConfigured: boolean;
+  onClose: () => void;
+}) {
+  const [made, setMade] = useState<{ link: string; emailed: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
+  const name = user.name || user.email;
+
+  async function make() {
+    setMaking(true);
+    setError(null);
+    try {
+      const res = await settingsClient.createSignInLink({ userId: user.id });
+      setMade({ link: res.link, emailed: res.emailed });
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+    setMaking(false);
+  }
+
+  return (
+    <Modal opened onClose={onClose} title={`Sign-in link for ${name}`}>
+      {made === null ? (
+        <Stack>
+          <Text size="sm">
+            It lets {isMe ? 'you' : name} add a passkey, or link an account, for example after losing a passkey.{' '}
+            {isMe ? 'Your' : 'Their'} other ways to sign in keep working. It works once, for 24 hours, and replaces any
+            link made for {isMe ? 'you' : 'them'} before.
+          </Text>
+          <Text size="sm">
+            {emailConfigured
+              ? `Glint emails it to ${user.email}, and says that you made it.`
+              : "Email isn't set up, so send it yourself."}
+          </Text>
+          {error && <Alert color="red">{error}</Alert>}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={() => void make()} loading={making}>
+              Make the link
+            </Button>
+          </Group>
+        </Stack>
+      ) : (
+        <Stack>
+          {made.emailed && <Text size="sm">Glint emailed it to {user.email}. You can also send it yourself.</Text>}
+          <LinkToCopy label="Sign-in link" link={made.link} note="It works once, for 24 hours." />
+        </Stack>
+      )}
+    </Modal>
   );
 }
 
@@ -581,12 +680,17 @@ function InvitationRow({
   );
 }
 
-/** A link to send by hand, with a button that copies it. */
+/** An invitation's link to send by hand, with a button that copies it. */
 function InvitationLink({ link }: { link: string }) {
+  return <LinkToCopy label="Invitation link" link={link} note="It works for 7 days, once." />;
+}
+
+/** A link to send by hand, with a button that copies it. */
+function LinkToCopy({ label, link, note }: { label: string; link: string; note: string }) {
   return (
     <Stack gap="xs">
       <Group gap="xs" wrap="nowrap" align="flex-end">
-        <TextInput label="Invitation link" value={link} readOnly flex={1} onFocus={(e) => e.currentTarget.select()} />
+        <TextInput label={label} value={link} readOnly flex={1} onFocus={(e) => e.currentTarget.select()} />
         <CopyButton value={link}>
           {({ copied, copy }) => (
             <Button variant={copied ? 'light' : 'filled'} onClick={copy} w={90}>
@@ -596,7 +700,7 @@ function InvitationLink({ link }: { link: string }) {
         </CopyButton>
       </Group>
       <Text size="xs" c="dimmed">
-        It works for 7 days, once.
+        {note}
       </Text>
     </Stack>
   );

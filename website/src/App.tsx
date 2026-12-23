@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { ChartColorsProvider } from './charts/ChartColorsProvider';
+import { AccountPage } from './features/account/AccountPage';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
@@ -11,6 +12,7 @@ import { QueryPage, SavedChartPage } from './features/query/QueryPage';
 import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { Header } from './features/shell/Header';
+import { SetupPage, SignInLinkPage } from './features/session/LinkPages';
 import { SignInPage } from './features/session/SignInPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
@@ -39,6 +41,9 @@ export function App() {
           </Suspense>
         }
       />
+      {/* Work without a session, and call only /auth/, never the API. */}
+      <Route path="/setup/:token" element={<SetupPage />} />
+      <Route path="/sign-in-link/:token" element={<SignInLinkPage />} />
       <Route
         path="*"
         element={
@@ -118,6 +123,7 @@ function SignedInApp() {
           <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
           <Route path="/dashboards/:dashboardId/charts/:chartId" element={<DashboardChartPage />} />
           <Route path="/settings/*" element={<SettingsPage />} />
+          <Route path="/account" element={<AccountPage />} />
           {/* Connections and Status moved into Settings. */}
           <Route path="/connections/*" element={<MovedToSettings tab="connections" />} />
           <Route path="/status" element={<Navigate to="/settings/status" replace />} />

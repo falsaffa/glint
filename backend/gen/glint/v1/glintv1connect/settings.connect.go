@@ -75,6 +75,9 @@ const (
 	// SettingsServiceRevokeInvitationProcedure is the fully-qualified name of the SettingsService's
 	// RevokeInvitation RPC.
 	SettingsServiceRevokeInvitationProcedure = "/glint.v1.SettingsService/RevokeInvitation"
+	// SettingsServiceCreateSignInLinkProcedure is the fully-qualified name of the SettingsService's
+	// CreateSignInLink RPC.
+	SettingsServiceCreateSignInLinkProcedure = "/glint.v1.SettingsService/CreateSignInLink"
 	// SettingsServiceSetUserGroupsProcedure is the fully-qualified name of the SettingsService's
 	// SetUserGroups RPC.
 	SettingsServiceSetUserGroupsProcedure = "/glint.v1.SettingsService/SetUserGroups"
@@ -134,6 +137,10 @@ type SettingsServiceClient interface {
 	CreateInvitationLink(context.Context, *connect.Request[v1.CreateInvitationLinkRequest]) (*connect.Response[v1.CreateInvitationLinkResponse], error)
 	// RevokeInvitation makes an invitation's link stop working.
 	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// CreateSignInLink makes a link that lets a user add a way to sign in, such
+	// as after losing a passkey, and emails it to them if Glint has email. It
+	// replaces any link made for them before.
+	CreateSignInLink(context.Context, *connect.Request[v1.CreateSignInLinkRequest]) (*connect.Response[v1.CreateSignInLinkResponse], error)
 	// Sets the groups a user is in, other than Everyone.
 	SetUserGroups(context.Context, *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error)
 	// ListGroups returns every group.
@@ -247,6 +254,12 @@ func NewSettingsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(settingsServiceMethods.ByName("RevokeInvitation")),
 			connect.WithClientOptions(opts...),
 		),
+		createSignInLink: connect.NewClient[v1.CreateSignInLinkRequest, v1.CreateSignInLinkResponse](
+			httpClient,
+			baseURL+SettingsServiceCreateSignInLinkProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("CreateSignInLink")),
+			connect.WithClientOptions(opts...),
+		),
 		setUserGroups: connect.NewClient[v1.SetUserGroupsRequest, v1.SetUserGroupsResponse](
 			httpClient,
 			baseURL+SettingsServiceSetUserGroupsProcedure,
@@ -314,6 +327,7 @@ type settingsServiceClient struct {
 	resendInvitation     *connect.Client[v1.ResendInvitationRequest, v1.ResendInvitationResponse]
 	createInvitationLink *connect.Client[v1.CreateInvitationLinkRequest, v1.CreateInvitationLinkResponse]
 	revokeInvitation     *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	createSignInLink     *connect.Client[v1.CreateSignInLinkRequest, v1.CreateSignInLinkResponse]
 	setUserGroups        *connect.Client[v1.SetUserGroupsRequest, v1.SetUserGroupsResponse]
 	listGroups           *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
 	getGroup             *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
@@ -394,6 +408,11 @@ func (c *settingsServiceClient) RevokeInvitation(ctx context.Context, req *conne
 	return c.revokeInvitation.CallUnary(ctx, req)
 }
 
+// CreateSignInLink calls glint.v1.SettingsService.CreateSignInLink.
+func (c *settingsServiceClient) CreateSignInLink(ctx context.Context, req *connect.Request[v1.CreateSignInLinkRequest]) (*connect.Response[v1.CreateSignInLinkResponse], error) {
+	return c.createSignInLink.CallUnary(ctx, req)
+}
+
 // SetUserGroups calls glint.v1.SettingsService.SetUserGroups.
 func (c *settingsServiceClient) SetUserGroups(ctx context.Context, req *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error) {
 	return c.setUserGroups.CallUnary(ctx, req)
@@ -467,6 +486,10 @@ type SettingsServiceHandler interface {
 	CreateInvitationLink(context.Context, *connect.Request[v1.CreateInvitationLinkRequest]) (*connect.Response[v1.CreateInvitationLinkResponse], error)
 	// RevokeInvitation makes an invitation's link stop working.
 	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// CreateSignInLink makes a link that lets a user add a way to sign in, such
+	// as after losing a passkey, and emails it to them if Glint has email. It
+	// replaces any link made for them before.
+	CreateSignInLink(context.Context, *connect.Request[v1.CreateSignInLinkRequest]) (*connect.Response[v1.CreateSignInLinkResponse], error)
 	// Sets the groups a user is in, other than Everyone.
 	SetUserGroups(context.Context, *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error)
 	// ListGroups returns every group.
@@ -576,6 +599,12 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(settingsServiceMethods.ByName("RevokeInvitation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	settingsServiceCreateSignInLinkHandler := connect.NewUnaryHandler(
+		SettingsServiceCreateSignInLinkProcedure,
+		svc.CreateSignInLink,
+		connect.WithSchema(settingsServiceMethods.ByName("CreateSignInLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	settingsServiceSetUserGroupsHandler := connect.NewUnaryHandler(
 		SettingsServiceSetUserGroupsProcedure,
 		svc.SetUserGroups,
@@ -654,6 +683,8 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 			settingsServiceCreateInvitationLinkHandler.ServeHTTP(w, r)
 		case SettingsServiceRevokeInvitationProcedure:
 			settingsServiceRevokeInvitationHandler.ServeHTTP(w, r)
+		case SettingsServiceCreateSignInLinkProcedure:
+			settingsServiceCreateSignInLinkHandler.ServeHTTP(w, r)
 		case SettingsServiceSetUserGroupsProcedure:
 			settingsServiceSetUserGroupsHandler.ServeHTTP(w, r)
 		case SettingsServiceListGroupsProcedure:
@@ -733,6 +764,10 @@ func (UnimplementedSettingsServiceHandler) CreateInvitationLink(context.Context,
 
 func (UnimplementedSettingsServiceHandler) RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.RevokeInvitation is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) CreateSignInLink(context.Context, *connect.Request[v1.CreateSignInLinkRequest]) (*connect.Response[v1.CreateSignInLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.CreateSignInLink is not implemented"))
 }
 
 func (UnimplementedSettingsServiceHandler) SetUserGroups(context.Context, *connect.Request[v1.SetUserGroupsRequest]) (*connect.Response[v1.SetUserGroupsResponse], error) {

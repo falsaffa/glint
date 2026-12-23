@@ -135,9 +135,10 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.Service = &settings.Service{
 		Store: settings.NewStore(pool), PocketID: f.pocketID, Email: f.outbox,
-		BaseURL: &url.URL{Scheme: "https", Host: "glint.example.com"},
+		BaseURL: &url.URL{Scheme: "https", Host: "glint.example.com"}, SignInLinks: f.auth,
 	}
-	f.admin = f.signIn(t, "admin")
+	// A new Glint's first Admin comes from its setup link.
+	f.admin = f.add(t, "admin", auth.RoleAdmin)
 	return f
 }
 
@@ -196,11 +197,8 @@ func token(link string) string {
 	return link[strings.LastIndex(link, "/")+1:]
 }
 
-func TestFirstUserIsAdminThenInvitationOnly(t *testing.T) {
+func TestGlintIsInvitationOnly(t *testing.T) {
 	f := newFixture(t)
-	if role := auth.CurrentUser(f.admin).Role; role != auth.RoleAdmin {
-		t.Fatalf("the first user is %s", role)
-	}
 	if _, err := f.auth.SignIn(t.Context(), identity("stranger")); !errors.Is(err, auth.ErrNotInvited) {
 		t.Fatalf("got %v", err)
 	}
@@ -530,5 +528,55 @@ func TestSettingsAreForAdmins(t *testing.T) {
 				t.Errorf("%s as %s: %v", method.Name, role, err)
 			}
 		}
+	}
+}
+
+func TestAdminsMakeSignInLinks(t *testing.T) {
+	f := newFixture(t)
+	ben := f.add(t, "ben", auth.RoleEditor)
+	benID := auth.CurrentUser(ben).ID
+	if _, err := f.CreateSignInLink(ben, connect.NewRequest(&glintv1.CreateSignInLinkRequest{UserId: benID})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("an editor got %v", err)
+	}
+	res, err := f.CreateSignInLink(f.admin, connect.NewRequest(&glintv1.CreateSignInLinkRequest{UserId: benID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Msg.Emailed || !strings.HasPrefix(res.Msg.Link, "https://glint.example.com/sign-in-link/") {
+		t.Fatalf("got %v", res.Msg)
+	}
+	// The email has the link, and says who made it, so a link Ben didn't ask for doesn't go unseen.
+	sent := f.outbox.sent[len(f.outbox.sent)-1]
+	if sent.To.Address != "ben@example.com" || !strings.Contains(sent.Text, res.Msg.Link) || !strings.Contains(sent.Text, auth.CurrentUser(f.admin).Name+" made") {
+		t.Fatalf("sent %+v", sent)
+	}
+	token := res.Msg.Link[strings.LastIndex(res.Msg.Link, "/")+1:]
+	if link, err := f.auth.Link(t.Context(), token); err != nil || link.UserID != benID {
+		t.Fatalf("got %v, %v", link, err)
+	}
+	// A new one replaces it.
+	if _, err := f.CreateSignInLink(f.admin, connect.NewRequest(&glintv1.CreateSignInLinkRequest{UserId: benID})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.auth.Link(t.Context(), token); !errors.Is(err, auth.ErrLinkUnknown) {
+		t.Fatalf("the old link: %v", err)
+	}
+	// Someone deactivated can't sign in, so gets no link.
+	if _, err := f.DeactivateUser(f.admin, connect.NewRequest(&glintv1.DeactivateUserRequest{Id: benID})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.CreateSignInLink(f.admin, connect.NewRequest(&glintv1.CreateSignInLinkRequest{UserId: benID})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("a deactivated person got %v", err)
+	}
+}
+
+func TestUsersShowTheirWaysIn(t *testing.T) {
+	f := newFixture(t)
+	res, err := f.ListUsers(f.admin, connect.NewRequest(&glintv1.ListUsersRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u := res.Msg.Users[0]; u.Passkeys != 0 || u.Identities != 1 {
+		t.Fatalf("got %v", u)
 	}
 }

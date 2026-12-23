@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
+.PHONY: install secrets dev sign-in-link stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -11,6 +11,11 @@ secrets: ## Create the local secrets in 1Password, and register Glint with Pocke
 
 dev: ## Run Glint at http://localhost:1228
 	op run --env-file=dev.env -- ./scripts/dev.sh
+
+sign-in-link: ## Print a link that lets a local Admin add a passkey: make sign-in-link email=ada@example.com
+	@test -n "$(email)" || { echo "usage: make sign-in-link email=<an Admin's email>" >&2; exit 1; }
+	cd backend && go build -o bin/glint ./cmd/glint
+	op run --env-file=dev.env -- backend/bin/glint sign-in-link "$(email)"
 
 stop: ## Stop the Docker services, keeping the development data
 	docker compose --profile dev --profile test down

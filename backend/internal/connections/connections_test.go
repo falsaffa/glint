@@ -935,7 +935,7 @@ func TestCanQueryIsGranted(t *testing.T) {
 	f.settle(t, id)
 	var benID, analysts string
 	if err := f.glint.QueryRow(t.Context(), `
-		INSERT INTO users (provider, subject, email, name, role) VALUES ('test', 'ben', 'ben@example.com', 'Ben', 'editor')
+		INSERT INTO users (email, name, role) VALUES ('ben@example.com', 'Ben', 'editor')
 		RETURNING id`).Scan(&benID); err != nil {
 		t.Fatal(err)
 	}

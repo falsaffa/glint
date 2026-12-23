@@ -75,6 +75,12 @@ service SettingsService {
   rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {
     option (mcp) = {hidden_because: "Only people administer Glint."};
   }
+  // CreateSignInLink makes a link that lets a user add a way to sign in, such
+  // as after losing a passkey, and emails it to them if Glint has email. It
+  // replaces any link made for them before.
+  rpc CreateSignInLink(CreateSignInLinkRequest) returns (CreateSignInLinkResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in."};
+  }
 
   // Sets the groups a user is in, other than Everyone.
   rpc SetUserGroups(SetUserGroupsRequest) returns (SetUserGroupsResponse) {
@@ -172,6 +178,9 @@ message Account {
   bool deactivated = 6;
   // The groups they're in, other than Everyone, by name.
   repeated GroupRef groups = 7;
+  // Their ways in: how many passkeys, and identities at sign-in providers.
+  int32 passkeys = 8;
+  int32 identities = 9;
 }
 
 // A group's ID and name.
@@ -288,6 +297,17 @@ message RevokeInvitationRequest {
 }
 
 message RevokeInvitationResponse {}
+
+message CreateSignInLinkRequest {
+  string user_id = 1;
+}
+
+message CreateSignInLinkResponse {
+  // The link works once, for 24 hours.
+  string link = 1;
+  // Whether Glint emailed it to them.
+  bool emailed = 2;
+}
 
 message SetUserGroupsRequest {
   string user_id = 1;

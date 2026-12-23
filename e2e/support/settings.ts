@@ -10,7 +10,7 @@ export const pocketIDURL = `http://localhost:${pocketIDPort}`;
 /** The stand-in for a customer's database, as Glint connects to it. */
 export const sampleDatabase = { host: 'localhost', port: 5434, database: 'glint_e2e_source', username: 'glint', password: 'test' };
 
-/** The first person to sign in, whom Glint makes an admin. */
+/** The person who sets up Glint with its setup link, and so its first admin. */
 export const admin = { email: 'ada@example.com', name: 'Ada Admin' };
 /** People she invites. */
 export const editor = { email: 'ben@example.com', name: 'Ben Editor' };
@@ -21,3 +21,25 @@ export const adminSession = new URL('../.state/admin.json', import.meta.url).pat
 export const editorSession = new URL('../.state/editor.json', import.meta.url).pathname;
 export const viewerSession = new URL('../.state/viewer.json', import.meta.url).pathname;
 export const sampleConnection = new URL('../.state/connection.json', import.meta.url).pathname;
+
+/** The Glint the tests run, built by `make e2e`. */
+export const glintBinary = new URL('../../backend/bin/glint-e2e', import.meta.url).pathname;
+
+/** Glint's settings: only these, so nothing from the developer's own Glint is used. */
+export function glintEnvironment(pocketID: { id: string; secret: string; apiKey: string }) {
+  return {
+    PATH: process.env.PATH,
+    GLINT_DATABASE_URL: 'postgres://glint:test@localhost:5433/glint_e2e?sslmode=disable',
+    GLINT_ENCRYPTION_KEY: 'only-for-tests-only-for-tests-only-for-tests',
+    GLINT_BASE_URL: glintURL,
+    GLINT_MCP_URL: `http://localhost:${mcpPort}`,
+    GLINT_CLIENT_PORT: String(glintPort),
+    GLINT_RPC_PORT: String(rpcPort),
+    GLINT_MCP_PORT: String(mcpPort),
+    GLINT_WEB_DIR: new URL('../../website/dist', import.meta.url).pathname,
+    GLINT_POCKETID_URL: pocketIDURL,
+    GLINT_POCKETID_CLIENT_ID: pocketID.id,
+    GLINT_POCKETID_CLIENT_SECRET: pocketID.secret,
+    GLINT_POCKETID_API_KEY: pocketID.apiKey,
+  };
+}

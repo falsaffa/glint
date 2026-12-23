@@ -145,7 +145,9 @@ func newApp(t *testing.T) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := &url.URL{Scheme: "http", Host: listener.Addr().String()}
+	// Passkeys need a host name, not an IP address.
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	base := &url.URL{Scheme: "http", Host: net.JoinHostPort("localhost", port)}
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), base, []auth.ProviderConfig{{
 		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
@@ -167,10 +169,21 @@ func browser(t *testing.T) *http.Client {
 	return &http.Client{Jar: jar}
 }
 
-// signIn follows the whole redirect chain and returns the final address.
+// signIn follows the whole redirect chain and returns the final address. On a
+// new Glint, it signs in with a setup link, which makes them its Admin.
 func (a *app) signIn(t *testing.T, client *http.Client) *url.URL {
 	t.Helper()
-	res, err := client.Get(a.url + "/auth/pocketid/login")
+	from := a.url + "/auth/pocketid/login"
+	if setUp, err := a.auth.Store().IsSetUp(t.Context()); err != nil {
+		t.Fatal(err)
+	} else if !setUp {
+		token, err := a.auth.Store().CreateSetupLink(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		from += "?setup=" + url.QueryEscape(token)
+	}
+	res, err := client.Get(from)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +372,7 @@ func TestTokenIsNotStored(t *testing.T) {
 
 func TestUninvitedPeopleAreRefused(t *testing.T) {
 	a := newApp(t)
-	// The first person on a new Glint becomes its Admin.
+	// The setup link makes the first person its Admin.
 	first := browser(t)
 	a.signIn(t, first)
 	if user, err := a.currentUser(t, first); err != nil || user.Role != glintv1.Role_ROLE_ADMIN {

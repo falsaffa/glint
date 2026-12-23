@@ -50,6 +50,13 @@ type Service struct {
 	Email email.Sender
 	// BaseURL is the address people open Glint at.
 	BaseURL *url.URL
+	// SignInLinks makes sign-in links.
+	SignInLinks SignInLinks
+}
+
+// SignInLinks makes links that let someone add a way to sign in.
+type SignInLinks interface {
+	CreateSignInLink(ctx context.Context, userID, createdBy string) (string, error)
 }
 
 var topLevel = map[string]glintv1.TopLevelFolders{
@@ -73,6 +80,7 @@ func accountToProto(a Account) *glintv1.Account {
 	return &glintv1.Account{
 		Id: a.ID, Name: a.Name, Email: a.Email, Role: auth.RoleToProto(a.Role),
 		LastSignInAt: timestamppb.New(a.LastSignIn), Deactivated: a.Deactivated, Groups: refsToProto(a.Groups),
+		Passkeys: a.Passkeys, Identities: a.Identities,
 	}
 }
 
@@ -498,4 +506,40 @@ func (s *Service) Open(ctx context.Context, token string) (string, error) {
 		return "", fmt.Errorf("make login code: %w", err)
 	}
 	return code, nil
+}
+
+func (s *Service) CreateSignInLink(ctx context.Context, req *connect.Request[glintv1.CreateSignInLinkRequest]) (*connect.Response[glintv1.CreateSignInLinkResponse], error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	userID, err := id(req.Msg.GetUserId())
+	if err != nil {
+		return nil, fail("make sign-in link", err)
+	}
+	account, err := s.Store.Account(ctx, userID)
+	if err != nil {
+		return nil, fail("make sign-in link", err)
+	}
+	if account.Deactivated {
+		return nil, auth.Tell(connect.CodeFailedPrecondition, "Reactivate them first. A deactivated person can't sign in.")
+	}
+	token, err := s.SignInLinks.CreateSignInLink(ctx, account.ID, auth.CurrentUser(ctx).ID)
+	if err != nil {
+		return nil, fail("make sign-in link", err)
+	}
+	res := &glintv1.CreateSignInLinkResponse{Link: s.SignInLinkURL(token)}
+	if s.Email != nil {
+		to := mail.Address{Name: account.Name, Address: account.Email}
+		if err := s.SendSignInLink(ctx, to, auth.CurrentUser(ctx).Name, res.Link); err != nil {
+			slog.Error("sending a sign-in link failed", "error", err)
+		} else {
+			res.Emailed = true
+		}
+	}
+	return connect.NewResponse(res), nil
+}
+
+// SignInLinkURL is the address of the sign-in link with this token.
+func (s *Service) SignInLinkURL(token string) string {
+	return s.BaseURL.JoinPath("sign-in-link", token).String()
 }

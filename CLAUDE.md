@@ -17,6 +17,7 @@ Read before starting work:
 | `make install` | Install dependencies |
 | `make secrets` | Create any missing local secrets in 1Password, and register Glint and its MCP server with the local PocketID. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
+| `make sign-in-link email=…` | Print a link that lets a local Admin add a passkey, such as to get back into a Glint set up before passkeys. A new Glint's setup link is printed by `make dev` |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434). `make test-backend` and `make test-website` run half each |
 | `make e2e` | Test Glint in a real browser, on ports 1238 to 1241, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
 | `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |

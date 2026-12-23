@@ -39,9 +39,23 @@ type attempt struct {
 	state    string
 	nonce    string
 	verifier string
-	// invitation is the token of the invitation link this began with, or "".
-	invitation string
+	// kind is what it's for beyond signing in, one of the kinds below, and
+	// token is the token of the link it began with, if any.
+	kind  string
+	token string
 }
+
+// What signing in with a provider can be for, beyond signing in.
+const (
+	// kindInvite joins with an invitation's link.
+	kindInvite = "invite"
+	// kindSetup makes the first Admin with a setup link.
+	kindSetup = "setup"
+	// kindLink adds the identity with a sign-in link, then signs in.
+	kindLink = "link"
+	// kindAdd adds the identity to whoever is signed in.
+	kindAdd = "add"
+)
 
 var providerHTTP = &http.Client{Timeout: 10 * time.Second}
 

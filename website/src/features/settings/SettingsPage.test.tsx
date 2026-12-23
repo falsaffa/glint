@@ -26,6 +26,7 @@ const api = vi.hoisted(() => ({
   reactivateUser: vi.fn(),
   createInvitation: vi.fn(),
   createInvitationLink: vi.fn(),
+  createSignInLink: vi.fn(),
   resendInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
   updateInvitation: vi.fn(),
@@ -240,6 +241,29 @@ test('without the PocketID API key, nobody can be invited', async () => {
   await renderSettings('/settings/users');
   expect(await screen.findByText("Inviting isn't set up")).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Invite' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test('Users shows how each person signs in, and makes a sign-in link', async () => {
+  api.listUsers.mockResolvedValue({
+    users: [{ ...ada, passkeys: 2, identities: 0 }, { ...ben, passkeys: 0, identities: 1 }],
+    invitations: [],
+    emailConfigured: true,
+    invitationsConfigured: true,
+  });
+  api.createSignInLink.mockResolvedValue({ link: 'https://glint.example.com/sign-in-link/abc', emailed: true });
+  await renderSettings('/settings/users');
+  const users = await screen.findByRole('table', { name: 'Users' });
+  expect(within(users).getByText('2 passkeys')).toBeTruthy();
+  expect(within(users).getByText('Sign-in provider')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Make a sign-in link…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Sign-in link for Ben' });
+  expect(within(dialog).getByText(/emails it to ben@example.com, and says that you made it/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Make the link' }));
+  await waitFor(() => expect(api.createSignInLink).toHaveBeenCalledWith({ userId: 'u2' }));
+  expect(await within(dialog).findByDisplayValue('https://glint.example.com/sign-in-link/abc')).toBeTruthy();
+  expect(within(dialog).getByText(/emailed it to ben@example.com/)).toBeTruthy();
 });
 
 test('Users shows and changes the groups people are in', async () => {

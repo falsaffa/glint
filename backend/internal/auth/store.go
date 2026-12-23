@@ -27,6 +27,11 @@ var (
 	ErrNeedsInviteLink = errors.New("invited, but didn't open the link")
 	// ErrDeactivated means a deactivated user tried to sign in.
 	ErrDeactivated = errors.New("deactivated")
+	// ErrNotSetUp means someone tried to sign in to a Glint that has no users
+	// yet, without its setup link. It counts as not invited.
+	ErrNotSetUp = fmt.Errorf("not set up: %w", ErrNotInvited)
+	// ErrIdentityTaken means an identity already belongs to someone else.
+	ErrIdentityTaken = errors.New("identity belongs to someone else")
 )
 
 type User struct {
@@ -60,35 +65,22 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 }
 
 // SignInInvited returns a token for a new session. Someone signing in for the
-// first time gets an account only if they're the first person on a new Glint,
-// who becomes its Admin, or they opened the link of an invitation that's for
-// them, which is then used up. invitation is that link's token, or "".
+// first time gets an account only if they opened the link of an invitation
+// that's for them, which is then used up. A new Glint returns ErrNotSetUp,
+// since its first Admin comes from its setup link. invitation is that link's token, or "".
 // Otherwise it returns ErrNeedsInviteLink if they're invited, and
 // ErrNotInvited if not. A deactivated user gets ErrDeactivated.
 func (s *Store) SignInInvited(ctx context.Context, id Identity, invitation string) (string, error) {
-	random := make([]byte, 32)
-	rand.Read(random)
-	token := base64.RawURLEncoding.EncodeToString(random)
-
+	token := newToken()
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		// Two people signing in to a new Glint at once mustn't both become
-		// its first Admin.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.sign_in'))`); err != nil {
-			return err
-		}
-		// Signing in is rare enough to be a good time to clear out old sessions.
-		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE expires_at <= now()`); err != nil {
+		if err := lockSignIn(ctx, tx); err != nil {
 			return err
 		}
 		userID, err := signInUser(ctx, tx, id, invitation)
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `
-			INSERT INTO sessions (token_hash, user_id, expires_at)
-			VALUES ($1, $2, $3)`,
-			hash(token), userID, time.Now().Add(SessionDuration))
-		return err
+		return startSession(ctx, tx, userID, token)
 	})
 	if errors.Is(err, ErrNotInvited) || errors.Is(err, ErrNeedsInviteLink) || errors.Is(err, ErrDeactivated) {
 		return "", err
@@ -99,6 +91,42 @@ func (s *Store) SignInInvited(ctx context.Context, id Identity, invitation strin
 	return token, nil
 }
 
+// newToken makes a random token for a session or a link.
+func newToken() string {
+	random := make([]byte, 32)
+	rand.Read(random)
+	return base64.RawURLEncoding.EncodeToString(random)
+}
+
+// lockSignIn makes sign-ins wait for each other, so two people setting up a
+// new Glint at once can't both become its first Admin, and a link is used
+// only once.
+func lockSignIn(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.sign_in'))`); err != nil {
+		return err
+	}
+	// Signing in is rare enough to be a good time to clear out old sessions,
+	// challenges, and links.
+	for _, table := range []string{"sessions", "passkey_challenges", "sign_in_links"} {
+		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE expires_at <= now()`); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// startSession saves a new session with token for the user.
+func startSession(ctx context.Context, tx pgx.Tx, userID, token string) error {
+	if _, err := tx.Exec(ctx, `UPDATE users SET last_sign_in_at = now() WHERE id = $1`, userID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO sessions (token_hash, user_id, expires_at)
+		VALUES ($1, $2, $3)`,
+		hash(token), userID, time.Now().Add(SessionDuration))
+	return err
+}
+
 // signInUser finds or makes the account for someone signing in.
 func signInUser(ctx context.Context, tx pgx.Tx, id Identity, invitation string) (string, error) {
 	var (
@@ -106,9 +134,14 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity, invitation string) 
 		deactivated bool
 	)
 	err := tx.QueryRow(ctx, `
+		WITH found AS (
+			UPDATE identities SET email = $3, last_used_at = now()
+			WHERE issuer = $1 AND subject = $2
+			RETURNING user_id
+		)
 		UPDATE users SET email = $3, name = $4, last_sign_in_at = now()
-		WHERE provider = $1 AND subject = $2
-		RETURNING id, deactivated_at IS NOT NULL`,
+		FROM found WHERE users.id = found.user_id
+		RETURNING users.id, users.deactivated_at IS NOT NULL`,
 		id.Provider, id.Subject, id.Email, id.Name,
 	).Scan(&userID, &deactivated)
 	if err == nil {
@@ -121,12 +154,11 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity, invitation string) 
 		return "", err
 	}
 
-	var anyone bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM users)`).Scan(&anyone); err != nil {
+	// A new Glint is set up with a setup link, never by whoever signs in first.
+	if setUp, err := isSetUp(ctx, tx); err != nil {
 		return "", err
-	}
-	if !anyone {
-		return addUser(ctx, tx, id, RoleAdmin)
+	} else if !setUp {
+		return "", ErrNotSetUp
 	}
 
 	// It takes both the link and the person it's for. An invitation finds its
@@ -187,12 +219,24 @@ func (s *Store) AddUser(ctx context.Context, id Identity, role Role) (string, er
 }
 
 func addUser(ctx context.Context, tx pgx.Tx, id Identity, role Role) (string, error) {
-	var userID string
+	userID, err := addAccount(ctx, tx, "", id.Email, id.Name, role)
+	if err != nil {
+		return "", err
+	}
+	if err := addIdentity(ctx, tx, userID, id); err != nil {
+		return "", err
+	}
+	return userID, nil
+}
+
+// addAccount makes a user with no way in yet. userID is the ID to give them,
+// or "" for a new one.
+func addAccount(ctx context.Context, tx pgx.Tx, userID, email, name string, role Role) (string, error) {
 	err := tx.QueryRow(ctx, `
-		INSERT INTO users (provider, subject, email, name, role)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO users (id, email, name, role)
+		VALUES (coalesce(nullif($1, '')::uuid, gen_random_uuid()), $2, $3, $4)
 		RETURNING id`,
-		id.Provider, id.Subject, id.Email, id.Name, role,
+		userID, email, name, role,
 	).Scan(&userID)
 	if err != nil {
 		return "", fmt.Errorf("add user: %w", err)
@@ -203,6 +247,40 @@ func addUser(ctx context.Context, tx pgx.Tx, id Identity, role Role) (string, er
 		return "", fmt.Errorf("add My Folder: %w", err)
 	}
 	return userID, nil
+}
+
+// addIdentity makes id a way in for the user. It returns ErrIdentityTaken if
+// it's someone else's already.
+func addIdentity(ctx context.Context, tx pgx.Tx, userID string, id Identity) error {
+	var owner string
+	err := tx.QueryRow(ctx, `
+		INSERT INTO identities (user_id, issuer, subject, email, last_used_at)
+		VALUES ($1, $2, $3, $4, now())
+		ON CONFLICT (issuer, subject) DO UPDATE SET email = excluded.email, last_used_at = now()
+		RETURNING user_id`,
+		userID, id.Provider, id.Subject, id.Email,
+	).Scan(&owner)
+	if err != nil {
+		return fmt.Errorf("add identity: %w", err)
+	}
+	if owner != userID {
+		return ErrIdentityTaken
+	}
+	return nil
+}
+
+// isSetUp reports whether Glint has a user yet.
+func isSetUp(ctx context.Context, tx pgx.Tx) (bool, error) {
+	var anyone bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM users)`).Scan(&anyone)
+	return anyone, err
+}
+
+// IsSetUp reports whether Glint has its first Admin yet.
+func (s *Store) IsSetUp(ctx context.Context) (bool, error) {
+	var anyone bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT FROM users)`).Scan(&anyone)
+	return anyone, err
 }
 
 // UserByToken returns the user a session belongs to, or ErrNoSession.

@@ -9,6 +9,7 @@ import {
 } from '@mantine/core';
 
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchAppsEnabled } from './appsSlice';
@@ -22,9 +23,10 @@ const themes: { value: MantineColorScheme; label: string }[] = [
   { value: 'auto', label: 'System' },
 ];
 
-/** The signed-in user's initials, which open a menu to choose light or dark, connect AI apps, and sign out. */
+/** The signed-in user's initials, which open a menu to choose light or dark, open their Account, connect AI apps, and sign out. */
 export function UserMenu({ user }: { user: CurrentUser }) {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const name = user.name || user.email || 'Account';
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   // The theme choices open on hover, the arrow key, or a click. A click only opens them,
@@ -85,6 +87,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
             </Menu.Sub.Dropdown>
           </Menu.Sub>
           <Menu.Divider />
+          <Menu.Item onClick={() => void navigate('/account')}>Account</Menu.Item>
           {/* Only while an admin has AI apps turned on, in Settings › AI. */}
           {appsEnabled && (
             <>

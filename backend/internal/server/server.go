@@ -47,6 +47,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc := http.NewServeMux()
 	limit := connect.WithReadMaxBytes(maxRequestBytes)
 	rpc.Handle(glintv1connect.NewSessionServiceHandler(&auth.SessionService{Auth: a}, limit))
+	rpc.Handle(glintv1connect.NewAccountServiceHandler(&auth.AccountService{Store: a.Store()}, limit))
 	rpc.Handle(glintv1connect.NewAppServiceHandler(&appService{settings: services.Settings, address: services.AppAddress}, limit))
 	conns := services.Connections
 	rpc.Handle(glintv1connect.NewConnectionServiceHandler(conns, limit))

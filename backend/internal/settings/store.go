@@ -54,6 +54,9 @@ type Account struct {
 	Deactivated bool
 	// Groups are those they're in, other than Everyone.
 	Groups []GroupRef
+	// Their ways in: how many passkeys, and identities at providers.
+	Passkeys   int32
+	Identities int32
 }
 
 // Invitation is an invitation not yet used.
@@ -105,14 +108,16 @@ const accountColumns = `users.id, users.name, users.email, users.role, users.las
 	ARRAY(SELECT g.id::text FROM group_members m JOIN groups g ON g.id = m.group_id
 		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id),
 	ARRAY(SELECT g.name FROM group_members m JOIN groups g ON g.id = m.group_id
-		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id)`
+		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id),
+	(SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id),
+	(SELECT count(*) FROM identities WHERE identities.user_id = users.id)`
 
 func scanAccount(row pgx.Row) (Account, error) {
 	var (
 		a          Account
 		ids, names []string
 	)
-	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names)
+	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names, &a.Passkeys, &a.Identities)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, ErrNotFound
 	}
@@ -129,6 +134,11 @@ func refs(ids, names []string) []GroupRef {
 }
 
 // Accounts lists every user, by name.
+// Account returns one user, or ErrNotFound.
+func (s *Store) Account(ctx context.Context, id string) (Account, error) {
+	return scanAccount(s.pool.QueryRow(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1`, id))
+}
+
 func (s *Store) Accounts(ctx context.Context) ([]Account, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+accountColumns+` FROM users ORDER BY lower(users.name), lower(users.email), users.id`)
 	if err != nil {
@@ -196,7 +206,9 @@ func (s *Store) HasAccount(ctx context.Context, email, provider, subject string)
 	var found bool
 	err := s.pool.QueryRow(ctx, `
 		SELECT EXISTS (
-			SELECT FROM users WHERE lower(email) = lower($1) OR (provider = $2 AND subject = $3)
+			SELECT FROM users WHERE lower(email) = lower($1)
+			UNION ALL
+			SELECT FROM identities WHERE issuer = $2 AND subject = $3
 		)`, email, provider, subject).Scan(&found)
 	return found, err
 }

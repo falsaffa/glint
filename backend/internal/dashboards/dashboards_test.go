@@ -78,8 +78,13 @@ func (f *fixture) signIn(t *testing.T, subject string) context.Context {
 	id := auth.Identity{Provider: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
 	token, err := store.SignIn(t.Context(), id)
 	if errors.Is(err, auth.ErrNotInvited) {
-		// Glint is invitation only, so add them first.
-		if _, err := store.AddUser(t.Context(), id, auth.RoleEditor); err != nil {
+		// Glint is invitation only, so add them first. A new Glint's first
+		// person is its Admin, as its setup link would make them.
+		role := auth.RoleEditor
+		if errors.Is(err, auth.ErrNotSetUp) {
+			role = auth.RoleAdmin
+		}
+		if _, err := store.AddUser(t.Context(), id, role); err != nil {
 			t.Fatal(err)
 		}
 		token, err = store.SignIn(t.Context(), id)

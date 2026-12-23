@@ -40,6 +40,9 @@ export interface Account {
   deactivated: boolean;
   /** The groups they're in, other than Everyone. */
   groups: GroupRef[];
+  /** Their ways in: how many passkeys, and identities at sign-in providers. */
+  passkeys: number;
+  identities: number;
 }
 
 export interface Invitation {
@@ -66,6 +69,8 @@ export function toAccount(m: AccountMessage): Account {
     lastSignInAt: m.lastSignInAt ? timestampDate(m.lastSignInAt).getTime() : null,
     deactivated: m.deactivated,
     groups: m.groups.map(toRef),
+    passkeys: m.passkeys,
+    identities: m.identities,
   };
 }
 

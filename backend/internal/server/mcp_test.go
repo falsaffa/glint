@@ -95,7 +95,7 @@ func newMCPApp(t *testing.T) *mcpApp {
 		t.Cleanup(func() { srv.Close() })
 	}
 	m := &mcpApp{
-		app: &app{url: site.String(), pool: pool, provider: provider}, mcpURL: mcpURL.String(),
+		app: &app{url: site.String(), pool: pool, provider: provider, auth: a}, mcpURL: mcpURL.String(),
 		person: browser(t), connectionID: connectionID,
 	}
 	m.signIn(t, m.person)
@@ -470,7 +470,7 @@ func TestAIAppsActOnlyForPeopleWhoSignedInRecently(t *testing.T) {
 	}
 	m.signIn(t, m.person)
 	ask(t, ai, "list_connections", nil)
-	if _, err := m.pool.Exec(t.Context(), `UPDATE users SET subject = 'someone-else'`); err != nil {
+	if _, err := m.pool.Exec(t.Context(), `UPDATE identities SET subject = 'someone-else'`); err != nil {
 		t.Fatal(err)
 	}
 	if text, failed := use(t, ai, "list_connections", nil); !failed {

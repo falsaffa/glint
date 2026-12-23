@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -83,6 +84,14 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.BaseURL, err = url.Parse(or("GLINT_BASE_URL", "http://localhost:1228"))
 	if err != nil || cfg.BaseURL.Host == "" || (cfg.BaseURL.Scheme != "http" && cfg.BaseURL.Scheme != "https") {
 		return Config{}, errors.New("GLINT_BASE_URL must be a full http or https address")
+	}
+	// Browsers allow passkeys only over HTTPS, or on localhost, and never at
+	// an IP address.
+	if cfg.BaseURL.Scheme == "http" && cfg.BaseURL.Hostname() != "localhost" {
+		return Config{}, errors.New("GLINT_BASE_URL must be an https address, or http://localhost, since browsers allow passkeys only there")
+	}
+	if net.ParseIP(cfg.BaseURL.Hostname()) != nil {
+		return Config{}, errors.New("GLINT_BASE_URL must use a host name, not an IP address, since browsers don't allow passkeys at an IP address")
 	}
 
 	cfg.MCPURL, err = url.Parse(or("GLINT_MCP_URL", "http://localhost:1230"))

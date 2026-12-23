@@ -1,4 +1,9 @@
 // Command glint runs the Glint server.
+//
+// With a command, it does that instead:
+//
+//	glint setup-link            prints the link that sets up a new Glint
+//	glint sign-in-link <email>  prints a link that lets an Admin add a passkey
 package main
 
 import (
@@ -8,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/mail"
 	"os"
 	"os/signal"
 	"sync"
@@ -38,10 +44,83 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if len(os.Args) > 1 {
+		if err := command(ctx, os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(ctx); err != nil {
 		slog.Error("glint stopped", "error", err)
 		os.Exit(1)
 	}
+}
+
+const usage = `usage:
+  glint                       run the server
+  glint setup-link            print the link that sets up a new Glint
+  glint sign-in-link <email>  print a link that lets an Admin add a way to sign in`
+
+// message is an error to show a person as it is, in sentences.
+type message string
+
+func (m message) Error() string { return string(m) }
+
+// command runs one of the commands that help set up or recover a Glint. It
+// prints links on standard output, never in the log.
+func command(ctx context.Context, args []string) error {
+	if args[0] != "setup-link" && args[0] != "sign-in-link" {
+		return errors.New(usage)
+	}
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := database.Open(ctx, cfg.DatabaseURL, cfg.DatabasePassword)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
+		return err
+	}
+	store := auth.NewStore(pool)
+	switch {
+	case args[0] == "setup-link" && len(args) == 1:
+		token, err := store.CreateSetupLink(ctx)
+		if errors.Is(err, auth.ErrSetUp) {
+			return message("Glint is set up already. To get an Admin back in, run: glint sign-in-link <their email>")
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Open this link to set up Glint. It works once, for an hour:\n\n%s\n", cfg.BaseURL.JoinPath("setup", token))
+		return nil
+	case args[0] == "sign-in-link" && len(args) == 2:
+		admin, err := store.AdminByEmail(ctx, args[1])
+		if errors.Is(err, auth.ErrNotInvited) {
+			return message("No active Admin has the email " + args[1] + ". Anyone else can ask an Admin for a sign-in link.")
+		}
+		if err != nil {
+			return err
+		}
+		token, err := store.CreateSignInLink(ctx, admin.ID, "")
+		if err != nil {
+			return err
+		}
+		svc := &settings.Service{Email: cfg.Email, BaseURL: cfg.BaseURL}
+		link := svc.SignInLinkURL(token)
+		fmt.Printf("Open this link to add a way to sign in as %s. It works once, for 24 hours:\n\n%s\n", admin.Name, link)
+		// So they know, if it wasn't them who asked.
+		if cfg.Email != nil {
+			if err := svc.SendSignInLink(ctx, mail.Address{Name: admin.Name, Address: admin.Email}, "", link); err != nil {
+				fmt.Fprintln(os.Stderr, "Couldn't email them about it:", err)
+			}
+		}
+		return nil
+	}
+	return errors.New(usage)
 }
 
 func run(ctx context.Context) error {
@@ -95,7 +174,13 @@ func run(ctx context.Context) error {
 
 		IssuesAppTokens: true,
 	}})
-	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL}
+	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL, SignInLinks: signIn.Store()}
+	if setUp, err := signIn.Store().IsSetUp(ctx); err != nil {
+		return err
+	} else if !setUp {
+		// The link itself is never logged, since logs are often sent elsewhere.
+		slog.Warn("Glint isn't set up yet. To get the link that sets it up, run: glint setup-link")
+	}
 	if cfg.PocketIDAPIKey != "" {
 		client, err := pocketid.New(cfg.PocketID.IssuerURL, cfg.PocketIDAPIKey)
 		if err != nil {

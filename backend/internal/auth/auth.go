@@ -14,12 +14,17 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/oauth2"
 )
 
 const (
 	sessionCookie = "glint_session"
 	attemptCookie = "glint_sign_in"
+	// passkeyCookie names the challenge a passkey answers.
+	passkeyCookie = "glint_passkey"
 )
 
 // Auth handles the sign-in redirects and checks sessions.
@@ -27,6 +32,9 @@ type Auth struct {
 	store     *Store
 	baseURL   *url.URL
 	providers []*provider
+	// passkeys is nil if Glint's address can't have passkeys, such as an IP
+	// address. Config refuses most of those.
+	passkeys *webauthn.WebAuthn
 	// Invites opens invitation links. Without it, they don't work.
 	Invites Invites
 }
@@ -51,6 +59,24 @@ const invitingProvider = "pocketid"
 // New sets up sign-in. baseURL is the address people open Glint at.
 func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
 	a := &Auth{store: store, baseURL: baseURL}
+	passkeys, err := webauthn.New(&webauthn.Config{
+		RPID:          baseURL.Hostname(),
+		RPDisplayName: "Glint",
+		RPOrigins:     []string{baseURL.Scheme + "://" + baseURL.Host},
+		// Passkeys are the only thing needed to sign in, so they must check
+		// that it's the person, with a fingerprint, face, or PIN.
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			ResidentKey:        protocol.ResidentKeyRequirementRequired,
+			RequireResidentKey: protocol.ResidentKeyRequired(),
+			UserVerification:   protocol.VerificationRequired,
+		},
+		AttestationPreference: protocol.PreferNoAttestation,
+	})
+	if err != nil {
+		slog.Warn("passkeys don't work at this address", "address", baseURL.String(), "error", err)
+	} else {
+		a.passkeys = passkeys
+	}
 	for _, cfg := range configs {
 		a.providers = append(a.providers, &provider{
 			ProviderConfig: cfg,
@@ -60,9 +86,14 @@ func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
 	return a
 }
 
+// Store returns where users and sessions are kept.
+func (a *Auth) Store() *Store { return a.store }
+
 // Register adds the endpoints that work without a session.
 func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/providers", a.listProviders)
+	a.registerPasskeys(mux)
+	a.registerLinks(mux)
 	mux.HandleFunc("GET /invite/{token}", a.invite)
 	// Anything else under /invite/ is a link broken in copying, such as one
 	// that ran on into the text after it.
@@ -77,17 +108,36 @@ func (a *Auth) listProviders(w http.ResponseWriter, _ *http.Request) {
 	type item struct {
 		Name  string `json:"name"`
 		Label string `json:"label"`
+		// Issuer is what Glint calls the provider in people's identities.
+		Issuer string `json:"issuer"`
 	}
 	items := []item{}
 	for _, p := range a.providers {
-		items = append(items, item{Name: p.Name, Label: p.Label})
+		items = append(items, item{Name: p.Name, Label: p.Label, Issuer: p.Name})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(items)
 }
 
+// login starts signing in with a provider. With ?setup= or ?link= and a link's
+// token, it uses that setup or sign-in link. With ?add, it adds the identity to
+// whoever is signed in.
 func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
-	target, err := a.startAttempt(w, p, "", 10*time.Minute)
+	query := r.URL.Query()
+	purpose := attempt{}
+	switch {
+	case query.Get("setup") != "":
+		purpose.kind, purpose.token = kindSetup, query.Get("setup")
+	case query.Get("link") != "":
+		purpose.kind, purpose.token = kindLink, query.Get("link")
+	case query.Has("add"):
+		purpose.kind = kindAdd
+	}
+	if len(purpose.token) > 100 || strings.Contains(purpose.token, ".") {
+		a.fail(w, r, p, "link_invalid", errors.New("malformed link token"))
+		return
+	}
+	target, err := a.startAttempt(w, p, purpose, 10*time.Minute)
 	if err != nil {
 		a.fail(w, r, p, "unavailable", err)
 		return
@@ -96,15 +146,15 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
 }
 
 // startAttempt begins signing in, and returns the provider's address for it.
-// invitation is the token of the link they opened, or "" without one.
-func (a *Auth) startAttempt(w http.ResponseWriter, p *provider, invitation string, lasts time.Duration) (string, error) {
-	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier(), invitation: invitation}
+// purpose says what it's for, beyond signing in.
+func (a *Auth) startAttempt(w http.ResponseWriter, p *provider, purpose attempt, lasts time.Duration) (string, error) {
+	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier(), kind: purpose.kind, token: purpose.token}
 	target, err := p.loginURL(try)
 	if err != nil {
 		return "", err
 	}
 	// None of these values contain a dot.
-	value := strings.Join([]string{try.state, try.nonce, try.verifier, try.invitation}, ".")
+	value := strings.Join([]string{try.state, try.nonce, try.verifier, try.kind, try.token}, ".")
 	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/"+p.Name+"/", int(lasts.Seconds())))
 	w.Header().Set("Cache-Control", "no-store")
 	return target, nil
@@ -133,7 +183,7 @@ func (a *Auth) invite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Adding a passkey takes a while, so the attempt lasts as long as the login code.
-	target, err := a.startAttempt(w, p, token, 30*time.Minute)
+	target, err := a.startAttempt(w, p, attempt{kind: kindInvite, token: token}, 30*time.Minute)
 	if err != nil {
 		a.fail(w, r, p, "unavailable", err)
 		return
@@ -178,8 +228,8 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 
 	var try attempt
 	if c, err := r.Cookie(attemptCookie); err == nil {
-		if parts := strings.Split(c.Value, "."); len(parts) == 4 {
-			try = attempt{state: parts[0], nonce: parts[1], verifier: parts[2], invitation: parts[3]}
+		if parts := strings.Split(c.Value, "."); len(parts) == 5 {
+			try = attempt{state: parts[0], nonce: parts[1], verifier: parts[2], kind: parts[3], token: parts[4]}
 		}
 	}
 	query := r.URL.Query()
@@ -200,7 +250,34 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 		a.fail(w, r, p, "failed", err)
 		return
 	}
-	token, err := a.store.SignInInvited(r.Context(), identity, try.invitation)
+	var token string
+	switch try.kind {
+	case kindAdd:
+		a.linkIdentity(w, r, p, identity)
+		return
+	case kindSetup:
+		token, err = a.store.SetUpWithIdentity(r.Context(), identity, try.token)
+	case kindLink:
+		token, err = a.store.SignInWithLink(r.Context(), try.token, func(tx pgx.Tx, userID string) error {
+			return addIdentity(r.Context(), tx, userID, identity)
+		})
+	case kindInvite:
+		token, err = a.store.SignInInvited(r.Context(), identity, try.token)
+	default:
+		token, err = a.store.SignIn(r.Context(), identity)
+	}
+	if reason := linkReason(err); reason != "" {
+		a.fail(w, r, p, reason, err)
+		return
+	}
+	if errors.Is(err, ErrIdentityTaken) {
+		a.fail(w, r, p, "identity_taken", err)
+		return
+	}
+	if errors.Is(err, ErrNotSetUp) {
+		a.fail(w, r, p, "not_set_up", err)
+		return
+	}
 	if errors.Is(err, ErrNotInvited) {
 		// Shows the email they signed in with, so they can ask an admin.
 		slog.Warn("sign-in refused", "provider", p.Name, "reason", "not invited")

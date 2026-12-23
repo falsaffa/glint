@@ -36,15 +36,17 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadRejectsIncompleteSettings(t *testing.T) {
 	tests := map[string]map[string]string{
-		"no database":         with("GLINT_DATABASE_URL", ""),
-		"no providers":        {"GLINT_DATABASE_URL": "postgres://localhost/glint", "GLINT_ENCRYPTION_KEY": valid["GLINT_ENCRYPTION_KEY"]},
-		"incomplete PocketID": with("GLINT_POCKETID_CLIENT_SECRET", ""),
-		"no encryption key":   with("GLINT_ENCRYPTION_KEY", ""),
-		"short key":           with("GLINT_ENCRYPTION_KEY", "short"),
-		"bad query timeout":   with("GLINT_QUERY_TIMEOUT", "30"),
-		"bad row limit":       with("GLINT_QUERY_MAX_ROWS", "0"),
-		"bad base URL":        with("GLINT_BASE_URL", "localhost:1228"),
-		"MCP URL with a path": with("GLINT_MCP_URL", "https://glint.example/mcp"),
+		"no database":          with("GLINT_DATABASE_URL", ""),
+		"no providers":         {"GLINT_DATABASE_URL": "postgres://localhost/glint", "GLINT_ENCRYPTION_KEY": valid["GLINT_ENCRYPTION_KEY"]},
+		"incomplete PocketID":  with("GLINT_POCKETID_CLIENT_SECRET", ""),
+		"no encryption key":    with("GLINT_ENCRYPTION_KEY", ""),
+		"short key":            with("GLINT_ENCRYPTION_KEY", "short"),
+		"bad query timeout":    with("GLINT_QUERY_TIMEOUT", "30"),
+		"bad row limit":        with("GLINT_QUERY_MAX_ROWS", "0"),
+		"bad base URL":         with("GLINT_BASE_URL", "localhost:1228"),
+		"plain HTTP elsewhere": with("GLINT_BASE_URL", "http://glint.example"),
+		"an IP address":        with("GLINT_BASE_URL", "https://192.0.2.1"),
+		"MCP URL with a path":  with("GLINT_MCP_URL", "https://glint.example/mcp"),
 	}
 	for name, values := range tests {
 		t.Run(name, func(t *testing.T) {

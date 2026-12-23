@@ -1,6 +1,6 @@
 # Sign in without PocketID
 
-Status: Draft
+Status: Building: step 1 of 4 is built
 
 ## Goal
 
@@ -152,15 +152,15 @@ New tables, through new migrations. Merged ones aren't edited.
 
 ## Acceptance Criteria
 
-- [ ] A new Glint can't be set up without the setup link, and `glint setup-link` refuses once it has a user.
-- [ ] The setup link makes the first Admin with a passkey, or with the identity provider.
-- [ ] Someone signs in with a passkey, with no email to type, and with the identity provider when one is set up.
+- [x] A new Glint can't be set up without the setup link, and `glint setup-link` refuses once it has a user.
+- [x] The setup link makes the first Admin with a passkey, or with the identity provider.
+- [x] Someone signs in with a passkey, with no email to type, and with the identity provider when one is set up.
 - [ ] An invited person joins with a passkey, or with the identity provider, and gets the invitation's role and groups.
 - [ ] A used, expired, or replaced invitation link, setup link, or sign-in link doesn't work.
 - [ ] Someone at the identity provider without an account or an invitation is refused.
-- [ ] A replayed passkey answer, one for another host, and one without user verification are refused.
-- [ ] People add, rename, and remove passkeys, and link and unlink the identity provider, but can't remove their last way in.
-- [ ] A sign-in link from an admin, or from `glint sign-in-link`, lets someone add a way in, and tells them by email that it was made.
+- [x] A replayed passkey answer, one for another host, and one without user verification are refused.
+- [x] People add, rename, and remove passkeys, and link and unlink the identity provider, but can't remove their last way in.
+- [x] A sign-in link from an admin, or from `glint sign-in-link`, lets someone add a way in, and tells them by email that it was made.
 - [ ] Deactivating someone ends their sessions and their apps' access at once.
 - [ ] The official MCP client discovers Glint, is approved in Glint, and makes, updates, and runs a chart, with no PocketID running.
 - [ ] Unticking Make changes takes those tools away, and Disconnect ends an app's access at once.

@@ -75,8 +75,10 @@ func (a *Auth) CheckAppToken(ctx context.Context, raw, audience string) (AppToke
 func (s *Store) recentUser(ctx context.Context, provider, subject string) (*User, error) {
 	var u User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, email, name, role FROM users
-		WHERE provider = $1 AND subject = $2 AND last_sign_in_at > $3 AND deactivated_at IS NULL`,
+		SELECT users.id, users.email, users.name, users.role
+		FROM identities JOIN users ON users.id = identities.user_id
+		WHERE identities.issuer = $1 AND identities.subject = $2
+			AND users.last_sign_in_at > $3 AND users.deactivated_at IS NULL`,
 		provider, subject, time.Now().Add(-appSignInAge),
 	).Scan(&u.ID, &u.Email, &u.Name, &u.Role)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -264,3 +264,45 @@ func TestExistingConnectionsStayQueryable(t *testing.T) {
 		t.Fatalf("got %s", who)
 	}
 }
+
+func TestExistingUsersKeepTheirIdentities(t *testing.T) {
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The migration before passkeys.
+	if _, err := provider.UpTo(ctx, 20261223083526); err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+		INSERT INTO users (provider, subject, email, name, role) VALUES
+			('pocketid', 'a', 'ada@example.com', 'Ada', 'admin'),
+			('pocketid', 'b', 'ben@example.com', 'Ben', 'editor')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, `
+		SELECT users.name || ':' || identities.issuer || ':' || identities.subject || ':' || identities.email
+		FROM identities JOIN users ON users.id = identities.user_id ORDER BY users.name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Ada:pocketid:a:ada@example.com", "Ben:pocketid:b:ben@example.com"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}

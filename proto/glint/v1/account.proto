@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// AccountService is how the caller signs in: their passkeys, and their
+// identities at the sign-in provider. Adding either goes through the browser,
+// at /auth/passkey/register and /auth/{provider}/login?add.
+service AccountService {
+  // ListWaysIn returns the caller's passkeys and linked identities.
+  rpc ListWaysIn(ListWaysInRequest) returns (ListWaysInResponse) {
+    option (mcp) = {hidden_because: "Only people manage how they sign in."};
+  }
+  // RenamePasskey changes the name of one of the caller's passkeys.
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse) {
+    option (mcp) = {hidden_because: "Only people manage how they sign in."};
+  }
+  // RemovePasskey removes one of the caller's passkeys, unless it's their
+  // last way to sign in.
+  rpc RemovePasskey(RemovePasskeyRequest) returns (RemovePasskeyResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in."};
+  }
+  // UnlinkIdentity removes one of the caller's identities, unless it's their
+  // last way to sign in.
+  rpc UnlinkIdentity(UnlinkIdentityRequest) returns (UnlinkIdentityResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in."};
+  }
+}
+
+message Passkey {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // Unset if it was never used to sign in.
+  google.protobuf.Timestamp last_used_at = 4;
+}
+
+// An identity at a sign-in provider that signs the caller in.
+message LinkedIdentity {
+  string id = 1;
+  // The provider's issuer, or its name for identities from before Glint
+  // kept issuers.
+  string issuer = 2;
+  // The email the provider last gave.
+  string email = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp last_used_at = 5;
+}
+
+message ListWaysInRequest {}
+
+message ListWaysInResponse {
+  repeated Passkey passkeys = 1;
+  repeated LinkedIdentity identities = 2;
+}
+
+message RenamePasskeyRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message RenamePasskeyResponse {
+  Passkey passkey = 1;
+}
+
+message RemovePasskeyRequest {
+  string id = 1;
+}
+
+message RemovePasskeyResponse {}
+
+message UnlinkIdentityRequest {
+  string id = 1;
+}
+
+message UnlinkIdentityResponse {}
