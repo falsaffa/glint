@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/identity_provider.proto.
  */
 export const file_glint_v1_identity_provider: GenFile = /*@__PURE__*/
-  fileDesc("CiBnbGludC92MS9pZGVudGl0eV9wcm92aWRlci5wcm90bxIIZ2xpbnQudjEiywEKEElkZW50aXR5UHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZpc3N1ZXIYAyABKAkSEQoJY2xpZW50X2lkGAQgASgJEg8KB2VuYWJsZWQYBSABKAgSFAoMY2FsbGJhY2tfdXJsGAYgASgJEg4KBnBlb3BsZRgHIAEoBRITCgtvbmx5X3dheV9pbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIeChxMaXN0SWRlbnRpdHlQcm92aWRlcnNSZXF1ZXN0ImUKHUxpc3RJZGVudGl0eVByb3ZpZGVyc1Jlc3BvbnNlEi0KCXByb3ZpZGVycxgBIAMoCzIaLmdsaW50LnYxLklkZW50aXR5UHJvdmlkZXISFQoNY2FsbGJhY2tfYmFzZRgCIAEoCSJzCh1DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBmlzc3VlchgDIAEoCRIRCgljbGllbnRfaWQYBCABKAkSFQoNY2xpZW50X3NlY3JldBgFIAEoCSJOCh5DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2USLAoIcHJvdmlkZXIYASABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIosBCh1VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCWNsaWVudF9pZBgDIAEoCRIaCg1jbGllbnRfc2VjcmV0GAQgASgJSACIAQESDwoHZW5hYmxlZBgFIAEoCEIQCg5fY2xpZW50X3NlY3JldCJOCh5VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2USLAoIcHJvdmlkZXIYASABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIisKHURlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgJIiAKHkRlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZTL3BAoXSWRlbnRpdHlQcm92aWRlclNlcnZpY2USjQEKFUxpc3RJZGVudGl0eVByb3ZpZGVycxImLmdsaW50LnYxLkxpc3RJZGVudGl0eVByb3ZpZGVyc1JlcXVlc3QaJy5nbGludC52MS5MaXN0SWRlbnRpdHlQcm92aWRlcnNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SlwEKFkNyZWF0ZUlkZW50aXR5UHJvdmlkZXISJy5nbGludC52MS5DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBooLmdsaW50LnYxLkNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZSIqirUYJhIkSXQgY2hhbmdlcyB3aG8gY2FuIHNpZ24gaW4gdG8gR2xpbnQuEpcBChZVcGRhdGVJZGVudGl0eVByb3ZpZGVyEicuZ2xpbnQudjEuVXBkYXRlSWRlbnRpdHlQcm92aWRlclJlcXVlc3QaKC5nbGludC52MS5VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2UiKoq1GCYSJEl0IGNoYW5nZXMgd2hvIGNhbiBzaWduIGluIHRvIEdsaW50LhKXAQoWRGVsZXRlSWRlbnRpdHlQcm92aWRlchInLmdsaW50LnYxLkRlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0GiguZ2xpbnQudjEuRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("CiBnbGludC92MS9pZGVudGl0eV9wcm92aWRlci5wcm90bxIIZ2xpbnQudjEijAIKEElkZW50aXR5UHJvdmlkZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZpc3N1ZXIYAyABKAkSEQoJY2xpZW50X2lkGAQgASgJEg8KB2VuYWJsZWQYBSABKAgSFAoMY2FsbGJhY2tfdXJsGAYgASgJEg4KBnBlb3BsZRgHIAEoBRITCgtvbmx5X3dheV9pbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxzY2ltX2VuYWJsZWQYCiABKAgSEwoLc2NpbV9wZW9wbGUYCyABKAUSFAoMc2NpbV9wcm9ibGVtGAwgASgJIh4KHExpc3RJZGVudGl0eVByb3ZpZGVyc1JlcXVlc3QidwodTGlzdElkZW50aXR5UHJvdmlkZXJzUmVzcG9uc2USLQoJcHJvdmlkZXJzGAEgAygLMhouZ2xpbnQudjEuSWRlbnRpdHlQcm92aWRlchIVCg1jYWxsYmFja19iYXNlGAIgASgJEhAKCHNjaW1fdXJsGAMgASgJInMKHUNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGaXNzdWVyGAMgASgJEhEKCWNsaWVudF9pZBgEIAEoCRIVCg1jbGllbnRfc2VjcmV0GAUgASgJIk4KHkNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZRIsCghwcm92aWRlchgBIAEoCzIaLmdsaW50LnYxLklkZW50aXR5UHJvdmlkZXIiiwEKHVVwZGF0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJY2xpZW50X2lkGAMgASgJEhoKDWNsaWVudF9zZWNyZXQYBCABKAlIAIgBARIPCgdlbmFibGVkGAUgASgIQhAKDl9jbGllbnRfc2VjcmV0Ik4KHlVwZGF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZRIsCghwcm92aWRlchgBIAEoCzIaLmdsaW50LnYxLklkZW50aXR5UHJvdmlkZXIiKwodRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlcXVlc3QSCgoCaWQYASABKAkiIAoeRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlc3BvbnNlIh4KEFNldFVwU2NpbVJlcXVlc3QSCgoCaWQYASABKAkiYgoRU2V0VXBTY2ltUmVzcG9uc2USDQoFdG9rZW4YASABKAkSEAoIc2NpbV91cmwYAiABKAkSLAoIcHJvdmlkZXIYAyABKAsyGi5nbGludC52MS5JZGVudGl0eVByb3ZpZGVyIiAKElR1cm5PZmZTY2ltUmVxdWVzdBIKCgJpZBgBIAEoCSJDChNUdXJuT2ZmU2NpbVJlc3BvbnNlEiwKCHByb3ZpZGVyGAEgASgLMhouZ2xpbnQudjEuSWRlbnRpdHlQcm92aWRlcjLhBgoXSWRlbnRpdHlQcm92aWRlclNlcnZpY2USjQEKFUxpc3RJZGVudGl0eVByb3ZpZGVycxImLmdsaW50LnYxLkxpc3RJZGVudGl0eVByb3ZpZGVyc1JlcXVlc3QaJy5nbGludC52MS5MaXN0SWRlbnRpdHlQcm92aWRlcnNSZXNwb25zZSIjirUYHxIdT25seSBwZW9wbGUgYWRtaW5pc3RlciBHbGludC4SlwEKFkNyZWF0ZUlkZW50aXR5UHJvdmlkZXISJy5nbGludC52MS5DcmVhdGVJZGVudGl0eVByb3ZpZGVyUmVxdWVzdBooLmdsaW50LnYxLkNyZWF0ZUlkZW50aXR5UHJvdmlkZXJSZXNwb25zZSIqirUYJhIkSXQgY2hhbmdlcyB3aG8gY2FuIHNpZ24gaW4gdG8gR2xpbnQuEpcBChZVcGRhdGVJZGVudGl0eVByb3ZpZGVyEicuZ2xpbnQudjEuVXBkYXRlSWRlbnRpdHlQcm92aWRlclJlcXVlc3QaKC5nbGludC52MS5VcGRhdGVJZGVudGl0eVByb3ZpZGVyUmVzcG9uc2UiKoq1GCYSJEl0IGNoYW5nZXMgd2hvIGNhbiBzaWduIGluIHRvIEdsaW50LhKXAQoWRGVsZXRlSWRlbnRpdHlQcm92aWRlchInLmdsaW50LnYxLkRlbGV0ZUlkZW50aXR5UHJvdmlkZXJSZXF1ZXN0GiguZ2xpbnQudjEuRGVsZXRlSWRlbnRpdHlQcm92aWRlclJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4ScAoJU2V0VXBTY2ltEhouZ2xpbnQudjEuU2V0VXBTY2ltUmVxdWVzdBobLmdsaW50LnYxLlNldFVwU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC4SdgoLVHVybk9mZlNjaW0SHC5nbGludC52MS5UdXJuT2ZmU2NpbVJlcXVlc3QaHS5nbGludC52MS5UdXJuT2ZmU2NpbVJlc3BvbnNlIiqKtRgmEiRJdCBjaGFuZ2VzIHdobyBjYW4gc2lnbiBpbiB0byBHbGludC5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.IdentityProvider
@@ -74,6 +74,27 @@ export type IdentityProvider = Message<"glint.v1.IdentityProvider"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 9;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * scim_enabled is whether it has a SCIM token.
+   *
+   * @generated from field: bool scim_enabled = 10;
+   */
+  scimEnabled: boolean;
+
+  /**
+   * scim_people is how many people it manages through SCIM.
+   *
+   * @generated from field: int32 scim_people = 11;
+   */
+  scimPeople: number;
+
+  /**
+   * scim_problem is something SCIM couldn't do, until it next changes someone.
+   *
+   * @generated from field: string scim_problem = 12;
+   */
+  scimProblem: string;
 };
 
 /**
@@ -112,6 +133,13 @@ export type ListIdentityProvidersResponse = Message<"glint.v1.ListIdentityProvid
    * @generated from field: string callback_base = 2;
    */
   callbackBase: string;
+
+  /**
+   * scim_url is where providers send SCIM requests.
+   *
+   * @generated from field: string scim_url = 3;
+   */
+  scimUrl: string;
 };
 
 /**
@@ -264,9 +292,89 @@ export const DeleteIdentityProviderResponseSchema: GenMessage<DeleteIdentityProv
   messageDesc(file_glint_v1_identity_provider, 8);
 
 /**
+ * @generated from message glint.v1.SetUpScimRequest
+ */
+export type SetUpScimRequest = Message<"glint.v1.SetUpScimRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message glint.v1.SetUpScimRequest.
+ * Use `create(SetUpScimRequestSchema)` to create a new message.
+ */
+export const SetUpScimRequestSchema: GenMessage<SetUpScimRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_identity_provider, 9);
+
+/**
+ * @generated from message glint.v1.SetUpScimResponse
+ */
+export type SetUpScimResponse = Message<"glint.v1.SetUpScimResponse"> & {
+  /**
+   * token is what the provider sends, as a bearer token. Glint keeps only its hash.
+   *
+   * @generated from field: string token = 1;
+   */
+  token: string;
+
+  /**
+   * @generated from field: string scim_url = 2;
+   */
+  scimUrl: string;
+
+  /**
+   * @generated from field: glint.v1.IdentityProvider provider = 3;
+   */
+  provider?: IdentityProvider | undefined;
+};
+
+/**
+ * Describes the message glint.v1.SetUpScimResponse.
+ * Use `create(SetUpScimResponseSchema)` to create a new message.
+ */
+export const SetUpScimResponseSchema: GenMessage<SetUpScimResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_identity_provider, 10);
+
+/**
+ * @generated from message glint.v1.TurnOffScimRequest
+ */
+export type TurnOffScimRequest = Message<"glint.v1.TurnOffScimRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message glint.v1.TurnOffScimRequest.
+ * Use `create(TurnOffScimRequestSchema)` to create a new message.
+ */
+export const TurnOffScimRequestSchema: GenMessage<TurnOffScimRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_identity_provider, 11);
+
+/**
+ * @generated from message glint.v1.TurnOffScimResponse
+ */
+export type TurnOffScimResponse = Message<"glint.v1.TurnOffScimResponse"> & {
+  /**
+   * @generated from field: glint.v1.IdentityProvider provider = 1;
+   */
+  provider?: IdentityProvider | undefined;
+};
+
+/**
+ * Describes the message glint.v1.TurnOffScimResponse.
+ * Use `create(TurnOffScimResponseSchema)` to create a new message.
+ */
+export const TurnOffScimResponseSchema: GenMessage<TurnOffScimResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_identity_provider, 12);
+
+/**
  * IdentityProviderService is how Admins set up the OpenID Connect providers
  * people may sign in with, in Settings › Sign-in. Changes apply to the next
- * sign-in. It never returns a client secret.
+ * sign-in. It never returns a client secret, or a SCIM token after it's made.
  *
  * @generated from service glint.v1.IdentityProviderService
  */
@@ -314,6 +422,29 @@ export const IdentityProviderService: GenService<{
     methodKind: "unary";
     input: typeof DeleteIdentityProviderRequestSchema;
     output: typeof DeleteIdentityProviderResponseSchema;
+  },
+  /**
+   * SetUpScim makes the token a provider uses to tell Glint who joined,
+   * changed, and left, through SCIM at scim_url. It's shown only this once,
+   * and replaces any token the provider had.
+   *
+   * @generated from rpc glint.v1.IdentityProviderService.SetUpScim
+   */
+  setUpScim: {
+    methodKind: "unary";
+    input: typeof SetUpScimRequestSchema;
+    output: typeof SetUpScimResponseSchema;
+  },
+  /**
+   * TurnOffScim deletes a provider's SCIM token. The people it managed keep
+   * their accounts as they are.
+   *
+   * @generated from rpc glint.v1.IdentityProviderService.TurnOffScim
+   */
+  turnOffScim: {
+    methodKind: "unary";
+    input: typeof TurnOffScimRequestSchema;
+    output: typeof TurnOffScimResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_glint_v1_identity_provider, 0);

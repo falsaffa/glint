@@ -30,8 +30,10 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/idp"
+	"github.com/falsaffa/glint/backend/internal/scim"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
+	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
 )
@@ -141,7 +143,11 @@ func newApp(t *testing.T) *app {
 	providers := addProvider(t, pool, provider)
 	a := auth.New(auth.NewStore(pool), base, providers)
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
-	services := server.Services{IdentityProviders: &idp.Service{Store: providers, BaseURL: base}}
+	services := server.Services{
+		IdentityProviders: &idp.Service{Store: providers, BaseURL: base},
+		Settings:          &settings.Service{Store: settings.NewStore(pool)},
+		SCIM:              scim.New(pool, providers, settings.NewStore(pool), base),
+	}
 	srv := server.New("", server.WithWebsite(server.API(a, services, ok, broken), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })

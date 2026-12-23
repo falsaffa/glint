@@ -21,6 +21,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
+	"github.com/falsaffa/glint/backend/internal/scim"
 	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/settings"
 )
@@ -36,9 +37,11 @@ type Services struct {
 	Settings *settings.Service
 	// IdentityProviders are set up in Settings › Sign-in.
 	IdentityProviders *idp.Service
-	Content           *content.Service
-	Bookmarks         *bookmarks.Service
-	Search            *search.Service
+	// SCIM is how identity providers say who joined, changed, and left.
+	SCIM      *scim.Server
+	Content   *content.Service
+	Bookmarks *bookmarks.Service
+	Search    *search.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -86,6 +89,10 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 	if services.Apps != nil {
 		services.Apps.Register(mux)
 	}
+	// It needs a provider's SCIM token instead of a session.
+	if services.SCIM != nil {
+		mux.Handle(scim.Path, services.SCIM.Handler())
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if !passes(r.Context(), "database", database) || !passes(r.Context(), "queue", queue) {
 			http.Error(w, "unhealthy", http.StatusServiceUnavailable)
@@ -102,7 +109,7 @@ func WithWebsite(api http.Handler, web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
 	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" ||
-			r.URL.Path == appauth.MetadataPath || r.URL.Path == appauth.TokenPath {
+			r.URL.Path == appauth.MetadataPath || r.URL.Path == appauth.TokenPath || strings.HasPrefix(r.URL.Path, scim.Path) {
 			api.ServeHTTP(w, r)
 			return
 		}

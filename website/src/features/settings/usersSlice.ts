@@ -45,6 +45,8 @@ export interface Account {
   identities: number;
   /** The issuers of their identities, oldest first. */
   identityIssuers: string[];
+  /** The identity providers that can deactivate them through SCIM. */
+  managedBy: string[];
 }
 
 export interface Invitation {
@@ -74,6 +76,7 @@ export function toAccount(m: AccountMessage): Account {
     passkeys: m.passkeys,
     identities: m.identities,
     identityIssuers: [...m.identityIssuers],
+    managedBy: [...m.managedBy],
   };
 }
 

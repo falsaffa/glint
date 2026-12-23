@@ -4,6 +4,8 @@ package idp
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"regexp"
@@ -40,6 +42,11 @@ type Provider struct {
 	// People have an identity at it, and OnlyWayIn of them have no other way in.
 	People    int
 	OnlyWayIn int
+	// SCIMEnabled is whether it has a SCIM token, and SCIMPeople are those it
+	// manages through SCIM. SCIMProblem is something SCIM couldn't do.
+	SCIMEnabled bool
+	SCIMPeople  int
+	SCIMProblem string
 }
 
 // Store keeps identity providers, with their client secrets sealed.
@@ -82,11 +89,15 @@ const providerColumns = `p.id, p.name, p.issuer, p.client_id, p.enabled, p.creat
 	(SELECT count(DISTINCT i.user_id) FROM identities i WHERE i.issuer = p.issuer),
 	(SELECT count(DISTINCT i.user_id) FROM identities i WHERE i.issuer = p.issuer
 		AND NOT EXISTS (SELECT 1 FROM passkeys k WHERE k.user_id = i.user_id)
-		AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.user_id = i.user_id AND o.issuer <> p.issuer))`
+		AND NOT EXISTS (SELECT 1 FROM identities o WHERE o.user_id = i.user_id AND o.issuer <> p.issuer)),
+	p.scim_token_hash IS NOT NULL,
+	(SELECT count(*) FROM scim_links l WHERE l.provider_id = p.id AND NOT l.removed),
+	p.scim_problem`
 
 func scanProvider(row pgx.Row) (Provider, error) {
 	var p Provider
-	err := row.Scan(&p.ID, &p.Name, &p.Issuer, &p.ClientID, &p.Enabled, &p.CreatedAt, &p.People, &p.OnlyWayIn)
+	err := row.Scan(&p.ID, &p.Name, &p.Issuer, &p.ClientID, &p.Enabled, &p.CreatedAt, &p.People, &p.OnlyWayIn,
+		&p.SCIMEnabled, &p.SCIMPeople, &p.SCIMProblem)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Provider{}, ErrNotFound
 	}
@@ -194,4 +205,61 @@ func (s *Store) Delete(ctx context.Context, id, by string) error {
 		}
 		return nil
 	})
+}
+
+// scimTokenPrefix starts every SCIM token, so one is easy to recognize if it leaks.
+const scimTokenPrefix = "glint_scim_"
+
+func hashToken(token string) []byte {
+	sum := sha256.Sum256([]byte(token))
+	return sum[:]
+}
+
+// SetUpSCIM makes a provider a new SCIM token, which replaces any it had. Only
+// its hash is kept.
+func (s *Store) SetUpSCIM(ctx context.Context, id string) (string, Provider, error) {
+	token := scimTokenPrefix + rand.Text() + rand.Text()
+	tag, err := s.pool.Exec(ctx, `UPDATE identity_providers SET scim_token_hash = $2, updated_at = now() WHERE id = $1`, id, hashToken(token))
+	if err != nil {
+		return "", Provider{}, fmt.Errorf("make SCIM token: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return "", Provider{}, ErrNotFound
+	}
+	p, err := s.get(ctx, id)
+	return token, p, err
+}
+
+// TurnOffSCIM deletes a provider's SCIM token.
+func (s *Store) TurnOffSCIM(ctx context.Context, id string) (Provider, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE identity_providers SET scim_token_hash = NULL, scim_problem = '', updated_at = now() WHERE id = $1`, id)
+	if err != nil {
+		return Provider{}, fmt.Errorf("turn off SCIM: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return Provider{}, ErrNotFound
+	}
+	return s.get(ctx, id)
+}
+
+// SCIMProvider returns the ID of the provider a SCIM token is for, or
+// ErrNotFound. A provider that's off still manages its people.
+func (s *Store) SCIMProvider(ctx context.Context, token string) (string, error) {
+	if !strings.HasPrefix(token, scimTokenPrefix) {
+		return "", ErrNotFound
+	}
+	var id string
+	err := s.pool.QueryRow(ctx, `SELECT id FROM identity_providers WHERE scim_token_hash = $1`, hashToken(token)).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return id, err
+}
+
+// SetSCIMProblem records what SCIM couldn't do, or clears it with "".
+func (s *Store) SetSCIMProblem(ctx context.Context, id, problem string) error {
+	if _, err := s.pool.Exec(ctx, `UPDATE identity_providers SET scim_problem = $2 WHERE id = $1 AND scim_problem <> $2`, id, problem); err != nil {
+		return fmt.Errorf("record SCIM problem: %w", err)
+	}
+	return nil
 }

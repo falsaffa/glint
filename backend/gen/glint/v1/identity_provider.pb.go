@@ -37,8 +37,14 @@ type IdentityProvider struct {
 	// people is how many people have an identity at it.
 	People int32 `protobuf:"varint,7,opt,name=people,proto3" json:"people,omitempty"`
 	// only_way_in is how many of them have no passkey and no other identity.
-	OnlyWayIn     int32                  `protobuf:"varint,8,opt,name=only_way_in,json=onlyWayIn,proto3" json:"only_way_in,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	OnlyWayIn int32                  `protobuf:"varint,8,opt,name=only_way_in,json=onlyWayIn,proto3" json:"only_way_in,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// scim_enabled is whether it has a SCIM token.
+	ScimEnabled bool `protobuf:"varint,10,opt,name=scim_enabled,json=scimEnabled,proto3" json:"scim_enabled,omitempty"`
+	// scim_people is how many people it manages through SCIM.
+	ScimPeople int32 `protobuf:"varint,11,opt,name=scim_people,json=scimPeople,proto3" json:"scim_people,omitempty"`
+	// scim_problem is something SCIM couldn't do, until it next changes someone.
+	ScimProblem   string `protobuf:"bytes,12,opt,name=scim_problem,json=scimProblem,proto3" json:"scim_problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -136,6 +142,27 @@ func (x *IdentityProvider) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *IdentityProvider) GetScimEnabled() bool {
+	if x != nil {
+		return x.ScimEnabled
+	}
+	return false
+}
+
+func (x *IdentityProvider) GetScimPeople() int32 {
+	if x != nil {
+		return x.ScimPeople
+	}
+	return 0
+}
+
+func (x *IdentityProvider) GetScimProblem() string {
+	if x != nil {
+		return x.ScimProblem
+	}
+	return ""
+}
+
 type ListIdentityProvidersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -177,7 +204,9 @@ type ListIdentityProvidersResponse struct {
 	Providers []*IdentityProvider    `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
 	// callback_base is the callback with no ID yet, such as
 	// https://glint.example.com/auth/oidc/, for showing one before it's added.
-	CallbackBase  string `protobuf:"bytes,2,opt,name=callback_base,json=callbackBase,proto3" json:"callback_base,omitempty"`
+	CallbackBase string `protobuf:"bytes,2,opt,name=callback_base,json=callbackBase,proto3" json:"callback_base,omitempty"`
+	// scim_url is where providers send SCIM requests.
+	ScimUrl       string `protobuf:"bytes,3,opt,name=scim_url,json=scimUrl,proto3" json:"scim_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -222,6 +251,13 @@ func (x *ListIdentityProvidersResponse) GetProviders() []*IdentityProvider {
 func (x *ListIdentityProvidersResponse) GetCallbackBase() string {
 	if x != nil {
 		return x.CallbackBase
+	}
+	return ""
+}
+
+func (x *ListIdentityProvidersResponse) GetScimUrl() string {
+	if x != nil {
+		return x.ScimUrl
 	}
 	return ""
 }
@@ -548,11 +584,204 @@ func (*DeleteIdentityProviderResponse) Descriptor() ([]byte, []int) {
 	return file_glint_v1_identity_provider_proto_rawDescGZIP(), []int{8}
 }
 
+type SetUpScimRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetUpScimRequest) Reset() {
+	*x = SetUpScimRequest{}
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetUpScimRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetUpScimRequest) ProtoMessage() {}
+
+func (x *SetUpScimRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetUpScimRequest.ProtoReflect.Descriptor instead.
+func (*SetUpScimRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_identity_provider_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SetUpScimRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type SetUpScimResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// token is what the provider sends, as a bearer token. Glint keeps only its hash.
+	Token         string            `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	ScimUrl       string            `protobuf:"bytes,2,opt,name=scim_url,json=scimUrl,proto3" json:"scim_url,omitempty"`
+	Provider      *IdentityProvider `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetUpScimResponse) Reset() {
+	*x = SetUpScimResponse{}
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetUpScimResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetUpScimResponse) ProtoMessage() {}
+
+func (x *SetUpScimResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetUpScimResponse.ProtoReflect.Descriptor instead.
+func (*SetUpScimResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_identity_provider_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SetUpScimResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *SetUpScimResponse) GetScimUrl() string {
+	if x != nil {
+		return x.ScimUrl
+	}
+	return ""
+}
+
+func (x *SetUpScimResponse) GetProvider() *IdentityProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
+type TurnOffScimRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnOffScimRequest) Reset() {
+	*x = TurnOffScimRequest{}
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnOffScimRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnOffScimRequest) ProtoMessage() {}
+
+func (x *TurnOffScimRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnOffScimRequest.ProtoReflect.Descriptor instead.
+func (*TurnOffScimRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_identity_provider_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *TurnOffScimRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type TurnOffScimResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *IdentityProvider      `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnOffScimResponse) Reset() {
+	*x = TurnOffScimResponse{}
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnOffScimResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnOffScimResponse) ProtoMessage() {}
+
+func (x *TurnOffScimResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_identity_provider_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnOffScimResponse.ProtoReflect.Descriptor instead.
+func (*TurnOffScimResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_identity_provider_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *TurnOffScimResponse) GetProvider() *IdentityProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return nil
+}
+
 var File_glint_v1_identity_provider_proto protoreflect.FileDescriptor
 
 const file_glint_v1_identity_provider_proto_rawDesc = "" +
 	"\n" +
-	" glint/v1/identity_provider.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x02\n" +
+	" glint/v1/identity_provider.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x82\x03\n" +
 	"\x10IdentityProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -563,11 +792,17 @@ const file_glint_v1_identity_provider_proto_rawDesc = "" +
 	"\x06people\x18\a \x01(\x05R\x06people\x12\x1e\n" +
 	"\vonly_way_in\x18\b \x01(\x05R\tonlyWayIn\x129\n" +
 	"\n" +
-	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x1e\n" +
-	"\x1cListIdentityProvidersRequest\"~\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12!\n" +
+	"\fscim_enabled\x18\n" +
+	" \x01(\bR\vscimEnabled\x12\x1f\n" +
+	"\vscim_people\x18\v \x01(\x05R\n" +
+	"scimPeople\x12!\n" +
+	"\fscim_problem\x18\f \x01(\tR\vscimProblem\"\x1e\n" +
+	"\x1cListIdentityProvidersRequest\"\x99\x01\n" +
 	"\x1dListIdentityProvidersResponse\x128\n" +
 	"\tproviders\x18\x01 \x03(\v2\x1a.glint.v1.IdentityProviderR\tproviders\x12#\n" +
-	"\rcallback_base\x18\x02 \x01(\tR\fcallbackBase\"\x9d\x01\n" +
+	"\rcallback_base\x18\x02 \x01(\tR\fcallbackBase\x12\x19\n" +
+	"\bscim_url\x18\x03 \x01(\tR\ascimUrl\"\x9d\x01\n" +
 	"\x1dCreateIdentityProviderRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -587,12 +822,24 @@ const file_glint_v1_identity_provider_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\v2\x1a.glint.v1.IdentityProviderR\bprovider\"/\n" +
 	"\x1dDeleteIdentityProviderRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\" \n" +
-	"\x1eDeleteIdentityProviderResponse2\xf7\x04\n" +
+	"\x1eDeleteIdentityProviderResponse\"\"\n" +
+	"\x10SetUpScimRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"|\n" +
+	"\x11SetUpScimResponse\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12\x19\n" +
+	"\bscim_url\x18\x02 \x01(\tR\ascimUrl\x126\n" +
+	"\bprovider\x18\x03 \x01(\v2\x1a.glint.v1.IdentityProviderR\bprovider\"$\n" +
+	"\x12TurnOffScimRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"M\n" +
+	"\x13TurnOffScimResponse\x126\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1a.glint.v1.IdentityProviderR\bprovider2\xe1\x06\n" +
 	"\x17IdentityProviderService\x12\x8d\x01\n" +
 	"\x15ListIdentityProviders\x12&.glint.v1.ListIdentityProvidersRequest\x1a'.glint.v1.ListIdentityProvidersResponse\"#\x8a\xb5\x18\x1f\x12\x1dOnly people administer Glint.\x12\x97\x01\n" +
 	"\x16CreateIdentityProvider\x12'.glint.v1.CreateIdentityProviderRequest\x1a(.glint.v1.CreateIdentityProviderResponse\"*\x8a\xb5\x18&\x12$It changes who can sign in to Glint.\x12\x97\x01\n" +
 	"\x16UpdateIdentityProvider\x12'.glint.v1.UpdateIdentityProviderRequest\x1a(.glint.v1.UpdateIdentityProviderResponse\"*\x8a\xb5\x18&\x12$It changes who can sign in to Glint.\x12\x97\x01\n" +
-	"\x16DeleteIdentityProvider\x12'.glint.v1.DeleteIdentityProviderRequest\x1a(.glint.v1.DeleteIdentityProviderResponse\"*\x8a\xb5\x18&\x12$It changes who can sign in to Glint.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x16DeleteIdentityProvider\x12'.glint.v1.DeleteIdentityProviderRequest\x1a(.glint.v1.DeleteIdentityProviderResponse\"*\x8a\xb5\x18&\x12$It changes who can sign in to Glint.\x12p\n" +
+	"\tSetUpScim\x12\x1a.glint.v1.SetUpScimRequest\x1a\x1b.glint.v1.SetUpScimResponse\"*\x8a\xb5\x18&\x12$It changes who can sign in to Glint.\x12v\n" +
+	"\vTurnOffScim\x12\x1c.glint.v1.TurnOffScimRequest\x1a\x1d.glint.v1.TurnOffScimResponse\"*\x8a\xb5\x18&\x12$It changes who can sign in to Glint.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_identity_provider_proto_rawDescOnce sync.Once
@@ -606,7 +853,7 @@ func file_glint_v1_identity_provider_proto_rawDescGZIP() []byte {
 	return file_glint_v1_identity_provider_proto_rawDescData
 }
 
-var file_glint_v1_identity_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_glint_v1_identity_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_glint_v1_identity_provider_proto_goTypes = []any{
 	(*IdentityProvider)(nil),               // 0: glint.v1.IdentityProvider
 	(*ListIdentityProvidersRequest)(nil),   // 1: glint.v1.ListIdentityProvidersRequest
@@ -617,26 +864,36 @@ var file_glint_v1_identity_provider_proto_goTypes = []any{
 	(*UpdateIdentityProviderResponse)(nil), // 6: glint.v1.UpdateIdentityProviderResponse
 	(*DeleteIdentityProviderRequest)(nil),  // 7: glint.v1.DeleteIdentityProviderRequest
 	(*DeleteIdentityProviderResponse)(nil), // 8: glint.v1.DeleteIdentityProviderResponse
-	(*timestamppb.Timestamp)(nil),          // 9: google.protobuf.Timestamp
+	(*SetUpScimRequest)(nil),               // 9: glint.v1.SetUpScimRequest
+	(*SetUpScimResponse)(nil),              // 10: glint.v1.SetUpScimResponse
+	(*TurnOffScimRequest)(nil),             // 11: glint.v1.TurnOffScimRequest
+	(*TurnOffScimResponse)(nil),            // 12: glint.v1.TurnOffScimResponse
+	(*timestamppb.Timestamp)(nil),          // 13: google.protobuf.Timestamp
 }
 var file_glint_v1_identity_provider_proto_depIdxs = []int32{
-	9, // 0: glint.v1.IdentityProvider.created_at:type_name -> google.protobuf.Timestamp
-	0, // 1: glint.v1.ListIdentityProvidersResponse.providers:type_name -> glint.v1.IdentityProvider
-	0, // 2: glint.v1.CreateIdentityProviderResponse.provider:type_name -> glint.v1.IdentityProvider
-	0, // 3: glint.v1.UpdateIdentityProviderResponse.provider:type_name -> glint.v1.IdentityProvider
-	1, // 4: glint.v1.IdentityProviderService.ListIdentityProviders:input_type -> glint.v1.ListIdentityProvidersRequest
-	3, // 5: glint.v1.IdentityProviderService.CreateIdentityProvider:input_type -> glint.v1.CreateIdentityProviderRequest
-	5, // 6: glint.v1.IdentityProviderService.UpdateIdentityProvider:input_type -> glint.v1.UpdateIdentityProviderRequest
-	7, // 7: glint.v1.IdentityProviderService.DeleteIdentityProvider:input_type -> glint.v1.DeleteIdentityProviderRequest
-	2, // 8: glint.v1.IdentityProviderService.ListIdentityProviders:output_type -> glint.v1.ListIdentityProvidersResponse
-	4, // 9: glint.v1.IdentityProviderService.CreateIdentityProvider:output_type -> glint.v1.CreateIdentityProviderResponse
-	6, // 10: glint.v1.IdentityProviderService.UpdateIdentityProvider:output_type -> glint.v1.UpdateIdentityProviderResponse
-	8, // 11: glint.v1.IdentityProviderService.DeleteIdentityProvider:output_type -> glint.v1.DeleteIdentityProviderResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	13, // 0: glint.v1.IdentityProvider.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 1: glint.v1.ListIdentityProvidersResponse.providers:type_name -> glint.v1.IdentityProvider
+	0,  // 2: glint.v1.CreateIdentityProviderResponse.provider:type_name -> glint.v1.IdentityProvider
+	0,  // 3: glint.v1.UpdateIdentityProviderResponse.provider:type_name -> glint.v1.IdentityProvider
+	0,  // 4: glint.v1.SetUpScimResponse.provider:type_name -> glint.v1.IdentityProvider
+	0,  // 5: glint.v1.TurnOffScimResponse.provider:type_name -> glint.v1.IdentityProvider
+	1,  // 6: glint.v1.IdentityProviderService.ListIdentityProviders:input_type -> glint.v1.ListIdentityProvidersRequest
+	3,  // 7: glint.v1.IdentityProviderService.CreateIdentityProvider:input_type -> glint.v1.CreateIdentityProviderRequest
+	5,  // 8: glint.v1.IdentityProviderService.UpdateIdentityProvider:input_type -> glint.v1.UpdateIdentityProviderRequest
+	7,  // 9: glint.v1.IdentityProviderService.DeleteIdentityProvider:input_type -> glint.v1.DeleteIdentityProviderRequest
+	9,  // 10: glint.v1.IdentityProviderService.SetUpScim:input_type -> glint.v1.SetUpScimRequest
+	11, // 11: glint.v1.IdentityProviderService.TurnOffScim:input_type -> glint.v1.TurnOffScimRequest
+	2,  // 12: glint.v1.IdentityProviderService.ListIdentityProviders:output_type -> glint.v1.ListIdentityProvidersResponse
+	4,  // 13: glint.v1.IdentityProviderService.CreateIdentityProvider:output_type -> glint.v1.CreateIdentityProviderResponse
+	6,  // 14: glint.v1.IdentityProviderService.UpdateIdentityProvider:output_type -> glint.v1.UpdateIdentityProviderResponse
+	8,  // 15: glint.v1.IdentityProviderService.DeleteIdentityProvider:output_type -> glint.v1.DeleteIdentityProviderResponse
+	10, // 16: glint.v1.IdentityProviderService.SetUpScim:output_type -> glint.v1.SetUpScimResponse
+	12, // 17: glint.v1.IdentityProviderService.TurnOffScim:output_type -> glint.v1.TurnOffScimResponse
+	12, // [12:18] is the sub-list for method output_type
+	6,  // [6:12] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_identity_provider_proto_init() }
@@ -652,7 +909,7 @@ func file_glint_v1_identity_provider_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_identity_provider_proto_rawDesc), len(file_glint_v1_identity_provider_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

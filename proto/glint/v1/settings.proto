@@ -185,6 +185,8 @@ message Account {
   int32 identities = 9;
   // The issuers of their identities, oldest first, to name the providers.
   repeated string identity_issuers = 10;
+  // managed_by names the identity providers that manage them through SCIM.
+  repeated string managed_by = 11;
 }
 
 // A group's ID and name.

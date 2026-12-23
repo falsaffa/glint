@@ -365,6 +365,11 @@ function UserRow({
             </Badge>
           )}
         </Group>
+        {user.managedBy.length > 0 && (
+          <Text size="xs" c="dimmed">
+            Managed by {user.managedBy.join(' and ')}
+          </Text>
+        )}
       </Table.Td>
       <Table.Td>
         <Text size="sm">{user.email}</Text>

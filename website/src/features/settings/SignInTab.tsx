@@ -47,6 +47,7 @@ export function SignInTab() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<IdentityProvider | null>(null);
   const [removing, setRemoving] = useState<IdentityProvider | null>(null);
+  const [scim, setScim] = useState<IdentityProvider | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +81,16 @@ export function SignInTab() {
     }
   }
 
+  async function turnOffScim(provider: IdentityProvider) {
+    try {
+      await identityProviderClient.turnOffScim({ id: provider.id });
+      notifications.show({ message: `${provider.name} no longer manages anyone in Glint.` });
+      await load();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
   if (providers === null) {
     return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading identity providers" />;
   }
@@ -100,6 +111,13 @@ export function SignInTab() {
           {error}
         </Alert>
       )}
+      {providers
+        .filter((provider) => provider.scimProblem !== '')
+        .map((provider) => (
+          <Alert key={provider.id} color="orange" title={`${provider.name} couldn't make a change through SCIM`}>
+            {provider.scimProblem}
+          </Alert>
+        ))}
       {providers.length === 0 ? (
         <Text size="sm">No identity providers yet. People sign in with passkeys.</Text>
       ) : (
@@ -109,6 +127,7 @@ export function SignInTab() {
               <Table.Th>Provider</Table.Th>
               <Table.Th>Sign-in</Table.Th>
               <Table.Th>People</Table.Th>
+              <Table.Th>SCIM</Table.Th>
               <Table.Th aria-label="Actions" />
             </Table.Tr>
           </Table.Thead>
@@ -128,6 +147,9 @@ export function SignInTab() {
                   <Text size="sm">{people(provider.people)}</Text>
                 </Table.Td>
                 <Table.Td>
+                  <Text size="sm">{provider.scimEnabled ? `Manages ${people(provider.scimPeople)}` : 'Off'}</Text>
+                </Table.Td>
+                <Table.Td>
                   <Group justify="flex-end">
                     <Menu position="bottom-end">
                       <Menu.Target>
@@ -140,6 +162,16 @@ export function SignInTab() {
                         <Menu.Item onClick={() => void turn(provider, !provider.enabled)}>
                           {provider.enabled ? 'Turn off' : 'Turn on'}
                         </Menu.Item>
+                        <Menu.Divider />
+                        {provider.scimEnabled ? (
+                          <>
+                            <Menu.Item onClick={() => setScim(provider)}>Make a new SCIM token…</Menu.Item>
+                            <Menu.Item onClick={() => void turnOffScim(provider)}>Turn off SCIM</Menu.Item>
+                          </>
+                        ) : (
+                          <Menu.Item onClick={() => setScim(provider)}>Set up SCIM…</Menu.Item>
+                        )}
+                        <Menu.Divider />
                         <Menu.Item color="red" onClick={() => setRemoving(provider)}>
                           Remove…
                         </Menu.Item>
@@ -172,6 +204,12 @@ export function SignInTab() {
           await load();
         }}
       />
+      <ScimDialog
+        key={`scim-${scim?.id ?? ''}`}
+        provider={scim}
+        onClose={() => setScim(null)}
+        onMade={load}
+      />
       <RemoveDialog
         provider={removing}
         onClose={() => setRemoving(null)}
@@ -188,21 +226,7 @@ export function SignInTab() {
 function Callback({ url }: { url: string }) {
   return (
     <Stack gap={4}>
-      <Text size="sm" fw={500}>
-        Callback
-      </Text>
-      <Group gap="xs" wrap="nowrap">
-        <Text size="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }} aria-label="Callback">
-          {url}
-        </Text>
-        <CopyButton value={url}>
-          {({ copied, copy }) => (
-            <Button size="xs" variant={copied ? 'light' : 'default'} onClick={copy} style={{ flexShrink: 0 }}>
-              {copied ? 'Copied' : 'Copy'}
-            </Button>
-          )}
-        </CopyButton>
-      </Group>
+      <Copyable label="Callback" value={url} />
       <Text size="xs" c="dimmed">
         Register Glint at the provider as a web app with this callback, and the scopes openid, profile, and email.
       </Text>
@@ -453,6 +477,118 @@ function RemoveDialog({
           </Button>
         </Group>
       </Stack>
+    </Modal>
+  );
+}
+
+/** Copyable text, such as an address or a token to paste into the provider. */
+function Copyable({ label, value }: { label: string; value: string }) {
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={500}>
+        {label}
+      </Text>
+      <Group gap="xs" wrap="nowrap">
+        <Text size="sm" ff="monospace" style={{ overflowWrap: 'anywhere' }} aria-label={label}>
+          {value}
+        </Text>
+        <CopyButton value={value}>
+          {({ copied, copy }) => (
+            <Button size="xs" variant={copied ? 'light' : 'default'} onClick={copy} style={{ flexShrink: 0 }}>
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          )}
+        </CopyButton>
+      </Group>
+    </Stack>
+  );
+}
+
+/**
+ * Sets up SCIM for a provider, or replaces its token. The token is shown once,
+ * here, and never again.
+ */
+function ScimDialog({
+  provider,
+  onClose,
+  onMade,
+}: {
+  provider: IdentityProvider | null;
+  onClose: () => void;
+  onMade: () => Promise<void>;
+}) {
+  const [made, setMade] = useState<{ token: string; scimUrl: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const replacing = provider?.scimEnabled ?? false;
+
+  async function make() {
+    if (!provider) {
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const res = await identityProviderClient.setUpScim({ id: provider.id });
+      setMade({ token: res.token, scimUrl: res.scimUrl });
+      await onMade();
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      opened={provider !== null}
+      onClose={onClose}
+      title={replacing && !made ? `Make a new SCIM token for ${provider?.name ?? ''}?` : `SCIM for ${provider?.name ?? ''}`}
+      size="lg"
+    >
+      {made ? (
+        <Stack>
+          <Text size="sm">
+            In {provider?.name}&apos;s settings for Glint, turn on SCIM provisioning with this address and token.
+          </Text>
+          <Copyable label="SCIM address" value={made.scimUrl} />
+          <Copyable label="Token" value={made.token} />
+          <Alert color="orange" title="Copy the token now">
+            Glint keeps only a fingerprint of it, so it can&apos;t show it again.
+          </Alert>
+          <Group justify="flex-end">
+            <Button onClick={onClose}>Done</Button>
+          </Group>
+        </Stack>
+      ) : (
+        <Stack>
+          {replacing ? (
+            <Text size="sm">
+              The token {provider?.name} has stops working at once. It keeps managing the same people once it has the
+              new one.
+            </Text>
+          ) : (
+            <Text size="sm">
+              With SCIM, when someone is unassigned from Glint or leaves your company, {provider?.name} deactivates them
+              here, and signs them out. It manages only the people it assigns Glint to who already have an account,
+              matched by email. Admins can still deactivate anyone themselves.
+            </Text>
+          )}
+          {problem && (
+            <Alert color="red" title="Nothing changed">
+              {problem}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={() => void make()} loading={busy}>
+              {replacing ? 'Make a new token' : 'Make a token'}
+            </Button>
+          </Group>
+        </Stack>
+      )}
     </Modal>
   );
 }

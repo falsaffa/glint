@@ -1,6 +1,6 @@
 # Identity providers in settings
 
-Status: Building: step 1 of 3 is built
+Status: Building: steps 1 and 2 of 3 are built
 
 ## Goal
 
@@ -63,7 +63,7 @@ Passkeys, invitations, setup links, and sign-in links stay as they are.
 - **Deactivating:** `active: false`, or deleting them, deactivates the account. Their sessions end and their AI apps stop at once, as when an Admin deactivates someone. Glint never deletes an account, so what they made stays where it is.
 - **Reactivating:** `active: true` reactivates someone only if SCIM deactivated them. Someone an Admin deactivated stays deactivated.
 - **Changes:** a new name or email from the provider replaces the account's.
-- SCIM can't deactivate the last active Admin, just as an Admin can't. The provider gets an error, and Settings › Sign-in shows it until it's resolved.
+- SCIM can't deactivate the last active Admin, just as an Admin can't. The provider gets an error, and Settings › Sign-in shows it until SCIM next changes someone.
 - Settings › Users marks provisioned people and people linked to SCIM, so an Admin knows the provider manages them. An Admin can still change their role and groups.
 - SCIM only goes one way. Deactivating someone in Glint doesn't tell the provider.
 
@@ -103,16 +103,16 @@ Passkeys, invitations, setup links, and sign-in links stay as they are.
 
 - [x] An Admin adds an identity provider in Settings › Sign-in, and people sign in with it, with no restart.
 - [x] A provider Glint can't read, or whose issuer differs, isn't saved.
-- [ ] No API returns a client secret, or a SCIM token after it's made.
+- [x] No API returns a client secret, or a SCIM token after it's made.
 - [x] Turning a provider off refuses sign-ins with it at once. Removing one is refused when it's the Admin's own only way in.
 - [x] A code from one provider can't be redeemed at another.
 - [x] Glint refuses to start while a `GLINT_OIDC_*` or `GLINT_POCKETID_*` setting is set.
-- [ ] Deprovisioning someone at the provider deactivates them in Glint: their sessions and AI apps stop at once.
-- [ ] Reactivating at the provider undoes only SCIM's deactivation, never an Admin's.
+- [x] Deprovisioning someone at the provider deactivates them in Glint: their sessions and AI apps stop at once.
+- [x] Reactivating at the provider undoes only SCIM's deactivation, never an Admin's.
 - [ ] A provider that may add people adds someone new, who signs in with it with the provider's role and no invitation. One that may not adds no one.
-- [ ] A provider can't see or change people it didn't add or link, and can't deactivate the last Admin.
+- [x] A provider can't see or change people it didn't add or link, and can't deactivate the last Admin.
 - [ ] Okta and Microsoft Entra provision and deprovision a test user. (Run by hand, with their free developer accounts.)
-- [ ] Its main journeys have end-to-end tests: adding a provider and signing in with it, and SCIM deactivating someone.
+- [x] Its main journeys have end-to-end tests: adding a provider and signing in with it, and SCIM deactivating someone.
 
 ## Build Order
 

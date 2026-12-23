@@ -9,7 +9,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // IdentityProviderService is how Admins set up the OpenID Connect providers
 // people may sign in with, in Settings › Sign-in. Changes apply to the next
-// sign-in. It never returns a client secret.
+// sign-in. It never returns a client secret, or a SCIM token after it's made.
 service IdentityProviderService {
   // ListIdentityProviders lists every identity provider, on or off, in the
   // order they were added.
@@ -31,6 +31,17 @@ service IdentityProviderService {
   rpc DeleteIdentityProvider(DeleteIdentityProviderRequest) returns (DeleteIdentityProviderResponse) {
     option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
   }
+  // SetUpScim makes the token a provider uses to tell Glint who joined,
+  // changed, and left, through SCIM at scim_url. It's shown only this once,
+  // and replaces any token the provider had.
+  rpc SetUpScim(SetUpScimRequest) returns (SetUpScimResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
+  }
+  // TurnOffScim deletes a provider's SCIM token. The people it managed keep
+  // their accounts as they are.
+  rpc TurnOffScim(TurnOffScimRequest) returns (TurnOffScimResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
+  }
 }
 
 message IdentityProvider {
@@ -49,6 +60,12 @@ message IdentityProvider {
   // only_way_in is how many of them have no passkey and no other identity.
   int32 only_way_in = 8;
   google.protobuf.Timestamp created_at = 9;
+  // scim_enabled is whether it has a SCIM token.
+  bool scim_enabled = 10;
+  // scim_people is how many people it manages through SCIM.
+  int32 scim_people = 11;
+  // scim_problem is something SCIM couldn't do, until it next changes someone.
+  string scim_problem = 12;
 }
 
 message ListIdentityProvidersRequest {}
@@ -58,6 +75,8 @@ message ListIdentityProvidersResponse {
   // callback_base is the callback with no ID yet, such as
   // https://glint.example.com/auth/oidc/, for showing one before it's added.
   string callback_base = 2;
+  // scim_url is where providers send SCIM requests.
+  string scim_url = 3;
 }
 
 message CreateIdentityProviderRequest {
@@ -91,3 +110,22 @@ message DeleteIdentityProviderRequest {
 }
 
 message DeleteIdentityProviderResponse {}
+
+message SetUpScimRequest {
+  string id = 1;
+}
+
+message SetUpScimResponse {
+  // token is what the provider sends, as a bearer token. Glint keeps only its hash.
+  string token = 1;
+  string scim_url = 2;
+  IdentityProvider provider = 3;
+}
+
+message TurnOffScimRequest {
+  string id = 1;
+}
+
+message TurnOffScimResponse {
+  IdentityProvider provider = 1;
+}

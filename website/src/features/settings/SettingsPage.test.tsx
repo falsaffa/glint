@@ -73,6 +73,7 @@ const ada = {
   deactivated: false,
   groups: [],
   identityIssuers: [],
+  managedBy: [],
 };
 const ben = {
   id: 'u2',
@@ -83,6 +84,7 @@ const ben = {
   deactivated: false,
   groups: [{ id: 'g1', name: 'Finance' }],
   identityIssuers: [],
+  managedBy: [],
 };
 const cy = {
   id: 'i1',
@@ -246,6 +248,14 @@ test('inviting needs nothing set up beyond Glint', async () => {
   await renderSettings('/settings/users');
   expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Invite' })).disabled).toBe(false);
   expect(screen.queryByText("Inviting isn't set up")).toBeNull();
+});
+
+test('Users shows who an identity provider manages', async () => {
+  api.listUsers.mockResolvedValue({ users: [ada, { ...ben, managedBy: ['Acme SSO'] }], invitations: [], emailConfigured: true });
+  await renderSettings('/settings/users');
+  const row = await screen.findByRole('row', { name: /Ben/ });
+  expect(within(row).getByText('Managed by Acme SSO')).toBeTruthy();
+  expect(within(screen.getByRole('row', { name: /Ada/ })).queryByText(/Managed by/)).toBeNull();
 });
 
 test('Users shows how each person signs in, and makes a sign-in link', async () => {

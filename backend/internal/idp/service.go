@@ -37,6 +37,11 @@ func Discover(ctx context.Context, issuer string) error {
 	return err
 }
 
+// SCIMURL is where providers send SCIM requests.
+func (s *Service) SCIMURL() string {
+	return s.BaseURL.JoinPath("scim", "v2").String()
+}
+
 func (s *Service) callbackBase() string {
 	return s.BaseURL.JoinPath("auth", "oidc").String() + "/"
 }
@@ -46,6 +51,7 @@ func (s *Service) toProto(p Provider) *glintv1.IdentityProvider {
 		Id: p.ID, Name: p.Name, Issuer: p.Issuer, ClientId: p.ClientID, Enabled: p.Enabled,
 		CallbackUrl: s.callbackBase() + p.ID + "/callback",
 		People:      int32(p.People), OnlyWayIn: int32(p.OnlyWayIn), CreatedAt: timestamppb.New(p.CreatedAt),
+		ScimEnabled: p.SCIMEnabled, ScimPeople: int32(p.SCIMPeople), ScimProblem: p.SCIMProblem,
 	}
 }
 
@@ -57,7 +63,7 @@ func (s *Service) ListIdentityProviders(ctx context.Context, _ *connect.Request[
 	if err != nil {
 		return nil, fail("list identity providers", err)
 	}
-	out := &glintv1.ListIdentityProvidersResponse{CallbackBase: s.callbackBase()}
+	out := &glintv1.ListIdentityProvidersResponse{CallbackBase: s.callbackBase(), ScimUrl: s.SCIMURL()}
 	for _, p := range providers {
 		out.Providers = append(out.Providers, s.toProto(p))
 	}
@@ -153,6 +159,31 @@ func (s *Service) DeleteIdentityProvider(ctx context.Context, req *connect.Reque
 	}
 	slog.Info("identity provider removed", "provider", req.Msg.Id, "by", auth.CurrentUser(ctx).ID)
 	return connect.NewResponse(&glintv1.DeleteIdentityProviderResponse{}), nil
+}
+
+func (s *Service) SetUpScim(ctx context.Context, req *connect.Request[glintv1.SetUpScimRequest]) (*connect.Response[glintv1.SetUpScimResponse], error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	token, p, err := s.Store.SetUpSCIM(ctx, req.Msg.Id)
+	if err != nil {
+		return nil, fail("make SCIM token", err)
+	}
+	// The token itself is never logged.
+	slog.Info("SCIM token made", "provider", p.ID, "by", auth.CurrentUser(ctx).ID)
+	return connect.NewResponse(&glintv1.SetUpScimResponse{Token: token, ScimUrl: s.SCIMURL(), Provider: s.toProto(p)}), nil
+}
+
+func (s *Service) TurnOffScim(ctx context.Context, req *connect.Request[glintv1.TurnOffScimRequest]) (*connect.Response[glintv1.TurnOffScimResponse], error) {
+	if err := auth.RequireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	p, err := s.Store.TurnOffSCIM(ctx, req.Msg.Id)
+	if err != nil {
+		return nil, fail("turn off SCIM", err)
+	}
+	slog.Info("SCIM turned off", "provider", p.ID, "by", auth.CurrentUser(ctx).ID)
+	return connect.NewResponse(&glintv1.TurnOffScimResponse{Provider: s.toProto(p)}), nil
 }
 
 func invalid(message string) error {

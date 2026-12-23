@@ -87,6 +87,7 @@ var notSearched = map[string]string{
 	"app_grants":          "managed on the Account page, not something people open",
 	"app_tokens":          "not something people open",
 	"identity_providers":  "managed in Settings › Sign-in, not something people open",
+	"scim_links":          "who an identity provider manages, not something people open",
 	"settings":            "not something people open",
 	"source_columns":      "a customer's database, not something made in Glint",
 	"source_foreign_keys": "a customer's database, not something made in Glint",

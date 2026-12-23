@@ -600,8 +600,10 @@ type Account struct {
 	Identities int32 `protobuf:"varint,9,opt,name=identities,proto3" json:"identities,omitempty"`
 	// The issuers of their identities, oldest first, to name the providers.
 	IdentityIssuers []string `protobuf:"bytes,10,rep,name=identity_issuers,json=identityIssuers,proto3" json:"identity_issuers,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// managed_by names the identity providers that manage them through SCIM.
+	ManagedBy     []string `protobuf:"bytes,11,rep,name=managed_by,json=managedBy,proto3" json:"managed_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Account) Reset() {
@@ -700,6 +702,13 @@ func (x *Account) GetIdentities() int32 {
 func (x *Account) GetIdentityIssuers() []string {
 	if x != nil {
 		return x.IdentityIssuers
+	}
+	return nil
+}
+
+func (x *Account) GetManagedBy() []string {
+	if x != nil {
+		return x.ManagedBy
 	}
 	return nil
 }
@@ -2661,7 +2670,7 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\x18UpdateChartColorsRequest\x12-\n" +
 	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"J\n" +
 	"\x19UpdateChartColorsResponse\x12-\n" +
-	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xdf\x02\n" +
+	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xfe\x02\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -2675,7 +2684,9 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"identities\x18\t \x01(\x05R\n" +
 	"identities\x12)\n" +
 	"\x10identity_issuers\x18\n" +
-	" \x03(\tR\x0fidentityIssuers\".\n" +
+	" \x03(\tR\x0fidentityIssuers\x12\x1d\n" +
+	"\n" +
+	"managed_by\x18\v \x03(\tR\tmanagedBy\".\n" +
 	"\bGroupRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"j\n" +

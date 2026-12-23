@@ -59,6 +59,8 @@ type Account struct {
 	Identities int32
 	// IdentityIssuers name the providers of their identities, oldest first.
 	IdentityIssuers []string
+	// ManagedBy names the identity providers that manage them through SCIM.
+	ManagedBy []string
 }
 
 // Invitation is an invitation not yet used.
@@ -109,14 +111,16 @@ const accountColumns = `users.id, users.name, users.email, users.role, users.las
 		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id),
 	(SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id),
 	(SELECT count(*) FROM identities WHERE identities.user_id = users.id),
-	ARRAY(SELECT issuer FROM identities WHERE identities.user_id = users.id ORDER BY created_at, id)`
+	ARRAY(SELECT issuer FROM identities WHERE identities.user_id = users.id ORDER BY created_at, id),
+	ARRAY(SELECT p.name FROM scim_links l JOIN identity_providers p ON p.id = l.provider_id
+		WHERE l.user_id = users.id AND NOT l.removed ORDER BY p.created_at, p.id)`
 
 func scanAccount(row pgx.Row) (Account, error) {
 	var (
 		a          Account
 		ids, names []string
 	)
-	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names, &a.Passkeys, &a.Identities, &a.IdentityIssuers)
+	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names, &a.Passkeys, &a.Identities, &a.IdentityIssuers, &a.ManagedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, ErrNotFound
 	}
@@ -195,7 +199,12 @@ func (s *Store) Deactivate(ctx context.Context, id string) (Account, error) {
 	return account, nil
 }
 
+// Reactivate lets a user sign in again. Once they're active, SCIM no longer
+// counts them as deactivated by it.
 func (s *Store) Reactivate(ctx context.Context, id string) (Account, error) {
+	if _, err := s.pool.Exec(ctx, `UPDATE scim_links SET deactivated_by_scim = false WHERE user_id = $1`, id); err != nil {
+		return Account{}, fmt.Errorf("clear SCIM deactivation: %w", err)
+	}
 	return scanAccount(s.pool.QueryRow(ctx, `UPDATE users SET deactivated_at = NULL WHERE id = $1 RETURNING `+accountColumns, id))
 }
 
