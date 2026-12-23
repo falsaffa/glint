@@ -27,6 +27,8 @@ import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { atLeast } from '../folders/foldersSlice';
 import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
+import { SearchKind } from '../../gen/glint/v1/search_pb';
+import { useRecordOpened } from '../search/useRecordOpened';
 import { DashboardBox } from './DashboardBox';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardGrid } from './DashboardGrid';
@@ -63,6 +65,7 @@ export function DashboardPage() {
   const state = useAppSelector((s) => s.dashboard);
   const changed = useAppSelector((s) => hasDashboardChanges(s.dashboard));
   const narrow = useMediaQuery(`(max-width: ${stackBelow - 1}px)`);
+  useRecordOpened(SearchKind.DASHBOARD, state.saved?.id === dashboardId ? dashboardId : null);
   const running = useRef<{ abort: () => void } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);

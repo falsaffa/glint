@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { createStore } from '../../store';
+import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { renderRoutes } from '../../test-utils';
 import { fetchCurrentUser } from '../session/sessionSlice';
 import { QueryPage, SavedChartPage } from './QueryPage';
@@ -20,6 +21,7 @@ const api = vi.hoisted(() => ({
   getChart: vi.fn(),
   createChart: vi.fn(),
   updateChart: vi.fn(),
+  recordOpened: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({
   connectionClient: api,
@@ -28,6 +30,7 @@ vi.mock('../../api/clients', () => ({
   folderClient: api,
   chartClient: api,
   filterClient: api,
+  searchClient: api,
 }));
 vi.mock('./SqlEditor', () => ({
   SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
@@ -82,6 +85,7 @@ const stored = (changes = {}) => ({
 });
 
 beforeEach(() => {
+  api.recordOpened.mockReset().mockResolvedValue({});
   api.listConnections
     .mockReset()
     .mockResolvedValue({ connections: [connection, { ...connection, id: 'c2', name: 'Warehouse' }] });
@@ -280,6 +284,8 @@ test('runs again each time the chart opens, also when it’s still loaded', asyn
   await waitFor(() => expect(api.runChart).toHaveBeenCalledTimes(2));
   // It was still loaded, so it isn't fetched again.
   expect(api.getChart).toHaveBeenCalledTimes(1);
+  // Search lists it under Recently opened, by its latest visit.
+  expect(api.recordOpened.mock.calls).toEqual(Array(2).fill([{ kind: SearchKind.CHART, id: 'k1' }]));
 });
 
 function renderAs(role: 'viewer' | 'editor', path: string) {

@@ -36,6 +36,8 @@ import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
 import { FiltersButton, type Highlight } from '../filters/FiltersPanel';
 import { runRequest } from '../filters/request';
+import { SearchKind } from '../../gen/glint/v1/search_pb';
+import { useRecordOpened } from '../search/useRecordOpened';
 import { ChartDescription, ChartHeading } from './ChartHeading';
 import { ConnectionPanel } from './ConnectionPanel';
 import { LeaveGuard } from './LeaveGuard';
@@ -127,6 +129,8 @@ export function SavedChartPage() {
   const connectionId = useAppSelector((state) => state.query.connectionId);
   const { items, error } = useConnections();
   const [failure, setFailure] = useState<{ chartId: string; message: string } | null>(null);
+
+  useRecordOpened(SearchKind.CHART, saved?.id === chartId ? chartId : null);
 
   const location = useLocation();
   // Saving lands here with fresh results, which needn't run again.

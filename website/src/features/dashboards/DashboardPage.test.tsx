@@ -6,6 +6,7 @@ import { renderRoutes } from '../../test-utils';
 import { DashboardPage } from './DashboardPage';
 import { openDashboard } from './dashboardSlice';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
+import { SearchKind } from '../../gen/glint/v1/search_pb';
 
 const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
@@ -13,8 +14,9 @@ const api = vi.hoisted(() => ({
   updateDashboard: vi.fn(),
   createDashboard: vi.fn(),
   listFolders: vi.fn(),
+  recordOpened: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api }));
+vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, searchClient: api }));
 vi.mock('../../charts/EChart', () => ({
   default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
 }));
@@ -55,6 +57,7 @@ const sales = (charts: object[]) => ({
 beforeEach(() => {
   api.updateDashboard.mockReset();
   api.createDashboard.mockReset();
+  api.recordOpened.mockReset().mockResolvedValue({});
   api.listFolders.mockReset().mockResolvedValue({
     folders: [
       { id: 'm', name: 'My Folder', parentId: '', private: true, myFolder: true, access: FolderAccess.ADMIN },
@@ -109,6 +112,8 @@ test('shows each chart with its title and description, each run on the server', 
     { dashboardId: 'b1', chartId: 'a', filters: [] },
     { dashboardId: 'b1', chartId: 'b', filters: [] },
   ]);
+  // Search lists it under Recently opened.
+  expect(api.recordOpened).toHaveBeenCalledExactlyOnceWith({ kind: SearchKind.DASHBOARD, id: 'b1' });
   // Nothing can be changed outside edit mode.
   expect(screen.queryByRole('button', { name: /Remove|Resize|Move/ })).toBeNull();
 });

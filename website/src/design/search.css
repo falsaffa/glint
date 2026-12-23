@@ -1,0 +1,51 @@
+/*
+ * The search dialog. See docs/specs/013-search.md, and the header's search box in nav.css.
+ */
+
+:root,
+[data-mantine-color-scheme='light'] {
+  --glint-search-chosen: var(--mantine-color-gray-1);
+}
+[data-mantine-color-scheme='dark'] {
+  --glint-search-chosen: var(--mantine-color-dark-5);
+}
+
+.glint-search-filters {
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-sm);
+}
+
+.glint-search-results {
+  max-height: min(440px, 55dvh);
+  overflow-y: auto;
+  padding: 6px;
+  border-block: 1px solid var(--mantine-color-default-border);
+}
+
+/* The chosen result is highlighted quietly, so its icon, its folder, and what
+   matched keep their own colors. The dialog already floats, so it doesn't lift. */
+.glint-search-result {
+  display: block;
+  padding: 7px 10px;
+  border-radius: var(--glint-radius-item);
+}
+.glint-search-result[data-selected] {
+  background-color: var(--glint-search-chosen);
+}
+
+.glint-search-footer {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+/* What matched, in Glint's own color, since Glint found it. */
+.glint-search-mark {
+  color: inherit;
+  background-color: color-mix(in srgb, var(--mantine-primary-color-filled) 22%, transparent);
+  border-radius: 3px;
+}
+
+/* A phone has no such keys. */
+@media (hover: none) {
+  .glint-search-keys {
+    display: none;
+  }
+}

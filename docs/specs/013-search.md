@@ -1,6 +1,6 @@
 # 013: Search
 
-Status: Draft
+Status: Built
 
 ## Goal
 
@@ -176,8 +176,9 @@ message SearchResponse {
 
 ### Website
 
-- `website/src/features/search/`, using `@mantine/spotlight`. It's Mantine's own package, at the version Glint already uses, so it keeps the rule of using only Mantine components. It brings the dialog, the text box, and the arrow keys. The filter row goes between its text box and its list, and its own filtering is off, since the server does it.
-- Its built-in shortcut, `mod+K`, takes Ctrl+K on a Mac as well as ⌘K. Glint sets the shortcut itself, by platform.
+- `website/src/features/search/`, made from Mantine's `Modal`, `TextInput`, `Chip`, and `Select`. `@mantine/spotlight` was tried and left out: it doesn't let the page choose a result once an answer arrives, and Glint would replace its filtering, keys, and shortcut anyway.
+- Mantine's `mod+K` shortcut takes Ctrl+K on a Mac as well as ⌘K, so Glint chooses the shortcut by platform.
+- Pressing Enter before the results for what's typed have arrived opens the first of them once they do, never one left from before.
 - The chart and dashboard pages call `RecordOpened` once what they show has loaded. If that fails, nothing is shown: it isn't worth interrupting anyone for.
 - Typing waits 150 ms before searching, and an answer to an older search is ignored if it arrives late.
 - `docs/design-system/navigation.md` changes with it: the track holds the pages and the way to find anything in them.
@@ -209,13 +210,13 @@ Each step is its own branch.
 
 - [x] Folders, charts, and dashboards are found by part of their name, in any order of words, whatever the capitals and accents.
 - [x] "revnue", "slaes", and "cutsomers" find Revenue, Sales, and Customers, and an exact match always comes above a typo.
-- [ ] A dashboard is found by the title of a chart on it, and the text under its name says which.
-- [ ] Before typing, the dialog lists what the user opened last, on any computer, without what they can't see any more.
+- [x] A dashboard is found by the title of a chart on it, and the text under its name says which.
+- [x] Before typing, the dialog lists what the user opened last, on any computer, without what they can't see any more.
 - [x] Nobody finds, counts, or sees the creator of something they can't open. Losing access removes it from the next search.
-- [ ] Filters by kind and creator work alone, together, and without a search.
-- [ ] More than 50 results says how many there are.
-- [ ] The box and the shortcut open the dialog from every page, including from the SQL editor, and it can be used with the keyboard alone.
-- [ ] Opening a result from a chart with unsaved changes asks first.
+- [x] Filters by kind and creator work alone, together, and without a search.
+- [x] More than 50 results says how many there are.
+- [x] The box and the shortcut open the dialog from every page, including from the SQL editor, and it can be used with the keyboard alone.
+- [x] Opening a result from a chart with unsaved changes asks first.
 - [x] A search over 5,000 items takes under 100 ms on the server.
 - [x] Adding a table without deciding on search fails a test.
 

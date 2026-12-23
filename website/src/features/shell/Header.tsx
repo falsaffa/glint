@@ -3,6 +3,7 @@ import { useWindowScroll } from '@mantine/hooks';
 import { Link, useLocation } from 'react-router';
 
 import { BookmarksMenu } from '../bookmarks/BookmarksMenu';
+import { SearchBox } from '../search/SearchBox';
 import type { CurrentUser } from '../session/sessionSlice';
 import { UserMenu } from '../session/UserMenu';
 import { NewMenu } from './NewMenu';
@@ -47,6 +48,7 @@ export function Header({ user }: { user: CurrentUser }) {
                 {label}
               </UnstyledButton>
             ))}
+          <SearchBox />
         </nav>
 
         <Group gap="sm" wrap="nowrap" justify="flex-end">
