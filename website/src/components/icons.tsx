@@ -287,3 +287,13 @@ export function GripIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A cog, for the settings of one thing. */
+export function CogIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M10.3 3.5h3.4l.5 2.6 1.6.9 2.5-.9 1.7 2.9-2 1.8v2.4l2 1.8-1.7 2.9-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9L4 15l2-1.8v-2.4L4 9l1.7-2.9 2.5.9 1.6-.9z" />
+    </Icon>
+  );
+}

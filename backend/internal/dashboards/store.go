@@ -55,6 +55,7 @@ type Text struct {
 	ID       string // empty in an input for new text
 	Markdown string
 	Place    Place
+	Padding  string // none, medium, or extra_large
 }
 
 type Dashboard struct {
@@ -126,14 +127,14 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
 		return Dashboard{}, err
 	}
 	rows, err = tx.Query(ctx, `
-		SELECT id, markdown, grid_column, grid_row, width, height
+		SELECT id, markdown, grid_column, grid_row, width, height, padding
 		FROM dashboard_texts WHERE dashboard_id = $1 ORDER BY grid_row, grid_column`, id)
 	if err != nil {
 		return Dashboard{}, err
 	}
 	d.Texts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Text, error) {
 		var t Text
-		err := row.Scan(&t.ID, &t.Markdown, &t.Place.Column, &t.Place.Row, &t.Place.Width, &t.Place.Height)
+		err := row.Scan(&t.ID, &t.Markdown, &t.Place.Column, &t.Place.Row, &t.Place.Width, &t.Place.Height, &t.Padding)
 		return t, err
 	})
 	return d, err
@@ -318,9 +319,9 @@ func writeTexts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[stri
 			id = uuid.NewString()
 		}
 		batch.Queue(`
-			INSERT INTO dashboard_texts (id, dashboard_id, markdown, grid_column, grid_row, width, height)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			id, dashboardID, t.Markdown, t.Place.Column, t.Place.Row, t.Place.Width, t.Place.Height)
+			INSERT INTO dashboard_texts (id, dashboard_id, markdown, grid_column, grid_row, width, height, padding)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			id, dashboardID, t.Markdown, t.Place.Column, t.Place.Row, t.Place.Width, t.Place.Height, t.Padding)
 	}
 	return tx.SendBatch(ctx, batch).Close()
 }

@@ -6,6 +6,7 @@ import { chartClient, dashboardClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import {
   DashboardFilterValueSchema,
+  TextPadding,
   type DashboardFilterValue,
   type Dashboard as DashboardMessage,
   type RunDashboardChartResponse,
@@ -51,6 +52,8 @@ export interface DashboardText {
   /** Markdown, as written. */
   markdown: string;
   place: Place;
+  /** The room around it, inside its place. */
+  padding: TextPadding;
 }
 
 /** One of a dashboard chart's filters. */
@@ -192,7 +195,7 @@ export function toInput({ name, description, charts, texts, filters }: Dashboard
       filters: filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
     })),
     // Text with nothing in it isn't kept.
-    texts: texts.filter((t) => t.markdown.trim()).map(({ id, markdown, place }) => ({ id, markdown, place })),
+    texts: texts.filter((t) => t.markdown.trim()).map(({ id, markdown, place, padding }) => ({ id, markdown, place, padding })),
   };
 }
 
@@ -269,6 +272,7 @@ export function fromMessage(d: DashboardMessage): Dashboard {
         width: t.place?.width ?? newTextWidth,
         height: t.place?.height ?? newTextHeight,
       },
+      padding: t.padding,
     })),
     filters: d.filters.map((f) => ({
       id: f.id,
@@ -490,7 +494,12 @@ const dashboardSlice = createSlice({
       reducer(state, { payload }: PayloadAction<{ id: string; box: GridBox | null }>) {
         const draft = state.draft;
         if (draft) {
-          draft.texts.push({ id: payload.id, markdown: '', place: unplaced(newTextWidth, newTextHeight) });
+          draft.texts.push({
+            id: payload.id,
+            markdown: '',
+            place: unplaced(newTextWidth, newTextHeight),
+            padding: TextPadding.UNSPECIFIED,
+          });
           settleNew(draft, payload.id, payload.box);
         }
       },
@@ -502,6 +511,12 @@ const dashboardSlice = createSlice({
         text.markdown = payload.markdown;
       }
     },
+    textPadded(state, { payload }: PayloadAction<{ id: string; padding: TextPadding }>) {
+      const text = state.draft?.texts.find((t) => t.id === payload.id);
+      if (text) {
+        text.padding = payload.padding;
+      }
+    },
     /** Adds a copy of some text at the bottom. */
     textDuplicated: {
       reducer(state, { payload }: PayloadAction<{ id: string; copyId: string }>) {
@@ -510,7 +525,7 @@ const dashboardSlice = createSlice({
         if (draft && original) {
           const { width, height } = original.place;
           const place = placeAtBottom(placedOn(draft), width, height, minTextHeight);
-          draft.texts.push({ id: payload.copyId, markdown: original.markdown, place });
+          draft.texts.push({ ...original, id: payload.copyId, place });
         }
       },
       prepare: (id: string) => ({ payload: { id, copyId: newId() } }),
@@ -770,6 +785,7 @@ export const {
   itemPlaced,
   textAdded,
   textWritten,
+  textPadded,
   textDuplicated,
   textRemoved,
   chartRemoved,

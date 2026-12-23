@@ -84,7 +84,7 @@
   pointer-events: none;
   transition: opacity var(--glint-lift-duration) var(--glint-lift-ease);
 }
-.glint-text:where(:hover, :focus-within, [data-lift]) > .glint-text-tools {
+.glint-text:where(:hover, :focus-within, [data-lift], :has([aria-expanded='true'])) > .glint-text-tools {
   opacity: 1;
   pointer-events: auto;
 }

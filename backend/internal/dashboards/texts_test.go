@@ -23,11 +23,16 @@ func TestDashboardsAreSavedWithTheirText(t *testing.T) {
 	folder := f.myFolder(t, ctx)
 	// Kept exactly as written.
 	const notes = "# Sales\n\n- one  \n- <b>two</b> 売上\n"
+	below := text("Below", 16, 2, 16, 6)
+	below.Padding = glintv1.TextPadding_TEXT_PADDING_EXTRA_LARGE
 	d := f.create(t, ctx, folder, &glintv1.DashboardInput{
 		Name:   "Sales",
 		Charts: []*glintv1.DashboardChart{chart("Revenue", "", 0, 2, 16, 6)},
-		Texts:  []*glintv1.DashboardText{text("Below", 16, 2, 16, 6), text(notes, 0, 0, 32, 2)},
+		Texts:  []*glintv1.DashboardText{below, text(notes, 0, 0, 32, 2)},
 	})
+	if d.Texts[0].Padding != glintv1.TextPadding_TEXT_PADDING_UNSPECIFIED || d.Texts[1].Padding != glintv1.TextPadding_TEXT_PADDING_EXTRA_LARGE {
+		t.Fatalf("padding %+v", d.Texts)
+	}
 	// In reading order.
 	if len(d.Texts) != 2 || d.Texts[0].Markdown != notes || d.Texts[0].Id == "" || d.Texts[1].Place.Column != 16 || d.Texts[0].Place.Height != 2 {
 		t.Fatalf("created %+v", d.Texts)
@@ -108,6 +113,7 @@ func TestDashboardTextIsChecked(t *testing.T) {
 		{"over a chart", []*glintv1.DashboardText{text("A", 28, 103, 4, 2)}, "the chart “Revenue” overlap"},
 		{"over text", []*glintv1.DashboardText{text("A", 0, 0, 8, 2), text("B", 7, 1, 4, 2)}, "Two text sections overlap"},
 		{"bad id", []*glintv1.DashboardText{withID("x", 0)}, "id isn't one Glint made"},
+		{"unknown padding", []*glintv1.DashboardText{{Markdown: "A", Place: &glintv1.GridPlace{Width: 4, Height: 2}, Padding: 9}}, "padding"},
 		{"same id", []*glintv1.DashboardText{withID(id, 0), withID(id, 2)}, "have the same id"},
 		{"null character", []*glintv1.DashboardText{text("a\x00b", 0, 0, 4, 2)}, ""},
 	} {

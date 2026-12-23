@@ -70,6 +70,15 @@ message DashboardText {
   // tables, code, quotes, and links. HTML and images aren't shown.
   string markdown = 2;
   GridPlace place = 3;
+  TextPadding padding = 4;
+}
+
+// TextPadding is the room around text, inside its place.
+enum TextPadding {
+  // No room: the text is flush with the edges of the charts around it.
+  TEXT_PADDING_UNSPECIFIED = 0;
+  TEXT_PADDING_MEDIUM = 1;
+  TEXT_PADDING_EXTRA_LARGE = 2;
 }
 
 message DashboardChart {

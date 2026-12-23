@@ -1,7 +1,8 @@
-import { ActionIcon, Box, Group, Loader, Paper, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Box, Group, Loader, Menu, Paper, Text, Textarea, Tooltip } from '@mantine/core';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
-import { DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
+import { CogIcon, DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
+import { TextPadding } from '../../gen/glint/v1/dashboard_pb';
 import { maxTextLength, type DashboardText } from './dashboardSlice';
 import type { Handles } from './DashboardGrid';
 
@@ -17,12 +18,19 @@ interface Props {
     writing: boolean;
     onWriting: (writing: boolean) => void;
     onChange: (markdown: string) => void;
+    onPadding: (padding: TextPadding) => void;
     onDuplicate: () => void;
     /** Why it can't be duplicated, if it can't. */
     duplicateBlocked: string | null;
     onRemove: () => void;
   };
 }
+
+const paddings = [
+  { padding: TextPadding.UNSPECIFIED, label: 'None', room: undefined },
+  { padding: TextPadding.MEDIUM, label: 'Medium', room: 'md' },
+  { padding: TextPadding.EXTRA_LARGE, label: 'Extra large', room: 'xl' },
+];
 
 /** What to call some text: the start of its first line, without the marks before it. */
 export function textName(markdown: string): string {
@@ -69,7 +77,12 @@ export function TextSection({ text, editing }: Props) {
           }}
         />
       ) : (
-        <Shown name={name} markdown={markdown} onWrite={editing && (() => editing.onWriting(true))} />
+        <Shown
+          name={name}
+          markdown={markdown}
+          room={paddings.find((p) => p.padding === text.padding)?.room}
+          onWrite={editing && (() => editing.onWriting(true))}
+        />
       )}
       {editing && (
         <Paper withBorder className="glint-text-tools glint-card" top={-6} right={6} p={2}>
@@ -98,6 +111,26 @@ export function TextSection({ text, editing }: Props) {
                 <PencilIcon size={14} />
               </ActionIcon>
             </Tooltip>
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`Settings of ${name}`} title="Settings">
+                  <CogIcon size={14} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>Padding</Menu.Label>
+                <Menu.RadioGroup
+                  value={String(text.padding)}
+                  onChange={(value) => editing.onPadding(Number(value) as TextPadding)}
+                >
+                  {paddings.map(({ padding, label }) => (
+                    <Menu.RadioItem key={padding} value={String(padding)}>
+                      {label}
+                    </Menu.RadioItem>
+                  ))}
+                </Menu.RadioGroup>
+              </Menu.Dropdown>
+            </Menu>
             <Tooltip label={editing.duplicateBlocked ?? 'Duplicate'} withinPortal>
               <ActionIcon
                 variant="subtle"
@@ -143,7 +176,15 @@ export function TextSection({ text, editing }: Props) {
   );
 }
 
-function Shown({ name, markdown, onWrite }: { name: string; markdown: string; onWrite?: () => void }) {
+interface ShownProps {
+  name: string;
+  markdown: string;
+  /** The room around the text, which scrolls with it. */
+  room: string | undefined;
+  onWrite?: () => void;
+}
+
+function Shown({ name, markdown, room, onWrite }: ShownProps) {
   const body = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ scrolls: false, more: false });
 
@@ -178,7 +219,7 @@ function Shown({ name, markdown, onWrite }: { name: string; markdown: string; on
         {...(scroll.scrolls && { tabIndex: 0, role: 'region', 'aria-label': `${name}, scrolls` })}
         onDoubleClick={onWrite}
       >
-        <div>
+        <Box p={room}>
           {markdown.trim() ? (
             <Suspense fallback={<Loader size="xs" aria-label="Loading text" />}>
               <Markdown text={markdown} />
@@ -186,7 +227,7 @@ function Shown({ name, markdown, onWrite }: { name: string; markdown: string; on
           ) : (
             <Text c="dimmed">Empty text</Text>
           )}
-        </div>
+        </Box>
       </div>
       {scroll.more && <div className="glint-text-more" data-testid="more-text" />}
     </>

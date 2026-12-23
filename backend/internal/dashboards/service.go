@@ -64,7 +64,7 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 	}
 	for _, t := range d.Texts {
 		out.Texts = append(out.Texts, &glintv1.DashboardText{
-			Id: t.ID, Markdown: t.Markdown,
+			Id: t.ID, Markdown: t.Markdown, Padding: paddingToProto(t.Padding),
 			Place: &glintv1.GridPlace{Column: t.Place.Column, Row: t.Place.Row, Width: t.Place.Width, Height: t.Place.Height},
 		})
 	}
@@ -316,6 +316,21 @@ func checkInput(in *glintv1.DashboardInput) (Input, error) {
 	return out, nil
 }
 
+var paddings = map[glintv1.TextPadding]string{
+	glintv1.TextPadding_TEXT_PADDING_UNSPECIFIED: "none",
+	glintv1.TextPadding_TEXT_PADDING_MEDIUM:      "medium",
+	glintv1.TextPadding_TEXT_PADDING_EXTRA_LARGE: "extra_large",
+}
+
+func paddingToProto(stored string) glintv1.TextPadding {
+	for padding, name := range paddings {
+		if name == stored {
+			return padding
+		}
+	}
+	return glintv1.TextPadding_TEXT_PADDING_UNSPECIFIED
+}
+
 // checkTexts checks a dashboard's text, and that it doesn't cover a chart or
 // other text.
 func checkTexts(in []*glintv1.DashboardText, list []Chart) ([]Text, error) {
@@ -345,6 +360,10 @@ func checkTexts(in []*glintv1.DashboardText, list []Chart) ([]Text, error) {
 		if err != nil {
 			return nil, about(what, err)
 		}
+		padding, ok := paddings[t.Padding]
+		if !ok {
+			return nil, about(what, invalid("Glint doesn't have that padding."))
+		}
 		for _, c := range list {
 			if overlap(place, c.Place) {
 				return nil, invalid(fmt.Sprintf("A text section and the chart “%s” overlap on the grid. Move one of them.", c.Title))
@@ -355,7 +374,7 @@ func checkTexts(in []*glintv1.DashboardText, list []Chart) ([]Text, error) {
 				return nil, invalid("Two text sections overlap on the grid. Move one of them.")
 			}
 		}
-		out = append(out, Text{ID: t.Id, Markdown: t.Markdown, Place: place})
+		out = append(out, Text{ID: t.Id, Markdown: t.Markdown, Place: place, Padding: padding})
 	}
 	return out, nil
 }

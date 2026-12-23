@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { TextPadding } from '../../gen/glint/v1/dashboard_pb';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import { renderRoutes } from '../../test-utils';
 import { DashboardPage } from './DashboardPage';
@@ -21,6 +22,7 @@ const text = (id: string, markdown: string, row: number, height = 4) => ({
   id,
   markdown,
   place: { column: 0, row, width: 32, height },
+  padding: TextPadding.UNSPECIFIED,
 });
 const chart = (id: string, title: string, row: number) => ({
   id,
@@ -137,6 +139,21 @@ test('text moves and resizes with the keyboard, among the charts, down to 2 high
   const input = await save();
   expect(input.charts[0].place.row).toBe(0);
   expect(input.texts[0].place).toEqual({ column: 0, row: 12, width: 32, height: 2 });
+});
+
+test('the cog sets the padding, which a copy keeps', async () => {
+  await edit();
+  const room = () => section('Targets').querySelector<HTMLElement>('.glint-text-body > div')!.style.padding;
+  expect(room()).toBe('');
+  fireEvent.click(button('Settings of Targets'));
+  expect((await screen.findByRole('menuitemradio', { name: 'None' })).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Extra large' }));
+  await waitFor(() => expect(room()).toContain('xl'));
+  fireEvent.click(button('Duplicate Targets'));
+  expect((await save()).texts.map((t: { padding: TextPadding }) => t.padding)).toEqual([
+    TextPadding.EXTRA_LARGE,
+    TextPadding.EXTRA_LARGE,
+  ]);
 });
 
 test('text is duplicated and removed', async () => {
