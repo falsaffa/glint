@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -33,6 +34,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/server"
 	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/bigquery/bigquerytest"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
 )
@@ -44,6 +46,7 @@ type mcpApp struct {
 	// person is signed in on the website.
 	person       *http.Client
 	connectionID string
+	conns        *connections.Service
 }
 
 func listen(t *testing.T) (net.Listener, *url.URL) {
@@ -96,7 +99,7 @@ func newMCPApp(t *testing.T) *mcpApp {
 	}
 	m := &mcpApp{
 		app: &app{url: site.String(), pool: pool, provider: provider}, mcpURL: mcpURL.String(),
-		person: browser(t), connectionID: connectionID,
+		person: browser(t), connectionID: connectionID, conns: conns,
 	}
 	m.signIn(t, m.person)
 	return m
@@ -368,6 +371,28 @@ func TestAIAppsCanAddConnectionsButNotChangeThem(t *testing.T) {
 	}
 	if n := m.count(t, "connections"); n != 2 {
 		t.Errorf("there are %d connections", n)
+	}
+}
+
+func TestAIAppsCanUseBigQuery(t *testing.T) {
+	m := newMCPApp(t)
+	shop := bigquerytest.Shop()
+	google := httptest.NewServer(shop)
+	t.Cleanup(google.Close)
+	m.conns.Store.BigQueryTestURL = google.URL
+	changer := m.connectAI(t, "read change")
+	made := ask(t, changer, "create_connection", map[string]any{"input": map[string]any{
+		"name": "Warehouse", "kind": "CONNECTION_KIND_BIGQUERY", "bigquery": map[string]any{"service_account_key": shop.Key()},
+	}})
+	connection := made["connection"].(map[string]any)
+	text, failed := use(t, changer, "run_query", map[string]any{
+		"connection_id": connection["id"], "sql": "SELECT status, COUNT(*) AS orders FROM shop.orders GROUP BY status",
+	})
+	if failed || !strings.Contains(text, "refunded") {
+		t.Errorf("got %v %s", failed, text)
+	}
+	if list, _ := use(t, changer, "list_connections", nil); strings.Contains(list, "PRIVATE KEY") || !strings.Contains(list, bigquerytest.Email) {
+		t.Errorf("the connections are %s", list)
 	}
 }
 

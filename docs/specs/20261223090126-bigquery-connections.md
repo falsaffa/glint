@@ -1,6 +1,6 @@
 # BigQuery connections
 
-Status: Approved. Steps 3 to 5 are being built
+Status: Built
 
 ## Goal
 
@@ -32,7 +32,7 @@ BigQuery differs from Postgres in two ways that shape this spec. It speaks its o
 
 ### Keeping the key secret
 
-- The key is stored encrypted, like a Postgres password. No API returns it, and it's never logged. The account's email and the project aren't secret, and are shown to admins.
+- The key is stored encrypted, like a Postgres password. No API returns it, and it's never logged. The account's email and the project aren't secret, and are shown wherever a Postgres connection's username and database are.
 - It's sent to nobody. Glint uses it to sign requests for short-lived tokens from Google.
 - A key file also says which address to get tokens from. Glint ignores that and always uses Google's own, so a doctored file can't point Glint at another server. Only the `service_account` kind is accepted, because others can name addresses and files for Glint to read.
 
@@ -87,7 +87,7 @@ BigQuery has no read-only transaction, so protection comes from:
 
 A read-only token can't cancel a query. Glint gets a second token with the full `bigquery` scope and uses it only to cancel, never with anyone's SQL.
 
-Queries use `jobs.query`, because `jobs.insert`, which Google's Go library uses, is refused with a read-only token. So Glint calls the REST API through Google's generated client, `google.golang.org/api/bigquery/v2`. Glint starts a query with a short wait, which returns its job ID, and then polls for results, so there is always something to cancel. BigQuery also gets the time limit, in case Glint stops. It can take BigQuery 15 to 20 seconds to stop a query, so Glint tells the person it's cancelled at once and doesn't wait. Every query is labelled `app: glint`, so its cost can be found in Google's billing.
+Queries use `jobs.query`, because `jobs.insert`, which Google's Go library uses, is refused with a read-only token. So Glint calls the REST API itself, for the eight requests it needs, and signs in with `golang.org/x/oauth2/jwt`, as Google's own client does. Glint starts a query with a short wait, which returns its job ID, and then polls for results, so there is always something to cancel. BigQuery also gets the time limit, in case Glint stops. It can take BigQuery 15 to 20 seconds to stop a query, so Glint tells the person it's cancelled at once and doesn't wait. Every query is labelled `app: glint`, so its cost can be found in Google's billing.
 
 ### What the token test found
 
@@ -115,8 +115,8 @@ Run on December 23, 2026, on a real project, with an account that has full acces
 Query parameters are the main change underneath. Today Postgres says what type each parameter has, as an ID of its own. BigQuery wants the types up front, so `filters` will use type names that both understand. For BigQuery, the type comes from:
 
 1. the column in the synced schema;
-2. otherwise the SQL: a column compared with `CURRENT_DATE()` is a `DATE`, since BigQuery doesn't mix them;
-3. otherwise, for a plain string such as `'2026-01-01'`, dry runs that try `DATE`, `TIMESTAMP`, and `DATETIME`.
+2. otherwise the SQL: a column compared with `CURRENT_TIMESTAMP()` is a `TIMESTAMP`, since BigQuery doesn't mix those. One compared with `CURRENT_DATE()` can be a `DATE` or a `DATETIME`, so that settles it only for a period of whole days;
+3. otherwise dry runs, which are free, that try `DATE`, `TIMESTAMP`, and `DATETIME` all at once. This is mostly for a CTE's columns.
 
 If none fits, the run fails and names the filter, as it does now.
 
@@ -131,7 +131,7 @@ The parser is [`goccy/go-googlesql`](https://github.com/goccy/go-googlesql): Goo
 | Accuracy | Exact start and end of every condition, with comments and accented letters. Reads `QUALIFY`, pipe syntax, and unquoted names with dashes |
 | Speed | About 0.4 ms for a query with a CTE and four conditions. 1,600 small queries from 8 threads took 0.2 s without errors |
 | Docker image | Still `CGO_ENABLED=0` on the same base. The server grows by roughly 60 MB, or 12 MB compressed |
-| Memory | About 60 MB, only once a BigQuery query is read |
+| Memory | About 60 MB, only once a BigQuery query is read. Loading takes 20 ms |
 | Build | The first build takes about 1.5 minutes and up to 6 GB of memory, on this Mac. Later ones use the cache |
 
 It empties its language settings after one use, so each parse needs new ones. Without them it wrongly refuses `QUALIFY`. A test covers this.
@@ -164,7 +164,7 @@ The schema tables already fit.
 
 ### Testing
 
-`make test` can't reach BigQuery, so the Go tests use a small stand-in for its REST API. It proves how Glint behaves, not how Google does. A second set of tests runs against a real project with `make test-bigquery`, and skips itself without a key. Its key comes from 1Password. It covers what only Google can answer: the read-only token, cancelling, the data limit, and errors.
+`make test` can't reach BigQuery, so the Go tests and the browser tests use a small stand-in for its REST API, `backend/internal/source/bigquery/bigquerytest`. The browser tests point Glint at it with `GLINT_BIGQUERY_TEST_URL`, which only takes an address on the same computer. It proves how Glint behaves, not how Google does. A second set of tests runs against a real project with `make test-bigquery`, and skips itself without a key. Its key comes from 1Password. It covers what only Google can answer: the read-only token, cancelling, the data limit, and errors.
 
 ## Build Order
 
@@ -172,9 +172,9 @@ Each step is its own branch.
 
 1. (Done) **Test the token.** Google refuses writes with a read-only token, so queries need no extra dry run.
 2. (Done) **Room for two.** The interface, the migration, and shared parameter types, with Postgres working exactly as before.
-3. **Connecting.** The key, the form, the connection test, and the schema.
-4. **Querying.** Running, limits, cancelling, errors, the editor, and charts. BigQuery is usable from here, without filters.
-5. **Filters.** The GoogleSQL reader, and lists of values.
+3. (Done) **Connecting.** The key, the form, the connection test, and the schema.
+4. (Done) **Querying.** Running, limits, cancelling, errors, the editor, and charts. BigQuery is usable from here, without filters.
+5. (Done) **Filters.** The GoogleSQL reader, and lists of values.
 
 ### Notes for building
 
@@ -191,24 +191,24 @@ Found while testing, and easy to lose:
 
 ## Acceptance Criteria
 
-- [ ] An admin can add a BigQuery connection by choosing a key file, dropping it, or pasting it, and sees its tables without reloading.
-- [ ] Each problem with a key, project, or access shows its own message, and nothing is saved.
-- [ ] The key isn't readable in the Glint database, and isn't in API responses, logs, or Redux. A key file with another token address never makes Glint contact it.
-- [ ] Editing keeps the key unless it's replaced.
-- [ ] Datasets, nested fields, and daily tables are listed as described.
-- [ ] A `SELECT` returns correct results, including nulls, `INT64` above 2^53, `NUMERIC`, timestamps, records, and arrays.
-- [ ] Writes, scripts, and several statements at once are refused against a real project, with an account that may write.
-- [ ] A query over the data limit is refused at no charge, and the message says how much it would read.
-- [ ] Cancelling, and the time limit, stop the query in BigQuery.
-- [ ] Every chart type works on BigQuery results.
-- [ ] Date, text, number, and true or false filters work on charts and dashboards, for `DATE`, `DATETIME`, and `TIMESTAMP` columns, inside CTEs and subqueries.
-- [ ] `DATE_TRUNC(…, WEEK)` isn't shown as "This week".
-- [ ] Someone without Can query on the connection can't query it or read its schema.
-- [ ] An AI app can add a BigQuery connection and query it, but can't change or delete it.
-- [ ] Everything on a Postgres connection works as before, and all existing tests pass.
+- [x] An admin can add a BigQuery connection by choosing a key file, dropping it, or pasting it, and sees its tables without reloading.
+- [x] Each problem with a key, project, or access shows its own message, and nothing is saved.
+- [x] The key isn't readable in the Glint database, and isn't in API responses, logs, or Redux. A key file with another token address never makes Glint contact it.
+- [x] Editing keeps the key unless it's replaced.
+- [x] Datasets, nested fields, and daily tables are listed as described.
+- [x] A `SELECT` returns correct results, including nulls, `INT64` above 2^53, `NUMERIC`, timestamps, records, and arrays.
+- [x] Writes, scripts, and several statements at once are refused against a real project, with an account that may write.
+- [x] A query over the data limit is refused at no charge, and the message says how much it would read.
+- [x] Cancelling, and the time limit, stop the query in BigQuery.
+- [x] Every chart type works on BigQuery results.
+- [x] Date, text, number, and true or false filters work on charts and dashboards, for `DATE`, `DATETIME`, and `TIMESTAMP` columns, inside CTEs and subqueries.
+- [x] `DATE_TRUNC(…, WEEK)` isn't shown as "This week".
+- [x] Someone without Can query on the connection can't query it or read its schema.
+- [x] An AI app can add a BigQuery connection and query it, but can't change or delete it.
+- [x] Everything on a Postgres connection works as before, and all existing tests pass.
 
 ## Decisions
 
 - Each query can read up to 100 GB to start. At Google's usual $6.25 per TB, that's at most about 60 cents a query, and the first TB each month is free. It's a limit for each query, not a budget: a dashboard with 20 charts runs 20 queries. BigQuery's own quotas can cap the total.
-- Filters come last, in step 5. Until then the Filters panel says they aren't available for BigQuery.
+- Filters came last, in step 5.
 - Tests against a real project use a key in the Glint vault in 1Password. Their dataset is kept between runs, and tests change nothing else in the project.

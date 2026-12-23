@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { call } from '../support/api.ts';
+import { bigQueryConnection } from '../support/bigquery.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { barColor, expect, samples, test } from '../support/test.ts';
 
@@ -71,4 +72,62 @@ test('a dashboard filter changes the charts linked to it, and only those', async
   await page.reload();
   await expect(linkedChart).toHaveAccessibleName(/with 1 categories/);
   await expect(otherChart).toHaveAccessibleName(/with 4 categories/);
+});
+
+test('a dashboard filter changes a chart of BigQuery data, with values from its column', async ({ page, data, request }) => {
+  const connectionId = await bigQueryConnection(request);
+  const sql = `SELECT status, COUNT(*) AS orders FROM shop.orders
+    WHERE status IN ('paid', 'refunded', 'open') AND ordered_on >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) GROUP BY status`;
+  const { targets } = await call<{ targets: { target: string; columnName: string; written?: object }[] }>(
+    request,
+    'FilterService/FindFilters',
+    { connectionId, sql },
+  );
+  expect(targets.map(({ columnName }) => columnName)).toEqual(['status', 'ordered_on']);
+  expect(targets[1]!.written).toEqual({ relative: { kind: 'RELATIVE_KIND_LAST', count: 30, unit: 'TIME_UNIT_DAY' } });
+
+  const filterIds = [randomUUID(), randomUUID()];
+  const chartId = randomUUID();
+  const { dashboard } = await call<{ dashboard: { id: string } }>(request, 'DashboardService/CreateDashboard', {
+    folderId: data.folder.id,
+    input: {
+      name: 'Orders',
+      charts: [
+        {
+          id: chartId,
+          title: 'By status',
+          connectionId,
+          sql,
+          config: JSON.stringify({
+            version: 1,
+            type: 'series',
+            x: { column: 'status' },
+            series: [{ type: 'bar', column: 'orders', color: barColor }],
+          }),
+          place: { column: 0, row: 0, width: 16, height: 12 },
+          filters: [
+            { id: filterIds[0], name: 'Status', kind: 'FILTER_KIND_TEXT', targets: [targets[0]!.target] },
+            { id: filterIds[1], name: 'Ordered', kind: 'FILTER_KIND_DATE', targets: [targets[1]!.target] },
+          ],
+        },
+      ],
+      filters: [
+        {
+          id: randomUUID(),
+          name: 'Where',
+          kind: 'FILTER_KIND_TEXT',
+          links: [{ chartId, filterId: filterIds[0] }],
+        },
+      ],
+    },
+  });
+  await page.goto(`/dashboards/${dashboard.id}`);
+  const chart = page.getByRole('region', { name: 'By status', exact: true }).getByRole('img');
+  await page.getByRole('button', { name: /^Where: / }).click();
+  await page.getByRole('combobox', { name: 'Values' }).click();
+  await page.getByRole('option', { name: 'refunded' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(chart).toHaveAccessibleName(/with 1 categories/);
+  await expectDrawn(chart, barColor);
 });

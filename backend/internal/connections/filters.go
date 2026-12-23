@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -92,8 +95,12 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 	case target.Source == nil:
 		return &glintv1.ListFilterValuesResponse{}, nil
 	}
-	query := valuesSQL(*target.Source, MaxFilterValues+1)
-	limits := source.Limits{Duration: 5 * time.Second, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
+	query, wait := valuesSQL(*target.Source, MaxFilterValues+1), 5*time.Second
+	if conn.dialect() == filters.BigQuery {
+		// Even a small query takes BigQuery a second or two.
+		query, wait = bigQueryValuesSQL(*target.Source, MaxFilterValues+1), 15*time.Second
+	}
+	limits := source.Limits{Duration: wait, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
 	result, err := conn.Source.Query(ctx, query, nil, limits)
 	var queryErr *source.QueryError
 	if errors.As(err, &queryErr) {
@@ -120,6 +127,18 @@ func valuesSQL(src filters.Source, limit int) string {
 	column := pgx.Identifier{src.Column}.Sanitize()
 	return fmt.Sprintf("SELECT DISTINCT %s::text FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d",
 		column, pgx.Identifier{src.Table.Schema, src.Table.Name}.Sanitize(), column, limit)
+}
+
+// bigQueryValuesSQL is valuesSQL for BigQuery, whose names can't have
+// backticks in them. A column can be a field of a record, such as device.category.
+func bigQueryValuesSQL(src filters.Source, limit int) string {
+	quote := func(name string) string { return "`" + strings.NewReplacer("`", "", `\`, "").Replace(name) + "`" }
+	column := quote(src.Column)
+	if strings.Contains(src.Column, ".") {
+		column = strings.ReplaceAll(column, ".", "`.`")
+	}
+	return fmt.Sprintf("SELECT DISTINCT CAST(%s AS STRING) FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d",
+		column, quote(src.Table.Schema+"."+src.Table.Name), column, limit)
 }
 
 // charOffsets converts byte offsets in s into offsets in Unicode characters.
@@ -223,7 +242,7 @@ func (s *Service) FindTargets(ctx context.Context, connectionID, sql string) (fi
 			return filters.Result{}, err
 		}
 		dialect = conn.dialect()
-		if tables, err = s.tables(ctx, connectionID); err != nil {
+		if tables, err = s.tables(ctx, conn); err != nil {
 			return filters.Result{}, err
 		}
 	}
@@ -231,8 +250,8 @@ func (s *Service) FindTargets(ctx context.Context, connectionID, sql string) (fi
 }
 
 // tables are the column types of a connection's synced schema, for filters.
-func (s *Service) tables(ctx context.Context, connectionID string) (filters.Tables, error) {
-	stored, err := s.Store.Schema(ctx, connectionID)
+func (s *Service) tables(ctx context.Context, conn Connection) (filters.Tables, error) {
+	stored, err := s.Store.Schema(ctx, conn.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +262,9 @@ func (s *Service) tables(ctx context.Context, connectionID string) (filters.Tabl
 			columns[c.Name] = c.Type
 		}
 		tables[filters.Table{Schema: t.Schema, Name: t.Name}] = columns
+		if cfg, ok := conn.Source.(bigquery.Config); ok {
+			tables[filters.Table{Schema: cfg.Project + "." + t.Schema, Name: t.Name}] = columns
+		}
 	}
 	return tables, nil
 }
@@ -273,7 +295,7 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 		}
 		in = append(in, value)
 	}
-	tables, err := s.tables(ctx, conn.ID)
+	tables, err := s.tables(ctx, conn)
 	if err != nil {
 		return "", nil, err
 	}
@@ -285,11 +307,66 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 	if err != nil {
 		return "", nil, err
 	}
+	if cfg, ok := conn.Source.(bigquery.Config); ok {
+		if err := findTypes(ctx, cfg, sql, &applied); err != nil {
+			return "", nil, err
+		}
+	}
 	var params []source.Param
 	for _, p := range applied.Params {
-		params = append(params, source.Param{Format: func(typ source.Type) (source.Value, error) { return p.Format(typ, loc) }})
+		params = append(params, source.Param{Type: p.Type, Format: func(typ source.Type) (source.Value, error) { return p.Format(typ, loc) }})
 	}
 	return applied.SQL, params, nil
+}
+
+// findTypes asks BigQuery which type of time the columns hold that neither the
+// schema nor the SQL gives away. Its checks are free, and run nothing.
+func findTypes(ctx context.Context, cfg bigquery.Config, sql string, applied *filters.Applied) error {
+	if len(applied.Unsure) == 0 {
+		return nil
+	}
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		firstErr error
+		accepted = make([][]bool, len(applied.Unsure))
+	)
+	accepts := func(sql string, out *bool) {
+		wg.Go(func() {
+			ok, err := cfg.Accepts(ctx, sql)
+			mu.Lock()
+			defer mu.Unlock()
+			*out = ok
+			if err != nil && firstErr == nil {
+				firstErr = err
+			}
+		})
+	}
+	// Without filters, the SQL may have a mistake of its own.
+	valid := false
+	accepts(sql, &valid)
+	for i, u := range applied.Unsure {
+		accepted[i] = make([]bool, len(u.Tests))
+		for j, test := range u.Tests {
+			accepts(test.SQL, &accepted[i][j])
+		}
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	for i, u := range applied.Unsure {
+		typ := source.Date
+		if j := slices.Index(accepted[i], true); j >= 0 {
+			typ = u.Tests[j].Type
+		} else if valid {
+			return u.Failure
+		}
+		for _, p := range u.Params {
+			applied.Params[p].Type = typ
+		}
+	}
+	return nil
 }
 
 // validTimeZone reports whether tz is an IANA time zone Glint knows.

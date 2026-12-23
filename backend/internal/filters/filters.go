@@ -1,6 +1,6 @@
 // Package filters finds the conditions in a query's SQL that a Chart Filter
 // can change, such as created_at >= '2026-01-01' or status = 'paid'. It only reads SQL, with
-// the PostgreSQL parser, and never connects to a database.
+// the database's own parser, and never connects to a database.
 package filters
 
 import (
@@ -10,6 +10,8 @@ import (
 
 	pg "github.com/pganalyze/pg_query_go/v6"
 	pgquery "github.com/wasilibs/go-pgquery"
+
+	"github.com/falsaffa/glint/backend/internal/source"
 )
 
 // Dialect is a database's own kind of SQL.
@@ -127,6 +129,9 @@ type Target struct {
 	// WrittenSQL is the conditions as written, joined by AND.
 	WrittenSQL string
 	Conditions []Span
+	// typ and sure are the column side's type, as in condition.
+	typ  source.Type
+	sure bool
 }
 
 type Result struct {
@@ -145,8 +150,9 @@ type Source struct {
 type Table struct{ Schema, Name string }
 
 // Tables holds the synced schema's column types, by table and then column, as
-// format_type writes them. It is used to tell which columns hold times. It may
-// be nil.
+// the schema has them. It is used to tell which columns hold times. It may be
+// nil. BigQuery's tables are also there with their project before the dataset,
+// as in "my-project.shop", since SQL can name them either way.
 type Tables map[Table]map[string]string
 
 // Warm loads the parser, which takes a moment the first time.
@@ -154,8 +160,8 @@ func Warm() { _, _ = pgquery.Parse("SELECT 1") }
 
 // Find lists the time conditions in sql that a filter can change.
 func Find(dialect Dialect, sql string, tables Tables) Result {
-	if dialect != Postgres {
-		return Result{Unreadable: "Filters aren't available for this kind of database yet."}
+	if dialect == BigQuery {
+		return findGoogle(sql, tables)
 	}
 	q, reason := read(sql)
 	if q == nil {
@@ -167,7 +173,7 @@ func Find(dialect Dialect, sql string, tables Tables) Result {
 	return Result{Targets: f.targets}
 }
 
-// query is SQL that filters can work with: one SELECT, parsed and scanned.
+// query is Postgres's SQL that filters can work with: one SELECT, parsed and scanned.
 type query struct {
 	sql    string
 	stmt   *pg.SelectStmt

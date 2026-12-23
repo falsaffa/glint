@@ -10,7 +10,9 @@ import (
 
 	pgquery "github.com/wasilibs/go-pgquery"
 
+	"github.com/falsaffa/glint/backend/internal/googlesql"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 )
 
 // Value is what to use in place of what some targets' SQL says. It holds one
@@ -65,10 +67,33 @@ func failf(format string, args ...any) error { return &Error{Message: fmt.Sprint
 type Applied struct {
 	SQL    string
 	Params []Param
+	// Unsure lists what has to be asked before the SQL can run. It's always
+	// empty for Postgres, which says what type each parameter has.
+	Unsure []Unsure
+}
+
+// Unsure is a target whose column holds a time of a type that neither the
+// schema nor the SQL says, such as a CTE's column compared with '2026-01-31'.
+// The first of Tests that the database would run says which type it is.
+type Unsure struct {
+	// Params are the parameters that need the type, counted from 0.
+	Params []int
+	Tests  []TypeTest
+	// Failure is what to say when none of them would run.
+	Failure error
+}
+
+// TypeTest is SQL that's valid only if a column is of a type. It isn't for running.
+type TypeTest struct {
+	Type source.Type
+	SQL  string
 }
 
 // Param is one value for a parameter, worked out for one run.
 type Param struct {
+	// Type is what to send it as, for BigQuery. It's Unknown for Postgres, and
+	// for the parameters in Unsure.
+	Type source.Type
 	kind paramKind
 	// For a date or a clock time, t holds it in UTC. For a moment, t is it.
 	t time.Time
@@ -123,6 +148,7 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 	var (
 		replacements []replacement
 		params       []Param
+		unsure       []Unsure
 		used         = map[string]bool{}
 	)
 	for _, v := range values {
@@ -159,17 +185,21 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 			// add makes p the next parameter, and gives its placeholder.
 			add := func(p Param) string {
 				p.filter = v.filterName()
+				if dialect == BigQuery {
+					p.Type = typeFor(p, t)
+				}
 				params = append(params, p)
-				return fmt.Sprintf("$%d", len(params))
+				return dialect.placeholder(len(params))
 			}
+			before := len(params)
 			var parts []string
 			switch {
 			case !hasKind:
 				// Any: no condition.
 			case kind == Text && v.Text.Negated:
-				parts = append(parts, fmt.Sprintf("%s <> ALL(%s)", t.Column, add(Param{kind: textList, list: v.Text.Values})))
+				parts = append(parts, fmt.Sprintf(dialect.noneOf(), t.Column, add(Param{kind: textList, list: v.Text.Values})))
 			case kind == Text:
-				parts = append(parts, fmt.Sprintf("%s = ANY(%s)", t.Column, add(Param{kind: textList, list: v.Text.Values})))
+				parts = append(parts, fmt.Sprintf(dialect.anyOf(), t.Column, add(Param{kind: textList, list: v.Text.Values})))
 			case kind == Number && v.Number.equals():
 				parts = append(parts, fmt.Sprintf("%s = %s", t.Column, add(Param{kind: number, number: v.Number.From.Value})))
 			case kind == Number:
@@ -198,6 +228,12 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 			if len(parts) > 0 {
 				text = "(" + strings.Join(parts, " AND ") + ")"
 			}
+			if dialect == BigQuery {
+				if u, ok := unsureOf(sql, t, params, before); ok {
+					u.Failure = failf("%s can't be used, because Glint couldn't tell what kind of date or time %s holds in the %s.", v.filterName(), t.Column, t.Place)
+					unsure = append(unsure, u)
+				}
+			}
 			// The first condition gets the new period, and the rest step aside.
 			for _, c := range t.Conditions {
 				replacements = append(replacements, replacement{span: c, text: text})
@@ -212,10 +248,97 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 	for _, r := range replacements {
 		out = out[:r.span.Start] + r.text + out[r.span.End:]
 	}
-	if _, err := pgquery.Parse(out); err != nil {
+	if !dialect.reads(out) {
 		return Applied{}, failf("Glint couldn't apply the filters to this SQL.")
 	}
-	return Applied{SQL: out, Params: params}, nil
+	return Applied{SQL: out, Params: params, Unsure: unsure}, nil
+}
+
+// placeholder is how SQL refers to its nth parameter, counted from 1.
+func (d Dialect) placeholder(n int) string {
+	if d == BigQuery {
+		return "@" + bigquery.ParamName(n)
+	}
+	return fmt.Sprintf("$%d", n)
+}
+
+// anyOf is the condition that a column has one of a list's values.
+func (d Dialect) anyOf() string {
+	if d == BigQuery {
+		return "%s IN UNNEST(%s)"
+	}
+	return "%s = ANY(%s)"
+}
+
+// noneOf is the condition that a column has none of a list's values.
+func (d Dialect) noneOf() string {
+	if d == BigQuery {
+		return "%s NOT IN UNNEST(%s)"
+	}
+	return "%s <> ALL(%s)"
+}
+
+// reads reports whether sql can still be read.
+func (d Dialect) reads(sql string) bool {
+	if d == BigQuery {
+		_, err := googlesql.Parse(sql)
+		return err == nil
+	}
+	_, err := pgquery.Parse(sql)
+	return err == nil
+}
+
+// typeFor is what type to send a value as, for a target in GoogleSQL. It's
+// Unknown for a time in a column that could hold more than one type of time.
+func typeFor(p Param, t Target) source.Type {
+	switch p.kind {
+	case textList:
+		return source.Text
+	case boolean:
+		return source.Bool
+	case number:
+		if t.typ != source.Unknown {
+			return t.typ
+		}
+		// BigQuery compares either with a number of any type.
+		if _, err := strconv.ParseInt(strings.TrimSpace(p.number), 10, 64); err == nil {
+			return source.Int64
+		}
+		return source.Decimal
+	}
+	// A column that's only known from being compared with a date can also hold a
+	// date and time, where a day still means its midnight. Anything more exact
+	// needs the column's own type.
+	if t.typ == source.Date && !t.sure && p.kind != date {
+		return source.Unknown
+	}
+	return t.typ
+}
+
+// unsureOf says how to find a target's type if any of its parameters, which
+// start at first, still needs it.
+func unsureOf(sql string, t Target, params []Param, first int) (Unsure, bool) {
+	var u Unsure
+	for i := first; i < len(params); i++ {
+		if params[i].Type == source.Unknown {
+			u.Params = append(u.Params, i)
+		}
+	}
+	if len(u.Params) == 0 {
+		return u, false
+	}
+	at := t.Conditions[0]
+	for _, test := range []struct {
+		typ       source.Type
+		condition string
+	}{
+		{source.Date, "(UNIX_DATE(%[1]s) IS NULL)"},
+		{source.Moment, "(UNIX_SECONDS(%[1]s) IS NULL)"},
+		{source.Clock, "(DATETIME_DIFF(%[1]s, %[1]s, DAY) IS NULL)"},
+	} {
+		u.Tests = append(u.Tests, TypeTest{test.typ, sql[:at.Start] + fmt.Sprintf(test.condition, t.Column) + sql[at.End:]})
+	}
+	return u, true
 }
 
 // Check refuses a value that can't be a condition, before any SQL changes.
