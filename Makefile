@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
+.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -48,7 +48,12 @@ e2e-report: ## Open the report from the last `make e2e`, with a screenshot of ea
 	cd e2e && npx playwright show-report report
 
 e2e-repeat: e2e-build ## Run each browser test 10 times, to find any that only pass sometimes
-	cd e2e && npx playwright test --repeat-each 10 --reporter dot
+	@# One at a time, since Playwright doesn't repeat a project that another waits for.
+	cd e2e && npx playwright test --project browser --repeat-each 10 --reporter dot
+	cd e2e && npx playwright test --project speed --no-deps --repeat-each 10 --reporter dot
+
+e2e-speed: e2e-build ## Time moving and resizing charts on the busiest dashboard
+	cd e2e && npx playwright test --project speed --no-deps
 
 e2e-build:
 	$(MAKE) -j3 e2e-server e2e-website e2e-databases
