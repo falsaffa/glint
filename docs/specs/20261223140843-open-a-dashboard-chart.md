@@ -1,6 +1,6 @@
 # Open a dashboard chart
 
-Status: Draft
+Status: Built
 
 ## Goal
 
@@ -25,7 +25,7 @@ Or they keep nothing, and go back.
 ### On the dashboard
 
 - Outside edit mode, each chart's title is a link to `/dashboards/{id}/charts/{chart id}`. It looks like the title does today, in the text's color, and is underlined on hover, so it reads as a title first.
-- Anyone who can see the dashboard can open its charts, Viewers included, and so can someone the dashboard was [shared with on its own](20261223074312-chart-and-dashboard-sharing.md).
+- Anyone who can see the dashboard can open its charts, with Viewer access included, and so can someone the dashboard was [shared with on its own](20261223074312-chart-and-dashboard-sharing.md). The Viewer role is the exception: it never sees a chart's SQL, so the dashboard already shows it all there is, and its titles aren't links.
 - In edit mode, the title isn't a link, since the box is being moved. **Edit chart** in its menu works as it does now.
 - Text sections have no title, and aren't opened.
 
@@ -33,13 +33,14 @@ Or they keep nothing, and go back.
 
 It's the same editor as for a saved chart. Its name and description are the chart's title and description, and the back arrow says **Back to the dashboard**.
 
-- **It opens as the dashboard showed it,** with the results the dashboard already has, so it doesn't run again until Run. If the dashboard's filters had values, the chart's linked Chart Filters start with those values, so the chart looks the same. They can be changed or cleared there.
+- **It opens as the dashboard showed it,** with the results the dashboard already has, so it doesn't run again until Run. Opened from a link or a reload, the dashboard loads and the chart runs first.
+- **While its SQL, database, and filters are as saved, it runs through the dashboard,** with values for its own filters, so changing their values needs no Can query. If the dashboard's filters had values, the chart's linked Chart Filters start with those values, so the chart looks the same. They can be changed or cleared there.
 - **The left panel opens on Visualization,** as for any chart that exists.
 - **What can change follows the rules for any chart:**
   - Someone with Can query on its connection can change its SQL and run it.
   - Someone without Can query can change everything else: how it's drawn, its filter values, its title and description. Its SQL is read-only, as for a saved chart.
   - Someone with only Viewer access to the dashboard, but the Editor role, can change it just as freely. They can't save it to the dashboard, but they can save it as a new chart.
-  - Someone with the Viewer role never gets a chart's SQL, and can't make charts. For them, the chart opens as a saved chart does for a Viewer: drawn, with its filters, read-only, and with nothing to save.
+  - Someone with the Viewer role never gets a chart's SQL, and can't make charts, so they have no link to the editor. A link to its address takes them back to the dashboard.
 - **Header buttons:**
   - **Save as a new chart…** for everyone. It's the primary button for someone who can't edit the dashboard.
   - **Save to the dashboard** for someone who can edit the dashboard. It's the primary button for them, and Save as a new chart… sits in its menu, as Save as… does for a saved chart.
@@ -49,7 +50,7 @@ It's the same editor as for a saved chart. Its name and description are the char
 ### Save as a new chart
 
 - It opens the same dialog as **Save as…** for a saved chart: a name, starting as the chart's title, a description, and a folder, starting in My Folder.
-- The new chart gets the chart's database, SQL, chart config, and Chart Filters, with any values chosen for them as its own values. It's a saved chart like any other, from then on apart from the dashboard: changing one never changes the other.
+- The new chart gets the chart's database, SQL, chart config, and Chart Filters. It opens with the values chosen for its filters, but a chart doesn't keep values, so next time it opens as its SQL says. It's a saved chart like any other, from then on apart from the dashboard: changing one never changes the other.
 - Saving needs Editor on the folder chosen and Can query on the chart's database, as for any new chart, and as Save as… for a saved chart does. Without Can query, the button is disabled, and says why.
 - Afterwards Glint shows the new chart at `/charts/{id}`, says "Chart saved", and its back arrow goes to its folder.
 
@@ -90,7 +91,7 @@ The dashboard's Save in edit mode replaces every chart at once. Until now, if so
   - It's open to AI apps, with an `mcp` option saying it changes one chart on a dashboard.
 - **`UpdateDashboard`** gets `overwrite`. Without it, a stale version is refused as now, so the website can warn. With it, the version isn't checked, and the save goes through. Its comment tells AI apps to set it only after the person has agreed to overwrite someone else's changes.
 - **Save as a new chart** is `CreateChart`, as Save as… is today. Someone who can open the dashboard with the Editor role has already seen the chart's SQL, so it gives them nothing new.
-- **Running it** works as now: unchanged, it runs through `RunDashboardChart`, which needs only access to the dashboard. Changed SQL runs through `RunQuery`, which needs Can query.
+- **Running it:** unchanged, it runs through `RunDashboardChart`, which needs only access to the dashboard. `RunDashboardChart` gets `chart_filters`, values for the chart's own filters by their ids, which take the place of the dashboard filters' values. Changed SQL runs through `RunQuery`, which needs Can query.
 
 ### Website
 
@@ -101,17 +102,17 @@ The dashboard's Save in edit mode replaces every chart at once. Until now, if so
 
 ## Acceptance Criteria
 
-- [ ] Outside edit mode, clicking a chart's title opens it in the chart editor, for Viewers and Editors, and for a dashboard shared on its own.
-- [ ] It opens with the dashboard's results and its dashboard filter values, without running again.
-- [ ] Someone without Can query on its connection can change everything but its SQL.
-- [ ] Save as a new chart makes a saved chart in the folder chosen, with the chart as it is in the editor, and leaves the dashboard unchanged. Changing either afterwards doesn't change the other.
-- [ ] Save to the dashboard is there only for someone who can edit the dashboard. It changes that chart alone, keeps its place and its filter links where it can, and says which links it drops.
-- [ ] Save to the dashboard goes through even if the dashboard or the chart was saved since it was opened. The last save wins.
-- [ ] Save to the dashboard for a chart the dashboard no longer has is refused, says so, and offers Save as a new chart.
-- [ ] `UpdateDashboardChart` refuses someone who can't edit the dashboard, a chart the dashboard doesn't have, and changed SQL without Can query. The test that calls every method with no access covers it.
-- [ ] In edit mode, the title isn't a link, and Edit chart and Done work as before.
-- [ ] Saving a dashboard that someone else saved since it was opened warns that it will overwrite their changes. Save anyway saves over them, Save as… makes a new dashboard, and Cancel keeps the draft.
-- [ ] Leaving the editor with changes asks first. Reloading it, or opening its address from a link, opens the chart.
+- [x] Outside edit mode, clicking a chart's title opens it in the chart editor, for Viewers and Editors, and for a dashboard shared on its own.
+- [x] It opens with the dashboard's results and its dashboard filter values, without running again.
+- [x] Someone without Can query on its connection can change everything but its SQL.
+- [x] Save as a new chart makes a saved chart in the folder chosen, with the chart as it is in the editor, and leaves the dashboard unchanged. Changing either afterwards doesn't change the other.
+- [x] Save to the dashboard is there only for someone who can edit the dashboard. It changes that chart alone, keeps its place and its filter links where it can, and says which links it drops.
+- [x] Save to the dashboard goes through even if the dashboard or the chart was saved since it was opened. The last save wins.
+- [x] Save to the dashboard for a chart the dashboard no longer has is refused, says so, and offers Save as a new chart.
+- [x] `UpdateDashboardChart` refuses someone who can't edit the dashboard, a chart the dashboard doesn't have, and changed SQL without Can query. The test that calls every method with no access covers it.
+- [x] In edit mode, the title isn't a link, and Edit chart and Done work as before.
+- [x] Saving a dashboard that someone else saved since it was opened warns that it will overwrite their changes. Save anyway saves over them, Save as… makes a new dashboard, and Cancel keeps the draft.
+- [x] Leaving the editor with changes asks first. Reloading it, or opening its address from a link, opens the chart.
 
 ## Build Order
 

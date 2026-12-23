@@ -140,14 +140,15 @@ export function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashboardId, location.key, dispatch]);
 
-  const save = async () => {
+  /** Saves the draft. With overwrite, over what someone else saved since it was opened. */
+  const save = async (overwrite = false) => {
     const { draft } = store.getState().dashboard;
     if (!draft) {
       return;
     }
     setSaving(true);
     setSaveError(null);
-    const action = await dispatch(saveDashboard(draft));
+    const action = await dispatch(saveDashboard({ draft, overwrite }));
     setSaving(false);
     // Links may have changed, so charts with filter values run again.
     if (saveDashboard.fulfilled.match(action)) {
@@ -432,14 +433,24 @@ export function DashboardPage() {
         <Modal opened onClose={close} title="Someone else saved this dashboard">
           <Stack>
             <Text size="sm">
-              It was saved since you opened it, so saving now would replace their changes. Save yours as a new dashboard
-              instead, so nothing is lost.
+              Someone else made changes to this dashboard since you opened it. Saving yours will overwrite their
+              changes. Do you want to continue?
             </Text>
             <Group justify="flex-end">
               <Button variant="default" onClick={close}>
                 Cancel
               </Button>
-              <Button onClick={() => setDialog('copy')}>Save as…</Button>
+              <Button variant="default" onClick={() => setDialog('copy')}>
+                Save as…
+              </Button>
+              <Button
+                loading={saving}
+                onClick={() => {
+                  void save(true).then(close);
+                }}
+              >
+                Save anyway
+              </Button>
             </Group>
           </Stack>
         </Modal>

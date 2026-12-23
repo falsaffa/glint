@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   getDashboard: vi.fn(),
   runDashboardChart: vi.fn(),
   updateDashboard: vi.fn(),
+  updateDashboardChart: vi.fn(),
+  createChart: vi.fn(),
   listFolders: vi.fn(),
   listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   listCharts: vi.fn(),
@@ -126,6 +128,16 @@ beforeEach(() => {
   api.getSchema.mockReset().mockResolvedValue({ tables: [] });
   api.findFilters.mockReset().mockResolvedValue({ targets: [], unreadable: '' });
 });
+
+/** Opens Revenue from its title on the dashboard. */
+async function openRevenue(access = FolderAccess.ADMIN) {
+  const { dashboard } = await api.getDashboard();
+  api.getDashboard.mockResolvedValue({ dashboard: { ...dashboard, access } });
+  const rendered = renderDashboard();
+  fireEvent.click(await screen.findByRole('link', { name: 'Revenue' }));
+  await screen.findByDisplayValue('Revenue');
+  return rendered;
+}
 
 function renderDashboard() {
   return renderRoutes(
@@ -427,4 +439,68 @@ test('a saved chart copied from the grid goes there', async () => {
   await screen.findByRole('region', { name: 'Refunds' });
   await save();
   expect(sentCharts()[1]!.place).toEqual({ column: 18, row: 0, width: 14, height: 12 });
+});
+
+test('Save to the dashboard saves that chart alone, and goes back to the dashboard', async () => {
+  api.updateDashboardChart.mockReset().mockImplementation(async ({ dashboardId, chart }) => {
+    const { dashboard } = await api.getDashboard();
+    return { dashboard: { ...dashboard, id: dashboardId, version: 3n, charts: [{ ...dashboard.charts[0], ...chart }] } };
+  });
+  const { router } = await openRevenue();
+  fireEvent.change(screen.getByDisplayValue('Revenue'), { target: { value: 'Revenue by city' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save to the dashboard' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1'));
+  const { dashboardId, chart } = api.updateDashboardChart.mock.lastCall![0];
+  expect([dashboardId, chart.id, chart.title, chart.sql, chart.connectionId]).toEqual([
+    'b1',
+    'a',
+    'Revenue by city',
+    'SELECT city, total FROM t',
+    'c1',
+  ]);
+  expect(await screen.findByText('Saved to the dashboard')).toBeTruthy();
+  expect(api.updateDashboard).not.toHaveBeenCalled();
+});
+
+test('Save to the dashboard says first which dashboard filters will no longer change the chart', async () => {
+  const { dashboard } = await api.getDashboard();
+  // Linked to a filter the chart no longer has, as after its SQL changed.
+  dashboard.filters = [{ id: 'd-status', name: 'Status', kind: FilterKind.TEXT, links: [{ chartId: 'a', filterId: 'gone' }] }];
+  api.getDashboard.mockResolvedValue({ dashboard });
+  api.updateDashboardChart.mockReset().mockResolvedValue({ dashboard });
+  await openRevenue();
+  fireEvent.click(screen.getByRole('button', { name: 'Save to the dashboard' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Save to the dashboard?' });
+  expect(within(dialog).getByText('Status')).toBeTruthy();
+  expect(api.updateDashboardChart).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save to the dashboard' }));
+  await waitFor(() => expect(api.updateDashboardChart).toHaveBeenCalledTimes(1));
+});
+
+test('a chart that’s gone from the dashboard offers Save as a new chart', async () => {
+  const { ConnectError, Code } = await import('@connectrpc/connect');
+  api.updateDashboardChart.mockReset().mockRejectedValue(new ConnectError('gone', Code.NotFound));
+  await openRevenue();
+  fireEvent.click(screen.getByRole('button', { name: 'Save to the dashboard' }));
+  const gone = await screen.findByRole('dialog', { name: 'This chart isn’t on the dashboard any more' });
+  fireEvent.click(within(gone).getByRole('button', { name: 'Save as a new chart…' }));
+  expect(await screen.findByRole('dialog', { name: 'Save as a new chart' })).toBeTruthy();
+});
+
+test('someone who can view the dashboard saves its chart as a new chart of their own', async () => {
+  api.createChart.mockReset().mockImplementation(({ folderId, input }) =>
+    Promise.resolve({ chart: { id: 'k9', folderId, version: 1n, access: FolderAccess.ADMIN, ...input } }),
+  );
+  const { router } = await openRevenue(FolderAccess.VIEWER);
+  expect(screen.queryByRole('button', { name: 'Save to the dashboard' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Save as a new chart…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Save as a new chart' });
+  expect((within(dialog).getByLabelText(/Name/) as HTMLInputElement).value).toBe('Revenue');
+  expect(await within(dialog).findByRole('button', { name: /My Folder/ })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/charts/k9'));
+  const { folderId, input } = api.createChart.mock.lastCall![0];
+  expect([folderId, input.name, input.sql]).toEqual(['m', 'Revenue', 'SELECT city, total FROM t']);
+  // The dashboard is as it was.
+  expect(api.updateDashboardChart).not.toHaveBeenCalled();
 });

@@ -397,6 +397,8 @@ const querySlice = createSlice({
     /** After saving, what's on the page is the saved chart. The results stay. */
     chartSaved: (state, { payload }: PayloadAction<SavedChart>) => {
       restore(state, payload);
+      // A dashboard's chart saved as a new chart is that chart from now on.
+      state.editing = null;
     },
     changesDiscarded: (state) => {
       if (state.saved) {

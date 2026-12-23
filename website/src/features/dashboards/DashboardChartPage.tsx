@@ -19,6 +19,7 @@ import {
   type Dashboard,
 } from './dashboardSlice';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
+import { OpenedChartControls } from './OpenedChartControls';
 import type { GridBox } from './layout';
 
 /** Why Done can't take the chart back to the dashboard yet, if it can't. */
@@ -289,7 +290,15 @@ export function DashboardChartPage() {
               From the dashboard: {source.name.trim() || 'Untitled dashboard'}
             </Text>
           }
-          dashboardControls={<></>}
+          dashboardControls={
+            <OpenedChartControls
+              dashboard={source}
+              chartId={chartId}
+              connectionId={connectionId}
+              blocked={blocked}
+              locked={locked}
+            />
+          }
         />
       </>
     );
