@@ -19,6 +19,8 @@ Read before starting work:
 | `make dev` | Run everything at http://localhost:1228 |
 | `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5434). `make test-backend` and `make test-website` run half each |
 | `make e2e` | Test Glint in a real browser, on ports 1238 to 1241, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
+| `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
+| `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
 | `make check` | Run `make lint`, `make test`, and `make e2e` |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, or the chart config |
@@ -35,7 +37,7 @@ Read before starting work:
   - Glint applies a migration even when it sorts before one a database already has, so merge order doesn't matter.
   - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`.
-- `e2e/`: tests in a real browser. `journeys/` has one file per area, and `support/` starts Glint and holds the shared checks.
+- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, and `support/` starts Glint and holds the shared checks.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
 ## Ports
@@ -60,6 +62,7 @@ Read before starting work:
 - Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - Never store or log rows from a customer's database.
+- The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
 - Each build step gets its own branch. `make check` must pass before it's done. Everything runs locally: there's no CI, so don't add any without being asked.
 

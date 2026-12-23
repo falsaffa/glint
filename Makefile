@@ -1,4 +1,4 @@
-.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-build e2e-server e2e-website e2e-databases check lint image
+.PHONY: install secrets dev stop generate migration spec test test-backend test-website e2e e2e-ui e2e-report e2e-repeat e2e-build e2e-server e2e-website e2e-databases check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -47,6 +47,9 @@ e2e-ui: e2e-build ## Open a window to run the browser tests one by one, and watc
 e2e-report: ## Open the report from the last `make e2e`, with a screenshot of each test
 	cd e2e && npx playwright show-report report
 
+e2e-repeat: e2e-build ## Run each browser test 10 times, to find any that only pass sometimes
+	cd e2e && npx playwright test --repeat-each 10 --reporter dot
+
 e2e-build:
 	$(MAKE) -j3 e2e-server e2e-website e2e-databases
 
@@ -60,6 +63,9 @@ e2e-databases:
 	docker compose --profile test up --detach --wait postgres-test source-test
 
 check: lint test e2e ## Run every check, before a branch is done
+
+scan: ## Look for vulnerable dependencies and committed secrets, before a release
+	./scripts/scan.sh
 
 lint: ## Check formatting, types, and common mistakes
 	./scripts/check-spec-names.sh

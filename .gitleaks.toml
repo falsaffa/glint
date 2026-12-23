@@ -1,0 +1,9 @@
+# `make scan` looks for committed secrets with gitleaks. Allow only exact
+# made-up values here, never a whole file or folder.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The made-up encryption key in tests"
+regexTarget = "secret"
+regexes = ['''^0123456789abcdef0123456789abcdef$''']

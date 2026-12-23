@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if grep -rnE '\.(only|skip|fixme|fail)\(' e2e/journeys e2e/support --include='*.spec.ts'; then
+if grep -rnE '\.(only|skip|fixme|fail)\(' e2e --exclude-dir=node_modules --include='*.spec.ts'; then
   echo "End-to-end tests can't be skipped, marked as failing, or run on their own." >&2
   exit 1
 fi

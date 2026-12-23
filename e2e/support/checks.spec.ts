@@ -2,6 +2,10 @@
 import { expectDrawn } from './chart.ts';
 import { barColor, expect, samples, test } from './test.ts';
 
+// Glint's Content-Security-Policy stops requests to other addresses. Without it,
+// they reach the check that notices them.
+test.use({ bypassCSP: true });
+
 const bars = /bar chart of total by region/;
 
 test('notices a chart with no height', async ({ page, data }) => {
