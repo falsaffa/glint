@@ -24,8 +24,17 @@ service DashboardService {
   }
   // UpdateDashboard replaces a dashboard and all of its charts, text, and
   // filters: whatever the input leaves out is removed. It fails with ABORTED if
-  // the dashboard was saved since the given version.
+  // the dashboard was saved since the given version, unless overwrite is set.
   rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // UpdateDashboardChart changes one chart on a dashboard: its title,
+  // description, connection, SQL, config, and filters. Its place on the grid,
+  // the dashboard's other charts and text, and its filters stay as they are,
+  // except that links to the chart's filters that are gone, or are now another
+  // kind, are dropped. The last save wins: it takes no version. It needs Editor
+  // on the dashboard, and changing the SQL or connection needs Can query.
+  rpc UpdateDashboardChart(UpdateDashboardChartRequest) returns (UpdateDashboardChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // RenameDashboard changes only a dashboard's name.
@@ -218,9 +227,22 @@ message UpdateDashboardRequest {
   // The version this change started from.
   int64 version = 2;
   DashboardInput input = 3;
+  // Saves over whatever was saved since version. Set it only once the person
+  // has agreed to replace someone else's changes.
+  bool overwrite = 4;
 }
 
 message UpdateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardChartRequest {
+  string dashboard_id = 1;
+  // Its id names the chart to change. Its place and can_query are ignored.
+  DashboardChart chart = 2;
+}
+
+message UpdateDashboardChartResponse {
   Dashboard dashboard = 1;
 }
 

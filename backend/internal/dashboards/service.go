@@ -185,7 +185,7 @@ func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glin
 	if err := s.requireQuery(ctx, &old, in); err != nil {
 		return nil, fail("update dashboard", err)
 	}
-	d, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, in)
+	d, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, req.Msg.Overwrite, in)
 	if err != nil {
 		return nil, fail("update dashboard", err)
 	}
@@ -194,6 +194,45 @@ func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glin
 		return nil, fail("present dashboard", err)
 	}
 	return connect.NewResponse(&glintv1.UpdateDashboardResponse{Dashboard: out}), nil
+}
+
+func (s *Service) UpdateDashboardChart(ctx context.Context, req *connect.Request[glintv1.UpdateDashboardChartRequest]) (*connect.Response[glintv1.UpdateDashboardChartResponse], error) {
+	const action = "update dashboard chart"
+	if req.Msg.Chart == nil {
+		return nil, invalid("Send the chart to save.")
+	}
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail(action, ErrNotFound)
+	}
+	if !validID(req.Msg.Chart.Id) {
+		return nil, fail(action, ErrChartNotFound)
+	}
+	c, err := checkChartContent(req.Msg.Chart)
+	if err != nil {
+		return nil, err
+	}
+	userID := auth.CurrentUser(ctx).ID
+	// The chart as saved, which also checks that the user can see the dashboard.
+	was, _, err := s.Store.Chart(ctx, userID, req.Msg.DashboardId, c.ID)
+	if err != nil {
+		return nil, fail(action, err)
+	}
+	c.Place = was.Place
+	if err := s.requireQuery(ctx, &Dashboard{Charts: []Chart{was}}, Input{Charts: []Chart{c}}); err != nil {
+		return nil, fail(action, err)
+	}
+	if err := s.checkTargets(ctx, Input{Charts: []Chart{c}}); err != nil {
+		return nil, fail(action, err)
+	}
+	d, err := s.Store.UpdateChart(ctx, userID, req.Msg.DashboardId, c)
+	if err != nil {
+		return nil, fail(action, err)
+	}
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateDashboardChartResponse{Dashboard: out}), nil
 }
 
 func (s *Service) RenameDashboard(ctx context.Context, req *connect.Request[glintv1.RenameDashboardRequest]) (*connect.Response[glintv1.RenameDashboardResponse], error) {
@@ -414,6 +453,18 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	if c == nil {
 		return Chart{}, invalid("Send each of the dashboard's charts.")
 	}
+	out, err := checkChartContent(c)
+	if err != nil {
+		return Chart{}, err
+	}
+	if out.Place, err = checkPlace(c.Place, MinHeight); err != nil {
+		return Chart{}, about(fmt.Sprintf("The chart “%s”", out.Title), err)
+	}
+	return out, nil
+}
+
+// checkChartContent checks a chart without its place.
+func checkChartContent(c *glintv1.DashboardChart) (Chart, error) {
 	title, err := folders.CleanName(c.Title)
 	if err != nil {
 		return Chart{}, about("A chart", err)
@@ -435,17 +486,13 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	if err := charts.CheckConfig(c.Config); err != nil {
 		return Chart{}, inChart(err)
 	}
-	place, err := checkPlace(c.Place, MinHeight)
-	if err != nil {
-		return Chart{}, inChart(err)
-	}
 	filters, err := charts.ReadFilters(c.Filters)
 	if err != nil {
 		return Chart{}, inChart(err)
 	}
 	return Chart{
 		ID: c.Id, Title: title, Description: description, ConnectionID: c.ConnectionId, SQL: c.Sql, Config: c.Config,
-		Place: place, Filters: filters,
+		Filters: filters,
 	}, nil
 }
 

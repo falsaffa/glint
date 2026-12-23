@@ -38,7 +38,8 @@ It's the same editor as for a saved chart. Its name and description are the char
 - **What can change follows the rules for any chart:**
   - Someone with Can query on its connection can change its SQL and run it.
   - Someone without Can query can change everything else: how it's drawn, its filter values, its title and description. Its SQL is read-only, as for a saved chart.
-  - A Viewer of the dashboard can change it just as freely. They can't save it to the dashboard, but they can save it as a new chart.
+  - Someone with only Viewer access to the dashboard, but the Editor role, can change it just as freely. They can't save it to the dashboard, but they can save it as a new chart.
+  - Someone with the Viewer role never gets a chart's SQL, and can't make charts. For them, the chart opens as a saved chart does for a Viewer: drawn, with its filters, read-only, and with nothing to save.
 - **Header buttons:**
   - **Save as a new chart…** for everyone. It's the primary button for someone who can't edit the dashboard.
   - **Save to the dashboard** for someone who can edit the dashboard. It's the primary button for them, and Save as a new chart… sits in its menu, as Save as… does for a saved chart.
@@ -49,7 +50,7 @@ It's the same editor as for a saved chart. Its name and description are the char
 
 - It opens the same dialog as **Save as…** for a saved chart: a name, starting as the chart's title, a description, and a folder, starting in My Folder.
 - The new chart gets the chart's database, SQL, chart config, and Chart Filters, with any values chosen for them as its own values. It's a saved chart like any other, from then on apart from the dashboard: changing one never changes the other.
-- Saving needs Editor on the folder chosen, as for any new chart.
+- Saving needs Editor on the folder chosen and Can query on the chart's database, as for any new chart, and as Save as… for a saved chart does. Without Can query, the button is disabled, and says why.
 - Afterwards Glint shows the new chart at `/charts/{id}`, says "Chart saved", and its back arrow goes to its folder.
 
 ### Save to the dashboard
@@ -88,7 +89,7 @@ The dashboard's Save in edit mode replaces every chart at once. Until now, if so
   - It drops links from dashboard filters to Chart Filters the chart no longer has, in the same transaction.
   - It's open to AI apps, with an `mcp` option saying it changes one chart on a dashboard.
 - **`UpdateDashboard`** gets `overwrite`. Without it, a stale version is refused as now, so the website can warn. With it, the version isn't checked, and the save goes through. Its comment tells AI apps to set it only after the person has agreed to overwrite someone else's changes.
-- **Save as a new chart** is `CreateChart`, as Save as… is today. A Viewer of the dashboard has already seen the chart's SQL, so it gives them nothing new.
+- **Save as a new chart** is `CreateChart`, as Save as… is today. Someone who can open the dashboard with the Editor role has already seen the chart's SQL, so it gives them nothing new.
 - **Running it** works as now: unchanged, it runs through `RunDashboardChart`, which needs only access to the dashboard. Changed SQL runs through `RunQuery`, which needs Can query.
 
 ### Website
@@ -120,7 +121,8 @@ The dashboard's Save in edit mode replaces every chart at once. Until now, if so
 
 ## Decisions
 
-- **Viewers can open a dashboard's charts, change them, and save them as their own.** Digging into a chart is most useful to people who can't change the dashboard, and they've already seen its SQL.
+- **Viewers can open a dashboard's charts, change them, and save them as their own.** Digging into a chart is most useful to people who can't change the dashboard, and they've already seen its SQL. This is for people with Viewer access and the Editor role: the Viewer role never sees SQL, and can't make charts.
+- **Save as a new chart needs Can query,** as every new chart does. Loosening that would let someone without it make charts on a database through dashboards.
 - **The dashboard's filter values carry into the editor,** so the chart opens as it looked.
 - **Save to the dashboard saves at once,** as its own version of the dashboard, rather than into a draft that still needs the dashboard's Save.
 - **The last save to a chart wins.** Saving it to the dashboard is refused only when the dashboard no longer has the chart.

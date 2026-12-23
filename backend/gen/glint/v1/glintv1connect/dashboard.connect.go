@@ -42,6 +42,9 @@ const (
 	// DashboardServiceUpdateDashboardProcedure is the fully-qualified name of the DashboardService's
 	// UpdateDashboard RPC.
 	DashboardServiceUpdateDashboardProcedure = "/glint.v1.DashboardService/UpdateDashboard"
+	// DashboardServiceUpdateDashboardChartProcedure is the fully-qualified name of the
+	// DashboardService's UpdateDashboardChart RPC.
+	DashboardServiceUpdateDashboardChartProcedure = "/glint.v1.DashboardService/UpdateDashboardChart"
 	// DashboardServiceRenameDashboardProcedure is the fully-qualified name of the DashboardService's
 	// RenameDashboard RPC.
 	DashboardServiceRenameDashboardProcedure = "/glint.v1.DashboardService/RenameDashboard"
@@ -73,8 +76,15 @@ type DashboardServiceClient interface {
 	CreateDashboard(context.Context, *connect.Request[v1.CreateDashboardRequest]) (*connect.Response[v1.CreateDashboardResponse], error)
 	// UpdateDashboard replaces a dashboard and all of its charts, text, and
 	// filters: whatever the input leaves out is removed. It fails with ABORTED if
-	// the dashboard was saved since the given version.
+	// the dashboard was saved since the given version, unless overwrite is set.
 	UpdateDashboard(context.Context, *connect.Request[v1.UpdateDashboardRequest]) (*connect.Response[v1.UpdateDashboardResponse], error)
+	// UpdateDashboardChart changes one chart on a dashboard: its title,
+	// description, connection, SQL, config, and filters. Its place on the grid,
+	// the dashboard's other charts and text, and its filters stay as they are,
+	// except that links to the chart's filters that are gone, or are now another
+	// kind, are dropped. The last save wins: it takes no version. It needs Editor
+	// on the dashboard, and changing the SQL or connection needs Can query.
+	UpdateDashboardChart(context.Context, *connect.Request[v1.UpdateDashboardChartRequest]) (*connect.Response[v1.UpdateDashboardChartResponse], error)
 	// RenameDashboard changes only a dashboard's name.
 	RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error)
 	// MoveDashboard moves a dashboard to another folder. Who can see it changes
@@ -129,6 +139,12 @@ func NewDashboardServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(dashboardServiceMethods.ByName("UpdateDashboard")),
 			connect.WithClientOptions(opts...),
 		),
+		updateDashboardChart: connect.NewClient[v1.UpdateDashboardChartRequest, v1.UpdateDashboardChartResponse](
+			httpClient,
+			baseURL+DashboardServiceUpdateDashboardChartProcedure,
+			connect.WithSchema(dashboardServiceMethods.ByName("UpdateDashboardChart")),
+			connect.WithClientOptions(opts...),
+		),
 		renameDashboard: connect.NewClient[v1.RenameDashboardRequest, v1.RenameDashboardResponse](
 			httpClient,
 			baseURL+DashboardServiceRenameDashboardProcedure,
@@ -179,6 +195,7 @@ type dashboardServiceClient struct {
 	getDashboard              *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
 	createDashboard           *connect.Client[v1.CreateDashboardRequest, v1.CreateDashboardResponse]
 	updateDashboard           *connect.Client[v1.UpdateDashboardRequest, v1.UpdateDashboardResponse]
+	updateDashboardChart      *connect.Client[v1.UpdateDashboardChartRequest, v1.UpdateDashboardChartResponse]
 	renameDashboard           *connect.Client[v1.RenameDashboardRequest, v1.RenameDashboardResponse]
 	moveDashboard             *connect.Client[v1.MoveDashboardRequest, v1.MoveDashboardResponse]
 	getDashboardGrants        *connect.Client[v1.GetDashboardGrantsRequest, v1.GetDashboardGrantsResponse]
@@ -201,6 +218,11 @@ func (c *dashboardServiceClient) CreateDashboard(ctx context.Context, req *conne
 // UpdateDashboard calls glint.v1.DashboardService.UpdateDashboard.
 func (c *dashboardServiceClient) UpdateDashboard(ctx context.Context, req *connect.Request[v1.UpdateDashboardRequest]) (*connect.Response[v1.UpdateDashboardResponse], error) {
 	return c.updateDashboard.CallUnary(ctx, req)
+}
+
+// UpdateDashboardChart calls glint.v1.DashboardService.UpdateDashboardChart.
+func (c *dashboardServiceClient) UpdateDashboardChart(ctx context.Context, req *connect.Request[v1.UpdateDashboardChartRequest]) (*connect.Response[v1.UpdateDashboardChartResponse], error) {
+	return c.updateDashboardChart.CallUnary(ctx, req)
 }
 
 // RenameDashboard calls glint.v1.DashboardService.RenameDashboard.
@@ -246,8 +268,15 @@ type DashboardServiceHandler interface {
 	CreateDashboard(context.Context, *connect.Request[v1.CreateDashboardRequest]) (*connect.Response[v1.CreateDashboardResponse], error)
 	// UpdateDashboard replaces a dashboard and all of its charts, text, and
 	// filters: whatever the input leaves out is removed. It fails with ABORTED if
-	// the dashboard was saved since the given version.
+	// the dashboard was saved since the given version, unless overwrite is set.
 	UpdateDashboard(context.Context, *connect.Request[v1.UpdateDashboardRequest]) (*connect.Response[v1.UpdateDashboardResponse], error)
+	// UpdateDashboardChart changes one chart on a dashboard: its title,
+	// description, connection, SQL, config, and filters. Its place on the grid,
+	// the dashboard's other charts and text, and its filters stay as they are,
+	// except that links to the chart's filters that are gone, or are now another
+	// kind, are dropped. The last save wins: it takes no version. It needs Editor
+	// on the dashboard, and changing the SQL or connection needs Can query.
+	UpdateDashboardChart(context.Context, *connect.Request[v1.UpdateDashboardChartRequest]) (*connect.Response[v1.UpdateDashboardChartResponse], error)
 	// RenameDashboard changes only a dashboard's name.
 	RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error)
 	// MoveDashboard moves a dashboard to another folder. Who can see it changes
@@ -296,6 +325,12 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 		DashboardServiceUpdateDashboardProcedure,
 		svc.UpdateDashboard,
 		connect.WithSchema(dashboardServiceMethods.ByName("UpdateDashboard")),
+		connect.WithHandlerOptions(opts...),
+	)
+	dashboardServiceUpdateDashboardChartHandler := connect.NewUnaryHandler(
+		DashboardServiceUpdateDashboardChartProcedure,
+		svc.UpdateDashboardChart,
+		connect.WithSchema(dashboardServiceMethods.ByName("UpdateDashboardChart")),
 		connect.WithHandlerOptions(opts...),
 	)
 	dashboardServiceRenameDashboardHandler := connect.NewUnaryHandler(
@@ -348,6 +383,8 @@ func NewDashboardServiceHandler(svc DashboardServiceHandler, opts ...connect.Han
 			dashboardServiceCreateDashboardHandler.ServeHTTP(w, r)
 		case DashboardServiceUpdateDashboardProcedure:
 			dashboardServiceUpdateDashboardHandler.ServeHTTP(w, r)
+		case DashboardServiceUpdateDashboardChartProcedure:
+			dashboardServiceUpdateDashboardChartHandler.ServeHTTP(w, r)
 		case DashboardServiceRenameDashboardProcedure:
 			dashboardServiceRenameDashboardHandler.ServeHTTP(w, r)
 		case DashboardServiceMoveDashboardProcedure:
@@ -381,6 +418,10 @@ func (UnimplementedDashboardServiceHandler) CreateDashboard(context.Context, *co
 
 func (UnimplementedDashboardServiceHandler) UpdateDashboard(context.Context, *connect.Request[v1.UpdateDashboardRequest]) (*connect.Response[v1.UpdateDashboardResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.UpdateDashboard is not implemented"))
+}
+
+func (UnimplementedDashboardServiceHandler) UpdateDashboardChart(context.Context, *connect.Request[v1.UpdateDashboardChartRequest]) (*connect.Response[v1.UpdateDashboardChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DashboardService.UpdateDashboardChart is not implemented"))
 }
 
 func (UnimplementedDashboardServiceHandler) RenameDashboard(context.Context, *connect.Request[v1.RenameDashboardRequest]) (*connect.Response[v1.RenameDashboardResponse], error) {

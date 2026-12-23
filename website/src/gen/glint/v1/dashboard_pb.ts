@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/dashboard.proto.
  */
 export const file_glint_v1_dashboard: GenFile = /*@__PURE__*/
-  fileDesc("ChhnbGludC92MS9kYXNoYm9hcmQucHJvdG8SCGdsaW50LnYxIkcKCUdyaWRQbGFjZRIOCgZjb2x1bW4YASABKAUSCwoDcm93GAIgASgFEg0KBXdpZHRoGAMgASgFEg4KBmhlaWdodBgEIAEoBSJ5Cg1EYXNoYm9hcmRUZXh0EgoKAmlkGAEgASgJEhAKCG1hcmtkb3duGAIgASgJEiIKBXBsYWNlGAMgASgLMhMuZ2xpbnQudjEuR3JpZFBsYWNlEiYKB3BhZGRpbmcYBCABKA4yFS5nbGludC52MS5UZXh0UGFkZGluZyLZAQoORGFzaGJvYXJkQ2hhcnQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFQoNY29ubmVjdGlvbl9pZBgEIAEoCRILCgNzcWwYBSABKAkSFAoGY29uZmlnGAYgASgJQgSItRgBEiIKBXBsYWNlGAcgASgLMhMuZ2xpbnQudjEuR3JpZFBsYWNlEiYKB2ZpbHRlcnMYCCADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchIRCgljYW5fcXVlcnkYCSABKAgiuwMKCURhc2hib2FyZBIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIoCgZjaGFydHMYBSADKAsyGC5nbGludC52MS5EYXNoYm9hcmRDaGFydBIPCgd2ZXJzaW9uGAYgASgDEhIKCmNyZWF0ZWRfYnkYByABKAkSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgJIAEoCRIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIqCgdmaWx0ZXJzGAsgAygLMhkuZ2xpbnQudjEuRGFzaGJvYXJkRmlsdGVyEiYKBmFjY2VzcxgMIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcxItCg1mb2xkZXJfYWNjZXNzGA0gASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEiYKBXRleHRzGA4gAygLMhcuZ2xpbnQudjEuRGFzaGJvYXJkVGV4dCKeAQoPRGFzaGJvYXJkRmlsdGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSIgoEa2luZBgDIAEoDjIULmdsaW50LnYxLkZpbHRlcktpbmQSIwoFbGlua3MYBCADKAsyFC5nbGludC52MS5GaWx0ZXJMaW5rEigKCXN0YXJ0c19hcxgFIAEoCzIVLmdsaW50LnYxLkZpbHRlclZhbHVlIjEKCkZpbHRlckxpbmsSEAoIY2hhcnRfaWQYASABKAkSEQoJZmlsdGVyX2lkGAIgASgJIk8KFERhc2hib2FyZEZpbHRlclZhbHVlEhEKCWZpbHRlcl9pZBgBIAEoCRIkCgV2YWx1ZRgCIAEoCzIVLmdsaW50LnYxLkZpbHRlclZhbHVlIsEBChBEYXNoYm9hcmRTdW1tYXJ5EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEhMKC2NoYXJ0X2NvdW50GAUgASgFEhIKCnVwZGF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdGV4dF9jb3VudBgIIAEoBSKxAQoORGFzaGJvYXJkSW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIoCgZjaGFydHMYAyADKAsyGC5nbGludC52MS5EYXNoYm9hcmRDaGFydBIqCgdmaWx0ZXJzGAQgAygLMhkuZ2xpbnQudjEuRGFzaGJvYXJkRmlsdGVyEiYKBXRleHRzGAUgAygLMhcuZ2xpbnQudjEuRGFzaGJvYXJkVGV4dCIhChNHZXREYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIj4KFEdldERhc2hib2FyZFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCJUChZDcmVhdGVEYXNoYm9hcmRSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRInCgVpbnB1dBgCIAEoCzIYLmdsaW50LnYxLkRhc2hib2FyZElucHV0IkEKF0NyZWF0ZURhc2hib2FyZFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCJeChZVcGRhdGVEYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAMSJwoFaW5wdXQYAyABKAsyGC5nbGludC52MS5EYXNoYm9hcmRJbnB1dCJBChdVcGRhdGVEYXNoYm9hcmRSZXNwb25zZRImCglkYXNoYm9hcmQYASABKAsyEy5nbGludC52MS5EYXNoYm9hcmQiMgoWUmVuYW1lRGFzaGJvYXJkUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIkEKF1JlbmFtZURhc2hib2FyZFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCI1ChRNb3ZlRGFzaGJvYXJkUmVxdWVzdBIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkiPwoVTW92ZURhc2hib2FyZFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCIkChZEZWxldGVEYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0RlbGV0ZURhc2hib2FyZFJlc3BvbnNlInMKGFJ1bkRhc2hib2FyZENoYXJ0UmVxdWVzdBIUCgxkYXNoYm9hcmRfaWQYASABKAkSEAoIY2hhcnRfaWQYAiABKAkSLwoHZmlsdGVycxgDIAMoCzIeLmdsaW50LnYxLkRhc2hib2FyZEZpbHRlclZhbHVlInYKGVJ1bkRhc2hib2FyZENoYXJ0UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHRIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lIloKIExpc3REYXNoYm9hcmRGaWx0ZXJWYWx1ZXNSZXF1ZXN0EhQKDGRhc2hib2FyZF9pZBgBIAEoCRIQCghjaGFydF9pZBgCIAEoCRIOCgZ0YXJnZXQYAyABKAkiVgohTGlzdERhc2hib2FyZEZpbHRlclZhbHVlc1Jlc3BvbnNlEg4KBnZhbHVlcxgBIAMoCRIMCgRtb3JlGAIgASgIEhMKC2Zyb21fY29sdW1uGAMgASgIIjEKGUdldERhc2hib2FyZEdyYW50c1JlcXVlc3QSFAoMZGFzaGJvYXJkX2lkGAEgASgJIkQKGkdldERhc2hib2FyZEdyYW50c1Jlc3BvbnNlEiYKB3NoYXJpbmcYASABKAsyFS5nbGludC52MS5JdGVtU2hhcmluZyJYChlTZXREYXNoYm9hcmRHcmFudHNSZXF1ZXN0EhQKDGRhc2hib2FyZF9pZBgBIAEoCRIlCgZncmFudHMYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudCIcChpTZXREYXNoYm9hcmRHcmFudHNSZXNwb25zZSpiCgtUZXh0UGFkZGluZxIcChhURVhUX1BBRERJTkdfVU5TUEVDSUZJRUQQABIXChNURVhUX1BBRERJTkdfTUVESVVNEAESHAoYVEVYVF9QQURESU5HX0VYVFJBX0xBUkdFEAIypAgKEERhc2hib2FyZFNlcnZpY2USVQoMR2V0RGFzaGJvYXJkEh0uZ2xpbnQudjEuR2V0RGFzaGJvYXJkUmVxdWVzdBoeLmdsaW50LnYxLkdldERhc2hib2FyZFJlc3BvbnNlIgaKtRgCCAESXgoPQ3JlYXRlRGFzaGJvYXJkEiAuZ2xpbnQudjEuQ3JlYXRlRGFzaGJvYXJkUmVxdWVzdBohLmdsaW50LnYxLkNyZWF0ZURhc2hib2FyZFJlc3BvbnNlIgaKtRgCCAISXgoPVXBkYXRlRGFzaGJvYXJkEiAuZ2xpbnQudjEuVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBohLmdsaW50LnYxLlVwZGF0ZURhc2hib2FyZFJlc3BvbnNlIgaKtRgCCAMSXgoPUmVuYW1lRGFzaGJvYXJkEiAuZ2xpbnQudjEuUmVuYW1lRGFzaGJvYXJkUmVxdWVzdBohLmdsaW50LnYxLlJlbmFtZURhc2hib2FyZFJlc3BvbnNlIgaKtRgCCAMSWAoNTW92ZURhc2hib2FyZBIeLmdsaW50LnYxLk1vdmVEYXNoYm9hcmRSZXF1ZXN0Gh8uZ2xpbnQudjEuTW92ZURhc2hib2FyZFJlc3BvbnNlIgaKtRgCCAMSZwoSR2V0RGFzaGJvYXJkR3JhbnRzEiMuZ2xpbnQudjEuR2V0RGFzaGJvYXJkR3JhbnRzUmVxdWVzdBokLmdsaW50LnYxLkdldERhc2hib2FyZEdyYW50c1Jlc3BvbnNlIgaKtRgCCAESkQEKElNldERhc2hib2FyZEdyYW50cxIjLmdsaW50LnYxLlNldERhc2hib2FyZEdyYW50c1JlcXVlc3QaJC5nbGludC52MS5TZXREYXNoYm9hcmRHcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuEl4KD0RlbGV0ZURhc2hib2FyZBIgLmdsaW50LnYxLkRlbGV0ZURhc2hib2FyZFJlcXVlc3QaIS5nbGludC52MS5EZWxldGVEYXNoYm9hcmRSZXNwb25zZSIGirUYAggDEmQKEVJ1bkRhc2hib2FyZENoYXJ0EiIuZ2xpbnQudjEuUnVuRGFzaGJvYXJkQ2hhcnRSZXF1ZXN0GiMuZ2xpbnQudjEuUnVuRGFzaGJvYXJkQ2hhcnRSZXNwb25zZSIGirUYAggBEnwKGUxpc3REYXNoYm9hcmRGaWx0ZXJWYWx1ZXMSKi5nbGludC52MS5MaXN0RGFzaGJvYXJkRmlsdGVyVmFsdWVzUmVxdWVzdBorLmdsaW50LnYxLkxpc3REYXNoYm9hcmRGaWx0ZXJWYWx1ZXNSZXNwb25zZSIGirUYAggBQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
+  fileDesc("ChhnbGludC92MS9kYXNoYm9hcmQucHJvdG8SCGdsaW50LnYxIkcKCUdyaWRQbGFjZRIOCgZjb2x1bW4YASABKAUSCwoDcm93GAIgASgFEg0KBXdpZHRoGAMgASgFEg4KBmhlaWdodBgEIAEoBSJ5Cg1EYXNoYm9hcmRUZXh0EgoKAmlkGAEgASgJEhAKCG1hcmtkb3duGAIgASgJEiIKBXBsYWNlGAMgASgLMhMuZ2xpbnQudjEuR3JpZFBsYWNlEiYKB3BhZGRpbmcYBCABKA4yFS5nbGludC52MS5UZXh0UGFkZGluZyLZAQoORGFzaGJvYXJkQ2hhcnQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFQoNY29ubmVjdGlvbl9pZBgEIAEoCRILCgNzcWwYBSABKAkSFAoGY29uZmlnGAYgASgJQgSItRgBEiIKBXBsYWNlGAcgASgLMhMuZ2xpbnQudjEuR3JpZFBsYWNlEiYKB2ZpbHRlcnMYCCADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchIRCgljYW5fcXVlcnkYCSABKAgiuwMKCURhc2hib2FyZBIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIoCgZjaGFydHMYBSADKAsyGC5nbGludC52MS5EYXNoYm9hcmRDaGFydBIPCgd2ZXJzaW9uGAYgASgDEhIKCmNyZWF0ZWRfYnkYByABKAkSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdXBkYXRlZF9ieRgJIAEoCRIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIqCgdmaWx0ZXJzGAsgAygLMhkuZ2xpbnQudjEuRGFzaGJvYXJkRmlsdGVyEiYKBmFjY2VzcxgMIAEoDjIWLmdsaW50LnYxLkZvbGRlckFjY2VzcxItCg1mb2xkZXJfYWNjZXNzGA0gASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEiYKBXRleHRzGA4gAygLMhcuZ2xpbnQudjEuRGFzaGJvYXJkVGV4dCKeAQoPRGFzaGJvYXJkRmlsdGVyEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSIgoEa2luZBgDIAEoDjIULmdsaW50LnYxLkZpbHRlcktpbmQSIwoFbGlua3MYBCADKAsyFC5nbGludC52MS5GaWx0ZXJMaW5rEigKCXN0YXJ0c19hcxgFIAEoCzIVLmdsaW50LnYxLkZpbHRlclZhbHVlIjEKCkZpbHRlckxpbmsSEAoIY2hhcnRfaWQYASABKAkSEQoJZmlsdGVyX2lkGAIgASgJIk8KFERhc2hib2FyZEZpbHRlclZhbHVlEhEKCWZpbHRlcl9pZBgBIAEoCRIkCgV2YWx1ZRgCIAEoCzIVLmdsaW50LnYxLkZpbHRlclZhbHVlIsEBChBEYXNoYm9hcmRTdW1tYXJ5EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEhMKC2NoYXJ0X2NvdW50GAUgASgFEhIKCnVwZGF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKdGV4dF9jb3VudBgIIAEoBSKxAQoORGFzaGJvYXJkSW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIoCgZjaGFydHMYAyADKAsyGC5nbGludC52MS5EYXNoYm9hcmRDaGFydBIqCgdmaWx0ZXJzGAQgAygLMhkuZ2xpbnQudjEuRGFzaGJvYXJkRmlsdGVyEiYKBXRleHRzGAUgAygLMhcuZ2xpbnQudjEuRGFzaGJvYXJkVGV4dCIhChNHZXREYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIj4KFEdldERhc2hib2FyZFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCJUChZDcmVhdGVEYXNoYm9hcmRSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRInCgVpbnB1dBgCIAEoCzIYLmdsaW50LnYxLkRhc2hib2FyZElucHV0IkEKF0NyZWF0ZURhc2hib2FyZFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCJxChZVcGRhdGVEYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAMSJwoFaW5wdXQYAyABKAsyGC5nbGludC52MS5EYXNoYm9hcmRJbnB1dBIRCglvdmVyd3JpdGUYBCABKAgiQQoXVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2USJgoJZGFzaGJvYXJkGAEgASgLMhMuZ2xpbnQudjEuRGFzaGJvYXJkIlwKG1VwZGF0ZURhc2hib2FyZENoYXJ0UmVxdWVzdBIUCgxkYXNoYm9hcmRfaWQYASABKAkSJwoFY2hhcnQYAiABKAsyGC5nbGludC52MS5EYXNoYm9hcmRDaGFydCJGChxVcGRhdGVEYXNoYm9hcmRDaGFydFJlc3BvbnNlEiYKCWRhc2hib2FyZBgBIAEoCzITLmdsaW50LnYxLkRhc2hib2FyZCIyChZSZW5hbWVEYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiQQoXUmVuYW1lRGFzaGJvYXJkUmVzcG9uc2USJgoJZGFzaGJvYXJkGAEgASgLMhMuZ2xpbnQudjEuRGFzaGJvYXJkIjUKFE1vdmVEYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCSI/ChVNb3ZlRGFzaGJvYXJkUmVzcG9uc2USJgoJZGFzaGJvYXJkGAEgASgLMhMuZ2xpbnQudjEuRGFzaGJvYXJkIiQKFkRlbGV0ZURhc2hib2FyZFJlcXVlc3QSCgoCaWQYASABKAkiGQoXRGVsZXRlRGFzaGJvYXJkUmVzcG9uc2UicwoYUnVuRGFzaGJvYXJkQ2hhcnRSZXF1ZXN0EhQKDGRhc2hib2FyZF9pZBgBIAEoCRIQCghjaGFydF9pZBgCIAEoCRIvCgdmaWx0ZXJzGAMgAygLMh4uZ2xpbnQudjEuRGFzaGJvYXJkRmlsdGVyVmFsdWUidgoZUnVuRGFzaGJvYXJkQ2hhcnRSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAQgkKB291dGNvbWUiWgogTGlzdERhc2hib2FyZEZpbHRlclZhbHVlc1JlcXVlc3QSFAoMZGFzaGJvYXJkX2lkGAEgASgJEhAKCGNoYXJ0X2lkGAIgASgJEg4KBnRhcmdldBgDIAEoCSJWCiFMaXN0RGFzaGJvYXJkRmlsdGVyVmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJEgwKBG1vcmUYAiABKAgSEwoLZnJvbV9jb2x1bW4YAyABKAgiMQoZR2V0RGFzaGJvYXJkR3JhbnRzUmVxdWVzdBIUCgxkYXNoYm9hcmRfaWQYASABKAkiRAoaR2V0RGFzaGJvYXJkR3JhbnRzUmVzcG9uc2USJgoHc2hhcmluZxgBIAEoCzIVLmdsaW50LnYxLkl0ZW1TaGFyaW5nIlgKGVNldERhc2hib2FyZEdyYW50c1JlcXVlc3QSFAoMZGFzaGJvYXJkX2lkGAEgASgJEiUKBmdyYW50cxgCIAMoCzIVLmdsaW50LnYxLkZvbGRlckdyYW50IhwKGlNldERhc2hib2FyZEdyYW50c1Jlc3BvbnNlKmIKC1RleHRQYWRkaW5nEhwKGFRFWFRfUEFERElOR19VTlNQRUNJRklFRBAAEhcKE1RFWFRfUEFERElOR19NRURJVU0QARIcChhURVhUX1BBRERJTkdfRVhUUkFfTEFSR0UQAjKTCQoQRGFzaGJvYXJkU2VydmljZRJVCgxHZXREYXNoYm9hcmQSHS5nbGludC52MS5HZXREYXNoYm9hcmRSZXF1ZXN0Gh4uZ2xpbnQudjEuR2V0RGFzaGJvYXJkUmVzcG9uc2UiBoq1GAIIARJeCg9DcmVhdGVEYXNoYm9hcmQSIC5nbGludC52MS5DcmVhdGVEYXNoYm9hcmRSZXF1ZXN0GiEuZ2xpbnQudjEuQ3JlYXRlRGFzaGJvYXJkUmVzcG9uc2UiBoq1GAIIAhJeCg9VcGRhdGVEYXNoYm9hcmQSIC5nbGludC52MS5VcGRhdGVEYXNoYm9hcmRSZXF1ZXN0GiEuZ2xpbnQudjEuVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2UiBoq1GAIIAxJtChRVcGRhdGVEYXNoYm9hcmRDaGFydBIlLmdsaW50LnYxLlVwZGF0ZURhc2hib2FyZENoYXJ0UmVxdWVzdBomLmdsaW50LnYxLlVwZGF0ZURhc2hib2FyZENoYXJ0UmVzcG9uc2UiBoq1GAIIAxJeCg9SZW5hbWVEYXNoYm9hcmQSIC5nbGludC52MS5SZW5hbWVEYXNoYm9hcmRSZXF1ZXN0GiEuZ2xpbnQudjEuUmVuYW1lRGFzaGJvYXJkUmVzcG9uc2UiBoq1GAIIAxJYCg1Nb3ZlRGFzaGJvYXJkEh4uZ2xpbnQudjEuTW92ZURhc2hib2FyZFJlcXVlc3QaHy5nbGludC52MS5Nb3ZlRGFzaGJvYXJkUmVzcG9uc2UiBoq1GAIIAxJnChJHZXREYXNoYm9hcmRHcmFudHMSIy5nbGludC52MS5HZXREYXNoYm9hcmRHcmFudHNSZXF1ZXN0GiQuZ2xpbnQudjEuR2V0RGFzaGJvYXJkR3JhbnRzUmVzcG9uc2UiBoq1GAIIARKRAQoSU2V0RGFzaGJvYXJkR3JhbnRzEiMuZ2xpbnQudjEuU2V0RGFzaGJvYXJkR3JhbnRzUmVxdWVzdBokLmdsaW50LnYxLlNldERhc2hib2FyZEdyYW50c1Jlc3BvbnNlIjCKtRgsEipPbmx5IHBlb3BsZSBkZWNpZGUgd2hvIGhhcyBhY2Nlc3MgdG8gd2hhdC4SXgoPRGVsZXRlRGFzaGJvYXJkEiAuZ2xpbnQudjEuRGVsZXRlRGFzaGJvYXJkUmVxdWVzdBohLmdsaW50LnYxLkRlbGV0ZURhc2hib2FyZFJlc3BvbnNlIgaKtRgCCAMSZAoRUnVuRGFzaGJvYXJkQ2hhcnQSIi5nbGludC52MS5SdW5EYXNoYm9hcmRDaGFydFJlcXVlc3QaIy5nbGludC52MS5SdW5EYXNoYm9hcmRDaGFydFJlc3BvbnNlIgaKtRgCCAESfAoZTGlzdERhc2hib2FyZEZpbHRlclZhbHVlcxIqLmdsaW50LnYxLkxpc3REYXNoYm9hcmRGaWx0ZXJWYWx1ZXNSZXF1ZXN0GisuZ2xpbnQudjEuTGlzdERhc2hib2FyZEZpbHRlclZhbHVlc1Jlc3BvbnNlIgaKtRgCCAFCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
 
 /**
  * The grid is 32 columns wide, with no limit on rows.
@@ -566,6 +566,14 @@ export type UpdateDashboardRequest = Message<"glint.v1.UpdateDashboardRequest"> 
    * @generated from field: glint.v1.DashboardInput input = 3;
    */
   input?: DashboardInput | undefined;
+
+  /**
+   * Saves over whatever was saved since version. Set it only once the person
+   * has agreed to replace someone else's changes.
+   *
+   * @generated from field: bool overwrite = 4;
+   */
+  overwrite: boolean;
 };
 
 /**
@@ -593,6 +601,47 @@ export const UpdateDashboardResponseSchema: GenMessage<UpdateDashboardResponse> 
   messageDesc(file_glint_v1_dashboard, 14);
 
 /**
+ * @generated from message glint.v1.UpdateDashboardChartRequest
+ */
+export type UpdateDashboardChartRequest = Message<"glint.v1.UpdateDashboardChartRequest"> & {
+  /**
+   * @generated from field: string dashboard_id = 1;
+   */
+  dashboardId: string;
+
+  /**
+   * Its id names the chart to change. Its place and can_query are ignored.
+   *
+   * @generated from field: glint.v1.DashboardChart chart = 2;
+   */
+  chart?: DashboardChart | undefined;
+};
+
+/**
+ * Describes the message glint.v1.UpdateDashboardChartRequest.
+ * Use `create(UpdateDashboardChartRequestSchema)` to create a new message.
+ */
+export const UpdateDashboardChartRequestSchema: GenMessage<UpdateDashboardChartRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_dashboard, 15);
+
+/**
+ * @generated from message glint.v1.UpdateDashboardChartResponse
+ */
+export type UpdateDashboardChartResponse = Message<"glint.v1.UpdateDashboardChartResponse"> & {
+  /**
+   * @generated from field: glint.v1.Dashboard dashboard = 1;
+   */
+  dashboard?: Dashboard | undefined;
+};
+
+/**
+ * Describes the message glint.v1.UpdateDashboardChartResponse.
+ * Use `create(UpdateDashboardChartResponseSchema)` to create a new message.
+ */
+export const UpdateDashboardChartResponseSchema: GenMessage<UpdateDashboardChartResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_dashboard, 16);
+
+/**
  * @generated from message glint.v1.RenameDashboardRequest
  */
 export type RenameDashboardRequest = Message<"glint.v1.RenameDashboardRequest"> & {
@@ -612,7 +661,7 @@ export type RenameDashboardRequest = Message<"glint.v1.RenameDashboardRequest"> 
  * Use `create(RenameDashboardRequestSchema)` to create a new message.
  */
 export const RenameDashboardRequestSchema: GenMessage<RenameDashboardRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 15);
+  messageDesc(file_glint_v1_dashboard, 17);
 
 /**
  * @generated from message glint.v1.RenameDashboardResponse
@@ -629,7 +678,7 @@ export type RenameDashboardResponse = Message<"glint.v1.RenameDashboardResponse"
  * Use `create(RenameDashboardResponseSchema)` to create a new message.
  */
 export const RenameDashboardResponseSchema: GenMessage<RenameDashboardResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 16);
+  messageDesc(file_glint_v1_dashboard, 18);
 
 /**
  * @generated from message glint.v1.MoveDashboardRequest
@@ -651,7 +700,7 @@ export type MoveDashboardRequest = Message<"glint.v1.MoveDashboardRequest"> & {
  * Use `create(MoveDashboardRequestSchema)` to create a new message.
  */
 export const MoveDashboardRequestSchema: GenMessage<MoveDashboardRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 17);
+  messageDesc(file_glint_v1_dashboard, 19);
 
 /**
  * @generated from message glint.v1.MoveDashboardResponse
@@ -668,7 +717,7 @@ export type MoveDashboardResponse = Message<"glint.v1.MoveDashboardResponse"> & 
  * Use `create(MoveDashboardResponseSchema)` to create a new message.
  */
 export const MoveDashboardResponseSchema: GenMessage<MoveDashboardResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 18);
+  messageDesc(file_glint_v1_dashboard, 20);
 
 /**
  * @generated from message glint.v1.DeleteDashboardRequest
@@ -685,7 +734,7 @@ export type DeleteDashboardRequest = Message<"glint.v1.DeleteDashboardRequest"> 
  * Use `create(DeleteDashboardRequestSchema)` to create a new message.
  */
 export const DeleteDashboardRequestSchema: GenMessage<DeleteDashboardRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 19);
+  messageDesc(file_glint_v1_dashboard, 21);
 
 /**
  * @generated from message glint.v1.DeleteDashboardResponse
@@ -698,7 +747,7 @@ export type DeleteDashboardResponse = Message<"glint.v1.DeleteDashboardResponse"
  * Use `create(DeleteDashboardResponseSchema)` to create a new message.
  */
 export const DeleteDashboardResponseSchema: GenMessage<DeleteDashboardResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 20);
+  messageDesc(file_glint_v1_dashboard, 22);
 
 /**
  * @generated from message glint.v1.RunDashboardChartRequest
@@ -728,7 +777,7 @@ export type RunDashboardChartRequest = Message<"glint.v1.RunDashboardChartReques
  * Use `create(RunDashboardChartRequestSchema)` to create a new message.
  */
 export const RunDashboardChartRequestSchema: GenMessage<RunDashboardChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 21);
+  messageDesc(file_glint_v1_dashboard, 23);
 
 /**
  * @generated from message glint.v1.RunDashboardChartResponse
@@ -757,7 +806,7 @@ export type RunDashboardChartResponse = Message<"glint.v1.RunDashboardChartRespo
  * Use `create(RunDashboardChartResponseSchema)` to create a new message.
  */
 export const RunDashboardChartResponseSchema: GenMessage<RunDashboardChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 22);
+  messageDesc(file_glint_v1_dashboard, 24);
 
 /**
  * @generated from message glint.v1.ListDashboardFilterValuesRequest
@@ -786,7 +835,7 @@ export type ListDashboardFilterValuesRequest = Message<"glint.v1.ListDashboardFi
  * Use `create(ListDashboardFilterValuesRequestSchema)` to create a new message.
  */
 export const ListDashboardFilterValuesRequestSchema: GenMessage<ListDashboardFilterValuesRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 23);
+  messageDesc(file_glint_v1_dashboard, 25);
 
 /**
  * As ListFilterValuesResponse.
@@ -815,7 +864,7 @@ export type ListDashboardFilterValuesResponse = Message<"glint.v1.ListDashboardF
  * Use `create(ListDashboardFilterValuesResponseSchema)` to create a new message.
  */
 export const ListDashboardFilterValuesResponseSchema: GenMessage<ListDashboardFilterValuesResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 24);
+  messageDesc(file_glint_v1_dashboard, 26);
 
 /**
  * @generated from message glint.v1.GetDashboardGrantsRequest
@@ -832,7 +881,7 @@ export type GetDashboardGrantsRequest = Message<"glint.v1.GetDashboardGrantsRequ
  * Use `create(GetDashboardGrantsRequestSchema)` to create a new message.
  */
 export const GetDashboardGrantsRequestSchema: GenMessage<GetDashboardGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 25);
+  messageDesc(file_glint_v1_dashboard, 27);
 
 /**
  * @generated from message glint.v1.GetDashboardGrantsResponse
@@ -849,7 +898,7 @@ export type GetDashboardGrantsResponse = Message<"glint.v1.GetDashboardGrantsRes
  * Use `create(GetDashboardGrantsResponseSchema)` to create a new message.
  */
 export const GetDashboardGrantsResponseSchema: GenMessage<GetDashboardGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 26);
+  messageDesc(file_glint_v1_dashboard, 28);
 
 /**
  * @generated from message glint.v1.SetDashboardGrantsRequest
@@ -873,7 +922,7 @@ export type SetDashboardGrantsRequest = Message<"glint.v1.SetDashboardGrantsRequ
  * Use `create(SetDashboardGrantsRequestSchema)` to create a new message.
  */
 export const SetDashboardGrantsRequestSchema: GenMessage<SetDashboardGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 27);
+  messageDesc(file_glint_v1_dashboard, 29);
 
 /**
  * @generated from message glint.v1.SetDashboardGrantsResponse
@@ -886,7 +935,7 @@ export type SetDashboardGrantsResponse = Message<"glint.v1.SetDashboardGrantsRes
  * Use `create(SetDashboardGrantsResponseSchema)` to create a new message.
  */
 export const SetDashboardGrantsResponseSchema: GenMessage<SetDashboardGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_dashboard, 28);
+  messageDesc(file_glint_v1_dashboard, 30);
 
 /**
  * TextPadding is the room around text, inside its place.
@@ -949,7 +998,7 @@ export const DashboardService: GenService<{
   /**
    * UpdateDashboard replaces a dashboard and all of its charts, text, and
    * filters: whatever the input leaves out is removed. It fails with ABORTED if
-   * the dashboard was saved since the given version.
+   * the dashboard was saved since the given version, unless overwrite is set.
    *
    * @generated from rpc glint.v1.DashboardService.UpdateDashboard
    */
@@ -957,6 +1006,21 @@ export const DashboardService: GenService<{
     methodKind: "unary";
     input: typeof UpdateDashboardRequestSchema;
     output: typeof UpdateDashboardResponseSchema;
+  },
+  /**
+   * UpdateDashboardChart changes one chart on a dashboard: its title,
+   * description, connection, SQL, config, and filters. Its place on the grid,
+   * the dashboard's other charts and text, and its filters stay as they are,
+   * except that links to the chart's filters that are gone, or are now another
+   * kind, are dropped. The last save wins: it takes no version. It needs Editor
+   * on the dashboard, and changing the SQL or connection needs Can query.
+   *
+   * @generated from rpc glint.v1.DashboardService.UpdateDashboardChart
+   */
+  updateDashboardChart: {
+    methodKind: "unary";
+    input: typeof UpdateDashboardChartRequestSchema;
+    output: typeof UpdateDashboardChartResponseSchema;
   },
   /**
    * RenameDashboard changes only a dashboard's name.
