@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test } from 'vitest';
 
-import { sampleData } from '../../features/playground/samples';
+import { sampleData } from '../samples/data';
 import {
   chartJsonSchema,
   type ChartConfig,

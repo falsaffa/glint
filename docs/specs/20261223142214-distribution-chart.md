@@ -200,8 +200,8 @@ Nothing changes, apart from the published schema that AI apps read.
 
 ## Acceptance Criteria
 
-- [ ] The gallery shows every example in light and dark, each opens at its own address, and the page never calls the API.
-- [ ] Moving the samples changes no existing screenshot, and Settings › Charts looks the same.
+- [x] The gallery shows every example in light and dark, each opens at its own address, and the page never calls the API.
+- [x] Moving the samples changes no existing screenshot, and Settings › Charts looks the same.
 - [ ] `SELECT total FROM orders` and Run give a distribution, with nothing else to set.
 - [ ] The same data as rows, and as values with counts, gives the same chart.
 - [ ] No lines show until they're turned on, in the form or the JSON.
@@ -218,7 +218,7 @@ Nothing changes, apart from the published schema that AI apps read.
 
 Each step is its own branch.
 
-1. **The gallery:** one set of samples, the cards, and an address for each example. This changes how the playground's end-to-end and screenshot tests find an example, but not what they check.
+1. (Done) **The gallery:** one set of samples, the cards, and an address for each example. This changes how the playground's end-to-end and screenshot tests find an example, but not what they check.
 2. **The chart:** bins, percentiles, drawing, tooltip, form, picker card, and the five examples in the gallery.
 3. **The Query page:** suggesting it, the callout for a cut-off result, and the button that counts in the SQL, with the end-to-end test.
 

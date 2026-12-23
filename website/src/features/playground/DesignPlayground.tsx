@@ -13,7 +13,6 @@ import {
   NavLink,
   Paper,
   Radio,
-  SegmentedControl,
   SimpleGrid,
   Stack,
   Table,
@@ -21,10 +20,9 @@ import {
   Title,
   UnstyledButton,
   useComputedColorScheme,
-  useMantineColorScheme,
-  type MantineColorScheme,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { usePictureColors } from '../../charts/form/ChartTypePicker';
 import { chartThemes } from '../../charts/theme';
@@ -32,13 +30,13 @@ import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import Markdown from '../../components/Markdown';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
 import { ClearHalf } from '../filters/ClearHalf';
+import { ColorSchemeSwitch } from './ColorSchemeSwitch';
 
 /**
  * A public page that shows Glint's design system at work, for deciding how it
  * should look. It runs entirely in the browser: don't call the API from here.
  */
 export default function DesignPlayground() {
-  const { colorScheme, setColorScheme } = useMantineColorScheme();
   return (
     <Container size="lg" py="xl">
       <Stack gap="xl">
@@ -49,19 +47,14 @@ export default function DesignPlayground() {
             </Title>
             <Text c="dimmed" maw={620}>
               How Glint looks, one idea at a time. The ideas are written up in <Code>docs/design-system/</Code>. Nothing
-              here is saved or sent anywhere.
+              here is saved or sent anywhere. The charts themselves are in the{' '}
+              <Anchor component={Link} to="/playground/charts" inherit>
+                chart playground
+              </Anchor>
+              .
             </Text>
           </div>
-          <SegmentedControl
-            aria-label="Color scheme"
-            value={colorScheme}
-            onChange={(value) => setColorScheme(value as MantineColorScheme)}
-            data={[
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'auto', label: 'System' },
-            ]}
-          />
+          <ColorSchemeSwitch />
         </Group>
         <Foundations />
         <Lift />

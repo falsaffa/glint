@@ -1,44 +1,55 @@
 import { Box, Flex, Group, ScrollArea, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig } from '../../charts/draft';
 import type { ChartData } from '../../charts/resolve';
-import { examples, sampleData } from './samples';
+import { examples, type Example } from '../../charts/samples/examples';
+import { BackLink } from '../../components/BackLink';
+import { ColorSchemeSwitch } from './ColorSchemeSwitch';
 
 /**
- * A public page for trying out chart configs on sample data. It runs entirely
- * in the browser: don't call the API from here.
+ * A public page for trying out one example's chart config on its made-up data.
+ * It runs entirely in the browser: don't call the API from here.
  */
 export default function ChartPlayground() {
-  const [example, setExample] = useState(examples[0]!.name);
-  const [draft, setDraft] = useState(() => draftFromConfig(examples[0]!.config));
-  const data = examples.find((item) => item.name === example)!.data ?? sampleData;
+  const { exampleId } = useParams();
+  const example = examples.find(({ id }) => id === exampleId);
+  // Each example starts afresh, with its own config.
+  return example ? <ExampleEditor key={example.id} example={example} /> : <Navigate to="/playground/charts" replace />;
+}
+
+function ExampleEditor({ example: { id, about, config, data } }: { example: Example }) {
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState(() => draftFromConfig(config));
   const checked = useMemo(() => checkDraft(draft, data), [draft, data]);
 
   return (
     <Stack p="md" gap="md" h={{ md: '100dvh' }}>
       <Group justify="space-between" align="flex-end">
-        <div>
-          <Title order={1} size="h3">
-            Chart playground
-          </Title>
-          <Text size="sm" c="dimmed">
-            Change the form or the JSON to change the chart. Nothing here is saved or sent anywhere.
-          </Text>
-        </div>
-        <Select
-          label="Example"
-          data={examples.map(({ name }) => name)}
-          value={example}
-          allowDeselect={false}
-          onChange={(name) => {
-            const chosen = examples.find((item) => item.name === name)!;
-            setExample(chosen.name);
-            setDraft(draftFromConfig(chosen.config));
-          }}
-        />
+        <Group gap="xs" wrap="nowrap">
+          <BackLink to="/playground/charts" label="Back to every chart" />
+          <div>
+            <Title order={1} size="h3">
+              Chart playground
+            </Title>
+            <Text size="sm" c="dimmed">
+              {about} Nothing here is saved or sent anywhere.
+            </Text>
+          </div>
+        </Group>
+        <Group align="flex-end">
+          <ColorSchemeSwitch />
+          <Select
+            label="Example"
+            data={examples.map((item) => ({ value: item.id, label: item.name }))}
+            value={id}
+            allowDeselect={false}
+            onChange={(next) => void navigate(`/playground/charts/${next}`)}
+          />
+        </Group>
       </Group>
       {/* On narrow screens, the editor goes below the chart. */}
       <Flex direction={{ base: 'column-reverse', md: 'row' }} gap="md" flex={1} mih={0}>

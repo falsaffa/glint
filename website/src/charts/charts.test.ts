@@ -3,7 +3,8 @@ import { CompletionContext } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, test } from 'vitest';
 
-import { examples, sampleData } from '../features/playground/samples';
+import { sampleData } from './samples/data';
+import { examples } from './samples/examples';
 import { compileChart, tileLabel } from './compile';
 import {
   chartJsonSchema,
@@ -182,9 +183,17 @@ describe('compiling', () => {
   type Compiled = { series: { data: unknown[]; connectNulls?: boolean }[] };
   const compile = (config: ChartConfig, data: ChartData = sampleData) => compileChart(resolved(config, data), chartThemes.light) as unknown as Compiled;
 
+  test('every type of chart has an example, each at its own address', () => {
+    const { oneOf } = chartJsonSchema() as unknown as { oneOf: { properties: { type: { const: string } } }[] };
+    const types = oneOf.map(({ properties }) => properties.type.const);
+    expect([...new Set(examples.map(({ config }) => config.type))].sort()).toEqual(types.sort());
+    expect(new Set(examples.map(({ id }) => id)).size).toBe(examples.length);
+    expect(examples.every(({ id }) => /^[a-z-]+$/.test(id))).toBe(true);
+  });
+
   test.each(examples.map((example) => [example.name, example] as const))(
     'the "%s" example works',
-    (_name, { config, data = sampleData }) => {
+    (_name, { config, data }) => {
       expect(problemsOf(config)).toEqual([]);
       const chart = resolveChart(config, data);
       expect(chart.ok && chart.value.warnings).toEqual([]);

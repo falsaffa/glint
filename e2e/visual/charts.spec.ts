@@ -3,7 +3,7 @@ import { extname, join } from 'node:path';
 
 import { expect, test as base, type Page } from '@playwright/test';
 
-/** Every example on `/playground/charts`, and its type of chart. */
+/** Every example in the gallery at `/playground/charts`, and its type of chart. */
 const examples = {
   'Simple bar': 'series',
   'Simple line': 'series',
@@ -55,7 +55,7 @@ for (const mode of ['light', 'dark'] as const) {
 
     for (const [example, type] of Object.entries(examples)) {
       test(example, async ({ page }) => {
-        await page.goto('/playground/charts');
+        await page.goto('/playground/charts/simple-bar');
         await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', mode);
         await expect(page.locator('canvas').first()).toBeVisible();
         // Text on a canvas isn't drawn again when its font arrives, so the
@@ -79,7 +79,7 @@ for (const mode of ['light', 'dark'] as const) {
 }
 
 test('every example and every type of chart has a screenshot', async ({ page }) => {
-  await page.goto('/playground/charts');
+  await page.goto('/playground/charts/simple-bar');
   await page.getByRole('combobox', { name: 'Example' }).click();
   await expect(page.getByRole('option')).toHaveText(Object.keys(examples));
 

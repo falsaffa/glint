@@ -54,6 +54,7 @@ Read before starting work:
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
+- Made-up chart data and examples live only in `website/src/charts/samples/`. The gallery at `/playground/charts`, the tests, and the screenshots all use them, and a test fails if a type of chart has no example.
 - The Glint database is the source of truth for background jobs. The embedded NATS keeps nothing across restarts.
 - Every API method needs a session: register new services on the `rpc` mux in `backend/internal/server/server.go`. Never log session tokens.
 - MCP tools are made from `proto/`: every method needs a comment, which AI apps read, and an `mcp` option with its effect or why it's hidden. If AI apps need something more, add it to the API, not to `backend/internal/mcpserver`. See `docs/specs/010-mcp.md`.

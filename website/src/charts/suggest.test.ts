@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { sampleData } from '../features/playground/samples';
+import { sampleData } from './samples/data';
 import { resolveChart, type ChartData } from './resolve';
 import { suggestConfig } from './suggest';
 
