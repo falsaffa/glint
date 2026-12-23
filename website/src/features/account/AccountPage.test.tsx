@@ -33,7 +33,7 @@ beforeEach(() => {
     call.mockReset().mockResolvedValue({});
   }
   api.listWaysIn.mockResolvedValue({ passkeys: [laptop], identities: [] });
-  api.listSignInProviders.mockResolvedValue([{ name: 'oidc', label: 'Acme SSO', issuer: 'https://id.example.com' }]);
+  api.listSignInProviders.mockResolvedValue([{ name: 'acme', label: 'Acme SSO', issuer: 'https://id.example.com' }]);
   api.createPasskey.mockResolvedValue(undefined);
   api.listConnectedApps.mockResolvedValue({ apps: [] });
 });
@@ -79,7 +79,7 @@ test('says why the last way in can’t be removed', async () => {
 test('offers linking the provider', async () => {
   renderAccount();
   const link = await screen.findByRole('link', { name: 'Link your Acme SSO account' });
-  expect(link.getAttribute('href')).toBe('/auth/oidc/login?add');
+  expect(link.getAttribute('href')).toBe('/auth/oidc/acme/login?add');
 });
 
 test('says the provider is linked, and unlinks it', async () => {

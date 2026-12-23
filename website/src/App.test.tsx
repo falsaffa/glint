@@ -45,7 +45,7 @@ beforeEach(() => {
   api.getStatus.mockReset().mockResolvedValue({ databaseOk: true, queueOk: true });
   api.listConnections.mockReset().mockResolvedValue({ connections: [] });
   api.getChartColors.mockReset().mockResolvedValue({});
-  api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'oidc', label: 'Acme SSO' }]);
+  api.listSignInProviders.mockReset().mockResolvedValue([{ name: 'acme', label: 'Acme SSO' }]);
 });
 
 vi.mock('./features/playground/ChartGallery', () => ({ default: () => <p>Gallery</p> }));
@@ -58,7 +58,7 @@ function renderApp(path = '/') {
 test('offers the configured providers when signed out', async () => {
   renderApp();
   const link = await screen.findByRole('link', { name: 'Sign in with Acme SSO' });
-  expect(link.getAttribute('href')).toBe('/auth/oidc/login');
+  expect(link.getAttribute('href')).toBe('/auth/oidc/acme/login');
 });
 
 test('without an identity provider, offers only passkeys', async () => {

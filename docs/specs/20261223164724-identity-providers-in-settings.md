@@ -1,6 +1,6 @@
 # Identity providers in settings
 
-Status: Building
+Status: Building: step 1 of 3 is built
 
 ## Goal
 
@@ -101,12 +101,12 @@ Passkeys, invitations, setup links, and sign-in links stay as they are.
 
 ## Acceptance Criteria
 
-- [ ] An Admin adds an identity provider in Settings › Sign-in, and people sign in with it, with no restart.
-- [ ] A provider Glint can't read, or whose issuer differs, isn't saved.
+- [x] An Admin adds an identity provider in Settings › Sign-in, and people sign in with it, with no restart.
+- [x] A provider Glint can't read, or whose issuer differs, isn't saved.
 - [ ] No API returns a client secret, or a SCIM token after it's made.
-- [ ] Turning a provider off refuses sign-ins with it at once. Removing one is refused when it's the Admin's own only way in.
-- [ ] A code from one provider can't be redeemed at another.
-- [ ] Glint refuses to start while a `GLINT_OIDC_*` or `GLINT_POCKETID_*` setting is set.
+- [x] Turning a provider off refuses sign-ins with it at once. Removing one is refused when it's the Admin's own only way in.
+- [x] A code from one provider can't be redeemed at another.
+- [x] Glint refuses to start while a `GLINT_OIDC_*` or `GLINT_POCKETID_*` setting is set.
 - [ ] Deprovisioning someone at the provider deactivates them in Glint: their sessions and AI apps stop at once.
 - [ ] Reactivating at the provider undoes only SCIM's deactivation, never an Admin's.
 - [ ] A provider that may add people adds someone new, who signs in with it with the provider's role and no invitation. One that may not adds no one.

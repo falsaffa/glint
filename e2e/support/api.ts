@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import { admin, glintURL } from './settings.ts';
+import { admin, glintURL, identityProvider } from './settings.ts';
 
 /** Calls an API method, such as "ChartService/CreateChart", as whoever is signed in. */
 export async function call<T>(request: APIRequestContext, method: string, body: object = {}): Promise<T> {
@@ -16,10 +16,10 @@ export async function call<T>(request: APIRequestContext, method: string, body: 
  * begins at an invitation's link, and goes on with the provider, as the
  * invitation's page does.
  */
-export async function signIn(request: APIRequestContext, person = admin, from = `${glintURL}/auth/oidc/login`) {
+export async function signIn(request: APIRequestContext, person = admin, from = `${glintURL}/auth/oidc/${identityProvider.id}/login`) {
   const invitation = /\/invite\/([\w-]+)$/.exec(from);
   if (invitation) {
-    from = `${glintURL}/auth/oidc/login?invite=${invitation[1]}`;
+    from = `${glintURL}/auth/oidc/${identityProvider.id}/login?invite=${invitation[1]}`;
   }
   const start = await request.get(from, { maxRedirects: 0 });
   const location = start.headers().location;

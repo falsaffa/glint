@@ -57,6 +57,8 @@ type Account struct {
 	// Their ways in: how many passkeys, and identities at providers.
 	Passkeys   int32
 	Identities int32
+	// IdentityIssuers name the providers of their identities, oldest first.
+	IdentityIssuers []string
 }
 
 // Invitation is an invitation not yet used.
@@ -106,14 +108,15 @@ const accountColumns = `users.id, users.name, users.email, users.role, users.las
 	ARRAY(SELECT g.name FROM group_members m JOIN groups g ON g.id = m.group_id
 		WHERE m.user_id = users.id ORDER BY lower(g.name), g.id),
 	(SELECT count(*) FROM passkeys WHERE passkeys.user_id = users.id),
-	(SELECT count(*) FROM identities WHERE identities.user_id = users.id)`
+	(SELECT count(*) FROM identities WHERE identities.user_id = users.id),
+	ARRAY(SELECT issuer FROM identities WHERE identities.user_id = users.id ORDER BY created_at, id)`
 
 func scanAccount(row pgx.Row) (Account, error) {
 	var (
 		a          Account
 		ids, names []string
 	)
-	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names, &a.Passkeys, &a.Identities)
+	err := row.Scan(&a.ID, &a.Name, &a.Email, &a.Role, &a.LastSignIn, &a.Deactivated, &ids, &names, &a.Passkeys, &a.Identities, &a.IdentityIssuers)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, ErrNotFound
 	}

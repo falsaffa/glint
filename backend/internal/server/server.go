@@ -19,6 +19,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
 	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/settings"
@@ -31,11 +32,13 @@ type Services struct {
 	Charts      *charts.Service
 	Dashboards  *dashboards.Service
 	// Apps authorizes AI apps, for the MCP server.
-	Apps      *appauth.Server
-	Settings  *settings.Service
-	Content   *content.Service
-	Bookmarks *bookmarks.Service
-	Search    *search.Service
+	Apps     *appauth.Server
+	Settings *settings.Service
+	// IdentityProviders are set up in Settings › Sign-in.
+	IdentityProviders *idp.Service
+	Content           *content.Service
+	Bookmarks         *bookmarks.Service
+	Search            *search.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -58,6 +61,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
+	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
 	rpc.Handle(glintv1connect.NewSearchServiceHandler(services.Search, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))

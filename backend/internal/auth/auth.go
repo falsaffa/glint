@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -31,15 +32,35 @@ const (
 type Auth struct {
 	store     *Store
 	baseURL   *url.URL
-	providers []*provider
+	providers ProviderSource
+	// discovered keeps each provider as last configured, with its discovery
+	// document, until it changes.
+	discovered sync.Map
 	// passkeys is nil if Glint's address can't have passkeys, such as an IP
 	// address. Config refuses most of those.
 	passkeys *webauthn.WebAuthn
 }
 
-// New sets up sign-in. baseURL is the address people open Glint at.
-func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
-	a := &Auth{store: store, baseURL: baseURL}
+// ProviderSource says which identity providers people may sign in with. It's
+// read on each sign-in, so changes need no restart.
+type ProviderSource interface {
+	// SignInProviders lists the providers that are on, in the order they were
+	// added, with their client secrets.
+	SignInProviders(ctx context.Context) ([]ProviderConfig, error)
+}
+
+// Providers is a fixed list of providers, for tests.
+type Providers []ProviderConfig
+
+func (p Providers) SignInProviders(context.Context) ([]ProviderConfig, error) { return p, nil }
+
+// New sets up sign-in. baseURL is the address people open Glint at. providers
+// may be nil, and then people sign in only with passkeys.
+func New(store *Store, baseURL *url.URL, providers ProviderSource) *Auth {
+	if providers == nil {
+		providers = Providers(nil)
+	}
+	a := &Auth{store: store, baseURL: baseURL, providers: providers}
 	passkeys, err := webauthn.New(&webauthn.Config{
 		RPID:          baseURL.Hostname(),
 		RPDisplayName: "Glint",
@@ -58,13 +79,45 @@ func New(store *Store, baseURL *url.URL, configs []ProviderConfig) *Auth {
 	} else {
 		a.passkeys = passkeys
 	}
-	for _, cfg := range configs {
-		a.providers = append(a.providers, &provider{
-			ProviderConfig: cfg,
-			redirectURL:    baseURL.JoinPath("auth", cfg.Name, "callback").String(),
-		})
-	}
 	return a
+}
+
+// provider returns the provider with this ID if it's on, keeping its discovery
+// document for as long as its settings stay the same.
+func (a *Auth) provider(ctx context.Context, id string) (*provider, error) {
+	configs, err := a.providers.SignInProviders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, cfg := range configs {
+		if cfg.Name != id {
+			continue
+		}
+		if known, ok := a.discovered.Load(id); ok && known.(*provider).ProviderConfig == cfg {
+			return known.(*provider), nil
+		}
+		p := &provider{ProviderConfig: cfg, redirectURL: a.baseURL.JoinPath("auth", "oidc", cfg.Name, "callback").String()}
+		a.discovered.Store(id, p)
+		return p, nil
+	}
+	return nil, nil
+}
+
+// withProvider serves a provider's address, or nothing for one that's off.
+func (a *Auth) withProvider(serve func(http.ResponseWriter, *http.Request, *provider)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, err := a.provider(r.Context(), r.PathValue("provider"))
+		if err != nil {
+			slog.Error("read identity providers", "error", err)
+			http.Error(w, "Glint couldn't read its identity providers.", http.StatusInternalServerError)
+			return
+		}
+		if p == nil {
+			http.NotFound(w, r)
+			return
+		}
+		serve(w, r, p)
+	}
 }
 
 // Store returns where users and sessions are kept.
@@ -76,21 +129,25 @@ func (a *Auth) Register(mux *http.ServeMux) {
 	a.registerPasskeys(mux)
 	a.registerLinks(mux)
 	mux.HandleFunc("GET /auth/invitations/{token}", a.describeInvitation)
-	for _, p := range a.providers {
-		mux.HandleFunc("GET /auth/"+p.Name+"/login", func(w http.ResponseWriter, r *http.Request) { a.login(w, r, p) })
-		mux.HandleFunc("GET /auth/"+p.Name+"/callback", func(w http.ResponseWriter, r *http.Request) { a.callback(w, r, p) })
-	}
+	mux.HandleFunc("GET /auth/oidc/{provider}/login", a.withProvider(a.login))
+	mux.HandleFunc("GET /auth/oidc/{provider}/callback", a.withProvider(a.callback))
 }
 
-func (a *Auth) listProviders(w http.ResponseWriter, _ *http.Request) {
+func (a *Auth) listProviders(w http.ResponseWriter, r *http.Request) {
 	type item struct {
 		Name  string `json:"name"`
 		Label string `json:"label"`
 		// Issuer is what Glint calls the provider in people's identities.
 		Issuer string `json:"issuer"`
 	}
+	configs, err := a.providers.SignInProviders(r.Context())
+	if err != nil {
+		slog.Error("read identity providers", "error", err)
+		http.Error(w, "Glint couldn't read its identity providers.", http.StatusInternalServerError)
+		return
+	}
 	items := []item{}
-	for _, p := range a.providers {
+	for _, p := range configs {
 		items = append(items, item{Name: p.Name, Label: p.Label, Issuer: p.IssuerURL})
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -128,14 +185,14 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
 	// None of these values contain a dot. Someone new may make an account at
 	// the provider on the way, so it lasts a while.
 	value := strings.Join([]string{try.state, try.nonce, try.verifier, try.kind, try.token}, ".")
-	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/"+p.Name+"/", int((30*time.Minute).Seconds())))
+	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/oidc/"+p.Name+"/", int((30*time.Minute).Seconds())))
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 	w.Header().Set("Cache-Control", "no-store")
-	http.SetCookie(w, a.cookie(attemptCookie, "", "/auth/"+p.Name+"/", -1))
+	http.SetCookie(w, a.cookie(attemptCookie, "", "/auth/oidc/"+p.Name+"/", -1))
 
 	var try attempt
 	if c, err := r.Cookie(attemptCookie); err == nil {

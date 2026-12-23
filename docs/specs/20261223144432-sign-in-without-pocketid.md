@@ -1,6 +1,6 @@
 # Sign in without PocketID
 
-Status: Built: all four steps. A real PocketID as the identity provider is still to be tried by hand.
+Status: Built: all four steps. A real PocketID as the identity provider is still to be tried by hand. [Identity providers in settings](20261223164724-identity-providers-in-settings.md) replaced the `GLINT_OIDC_*` settings with Settings › Sign-in.
 
 ## Goal
 

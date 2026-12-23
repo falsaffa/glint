@@ -180,9 +180,11 @@ message Account {
   bool deactivated = 6;
   // The groups they're in, other than Everyone, by name.
   repeated GroupRef groups = 7;
-  // Their ways in: how many passkeys, and identities at sign-in providers.
+  // Their ways in: how many passkeys, and identities at identity providers.
   int32 passkeys = 8;
   int32 identities = 9;
+  // The issuers of their identities, oldest first, to name the providers.
+  repeated string identity_issuers = 10;
 }
 
 // A group's ID and name.

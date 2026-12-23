@@ -4,7 +4,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 
-import { client, startProvider } from './provider.ts';
+import { startProvider } from './provider.ts';
 import { bigQueryPort, glintBinary, glintEnvironment } from './settings.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -35,7 +35,7 @@ let stopping = false;
 
 const bigQuery = spawn(`${root}backend/bin/bigquery-e2e`, [String(bigQueryPort)], { stdio: ['ignore', log, log] });
 
-const glint = spawn(glintBinary, { stdio: ['ignore', log, log], env: glintEnvironment(client) });
+const glint = spawn(glintBinary, { stdio: ['ignore', log, log], env: glintEnvironment() });
 glint.on('exit', (code) => {
   if (!stopping) {
     console.error(readFileSync(`${state}glint.log`, 'utf8'));

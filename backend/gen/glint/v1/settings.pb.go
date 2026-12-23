@@ -595,11 +595,13 @@ type Account struct {
 	Deactivated  bool                   `protobuf:"varint,6,opt,name=deactivated,proto3" json:"deactivated,omitempty"`
 	// The groups they're in, other than Everyone, by name.
 	Groups []*GroupRef `protobuf:"bytes,7,rep,name=groups,proto3" json:"groups,omitempty"`
-	// Their ways in: how many passkeys, and identities at sign-in providers.
-	Passkeys      int32 `protobuf:"varint,8,opt,name=passkeys,proto3" json:"passkeys,omitempty"`
-	Identities    int32 `protobuf:"varint,9,opt,name=identities,proto3" json:"identities,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Their ways in: how many passkeys, and identities at identity providers.
+	Passkeys   int32 `protobuf:"varint,8,opt,name=passkeys,proto3" json:"passkeys,omitempty"`
+	Identities int32 `protobuf:"varint,9,opt,name=identities,proto3" json:"identities,omitempty"`
+	// The issuers of their identities, oldest first, to name the providers.
+	IdentityIssuers []string `protobuf:"bytes,10,rep,name=identity_issuers,json=identityIssuers,proto3" json:"identity_issuers,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Account) Reset() {
@@ -693,6 +695,13 @@ func (x *Account) GetIdentities() int32 {
 		return x.Identities
 	}
 	return 0
+}
+
+func (x *Account) GetIdentityIssuers() []string {
+	if x != nil {
+		return x.IdentityIssuers
+	}
+	return nil
 }
 
 // A group's ID and name.
@@ -2652,7 +2661,7 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\x18UpdateChartColorsRequest\x12-\n" +
 	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"J\n" +
 	"\x19UpdateChartColorsResponse\x12-\n" +
-	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xb4\x02\n" +
+	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xdf\x02\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -2664,7 +2673,9 @@ const file_glint_v1_settings_proto_rawDesc = "" +
 	"\bpasskeys\x18\b \x01(\x05R\bpasskeys\x12\x1e\n" +
 	"\n" +
 	"identities\x18\t \x01(\x05R\n" +
-	"identities\".\n" +
+	"identities\x12)\n" +
+	"\x10identity_issuers\x18\n" +
+	" \x03(\tR\x0fidentityIssuers\".\n" +
 	"\bGroupRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"j\n" +

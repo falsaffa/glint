@@ -1,13 +1,16 @@
 // Runs once, before the tests: sets up Glint with its setup link in a real
-// browser, which makes the admin, who connects the sample database and invites
-// an editor and a viewer.
+// browser, which makes the admin with a passkey. She adds the identity provider
+// in Settings › Sign-in and links her account there, then connects the sample
+// database and invites an editor and a viewer.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import { chromium, request as requests } from '@playwright/test';
+import { chromium, expect, request as requests } from '@playwright/test';
 
 import { call, signIn } from './api.ts';
+import { chooseFromMenu } from './menu.ts';
+import { addPasskeyDevice } from './passkeys.ts';
 import { client } from './provider.ts';
 import {
   admin,
@@ -17,6 +20,7 @@ import {
   glintBinary,
   glintEnvironment,
   glintURL,
+  identityProvider,
   sampleConnection,
   sampleDatabase,
   viewer,
@@ -25,7 +29,7 @@ import {
 
 /** Sets up Glint as whoever installed it would: the command prints the link, and they open it. */
 async function setUpGlint() {
-  const printed = execFileSync(glintBinary, ['setup-link'], { env: glintEnvironment(client), encoding: 'utf8' });
+  const printed = execFileSync(glintBinary, ['setup-link'], { env: glintEnvironment(), encoding: 'utf8' });
   const link = printed.match(/http\S+\/setup\/\S+/)?.[0];
   if (!link) {
     throw new Error(`glint setup-link printed no link: ${printed}`);
@@ -33,10 +37,31 @@ async function setUpGlint() {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ baseURL: glintURL });
+    await addPasskeyDevice(page);
+    // A new Glint has no identity provider, so she makes a passkey.
     await page.goto(link);
-    await page.getByRole('link', { name: 'Continue with Acme SSO' }).click();
-    await page.getByRole('link', { name: `Continue as ${admin.name}` }).click();
+    await page.getByRole('textbox', { name: 'Name' }).fill(admin.name);
+    await page.getByRole('textbox', { name: 'Email' }).fill(admin.email);
+    await page.getByRole('button', { name: 'Create a passkey' }).click();
     await page.getByRole('link', { name: 'Browse' }).waitFor();
+
+    // She adds the company's identity provider.
+    await page.goto('/settings/sign-in');
+    await page.getByRole('button', { name: 'Add an identity provider' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add an identity provider' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(identityProvider.name);
+    await expect(dialog.getByLabel('Callback')).toHaveText(`${glintURL}/auth/oidc/${identityProvider.id}/callback`);
+    await dialog.getByRole('textbox', { name: 'Issuer' }).fill(identityProvider.issuer);
+    await dialog.getByRole('textbox', { name: 'Client ID' }).fill(client.id);
+    await dialog.getByLabel('Client secret').fill(client.secret);
+    await dialog.getByRole('button', { name: 'Add provider' }).click();
+    await expect(page.getByRole('row', { name: new RegExp(identityProvider.name) }).getByText('On', { exact: true })).toBeVisible();
+
+    // And links her own account there, to sign in with it too.
+    await chooseFromMenu(page.getByRole('button', { name: new RegExp(admin.name) }), 'Account');
+    await page.getByRole('link', { name: `Link your ${identityProvider.name} account` }).click();
+    await page.getByRole('link', { name: `Continue as ${admin.name}` }).click();
+    await expect(page.getByText(`${admin.email} · last used`, { exact: false })).toBeVisible();
     await page.context().storageState({ path: adminSession });
   } finally {
     await browser.close();

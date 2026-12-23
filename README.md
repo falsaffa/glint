@@ -20,14 +20,15 @@ Run `make secrets` again whenever `dev.env` gains a secret.
 
 ## Sign in with an identity provider
 
-People sign in with passkeys, which Glint keeps itself. Glint never stores passwords. To let them sign in with your own identity provider too, such as PocketID, Okta, or Keycloak, register Glint with it as a confidential client:
+People sign in with passkeys, which Glint keeps itself. Glint never stores passwords. To let them sign in with your own identity provider too, such as Okta, Microsoft Entra, Keycloak, or PocketID, an Admin adds it in **Settings › Sign-in**, with no restart:
 
-- Callback: `{GLINT_BASE_URL}/auth/oidc/callback`, such as `https://glint.example.com/auth/oidc/callback`
-- Scopes: `openid profile email`
+1. Choose its name, which its buttons show, such as `Acme SSO`. The dialog shows the callback that name gives, such as `https://glint.example.com/auth/oidc/acme-sso/callback`.
+2. Register Glint at the provider as a web app (a confidential client) with that callback, and the scopes `openid profile email`.
+3. Enter the provider's issuer address, and the client ID and secret it gave Glint. Glint checks it can read the provider before saving, and keeps the secret encrypted.
 
-Then set `GLINT_OIDC_ISSUER` to its issuer address, `GLINT_OIDC_CLIENT_ID` and `GLINT_OIDC_CLIENT_SECRET` to what it gave Glint, and `GLINT_OIDC_NAME` to the name on Glint's buttons, such as `Acme SSO`. People still join only by invitation.
+A Glint can have several. People still join only by invitation.
 
-A Glint that used `GLINT_POCKETID_*` settings won't start until they're replaced by these. With the same PocketID as the issuer, its people go on signing in as before.
+A Glint that used `GLINT_POCKETID_*` settings won't start until they're removed. Add the same PocketID in Settings › Sign-in, as the first provider, and its people go on signing in as before.
 
 ## Connect an AI app
 

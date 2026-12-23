@@ -20,9 +20,8 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState, type FormEvent } from 'react';
 
-import { settingsClient } from '../../api/clients';
+import { identityProviderClient, settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { listSignInProviders } from '../../api/signIn';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { roleToProto, type UserRole } from '../session/sessionSlice';
 import { fetchGroups, fetchUsers, type Account, type GroupRef, type Invitation } from './usersSlice';
@@ -53,14 +52,14 @@ export function UsersTab() {
   const [inviting, setInviting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // What to call an identity at the sign-in provider. Glint has at most one.
-  const [providerLabel, setProviderLabel] = useState('Sign-in provider');
+  // The names of the identity providers, on or off, by issuer.
+  const [providerNames, setProviderNames] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
     void dispatch(fetchUsers());
     void dispatch(fetchGroups());
-    listSignInProviders().then(
-      (providers) => providers[0] && setProviderLabel(providers[0].label),
+    identityProviderClient.listIdentityProviders({}).then(
+      (res) => setProviderNames(new Map(res.providers.map((p) => [p.issuer, p.name]))),
       () => {},
     );
   }, [dispatch]);
@@ -140,7 +139,7 @@ export function UsersTab() {
                 user={user}
                 isMe={user.id === me}
                 busy={busy}
-                providerLabel={providerLabel}
+                providerNames={providerNames}
                 emailConfigured={state.emailConfigured}
                 groupOptions={groupOptions}
                 onGroups={(groupIds) => act(() => settingsClient.setUserGroups({ userId: user.id, groupIds }))}
@@ -312,13 +311,13 @@ function GroupsDialog({
 }
 
 /** How someone signs in, such as "2 passkeys · Acme SSO". */
-function waysIn(user: Account, providerLabel: string) {
+function waysIn(user: Account, providerNames: ReadonlyMap<string, string>) {
   const ways = [];
   if (user.passkeys > 0) {
     ways.push(user.passkeys === 1 ? '1 passkey' : `${user.passkeys} passkeys`);
   }
-  if (user.identities > 0) {
-    ways.push(providerLabel);
+  for (const issuer of user.identityIssuers) {
+    ways.push(providerNames.get(issuer) ?? 'Identity provider');
   }
   return ways.length > 0 ? ways.join(' · ') : 'Nothing yet';
 }
@@ -327,7 +326,7 @@ function UserRow({
   user,
   isMe,
   busy,
-  providerLabel,
+  providerNames,
   emailConfigured,
   groupOptions,
   onRole,
@@ -338,7 +337,7 @@ function UserRow({
   user: Account;
   isMe: boolean;
   busy: boolean;
-  providerLabel: string;
+  providerNames: ReadonlyMap<string, string>;
   emailConfigured: boolean;
   groupOptions: GroupOption[];
   onRole: (role: UserRole) => void;
@@ -377,7 +376,7 @@ function UserRow({
         <GroupNames groups={user.groups} />
       </Table.Td>
       <Table.Td>
-        <Text size="sm">{waysIn(user, providerLabel)}</Text>
+        <Text size="sm">{waysIn(user, providerNames)}</Text>
       </Table.Td>
       <Table.Td>
         <Text size="sm">{formatDate(user.lastSignInAt)}</Text>

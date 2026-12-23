@@ -39,7 +39,7 @@ beforeEach(() => {
   }
   api.getCurrentUser.mockRejectedValue(new ConnectError('', Code.Unauthenticated));
   api.getChartColors.mockResolvedValue({});
-  api.listSignInProviders.mockResolvedValue([{ name: 'oidc', label: 'Acme SSO', issuer: 'https://id.example.com' }]);
+  api.listSignInProviders.mockResolvedValue([{ name: 'acme', label: 'Acme SSO', issuer: 'https://id.example.com' }]);
   api.isSetUp.mockResolvedValue(true);
   api.createPasskey.mockResolvedValue(undefined);
   api.signInWithPasskey.mockResolvedValue(undefined);
@@ -84,7 +84,7 @@ test('the setup link makes the first admin with a passkey, or with the provider'
   );
   await waitFor(() => expect(api.assign).toHaveBeenCalledWith('/'));
   expect(screen.getByRole('link', { name: 'Continue with Acme SSO' }).getAttribute('href')).toBe(
-    '/auth/oidc/login?setup=the-token',
+    '/auth/oidc/acme/login?setup=the-token',
   );
   // It never asks who's signed in.
   expect(api.getCurrentUser).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ test('a sign-in link adds a passkey, or links the provider', async () => {
   renderApp('/sign-in-link/abc');
   expect(await screen.findByText(/Hi Ben/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Continue with Acme SSO' }).getAttribute('href')).toBe(
-    '/auth/oidc/login?link=abc',
+    '/auth/oidc/acme/login?link=abc',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
   await waitFor(() => expect(api.createPasskey).toHaveBeenCalledWith({ purpose: 'link', token: 'abc' }));
@@ -123,7 +123,7 @@ test('an invitation joins with a passkey, or with the provider', async () => {
   expect(screen.getByText('Ada invited you to join as a Viewer.')).toBeTruthy();
   expect(screen.getByText('The invitation is for Cy, cy@example.com.')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Continue with Acme SSO' }).getAttribute('href')).toBe(
-    '/auth/oidc/login?invite=inv',
+    '/auth/oidc/acme/login?invite=inv',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
   await waitFor(() => expect(api.createPasskey).toHaveBeenCalledWith({ purpose: 'invite', token: 'inv' }));

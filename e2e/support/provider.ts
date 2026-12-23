@@ -1,5 +1,5 @@
 // A stand-in for an identity provider, such as PocketID, which signs in anyone
-// the tests ask for. It's a separate program, so Glint itself has no way to skip
+// the tests ask for. Under /second it's another one. It's a separate program, so Glint itself has no way to skip
 // sign-in.
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -29,13 +29,16 @@ export function startProvider(): Promise<Server> {
     const json = (value: unknown, status = 200) => {
       res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
     };
-    switch (url.pathname) {
+    // Under /second, it's another provider, for tests that add and remove one.
+    const second = url.pathname.startsWith('/second/');
+    const issuer = second ? `${providerURL}/second` : providerURL;
+    switch (second ? url.pathname.slice('/second'.length) : url.pathname) {
       case '/.well-known/openid-configuration':
         return json({
-          issuer: providerURL,
-          authorization_endpoint: `${providerURL}/authorize`,
-          token_endpoint: `${providerURL}/token`,
-          jwks_uri: `${providerURL}/keys`,
+          issuer,
+          authorization_endpoint: `${issuer}/authorize`,
+          token_endpoint: `${issuer}/token`,
+          jwks_uri: `${issuer}/keys`,
           id_token_signing_alg_values_supported: ['RS256'],
           response_types_supported: ['code'],
           subject_types_supported: ['public'],
@@ -49,7 +52,7 @@ export function startProvider(): Promise<Server> {
           // A person picks who to be. Tests can also add the email themselves.
           query.set('email', admin.email);
           query.set('name', admin.name);
-          const link = `/authorize?${query}`.replaceAll('&', '&amp;');
+          const link = `${second ? '/second' : ''}/authorize?${query}`.replaceAll('&', '&amp;');
           res.writeHead(200, { 'Content-Type': 'text/html' });
           res.end(`<!doctype html><link rel="icon" href="data:,"><a href="${link}">Continue as ${admin.name}</a>`);
           return;
@@ -84,7 +87,7 @@ export function startProvider(): Promise<Server> {
           access_token: randomUUID(),
           token_type: 'Bearer',
           id_token: token({
-            iss: providerURL,
+            iss: issuer,
             aud: client.id,
             sub: attempt.email,
             exp: Math.floor(Date.now() / 1000) + 3600,

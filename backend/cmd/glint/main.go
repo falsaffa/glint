@@ -33,6 +33,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -169,19 +170,8 @@ func run(ctx context.Context) error {
 	}()
 	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
 
-	var providers []auth.ProviderConfig
-	if cfg.OIDC != nil {
-		providers = append(providers, auth.ProviderConfig{
-			Name:         "oidc",
-			Label:        cfg.OIDC.Name,
-			IssuerURL:    cfg.OIDC.IssuerURL,
-			ClientID:     cfg.OIDC.ClientID,
-			ClientSecret: cfg.OIDC.ClientSecret,
-		})
-	} else {
-		slog.Info("GLINT_OIDC_ISSUER isn't set, so people sign in only with passkeys")
-	}
-	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, providers)
+	identityProviders := idp.NewStore(pool, box)
+	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, identityProviders)
 	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL, SignInLinks: signIn.Store()}
 	if setUp, err := signIn.Store().IsSetUp(ctx); err != nil {
 		return err
@@ -189,27 +179,21 @@ func run(ctx context.Context) error {
 		// The link itself is never logged, since logs are often sent elsewhere.
 		slog.Warn("Glint isn't set up yet. To get the link that sets it up, run: glint setup-link")
 	}
-	// The people who signed in with PocketID before identities had issuers
-	// go on signing in with it, if it's the identity provider now.
-	if cfg.OIDC != nil {
-		if err := signIn.Store().AdoptIssuer(ctx, "pocketid", cfg.OIDC.IssuerURL); err != nil {
-			return err
-		}
-	}
 	if cfg.Email == nil {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
 	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
 	services := server.Services{
-		Connections: conns,
-		Folders:     &folders.Service{Store: folderStore},
-		Charts:      &charts.Service{Store: chartStore, Runner: conns},
-		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
-		Apps:        appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
-		Settings:    admin,
-		Content:     &content.Service{Folders: folderStore, Charts: chartStore},
-		Bookmarks:   &bookmarks.Service{Store: bookmarks.NewStore(pool)},
-		Search:      &search.Service{Store: search.NewStore(pool)},
+		Connections:       conns,
+		Folders:           &folders.Service{Store: folderStore},
+		Charts:            &charts.Service{Store: chartStore, Runner: conns},
+		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
+		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
+		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
+		Settings:          admin,
+		Content:           &content.Service{Folders: folderStore, Charts: chartStore},
+		Bookmarks:         &bookmarks.Service{Store: bookmarks.NewStore(pool)},
+		Search:            &search.Service{Store: search.NewStore(pool)},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

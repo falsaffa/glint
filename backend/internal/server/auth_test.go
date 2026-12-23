@@ -29,6 +29,8 @@ import (
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/idp"
+	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -111,10 +113,11 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 }
 
 type app struct {
-	url      string
-	pool     *pgxpool.Pool
-	provider *fakeProvider
-	auth     *auth.Auth
+	url       string
+	pool      *pgxpool.Pool
+	provider  *fakeProvider
+	auth      *auth.Auth
+	providers *idp.Store
 }
 
 func newApp(t *testing.T) *app {
@@ -135,14 +138,28 @@ func newApp(t *testing.T) *app {
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 	base := &url.URL{Scheme: "http", Host: net.JoinHostPort("localhost", port)}
 	provider := newFakeProvider(t)
-	a := auth.New(auth.NewStore(pool), base, []auth.ProviderConfig{{
-		Name: "oidc", Label: "Acme SSO", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
-	}})
+	providers := addProvider(t, pool, provider)
+	a := auth.New(auth.NewStore(pool), base, providers)
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
-	srv := server.New("", server.WithWebsite(server.API(a, server.Services{}, ok, broken), web))
+	services := server.Services{IdentityProviders: &idp.Service{Store: providers, BaseURL: base}}
+	srv := server.New("", server.WithWebsite(server.API(a, services, ok, broken), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })
-	return &app{url: base.String(), pool: pool, provider: provider, auth: a}
+	return &app{url: base.String(), pool: pool, provider: provider, auth: a, providers: providers}
+}
+
+// addProvider adds the fake provider as an Admin would, as acme.
+func addProvider(t *testing.T, pool *pgxpool.Pool, provider *fakeProvider) *idp.Store {
+	t.Helper()
+	box, err := secret.NewBox("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := idp.NewStore(pool, box)
+	if _, err := store.Create(t.Context(), idp.Provider{ID: "acme", Name: "Acme SSO", Issuer: provider.url, ClientID: "glint"}, "secret", ""); err != nil {
+		t.Fatal(err)
+	}
+	return store
 }
 
 // browser returns an HTTP client with its own cookies.
@@ -159,7 +176,7 @@ func browser(t *testing.T) *http.Client {
 // new Glint, it signs in with a setup link, which makes them its Admin.
 func (a *app) signIn(t *testing.T, client *http.Client) *url.URL {
 	t.Helper()
-	from := a.url + "/auth/oidc/login"
+	from := a.url + "/auth/oidc/acme/login"
 	if setUp, err := a.auth.Store().IsSetUp(t.Context()); err != nil {
 		t.Fatal(err)
 	} else if !setUp {
@@ -317,10 +334,10 @@ func TestFailedSignInsCreateNothing(t *testing.T) {
 		path   string
 		reason string
 	}{
-		"denied by provider": {func(f *fakeProvider) { f.deny = true }, "/auth/oidc/login", "denied"},
-		"wrong nonce":        {func(f *fakeProvider) { f.nonce = "other" }, "/auth/oidc/login", "failed"},
-		"forged callback":    {func(*fakeProvider) {}, "/auth/oidc/callback?code=the-code&state=forged", "failed"},
-		"empty state":        {func(*fakeProvider) {}, "/auth/oidc/callback?code=the-code&state=", "failed"},
+		"denied by provider": {func(f *fakeProvider) { f.deny = true }, "/auth/oidc/acme/login", "denied"},
+		"wrong nonce":        {func(f *fakeProvider) { f.nonce = "other" }, "/auth/oidc/acme/login", "failed"},
+		"forged callback":    {func(*fakeProvider) {}, "/auth/oidc/acme/callback?code=the-code&state=forged", "failed"},
+		"empty state":        {func(*fakeProvider) {}, "/auth/oidc/acme/callback?code=the-code&state=", "failed"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -422,7 +439,7 @@ func TestInvitationLinksLetPeopleJoin(t *testing.T) {
 	// With it, they join with the invitation's role, whatever their email is there.
 	a.provider.email = "ada@elsewhere.example.com"
 	client := browser(t)
-	res, err := client.Get(a.url + "/auth/oidc/login?invite=ada-link")
+	res, err := client.Get(a.url + "/auth/oidc/acme/login?invite=ada-link")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +454,7 @@ func TestInvitationLinksLetPeopleJoin(t *testing.T) {
 	// The link works once, and says so.
 	a.provider.subject = "subject-other"
 	for token, reason := range map[string]string{"ada-link": "link_used", "unknown": "link_invalid", "a.b": "link_invalid"} {
-		res, err := browser(t).Get(a.url + "/auth/oidc/login?invite=" + url.QueryEscape(token))
+		res, err := browser(t).Get(a.url + "/auth/oidc/acme/login?invite=" + url.QueryEscape(token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -491,7 +508,7 @@ func TestWithoutAProviderPeopleUsePasskeys(t *testing.T) {
 	}
 	// Nothing sends anyone to a provider.
 	noRedirects := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err = noRedirects.Get(srv.URL + "/auth/oidc/login")
+	res, err = noRedirects.Get(srv.URL + "/auth/oidc/acme/login")
 	if err != nil {
 		t.Fatal(err)
 	}

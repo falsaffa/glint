@@ -6,6 +6,7 @@ import { ConnectionsPage } from '../connections/ConnectionsPage';
 import { useIsAdmin } from '../session/useIsAdmin';
 import { StatusCard } from '../status/StatusCard';
 import { AITab } from './AITab';
+import { SignInTab } from './SignInTab';
 import { ChartsTab } from './ChartsTab';
 import { ContentTab } from './ContentTab';
 import { GeneralTab } from './GeneralTab';
@@ -16,6 +17,7 @@ const tabs = [
   { value: 'general', label: 'General' },
   { value: 'users', label: 'Users' },
   { value: 'groups', label: 'Groups' },
+  { value: 'sign-in', label: 'Sign-in' },
   { value: 'connections', label: 'Connections' },
   { value: 'content', label: 'Content' },
   { value: 'charts', label: 'Charts' },
@@ -23,7 +25,7 @@ const tabs = [
   { value: 'status', label: 'Status' },
 ];
 
-/** Settings, for admins: Glint's settings, users, connections, all content, chart colors, AI apps, and status. */
+/** Settings, for admins: Glint's settings, users, groups, sign-in, connections, all content, chart colors, AI apps, and status. */
 export function SettingsPage() {
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
@@ -60,6 +62,9 @@ export function SettingsPage() {
           <Routes>
             <Route path="groups/:groupId?" element={<GroupsTab />} />
           </Routes>
+        </Tabs.Panel>
+        <Tabs.Panel value="sign-in" pt="md">
+          <SignInTab />
         </Tabs.Panel>
         <Tabs.Panel value="connections" pt="md">
           <Routes>

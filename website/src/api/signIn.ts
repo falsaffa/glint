@@ -25,7 +25,7 @@ export async function isSetUp(): Promise<boolean> {
 
 /** Signs in with the provider. With a setup link's, sign-in link's, or invitation's token, it uses that link. */
 export function signInUrl(provider: SignInProvider, link?: { setup: string } | { link: string } | { invite: string }) {
-  const url = `/auth/${provider.name}/login`;
+  const url = `/auth/oidc/${provider.name}/login`;
   if (!link) {
     return url;
   }
@@ -34,5 +34,5 @@ export function signInUrl(provider: SignInProvider, link?: { setup: string } | {
 
 /** Links the provider's account to whoever is signed in. */
 export function linkProviderUrl(provider: SignInProvider) {
-  return `/auth/${provider.name}/login?add`;
+  return `/auth/oidc/${provider.name}/login?add`;
 }

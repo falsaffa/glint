@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// IdentityProviderService is how Admins set up the OpenID Connect providers
+// people may sign in with, in Settings › Sign-in. Changes apply to the next
+// sign-in. It never returns a client secret.
+service IdentityProviderService {
+  // ListIdentityProviders lists every identity provider, on or off, in the
+  // order they were added.
+  rpc ListIdentityProviders(ListIdentityProvidersRequest) returns (ListIdentityProvidersResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // CreateIdentityProvider adds an identity provider, once Glint has read its
+  // discovery document. It's on at once.
+  rpc CreateIdentityProvider(CreateIdentityProviderRequest) returns (CreateIdentityProviderResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
+  }
+  // UpdateIdentityProvider changes a provider's name, client, or whether it's
+  // on. Its ID and issuer stay as they are.
+  rpc UpdateIdentityProvider(UpdateIdentityProviderRequest) returns (UpdateIdentityProviderResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
+  }
+  // DeleteIdentityProvider removes a provider, and the identities people have
+  // at it. It's refused when the provider is the caller's own only way in.
+  rpc DeleteIdentityProvider(DeleteIdentityProviderRequest) returns (DeleteIdentityProviderResponse) {
+    option (mcp) = {hidden_because: "It changes who can sign in to Glint."};
+  }
+}
+
+message IdentityProvider {
+  // id is in its addresses, such as /auth/oidc/{id}/callback, and never changes.
+  string id = 1;
+  // name is shown on its buttons, such as "Sign in with Acme SSO".
+  string name = 2;
+  string issuer = 3;
+  string client_id = 4;
+  bool enabled = 5;
+  // callback_url is where the provider sends people back to, which an Admin
+  // registers there.
+  string callback_url = 6;
+  // people is how many people have an identity at it.
+  int32 people = 7;
+  // only_way_in is how many of them have no passkey and no other identity.
+  int32 only_way_in = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListIdentityProvidersRequest {}
+
+message ListIdentityProvidersResponse {
+  repeated IdentityProvider providers = 1;
+  // callback_base is the callback with no ID yet, such as
+  // https://glint.example.com/auth/oidc/, for showing one before it's added.
+  string callback_base = 2;
+}
+
+message CreateIdentityProviderRequest {
+  // id is lowercase letters, digits, and dashes, at most 40 characters.
+  string id = 1;
+  string name = 2;
+  string issuer = 3;
+  string client_id = 4;
+  string client_secret = 5;
+}
+
+message CreateIdentityProviderResponse {
+  IdentityProvider provider = 1;
+}
+
+message UpdateIdentityProviderRequest {
+  string id = 1;
+  string name = 2;
+  string client_id = 3;
+  // client_secret replaces the stored one, if set.
+  optional string client_secret = 4;
+  bool enabled = 5;
+}
+
+message UpdateIdentityProviderResponse {
+  IdentityProvider provider = 1;
+}
+
+message DeleteIdentityProviderRequest {
+  string id = 1;
+}
+
+message DeleteIdentityProviderResponse {}

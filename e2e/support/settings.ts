@@ -10,6 +10,9 @@ export const providerURL = `http://localhost:${providerPort}`;
 /** The stand-in for Google. Its service account's key is at /key. */
 export const bigQueryURL = `http://localhost:${bigQueryPort}`;
 
+/** The identity provider the admin adds in Settings › Sign-in, which is the stand-in. */
+export const identityProvider = { id: 'acme-sso', name: 'Acme SSO', issuer: providerURL };
+
 /** The stand-in for a customer's database, as Glint connects to it. */
 export const sampleDatabase = { host: 'localhost', port: 5434, database: 'glint_e2e_source', username: 'glint', password: 'test' };
 
@@ -32,7 +35,7 @@ export const sampleConnection = new URL('../.state/connection.json', import.meta
 export const glintBinary = new URL('../../backend/bin/glint-e2e', import.meta.url).pathname;
 
 /** Glint's settings: only these, so nothing from the developer's own Glint is used. */
-export function glintEnvironment(provider: { id: string; secret: string }) {
+export function glintEnvironment() {
   return {
     PATH: process.env.PATH,
     GLINT_DATABASE_URL: 'postgres://glint:test@localhost:5433/glint_e2e?sslmode=disable',
@@ -43,10 +46,6 @@ export function glintEnvironment(provider: { id: string; secret: string }) {
     GLINT_RPC_PORT: String(rpcPort),
     GLINT_MCP_PORT: String(mcpPort),
     GLINT_WEB_DIR: new URL('../../website/dist', import.meta.url).pathname,
-    GLINT_OIDC_ISSUER: providerURL,
-    GLINT_OIDC_CLIENT_ID: provider.id,
-    GLINT_OIDC_CLIENT_SECRET: provider.secret,
-    GLINT_OIDC_NAME: 'Acme SSO',
     GLINT_BIGQUERY_TEST_URL: bigQueryURL,
   };
 }

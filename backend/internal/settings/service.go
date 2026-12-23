@@ -64,7 +64,7 @@ func accountToProto(a Account) *glintv1.Account {
 	return &glintv1.Account{
 		Id: a.ID, Name: a.Name, Email: a.Email, Role: auth.RoleToProto(a.Role),
 		LastSignInAt: timestamppb.New(a.LastSignIn), Deactivated: a.Deactivated, Groups: refsToProto(a.Groups),
-		Passkeys: a.Passkeys, Identities: a.Identities,
+		Passkeys: a.Passkeys, Identities: a.Identities, IdentityIssuers: a.IdentityIssuers,
 	}
 }
 

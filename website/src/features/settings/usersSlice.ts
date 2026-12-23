@@ -40,9 +40,11 @@ export interface Account {
   deactivated: boolean;
   /** The groups they're in, other than Everyone. */
   groups: GroupRef[];
-  /** Their ways in: how many passkeys, and identities at sign-in providers. */
+  /** Their ways in: how many passkeys, and identities at identity providers. */
   passkeys: number;
   identities: number;
+  /** The issuers of their identities, oldest first. */
+  identityIssuers: string[];
 }
 
 export interface Invitation {
@@ -71,6 +73,7 @@ export function toAccount(m: AccountMessage): Account {
     groups: m.groups.map(toRef),
     passkeys: m.passkeys,
     identities: m.identities,
+    identityIssuers: [...m.identityIssuers],
   };
 }
 

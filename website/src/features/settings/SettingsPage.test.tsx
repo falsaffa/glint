@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   getChartColors: vi.fn(),
   updateChartColors: vi.fn(),
   listUsers: vi.fn(),
+  listIdentityProviders: vi.fn(),
   updateUser: vi.fn(),
   deactivateUser: vi.fn(),
   reactivateUser: vi.fn(),
@@ -49,6 +50,7 @@ const api = vi.hoisted(() => ({
   listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
 }));
 vi.mock('../../api/clients', () => ({
+  identityProviderClient: api,
   sessionClient: api,
   settingsClient: api,
   connectionClient: api,
@@ -70,6 +72,7 @@ const ada = {
   lastSignInAt: timestampFromMs(0),
   deactivated: false,
   groups: [],
+  identityIssuers: [],
 };
 const ben = {
   id: 'u2',
@@ -79,6 +82,7 @@ const ben = {
   lastSignInAt: timestampFromMs(0),
   deactivated: false,
   groups: [{ id: 'g1', name: 'Finance' }],
+  identityIssuers: [],
 };
 const cy = {
   id: 'i1',
@@ -98,6 +102,7 @@ beforeEach(() => {
   api.getCurrentUser.mockResolvedValue({ user: { id: 'u1', name: 'Ada', email: 'ada@example.com', role: Role.ADMIN } });
   api.getGeneral.mockResolvedValue({ general: { topLevelFolders: TopLevelFolders.EDITORS } });
   api.listUsers.mockResolvedValue({ users: [ada, ben], invitations: [cy], emailConfigured: true });
+  api.listIdentityProviders.mockResolvedValue({ providers: [{ issuer: 'https://acme.okta.com', name: 'Acme SSO' }] });
   api.listConnections.mockResolvedValue({ connections: [] });
   api.listGroups.mockResolvedValue({ groups: [everyone, finance] });
   api.getGroup.mockImplementation(({ id }: { id: string }) =>
@@ -119,11 +124,11 @@ test('is only for admins', async () => {
   expect(api.listUsers).not.toHaveBeenCalled();
 });
 
-test('has General, Users, Groups, Connections, Content, Charts, AI, and Status tabs, and opens General first', async () => {
+test('has General, Users, Groups, Sign-in, Connections, Content, Charts, AI, and Status tabs, and opens General first', async () => {
   const { router } = await renderSettings('/settings');
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/general'));
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Connections', 'Content', 'Charts', 'AI', 'Status']);
+  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Sign-in', 'Connections', 'Content', 'Charts', 'AI', 'Status']);
   fireEvent.click(screen.getByRole('tab', { name: 'Status' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
   expect(await screen.findByText('System status')).toBeTruthy();
@@ -245,7 +250,10 @@ test('inviting needs nothing set up beyond Glint', async () => {
 
 test('Users shows how each person signs in, and makes a sign-in link', async () => {
   api.listUsers.mockResolvedValue({
-    users: [{ ...ada, passkeys: 2, identities: 0 }, { ...ben, passkeys: 0, identities: 1 }],
+    users: [
+      { ...ada, passkeys: 2, identities: 0 },
+      { ...ben, passkeys: 0, identities: 2, identityIssuers: ['https://acme.okta.com', 'https://removed.example.com'] },
+    ],
     invitations: [],
     emailConfigured: true,
   });
@@ -253,7 +261,8 @@ test('Users shows how each person signs in, and makes a sign-in link', async () 
   await renderSettings('/settings/users');
   const users = await screen.findByRole('table', { name: 'Users' });
   expect(within(users).getByText('2 passkeys')).toBeTruthy();
-  expect(within(users).getByText('Sign-in provider')).toBeTruthy();
+  // Each identity is named for its provider, on or off. One that's gone is just an identity provider.
+  expect(within(users).getByText('Acme SSO · Identity provider')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Actions for Ben' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Make a sign-in link…' }));
