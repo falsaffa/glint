@@ -22,6 +22,11 @@ import (
 var (
 	// ErrNotFound means the chart doesn't exist, or the user can't see it.
 	ErrNotFound = errors.New("no such chart")
+	// ErrViewOnly means the user can open the chart, but not change it.
+	ErrViewOnly = errors.New("can only view the chart")
+	// ErrNeedsFolder means moving or deleting a chart, which needs Editor on
+	// its folder, by someone who has the chart only through its own grants.
+	ErrNeedsFolder = errors.New("needs editor on the chart's folder")
 	// ErrConflict means the chart was saved since the version the change started from.
 	ErrConflict = errors.New("chart was saved since")
 	// ErrNoConnection means the chart's connection doesn't exist.
@@ -106,7 +111,7 @@ func filtersJSON(filters []Filter) string {
 }
 
 // Store keeps charts in the Glint database. It checks access to a chart
-// through its folder, with folders.CanAccess.
+// through its folder and its own grants, with access.Item.
 type Store struct {
 	pool *pgxpool.Pool
 }
@@ -139,23 +144,44 @@ func read(ctx context.Context, q folders.Querier, id string) (Chart, error) {
 	return c, json.Unmarshal([]byte(filters), &c.Filters)
 }
 
+// opened is a chart that open found and checked.
+type opened struct {
+	folderID      string
+	version       int64
+	level, folder access.Level
+}
+
 // open locks a chart for the rest of the transaction, and checks that the user
-// can see its folder. It returns the chart's folder and version.
-func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock string) (folderID string, version int64, err error) {
-	err = tx.QueryRow(ctx, `SELECT folder_id, version FROM charts WHERE id = $1`+lock, id).Scan(&folderID, &version)
+// has at least need on it, through its folder or its own grants.
+func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock string) (opened, error) {
+	var o opened
+	err := tx.QueryRow(ctx, `SELECT folder_id, version FROM charts WHERE id = $1`+lock, id).Scan(&o.folderID, &o.version)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, ErrNotFound
+		return opened{}, ErrNotFound
 	}
 	if err != nil {
-		return "", 0, err
+		return opened{}, err
 	}
-	// A chart in a folder the user can't see doesn't exist, as far as they know.
-	if _, err := folders.CanAccess(ctx, tx, folderID, need, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
-		return "", 0, ErrNotFound
-	} else if err != nil {
-		return "", 0, err
+	o.level, o.folder, err = access.RequireItem(ctx, tx, auth.CurrentUser(ctx), access.Chart, id, o.folderID, need)
+	switch {
+	// A chart the user can't see doesn't exist, as far as they know.
+	case errors.Is(err, access.ErrNotFound):
+		return opened{}, ErrNotFound
+	case errors.Is(err, access.ErrDenied):
+		return opened{}, ErrViewOnly
+	case err != nil:
+		return opened{}, err
 	}
-	return folderID, version, nil
+	return o, nil
+}
+
+// needsFolder checks that the user can change the chart's folder, as moving
+// and deleting need.
+func (o opened) needsFolder() error {
+	if o.folder < access.Editor {
+		return ErrNeedsFolder
+	}
+	return nil
 }
 
 // CanQuery says whether the user can query a connection, and so write SQL on it.
@@ -166,16 +192,16 @@ func (s *Store) CanQuery(ctx context.Context, connectionID string) (bool, error)
 	return access.CanQuery(ctx, s.pool, auth.CurrentUser(ctx), connectionID)
 }
 
-// Level is the user's access to a folder, for the charts in it.
-func (s *Store) Level(ctx context.Context, folderID string) (access.Level, error) {
-	return access.Folder(ctx, s.pool, auth.CurrentUser(ctx), folderID)
+// Levels returns the user's access to a chart, and to its folder.
+func (s *Store) Levels(ctx context.Context, c Chart) (item, folder access.Level, err error) {
+	return access.Item(ctx, s.pool, auth.CurrentUser(ctx), access.Chart, c.ID, c.FolderID)
 }
 
 func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the chart from moving between the check and the read.
-		if _, _, err := open(ctx, tx, id, access.Viewer, " FOR SHARE"); err != nil {
+		if _, err := open(ctx, tx, id, access.Viewer, " FOR SHARE"); err != nil {
 			return err
 		}
 		var err error
@@ -275,8 +301,8 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 
 // Update replaces what a chart holds, if it's still at the given version.
 func (s *Store) Update(ctx context.Context, userID, id string, version int64, in Input) (Chart, error) {
-	return s.change(ctx, userID, id, func(tx pgx.Tx, current int64) error {
-		if current != version {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, o opened) error {
+		if o.version != version {
 			return ErrConflict
 		}
 		_, err := tx.Exec(ctx, `
@@ -290,7 +316,7 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 // Rename changes a chart's name. It counts as a save, so anyone editing the
 // chart meanwhile is told before they replace it.
 func (s *Store) Rename(ctx context.Context, userID, id, name string) (Chart, error) {
-	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, _ opened) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE charts SET name = $2, version = version + 1, updated_by = $3, updated_at = now() WHERE id = $1`,
 			id, name, userID)
@@ -300,7 +326,10 @@ func (s *Store) Rename(ctx context.Context, userID, id, name string) (Chart, err
 
 // Move puts a chart in another folder. Its contents stay as they are, so its version does too.
 func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, error) {
-	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, o opened) error {
+		if err := o.needsFolder(); err != nil {
+			return err
+		}
 		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
@@ -309,14 +338,14 @@ func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Chart, e
 	})
 }
 
-func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, version int64) error) (Chart, error) {
+func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, o opened) error) (Chart, error) {
 	var chart Chart
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		_, version, err := open(ctx, tx, id, access.Editor, " FOR UPDATE")
+		o, err := open(ctx, tx, id, access.Editor, " FOR UPDATE")
 		if err != nil {
 			return err
 		}
-		if err := apply(tx, version); err != nil {
+		if err := apply(tx, o); err != nil {
 			return err
 		}
 		chart, err = read(ctx, tx, id)
@@ -327,11 +356,41 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, _, err := open(ctx, tx, id, access.Editor, " FOR UPDATE"); err != nil {
+		o, err := open(ctx, tx, id, access.Viewer, " FOR UPDATE")
+		if err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM charts WHERE id = $1`, id)
+		if err := o.needsFolder(); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM charts WHERE id = $1`, id)
 		return err
+	})
+}
+
+// Sharing returns who a chart is shared with, for anyone who can open it.
+func (s *Store) Sharing(ctx context.Context, id string) (access.Sharing, error) {
+	var out access.Sharing
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		o, err := open(ctx, tx, id, access.Viewer, " FOR SHARE")
+		if err != nil {
+			return err
+		}
+		out, err = access.ItemSharing(ctx, tx, access.Chart, id, o.folderID, o.level)
+		return err
+	})
+	return out, err
+}
+
+// Share replaces who a chart is shared with. The user can add, change, or
+// remove only grants at or below their own access to it.
+func (s *Store) Share(ctx context.Context, id string, grants []access.Grant) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		o, err := open(ctx, tx, id, access.Viewer, " FOR UPDATE")
+		if err != nil {
+			return err
+		}
+		return access.SetItemSharing(ctx, tx, auth.CurrentUser(ctx), access.Chart, id, o.folderID, o.level, grants)
 	})
 }
 

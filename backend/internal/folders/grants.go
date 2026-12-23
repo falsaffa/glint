@@ -137,14 +137,21 @@ type AccessChange struct {
 	Before, After access.Level
 }
 
+// Moving is what PreviewMove previews: a folder, or a chart or dashboard,
+// which takes its folder's access and keeps its own grants.
+type Moving struct {
+	FolderID string
+	Kind     access.Kind
+	ItemID   string
+}
+
 // PreviewMove says who would gain or lose access if something moved from one
-// folder to another. folderID is the folder being moved, or empty for a chart
-// or a dashboard, which take their folder's access. An empty from or to is the
-// top level, which grants nothing.
-func (s *Store) PreviewMove(ctx context.Context, folderID, from, to string) ([]AccessChange, error) {
+// folder to another. An empty from or to is the top level, which grants
+// nothing.
+func (s *Store) PreviewMove(ctx context.Context, what Moving, from, to string) ([]AccessChange, error) {
 	var changes []AccessChange
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		for _, id := range []string{folderID, from, to} {
+		for _, id := range []string{what.FolderID, from, to} {
 			if id != "" {
 				if _, err := CanAccess(ctx, tx, id, access.Viewer, NoLock); err != nil {
 					return err
@@ -152,8 +159,21 @@ func (s *Store) PreviewMove(ctx context.Context, folderID, from, to string) ([]A
 			}
 		}
 		var own []string
-		if folderID != "" {
-			own = []string{folderID}
+		if what.FolderID != "" {
+			own = []string{what.FolderID}
+		}
+		// An item's own grants go with it, wherever it is.
+		var itemGrants []access.Grant
+		if what.ItemID != "" {
+			if err := access.CanOpen(ctx, tx, auth.CurrentUser(ctx), what.Kind, what.ItemID); errors.Is(err, access.ErrNotFound) {
+				return ErrNotFound
+			} else if err != nil {
+				return err
+			}
+			var err error
+			if itemGrants, err = access.ItemGrants(ctx, tx, what.Kind, what.ItemID); err != nil {
+				return err
+			}
 		}
 		holders := func(where string) (map[string]access.Grant, error) {
 			var path []string
@@ -171,6 +191,11 @@ func (s *Store) PreviewMove(ctx context.Context, folderID, from, to string) ([]A
 			}
 			if ok {
 				found[owner.Key()] = access.Grant{Principal: owner, Level: access.Admin}
+			}
+			for _, g := range itemGrants {
+				if g.Level > found[g.Key()].Level {
+					found[g.Key()] = g
+				}
 			}
 			return found, nil
 		}

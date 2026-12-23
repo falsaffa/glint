@@ -91,6 +91,11 @@ func list(ctx context.Context, tx pgx.Tx) ([]Bookmark, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Charts shared on their own, apart from their folders.
+	shared := map[Kind]map[string]access.Level{}
+	if shared[Chart], err = access.GrantedItems(ctx, tx, user, access.Chart); err != nil {
+		return nil, err
+	}
 	// "at" is the folder that gives access, and "within" the one to name.
 	rows, err := tx.Query(ctx, `
 		SELECT CASE WHEN b.chart_id IS NOT NULL THEN 'chart' WHEN b.dashboard_id IS NOT NULL THEN 'dashboard' ELSE 'folder' END,
@@ -119,14 +124,18 @@ func list(ctx context.Context, tx pgx.Tx) ([]Bookmark, error) {
 		&at.ID, &at.Name, &at.MyFolder, &at.OwnerID, &at.OwnerName,
 		&within.Name, &within.MyFolder, &within.OwnerID, &within.OwnerName,
 	}, func() error {
-		if levels[at.ID] < access.Viewer {
+		inFolder := levels[at.ID] >= access.Viewer
+		if !inFolder && shared[b.Kind][b.ID] < access.Viewer {
 			return nil
 		}
 		found := b
 		if b.Kind == Folder {
 			found.Name = at.NameFor(user.ID)
 		}
-		found.FolderName = within.NameFor(user.ID)
+		// Something shared on its own doesn't show its folder.
+		if inFolder {
+			found.FolderName = within.NameFor(user.ID)
+		}
 		out = append(out, found)
 		return nil
 	})
@@ -155,6 +164,15 @@ func (s *Store) change(ctx context.Context, f func(tx pgx.Tx, userID string) err
 // Add bookmarks an item the user can see, after their other bookmarks.
 func (s *Store) Add(ctx context.Context, item Item) ([]Bookmark, error) {
 	return s.change(ctx, func(tx pgx.Tx, userID string) error {
+		if kind, ok := shareable[item.Kind]; ok {
+			if err := access.CanOpen(ctx, tx, auth.CurrentUser(ctx), kind, item.ID); err != nil {
+				if errors.Is(err, access.ErrNotFound) {
+					return ErrNotFound
+				}
+				return err
+			}
+			return add(ctx, tx, userID, item)
+		}
 		var folderID string
 		err := tx.QueryRow(ctx, folderOf[item.Kind], item.ID).Scan(&folderID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -169,21 +187,30 @@ func (s *Store) Add(ctx context.Context, item Item) ([]Bookmark, error) {
 			}
 			return err
 		}
-		if _, err := tx.Exec(ctx, fmt.Sprintf(`
-			INSERT INTO bookmarks (user_id, %s, position)
-			SELECT $1, $2, coalesce(max(position) + 1, 0) FROM bookmarks WHERE user_id = $1
-			ON CONFLICT DO NOTHING`, item.Kind.column()), userID, item.ID); err != nil {
-			return err
-		}
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM bookmarks WHERE user_id = $1`, userID).Scan(&n); err != nil {
-			return err
-		}
-		if n > Max {
-			return ErrTooMany
-		}
-		return nil
+		return add(ctx, tx, userID, item)
 	})
+}
+
+// shareable is the kinds of bookmark that can be shared on their own, apart
+// from their folder.
+var shareable = map[Kind]access.Kind{Chart: access.Chart}
+
+// add bookmarks an item the user can see, after their other bookmarks.
+func add(ctx context.Context, tx pgx.Tx, userID string, item Item) error {
+	if _, err := tx.Exec(ctx, fmt.Sprintf(`
+		INSERT INTO bookmarks (user_id, %s, position)
+		SELECT $1, $2, coalesce(max(position) + 1, 0) FROM bookmarks WHERE user_id = $1
+		ON CONFLICT DO NOTHING`, item.Kind.column()), userID, item.ID); err != nil {
+		return err
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM bookmarks WHERE user_id = $1`, userID).Scan(&n); err != nil {
+		return err
+	}
+	if n > Max {
+		return ErrTooMany
+	}
+	return nil
 }
 
 // Remove removes a bookmark, if it's there.

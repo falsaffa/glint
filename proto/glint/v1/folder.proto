@@ -173,9 +173,24 @@ message SetFolderGrantsRequest {
 
 message SetFolderGrantsResponse {}
 
+// Who a chart or dashboard is shared with on its own, and who has access to it
+// through its folder.
+message ItemSharing {
+  // Grants on the item itself, Viewer or Editor.
+  repeated FolderGrant grants = 1;
+  // Who has access through the item's folder, at the level the folder gives
+  // them. A grant on the item below that isn't offered.
+  repeated FolderGrant from_folder = 2;
+  // The most the caller can share it as. They can add, change, or remove only
+  // grants at or below this.
+  FolderAccess can_grant = 3;
+}
+
 message PreviewMoveRequest {
   // The folder being moved, or empty when moving a chart or a dashboard.
   string folder_id = 1;
+  // The chart being moved, if it is one. Its own grants stay with it.
+  string chart_id = 4;
   // Where it is now: the folder it's in, or empty for the top level.
   string from_folder_id = 2;
   // Where it would go, or empty for the top level.

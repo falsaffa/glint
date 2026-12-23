@@ -138,6 +138,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}},
 		Level:     glintv1.FolderAccess_FOLDER_ACCESS_ADMIN,
 	}}
+	bensChartGrant := []*glintv1.FolderGrant{{
+		Principal: bensGrant[0].Principal,
+		Level:     glintv1.FolderAccess_FOLDER_ACCESS_EDITOR,
+	}}
 	refused := func(err error) bool {
 		code := connect.CodeOf(err)
 		return err != nil && (code == connect.CodeNotFound || code == connect.CodePermissionDenied)
@@ -217,6 +221,14 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"DeleteChart": func() error {
 			_, err := c.DeleteChart(ben, connect.NewRequest(&glintv1.DeleteChartRequest{Id: chart.Id}))
+			return err
+		},
+		"GetChartGrants": func() error {
+			_, err := c.GetChartGrants(ben, connect.NewRequest(&glintv1.GetChartGrantsRequest{ChartId: chart.Id}))
+			return err
+		},
+		"SetChartGrants": func() error {
+			_, err := c.SetChartGrants(ben, connect.NewRequest(&glintv1.SetChartGrantsRequest{ChartId: chart.Id, Grants: bensChartGrant}))
 			return err
 		},
 		"CountCharts": func() error {

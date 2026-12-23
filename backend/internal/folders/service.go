@@ -162,6 +162,12 @@ func fail(action string, err error) error {
 		return tell(connect.CodeInvalidArgument, "A folder above already gives more access. Access can't be lowered here.")
 	case errors.Is(err, ErrMyFolderAdmin):
 		return tell(connect.CodeInvalidArgument, "A My Folder can be shared as Viewer or Editor. Its owner is its only Admin.")
+	case errors.Is(err, access.ErrAboveOwn):
+		return tell(connect.CodePermissionDenied, "You can only share up to the access you have, and only change grants at or below it.")
+	case errors.Is(err, access.ErrBelowFolder):
+		return tell(connect.CodeInvalidArgument, "Its folder already gives more access. Access can't be lowered here.")
+	case errors.Is(err, access.ErrItemLevel):
+		return invalid("Charts and dashboards can be shared as Viewer or Editor.")
 	case errors.Is(err, access.ErrUnknownPrincipal):
 		return tell(connect.CodeNotFound, "One of these users or groups doesn't exist any more.")
 	case errors.Is(err, context.Canceled):
@@ -261,6 +267,29 @@ func GrantsFromProto(in []*glintv1.FolderGrant) ([]access.Grant, error) {
 	return list, nil
 }
 
+// ItemGrantsFromProto checks the grants a request asks for on a chart or
+// dashboard. Its errors are ready to return.
+func ItemGrantsFromProto(in []*glintv1.FolderGrant) ([]access.Grant, error) {
+	for _, g := range in {
+		if g.GetLevel() == glintv1.FolderAccess_FOLDER_ACCESS_ADMIN {
+			return nil, fail("set grants", access.ErrItemLevel)
+		}
+	}
+	return GrantsFromProto(in)
+}
+
+// SharingToProto describes who a chart or dashboard is shared with.
+func SharingToProto(s access.Sharing) *glintv1.ItemSharing {
+	out := &glintv1.ItemSharing{CanGrant: s.CanGrant.ToProto()}
+	for _, g := range s.Grants {
+		out.Grants = append(out.Grants, &glintv1.FolderGrant{Principal: principalToProto(g.Principal), Level: g.Level.ToProto()})
+	}
+	for _, g := range s.FromFolder {
+		out.FromFolder = append(out.FromFolder, &glintv1.FolderGrant{Principal: principalToProto(g.Principal), Level: g.Level.ToProto()})
+	}
+	return out
+}
+
 // ValidID reports whether id could name a folder.
 func ValidID(id string) bool {
 	return validID(id, false)
@@ -273,10 +302,14 @@ func Fail(action string, err error) error {
 
 func (s *Service) PreviewMove(ctx context.Context, req *connect.Request[glintv1.PreviewMoveRequest]) (*connect.Response[glintv1.PreviewMoveResponse], error) {
 	m := req.Msg
-	if !validID(m.FolderId, true) || !validID(m.FromFolderId, true) || !validID(m.ToFolderId, true) {
+	if !validID(m.FolderId, true) || !validID(m.FromFolderId, true) || !validID(m.ToFolderId, true) || !validID(m.ChartId, true) {
 		return nil, fail("preview move", ErrNotFound)
 	}
-	changes, err := s.Store.PreviewMove(ctx, m.FolderId, m.FromFolderId, m.ToFolderId)
+	what := Moving{FolderID: m.FolderId}
+	if m.ChartId != "" {
+		what.Kind, what.ItemID = access.Chart, m.ChartId
+	}
+	changes, err := s.Store.PreviewMove(ctx, what, m.FromFolderId, m.ToFolderId)
 	if err != nil {
 		return nil, fail("preview move", err)
 	}

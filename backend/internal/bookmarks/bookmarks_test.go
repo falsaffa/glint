@@ -166,3 +166,16 @@ func TestBookmarksFollowAccess(t *testing.T) {
 	f.add(f.ada, mine)
 	f.want(f.ada, "Ben’s Folder")
 }
+
+func TestAChartSharedOnItsOwnCanBeBookmarked(t *testing.T) {
+	f := newFixture(t)
+	f.exec(`INSERT INTO chart_grants (chart_id, user_id, level) VALUES ($1, $2, 1)`, f.chart.Id, auth.CurrentUser(f.ben).ID)
+	f.add(f.ben, f.chart)
+	// It's listed without its folder, which Ben can't see.
+	if got := f.want(f.ben, "Revenue"); got[0].FolderName != "" {
+		t.Errorf("Ben sees its folder %q", got[0].FolderName)
+	}
+	// Without the grant, it's hidden.
+	f.exec(`DELETE FROM chart_grants`)
+	f.want(f.ben)
+}

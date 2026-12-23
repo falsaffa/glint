@@ -8,7 +8,7 @@ import type { DashboardSummary } from "./dashboard_pb";
 import { file_glint_v1_dashboard } from "./dashboard_pb";
 import type { AnyValue, BoolValue, ChartFilter, NumberRange, TextValues, TimeRange } from "./filter_pb";
 import { file_glint_v1_filter } from "./filter_pb";
-import type { FolderAccess } from "./folder_pb";
+import type { FolderAccess, FolderGrant, ItemSharing } from "./folder_pb";
 import { file_glint_v1_folder } from "./folder_pb";
 import { file_glint_v1_mcp } from "./mcp_pb";
 import type { QueryError, QueryResult } from "./query_pb";
@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/chart.proto.
  */
 export const file_glint_v1_chart: GenFile = /*@__PURE__*/
-  fileDesc("ChRnbGludC92MS9jaGFydC5wcm90bxIIZ2xpbnQudjEiXAoLQ2hhcnRDb2xvcnMSJgoFbGlnaHQYASABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0EiUKBGRhcmsYAiABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0IkQKDUNoYXJ0Q29sb3JTZXQSDwoHcGFsZXR0ZRgBIAMoCRIQCghwb3NpdGl2ZRgCIAEoCRIQCghuZWdhdGl2ZRgDIAEoCSIXChVHZXRDaGFydENvbG9yc1JlcXVlc3QiPwoWR2V0Q2hhcnRDb2xvcnNSZXNwb25zZRIlCgZjb2xvcnMYASABKAsyFS5nbGludC52MS5DaGFydENvbG9ycyL/AgoFQ2hhcnQSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRILCgNzcWwYBiABKAkSFAoGY29uZmlnGAcgASgJQgSItRgBEg8KB3ZlcnNpb24YCCABKAMSEgoKY3JlYXRlZF9ieRgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1cGRhdGVkX2J5GAsgASgJEi4KCnVwZGF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKB2ZpbHRlcnMYDSADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchImCgZhY2Nlc3MYDiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSEQoJY2FuX3F1ZXJ5GA8gASgIIqIBCgxDaGFydFN1bW1hcnkSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEdHlwZRgFIAEoCRISCgp1cGRhdGVkX2J5GAYgASgJEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpEBCgpDaGFydElucHV0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFQoNY29ubmVjdGlvbl9pZBgDIAEoCRILCgNzcWwYBCABKAkSFAoGY29uZmlnGAUgASgJQgSItRgBEiYKB2ZpbHRlcnMYBiADKAsyFS5nbGludC52MS5DaGFydEZpbHRlciIdCg9HZXRDaGFydFJlcXVlc3QSCgoCaWQYASABKAkiMgoQR2V0Q2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IiYKEUxpc3RDaGFydHNSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCSJsChJMaXN0Q2hhcnRzUmVzcG9uc2USJgoGY2hhcnRzGAEgAygLMhYuZ2xpbnQudjEuQ2hhcnRTdW1tYXJ5Ei4KCmRhc2hib2FyZHMYAiADKAsyGi5nbGludC52MS5EYXNoYm9hcmRTdW1tYXJ5IkwKEkNyZWF0ZUNoYXJ0UmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSIwoFaW5wdXQYAiABKAsyFC5nbGludC52MS5DaGFydElucHV0IjUKE0NyZWF0ZUNoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCJWChJVcGRhdGVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxIjCgVpbnB1dBgDIAEoCzIULmdsaW50LnYxLkNoYXJ0SW5wdXQiNQoTVXBkYXRlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0Ii4KElJlbmFtZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIjUKE1JlbmFtZUNoYXJ0UmVzcG9uc2USHgoFY2hhcnQYASABKAsyDy5nbGludC52MS5DaGFydCIxChBNb3ZlQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCSIzChFNb3ZlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IiAKEkRlbGV0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCSIVChNEZWxldGVDaGFydFJlc3BvbnNlIisKEkNvdW50Q2hhcnRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJIiQKE0NvdW50Q2hhcnRzUmVzcG9uc2USDQoFY291bnQYASABKAMiUAoPUnVuQ2hhcnRSZXF1ZXN0EhAKCGNoYXJ0X2lkGAEgASgJEisKB2ZpbHRlcnMYAiADKAsyGi5nbGludC52MS5DaGFydEZpbHRlclZhbHVlIu0BChBDaGFydEZpbHRlclZhbHVlEhEKCWZpbHRlcl9pZBgBIAEoCRIjCgR0aW1lGAIgASgLMhMuZ2xpbnQudjEuVGltZVJhbmdlSAASJAoEdGV4dBgDIAEoCzIULmdsaW50LnYxLlRleHRWYWx1ZXNIABInCgZudW1iZXIYBCABKAsyFS5nbGludC52MS5OdW1iZXJSYW5nZUgAEiYKB2Jvb2xlYW4YBSABKAsyEy5nbGludC52MS5Cb29sVmFsdWVIABIhCgNhbnkYBiABKAsyEi5nbGludC52MS5BbnlWYWx1ZUgAQgcKBXZhbHVlIm0KEFJ1bkNoYXJ0UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHRIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lIkAKHExpc3RDaGFydEZpbHRlclZhbHVlc1JlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSDgoGdGFyZ2V0GAIgASgJIlIKHUxpc3RDaGFydEZpbHRlclZhbHVlc1Jlc3BvbnNlEg4KBnZhbHVlcxgBIAMoCRIMCgRtb3JlGAIgASgIEhMKC2Zyb21fY29sdW1uGAMgASgIMoEICgxDaGFydFNlcnZpY2USSQoIR2V0Q2hhcnQSGS5nbGludC52MS5HZXRDaGFydFJlcXVlc3QaGi5nbGludC52MS5HZXRDaGFydFJlc3BvbnNlIgaKtRgCCAESTwoKTGlzdENoYXJ0cxIbLmdsaW50LnYxLkxpc3RDaGFydHNSZXF1ZXN0GhwuZ2xpbnQudjEuTGlzdENoYXJ0c1Jlc3BvbnNlIgaKtRgCCAESUgoLQ3JlYXRlQ2hhcnQSHC5nbGludC52MS5DcmVhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5DcmVhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAISUgoLVXBkYXRlQ2hhcnQSHC5nbGludC52MS5VcGRhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5VcGRhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLUmVuYW1lQ2hhcnQSHC5nbGludC52MS5SZW5hbWVDaGFydFJlcXVlc3QaHS5nbGludC52MS5SZW5hbWVDaGFydFJlc3BvbnNlIgaKtRgCCAMSTAoJTW92ZUNoYXJ0EhouZ2xpbnQudjEuTW92ZUNoYXJ0UmVxdWVzdBobLmdsaW50LnYxLk1vdmVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLRGVsZXRlQ2hhcnQSHC5nbGludC52MS5EZWxldGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5EZWxldGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLQ291bnRDaGFydHMSHC5nbGludC52MS5Db3VudENoYXJ0c1JlcXVlc3QaHS5nbGludC52MS5Db3VudENoYXJ0c1Jlc3BvbnNlIgaKtRgCCAESSQoIUnVuQ2hhcnQSGS5nbGludC52MS5SdW5DaGFydFJlcXVlc3QaGi5nbGludC52MS5SdW5DaGFydFJlc3BvbnNlIgaKtRgCCAEScAoVTGlzdENoYXJ0RmlsdGVyVmFsdWVzEiYuZ2xpbnQudjEuTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVxdWVzdBonLmdsaW50LnYxLkxpc3RDaGFydEZpbHRlclZhbHVlc1Jlc3BvbnNlIgaKtRgCCAESpQEKDkdldENoYXJ0Q29sb3JzEh8uZ2xpbnQudjEuR2V0Q2hhcnRDb2xvcnNSZXF1ZXN0GiAuZ2xpbnQudjEuR2V0Q2hhcnRDb2xvcnNSZXNwb25zZSJQirUYTBJKQ2hhcnRzIHVzZSB0aGVzZSBjb2xvcnMgd2l0aG91dCBiZWluZyB0b2xkLCBzbyBhbiBBSSBhcHAgbmV2ZXIgbmVlZHMgdGhlbS5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
+  fileDesc("ChRnbGludC92MS9jaGFydC5wcm90bxIIZ2xpbnQudjEiXAoLQ2hhcnRDb2xvcnMSJgoFbGlnaHQYASABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0EiUKBGRhcmsYAiABKAsyFy5nbGludC52MS5DaGFydENvbG9yU2V0IkQKDUNoYXJ0Q29sb3JTZXQSDwoHcGFsZXR0ZRgBIAMoCRIQCghwb3NpdGl2ZRgCIAEoCRIQCghuZWdhdGl2ZRgDIAEoCSIXChVHZXRDaGFydENvbG9yc1JlcXVlc3QiPwoWR2V0Q2hhcnRDb2xvcnNSZXNwb25zZRIlCgZjb2xvcnMYASABKAsyFS5nbGludC52MS5DaGFydENvbG9ycyKuAwoFQ2hhcnQSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRILCgNzcWwYBiABKAkSFAoGY29uZmlnGAcgASgJQgSItRgBEg8KB3ZlcnNpb24YCCABKAMSEgoKY3JlYXRlZF9ieRgJIAEoCRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1cGRhdGVkX2J5GAsgASgJEi4KCnVwZGF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKB2ZpbHRlcnMYDSADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchImCgZhY2Nlc3MYDiABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MSEQoJY2FuX3F1ZXJ5GA8gASgIEi0KDWZvbGRlcl9hY2Nlc3MYECABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3MiogEKDENoYXJ0U3VtbWFyeRIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIMCgR0eXBlGAUgASgJEhIKCnVwZGF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikQEKCkNoYXJ0SW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIVCg1jb25uZWN0aW9uX2lkGAMgASgJEgsKA3NxbBgEIAEoCRIUCgZjb25maWcYBSABKAlCBIi1GAESJgoHZmlsdGVycxgGIAMoCzIVLmdsaW50LnYxLkNoYXJ0RmlsdGVyIh0KD0dldENoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCSIyChBHZXRDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiJgoRTGlzdENoYXJ0c1JlcXVlc3QSEQoJZm9sZGVyX2lkGAEgASgJImwKEkxpc3RDaGFydHNSZXNwb25zZRImCgZjaGFydHMYASADKAsyFi5nbGludC52MS5DaGFydFN1bW1hcnkSLgoKZGFzaGJvYXJkcxgCIAMoCzIaLmdsaW50LnYxLkRhc2hib2FyZFN1bW1hcnkiTAoSQ3JlYXRlQ2hhcnRSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRIjCgVpbnB1dBgCIAEoCzIULmdsaW50LnYxLkNoYXJ0SW5wdXQiNQoTQ3JlYXRlQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IlYKElVwZGF0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDEiMKBWlucHV0GAMgASgLMhQuZ2xpbnQudjEuQ2hhcnRJbnB1dCI1ChNVcGRhdGVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiLgoSUmVuYW1lQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiNQoTUmVuYW1lQ2hhcnRSZXNwb25zZRIeCgVjaGFydBgBIAEoCzIPLmdsaW50LnYxLkNoYXJ0IjEKEE1vdmVDaGFydFJlcXVlc3QSCgoCaWQYASABKAkSEQoJZm9sZGVyX2lkGAIgASgJIjMKEU1vdmVDaGFydFJlc3BvbnNlEh4KBWNoYXJ0GAEgASgLMg8uZ2xpbnQudjEuQ2hhcnQiIAoSRGVsZXRlQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE0RlbGV0ZUNoYXJ0UmVzcG9uc2UiKwoSQ291bnRDaGFydHNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiJAoTQ291bnRDaGFydHNSZXNwb25zZRINCgVjb3VudBgBIAEoAyJQCg9SdW5DaGFydFJlcXVlc3QSEAoIY2hhcnRfaWQYASABKAkSKwoHZmlsdGVycxgCIAMoCzIaLmdsaW50LnYxLkNoYXJ0RmlsdGVyVmFsdWUi7QEKEENoYXJ0RmlsdGVyVmFsdWUSEQoJZmlsdGVyX2lkGAEgASgJEiMKBHRpbWUYAiABKAsyEy5nbGludC52MS5UaW1lUmFuZ2VIABIkCgR0ZXh0GAMgASgLMhQuZ2xpbnQudjEuVGV4dFZhbHVlc0gAEicKBm51bWJlchgEIAEoCzIVLmdsaW50LnYxLk51bWJlclJhbmdlSAASJgoHYm9vbGVhbhgFIAEoCzITLmdsaW50LnYxLkJvb2xWYWx1ZUgAEiEKA2FueRgGIAEoCzISLmdsaW50LnYxLkFueVZhbHVlSABCBwoFdmFsdWUibQoQUnVuQ2hhcnRSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAQgkKB291dGNvbWUiQAocTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVxdWVzdBIQCghjaGFydF9pZBgBIAEoCRIOCgZ0YXJnZXQYAiABKAkiUgodTGlzdENoYXJ0RmlsdGVyVmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJEgwKBG1vcmUYAiABKAgSEwoLZnJvbV9jb2x1bW4YAyABKAgiKQoVR2V0Q2hhcnRHcmFudHNSZXF1ZXN0EhAKCGNoYXJ0X2lkGAEgASgJIkAKFkdldENoYXJ0R3JhbnRzUmVzcG9uc2USJgoHc2hhcmluZxgBIAEoCzIVLmdsaW50LnYxLkl0ZW1TaGFyaW5nIlAKFVNldENoYXJ0R3JhbnRzUmVxdWVzdBIQCghjaGFydF9pZBgBIAEoCRIlCgZncmFudHMYAiADKAsyFS5nbGludC52MS5Gb2xkZXJHcmFudCIYChZTZXRDaGFydEdyYW50c1Jlc3BvbnNlMuYJCgxDaGFydFNlcnZpY2USSQoIR2V0Q2hhcnQSGS5nbGludC52MS5HZXRDaGFydFJlcXVlc3QaGi5nbGludC52MS5HZXRDaGFydFJlc3BvbnNlIgaKtRgCCAESTwoKTGlzdENoYXJ0cxIbLmdsaW50LnYxLkxpc3RDaGFydHNSZXF1ZXN0GhwuZ2xpbnQudjEuTGlzdENoYXJ0c1Jlc3BvbnNlIgaKtRgCCAESUgoLQ3JlYXRlQ2hhcnQSHC5nbGludC52MS5DcmVhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5DcmVhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAISUgoLVXBkYXRlQ2hhcnQSHC5nbGludC52MS5VcGRhdGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5VcGRhdGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLUmVuYW1lQ2hhcnQSHC5nbGludC52MS5SZW5hbWVDaGFydFJlcXVlc3QaHS5nbGludC52MS5SZW5hbWVDaGFydFJlc3BvbnNlIgaKtRgCCAMSTAoJTW92ZUNoYXJ0EhouZ2xpbnQudjEuTW92ZUNoYXJ0UmVxdWVzdBobLmdsaW50LnYxLk1vdmVDaGFydFJlc3BvbnNlIgaKtRgCCAMSUgoLRGVsZXRlQ2hhcnQSHC5nbGludC52MS5EZWxldGVDaGFydFJlcXVlc3QaHS5nbGludC52MS5EZWxldGVDaGFydFJlc3BvbnNlIgaKtRgCCAMSWwoOR2V0Q2hhcnRHcmFudHMSHy5nbGludC52MS5HZXRDaGFydEdyYW50c1JlcXVlc3QaIC5nbGludC52MS5HZXRDaGFydEdyYW50c1Jlc3BvbnNlIgaKtRgCCAEShQEKDlNldENoYXJ0R3JhbnRzEh8uZ2xpbnQudjEuU2V0Q2hhcnRHcmFudHNSZXF1ZXN0GiAuZ2xpbnQudjEuU2V0Q2hhcnRHcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuElIKC0NvdW50Q2hhcnRzEhwuZ2xpbnQudjEuQ291bnRDaGFydHNSZXF1ZXN0Gh0uZ2xpbnQudjEuQ291bnRDaGFydHNSZXNwb25zZSIGirUYAggBEkkKCFJ1bkNoYXJ0EhkuZ2xpbnQudjEuUnVuQ2hhcnRSZXF1ZXN0GhouZ2xpbnQudjEuUnVuQ2hhcnRSZXNwb25zZSIGirUYAggBEnAKFUxpc3RDaGFydEZpbHRlclZhbHVlcxImLmdsaW50LnYxLkxpc3RDaGFydEZpbHRlclZhbHVlc1JlcXVlc3QaJy5nbGludC52MS5MaXN0Q2hhcnRGaWx0ZXJWYWx1ZXNSZXNwb25zZSIGirUYAggBEqUBCg5HZXRDaGFydENvbG9ycxIfLmdsaW50LnYxLkdldENoYXJ0Q29sb3JzUmVxdWVzdBogLmdsaW50LnYxLkdldENoYXJ0Q29sb3JzUmVzcG9uc2UiUIq1GEwSSkNoYXJ0cyB1c2UgdGhlc2UgY29sb3JzIHdpdGhvdXQgYmVpbmcgdG9sZCwgc28gYW4gQUkgYXBwIG5ldmVyIG5lZWRzIHRoZW0uQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_google_protobuf_timestamp]);
 
 /**
  * The organization's chart colors.
@@ -194,7 +194,8 @@ export type Chart = Message<"glint.v1.Chart"> & {
   filters: ChartFilter[];
 
   /**
-   * The caller's access to the chart's folder, after their role caps it.
+   * The caller's access to the chart, after their role caps it: the higher of
+   * their access to its folder and what the chart is shared with them as.
    *
    * @generated from field: glint.v1.FolderAccess access = 14;
    */
@@ -207,6 +208,14 @@ export type Chart = Message<"glint.v1.Chart"> & {
    * @generated from field: bool can_query = 15;
    */
   canQuery: boolean;
+
+  /**
+   * The caller's access to the chart's folder. When it's unspecified, the
+   * chart was shared with them on its own, and folder_id is empty.
+   *
+   * @generated from field: glint.v1.FolderAccess folder_access = 16;
+   */
+  folderAccess: FolderAccess;
 };
 
 /**
@@ -777,6 +786,77 @@ export const ListChartFilterValuesResponseSchema: GenMessage<ListChartFilterValu
   messageDesc(file_glint_v1_chart, 27);
 
 /**
+ * @generated from message glint.v1.GetChartGrantsRequest
+ */
+export type GetChartGrantsRequest = Message<"glint.v1.GetChartGrantsRequest"> & {
+  /**
+   * @generated from field: string chart_id = 1;
+   */
+  chartId: string;
+};
+
+/**
+ * Describes the message glint.v1.GetChartGrantsRequest.
+ * Use `create(GetChartGrantsRequestSchema)` to create a new message.
+ */
+export const GetChartGrantsRequestSchema: GenMessage<GetChartGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 28);
+
+/**
+ * @generated from message glint.v1.GetChartGrantsResponse
+ */
+export type GetChartGrantsResponse = Message<"glint.v1.GetChartGrantsResponse"> & {
+  /**
+   * @generated from field: glint.v1.ItemSharing sharing = 1;
+   */
+  sharing?: ItemSharing | undefined;
+};
+
+/**
+ * Describes the message glint.v1.GetChartGrantsResponse.
+ * Use `create(GetChartGrantsResponseSchema)` to create a new message.
+ */
+export const GetChartGrantsResponseSchema: GenMessage<GetChartGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 29);
+
+/**
+ * @generated from message glint.v1.SetChartGrantsRequest
+ */
+export type SetChartGrantsRequest = Message<"glint.v1.SetChartGrantsRequest"> & {
+  /**
+   * @generated from field: string chart_id = 1;
+   */
+  chartId: string;
+
+  /**
+   * Each grant names a principal by user_id or group_id, and Viewer or Editor.
+   *
+   * @generated from field: repeated glint.v1.FolderGrant grants = 2;
+   */
+  grants: FolderGrant[];
+};
+
+/**
+ * Describes the message glint.v1.SetChartGrantsRequest.
+ * Use `create(SetChartGrantsRequestSchema)` to create a new message.
+ */
+export const SetChartGrantsRequestSchema: GenMessage<SetChartGrantsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 30);
+
+/**
+ * @generated from message glint.v1.SetChartGrantsResponse
+ */
+export type SetChartGrantsResponse = Message<"glint.v1.SetChartGrantsResponse"> & {
+};
+
+/**
+ * Describes the message glint.v1.SetChartGrantsResponse.
+ * Use `create(SetChartGrantsResponseSchema)` to create a new message.
+ */
+export const SetChartGrantsResponseSchema: GenMessage<SetChartGrantsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_chart, 31);
+
+/**
  * ChartService keeps saved charts: a database connection, SQL, and a chart
  * config. Query results are never saved.
  *
@@ -836,7 +916,9 @@ export const ChartService: GenService<{
   },
   /**
    * MoveChart moves a chart to another folder. Who can see it changes with
-   * the folder, so PreviewMove says who first.
+   * the folder, so PreviewMove says who first. It needs Editor on both
+   * folders: being shared the chart isn't enough. The chart's own grants go
+   * with it.
    *
    * @generated from rpc glint.v1.ChartService.MoveChart
    */
@@ -846,7 +928,8 @@ export const ChartService: GenService<{
     output: typeof MoveChartResponseSchema;
   },
   /**
-   * DeleteChart deletes a saved chart for good.
+   * DeleteChart deletes a saved chart for good. It needs Editor on the
+   * chart's folder: being shared the chart isn't enough.
    *
    * @generated from rpc glint.v1.ChartService.DeleteChart
    */
@@ -854,6 +937,29 @@ export const ChartService: GenService<{
     methodKind: "unary";
     input: typeof DeleteChartRequestSchema;
     output: typeof DeleteChartResponseSchema;
+  },
+  /**
+   * GetChartGrants says who a chart is shared with on its own, who has access
+   * through its folder, and the most the caller can share it as. Anyone who
+   * can open the chart can see this, and share it up to their own access.
+   *
+   * @generated from rpc glint.v1.ChartService.GetChartGrants
+   */
+  getChartGrants: {
+    methodKind: "unary";
+    input: typeof GetChartGrantsRequestSchema;
+    output: typeof GetChartGrantsResponseSchema;
+  },
+  /**
+   * SetChartGrants replaces who a chart is shared with on its own. The caller
+   * can add, change, or remove only grants at or below their own access.
+   *
+   * @generated from rpc glint.v1.ChartService.SetChartGrants
+   */
+  setChartGrants: {
+    methodKind: "unary";
+    input: typeof SetChartGrantsRequestSchema;
+    output: typeof SetChartGrantsResponseSchema;
   },
   /**
    * CountCharts counts the charts that use a connection, everyone's and those
