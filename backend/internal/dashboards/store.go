@@ -17,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -288,10 +289,11 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 	return d, constraint(err)
 }
 
-// Update replaces a dashboard and all of its charts and text, if it's still at the given version.
-func (s *Store) Update(ctx context.Context, userID, id string, version int64, in Input) (Dashboard, error) {
+// Update replaces a dashboard and all of its charts and text, if it's still at
+// the given version, or whatever its version if overwrite is set.
+func (s *Store) Update(ctx context.Context, userID, id string, version int64, overwrite bool, in Input) (Dashboard, error) {
 	return s.change(ctx, userID, id, func(tx pgx.Tx, o opened) error {
-		if o.version != version {
+		if !overwrite && o.version != version {
 			return ErrConflict
 		}
 		_, err := tx.Exec(ctx, `
@@ -317,6 +319,71 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		}
 		return writeFilters(ctx, tx, id, stored, in.Filters)
 	})
+}
+
+// UpdateChart changes one of a dashboard's charts, whatever was saved
+// meanwhile: the last save wins. Its place stays as it is. Links from the
+// dashboard's filters to the chart's filters that are gone, or are now
+// another kind, are dropped. It counts as a save of the dashboard, so anyone
+// editing the whole dashboard is told before they replace it.
+func (s *Store) UpdateChart(ctx context.Context, userID, dashboardID string, c Chart) (Dashboard, error) {
+	return s.change(ctx, userID, dashboardID, func(tx pgx.Tx, _ opened) error {
+		list := c.Filters
+		if list == nil {
+			list = []charts.Filter{}
+		}
+		filtersJSON, err := json.Marshal(list)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE dashboard_charts SET title = $3, description = $4, connection_id = nullif($5, '')::uuid, sql = $6,
+				config = $7::jsonb, filters = $8::jsonb
+			WHERE dashboard_id = $1 AND id = $2`,
+			dashboardID, c.ID, c.Title, c.Description, c.ConnectionID, c.SQL, c.Config, string(filtersJSON))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrChartNotFound
+		}
+		var data []byte
+		if err := tx.QueryRow(ctx, `SELECT filters FROM dashboards WHERE id = $1`, dashboardID).Scan(&data); err != nil {
+			return err
+		}
+		var dashboard []Filter
+		if err := json.Unmarshal(data, &dashboard); err != nil {
+			return err
+		}
+		if data, err = json.Marshal(keepLinks(dashboard, c)); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE dashboards SET filters = $2::jsonb, version = version + 1, updated_by = $3, updated_at = now()
+			WHERE id = $1`, dashboardID, string(data), userID)
+		return err
+	})
+}
+
+// keepLinks drops the dashboard filters' links to a chart's filters that it
+// no longer has, or that are now another kind.
+func keepLinks(dashboard []Filter, c Chart) []Filter {
+	kinds := map[string]filters.Kind{}
+	for _, f := range c.Filters {
+		kinds[f.ID] = f.KindOrDate()
+	}
+	out := []Filter{}
+	for _, f := range dashboard {
+		links := []Link{}
+		for _, l := range f.Links {
+			if kind, ok := kinds[l.FilterID]; l.ChartID != c.ID || (ok && kind == f.Kind) {
+				links = append(links, l)
+			}
+		}
+		f.Links = links
+		out = append(out, f)
+	}
+	return out
 }
 
 // remove deletes a dashboard's charts or text, before they're written again,

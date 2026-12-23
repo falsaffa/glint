@@ -290,6 +290,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			_, err := d.UpdateDashboard(ben, connect.NewRequest(&glintv1.UpdateDashboardRequest{Id: dashboard.Id, Version: dashboard.Version, Input: dashboardInput}))
 			return err
 		},
+		"UpdateDashboardChart": func() error {
+			_, err := d.UpdateDashboardChart(ben, connect.NewRequest(&glintv1.UpdateDashboardChartRequest{DashboardId: dashboard.Id, Chart: dashboard.Charts[0]}))
+			return err
+		},
 		"RenameDashboard": func() error {
 			_, err := d.RenameDashboard(ben, connect.NewRequest(&glintv1.RenameDashboardRequest{Id: dashboard.Id, Name: "Mine"}))
 			return err

@@ -389,6 +389,25 @@ test('offers Save as… when someone else saved first', async () => {
   expect([folderId, input.name, input.charts.length]).toEqual(['f', 'Sales (copy)', 3]);
 });
 
+test('warns when someone else saved first, and Save anyway saves over them', async () => {
+  const { ConnectError, Code } = await import('@connectrpc/connect');
+  api.updateDashboard
+    .mockRejectedValueOnce(new ConnectError('Someone else saved this dashboard.', Code.Aborted))
+    .mockImplementationOnce(({ id, version, input }) =>
+      Promise.resolve({ dashboard: { id, folderId: 'f', version: version + 1n, access: FolderAccess.ADMIN, ...input } }),
+    );
+  await startEditing();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Move Orders' }), { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const conflict = await screen.findByRole('dialog', { name: 'Someone else saved this dashboard' });
+  expect(conflict.textContent).toContain('Saving yours will overwrite their changes. Do you want to continue?');
+  fireEvent.click(within(conflict).getByRole('button', { name: 'Save anyway' }));
+  await waitFor(() => expect(api.updateDashboard).toHaveBeenCalledTimes(2));
+  expect(api.updateDashboard.mock.calls.map(([req]) => req.overwrite)).toEqual([false, true]);
+  expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 test('asks before leaving with unsaved changes', async () => {
   const { router } = await startEditing();
   fireEvent.keyDown(screen.getByRole('button', { name: 'Move Orders' }), { key: 'ArrowDown' });

@@ -189,12 +189,13 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
 interface SaveDialogProps {
   /** Save as…, which makes a new chart and leaves the saved one as it was. */
   copy: boolean;
+  title?: string;
   connectionId: string | null;
   onClose: () => void;
 }
 
 /** Asks for a name, a description, and a folder, then saves a new chart and opens it. */
-function SaveDialog({ copy, connectionId, onClose }: SaveDialogProps) {
+export function SaveDialog({ copy, title, connectionId, onClose }: SaveDialogProps) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const navigate = useNavigate();
@@ -231,7 +232,7 @@ function SaveDialog({ copy, connectionId, onClose }: SaveDialogProps) {
   }
 
   return (
-    <Modal opened onClose={onClose} title={copy ? 'Save as a new chart' : 'Save chart'}>
+    <Modal opened onClose={onClose} title={title ?? (copy ? 'Save as a new chart' : 'Save chart')}>
       <form
         onSubmit={(event) => {
           event.preventDefault();

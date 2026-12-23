@@ -1,9 +1,10 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { chartClient, filterClient, queryClient } from '../../api/clients';
+import { chartClient, dashboardClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
+import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
 import { columnLabel, utf16Positions } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
@@ -111,6 +112,12 @@ export interface DashboardChartEditing {
   chartId: string | null;
   /** What it was when the editor opened, to tell whether it has changed. */
   original: string;
+  /**
+   * Opened from the dashboard as it's viewed, apart from any draft, to save as a
+   * new chart or straight to the dashboard. Otherwise it's from edit mode, and
+   * Done puts it in the draft.
+   */
+  opened: boolean;
 }
 
 interface QueryState {
@@ -206,6 +213,8 @@ interface RunArgs {
   filters?: FilterValue[];
   /** Runs a saved chart with no changes as saved, with periods for its filters by id. */
   chart?: { id: string; filters: ChartFilterValue[] };
+  /** Runs a saved dashboard chart with no changes through the dashboard, with values for its filters by id. */
+  dashboardChart?: { dashboardId: string; chartId: string; filters: DashboardFilterValue[] };
   /** Why the query can't run, such as a filter that's no longer in the SQL. */
   refuse?: string;
 }
@@ -213,7 +222,7 @@ interface RunArgs {
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
-  async ({ connectionId, sql, filters, chart, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
+  async ({ connectionId, sql, filters, chart, dashboardChart, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
     if (refuse) {
       return failure(refuse);
     }
@@ -221,7 +230,16 @@ export const runQuery = createAsyncThunk(
       const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
       const { outcome } = chart
         ? await chartClient.runChart({ chartId: chart.id, filters: chart.filters }, { signal })
-        : await queryClient.runQuery(request, { signal });
+        : dashboardChart
+          ? await dashboardClient.runDashboardChart(
+              {
+                dashboardId: dashboardChart.dashboardId,
+                chartId: dashboardChart.chartId,
+                chartFilters: dashboardChart.filters,
+              },
+              { signal },
+            )
+          : await queryClient.runQuery(request, { signal });
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
@@ -344,6 +362,9 @@ const querySlice = createSlice({
         draft: ChartDraft | null;
         result: QueryResult | null;
         filters: ChartFilter[];
+        /** Values for its filters to start with, such as the dashboard's own. */
+        values?: Record<string, FilterChoice>;
+        opened?: boolean;
       }>,
     ) => {
       const { dashboardId, chartId, name, description, connectionId, sql, draft, result, filters } = payload;
@@ -356,13 +377,17 @@ const querySlice = createSlice({
         chart: draft,
         view: draft ? 'chart' : 'table',
         editing: null,
-        filters: { ...noFilters, list: filters.map((f) => ({ ...f, targets: [...f.targets] })) },
+        filters: {
+          ...noFilters,
+          list: filters.map((f) => ({ ...f, targets: [...f.targets] })),
+          values: { ...payload.values },
+        },
       };
       if (result && connectionId) {
         state.outcome = { kind: 'result', id: 'dashboard', sql, result };
         state.ranOn = connectionId;
       }
-      state.editing = { dashboardId, chartId, original: editorSnapshot(state) };
+      state.editing = { dashboardId, chartId, original: editorSnapshot(state), opened: payload.opened ?? false };
       return state;
     },
     /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
@@ -372,6 +397,8 @@ const querySlice = createSlice({
     /** After saving, what's on the page is the saved chart. The results stay. */
     chartSaved: (state, { payload }: PayloadAction<SavedChart>) => {
       restore(state, payload);
+      // A dashboard's chart saved as a new chart is that chart from now on.
+      state.editing = null;
     },
     changesDiscarded: (state) => {
       if (state.saved) {
