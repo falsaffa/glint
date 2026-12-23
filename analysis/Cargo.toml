@@ -1,0 +1,20 @@
+[package]
+name = "glint-analysis"
+version = "1.0.0"
+edition = "2024"
+publish = false
+description = "Works out averages, trends, patterns, and expected ranges for Glint's charts."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
