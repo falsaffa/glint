@@ -65,11 +65,17 @@ function ExampleEditor({ example: { id, about, config, data } }: { example: Exam
   );
 }
 
+/** Showing thousands of rows would slow the page down for nothing. */
+const rowsShown = 100;
+
 function SampleTable({ data }: { data: ChartData }) {
+  const more = data.rows.length > rowsShown;
   return (
     <ScrollArea>
       <Table striped withTableBorder verticalSpacing={4} captionSide="top">
-        <Table.Caption>Sample data</Table.Caption>
+        <Table.Caption>
+          {more ? `Sample data: the first ${rowsShown} of ${data.rows.length.toLocaleString()} rows` : 'Sample data'}
+        </Table.Caption>
         <Table.Thead>
           <Table.Tr>
             {data.columns.map((column) => (
@@ -83,7 +89,7 @@ function SampleTable({ data }: { data: ChartData }) {
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {data.rows.map((row, i) => (
+          {data.rows.slice(0, rowsShown).map((row, i) => (
             <Table.Tr key={i}>
               {row.map((value, j) => (
                 <Table.Td key={j} style={{ whiteSpace: 'nowrap' }}>{value ?? <Text size="sm" c="dimmed" fs="italic">null</Text>}</Table.Td>

@@ -1,6 +1,7 @@
 import {
   BarLineChartIcon,
   ChartIcon,
+  DistributionChartIcon,
   FunnelChartIcon,
   MatrixChartIcon,
   PieChartIcon,
@@ -14,6 +15,7 @@ const chartIcons: Record<string, typeof ChartIcon> = {
   pie: PieChartIcon,
   treemap: TreemapChartIcon,
   scatter: ScatterChartIcon,
+  distribution: DistributionChartIcon,
   funnel: FunnelChartIcon,
   table: TableChartIcon,
   matrix: MatrixChartIcon,

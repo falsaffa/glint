@@ -38,11 +38,11 @@ Chart samples are in three places today, and this makes them one:
 
 The screenshot tests and the chart tests use the same set, so what's in the gallery is what's tested. A test fails if a type of chart has no example.
 
-**The data** should look like a real business. Today's examples keep theirs, which proves that moving them changes nothing. Distributions get a new set of 2,000 made-up orders from one shop, always the same ones, with a long tail and a few missing values:
+**The data** should look like a real business. Today's examples keep theirs, which proves that moving them changes nothing. Distributions get a new set of 2,000 made-up orders from one shop, always the same ones, with a long tail:
 
 | Example | Shows |
 |---|---|
-| Order totals | Money, a long tail, and automatic bins |
+| Order totals | Money, a long tail, and automatic bins, with and without lines |
 | Items per order | Whole numbers, with a bar for each |
 | Profit per order | Values below zero |
 | Delivery days, already counted | A value and a count |
@@ -64,7 +64,7 @@ The screenshot tests and the chart tests use the same set, so what's in the gall
 By default, Glint chooses:
 
 - **Whole numbers that span up to 30** get a bar for each, such as 1, 2, 3 items. A number nobody has keeps its empty place, so gaps show.
-- **Anything else** gets about 8 to 30 bins of one round width: 1, 2, or 5, times a power of ten. They start at a multiple of it, so edges are $20 and $30, never $19.37.
+- **Anything else** gets about 10 to 30 bins of one round width: 1, 2, or 5, times a power of ten. They start at a multiple of it, so edges are $20 and $30, never $19.37.
 - **A long tail** is gathered into one bar at the end, such as "$240 or more". Otherwise one $12,500 order would squeeze all the others into a single bar. The bar is set apart by a gap and says how many it holds, so nothing is hidden.
 
 The chart's owner can instead choose a bar for each value, a bin width, or a number of bins, and where the first and last bins are. Values outside those go into the end bars, never away.
@@ -94,7 +94,7 @@ With the median and the 25th, 75th, and 90th percentiles on:
 This sketch shows order totals from 2,000 made-up orders, as a share of all orders.
 
 - The **median** is a solid line, with its name and value.
-- **Percentiles** are thinner, dashed lines, each with its value. The form offers the 25th, 75th, and 90th, and takes any others.
+- **Percentiles** are thinner, dashed lines, each with its value, such as "90% ≤ $122.86". The form offers the 25th, 75th, and 90th, and takes any others.
 - The **average** is a dotted line. A long tail pulls it up, so it's often far from the middle.
 - When labels would overlap, they move to another row. When there's still no room, such as in a small box on a dashboard, the median keeps its label and the others leave theirs out.
 - With a bar for each value, a line is drawn at the center of its bar, or between two bars if it falls between them.
@@ -143,6 +143,7 @@ It also sets the chart to take its counts from the new column. A million test or
 | A count is negative, missing, or not a whole number | Error that shows the first one |
 | Every value is the same | One bar, and the lines meet on it |
 | Fewer than 20 values | Drawn, with a warning that it's too few to say much |
+| Bins or lines on text, or sorting numbers | Error that says what they need. The form drops them when the column changes |
 | Text with more than 50 different values | Error that suggests a table, or combining the smallest in the SQL |
 | Bins chosen by the owner would make more than 200 bars | Error that suggests a wider bin |
 | The values are dates or times | Error that suggests a bar chart by day or month |
@@ -170,7 +171,7 @@ This adds a type, so the version stays 1 and saved charts stay valid.
   bins?: {                          // only for numbers
     by?: 'auto' | 'value' | 'width' | 'count',  // the default is auto
     width?: number,                 // only with width
-    count?: number,                 // only with count
+    count?: number,                 // only with count: about how many, since widths are rounded
     from?: number, to?: number,     // the rest goes into the end bars
   },
   markers?: {                       // only for numbers, and all off by default
@@ -190,7 +191,7 @@ This adds a type, so the version stays 1 and saved charts stay valid.
 - It goes through the same steps as other charts: validate, resolve, and compile to ECharts. Bins, counts, and percentiles are plain functions in a new `distribution.ts`, with their own tests.
 - Rows without counts become values with counts first, so there's one path to test, whichever way the data came.
 - All bars are one color, the first chart color, since they're parts of one thing. The lines use the text color, so they read on the bars in both modes.
-- In the type picker it comes after Scatter: "See how values spread out, and where the middle is." Switching to it takes the first number column, and keeps a scatter's X.
+- In the type picker it comes after Scatter: "See how values spread out, and where most are." Switching to it keeps the column the chart measures, or takes the first number column. A scatter's X comes first, and bars of a count for each number keep both.
 
 - The callout and its button are on the Query page, which knows whether the SQL can change. Rewriting the SQL is a plain function with its own tests.
 
@@ -203,15 +204,15 @@ Nothing changes, apart from the published schema that AI apps read.
 - [x] The gallery shows every example in light and dark, each opens at its own address, and the page never calls the API.
 - [x] Moving the samples changes no existing screenshot, and Settings › Charts looks the same.
 - [ ] `SELECT total FROM orders` and Run give a distribution, with nothing else to set.
-- [ ] The same data as rows, and as values with counts, gives the same chart.
-- [ ] No lines show until they're turned on, in the form or the JSON.
-- [ ] The median and percentiles match Postgres's `percentile_cont`.
-- [ ] Every value is in exactly one bar, so the counts add up to the population.
+- [x] The same data as rows, and as values with counts, gives the same chart.
+- [x] No lines show until they're turned on, in the form or the JSON.
+- [x] The median and percentiles match Postgres's `percentile_cont`.
+- [x] Every value is in exactly one bar, so the counts add up to the population.
 - [ ] A distribution of a cut-off result says so wherever it's shown.
 - [ ] The button changes the SQL in the editor and nothing else runs. One undo brings the SQL back, and the chart's filters still work.
-- [ ] Every problem in the table above behaves as described.
+- [x] Every problem in the table above behaves as described.
 - [ ] It works on the Query page, saved charts, dashboards, and the gallery, in light and dark mode, and in the form and the JSON.
-- [ ] Text from a config or a query result only ever goes onto the canvas or into text nodes.
+- [x] Text from a config or a query result only ever goes onto the canvas or into text nodes.
 - [ ] Its main journey has an end-to-end test, on a result with more than 10,000 rows, and each example has a screenshot.
 
 ## Build Order
@@ -219,7 +220,7 @@ Nothing changes, apart from the published schema that AI apps read.
 Each step is its own branch.
 
 1. (Done) **The gallery:** one set of samples, the cards, and an address for each example. This changes how the playground's end-to-end and screenshot tests find an example, but not what they check.
-2. **The chart:** bins, percentiles, drawing, tooltip, form, picker card, and the five examples in the gallery.
+2. (Done) **The chart:** bins, percentiles, drawing, tooltip, form, picker card, and the five examples in the gallery.
 3. **The Query page:** suggesting it, the callout for a cut-off result, and the button that counts in the SQL, with the end-to-end test.
 
 ## Decisions

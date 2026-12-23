@@ -1,6 +1,7 @@
 import type { ChartConfig } from '../config';
 import type { ChartData } from '../resolve';
 import { channelData, growthData, orderData, productData, sampleData, stepData, storeData } from './data';
+import { deliveryCounts, orderRows, sizeCounts } from './orders';
 
 export interface Example {
   /** Its address in the gallery, `/playground/charts/<id>`. */
@@ -183,6 +184,88 @@ export const examples: Example[] = [
       size: { column: 'customers', label: 'Customers' },
       colorBy: { column: 'region' },
       pointName: 'store',
+    },
+  },
+  {
+    id: 'distribution',
+    name: 'Distribution',
+    about: 'What most orders come to, with the few largest gathered at the end.',
+    data: orderRows,
+    config: {
+      version: 1,
+      type: 'distribution',
+      title: { text: 'Order totals' },
+      values: { column: 'total', format: { type: 'currency', currency: 'USD' } },
+    },
+  },
+  {
+    id: 'distribution-with-lines',
+    name: 'Distribution with lines',
+    about: 'The same orders, with the median and some percentiles turned on.',
+    data: orderRows,
+    config: {
+      version: 1,
+      type: 'distribution',
+      title: { text: 'Order totals' },
+      values: { column: 'total', format: { type: 'currency', currency: 'USD' } },
+      markers: { median: true, percentiles: [25, 75, 90] },
+    },
+  },
+  {
+    id: 'distribution-of-whole-numbers',
+    name: 'Distribution of whole numbers',
+    about: 'A bar for each number, since there are only a few.',
+    data: orderRows,
+    config: {
+      version: 1,
+      type: 'distribution',
+      title: { text: 'Items per order' },
+      values: { column: 'items', label: 'Items' },
+      markers: { average: true },
+    },
+  },
+  {
+    id: 'distribution-below-zero',
+    name: 'Distribution below zero',
+    about: 'Profits and losses, in bins of a chosen width.',
+    data: orderRows,
+    config: {
+      version: 1,
+      type: 'distribution',
+      title: { text: 'Profit per order' },
+      values: { column: 'profit', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      bins: { by: 'width', width: 5 },
+      markers: { median: true },
+      color: 'positive',
+    },
+  },
+  {
+    id: 'distribution-of-counts',
+    name: 'Distribution of counts',
+    about: 'Values the query has already counted, with an empty place where there are none.',
+    data: deliveryCounts,
+    config: {
+      version: 1,
+      type: 'distribution',
+      title: { text: 'Days to deliver' },
+      values: { column: 'days', label: 'Days' },
+      counts: { column: 'count' },
+      markers: { percentiles: [90] },
+      measure: 'count',
+    },
+  },
+  {
+    id: 'distribution-of-text',
+    name: 'Distribution of text',
+    about: 'What share of the total is in each category.',
+    data: sizeCounts,
+    config: {
+      version: 1,
+      type: 'distribution',
+      title: { text: 'Orders by size' },
+      values: { column: 'size' },
+      counts: { column: 'orders' },
+      labels: { show: true },
     },
   },
   {

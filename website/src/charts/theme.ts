@@ -1,5 +1,12 @@
 import { parseColor, toHex, withContrast } from './colors';
-import type { ResolvedFunnelChart, ResolvedPieChart, ResolvedScatterChart, ResolvedSeriesChart, ResolvedTreemap } from './resolve';
+import type {
+  ResolvedDistribution,
+  ResolvedFunnelChart,
+  ResolvedPieChart,
+  ResolvedScatterChart,
+  ResolvedSeriesChart,
+  ResolvedTreemap,
+} from './resolve';
 
 export interface ChartTheme {
   surface: string;
@@ -155,6 +162,11 @@ export function tileColors(chart: ResolvedTreemap, theme: ChartTheme): string[] 
 /** The color of each stage: one color for all, since they're steps of one thing. */
 export function stageColors(chart: ResolvedFunnelChart, theme: ChartTheme): string[] {
   return chart.stages.map((stage) => colorAt(0, stage.color ?? chart.config.color ?? null, undefined, theme));
+}
+
+/** The color of a distribution's bars: one for all, since they're parts of one thing. */
+export function barColor(chart: ResolvedDistribution, theme: ChartTheme): string {
+  return colorAt(0, chart.config.color ?? null, undefined, theme);
 }
 
 /** The color of each group of points. */

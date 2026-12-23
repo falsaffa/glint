@@ -15,6 +15,12 @@ const examples = {
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',
   Scatter: 'scatter',
+  Distribution: 'distribution',
+  'Distribution with lines': 'distribution',
+  'Distribution of whole numbers': 'distribution',
+  'Distribution below zero': 'distribution',
+  'Distribution of counts': 'distribution',
+  'Distribution of text': 'distribution',
   Funnel: 'funnel',
   Matrix: 'matrix',
   'Matrix, good and bad': 'matrix',
@@ -69,7 +75,7 @@ for (const mode of ['light', 'dark'] as const) {
         const isTable = type === 'table' || type === 'matrix';
         const chart = isTable
           ? page.getByRole('table').first().locator('xpath=../..')
-          : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel/ });
+          : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
         await expect(chart).toBeVisible();
         const name = example.toLowerCase().replace(/[^a-z]+/g, '-');
         await expect(chart).toHaveScreenshot(`${name}-${mode}.png`);

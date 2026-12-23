@@ -98,6 +98,13 @@ function describe(chart: DrawnChart): string {
     const { config, stages } = chart;
     return `${title}A funnel of ${config.value.column} through ${stages.length} ${stages.length === 1 ? 'stage' : 'stages'} of ${config.stages.column}.`;
   }
+  if (chart.type === 'distribution') {
+    const { config, bars, range, lines, total } = chart;
+    const across = range ? ` from ${range.from} to ${range.to}` : '';
+    const marks = lines.map(({ name, value }) => ` ${name.replace(' ≤', ' are at or below')} ${value}.`).join('');
+    const values = `${total.toLocaleString()} ${total === 1 ? 'value' : 'values'} of ${config.values.label ?? config.values.column}`;
+    return `${title}A distribution of ${values}${across}, in ${bars.length} ${bars.length === 1 ? 'bar' : 'bars'}.${marks}`;
+  }
   if (chart.type === 'scatter') {
     const { config, groups } = chart;
     const points = groups.reduce((sum, group) => sum + group.points.length, 0);
