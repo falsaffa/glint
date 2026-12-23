@@ -1,4 +1,5 @@
 import {
+  AccordionChevron,
   ActionIcon,
   Alert,
   Anchor,
@@ -30,6 +31,7 @@ import { chartThemes } from '../../charts/theme';
 import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import Markdown from '../../components/Markdown';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
+import { ClearHalf } from '../filters/ClearHalf';
 
 /**
  * A public page that shows Glint's design system at work, for deciding how it
@@ -320,6 +322,23 @@ function Lift() {
                 <Button variant="subtle" data-lift={lift}>
                   Cancel
                 </Button>
+              )}
+            />
+            <Specimen
+              name="Split button"
+              note="A filter with a value and its clear button: one piece, so it lifts as one. Each half takes its own hover color."
+              render={(lift) => (
+                <Button.Group data-lift={lift}>
+                  <Button size="xs" variant="light" rightSection={<AccordionChevron size={12} />}>
+                    <Text span size="xs" fw={600} mr={4}>
+                      City:
+                    </Text>
+                    <Text span size="xs">
+                      Riyadh
+                    </Text>
+                  </Button>
+                  <ClearHalf tooltip="Use the chart’s own value" label="Use the chart’s own value for City" onClear={() => {}} />
+                </Button.Group>
               )}
             />
             <Specimen

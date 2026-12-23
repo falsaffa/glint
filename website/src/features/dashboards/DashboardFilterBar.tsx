@@ -3,7 +3,6 @@ import {
   ActionIcon,
   Button,
   Checkbox,
-  CloseButton,
   Divider,
   Group,
   Popover,
@@ -11,11 +10,11 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core';
 import { useCallback, useState } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../../store';
+import { ClearHalf } from '../filters/ClearHalf';
 import { textOptions } from '../filters/options';
 import { describeChoice, kindNames, type FilterChoice } from '../filters/value';
 import { ListOpenContext, useListOpen, ValuePicker } from '../filters/ValuePicker';
@@ -126,7 +125,7 @@ function ValueChip({
   }
 
   return (
-    <Group gap={0} wrap="nowrap">
+    <Button.Group>
       <Popover
         opened={opened}
         onChange={setOpened}
@@ -165,15 +164,13 @@ function ValueChip({
         </Popover.Dropdown>
       </Popover>
       {chosen && (
-        <Tooltip label="Use the dashboard’s own value">
-          <CloseButton
-            size="sm"
-            aria-label={`Use the dashboard’s own value for ${filter.name}`}
-            onClick={() => choose(null)}
-          />
-        </Tooltip>
+        <ClearHalf
+          tooltip="Use the dashboard’s own value"
+          label={`Use the dashboard’s own value for ${filter.name}`}
+          onClear={() => choose(null)}
+        />
       )}
-    </Group>
+    </Button.Group>
   );
 }
 
