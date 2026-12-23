@@ -23,6 +23,7 @@ Glint is set in Inter, served with the app. Headings are semibold and a little t
 
 ## Rules
 
+- **The home page's greeting is larger,** 40px, or 30px on a phone. It welcomes people rather than naming a page, and nothing else is that size.
 - **Use `Title` with the right `order`** for headings, and `size` only to make one look smaller than its place, as the playground's own title does.
 - **Tables use tabular figures,** which the theme sets for every `Table`. Elsewhere, set `font-variant-numeric: tabular-nums` where numbers change in place, such as a running count.
 - **Medium weight, 500, marks a name** in a list, such as a row's name in Browse. Bold is for headings.

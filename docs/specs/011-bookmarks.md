@@ -14,7 +14,7 @@ People come back to the same few charts, dashboards, and folders. Bookmarks keep
   - beside Save on a saved chart that's open in the editor
   - on each row in Browse, while pointing at the row. It stays on those bookmarked
   - also an item in each ⋯ menu in Browse
-- New bookmarks go at the end. The list is rearranged by dragging, or with the arrow keys on a row's handle, and the order is saved.
+- New bookmarks go at the end. The list is rearranged by dragging, or with the arrow keys on a row's handle, and the order is saved. The cards on the [home page](20261223152919-home-page.md) can be dragged too.
 - Bookmarks are each user's own, and are kept on the server, so they're the same on every computer. A user can have 200.
 - Bookmarks follow access. Something the user can't see any more is hidden from the list, and returns to its place if they get access again. A bookmark is deleted with what it's for.
 - Viewers can bookmark too.
