@@ -1,6 +1,19 @@
 import type { ChartConfig } from '../config';
 import type { ChartData } from '../resolve';
-import { channelData, dailyData, growthData, orderData, productData, sampleData, stepData, storeData } from './data';
+import {
+  buttonTest,
+  channelData,
+  checkoutTest,
+  dailyData,
+  earlyCheckoutTest,
+  growthData,
+  orderData,
+  productData,
+  sampleData,
+  stepData,
+  storeData,
+  supplierTest,
+} from './data';
 import { deliveryCounts, orderRows, sizeCounts } from './orders';
 
 export interface Example {
@@ -309,6 +322,113 @@ export const examples: Example[] = [
       stages: { column: 'step' },
       value: { column: 'visitors' },
       labels: { percent: 'previous' },
+    },
+  },
+  {
+    id: 'ab-test',
+    name: 'A/B test',
+    about: 'Two new checkouts against the old one, at each step.',
+    data: checkoutTest,
+    config: {
+      version: 1,
+      type: 'ab-test',
+      title: { text: 'New checkout' },
+      groups: { column: 'variant' },
+      steps: [
+        { column: 'visited', label: 'Visited' },
+        { column: 'added_to_cart', label: 'Added to cart' },
+        { column: 'started_checkout', label: 'Started checkout' },
+        { column: 'paid', label: 'Paid' },
+      ],
+    },
+  },
+  {
+    id: 'ab-test-funnels',
+    name: 'A/B test, as funnels',
+    about: 'The same test, with a funnel for each group.',
+    data: checkoutTest,
+    config: {
+      version: 1,
+      type: 'ab-test',
+      title: { text: 'New checkout' },
+      groups: { column: 'variant' },
+      steps: [
+        { column: 'visited', label: 'Visited' },
+        { column: 'added_to_cart', label: 'Added to cart' },
+        { column: 'started_checkout', label: 'Started checkout' },
+        { column: 'paid', label: 'Paid' },
+      ],
+      layout: 'funnels',
+    },
+  },
+  {
+    id: 'ab-test-numbers',
+    name: 'A/B test, only the results',
+    about: 'The same test, in a small space.',
+    data: checkoutTest,
+    config: {
+      version: 1,
+      type: 'ab-test',
+      title: { text: 'New checkout' },
+      groups: { column: 'variant' },
+      steps: [
+        { column: 'visited', label: 'Visited' },
+        { column: 'added_to_cart', label: 'Added to cart' },
+        { column: 'started_checkout', label: 'Started checkout' },
+        { column: 'paid', label: 'Paid' },
+      ],
+      layout: 'numbers',
+    },
+  },
+  {
+    id: 'ab-test-too-soon',
+    name: 'A/B test, too soon to tell',
+    about: 'The same test on its second day, and how many more users it needs.',
+    data: earlyCheckoutTest,
+    config: {
+      version: 1,
+      type: 'ab-test',
+      title: { text: 'New checkout, day 2' },
+      groups: { column: 'variant' },
+      steps: [
+        { column: 'visited', label: 'Visited' },
+        { column: 'added_to_cart', label: 'Added to cart' },
+        { column: 'started_checkout', label: 'Started checkout' },
+        { column: 'paid', label: 'Paid' },
+      ],
+    },
+  },
+  {
+    id: 'ab-test-worse',
+    name: 'A/B test, a worse variant',
+    about: 'Two steps are enough: everyone, and who signed up.',
+    data: buttonTest,
+    config: {
+      version: 1,
+      type: 'ab-test',
+      title: { text: 'Color of the sign-up button' },
+      groups: { column: 'button' },
+      steps: [
+        { column: 'saw_the_page', label: 'Saw the page' },
+        { column: 'signed_up', label: 'Signed up' },
+      ],
+    },
+  },
+  {
+    id: 'ab-test-not-worse',
+    name: 'A/B test, not worse',
+    about: 'Shows that a cheaper choice is no worse, within one point.',
+    data: supplierTest,
+    config: {
+      version: 1,
+      type: 'ab-test',
+      title: { text: 'Orders kept, by supplier' },
+      groups: { column: 'supplier' },
+      steps: [
+        { column: 'orders', label: 'Ordered' },
+        { column: 'kept', label: 'Kept it' },
+      ],
+      test: { show: 'not-worse', margin: 1 },
     },
   },
   {

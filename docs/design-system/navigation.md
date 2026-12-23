@@ -8,8 +8,8 @@ The header has three parts, each with its own job: Glint's name on the left, the
 
 | Part | Holds | Looks |
 |---|---|---|
-| Left | Glint's mark and name, which go home. | The mark, a four-pointed star on Glint's color, beside the name in semibold. |
-| Middle | Where you can go: Bookmarks, Browse, and Settings for admins, then search, which finds anything in them. | A rounded track, centered on the page. The page you're on sits in it as a solid chip, as the chosen segment of a segmented control does. The others are muted text, and darken on hover. The whole track lifts on hover. |
+| Left | Glint's mark and name, which go home. | The mark, a four-pointed star on Glint's color, beside the name in semibold. It's plain text on the page until it's hovered, when it lifts as a pill, to show it's a link. |
+| Middle | Where you can go: Home, Bookmarks, Browse, and Settings for admins, then search, which finds anything in them. | A rounded track, centered on the page. The page you're on sits in it as a solid chip, as the chosen segment of a segmented control does. The others are muted text, and darken on hover. The whole track lifts on hover. |
 | Right | What's yours or what you start: New, then your avatar and its menu. | New is a pill in Glint's color, the one filled button in the header. The avatar is last, at the far edge. |
 
 ## Why
@@ -26,12 +26,13 @@ The header has three parts, each with its own job: Glint's name on the left, the
 - **Search looks like a text box, and is a button.** It sits at the end of the track, set into it, with its shortcut. Clicking it opens a dialog in the center of the page, which has room for filters and results. In a narrow window only its magnifier is left.
 - **The track lifts as one.** Hovering anywhere on it, reaching it with the keyboard, or opening a menu in it lifts the whole track. Its items only gain a faint tint: they're segments of one control. See [lift](lift.md), one lift at a time.
 - **The header is pill-shaped,** an exception to [corners](corners.md)' rule against pills: the track is a pill, so New is one too, to match.
-- **No line until it's needed.** The header's bottom line shows only once the page has scrolled under it.
+- **Home twice.** The mark goes home, as people expect of one, and Home is in the track too, since not everyone does, and so that it can be marked while you're there. In a narrow window only the mark is left.
+- **No line until it's needed.** The header's bottom line shows only once the page has scrolled under it. On the home page, the header itself is clear until then, so that the [backdrop](backdrop.md) starts at the top of the window.
 
 ## In the code
 
 - `website/src/features/shell/Header.tsx` is the header, used by `App.tsx`.
-- `website/src/design/nav.css` has `glint-header`, a three-column grid; `glint-nav`, the track; and `glint-nav-item`, an item in it. An item with `aria-current="page"` is chosen. Its tokens are `--glint-nav-track`, `--glint-nav-track-edge`, `--glint-nav-chosen`, and `--glint-shadow-segment`.
+- `website/src/design/nav.css` has `glint-header`, a three-column grid; `glint-nav`, the track; and `glint-nav-item`, an item in it; and `glint-brand`, the mark and name. An item with `aria-current="page"` is chosen. Its tokens are `--glint-nav-track`, `--glint-nav-track-edge`, `--glint-nav-chosen`, and `--glint-shadow-segment`.
 - `website/src/components/BackLink.tsx` is the arrow: `BackToFolder` for a chart or dashboard, and `BackLink` for anywhere else.
 - `website/src/features/search/SearchBox.tsx` is the search box, with the class `glint-nav-search`, and the dialog it opens. The dialog's own look is in `website/src/design/search.css`.
 - A new page in the header is one more entry in `pages` in `Header.tsx`. A menu in the track, as `BookmarksMenu` is, uses an `UnstyledButton` with the class `glint-nav-item`.

@@ -2257,6 +2257,198 @@
         },
         "type": {
           "type": "string",
+          "const": "ab-test"
+        },
+        "groups": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column that names the groups. Each group has one row."
+            },
+            "control": {
+              "description": "The group to compare the others with. The default is one named \"control\", \"baseline\", \"original\", or \"A\", or else the first row.",
+              "type": "string"
+            },
+            "names": {
+              "description": "Names to show in place of values.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "colors": {
+              "description": "Colors for particular groups. By default control is gray, and the others take the chart colors.",
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$",
+                "description": "A CSS color, such as \"#257de0\" or \"teal\". Or \"positive\" or \"negative\", the colors this organization has chosen for good and bad values."
+              }
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "The groups of the test: control, and up to 8 variants."
+        },
+        "steps": {
+          "minItems": 2,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string",
+                "minLength": 1,
+                "description": "How many people in each group reached this step, counting each person once."
+              },
+              "label": {
+                "description": "The default is the column's name.",
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "column"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What people did, in order. The first step is everyone in the group."
+        },
+        "goal": {
+          "description": "The column of the step that's tested. The default is the last step.",
+          "type": "string",
+          "minLength": 1
+        },
+        "layout": {
+          "description": "Groups side by side at each step, or a funnel for each group, or only the rates and results. The default is steps.",
+          "type": "string",
+          "enum": [
+            "steps",
+            "funnels",
+            "numbers"
+          ]
+        },
+        "better": {
+          "description": "Which rates are good. Use lower for refunds, for example. The default is higher.",
+          "type": "string",
+          "enum": [
+            "higher",
+            "lower"
+          ]
+        },
+        "test": {
+          "description": "How each variant is compared with control.",
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "What to show about each variant: that its rate is different from control (two-sided), higher, lower, better by at least a margin, not worse by more than a margin (non-inferiority), or the same within a margin (equivalence). The default is different.",
+              "type": "string",
+              "enum": [
+                "different",
+                "higher",
+                "lower",
+                "better-by",
+                "not-worse",
+                "same"
+              ]
+            },
+            "margin": {
+              "description": "In percentage points, so 1 is from 10% to 11%. Only for better-by, not-worse, and same, which need it.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "confidence": {
+              "description": "A percentage. The default is 95.",
+              "type": "number",
+              "minimum": 80,
+              "maximum": 99.9
+            },
+            "detect": {
+              "description": "The smallest difference that matters, in percentage points, which the users needed are for. The default is the difference so far.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100
+            },
+            "power": {
+              "description": "The chance of detecting that difference with the users needed, as a percentage. The default is 80.",
+              "type": "number",
+              "enum": [
+                80,
+                90
+              ]
+            },
+            "correct": {
+              "description": "Asks for more evidence when there are several variants, since each is another chance of a false alarm. The default is true.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "groups",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
           "const": "table"
         },
         "columns": {

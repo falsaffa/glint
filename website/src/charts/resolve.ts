@@ -1,5 +1,7 @@
+import { canCompare, compare, type Comparison, type Sample, type Test } from './abTest';
 import {
   numberTests,
+  type AbTestChartConfig,
   type ChartConfig,
   type ColorRuleConfig,
   type DistributionChartConfig,
@@ -48,11 +50,12 @@ export type ResolvedChart =
   | ResolvedScatterChart
   | ResolvedFunnelChart
   | ResolvedDistribution
+  | ResolvedAbTest
   | ResolvedTable
   | ResolvedMatrix;
 
-/** The charts that ECharts draws. Tables and matrices are drawn as real tables. */
-export type DrawnChart = Exclude<ResolvedChart, ResolvedTable | ResolvedMatrix>;
+/** The charts that ECharts draws whole. Tables, matrices, and the results of A/B tests are real text. */
+export type DrawnChart = Exclude<ResolvedChart, ResolvedAbTest | ResolvedTable | ResolvedMatrix>;
 
 export interface ResolvedMatrix {
   type: 'matrix';
@@ -286,6 +289,34 @@ export interface DistributionLine {
   at: number;
 }
 
+export interface ResolvedAbTest {
+  type: 'ab-test';
+  config: AbTestChartConfig;
+  /** The names of the steps. The first is everyone. */
+  steps: string[];
+  /** Which step is tested. */
+  goal: number;
+  /** Control, then the variants in the query's order. */
+  groups: AbTestGroup[];
+  /** How the variants were compared with control, with every default filled in. */
+  test: Test;
+  /** Digits after the decimal point that tell the rates apart. */
+  decimals: number;
+  warnings: string[];
+}
+
+export interface AbTestGroup {
+  name: string;
+  /** Its own color, from the config. */
+  color: string | null;
+  /** How many reached each step. */
+  counts: number[];
+  /** The share of the group that reached each step. Null if nobody's in it. */
+  shares: (number | null)[];
+  /** How it compares with control. "too-few" if there aren't enough people to say, and null for control itself. */
+  result: Comparison | 'too-few' | null;
+}
+
 export interface ResolvedScatterChart {
   type: 'scatter';
   config: ScatterChartConfig;
@@ -362,6 +393,8 @@ export function resolveChart(config: ChartConfig, data: ChartData, colorCount = 
         return { ok: true, value: resolveFunnel(config, data) };
       case 'distribution':
         return { ok: true, value: resolveDistribution(config, data) };
+      case 'ab-test':
+        return { ok: true, value: resolveAbTest(config, data) };
       case 'table':
         return { ok: true, value: resolveTable(config, data) };
       case 'matrix':
@@ -1166,6 +1199,130 @@ function staysExact(value: number): boolean {
   const short = tidy(size / unit);
   return Number.isInteger(short) || (short < 10 && decimalsOf(short) === 1);
 }
+
+/** Names that control usually has, the likeliest first. */
+const controlNames = ['control', 'baseline', 'original', 'a'];
+/** Control, and as many variants as there are colors. */
+const maxGroups = 9;
+
+/** Which group to compare with, when the config doesn't say: one that's named like it, or else the first. */
+export function likelyControl(keys: string[]): string | undefined {
+  const plain = keys.map((key) => key.trim().toLowerCase());
+  const named = controlNames.map((name) => plain.indexOf(name)).find((i) => i >= 0);
+  return keys[named ?? 0];
+}
+
+function resolveAbTest(config: AbTestChartConfig, data: ChartData): ResolvedAbTest {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const groupColumn = find(config.groups.column, ['groups', 'column']);
+  const stepColumns = config.steps.map(({ column }, i) => find(column, ['steps', i, 'column']));
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+
+  const steps = config.steps.map(({ column, label }) => label ?? column);
+  const everyone = config.steps[0]!.column;
+  const found = new Map<string, number[]>();
+  for (const row of data.rows) {
+    const key = row[groupColumn] ?? 'null';
+    if (found.has(key)) {
+      throw new Unresolvable({
+        path: ['groups', 'column'],
+        message: `"${config.groups.column}" has several rows for ${quote(key)}, but each group can only have one. Add up the rows in the SQL with GROUP BY.`,
+      });
+    }
+    const counts = stepColumns.map((column, i) => {
+      const text = row[column] ?? null;
+      const value = text === null ? null : parseNumber(text);
+      if (value === null || value < 0 || !Number.isInteger(value)) {
+        throw new Unresolvable({
+          path: ['steps', i, 'column'],
+          message: `"${config.steps[i]!.column}" ${text === null ? 'is empty' : `is ${quote(text)}`} for ${quote(key)}, but it must be a number of people.`,
+        });
+      }
+      return value;
+    });
+    const over = counts.findIndex((value) => value > counts[0]!);
+    if (over > 0) {
+      const { column } = config.steps[over]!;
+      throw new Unresolvable({
+        path: ['steps', over, 'column'],
+        message: `"${column}" has ${counts[over]!.toLocaleString()} for ${quote(key)}, more than the ${counts[0]!.toLocaleString()} in "${everyone}", which should be everyone in the group. Count each person once, with count(DISTINCT …), and check that the first step is everyone.`,
+      });
+    }
+    found.set(key, counts);
+  }
+
+  const keys = [...found.keys()];
+  if (keys.length < 2) {
+    throw new Unresolvable({
+      path: ['groups', 'column'],
+      message: `The result only has one group, ${quote(keys[0]!)}. A test needs at least two to compare.`,
+    });
+  }
+  if (keys.length > maxGroups) {
+    throw new Unresolvable({
+      path: ['groups', 'column'],
+      message: `This makes ${keys.length.toLocaleString()} groups, but a test can have at most ${maxGroups}. Check that "${config.groups.column}" is the column that names them.`,
+    });
+  }
+  const control = config.groups.control ?? likelyControl(keys)!;
+  if (!found.has(control)) {
+    throw new Unresolvable({
+      path: ['groups', 'control'],
+      message: `The result has no group named ${quote(control)}. It has: ${keys.join(', ')}.`,
+    });
+  }
+
+  const goal = config.goal === undefined ? steps.length - 1 : config.steps.findIndex(({ column }) => column === config.goal);
+  const { show = 'different', margin = 0, confidence = 95, detect, power = 80, correct = true } = config.test ?? {};
+  const test: Test = {
+    question: show,
+    margin: margin / 100,
+    confidence: confidence / 100,
+    comparisons: correct ? keys.length - 1 : 1,
+    lowerIsBetter: config.better === 'lower',
+    power: power / 100,
+    detect: detect === undefined ? null : detect / 100,
+  };
+  const sampleOf = (key: string): Sample => ({ users: found.get(key)![0]!, converted: found.get(key)![goal]! });
+  const groups = [control, ...keys.filter((key) => key !== control)].map((key): AbTestGroup => {
+    const counts = found.get(key)!;
+    const [everyone] = counts as [number];
+    const [variant, base] = [sampleOf(key), sampleOf(control)];
+    return {
+      name: config.groups.names?.[key] ?? key,
+      color: config.groups.colors?.[key] ?? null,
+      counts,
+      shares: counts.map((value) => (everyone === 0 ? null : value / everyone)),
+      result: key === control ? null : canCompare(variant, base) ? compare(variant, base, test) : 'too-few',
+    };
+  });
+  return { type: 'ab-test', config, steps, goal, groups, test, decimals: rateDecimals(groups, goal), warnings: initialWarnings(data) };
+}
+
+/**
+ * One digit after the decimal point, or more when that would write a small rate
+ * as 0%, a large one as 100%, or two that differ significantly as the same.
+ */
+function rateDecimals(groups: AbTestGroup[], goal: number): number {
+  const rates = groups.map(({ shares }) => shares[goal] ?? 0);
+  const write = (rate: number, decimals: number) => (rate * 100).toFixed(decimals);
+  const isClear = (decimals: number) =>
+    rates.every(
+      (rate, i) =>
+        (rate === 0 || Number(write(rate, decimals)) > 0) &&
+        (rate === 1 || Number(write(rate, decimals)) < 100) &&
+        (outcomeOf(groups[i]!) !== 'shown' || rate === rates[0] || write(rate, decimals) !== write(rates[0]!, decimals)),
+    );
+  return [1, 2, 3].find(isClear) ?? 4;
+}
+
+const outcomeOf = ({ result }: AbTestGroup) => (result === null || result === 'too-few' ? null : result.outcome);
 
 function resolveTable(config: TableChartConfig, data: ChartData): ResolvedTable {
   const problems: Problem[] = [];

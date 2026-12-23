@@ -3,6 +3,7 @@ import '@mantine/notifications/styles.css';
 import '@fontsource-variable/inter';
 import './design/lift.css';
 import './design/nav.css';
+import './design/home.css';
 import './design/search.css';
 import './design/text.css';
 

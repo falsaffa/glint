@@ -1,4 +1,5 @@
 import {
+  AbTestChartIcon,
   BarLineChartIcon,
   ChartIcon,
   DistributionChartIcon,
@@ -17,6 +18,7 @@ const chartIcons: Record<string, typeof ChartIcon> = {
   scatter: ScatterChartIcon,
   distribution: DistributionChartIcon,
   funnel: FunnelChartIcon,
+  'ab-test': AbTestChartIcon,
   table: TableChartIcon,
   matrix: MatrixChartIcon,
 };

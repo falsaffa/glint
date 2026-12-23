@@ -207,6 +207,8 @@ describe('compiling', () => {
         expect(chart.value.cells.length).toBeGreaterThan(0);
       } else if (chart.ok && chart.value.type === 'table') {
         expect(chart.value.rows.length).toBe(data.rows.length);
+      } else if (chart.ok && chart.value.type === 'ab-test') {
+        expect(chart.value.groups.length).toBe(data.rows.length);
       } else {
         expect(compile(config, data).series.length).toBeGreaterThan(0);
       }
@@ -273,7 +275,7 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "distribution", "table", "matrix".',
+      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "distribution", "ab-test", "table", "matrix".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
