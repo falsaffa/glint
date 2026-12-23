@@ -34,7 +34,7 @@ export function HomePage() {
         <Backdrop time={time} />
       </div>
       <Container size={1040} px={0} pb="xl">
-        <Stack align="center" gap={6} pt={56} pb={56} ta="center">
+        <Stack align="center" gap={6} pt={56} pb={148} ta="center">
           <Title order={1} fz={{ base: 30, sm: 40 }} lh={1.15}>
             {greeting(time, name)}
           </Title>

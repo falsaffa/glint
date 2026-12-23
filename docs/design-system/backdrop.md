@@ -2,18 +2,20 @@
 
 **Status:** Trying. See it on the home page, and at `/playground/design`, which shows every time of day.
 
-The home page has an abstract background: soft light behind the greeting, and a ribbon of fine lines across it. No other page has one.
+The home page has an abstract background: a sea of dots that rolls slowly away under the greeting, with a soft light over it. No other page has one.
 
 ## Why
 
 - Home is the first thing people see, and it's mostly links. With a plain page behind it, it looked unfinished.
+- Many small dots that make one shape is what Glint does with data. It suggests that without looking like a chart, so nobody tries to read it.
 - Everywhere else, a chart should be the only color on the page. A backdrop there would compete with the data.
 
 ## How it looks
 
-- **Two lights.** One, at the top left, is always Glint's violet. The other, at the top right, follows the time of day, along with the greeting:
+- **The sea.** A grid of dots in Glint's violet, seen in perspective from just above. Near dots are large and far apart; toward the horizon they're small, close, and faint. A few slow swells cross each other, so they never quite repeat. One takes about 25 seconds to pass, slow enough that it's noticed rather than watched.
+- **The light.** Violet at the top left, and at the top right a color that follows the time of day, along with the greeting:
 
-| Time of day | From | Second light |
+| Time of day | From | Light |
 |---|---|---|
 | Morning | 05:00 | Peach |
 | Noon | 12:00 | Sky blue |
@@ -21,23 +23,23 @@ The home page has an abstract background: soft light behind the greeting, and a 
 | Evening | 18:00 | Pink |
 | Night | 22:00 | Indigo |
 
-- **A ribbon of lines,** in Glint's violet, that folds as it crosses the page. It nods to a line chart without looking like one: it has no axes, points, or labels, so nobody tries to read it.
-
 ## Rules
 
 - **Only on the home page.** This is the one exception to [color](color.md)'s rule that color is never decoration.
-- **Text comes first.** The lines are faint in the middle, where the greeting is, and everything fades into the plain page before the lists. Cards on it have a solid surface.
+- **Text comes first.** The horizon is below the greeting and its saying, and the sea fades out before the lists. Only the main button, which has a solid surface, sits on it.
 - **It says nothing.** It's hidden from screen readers, and nothing depends on seeing it.
-- **It doesn't move.** Something moving behind text is tiring on a page people see many times a day.
-- **It's drawn, not downloaded.** CSS gradients and an SVG, so there's no image to load, and it follows light and dark mode.
+- **It moves slowly, or not at all.** For anyone who asks their computer for less motion, it keeps still.
+- **It rests when it isn't seen,** scrolled away or in a hidden tab, so it doesn't use the battery for nothing.
+- **It's drawn, not downloaded,** so there's no image or video to load, and it follows light and dark mode.
 
 ## In the code
 
-- `website/src/features/home/Backdrop.tsx` draws it, and works out its lines once.
-- `website/src/design/home.css` has its colors, as `--glint-backdrop-…` tokens.
+- `website/src/features/home/waves.ts` draws the sea at one moment, on a canvas. Its swells, spacing, and dot sizes are there.
+- `website/src/features/home/Backdrop.tsx` keeps it moving, at 30 frames a second. A frame takes about 1ms to draw.
+- `website/src/design/home.css` has its colors, as `--glint-backdrop-…` tokens, and where it fades out.
 - `website/src/features/home/greetings.ts` decides the time of day.
 
 ## Still open
 
 - **Who chooses it.** An organization might want its own colors here, as it can have for charts.
-- **The seasons, or the weather.** Fun, but a page that surprises people too often stops being restful.
+- **Pausing it.** Someone who finds it distracting can only turn motion off for their whole computer.

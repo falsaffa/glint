@@ -3,13 +3,11 @@
  * docs/design-system/backdrop.md.
  */
 
-/* The two lights. The first is always Glint's violet; the second follows the time of day. */
+/* The light over the dots follows the time of day. */
 .glint-backdrop {
-  --glint-backdrop-own: var(--mantine-color-glint-4);
+  --glint-backdrop-dots: var(--mantine-color-glint-6);
   --glint-backdrop-sky: #f7a35c;
-  --glint-backdrop-light: 26%;
-  --glint-backdrop-line: var(--mantine-color-glint-5);
-  --glint-backdrop-line-opacity: 0.3;
+  --glint-backdrop-light: 16%;
 }
 .glint-backdrop[data-time='noon'] {
   --glint-backdrop-sky: #4cb8e8;
@@ -24,17 +22,13 @@
   --glint-backdrop-sky: #4c62d9;
 }
 [data-mantine-color-scheme='dark'] .glint-backdrop {
-  --glint-backdrop-own: var(--mantine-color-glint-6);
-  --glint-backdrop-light: 24%;
-  --glint-backdrop-line: var(--mantine-color-glint-3);
-  --glint-backdrop-line-opacity: 0.22;
+  --glint-backdrop-dots: var(--mantine-color-glint-4);
 }
 /* A yellow glow turns olive on a dark page, so there the afternoon is amber. */
 [data-mantine-color-scheme='dark'] .glint-backdrop[data-time='afternoon'] {
   --glint-backdrop-sky: #d8702a;
 }
 
-/* It fades into the page before its bottom edge, so what's below sits on the plain page. */
 .glint-backdrop {
   position: absolute;
   inset: 0;
@@ -42,28 +36,23 @@
   pointer-events: none;
   background:
     radial-gradient(
-      ellipse 60% 85% at 14% 0%,
-      color-mix(in srgb, var(--glint-backdrop-own) var(--glint-backdrop-light), transparent),
+      ellipse 55% 70% at 18% 0%,
+      color-mix(in srgb, var(--mantine-color-glint-5) var(--glint-backdrop-light), transparent),
       transparent
     ),
     radial-gradient(
-      ellipse 58% 90% at 88% 4%,
+      ellipse 55% 75% at 84% 0%,
       color-mix(in srgb, var(--glint-backdrop-sky) var(--glint-backdrop-light), transparent),
       transparent
     );
-  mask-image: linear-gradient(#000 45%, transparent);
 }
-.glint-backdrop svg {
+.glint-backdrop canvas {
   display: block;
   width: 100%;
   height: 100%;
-  /* The lines are clear at the sides and faint in the middle, where the greeting is read. */
-  mask-image: radial-gradient(ellipse 46% 75% at 50% 42%, rgb(0 0 0 / 12%) 30%, #000);
-}
-.glint-backdrop polyline {
-  fill: none;
-  stroke: var(--glint-backdrop-line);
-  stroke-opacity: var(--glint-backdrop-line-opacity);
+  color: var(--glint-backdrop-dots);
+  /* The sea fades out at its near edge, above the lists, which sit on the plain page. */
+  mask-image: linear-gradient(#000 56%, transparent 72%);
 }
 
 /* Behind the page and its header, from the very top of the window. */
@@ -78,7 +67,7 @@
   background-color: transparent;
 }
 
-/* Clearer than dimmed text, which is hard to read on the backdrop's tint. */
+/* Clearer than dimmed text, which is hard to read on the backdrop's light. */
 .glint-home-saying {
   color: color-mix(in srgb, var(--mantine-color-text) 68%, transparent);
 }

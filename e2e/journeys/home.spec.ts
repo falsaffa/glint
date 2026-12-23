@@ -51,3 +51,25 @@ test('Home’s greeting follows the user’s own clock', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: hello, exact: true })).toBeVisible();
   }
 });
+
+test('Home’s background rolls, but keeps still for anyone who asks for less motion', async ({ page }) => {
+  const picture = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const first = await picture();
+  await expect.poll(picture).not.toBe(first);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // It's drawn, once.
+  const blank = () =>
+    page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      return data.every((value) => value === 0);
+    });
+  await expect.poll(blank).toBe(false);
+  const still = await picture();
+  await page.waitForTimeout(500);
+  expect(await picture()).toBe(still);
+});
