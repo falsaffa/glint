@@ -65,7 +65,7 @@ message SearchResult {
   // description_match, chart_match, or text_match.
   repeated string matched_text = 11;
   // The part of a dashboard's text that matched, without its Markdown marks,
-  // if the dashboard's name didn't.
+  // or of a chart's highlight's label or note, if the name didn't.
   string text_match = 12;
 }
 

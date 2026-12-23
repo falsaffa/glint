@@ -7,7 +7,7 @@ import { analyzeControls, analyzeSettings } from '../../charts/analyze/kept';
 import { ChartEditor } from '../../charts/ChartEditor';
 import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
-import type { DistributionChartConfig } from '../../charts/config';
+import type { ChartConfig, DistributionChartConfig } from '../../charts/config';
 import { suggestOrTable } from '../../charts/suggest';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
@@ -70,6 +70,7 @@ export interface EditableSql {
 interface QueryChartProps {
   /** Whether Analyze is open, which draws what's chosen there. */
   analyzing: boolean;
+  /** In the editor, which can keep lines from Analyze and mark highlights on the chart. */
   canKeep: boolean;
   /** Without SQL that can change, there's no offer to count in it. */
   editable?: EditableSql;
@@ -77,7 +78,9 @@ interface QueryChartProps {
 
 /** The chart, with the lines it keeps, or while Analyze is open, those chosen there. */
 export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
+  const dispatch = useAppDispatch();
   const { data, chart, cutOff } = useAppSelector(selectChart);
+  const change = useCallback((next: ChartConfig) => dispatch(chartEdited(draftFromConfig(next))), [dispatch]);
   const chosen = useAppSelector((state) => state.query.analyze);
   const timeZone = useTimeZone();
   const config = chart?.checked.drawable?.config;
@@ -99,7 +102,15 @@ export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
     );
   }
   if (chart) {
-    return <ChartPreview checked={chart.checked} height="fill" analyze={analyze} timeZone={timeZone} />;
+    return (
+      <ChartPreview
+        checked={chart.checked}
+        height="fill"
+        analyze={analyze}
+        timeZone={timeZone}
+        onChange={canKeep ? change : undefined}
+      />
+    );
   }
   return <Message>Run a query to see its chart.</Message>;
 }

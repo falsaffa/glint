@@ -10,10 +10,11 @@ import { makeRequest } from './analyze/request';
 import { useAnalysis } from './analyze/useAnalysis';
 import { describeMissingLines } from './analyze/words';
 import { useChartTheme } from './ChartColorsProvider';
-import { compileChart } from './compile';
+import { compileChart, placeOnChart, type ChartPlace } from './compile';
 import type { ChartConfig } from './config';
 import { LazyEChart } from './LazyEChart';
-import { resolveChart, type ChartData, type DrawnChart, type ResolvedChart } from './resolve';
+import type { PointerHandlers } from './EChart';
+import { resolveChart, type ChartData, type DrawnChart, type ResolvedChart, type ResolvedSeriesChart } from './resolve';
 import { MatrixChart, TableChart } from './TableChart';
 import { formatPath, type Problem } from './validate';
 
@@ -31,10 +32,32 @@ interface Props {
   analyze?: AnalyzeSettings | null;
   /** The time zone of the chart's database, if it's known, to tell which day isn't over. */
   timeZone?: string;
+  /** What the pointer does on a bar or line chart that can be marked on, as in the editor. */
+  pointer?: ChartPointer;
+  /** Draws changes at once, as while a band follows a drag. */
+  still?: boolean;
+}
+
+/** What the pointer does on a series chart, in the chart's own terms. */
+export interface ChartPointer {
+  /** While marking, the chart's tooltip and zoom pause, and a drag reports where it goes. */
+  marking: boolean;
+  onDrag: (stage: 'start' | 'move' | 'end', at: ChartPlace, chart: ResolvedSeriesChart) => void;
+  /** A click while not marking. */
+  onClick: (at: ChartPlace, chart: ResolvedSeriesChart) => void;
 }
 
 /** Draws a chart from its config and data, or explains why it can't. */
-export const Chart = memo(function Chart({ config, data, height = 420, minHeight = 240, analyze = null, timeZone }: Props) {
+export const Chart = memo(function Chart({
+  config,
+  data,
+  height = 420,
+  minHeight = 240,
+  analyze = null,
+  timeZone,
+  pointer,
+  still,
+}: Props) {
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
   // The lines appear once they're worked out. Until then, the chart is drawn without them.
@@ -61,6 +84,27 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
     () => (resolved.ok && isDrawn(resolved.value) ? compileChart(resolved.value, theme, overlay) : null),
     [resolved, theme, overlay],
   );
+  const handlers = useMemo((): PointerHandlers | undefined => {
+    if (!pointer || !resolved.ok || resolved.value.type !== 'series') {
+      return undefined;
+    }
+    const chart = resolved.value;
+    return {
+      marking: pointer.marking,
+      onDrag: (stage, raw) => {
+        const place = placeOnChart(chart, raw);
+        if (place) {
+          pointer.onDrag(stage, place, chart);
+        }
+      },
+      onClick: (raw) => {
+        const place = placeOnChart(chart, raw);
+        if (place) {
+          pointer.onClick(place, chart);
+        }
+      },
+    };
+  }, [pointer, resolved]);
 
   if (!resolved.ok) {
     return <ChartProblems problems={resolved.problems} />;
@@ -92,7 +136,7 @@ export const Chart = memo(function Chart({ config, data, height = 420, minHeight
           ) : chart.type === 'ab-test' ? (
             <AbTestChart chart={chart} />
           ) : (
-            <LazyEChart option={option!} label={describe(chart, overlay)} />
+            <LazyEChart option={option!} label={describe(chart, overlay)} pointer={handlers} still={still} />
           )}
         </Box>
       </Box>
@@ -163,5 +207,13 @@ function describe(chart: DrawnChart, overlay: Overlay | null): string {
   // An overlay is about one series, which only needs naming if there are others.
   const whose = overlay && series.length > 1 ? ` of ${series[overlay.series]!.name}` : '';
   const added = lines.length > 0 ? ` It shows the ${new Intl.ListFormat('en').format(lines as string[])}${whose}.` : '';
-  return `${title}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.${added}`;
+  return `${title}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.${added}${highlighted(chart)}`;
+}
+
+/** Names the highlights drawn on a chart, such as " It highlights Spring promotion and 2 more parts." */
+function highlighted({ highlights: { placed } }: Extract<DrawnChart, { type: 'series' }>): string {
+  const named = placed.map(({ label }) => label).filter((label) => label !== '');
+  const others = placed.length - named.length;
+  const parts = others === 0 ? named : [...named, `${others === 1 ? 'one' : others}${named.length > 0 ? ' more' : ''} ${others === 1 ? 'part' : 'parts'}`];
+  return parts.length > 0 ? ` It highlights ${new Intl.ListFormat('en').format(parts)}.` : '';
 }

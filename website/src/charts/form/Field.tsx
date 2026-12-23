@@ -64,6 +64,8 @@ interface FieldProps {
   /** Names for this field's choices, where the usual ones don't fit. */
   choiceLabels?: Record<string, string>;
   required?: boolean;
+  /** Takes the focus when the box it's in opens, such as a popover. */
+  autoFocus?: boolean;
 }
 
 /** Edits one setting. */
@@ -78,6 +80,7 @@ export function Field({
   options,
   required,
   choiceLabels,
+  autoFocus,
 }: FieldProps) {
   const { config, data, problems, change } = useChartForm();
   const schemas = schemasAt(schemaFor(config.type), path);
@@ -95,6 +98,8 @@ export function Field({
     size: 'sm' as const,
     // Lets tests check that the form covers the whole format.
     'data-path': path.map((part) => (typeof part === 'number' ? '*' : part)).join('.'),
+    // Mantine's focus trap starts here.
+    ...(autoFocus && { 'data-autofocus': true }),
   };
 
   if (kind === 'column' || kind === 'number-column') {

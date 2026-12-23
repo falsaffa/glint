@@ -100,7 +100,7 @@ type SearchResult struct {
 	// description_match, chart_match, or text_match.
 	MatchedText []string `protobuf:"bytes,11,rep,name=matched_text,json=matchedText,proto3" json:"matched_text,omitempty"`
 	// The part of a dashboard's text that matched, without its Markdown marks,
-	// if the dashboard's name didn't.
+	// or of a chart's highlight's label or note, if the name didn't.
 	TextMatch     string `protobuf:"bytes,12,opt,name=text_match,json=textMatch,proto3" json:"text_match,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

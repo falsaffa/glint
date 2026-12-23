@@ -83,7 +83,12 @@ function ExampleEditor({ example: { id, about, config, data } }: { example: Exam
           </Tabs>
         </Box>
         <Stack gap="sm" flex={1} miw={0} style={{ overflowY: 'auto' }}>
-          <ChartPreview checked={checked} height={420} analyze={analyze} />
+          <ChartPreview
+            checked={checked}
+            height={420}
+            analyze={analyze}
+            onChange={(next) => setDraft(draftFromConfig(next))}
+          />
           <SampleTable data={data} />
         </Stack>
       </Flex>

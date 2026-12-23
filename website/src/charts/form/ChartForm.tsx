@@ -1261,6 +1261,54 @@ function HighlightsSection() {
 }
 
 function HighlightFields({ index, hidden }: { index: number; hidden: string | undefined }) {
+  const { config, change } = useSeriesChart();
+  const item = config.highlights![index]!;
+  return (
+    <ItemCard
+      title={item.label || `Highlight ${index + 1}`}
+      onRemove={() => change(removeItem(config, 'highlights', index))}
+      removeLabel={`Remove highlight ${index + 1}`}
+    >
+      <HighlightInputs index={index} hidden={hidden} />
+    </ItemCard>
+  );
+}
+
+interface HighlightBoxProps {
+  /** The chart, with the highlight in its list. */
+  config: SeriesChartConfig;
+  data: ChartData;
+  problems: Problem[];
+  index: number;
+  /** Why the chart can't show it, if it can't. */
+  hidden: string | undefined;
+  onChange: (config: SeriesChartConfig) => void;
+  /** Switches between X and Y, where that's more than the form's guess, as after a drag. */
+  onAlong?: (along: 'x' | 'y') => void;
+}
+
+/** The fields of one highlight, for the box that marking it on the chart opens. */
+export function HighlightBoxFields({ config, data, problems, index, hidden, onChange, onAlong }: HighlightBoxProps) {
+  const state = useMemo(
+    () => ({ config, data, problems, change: (next: ChartConfig) => onChange(next as SeriesChartConfig) }),
+    [config, data, problems, onChange],
+  );
+  return (
+    <FormContext value={state}>
+      <HighlightInputs index={index} hidden={hidden} onAlong={onAlong} inBox />
+    </FormContext>
+  );
+}
+
+interface HighlightInputsProps {
+  index: number;
+  hidden: string | undefined;
+  onAlong?: (along: 'x' | 'y') => void;
+  /** In the box beside the chart, which starts at the label. */
+  inBox?: boolean;
+}
+
+function HighlightInputs({ index, hidden, onAlong, inBox = false }: HighlightInputsProps) {
   const { config, data, problems, change } = useSeriesChart();
   const item = config.highlights![index]!;
   const path = (field: string): Path => ['highlights', index, field];
@@ -1293,11 +1341,7 @@ function HighlightFields({ index, hidden }: { index: number; hidden: string | un
       />
     );
   return (
-    <ItemCard
-      title={item.label || `Highlight ${index + 1}`}
-      onRemove={() => change(removeItem(config, 'highlights', index))}
-      removeLabel={`Remove highlight ${index + 1}`}
-    >
+    <>
       <SegmentedControl
         size="xs"
         data-path="highlights.*.along"
@@ -1307,7 +1351,9 @@ function HighlightFields({ index, hidden }: { index: number; hidden: string | un
           { value: 'y', label: 'Along Y, a zone' },
         ]}
         value={along}
-        onChange={(next) => change(setHighlightAlong(config, data, index, next as 'x' | 'y'))}
+        onChange={(next) =>
+          onAlong ? onAlong(next as 'x' | 'y') : change(setHighlightAlong(config, data, index, next as 'x' | 'y'))
+        }
       />
       <Pair>
         {end('from', 'From')}
@@ -1319,7 +1365,7 @@ function HighlightFields({ index, hidden }: { index: number; hidden: string | un
         </Text>
       )}
       {along === 'y' && config.y?.length === 2 && <AxisPicker path={path('axis')} />}
-      <Field path={path('label')} label="Label" placeholder="Such as “Spring promotion”" />
+      <Field path={path('label')} label="Label" placeholder="Such as “Spring promotion”" autoFocus={inBox} />
       <Field path={path('showLabel')} label="Show the label on the chart" fallback={true} />
       <Textarea
         label="Note"
@@ -1334,7 +1380,7 @@ function HighlightFields({ index, hidden }: { index: number; hidden: string | un
         onChange={(event) => change(setValue(config, path('note'), event.currentTarget.value || undefined))}
       />
       <Field path={path('color')} label="Color" kind="color" placeholder="Gray" />
-    </ItemCard>
+    </>
   );
 }
 

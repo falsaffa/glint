@@ -70,3 +70,24 @@ func TestDashboardTextIsFound(t *testing.T) {
 	}
 	f.want(f.ben, req)
 }
+
+func TestChartHighlightIsFound(t *testing.T) {
+	f := newFixture(t)
+	c := f.chart(f.finance, "Weekly revenue", "", f.ada)
+	f.exec(`UPDATE charts SET config = '{"type": "series", "highlights": [
+		{"from": "2026-11-27", "to": "2026-11-27", "label": "Black Friday"},
+		{"along": "y", "from": 95, "to": 105, "note": "Where the board wants weekly kangaroo sales"}
+	]}' WHERE id = $1`, c)
+	r := f.want(f.ada, &glintv1.SearchRequest{Query: "black friday"}, "Weekly revenue")[0]
+	if r.Id != c || r.TextMatch != "Black Friday" {
+		t.Errorf("got %v", r)
+	}
+	r = f.want(f.ada, &glintv1.SearchRequest{Query: "kangaroo"}, "Weekly revenue")[0]
+	if r.TextMatch == "" || !slices.Equal(r.MatchedText, []string{"kangaroo"}) {
+		t.Errorf("got %v", r)
+	}
+	f.want(f.ben, &glintv1.SearchRequest{Query: "black friday"})
+	// A chart without any, or with something else there, still has its name.
+	f.exec(`UPDATE charts SET config = '{"type": "series", "highlights": "none"}' WHERE id = $1`, c)
+	f.want(f.ada, &glintv1.SearchRequest{Query: "weekly"}, "Weekly revenue")
+}

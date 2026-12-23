@@ -94,7 +94,7 @@ export type SearchResult = Message<"glint.v1.SearchResult"> & {
 
   /**
    * The part of a dashboard's text that matched, without its Markdown marks,
-   * if the dashboard's name didn't.
+   * or of a chart's highlight's label or note, if the name didn't.
    *
    * @generated from field: string text_match = 12;
    */

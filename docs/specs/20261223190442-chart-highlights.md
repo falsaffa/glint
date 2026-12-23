@@ -1,6 +1,6 @@
 # Chart highlights
 
-Status: Building: step 1 of 2 is built
+Status: Built
 
 ## Goal
 
@@ -72,9 +72,11 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
   - The drag's direction says which way it marks: mostly sideways marks along X, and mostly up or down marks a zone along Y. On a horizontal chart, the other way round.
   - The band shades as it grows. Along X it snaps to whole values. Along Y it snaps to round numbers, a tenth of the axis's step between its labels, such as to 100 on an axis labeled every 1,000. On a chart with two Y axes, the zone is on the axis on the side the drag started.
   - Letting go opens a small box beside it with **From**, **To**, **Label**, **Show the label on the chart**, **Note**, and **Color**, already focused on the label. From and To can be adjusted there, such as to make a zone exactly 95 to 105. The box can also switch between X and Y, for a drag that went the wrong way.
-  - **Add** saves it to the draft, and marking mode ends. **Cancel**, Escape, or a click outside adds nothing.
+  - **Add** saves it to the draft, and marking mode ends. **Cancel**, Escape, or a click outside adds nothing, and marking mode stays on for another try. Escape again, or the Highlight button, ends it.
   - A click without a drag marks the one X value under the pointer.
-- **By clicking one.** Outside marking mode, clicking a highlight in the preview opens the same box for it, with **Remove** too. Where bands overlap, the click opens the one on top.
+  - A chart has at most 20 highlights. At 20, the Highlight button says so instead.
+- **By clicking one.** Outside marking mode, clicking a highlight in the preview opens the same box for it, with **Done** instead of Add, and **Remove** too. Where bands overlap, the click opens the one on top.
+- The chart playground can mark highlights too, on its made-up data, since it's an editor that saves nothing.
 - **In the form.** A **Highlights** section, beside **Reference lines**, lists each highlight with **Along**, **From**, **To**, **Axis** (along Y, on a chart with two), **Label**, **Show the label on the chart**, **Note**, and **Color**.
   - Along X, From and To offer the X values in the current result, and accept others typed in.
   - Along Y, From and To are numbers, in the axis's format.
@@ -93,6 +95,7 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
 ### Everywhere else
 
 - Highlights show wherever the chart does: its own page, dashboards, shared charts, and screenshots.
+- The chart's description for screen readers names them, such as "It highlights Spring promotion and Target." One without a label is "one part".
 - They're in the chart's JSON and its published schema, so the JSON editor suggests them and AI apps can add them, such as "highlight the March promotion on this chart" or "shade the target from 95 to 105", with no new API.
 - **Search** finds a chart by its highlights' labels and notes, as it finds one by its description.
 
@@ -137,11 +140,15 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
 
 ### The website
 
-- `compile.ts` draws each highlight with an ECharts mark area of its own, behind the series, as it draws reference lines with mark lines. No other file knows how.
-- A zone is drawn on an invisible series of its own, as a reference line is, with points at both its values, so that its axis makes room for it and hiding another series doesn't hide it.
+- `highlights.ts` places each highlight on the resolved chart's data, or says why it can't.
+- `compile.ts` draws each highlight as two ECharts custom series of its own: the band, behind the series, and its label, over them. No other file but `EChart.tsx` knows ECharts.
+- A zone's series has points at both its values, so that its axis makes room for it, as for a reference line, and hiding another series doesn't hide it. A stretch's points stay within the data, so it never widens the X axis.
 - Covering whole values along X means widening each end by half a step: half a bar's slot on a category axis, and half the time to the neighboring value on a time axis.
 - The tooltip's text goes through the chart's tooltip code, in text nodes, never HTML.
-- Marking mode is part of `ChartPreview`, in the editor only. `EChart.tsx` reports where a drag started and ended, as X values and as values on each Y axis, so the editor never deals with ECharts.
+- Marking mode is part of `ChartPreview`, wherever it's given a way to change the config: the chart editor and the chart playground. While marking, `EChart.tsx` lays a layer over the canvas that takes the pointer, so the tooltip and zoom pause. It reports where the pointer is in ECharts' terms, which `compile.ts` turns into an X value and a value on each Y axis.
+- `marking.ts` reads a drag as a highlight both ways, along X and along Y, and finds the highlight on top under a click. It knows nothing of ECharts.
+- Y snaps to a tenth of the step between the axis's labels, worked out from the axis's range as ECharts picks it: about a fifth of the range, rounded to 1, 2, 3, or 5 times a power of ten. On a log scale, it rounds to two figures.
+- The box beside the chart is a popover with the same fields as the form's Highlights section.
 
 ### Search
 
@@ -153,20 +160,21 @@ Anyone who can edit the chart can add, change, and remove its highlights, in the
   - along X: a time axis, categories, numbers, a single value, horizontal, clipped by zoom, outside the data, and overlapping
   - along Y: one axis and two, a log scale, an axis that makes room for a zone above every value, a fixed maximum that clips one, and horizontal
   - a stretch and a zone that cross
-- A new sample, "Orders with a promotion and a target", in `website/src/charts/samples/`, with a stretch and a zone. The gallery, the tests, and a new pair of screenshots, light and dark, use it.
-- An end-to-end journey: an editor drags across two months of a line chart and labels the highlight, then drags up the chart to mark a target zone and sets it to exact values. After saving and reloading, both bands show on the chart and on a dashboard, hovering the stretch shows its note, and a value in the zone has the zone's label in the tooltip.
+- Two new samples in `website/src/charts/samples/`: "Highlights", a line of monthly orders with a promotion and a target, and "Highlights on bars", weekly revenue with an outage and a goal whose label shows only on hover. The gallery, the tests, and their screenshots, light and dark, use them.
+- `marking.test.ts` reads drags each way, on categories, time, two axes, horizontal charts, and a log scale, and finds the highlight under a click.
+- An end-to-end journey: an editor drags across two months of a line chart and labels the highlight, then drags up the chart to mark a target zone and sets it to exact values. After saving and reloading, both bands show on the chart and on a dashboard, hovering the stretch shows its note, a value in the zone has the zone's label in the tooltip, clicking the stretch opens it, and search finds the chart by its label. A second checks that someone who can only view the chart sees the highlights but can't mark or open them.
 
 ## Acceptance Criteria
 
 - [x] A series chart, bars or lines, shows up to 20 highlights, along X and Y, each with its label on it.
 - [x] Along X, a highlight covers whole values. Along Y, it starts and ends at its values, and its axis makes room for it.
 - [x] Hovering a highlight shows its label and note, and a value in a zone has the zone's label in the tooltip.
-- [ ] An editor marks a highlight by dragging across the preview, in either direction, or adds one in the form, and changes or removes it by clicking it.
-- [ ] Highlights are saved with the chart, and show on dashboards and shared charts.
+- [x] An editor marks a highlight by dragging across the preview, in either direction, or adds one in the form, and changes or removes it by clicking it.
+- [x] Highlights are saved with the chart, and show on dashboards and shared charts.
 - [x] Highlights outside the data or the axis aren't drawn, and the form says so.
-- [ ] Search finds a chart by a highlight's label.
+- [x] Search finds a chart by a highlight's label.
 - [x] Its screenshots are checked in light and dark mode.
-- [ ] Its main journey has an end-to-end test.
+- [x] Its main journey has an end-to-end test.
 
 ## Build Order
 

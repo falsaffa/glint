@@ -26,7 +26,7 @@ type source struct {
 	//	updated_at   timestamptz
 	//	chart_type   text, or ''
 	//	contents     text[]  titles of what it holds
-	//	texts        text[]  Markdown it holds
+	//	texts        text[]  Markdown it holds, or a chart's plain text
 	query string
 	// recent is its column in recently_opened, if opening it is kept there.
 	recent string
@@ -42,7 +42,12 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_CHART,
 		tables: []string{"charts"},
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at,
-			coalesce(config->>'type', '') AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts FROM charts`,
+			coalesce(config->>'type', '') AS chart_type, '{}'::text[] AS contents,
+			-- The labels and notes of its highlights, in order.
+			ARRAY(SELECT t FROM jsonb_array_elements(CASE jsonb_typeof(config->'highlights') WHEN 'array' THEN config->'highlights' ELSE '[]'::jsonb END)
+				WITH ORDINALITY h(item, n), LATERAL (VALUES (1, item->>'label'), (2, item->>'note')) v(k, t)
+				WHERE t <> '' ORDER BY n, k) AS texts
+			FROM charts`,
 		recent: "chart_id",
 		shared: access.Chart,
 	},

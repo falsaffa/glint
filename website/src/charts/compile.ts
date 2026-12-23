@@ -428,11 +428,78 @@ function compileReferenceLines(chart: ResolvedSeriesChart, theme: ChartTheme, ho
 }
 
 /** The plot's place on the canvas, as a custom series is given it. */
-interface Plot {
+export interface Plot {
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+/** Where the pointer is on a chart that ECharts draws, as EChart.tsx reads it. */
+export interface RawPointer {
+  /** In pixels, from the chart's top left. */
+  pixel: [number, number];
+  /** On the page, to place a box beside it. */
+  client: [number, number];
+  plot: Plot | null;
+  /** The value on each of ECharts' X and Y axes, in order, at the nearest point in the plot. */
+  xAxes: number[];
+  yAxes: number[];
+  /** What each axis shows, from one end of the plot to the other. */
+  xRanges: ([number, number] | null)[];
+  yRanges: ([number, number] | null)[];
+}
+
+/** Where the pointer is on a series chart, in the chart's own terms. */
+export interface ChartPlace {
+  pixel: [number, number];
+  client: [number, number];
+  plot: Plot;
+  inPlot: boolean;
+  /** On a category axis, the index of the category. Otherwise, the X value. */
+  x: number;
+  /** The value on each of the chart's Y axes. */
+  y: number[];
+  /** The step between each Y axis's labels, or null on a log scale. */
+  ySteps: (number | null)[];
+}
+
+/** Reads where the pointer is on a series chart, which on a horizontal one has its axes swapped. */
+export function placeOnChart(chart: ResolvedSeriesChart, raw: RawPointer): ChartPlace | null {
+  const { plot, pixel } = raw;
+  const horizontal = chart.config.orientation === 'horizontal';
+  const [xs, ys, ranges] = horizontal ? [raw.yAxes, raw.xAxes, raw.xRanges] : [raw.xAxes, raw.yAxes, raw.yRanges];
+  const x = xs[0];
+  if (!plot || x === undefined || !Number.isFinite(x)) {
+    return null;
+  }
+  const [px, py] = pixel;
+  return {
+    pixel,
+    client: raw.client,
+    plot,
+    inPlot: px >= plot.x && px <= plot.x + plot.width && py >= plot.y && py <= plot.y + plot.height,
+    x: chart.x.type === 'category' ? Math.round(x) : x,
+    y: chart.axes.map((_, i) => ys[i] ?? Number.NaN),
+    ySteps: chart.axes.map((axis, i) => {
+      const range = ranges[i];
+      return axis.scale === 'log' || !range ? null : labelStep(Math.abs(range[1] - range[0]));
+    }),
+  };
+}
+
+/**
+ * The step between a value axis's labels, as ECharts picks it: about a fifth of
+ * its range, rounded to 1, 2, 3, or 5 times a power of ten.
+ */
+export function labelStep(range: number): number | null {
+  if (!(range > 0) || !Number.isFinite(range)) {
+    return null;
+  }
+  const rough = range / 5;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const f = rough / power;
+  return (f < 1.5 ? 1 : f < 2.5 ? 2 : f < 4 ? 3 : f < 7 ? 5 : 10) * power;
 }
 
 /** What a custom series is given to place its shapes with. */
