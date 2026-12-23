@@ -287,3 +287,24 @@ export function GripIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A cog, for the settings of one thing. */
+export function CogIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M10.3 3.5h3.4l.5 2.6 1.6.9 2.5-.9 1.7 2.9-2 1.8v2.4l2 1.8-1.7 2.9-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9L4 15l2-1.8v-2.4L4 9l1.7-2.9 2.5.9 1.6-.9z" />
+    </Icon>
+  );
+}
+
+/** Two people, for what's shared with the user. */
+export function SharedIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" />
+      <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 13.9c2.1.9 3.5 3.2 3.5 6.1" />
+    </Icon>
+  );
+}

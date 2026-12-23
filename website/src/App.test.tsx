@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   listSignInProviders: vi.fn(),
   listConnections: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   createDashboard: vi.fn(),
   getDashboard: vi.fn(),
   getChartColors: vi.fn(),

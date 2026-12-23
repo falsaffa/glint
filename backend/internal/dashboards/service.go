@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -21,10 +24,15 @@ const (
 	Columns = 32
 	// MaxCharts is the most charts a dashboard can hold.
 	MaxCharts = 50
+	// MaxTexts is the most text sections a dashboard can hold, and MaxText how
+	// many characters each can.
+	MaxTexts, MaxText = 50, 10_000
 	// MaxRow is the lowest row a chart can start on, far below any real dashboard.
 	MaxRow = 20_000
 	// MinWidth and MinHeight keep a chart big enough to read.
 	MinWidth, MinHeight = 4, 4
+	// MinTextHeight is enough for a heading.
+	MinTextHeight = 2
 	// MaxHeight keeps a chart from being taller than a screen.
 	MaxHeight = 48
 )
@@ -55,19 +63,30 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 			Filters: charts.FiltersToProto(c.Filters),
 		})
 	}
+	for _, t := range d.Texts {
+		out.Texts = append(out.Texts, &glintv1.DashboardText{
+			Id: t.ID, Markdown: t.Markdown, Padding: paddingToProto(t.Padding),
+			Place: &glintv1.GridPlace{Column: t.Place.Column, Row: t.Place.Row, Width: t.Place.Width, Height: t.Place.Height},
+		})
+	}
 	out.Filters = filtersToProto(d.Filters)
 	return out
 }
 
 // present writes a dashboard for the API, with the caller's access to it.
-// Viewers never get its charts' SQL.
+// Viewers never get its charts' SQL. Someone who has the dashboard only
+// through its own grants doesn't learn its folder.
 func (s *Service) present(ctx context.Context, d Dashboard) (*glintv1.Dashboard, error) {
-	level, err := s.Store.Level(ctx, d.FolderID)
+	level, folder, err := s.Store.Levels(ctx, d)
 	if err != nil {
 		return nil, err
 	}
 	out := toProto(d)
 	out.Access = level.ToProto()
+	out.FolderAccess = folder.ToProto()
+	if folder == access.None {
+		out.FolderId = ""
+	}
 	viewer := auth.CurrentUser(ctx).Role == auth.RoleViewer
 	for _, c := range out.Charts {
 		if viewer {
@@ -254,6 +273,31 @@ func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[gl
 	return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Result{Result: result}}), nil
 }
 
+func (s *Service) GetDashboardGrants(ctx context.Context, req *connect.Request[glintv1.GetDashboardGrantsRequest]) (*connect.Response[glintv1.GetDashboardGrantsResponse], error) {
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail("get dashboard grants", ErrNotFound)
+	}
+	sharing, err := s.Store.Sharing(ctx, req.Msg.DashboardId)
+	if err != nil {
+		return nil, fail("get dashboard grants", err)
+	}
+	return connect.NewResponse(&glintv1.GetDashboardGrantsResponse{Sharing: folders.SharingToProto(sharing)}), nil
+}
+
+func (s *Service) SetDashboardGrants(ctx context.Context, req *connect.Request[glintv1.SetDashboardGrantsRequest]) (*connect.Response[glintv1.SetDashboardGrantsResponse], error) {
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail("set dashboard grants", ErrNotFound)
+	}
+	list, err := folders.ItemGrantsFromProto(req.Msg.Grants)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Store.Share(ctx, req.Msg.DashboardId, list); err != nil {
+		return nil, fail("set dashboard grants", err)
+	}
+	return connect.NewResponse(&glintv1.SetDashboardGrantsResponse{}), nil
+}
+
 func validID(id string) bool {
 	return uuid.Validate(id) == nil
 }
@@ -294,8 +338,74 @@ func checkInput(in *glintv1.DashboardInput) (Input, error) {
 		}
 		out.Charts = append(out.Charts, chart)
 	}
+	if out.Texts, err = checkTexts(in.Texts, out.Charts); err != nil {
+		return Input{}, err
+	}
 	if out.Filters, err = readFilters(in.Filters, out.Charts); err != nil {
 		return Input{}, err
+	}
+	return out, nil
+}
+
+var paddings = map[glintv1.TextPadding]string{
+	glintv1.TextPadding_TEXT_PADDING_UNSPECIFIED: "none",
+	glintv1.TextPadding_TEXT_PADDING_MEDIUM:      "medium",
+	glintv1.TextPadding_TEXT_PADDING_EXTRA_LARGE: "extra_large",
+}
+
+func paddingToProto(stored string) glintv1.TextPadding {
+	for padding, name := range paddings {
+		if name == stored {
+			return padding
+		}
+	}
+	return glintv1.TextPadding_TEXT_PADDING_UNSPECIFIED
+}
+
+// checkTexts checks a dashboard's text, and that it doesn't cover a chart or
+// other text.
+func checkTexts(in []*glintv1.DashboardText, list []Chart) ([]Text, error) {
+	if len(in) > MaxTexts {
+		return nil, invalid(fmt.Sprintf("A dashboard can hold at most %d text sections.", MaxTexts))
+	}
+	var out []Text
+	ids := map[string]bool{}
+	for _, t := range in {
+		const what = "A text section"
+		if strings.TrimSpace(t.GetMarkdown()) == "" {
+			return nil, invalid("A text section is empty. Write something in it, or leave it out.")
+		}
+		if utf8.RuneCountInString(t.Markdown) > MaxText {
+			return nil, invalid(fmt.Sprintf("A text section can hold at most %d characters.", MaxText))
+		}
+		if t.Id != "" {
+			if !validID(t.Id) {
+				return nil, about(what, invalid("Its id isn't one Glint made. Give new text no id."))
+			}
+			if ids[t.Id] {
+				return nil, invalid("Two text sections on the dashboard have the same id. Give a copy no id.")
+			}
+			ids[t.Id] = true
+		}
+		place, err := checkPlace(t.Place, MinTextHeight)
+		if err != nil {
+			return nil, about(what, err)
+		}
+		padding, ok := paddings[t.Padding]
+		if !ok {
+			return nil, about(what, invalid("Glint doesn't have that padding."))
+		}
+		for _, c := range list {
+			if overlap(place, c.Place) {
+				return nil, invalid(fmt.Sprintf("A text section and the chart “%s” overlap on the grid. Move one of them.", c.Title))
+			}
+		}
+		for _, other := range out {
+			if overlap(place, other.Place) {
+				return nil, invalid("Two text sections overlap on the grid. Move one of them.")
+			}
+		}
+		out = append(out, Text{ID: t.Id, Markdown: t.Markdown, Place: place, Padding: padding})
 	}
 	return out, nil
 }
@@ -325,7 +435,7 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	if err := charts.CheckConfig(c.Config); err != nil {
 		return Chart{}, inChart(err)
 	}
-	place, err := checkPlace(c.Place)
+	place, err := checkPlace(c.Place, MinHeight)
 	if err != nil {
 		return Chart{}, inChart(err)
 	}
@@ -354,14 +464,14 @@ func (s *Service) checkTargets(ctx context.Context, in Input) error {
 	return nil
 }
 
-func checkPlace(p *glintv1.GridPlace) (Place, error) {
+func checkPlace(p *glintv1.GridPlace, minHeight int32) (Place, error) {
 	switch {
 	case p == nil:
 		return Place{}, invalid("Give it a place on the grid.")
 	case p.Width < MinWidth || p.Width > Columns:
 		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes wide.", MinWidth, Columns))
-	case p.Height < MinHeight || p.Height > MaxHeight:
-		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes high.", MinHeight, MaxHeight))
+	case p.Height < minHeight || p.Height > MaxHeight:
+		return Place{}, invalid(fmt.Sprintf("Make it %d to %d boxes high.", minHeight, MaxHeight))
 	case p.Column < 0 || p.Column+p.Width > Columns:
 		return Place{}, invalid(fmt.Sprintf("Keep it inside the grid's %d columns.", Columns))
 	case p.Row < 0 || p.Row > MaxRow:
@@ -397,6 +507,13 @@ func fail(action string, err error) error {
 		return tell(connect.CodeNotFound, "This chart isn't on the dashboard any more. Open the dashboard again.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, access.ErrAboveOwn), errors.Is(err, access.ErrBelowFolder),
+		errors.Is(err, access.ErrItemLevel), errors.Is(err, access.ErrUnknownPrincipal):
+		return folders.Fail(action, err)
+	case errors.Is(err, ErrViewOnly):
+		return tell(connect.CodePermissionDenied, "You can only view this dashboard. Ask whoever shared it with you for Editor access.")
+	case errors.Is(err, ErrNeedsFolder):
+		return tell(connect.CodePermissionDenied, "Moving or deleting a dashboard needs Editor access to its folder. It was only shared with you.")
 	case errors.Is(err, folders.ErrDenied):
 		return tell(connect.CodePermissionDenied, "You can only view this folder. Ask someone who manages it for Editor access.")
 	case errors.Is(err, ErrConflict):

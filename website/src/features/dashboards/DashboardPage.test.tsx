@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   createDashboard: vi.fn(),
   listFolders: vi.fn(),
   recordOpened: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
 }));
 vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, searchClient: api }));
 vi.mock('../../charts/EChart', () => ({
@@ -51,7 +52,7 @@ const result = (rows: string[][]) => ({
 });
 
 const sales = (charts: object[]) => ({
-  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, access: FolderAccess.ADMIN, charts, filters: [] },
+  dashboard: { id: 'b1', folderId: 'f', name: 'Sales', description: 'Every week', version: 2n, texts: [], access: FolderAccess.ADMIN, charts, filters: [] },
 });
 
 beforeEach(() => {
@@ -251,12 +252,12 @@ test('E starts editing and S saves, but not while typing in a field', async () =
   renderPage();
   await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
   // Outside edit mode, the grid's cells have no outlines.
-  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+  expect(screen.queryAllByTestId('grid-cells')).toHaveLength(0);
 
   fireEvent.keyDown(document.body, { key: 'e' });
   await screen.findByRole('button', { name: 'Move Revenue' });
   // Every cell is outlined, down to six empty rows below the charts, which use 24.
-  expect(screen.getAllByTestId('grid-cell')).toHaveLength(32 * (24 + 6));
+  expect(screen.getByTestId('grid-cells').dataset.rows).toBe(String(24 + 6));
 
   // Nothing changed, so S has nothing to save.
   fireEvent.keyDown(document.body, { key: 's' });
@@ -271,7 +272,7 @@ test('E starts editing and S saves, but not while typing in a field', async () =
   await screen.findByRole('button', { name: 'Edit' });
   expect(api.updateDashboard).toHaveBeenCalledTimes(1);
   expect(api.updateDashboard.mock.lastCall![0].input.name).toBe('Sales 2026');
-  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+  expect(screen.queryAllByTestId('grid-cells')).toHaveLength(0);
 });
 
 test('dragging a chart shows where it will land, and drops it there', async () => {
@@ -399,4 +400,14 @@ test('an arrow beside the name goes back to the dashboard’s folder', async () 
   const back = await screen.findByRole('link', { name: /^Back to/ });
   fireEvent.click(back);
   await waitFor(() => expect(router.state.location.pathname).toBe('/browse/f'));
+});
+
+test('a dashboard shared on its own goes back to Shared with me, and has Share…', async () => {
+  const shared = sales([]);
+  shared.dashboard = { ...shared.dashboard, folderId: '', access: FolderAccess.VIEWER };
+  api.getDashboard.mockResolvedValue(shared);
+  const { router } = renderPage();
+  expect(await screen.findByRole('button', { name: 'Share…' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'Back to Shared with me' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/browse/shared'));
 });

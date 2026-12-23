@@ -98,12 +98,11 @@ test('the Connection tab shows the database’s schema', async () => {
     ],
   });
   renderPage('/query/c1');
-  // It opens on the chart's visualization, after the chart's own settings and its connection.
+  // A new chart opens on its connection, between the chart's own settings and its visualization.
   const tabs = await screen.findAllByRole('tab');
   expect(tabs.map((tab) => tab.textContent)).toEqual(['Chart', 'Connection', 'Visualization']);
-  expect(screen.getByRole('tab', { name: 'Visualization' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tab', { name: 'Connection' }).getAttribute('aria-selected')).toBe('true');
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
   expect((screen.getByRole('combobox', { name: 'Database' }) as HTMLInputElement).value).toBe('Shop');
   fireEvent.click(await screen.findByText('orders'));
   expect(await screen.findByText('total')).toBeTruthy();
@@ -313,7 +312,8 @@ describe('the chart view', () => {
     expect(await screen.findByRole('img', { name: /^A line chart of paid by month/ })).toBeTruthy();
 
     // One section is open at a time, and X axis is first.
-    fireEvent.click(screen.getByRole('button', { name: 'Series' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Visualization' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Series' }));
     fireEvent.click(await screen.findByRole('radio', { name: 'Bars' }));
     expect(await screen.findByRole('img', { name: /^A bar chart of paid by month/ })).toBeTruthy();
 
@@ -326,13 +326,14 @@ describe('the chart view', () => {
     expect((await screen.findAllByText(/The result has no column named "month"/)).length).toBeGreaterThan(0);
   });
 
-  test('explains results that can’t be charted', async () => {
+  test('shows results with nothing to draw as a table, and explains no rows', async () => {
     api.runQuery.mockResolvedValueOnce(table([['name', 'text']], ['Ada']));
     renderPage();
     await run('SELECT 1');
     await screen.findByText('Ada');
     showChart();
-    expect(await screen.findByText(/A chart needs a numeric column/)).toBeTruthy();
+    // With no numbers to draw, the chart starts as a table of every column.
+    expect(await screen.findByRole('table', { name: 'Table' })).toBeTruthy();
 
     api.runQuery.mockResolvedValueOnce(table([['city', 'text'], ['total', 'int8']]));
     await run('SELECT 2');

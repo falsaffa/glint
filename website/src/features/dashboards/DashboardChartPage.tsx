@@ -1,6 +1,6 @@
 import { ActionIcon, Alert, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useMemo } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
 import { AddConnection } from '../connections/AddConnection';
@@ -10,6 +10,7 @@ import { connectionChanged, dashboardChartOpened, editorSnapshot, newChartStarte
 import { draftFromStored, readyToSave } from '../query/saving';
 import { chartChangedInEditor, runUnsavedChart } from './dashboardSlice';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
+import type { GridBox } from './layout';
 
 /** Why Done can't take the chart back to the dashboard yet, if it can't. */
 function doneBlocked(state: RootState): string | null {
@@ -46,6 +47,8 @@ export const editorChanged = ({ query }: RootState) =>
 export function DashboardChartPage() {
   const { dashboardId = '', chartId = '' } = useParams();
   const isNew = chartId === 'new';
+  /** Where a new chart goes, if it was added from the grid. */
+  const box = (useLocation().state as { box?: GridBox } | null)?.box ?? null;
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const navigate = useNavigate();
@@ -107,6 +110,7 @@ export function DashboardChartPage() {
           filters: query.filters.list.map((f) => ({ ...f, name: f.name.trim() })),
         },
         filtered ? null : query.outcome.result,
+        box,
       ),
     );
     if (filtered) {

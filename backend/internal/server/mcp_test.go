@@ -304,6 +304,27 @@ func TestAIAppBuildsAChart(t *testing.T) {
 	}
 }
 
+func TestAIAppWritesTextOnADashboard(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change")
+	var folder string
+	for _, f := range ask(t, ai, "list_folders", nil)["folders"].([]any) {
+		if f := f.(map[string]any); f["my_folder"] == true {
+			folder = f["id"].(string)
+		}
+	}
+	const markdown = "# Orders\n\n- by **region**"
+	created := ask(t, ai, "create_dashboard", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name":  "Orders",
+		"texts": []any{map[string]any{"markdown": markdown, "place": map[string]any{"column": 0, "row": 0, "width": 32, "height": 4}}},
+	}})["dashboard"].(map[string]any)
+	got := ask(t, ai, "get_dashboard", map[string]any{"id": created["id"]})["dashboard"].(map[string]any)
+	texts, _ := got["texts"].([]any)
+	if len(texts) != 1 || texts[0].(map[string]any)["markdown"] != markdown {
+		t.Errorf("got %v", got)
+	}
+}
+
 func TestReadOnlyAppsHaveNoToolsThatChangeThings(t *testing.T) {
 	m := newMCPApp(t)
 	reader, changer := m.connectAI(t, "read"), m.connectAI(t, "read change")

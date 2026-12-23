@@ -218,7 +218,7 @@ function KeyHint({ keys, children }: { keys: string; children: string }) {
 
 /** One result: its name and where it is, and why it matched if the name doesn't say. */
 function Result({ result }: { result: SearchResult }) {
-  const { kind, name, chartType, folderPath, createdBy, descriptionMatch, chartMatch, moreChartMatches, matchedText } =
+  const { kind, name, chartType, folderPath, createdBy, descriptionMatch, chartMatch, moreChartMatches, textMatch, matchedText } =
     result;
   const { label, iconOf } = kinds[kind as Kind];
   return (
@@ -245,6 +245,11 @@ function Result({ result }: { result: SearchResult }) {
         {descriptionMatch && (
           <Text component="span" display="block" size="xs" truncate>
             <Marked text={descriptionMatch} pieces={matchedText} />
+          </Text>
+        )}
+        {textMatch && (
+          <Text component="span" display="block" size="xs" truncate>
+            <Marked text={textMatch} pieces={matchedText} />
           </Text>
         )}
       </span>

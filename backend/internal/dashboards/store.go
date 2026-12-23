@@ -1,5 +1,5 @@
-// Package dashboards keeps dashboards: charts of their own, placed on a
-// 16-column grid, in a folder. A dashboard's charts are copies, never links to
+// Package dashboards keeps dashboards: charts of their own, and text, placed on
+// a 32-column grid, in a folder. A dashboard's charts are copies, never links to
 // saved charts. Query results are never saved.
 package dashboards
 
@@ -23,6 +23,11 @@ import (
 var (
 	// ErrNotFound means the dashboard doesn't exist, or the user can't see it.
 	ErrNotFound = errors.New("no such dashboard")
+	// ErrViewOnly means the user can open the dashboard, but not change it.
+	ErrViewOnly = errors.New("can only view the dashboard")
+	// ErrNeedsFolder means moving or deleting a dashboard, which needs Editor
+	// on its folder, by someone who has it only through its own grants.
+	ErrNeedsFolder = errors.New("needs editor on the dashboard's folder")
 	// ErrChartNotFound means the dashboard has no such chart.
 	ErrChartNotFound = errors.New("no such dashboard chart")
 	// ErrConflict means the dashboard was saved since the version the change started from.
@@ -33,7 +38,7 @@ var (
 	ErrUnstorable = errors.New("text can't be stored")
 )
 
-// Place is where a chart sits on the grid, in grid boxes.
+// Place is where a chart or text sits on the grid, in grid boxes.
 type Place struct {
 	Column, Row, Width, Height int32
 }
@@ -50,12 +55,21 @@ type Chart struct {
 	Filters      []charts.Filter
 }
 
+// Text is Markdown on a dashboard.
+type Text struct {
+	ID       string // empty in an input for new text
+	Markdown string
+	Place    Place
+	Padding  string // none, medium, or extra_large
+}
+
 type Dashboard struct {
 	ID          string
 	FolderID    string
 	Name        string
 	Description string
 	Charts      []Chart // in reading order
+	Texts       []Text  // in reading order
 	Filters     []Filter
 	Version     int64
 	CreatedBy   string // a name, or empty if they're gone
@@ -69,12 +83,13 @@ type Input struct {
 	Name        string
 	Description string
 	Charts      []Chart
+	Texts       []Text
 	// Filters link to charts by the ids in Charts, which are replaced for new charts.
 	Filters []Filter
 }
 
 // Store keeps dashboards in the Glint database. It checks access to a
-// dashboard through its folder, with folders.CanAccess.
+// dashboard through its folder and its own grants, with access.Item.
 type Store struct {
 	pool *pgxpool.Pool
 }
@@ -113,6 +128,20 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
 		return Dashboard{}, err
 	}
 	d.Charts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Chart, error) { return scanChart(row) })
+	if err != nil {
+		return Dashboard{}, err
+	}
+	rows, err = tx.Query(ctx, `
+		SELECT id, markdown, grid_column, grid_row, width, height, padding
+		FROM dashboard_texts WHERE dashboard_id = $1 ORDER BY grid_row, grid_column`, id)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	d.Texts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Text, error) {
+		var t Text
+		err := row.Scan(&t.ID, &t.Markdown, &t.Place.Column, &t.Place.Row, &t.Place.Width, &t.Place.Height, &t.Padding)
+		return t, err
+	})
 	return d, err
 }
 
@@ -133,24 +162,44 @@ func scanChart(row pgx.Row) (Chart, error) {
 	return c, json.Unmarshal(filters, &c.Filters)
 }
 
+// opened is a dashboard that open found and checked.
+type opened struct {
+	folderID      string
+	version       int64
+	level, folder access.Level
+}
+
 // open locks a dashboard for the rest of the transaction, and checks that the
-// user can see its folder. It returns the dashboard's version.
-func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock string) (version int64, err error) {
-	var folderID string
-	err = tx.QueryRow(ctx, `SELECT folder_id, version FROM dashboards WHERE id = $1`+lock, id).Scan(&folderID, &version)
+// user has at least need on it, through its folder or its own grants.
+func open(ctx context.Context, tx pgx.Tx, id string, need access.Level, lock string) (opened, error) {
+	var o opened
+	err := tx.QueryRow(ctx, `SELECT folder_id, version FROM dashboards WHERE id = $1`+lock, id).Scan(&o.folderID, &o.version)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, ErrNotFound
+		return opened{}, ErrNotFound
 	}
 	if err != nil {
-		return 0, err
+		return opened{}, err
 	}
-	// A dashboard in a folder the user can't see doesn't exist, as far as they know.
-	if _, err := folders.CanAccess(ctx, tx, folderID, need, folders.NoLock); errors.Is(err, folders.ErrNotFound) {
-		return 0, ErrNotFound
-	} else if err != nil {
-		return 0, err
+	o.level, o.folder, err = access.RequireItem(ctx, tx, auth.CurrentUser(ctx), access.Dashboard, id, o.folderID, need)
+	switch {
+	// A dashboard the user can't see doesn't exist, as far as they know.
+	case errors.Is(err, access.ErrNotFound):
+		return opened{}, ErrNotFound
+	case errors.Is(err, access.ErrDenied):
+		return opened{}, ErrViewOnly
+	case err != nil:
+		return opened{}, err
 	}
-	return version, nil
+	return o, nil
+}
+
+// needsFolder checks that the user can change the dashboard's folder, as
+// moving and deleting need.
+func (o opened) needsFolder() error {
+	if o.folder < access.Editor {
+		return ErrNeedsFolder
+	}
+	return nil
 }
 
 // CanQuery says whether the user can query a connection, and so write SQL on it.
@@ -161,9 +210,9 @@ func (s *Store) CanQuery(ctx context.Context, connectionID string) (bool, error)
 	return access.CanQuery(ctx, s.pool, auth.CurrentUser(ctx), connectionID)
 }
 
-// Level is the user's access to a folder, for the dashboards in it.
-func (s *Store) Level(ctx context.Context, folderID string) (access.Level, error) {
-	return access.Folder(ctx, s.pool, auth.CurrentUser(ctx), folderID)
+// Levels returns the user's access to a dashboard, and to its folder.
+func (s *Store) Levels(ctx context.Context, d Dashboard) (item, folder access.Level, err error) {
+	return access.Item(ctx, s.pool, auth.CurrentUser(ctx), access.Dashboard, d.ID, d.FolderID)
 }
 
 func (s *Store) Get(ctx context.Context, userID, id string) (Dashboard, error) {
@@ -227,6 +276,9 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if err != nil {
 			return err
 		}
+		if err := writeTexts(ctx, tx, id, nil, in.Texts); err != nil {
+			return err
+		}
 		if err := writeFilters(ctx, tx, id, ids, in.Filters); err != nil {
 			return err
 		}
@@ -236,10 +288,10 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 	return d, constraint(err)
 }
 
-// Update replaces a dashboard and all of its charts, if it's still at the given version.
+// Update replaces a dashboard and all of its charts and text, if it's still at the given version.
 func (s *Store) Update(ctx context.Context, userID, id string, version int64, in Input) (Dashboard, error) {
-	return s.change(ctx, userID, id, func(tx pgx.Tx, current int64) error {
-		if current != version {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, o opened) error {
+		if o.version != version {
 			return ErrConflict
 		}
 		_, err := tx.Exec(ctx, `
@@ -248,19 +300,15 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id FROM dashboard_charts WHERE dashboard_id = $1`, id)
+		own, err := remove(ctx, tx, `DELETE FROM dashboard_charts WHERE dashboard_id = $1 RETURNING id`, id)
 		if err != nil {
 			return err
 		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		ownTexts, err := remove(ctx, tx, `DELETE FROM dashboard_texts WHERE dashboard_id = $1 RETURNING id`, id)
 		if err != nil {
 			return err
 		}
-		own := map[string]bool{}
-		for _, chartID := range ids {
-			own[chartID] = true
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM dashboard_charts WHERE dashboard_id = $1`, id); err != nil {
+		if err := writeTexts(ctx, tx, id, ownTexts, in.Texts); err != nil {
 			return err
 		}
 		stored, err := writeCharts(ctx, tx, id, own, in.Charts)
@@ -269,6 +317,38 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, in
 		}
 		return writeFilters(ctx, tx, id, stored, in.Filters)
 	})
+}
+
+// remove deletes a dashboard's charts or text, before they're written again,
+// and returns the ids they had.
+func remove(ctx context.Context, tx pgx.Tx, sql, dashboardID string) (map[string]bool, error) {
+	rows, err := tx.Query(ctx, sql, dashboardID)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	own := map[string]bool{}
+	for _, id := range ids {
+		own[id] = true
+	}
+	return own, err
+}
+
+// writeTexts adds a dashboard's text. Like a chart, it keeps its id only if it
+// was already the dashboard's.
+func writeTexts(ctx context.Context, tx pgx.Tx, dashboardID string, own map[string]bool, list []Text) error {
+	batch := &pgx.Batch{}
+	for _, t := range list {
+		id := t.ID
+		if !own[id] {
+			id = uuid.NewString()
+		}
+		batch.Queue(`
+			INSERT INTO dashboard_texts (id, dashboard_id, markdown, grid_column, grid_row, width, height, padding)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			id, dashboardID, t.Markdown, t.Place.Column, t.Place.Row, t.Place.Width, t.Place.Height, t.Padding)
+	}
+	return tx.SendBatch(ctx, batch).Close()
 }
 
 // writeCharts adds a dashboard's charts in order. A chart keeps its id if it
@@ -327,7 +407,7 @@ func writeFilters(ctx context.Context, tx pgx.Tx, dashboardID string, stored map
 // Rename changes a dashboard's name. It counts as a save, so anyone editing
 // the dashboard meanwhile is told before they replace it.
 func (s *Store) Rename(ctx context.Context, userID, id, name string) (Dashboard, error) {
-	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, _ opened) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE dashboards SET name = $2, version = version + 1, updated_by = $3, updated_at = now() WHERE id = $1`,
 			id, name, userID)
@@ -337,7 +417,10 @@ func (s *Store) Rename(ctx context.Context, userID, id, name string) (Dashboard,
 
 // Move puts a dashboard in another folder. Its contents stay as they are, so its version does too.
 func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Dashboard, error) {
-	return s.change(ctx, userID, id, func(tx pgx.Tx, _ int64) error {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, o opened) error {
+		if err := o.needsFolder(); err != nil {
+			return err
+		}
 		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
@@ -346,14 +429,14 @@ func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Dashboar
 	})
 }
 
-func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, version int64) error) (Dashboard, error) {
+func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx.Tx, o opened) error) (Dashboard, error) {
 	var d Dashboard
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		version, err := open(ctx, tx, id, access.Editor, " FOR UPDATE")
+		o, err := open(ctx, tx, id, access.Editor, " FOR UPDATE")
 		if err != nil {
 			return err
 		}
-		if err := apply(tx, version); err != nil {
+		if err := apply(tx, o); err != nil {
 			return err
 		}
 		d, err = read(ctx, tx, id)
@@ -362,14 +445,44 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 	return d, constraint(err)
 }
 
-// Delete removes a dashboard and its charts.
+// Delete removes a dashboard with its charts and text.
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := open(ctx, tx, id, access.Editor, " FOR UPDATE"); err != nil {
+		o, err := open(ctx, tx, id, access.Viewer, " FOR UPDATE")
+		if err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM dashboards WHERE id = $1`, id)
+		if err := o.needsFolder(); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM dashboards WHERE id = $1`, id)
 		return err
+	})
+}
+
+// Sharing returns who a dashboard is shared with, for anyone who can open it.
+func (s *Store) Sharing(ctx context.Context, id string) (access.Sharing, error) {
+	var out access.Sharing
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		o, err := open(ctx, tx, id, access.Viewer, " FOR SHARE")
+		if err != nil {
+			return err
+		}
+		out, err = access.ItemSharing(ctx, tx, access.Dashboard, id, o.folderID, o.level)
+		return err
+	})
+	return out, err
+}
+
+// Share replaces who a dashboard is shared with. The user can add, change, or
+// remove only grants at or below their own access to it.
+func (s *Store) Share(ctx context.Context, id string, grants []access.Grant) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		o, err := open(ctx, tx, id, access.Viewer, " FOR UPDATE")
+		if err != nil {
+			return err
+		}
+		return access.SetItemSharing(ctx, tx, auth.CurrentUser(ctx), access.Dashboard, id, o.folderID, o.level, grants)
 	})
 }
 

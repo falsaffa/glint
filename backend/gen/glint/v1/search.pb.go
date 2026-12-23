@@ -97,8 +97,11 @@ type SearchResult struct {
 	// How many more of the dashboard's charts matched.
 	MoreChartMatches int32 `protobuf:"varint,10,opt,name=more_chart_matches,json=moreChartMatches,proto3" json:"more_chart_matches,omitempty"`
 	// The pieces of text that matched, as they're written in the name,
-	// description_match, or chart_match.
-	MatchedText   []string `protobuf:"bytes,11,rep,name=matched_text,json=matchedText,proto3" json:"matched_text,omitempty"`
+	// description_match, chart_match, or text_match.
+	MatchedText []string `protobuf:"bytes,11,rep,name=matched_text,json=matchedText,proto3" json:"matched_text,omitempty"`
+	// The part of a dashboard's text that matched, without its Markdown marks,
+	// if the dashboard's name didn't.
+	TextMatch     string `protobuf:"bytes,12,opt,name=text_match,json=textMatch,proto3" json:"text_match,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -208,6 +211,13 @@ func (x *SearchResult) GetMatchedText() []string {
 		return x.MatchedText
 	}
 	return nil
+}
+
+func (x *SearchResult) GetTextMatch() string {
+	if x != nil {
+		return x.TextMatch
+	}
+	return ""
 }
 
 type SearchRequest struct {
@@ -642,7 +652,7 @@ var File_glint_v1_search_proto protoreflect.FileDescriptor
 
 const file_glint_v1_search_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/search.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x95\x03\n" +
+	"\x15glint/v1/search.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\x03\n" +
 	"\fSearchResult\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.glint.v1.SearchKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -660,7 +670,9 @@ const file_glint_v1_search_proto_rawDesc = "" +
 	"chartMatch\x12,\n" +
 	"\x12more_chart_matches\x18\n" +
 	" \x01(\x05R\x10moreChartMatches\x12!\n" +
-	"\fmatched_text\x18\v \x03(\tR\vmatchedText\"u\n" +
+	"\fmatched_text\x18\v \x03(\tR\vmatchedText\x12\x1d\n" +
+	"\n" +
+	"text_match\x18\f \x01(\tR\ttextMatch\"u\n" +
 	"\rSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12*\n" +
 	"\x05kinds\x18\x02 \x03(\x0e2\x14.glint.v1.SearchKindR\x05kinds\x12\"\n" +

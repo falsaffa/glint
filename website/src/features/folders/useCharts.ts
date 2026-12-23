@@ -15,6 +15,8 @@ export interface ChartRow {
   type: string;
   /** How many charts a dashboard holds. */
   chartCount: number;
+  /** Whether a dashboard has text. */
+  hasText: boolean;
   /** Who saved it last, or empty if they're gone. */
   updatedBy: string;
   updatedAt: Date | null;
@@ -54,6 +56,7 @@ export function useCharts(folderId: string | undefined) {
             description: chart.description,
             type: chart.type,
             chartCount: 0,
+            hasText: false,
             updatedBy: chart.updatedBy,
             updatedAt: chart.updatedAt ? timestampDate(chart.updatedAt) : null,
           })),
@@ -65,6 +68,7 @@ export function useCharts(folderId: string | undefined) {
             description: dashboard.description,
             type: '',
             chartCount: dashboard.chartCount,
+            hasText: dashboard.textCount > 0,
             updatedBy: dashboard.updatedBy,
             updatedAt: dashboard.updatedAt ? timestampDate(dashboard.updatedAt) : null,
           })),

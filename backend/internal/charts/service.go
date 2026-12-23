@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
@@ -50,14 +51,19 @@ func toProto(c Chart) *glintv1.Chart {
 }
 
 // present writes a chart for the API, with the caller's access to it. Viewers
-// never get its SQL.
+// never get its SQL. Someone who has the chart only through its own grants
+// doesn't learn its folder.
 func (s *Service) present(ctx context.Context, c Chart) (*glintv1.Chart, error) {
-	level, err := s.Store.Level(ctx, c.FolderID)
+	level, folder, err := s.Store.Levels(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 	out := toProto(c)
 	out.Access = level.ToProto()
+	out.FolderAccess = folder.ToProto()
+	if folder == access.None {
+		out.FolderId = ""
+	}
 	if auth.CurrentUser(ctx).Role == auth.RoleViewer {
 		out.Sql = ""
 	}
@@ -115,7 +121,7 @@ func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.L
 	}
 	for _, d := range dashboards {
 		res.Dashboards = append(res.Dashboards, &glintv1.DashboardSummary{
-			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount,
+			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount, TextCount: d.TextCount,
 			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 		})
 	}
@@ -241,6 +247,31 @@ func (s *Service) CountCharts(ctx context.Context, req *connect.Request[glintv1.
 	return connect.NewResponse(&glintv1.CountChartsResponse{Count: n}), nil
 }
 
+func (s *Service) GetChartGrants(ctx context.Context, req *connect.Request[glintv1.GetChartGrantsRequest]) (*connect.Response[glintv1.GetChartGrantsResponse], error) {
+	if !validID(req.Msg.ChartId) {
+		return nil, fail("get chart grants", ErrNotFound)
+	}
+	sharing, err := s.Store.Sharing(ctx, req.Msg.ChartId)
+	if err != nil {
+		return nil, fail("get chart grants", err)
+	}
+	return connect.NewResponse(&glintv1.GetChartGrantsResponse{Sharing: folders.SharingToProto(sharing)}), nil
+}
+
+func (s *Service) SetChartGrants(ctx context.Context, req *connect.Request[glintv1.SetChartGrantsRequest]) (*connect.Response[glintv1.SetChartGrantsResponse], error) {
+	if !validID(req.Msg.ChartId) {
+		return nil, fail("set chart grants", ErrNotFound)
+	}
+	list, err := folders.ItemGrantsFromProto(req.Msg.Grants)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Store.Share(ctx, req.Msg.ChartId, list); err != nil {
+		return nil, fail("set chart grants", err)
+	}
+	return connect.NewResponse(&glintv1.SetChartGrantsResponse{}), nil
+}
+
 // GetChartColors is for anyone signed in, since everyone sees charts.
 func (s *Service) GetChartColors(ctx context.Context, _ *connect.Request[glintv1.GetChartColorsRequest]) (*connect.Response[glintv1.GetChartColorsResponse], error) {
 	colors, err := s.Store.Colors(ctx)
@@ -342,6 +373,13 @@ func fail(action string, err error) error {
 		return tell(connect.CodeNotFound, "This chart doesn't exist any more.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
+	case errors.Is(err, access.ErrAboveOwn), errors.Is(err, access.ErrBelowFolder),
+		errors.Is(err, access.ErrItemLevel), errors.Is(err, access.ErrUnknownPrincipal):
+		return folders.Fail(action, err)
+	case errors.Is(err, ErrViewOnly):
+		return tell(connect.CodePermissionDenied, "You can only view this chart. Ask whoever shared it with you for Editor access.")
+	case errors.Is(err, ErrNeedsFolder):
+		return tell(connect.CodePermissionDenied, "Moving or deleting a chart needs Editor access to its folder. It was only shared with you.")
 	case errors.Is(err, folders.ErrDenied):
 		return tell(connect.CodePermissionDenied, "You can only view this folder. Ask someone who manages it for Editor access.")
 	case errors.Is(err, ErrConflict):

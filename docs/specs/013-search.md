@@ -113,7 +113,7 @@ Both ways were tried before writing this, on the Postgres that Glint's tests use
 | The same in 2,000 items | Not measured | About 6 ms at worst |
 | Needs | An extension in each customer's database | Nothing new |
 
-Those times are from one computer, with a simpler version of the matching and no access checks or folder names. The real one, with everything, takes at most 45 ms for 5,000 items and 155 ms for 20,000 on the same computer. `GLINT_TIME_SEARCH=1 go test ./internal/search -run Speed -v` measures it again.
+Those times are from one computer, with a simpler version of the matching and no access checks or folder names. The real one, with everything, takes at most 45 ms for 5,000 items and 155 ms for 20,000 on the same computer. With [text on dashboards](20261223080649-dashboard-text.md), two sections of 600 characters on each, it's usually about 70 ms and 245 ms. `GLINT_TIME_SEARCH=1 go test ./internal/search -run Speed -v` measures it again.
 
 - A small or medium business has hundreds or a few thousand items, so this has room to grow. If one ever passes about 50,000, Postgres can first narrow down the items without changing the API.
 - Dedicated search engines were ruled out: they'd need a second container, a copy of every name, and their own access checks.

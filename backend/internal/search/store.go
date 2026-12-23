@@ -36,6 +36,7 @@ type item struct {
 	Description string
 	ChartType   string
 	Contents    []string
+	Texts       []string // Markdown
 	Path        []string // the names of the folders it's in, from the top
 	Creator     Creator  // empty if they're gone
 	UpdatedAt   time.Time
@@ -105,15 +106,26 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 		if len(only.kinds) > 0 && !slices.Contains(only.kinds, src.kind) {
 			continue
 		}
+		// Those shared with the user on their own, whatever their folder.
+		var granted []string
+		if src.shared != "" {
+			levels, err := access.GrantedItems(ctx, s.pool, user, src.shared)
+			if err != nil {
+				return nil, err
+			}
+			for id := range levels {
+				granted = append(granted, id)
+			}
+		}
 		rows, err := s.pool.Query(ctx, `
-			SELECT i.id::text, i.name, i.description, coalesce(i.folder_id::text, ''), i.updated_at, i.chart_type, i.contents,
+			SELECT i.id::text, i.name, i.description, coalesce(i.folder_id::text, ''), i.updated_at, i.chart_type, i.contents, i.texts,
 				coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(u.email, '')
 			FROM (`+src.query+`) i
 			LEFT JOIN users u ON u.id = i.created_by
-			WHERE i.access_in = ANY($1::uuid[])
+			WHERE (i.access_in = ANY($1::uuid[]) OR i.id = ANY($4::uuid[]))
 				AND ($2 = '' OR i.created_by::text = $2)
 				AND ($3::uuid[] IS NULL OR i.id = ANY($3::uuid[]))`,
-			open, only.createdBy, only.ids)
+			open, only.createdBy, only.ids, granted)
 		if err != nil {
 			return nil, err
 		}
@@ -122,12 +134,15 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 			folderID string
 		)
 		_, err = pgx.ForEachRow(rows, []any{
-			&it.ID, &it.Name, &it.Description, &folderID, &it.UpdatedAt, &it.ChartType, &it.Contents,
+			&it.ID, &it.Name, &it.Description, &folderID, &it.UpdatedAt, &it.ChartType, &it.Contents, &it.Texts,
 			&it.Creator.ID, &it.Creator.Name, &it.Creator.Email,
 		}, func() error {
 			found := it
-			found.Contents = slices.Clone(it.Contents)
-			found.Path = pathOf(folderID)
+			found.Contents, found.Texts = slices.Clone(it.Contents), slices.Clone(it.Texts)
+			// One shared on its own is in a folder the user may not know of.
+			if _, known := byID[folderID]; known {
+				found.Path = pathOf(folderID)
+			}
 			if src.kind == glintv1.SearchKind_SEARCH_KIND_FOLDER {
 				// A My Folder goes by its owner's name for everyone else.
 				found.Name = byID[it.ID].NameFor(user.ID)
@@ -164,7 +179,7 @@ func rank(typed []word, items []item) []Result {
 	for _, it := range items {
 		r := Result{item: it}
 		if len(typed) > 0 {
-			t := text{name: it.Name, description: it.Description, contents: it.Contents}
+			t := text{name: it.Name, description: it.Description, contents: it.Contents, texts: it.Texts}
 			if n := len(it.Path); n > 0 {
 				t.folder = it.Path[n-1]
 			}

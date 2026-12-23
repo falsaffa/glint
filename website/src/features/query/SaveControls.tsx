@@ -206,7 +206,7 @@ function SaveDialog({ copy, connectionId, onClose }: SaveDialogProps) {
   const [description, setDescription] = useState(query.description);
   // Until chosen, Save as… keeps the original's folder, and a new chart goes in My Folder.
   const [chosen, setChosen] = useState<string | null>(null);
-  const folderId = chosen ?? (copy ? query.saved?.folderId : undefined) ?? (folders && myFolderOf(folders)?.id) ?? '';
+  const folderId = chosen ?? (copy ? query.saved?.folderId || undefined : undefined) ?? (folders && myFolderOf(folders)?.id) ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

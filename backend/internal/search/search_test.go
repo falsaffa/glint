@@ -310,9 +310,21 @@ func TestSearchFollowsAccess(t *testing.T) {
 	}
 	f.want(f.ben, &glintv1.SearchRequest{Query: "my folder"}, "My Folder")
 
+	// A chart or dashboard shared on its own is found, without its folder's name.
+	totals := f.chart(f.finance, "Salaries shared", "", f.ada)
+	board := f.dashboard(f.finance, "Salaries board", f.ada)
+	f.exec(`INSERT INTO chart_grants (chart_id, user_id, level) VALUES ($1, $2, 1)`, totals, id(f.ben))
+	f.exec(`INSERT INTO dashboard_grants (dashboard_id, user_id, level) VALUES ($1, $2, 1)`, board, id(f.ben))
+	for _, r := range f.want(f.ben, salaries, "Salaries board", "Salaries shared") {
+		if len(r.FolderPath) != 0 {
+			t.Errorf("got %v", r)
+		}
+	}
+	f.open(f.ben, glintv1.SearchKind_SEARCH_KIND_CHART, totals)
+
 	// An Admin finds no more than anyone else.
 	admin := auth.WithUser(t.Context(), auth.User{ID: id(f.ben), Role: auth.RoleAdmin})
-	f.want(admin, salaries)
+	f.want(admin, salaries, "Salaries board", "Salaries shared")
 }
 
 func TestManyResults(t *testing.T) {
@@ -417,6 +429,9 @@ func TestSearchSpeed(t *testing.T) {
 			INSERT INTO dashboards (folder_id, name, created_by) SELECT ids[1 + i % 200], 'Overview ' || i, $2 FROM places, generate_series(1, $3::int) i`, f.finance, id(f.ada), total/10)
 		f.exec(`INSERT INTO dashboard_charts (id, dashboard_id, position, title, sql, config, grid_column, grid_row, width, height)
 			SELECT gen_random_uuid(), d.id, i, 'Orders by region ' || i, repeat('SELECT 1 ', 200), '{}', 0, 0, 8, 6 FROM dashboards d, generate_series(1, 8) i`)
+		// And two texts, of about 600 characters.
+		f.exec(`INSERT INTO dashboard_texts (id, dashboard_id, markdown, grid_column, grid_row, width, height)
+			SELECT gen_random_uuid(), d.id, '## Notes '||i||E'\n\n'||repeat('- We **aim** for steady growth, see [the plan](https://a.example/plan)'||E'\n', 9), 0, i * 4, 32, 4 FROM dashboards d, generate_series(1, 2) i`)
 		f.exec(`ANALYZE`)
 		for _, query := range []string{"", "rev", "revnue", "revnue regoin", "weekly custmers by prodcut"} {
 			var times []time.Duration

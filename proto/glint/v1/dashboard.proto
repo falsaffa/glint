@@ -10,11 +10,11 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
-// DashboardService keeps dashboards: charts of their own, placed on a grid.
+// DashboardService keeps dashboards: charts of their own, and text, placed on a grid.
 // A dashboard's charts are copies, never links to saved charts. Query results
 // are never saved.
 service DashboardService {
-  // GetDashboard returns a dashboard's charts, layout, and filters, but no data.
+  // GetDashboard returns a dashboard's charts, text, layout, and filters, but no data.
   rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -22,8 +22,9 @@ service DashboardService {
   rpc CreateDashboard(CreateDashboardRequest) returns (CreateDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_ADDS};
   }
-  // UpdateDashboard replaces a dashboard and all of its charts. It fails with
-  // ABORTED if the dashboard was saved since the given version.
+  // UpdateDashboard replaces a dashboard and all of its charts, text, and
+  // filters: whatever the input leaves out is removed. It fails with ABORTED if
+  // the dashboard was saved since the given version.
   rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
@@ -32,11 +33,25 @@ service DashboardService {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // MoveDashboard moves a dashboard to another folder. Who can see it changes
-  // with the folder, so PreviewMove says who first.
+  // with the folder, so PreviewMove says who first. It needs Editor on both
+  // folders: being shared the dashboard isn't enough. Its own grants go with it.
   rpc MoveDashboard(MoveDashboardRequest) returns (MoveDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
-  // DeleteDashboard deletes a dashboard and its charts.
+  // GetDashboardGrants says who a dashboard is shared with on its own, who
+  // has access through its folder, and the most the caller can share it as.
+  // Anyone who can open the dashboard can see this, and share it up to their
+  // own access. Sharing a dashboard shares the charts on it.
+  rpc GetDashboardGrants(GetDashboardGrantsRequest) returns (GetDashboardGrantsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // SetDashboardGrants replaces who a dashboard is shared with on its own. The
+  // caller can add, change, or remove only grants at or below their own access.
+  rpc SetDashboardGrants(SetDashboardGrantsRequest) returns (SetDashboardGrantsResponse) {
+    option (mcp) = {hidden_because: "Only people decide who has access to what."};
+  }
+  // DeleteDashboard deletes a dashboard with its charts and text. It needs
+  // Editor on the dashboard's folder: being shared the dashboard isn't enough.
   rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
@@ -57,7 +72,27 @@ message GridPlace {
   int32 column = 1; // 0 to 31
   int32 row = 2;    // from 0
   int32 width = 3;  // 4 to 32, and column + width is at most 32
-  int32 height = 4; // 4 to 48
+  int32 height = 4; // 4 to 48, or 2 to 48 for text
+}
+
+// DashboardText is text on a dashboard, shown on the page itself with no title
+// or border. Text longer than its place scrolls.
+message DashboardText {
+  // As a chart's: none when it's new, and replaced if it isn't the dashboard's own.
+  string id = 1;
+  // GitHub's Markdown, at most 10,000 characters: headings, lists, checklists,
+  // tables, code, quotes, and links. HTML and images aren't shown.
+  string markdown = 2;
+  GridPlace place = 3;
+  TextPadding padding = 4;
+}
+
+// TextPadding is the room around text, inside its place.
+enum TextPadding {
+  // No room: the text is flush with the edges of the charts around it.
+  TEXT_PADDING_UNSPECIFIED = 0;
+  TEXT_PADDING_MEDIUM = 1;
+  TEXT_PADDING_EXTRA_LARGE = 2;
 }
 
 message DashboardChart {
@@ -97,8 +132,14 @@ message Dashboard {
   google.protobuf.Timestamp updated_at = 10;
   // In the order the filter bar shows them.
   repeated DashboardFilter filters = 11;
-  // The caller's access to the dashboard's folder, after their role caps it.
+  // The caller's access to the dashboard, after their role caps it: the higher
+  // of their access to its folder and what the dashboard is shared with them as.
   FolderAccess access = 12;
+  // The caller's access to the dashboard's folder. When it's unspecified, the
+  // dashboard was shared with them on its own, and folder_id is empty.
+  FolderAccess folder_access = 13;
+  // In reading order.
+  repeated DashboardText texts = 14;
 }
 
 // DashboardFilter changes some of the dashboard's Chart Filters at once,
@@ -139,16 +180,20 @@ message DashboardSummary {
   // The name of whoever saved it last, or empty if they're gone.
   string updated_by = 6;
   google.protobuf.Timestamp updated_at = 7;
+  // How many text sections it holds.
+  int32 text_count = 8;
 }
 
 // What a dashboard holds, as saved by CreateDashboard and UpdateDashboard.
 message DashboardInput {
   string name = 1;
   string description = 2;
-  // At most 50. No two may overlap on the grid.
+  // At most 50. No two charts or texts may overlap on the grid.
   repeated DashboardChart charts = 3;
   // At most 20.
   repeated DashboardFilter filters = 4;
+  // At most 50.
+  repeated DashboardText texts = 5;
 }
 
 message GetDashboardRequest {
@@ -231,3 +276,19 @@ message ListDashboardFilterValuesResponse {
   bool more = 2;
   bool from_column = 3;
 }
+
+message GetDashboardGrantsRequest {
+  string dashboard_id = 1;
+}
+
+message GetDashboardGrantsResponse {
+  ItemSharing sharing = 1;
+}
+
+message SetDashboardGrantsRequest {
+  string dashboard_id = 1;
+  // Each grant names a principal by user_id or group_id, and Viewer or Editor.
+  repeated FolderGrant grants = 2;
+}
+
+message SetDashboardGrantsResponse {}

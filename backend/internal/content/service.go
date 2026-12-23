@@ -64,7 +64,7 @@ func (s *Service) ListContentItems(ctx context.Context, req *connect.Request[gli
 	}
 	for _, d := range dashboards {
 		out.Dashboards = append(out.Dashboards, &glintv1.DashboardSummary{
-			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount,
+			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount, TextCount: d.TextCount,
 			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 		})
 	}

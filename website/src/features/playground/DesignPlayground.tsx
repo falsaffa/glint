@@ -1,4 +1,5 @@
 import {
+  AccordionChevron,
   ActionIcon,
   Alert,
   Anchor,
@@ -28,7 +29,9 @@ import { useState, type ReactNode } from 'react';
 import { usePictureColors } from '../../charts/form/ChartTypePicker';
 import { chartThemes } from '../../charts/theme';
 import { ChartPicture, type PictureType } from '../../components/chartPictures';
+import Markdown from '../../components/Markdown';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
+import { ClearHalf } from '../filters/ClearHalf';
 
 /**
  * A public page that shows Glint's design system at work, for deciding how it
@@ -66,6 +69,37 @@ export default function DesignPlayground() {
     </Container>
   );
 }
+
+const markdownSample = `# This quarter
+
+Sales are **up**, mostly in *Leeds*. See [the plan](https://example.com/plan) for ~~all~~ most of the reasons.
+
+## What's next
+
+- Open the York store
+  - Hire two people
+- Order more of \`SKU-114\`
+
+- [x] Agree the budget
+- [ ] Choose a date
+
+### How it's worked out
+
+> Refunds are counted in the month of the sale, not of the refund.
+
+\`\`\`sql
+SELECT date_trunc('month', sold_at) AS month, sum(total - refunded) AS revenue FROM orders GROUP BY 1
+\`\`\`
+
+| Store | Target | Sales |
+|---|--:|--:|
+| Leeds | 40,000 | 46,200 |
+| York | 25,000 | 24,100 |
+
+---
+
+1. HTML stays as typed: <b>bold</b>
+2. An image is only a link: ![Floor plan](https://example.com/plan.png)`;
 
 const swatches = ['glint', 'gray', 'red', 'yellow', 'green'] as const;
 const swatchUse: Record<(typeof swatches)[number], string> = {
@@ -187,6 +221,15 @@ function Foundations() {
           </Table.Tbody>
         </Table>
       </Section>
+
+      <Section
+        title="Text in Markdown"
+        intro="What people write on a dashboard. Headings go one step down, so none outranks the dashboard’s own name. It sits straight on the page, with no border or background."
+      >
+        <Box maw={680}>
+          <Markdown text={markdownSample} />
+        </Box>
+      </Section>
     </Stack>
   );
 }
@@ -279,6 +322,23 @@ function Lift() {
                 <Button variant="subtle" data-lift={lift}>
                   Cancel
                 </Button>
+              )}
+            />
+            <Specimen
+              name="Split button"
+              note="A filter with a value and its clear button: one piece, so it lifts as one. Each half takes its own hover color."
+              render={(lift) => (
+                <Button.Group data-lift={lift}>
+                  <Button size="xs" variant="light" rightSection={<AccordionChevron size={12} />}>
+                    <Text span size="xs" fw={600} mr={4}>
+                      City:
+                    </Text>
+                    <Text span size="xs">
+                      Riyadh
+                    </Text>
+                  </Button>
+                  <ClearHalf tooltip="Use the chart’s own value" label="Use the chart’s own value for City" onClear={() => {}} />
+                </Button.Group>
               )}
             />
             <Specimen

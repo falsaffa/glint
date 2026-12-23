@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   runDashboardChart: vi.fn(),
   updateDashboard: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   listCharts: vi.fn(),
   getChart: vi.fn(),
   runChart: vi.fn(),
@@ -77,7 +78,7 @@ beforeEach(() => {
       folderId: 'f',
       name: 'Sales',
       description: '',
-      version: 2n, access: FolderAccess.ADMIN,
+      version: 2n, texts: [], access: FolderAccess.ADMIN,
       filters: [],
       charts: [
         {
@@ -115,7 +116,7 @@ beforeEach(() => {
       connectionId: 'c1',
       sql: 'SELECT city, total FROM refunds',
       config,
-      version: 1n, access: FolderAccess.ADMIN,
+      version: 1n, texts: [], access: FolderAccess.ADMIN,
       filters: [{ id: 'x', name: 'Created at', targets: ['main/where/created_at'] }],
     },
   });
@@ -141,7 +142,7 @@ async function startEditing() {
   const view = renderDashboard();
   await within(await screen.findByRole('region', { name: 'Revenue' })).findByRole('img');
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-  await screen.findByRole('button', { name: 'Add chart' });
+  await screen.findByRole('button', { name: 'Add' });
   return view;
 }
 
@@ -236,7 +237,7 @@ test('a dashboard chart’s filters are made in its editor, and saved with the d
 
 test('a new chart is written in the editor, and goes at the bottom', async () => {
   const { router } = await startEditing();
-  fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'New chart' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1/charts/new'));
 
@@ -270,7 +271,7 @@ test('Cancel in the editor goes back without changing the chart', async () => {
 
 test('the editor says which dashboard the chart is on, and its back arrow cancels', async () => {
   const { router } = await startEditing();
-  fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'New chart' }));
   expect(await screen.findByText('Editing dashboard: Sales')).toBeTruthy();
   fireEvent.change(await screen.findByLabelText('Chart name'), { target: { value: 'New one' } });
@@ -284,7 +285,7 @@ test('the editor says which dashboard the chart is on, and its back arrow cancel
 
 test('a saved chart is copied in, with its filters, and runs', async () => {
   await startEditing();
-  fireEvent.click(screen.getByRole('button', { name: 'Add chart' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy a saved chart…' }));
   const dialog = await screen.findByRole('dialog', { name: 'Copy a saved chart' });
   const list = await within(dialog).findByRole('group', { name: 'Charts' });
@@ -317,4 +318,47 @@ test('the editor needs the dashboard to be in edit mode', async () => {
     '/dashboards/b1/charts/a',
   );
   expect(await screen.findByText('Open the dashboard and choose Edit to change its charts.')).toBeTruthy();
+});
+
+// Before the page has a width, a column and a row are about 33 pixels, gap included.
+async function addAt(column: number, row: number, what: string) {
+  const at = { clientX: column * 32.75 + 10, clientY: row * 33 + 10 };
+  const grid = screen.getByTestId('grid-cells').parentElement!;
+  fireEvent.pointerDown(grid, at);
+  fireEvent.click(grid, at);
+  fireEvent.click(await screen.findByRole('menuitem', { name: what }));
+}
+
+test('a new chart added from the grid goes there on Done, and Cancel adds nothing', async () => {
+  const { router } = await startEditing();
+  await addAt(20, 3, 'New chart');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1'));
+  await screen.findByRole('region', { name: 'Revenue' });
+  expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
+
+  await addAt(20, 3, 'New chart');
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT city, total FROM orders' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await screen.findByText('Oslo');
+  fireEvent.change(screen.getByLabelText('Chart name'), { target: { value: 'Orders' } });
+  await waitFor(() => expect(done().getAttribute('aria-disabled')).toBe('false'));
+  fireEvent.click(done());
+  await screen.findByRole('region', { name: 'Orders' });
+  await save();
+  expect(sentCharts().map(({ title, place }) => [title, place])).toEqual([
+    ['Revenue', { column: 0, row: 0, width: 16, height: 12 }],
+    ['Orders', { column: 20, row: 0, width: 12, height: 12 }],
+  ]);
+});
+
+test('a saved chart copied from the grid goes there', async () => {
+  await startEditing();
+  await addAt(18, 0, 'Copy a saved chart…');
+  const dialog = await screen.findByRole('dialog', { name: 'Copy a saved chart' });
+  const list = await within(dialog).findByRole('group', { name: 'Charts' });
+  fireEvent.click(within(list).getByRole('button', { name: /Refunds/ }));
+  await screen.findByRole('region', { name: 'Refunds' });
+  await save();
+  expect(sentCharts()[1]!.place).toEqual({ column: 18, row: 0, width: 14, height: 12 });
 });

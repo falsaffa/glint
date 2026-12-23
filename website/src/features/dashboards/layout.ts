@@ -6,6 +6,7 @@
 
 export const columns = 32;
 export const minWidth = 4;
+/** A chart's least height. */
 export const minHeight = 4;
 export const maxHeight = 48;
 /** The gap between boxes, in pixels. */
@@ -23,6 +24,8 @@ export interface Place {
 export interface Placed {
   id: string;
   place: Place;
+  /** Its least height, if it isn't a chart's. */
+  minHeight?: number;
 }
 
 /** Whether two places share any grid box. Touching edges don't. */
@@ -81,11 +84,11 @@ export function pixelHeight(height: number, row: number): number {
 }
 
 /** The nearest place on the grid: inside its columns, and within the size limits. */
-export function clampPlace({ column, row, width, height }: Place): Place {
+export function clampPlace({ column, row, width, height }: Place, least = minHeight): Place {
   const w = Math.min(columns, Math.max(minWidth, Math.round(width)));
   return {
     width: w,
-    height: Math.min(maxHeight, Math.max(minHeight, Math.round(height))),
+    height: Math.min(maxHeight, Math.max(least, Math.round(height))),
     column: Math.min(columns - w, Math.max(0, Math.round(column))),
     row: Math.max(0, Math.round(row)),
   };
@@ -97,11 +100,11 @@ export function clampPlace({ column, row, width, height }: Place): Place {
  * floats up.
  */
 export function arrange<T extends Placed>(items: T[], id: string, place: Place): T[] {
-  const target = clampPlace(place);
   const moved = items.find((item) => item.id === id);
   if (!moved) {
     return items;
   }
+  const target = clampPlace(place, moved.minHeight);
   const settled: T[] = [{ ...moved, place: target }];
   for (const item of readingOrder(items.filter((other) => other.id !== id))) {
     let row = item.place.row;
@@ -118,7 +121,50 @@ export function arrange<T extends Placed>(items: T[], id: string, place: Place):
   return items.map((item) => floated.find((s) => s.id === item.id)!);
 }
 
-/** Where a new chart of this size goes: at the bottom, at the left. */
-export function placeAtBottom(items: Placed[], width: number, height: number): Place {
-  return clampPlace({ column: 0, row: rowsUsed(items), width, height });
+/** Where something new of this size goes: at the bottom, at the left. */
+export function placeAtBottom(items: Placed[], width: number, height: number, least = minHeight): Place {
+  return clampPlace({ column: 0, row: rowsUsed(items), width, height }, least);
+}
+
+/** One box of the grid. */
+export interface GridBox {
+  column: number;
+  row: number;
+}
+
+/**
+ * Where something new goes when it's added from an empty box: its top left
+ * corner there, narrowed to the room to its right, so that nothing beside it
+ * is pushed aside. With too little room, it starts further left. Null if the
+ * box isn't empty, or the gap it's in is too narrow for anything.
+ */
+export function placeAt(
+  items: Placed[],
+  { column, row }: GridBox,
+  { width, height }: { width: number; height: number },
+): Place | null {
+  if (column < 0 || column >= columns || row < 0) {
+    return null;
+  }
+  // The empty stretch of the box's row that the box is in.
+  let left = 0;
+  let right = columns;
+  for (const { place } of items) {
+    if (row < place.row || row >= place.row + place.height) {
+      continue;
+    }
+    const end = place.column + place.width;
+    if (end <= column) {
+      left = Math.max(left, end);
+    } else if (place.column > column) {
+      right = Math.min(right, place.column);
+    } else {
+      return null;
+    }
+  }
+  if (right - left < minWidth) {
+    return null;
+  }
+  const start = Math.min(column, right - minWidth);
+  return { column: start, row, width: Math.min(width, right - start), height };
 }

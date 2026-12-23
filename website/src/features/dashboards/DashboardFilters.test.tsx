@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   runDashboardChart: vi.fn(),
   updateDashboard: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   listDashboardFilterValues: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({ dashboardClient: api, folderClient: api, filterClient: api }));
@@ -53,7 +54,7 @@ const sales = (filters: object[]) => ({
     folderId: 'f',
     name: 'Sales',
     description: '',
-    version: 2n, access: FolderAccess.ADMIN,
+    version: 2n, texts: [], access: FolderAccess.ADMIN,
     charts: [revenue, orders],
     filters,
   },

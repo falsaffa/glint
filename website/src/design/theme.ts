@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Button,
+  ButtonGroup,
   Combobox,
   createTheme,
   getThemeColor,
@@ -77,6 +78,8 @@ export const theme = createTheme({
     Button: Button.extend({
       classNames: (_theme, props) => ({ root: lifts(props.variant) }),
     }),
+    // Buttons joined into one, such as a filter and its clear button, lift as one: see docs/design-system/lift.md.
+    ButtonGroup: ButtonGroup.extend({ classNames: { group: 'glint-lift glint-split' } }),
     // Icon buttons follow their own rule, whatever their variant: see docs/design-system/icon-buttons.md.
     ActionIcon: ActionIcon.extend({
       classNames: { root: 'glint-lift glint-icon' },

@@ -1,4 +1,4 @@
-import type { SeriesChartConfig, SeriesConfig } from './config';
+import type { SeriesChartConfig, SeriesConfig, TableChartConfig } from './config';
 import { parseNumber } from './format';
 import { numericTypes, timeTypes, type ChartData } from './resolve';
 
@@ -48,4 +48,13 @@ export function suggestConfig({ columns, rows }: ChartData): SeriesChartConfig |
     }
   }
   return { version: 1, type: 'series', x: { column: x.name }, series: [series] };
+}
+
+/**
+ * The chart to start from for some results: a suggested series chart, or else
+ * a table of every column, which suits any results, even none. So a query
+ * that has run always has a chart to show and save.
+ */
+export function suggestOrTable(data: ChartData): SeriesChartConfig | TableChartConfig {
+  return (data.rows.length > 0 ? suggestConfig(data) : null) ?? { version: 1, type: 'table' };
 }
