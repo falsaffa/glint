@@ -67,6 +67,7 @@ export function savedFrom(chart: Chart, draft: ChartDraft): SavedChart {
       targets: [...targets],
     })),
     access: accessFromProto(chart.access),
+    folderAccess: accessFromProto(chart.folderAccess),
     canQuery: chart.canQuery,
   };
 }

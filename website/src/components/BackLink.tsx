@@ -17,7 +17,10 @@ export function BackLink({ to, label }: { to: string; label: string }) {
   );
 }
 
-/** Back to the folder a chart or dashboard is in, named once the folders have loaded. */
+/**
+ * Back to the folder a chart or dashboard is in, named once the folders have
+ * loaded. Nothing for one shared on its own, whose folder is hidden.
+ */
 export function BackToFolder({ folderId }: { folderId: string }) {
   const dispatch = useAppDispatch();
   const items = useAppSelector((state) => state.folders.items);
@@ -29,5 +32,8 @@ export function BackToFolder({ folderId }: { folderId: string }) {
     }
   }, [dispatch, loaded]);
   const name = items?.find((folder) => folder.id === folderId)?.name;
+  if (!folderId) {
+    return null;
+  }
   return <BackLink to={`/browse/${folderId}`} label={name ? `Back to ${name}` : 'Back to its folder'} />;
 }

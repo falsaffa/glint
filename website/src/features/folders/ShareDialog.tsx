@@ -22,7 +22,7 @@ import { PrincipalAvatar } from './PrincipalAvatar';
 import { accessFromProto, accessName, accessToProto, atLeast, type Access } from './foldersSlice';
 import { byKind, principalFromProto, principalKey, principalToProto, roleCap, type Principal } from './sharing';
 
-interface Grant {
+export interface Grant {
   principal: Principal;
   level: Access;
 }
@@ -220,7 +220,7 @@ export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
 }
 
 /** Rows for the groups, then a divider, then rows for the users. */
-function groupsThenUsers<T extends Grant>(items: T[], columns: number, row: (item: T) => ReactNode) {
+export function groupsThenUsers<T extends Grant>(items: T[], columns: number, row: (item: T) => ReactNode) {
   const { groups, users } = byKind(items);
   return (
     <>
@@ -241,7 +241,7 @@ function groupsThenUsers<T extends Grant>(items: T[], columns: number, row: (ite
  * A user or group, with their avatar, a muted line saying which it is (and a
  * user's email), and a note if their role keeps them lower than the grant.
  */
-function Who({ principal, level }: { principal: Principal; level: Access }) {
+export function Who({ principal, level }: { principal: Principal; level: Access }) {
   const cap = roleCap(principal, level);
   const kind = principal.kind === 'group' ? 'Group' : 'User';
   return (

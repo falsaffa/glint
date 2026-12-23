@@ -21,6 +21,8 @@ const api = vi.hoisted(() => ({
   previewMove: vi.fn(),
   getFolderGrants: vi.fn(),
   setFolderGrants: vi.fn(),
+  getChartGrants: vi.fn(),
+  setChartGrants: vi.fn(),
   searchPrincipals: vi.fn(),
   listCharts: vi.fn(),
   renameChart: vi.fn(),
@@ -506,7 +508,11 @@ test('with Viewer access, nothing can be changed, and New says why', async () =>
   expect(button.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(button);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Actions for Revenue' })).toBeNull();
+  // A chart can still be shared, up to the Viewer access they have.
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Shares' }));
+  const menu = await screen.findByRole('menu');
+  expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Share…']);
   expect(row('Shares').getAttribute('draggable')).toBeNull();
   expect(row('Revenue').getAttribute('draggable')).toBeNull();
 });
@@ -588,6 +594,50 @@ test('shares a folder', async () => {
     [{ case: 'groupId', value: 'g1' }, FolderAccess.VIEWER],
   ]);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+test('a Viewer shares a chart as Viewer, and can’t change an Editor’s grant', async () => {
+  folders = [wire('f', 'Finance', '', { access: FolderAccess.VIEWER })];
+  charts.f = [chart('k1', 'Shares', 'f')];
+  const cy = { who: { case: 'userId', value: 'u3' }, name: 'Cy', email: 'cy@example.com', role: Role.EDITOR, everyone: false };
+  api.getChartGrants.mockResolvedValue({
+    sharing: {
+      grants: [{ principal: cy, level: FolderAccess.EDITOR }],
+      fromFolder: [{ principal: everyone, level: FolderAccess.VIEWER }],
+      canGrant: FolderAccess.VIEWER,
+    },
+  });
+  api.searchPrincipals.mockImplementation(({ query }) => Promise.resolve({ principals: query === 'be' ? [ben] : [] }));
+  api.setChartGrants.mockReset().mockResolvedValue({});
+  renderBrowse('/browse/f');
+  await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Shares' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Share…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Share Shares' });
+  await within(dialog).findByText('Cy');
+  expect(within(dialog).getByText('You can view this chart, so you can share it as Viewer.')).toBeTruthy();
+  // Cy's Editor grant is above the user's own access, so it can't be changed or removed.
+  expect(within(dialog).queryAllByLabelText('Access for Cy')).toEqual([]);
+  expect(within(dialog).queryByRole('button', { name: 'Remove Cy' })).toBeNull();
+  // Everyone can view it through the folder already, so adding Everyone would give nothing.
+  expect(within(within(dialog).getByRole('table', { name: 'Access from its folder' })).getByText('Everyone')).toBeTruthy();
+
+  const search = within(dialog).getByRole('combobox', { name: 'Add people or groups' });
+  search.focus();
+  fireEvent.change(search, { target: { value: 'be' } });
+  fireEvent.click(await screen.findByRole('option', { name: /^Ben/ }));
+  // Viewer is all they're offered.
+  const level = within(dialog).getAllByLabelText('Access to add')[0] as HTMLInputElement;
+  expect(level.value).toBe('Viewer');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.setChartGrants).toHaveBeenCalled());
+  const { chartId, grants } = api.setChartGrants.mock.calls[0]![0];
+  expect(chartId).toBe('k1');
+  expect(grants.map((g: { principal: { who: object }; level: FolderAccess }) => [g.principal.who, g.level])).toEqual([
+    [{ case: 'userId', value: 'u3' }, FolderAccess.EDITOR],
+    [ben.who, FolderAccess.VIEWER],
+  ]);
 });
 
 test('bookmarks from a row’s icon or menu, for Viewers too', async () => {

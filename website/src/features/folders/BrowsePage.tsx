@@ -38,6 +38,7 @@ import { locationLabel, organizationTop } from './FolderPicker';
 import { atLeast, type Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
 import { previewMove, type AccessChange } from './sharing';
+import { ItemShareDialog } from './ItemShareDialog';
 import { ShareDialog } from './ShareDialog';
 import { childrenOf, myFolderOf, pathTo } from './tree';
 import { itemKind, useCharts, type ChartRow } from './useCharts';
@@ -46,7 +47,7 @@ import { useFolders } from './useFolders';
 type Dialog =
   | { kind: 'create' | 'create-dashboard'; location: string }
   | { kind: 'rename' | 'move' | 'delete' | 'share'; folder: Folder }
-  | { kind: 'rename-chart' | 'move-chart' | 'delete-chart'; chart: ChartRow }
+  | { kind: 'rename-chart' | 'move-chart' | 'delete-chart' | 'share-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string; changes: AccessChange[] };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -258,6 +259,12 @@ export function BrowsePage() {
           />
         )}
         {dialog?.kind === 'share' && <ShareDialog folder={dialog.folder} onClose={close} />}
+        {dialog?.kind === 'share-chart' && (
+          <ItemShareDialog
+            item={{ kind: dialog.chart.kind, id: dialog.chart.id, name: dialog.chart.name }}
+            onClose={close}
+          />
+        )}
       </Grid>
     </DragMoveProvider>
   );
@@ -466,6 +473,8 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
               >
                 <ItemMenu
                   target={itemTarget(chart)}
+                  // Anyone who can open it can share it, up to their own access.
+                  onShare={() => onAction({ kind: 'share-chart', chart })}
                   onRename={canEdit ? () => onAction({ kind: 'rename-chart', chart }) : undefined}
                   onMove={canEdit ? () => onAction({ kind: 'move-chart', chart }) : undefined}
                   onDelete={canEdit ? () => onAction({ kind: 'delete-chart', chart }) : undefined}

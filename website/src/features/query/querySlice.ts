@@ -53,8 +53,10 @@ export interface SavedChart {
   sql: string;
   draft: ChartDraft;
   filters: ChartFilter[];
-  /** The user's access to the chart's folder. Below Editor, the chart opens read-only. */
+  /** The user's access to the chart, through its folder or its own grants. Below Editor, it opens read-only. */
   access: Access;
+  /** The user's access to its folder. None means it was shared with them on its own, and folderId is empty. */
+  folderAccess: Access;
   /** Whether the user can query its database, and so change its SQL. */
   canQuery: boolean;
 }

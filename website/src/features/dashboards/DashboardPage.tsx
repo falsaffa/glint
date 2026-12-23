@@ -21,10 +21,12 @@ import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { BackToFolder } from '../../components/BackLink';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
+import { ShareButton } from '../folders/ShareButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { kindNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { atLeast } from '../folders/foldersSlice';
+import { myFolderOf } from '../folders/tree';
 import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { DashboardBox } from './DashboardBox';
@@ -291,6 +293,7 @@ export function DashboardPage() {
           </Group>
         ) : (
           <Group gap="xs" wrap="nowrap">
+            <ShareButton item={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
             <Button variant="default" onClick={run} disabled={saved.charts.length === 0}>
               Refresh
             </Button>
@@ -411,7 +414,8 @@ function SaveAsDialog({ draft, onClose }: { draft: Dashboard; onClose: () => voi
       action="Save"
       allowTop={false}
       folders={items}
-      initialLocation={draft.folderId}
+      // Shared on its own, its folder is hidden, so a copy goes to My Folder.
+      initialLocation={draft.folderId || (myFolderOf(items)?.id ?? '')}
       initialName={`${draft.name} (copy)`.slice(0, 100)}
       onClose={onClose}
       onSubmit={async (folderId, name) => {
