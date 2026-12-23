@@ -7,12 +7,14 @@ import { myFolderOf } from '../folders/tree';
 import { chartKind, useCharts } from '../folders/useCharts';
 import { useFolders } from '../folders/useFolders';
 import { copySavedChart } from './dashboardSlice';
+import type { GridBox } from './layout';
 
 /**
  * Picks a saved chart to copy into the dashboard. The copy is the dashboard's
- * own: changing it, or the saved chart, never changes the other.
+ * own: changing it, or the saved chart, never changes the other. It goes in the
+ * given box of the grid, or at the bottom.
  */
-export function CopyChartDialog({ onClose }: { onClose: () => void }) {
+export function CopyChartDialog({ box, onClose }: { box: GridBox | null; onClose: () => void }) {
   const dispatch = useAppDispatch();
   const { items, error } = useFolders();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function CopyChartDialog({ onClose }: { onClose: () => void }) {
   const copy = async (id: string) => {
     setCopying(id);
     setFailure(null);
-    const action = await dispatch(copySavedChart(id));
+    const action = await dispatch(copySavedChart({ chartId: id, box }));
     setCopying(null);
     if (copySavedChart.rejected.match(action)) {
       setFailure(action.payload ?? 'The chart couldn’t be copied.');

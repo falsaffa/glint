@@ -5,6 +5,7 @@ import {
   clampPlace,
   floatUp,
   overlaps,
+  placeAt,
   placeAtBottom,
   readingOrder,
   rowHeight,
@@ -125,4 +126,21 @@ test('text can be shorter than a chart, and keeps its least height when it moves
     return arrange(items, id, { ...item.place, height: to }).find((i) => i.id === id)!.place.height;
   };
   expect([height('text', 1), height('text', 3), height('chart', 2)]).toEqual([2, 3, 4]);
+});
+
+test('something new goes where it was added, narrowed to the room beside it', () => {
+  const size = { width: 16, height: 12 };
+  const place = (items: Placed[], column: number, row: number) => placeAt(items, { column, row }, size);
+  expect(place([], 5, 3)).toEqual({ column: 5, row: 3, width: 16, height: 12 });
+  // Narrowed by the grid's edge, and by what's beside it.
+  expect(place([], 22, 0)).toEqual({ column: 22, row: 0, width: 10, height: 12 });
+  const sides = [at('a', 0, 0, 8, 6), at('b', 18, 0, 14, 6), at('below', 8, 4, 10, 6)];
+  expect(place(sides, 9, 0)).toEqual({ column: 9, row: 0, width: 9, height: 12 });
+  // With under 4 boxes to its right, it starts further left.
+  expect(place(sides, 17, 0)).toEqual({ column: 14, row: 0, width: 4, height: 12 });
+  expect(place([], 31, 0)).toEqual({ column: 28, row: 0, width: 4, height: 12 });
+  // On something, off the grid, or in a gap too narrow for anything.
+  expect(place(sides, 0, 0)).toBeNull();
+  expect(place([], 32, 0)).toBeNull();
+  expect(place([at('a', 0, 0, 15, 4), at('b', 18, 0, 14, 4)], 16, 1)).toBeNull();
 });

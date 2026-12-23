@@ -24,7 +24,7 @@ import {
 } from '../filters/value';
 import type { ChartFilter, QueryResult } from '../query/querySlice';
 import { accessFromProto, type Access } from '../folders/foldersSlice';
-import { arrange, floatUp, placeAtBottom, type Place, type Placed } from './layout';
+import { arrange, floatUp, placeAt, placeAtBottom, type GridBox, type Place, type Placed } from './layout';
 
 export interface DashboardChart {
   id: string;
@@ -149,6 +149,25 @@ function layOut(draft: Dashboard, rule: (items: Placed[]) => Placed[]) {
     item.place = places.get(item.id) ?? item.place;
   }
 }
+
+/**
+ * Lays the draft out with something new in it, which was added from an empty
+ * box of the grid, or else goes at the bottom.
+ */
+function settleNew(draft: Dashboard, id: string, box: GridBox | null) {
+  layOut(draft, (items) => {
+    const added = items.find((item) => item.id === id)!;
+    // The grid shows the others floated up, so the box is counted among them so.
+    const others = floatUp(items.filter((item) => item !== added));
+    const { width, height } = added.place;
+    const place = box && placeAt(others, box, added.place);
+    return place
+      ? arrange([...others, added], id, place)
+      : [...others, { ...added, place: placeAtBottom(others, width, height, added.minHeight) }];
+  });
+}
+/** Until it's settled. */
+const unplaced = (width: number, height: number): Place => ({ column: 0, row: 0, width, height });
 
 /** What saving sends. */
 export function toInput({ name, description, charts, texts, filters }: Dashboard) {
@@ -341,9 +360,9 @@ export type ChartFields = Omit<DashboardChart, 'id' | 'place'>;
  */
 export const copySavedChart = createAsyncThunk<
   void,
-  string,
+  { chartId: string; box: GridBox | null },
   { state: { dashboard: DashboardState }; rejectValue: string }
->('dashboard/copySavedChart', async (chartId, { dispatch, rejectWithValue }) => {
+>('dashboard/copySavedChart', async ({ chartId, box }, { dispatch, rejectWithValue }) => {
   let fields: ChartFields;
   try {
     const { chart } = await chartClient.getChart({ id: chartId });
@@ -363,7 +382,7 @@ export const copySavedChart = createAsyncThunk<
   } catch (error) {
     return rejectWithValue(errorMessage(error));
   }
-  const added = dispatch(chartAdded(fields));
+  const added = dispatch(chartAdded(fields, box));
   await dispatch(runUnsavedChart(added.payload.id));
 });
 
@@ -455,16 +474,16 @@ const dashboardSlice = createSlice({
         layOut(state.draft, (items) => arrange(items, payload.id, payload.place));
       }
     },
-    /** Adds empty text at the bottom, across the full width. */
+    /** Adds empty text in a box of the grid, or at the bottom across the full width. */
     textAdded: {
-      reducer(state, { payload }: PayloadAction<{ id: string }>) {
+      reducer(state, { payload }: PayloadAction<{ id: string; box: GridBox | null }>) {
         const draft = state.draft;
         if (draft) {
-          const place = placeAtBottom(placedOn(draft), newTextWidth, newTextHeight);
-          draft.texts.push({ id: payload.id, markdown: '', place });
+          draft.texts.push({ id: payload.id, markdown: '', place: unplaced(newTextWidth, newTextHeight) });
+          settleNew(draft, payload.id, payload.box);
         }
       },
-      prepare: () => ({ payload: { id: newId() } }),
+      prepare: (box: GridBox | null) => ({ payload: { id: newId(), box } }),
     },
     textWritten(state, { payload }: PayloadAction<{ id: string; markdown: string }>) {
       const text = state.draft?.texts.find((t) => t.id === payload.id);
@@ -491,21 +510,30 @@ const dashboardSlice = createSlice({
         layOut(state.draft, floatUp);
       }
     },
-    /** Adds a chart at the bottom, at the left. */
+    /** Adds a chart in a box of the grid, or at the bottom, at the left. */
     chartAdded: {
-      reducer(state, { payload }: PayloadAction<ChartFields & { id: string }>) {
+      reducer(state, { payload }: PayloadAction<{ id: string; fields: ChartFields; box: GridBox | null }>) {
         const draft = state.draft;
         if (draft) {
-          draft.charts.push({ ...payload, place: placeAtBottom(placedOn(draft), newWidth, newHeight) });
+          draft.charts.push({ ...payload.fields, id: payload.id, place: unplaced(newWidth, newHeight) });
+          settleNew(draft, payload.id, payload.box);
         }
       },
-      prepare: (fields: ChartFields) => ({ payload: { ...fields, id: newId() } }),
+      prepare: (fields: ChartFields, box: GridBox | null) => ({ payload: { id: newId(), fields, box } }),
     },
     /** Takes a chart back from the editor, new or changed, with the results it ran with there. */
     chartChangedInEditor: {
       reducer(
         state,
-        { payload }: PayloadAction<{ id: string; isNew: boolean; fields: ChartFields; result: QueryResult | null }>,
+        {
+          payload,
+        }: PayloadAction<{
+          id: string;
+          isNew: boolean;
+          fields: ChartFields;
+          result: QueryResult | null;
+          box: GridBox | null;
+        }>,
       ) {
         const draft = state.draft;
         if (!draft) {
@@ -517,11 +545,8 @@ const dashboardSlice = createSlice({
           // Its filters may have gone, or changed kind.
           pruneLinks(draft);
         } else if (payload.isNew) {
-          draft.charts.push({
-            ...payload.fields,
-            id: payload.id,
-            place: placeAtBottom(placedOn(draft), newWidth, newHeight),
-          });
+          draft.charts.push({ ...payload.fields, id: payload.id, place: unplaced(newWidth, newHeight) });
+          settleNew(draft, payload.id, payload.box);
         } else {
           return;
         }
@@ -531,8 +556,14 @@ const dashboardSlice = createSlice({
           delete state.runs[payload.id];
         }
       },
-      prepare: (chartId: string | null, fields: ChartFields, result: QueryResult | null) => ({
-        payload: { id: chartId ?? newId(), isNew: chartId === null, fields, result },
+      /** A new chart has no id yet, and may have a box of the grid to go in. */
+      prepare: (
+        chartId: string | null,
+        fields: ChartFields,
+        result: QueryResult | null,
+        box: GridBox | null = null,
+      ) => ({
+        payload: { id: chartId ?? newId(), isNew: chartId === null, fields, result, box },
       }),
     },
     chartRemoved(state, { payload }: PayloadAction<string>) {

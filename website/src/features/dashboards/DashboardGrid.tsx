@@ -1,11 +1,13 @@
-import { Box, Stack } from '@mantine/core';
+import { ActionIcon, Box, Menu, Stack } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -16,10 +18,12 @@ import {
   floatUp,
   gap,
   pixelHeight,
+  placeAt,
   readingOrder,
   rowHeight,
   rowsUsed,
   stackBelow,
+  type GridBox,
   type Place,
   type Placed,
 } from './layout';
@@ -45,6 +49,8 @@ interface Props<T extends Placed> {
   items: T[];
   /** Given in edit mode, to move or resize an item. */
   onPlace?: (id: string, place: Place) => void;
+  /** Given in edit mode: the items of the menu that adds something in an empty box. */
+  addMenu?: (box: GridBox) => ReactNode;
   /** Whether an item is as tall as what's in it when stacked, rather than as its place. */
   fitsContent?: (item: T) => boolean;
   children: (item: T, handles: Handles | null) => ReactNode;
@@ -72,6 +78,8 @@ function moved(d: Drag, x: number, y: number): Drag {
 
 /** Empty rows shown below the charts in edit mode, to drag charts into. */
 const roomBelow = 6;
+/** Rows shown when there's nothing on the grid. */
+const emptyRows = 12;
 /** How near the window's top or bottom the pointer scrolls the page while dragging. */
 const scrollEdge = 64;
 /** The app's header, which covers the top of the page. */
@@ -100,11 +108,16 @@ const keySteps: Record<string, [number, number]> = {
  *
  * In edit mode, each box's handles move or resize it with the pointer or the
  * arrow keys. While dragging, the box follows the pointer, and a shadow shows
- * where it will land.
+ * where it will land. Pointing at an empty box shows a plus sign there, which
+ * opens a menu of what to add.
  */
-export function DashboardGrid<T extends Placed>({ items, onPlace, fitsContent, children }: Props<T>) {
+export function DashboardGrid<T extends Placed>({ items, onPlace, addMenu, fitsContent, children }: Props<T>) {
   const { ref, width } = useElementSize();
   const [drag, setDrag] = useState<Drag | null>(null);
+  /** The empty box with the plus sign, which stays there while its menu is open. */
+  const [plus, setPlus] = useState<(GridBox & { open: boolean }) | null>(null);
+  // Whether a press on the grid only closes the menu, or stops writing.
+  const pressCloses = useRef(false);
   const dragging = drag !== null;
   const px = drag?.px ?? 0;
   const py = drag?.py ?? 0;
@@ -142,6 +155,24 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, fitsContent, c
     () => (drag ? arrange(items, drag.id, snap(drag, columnStep, rowStep)) : floatUp(items)),
     [items, drag, columnStep, rowStep],
   );
+
+  /** The empty box under the pointer, if there is one that something fits in. */
+  const emptyBox = (event: MouseEvent<HTMLElement>): GridBox | null => {
+    const grid = event.currentTarget;
+    const target = event.target as Element;
+    // The menu isn't inside the grid on the page, though its events come here too.
+    if (!addMenu || drag || !grid.contains(target) || target.closest('[data-grid-item]')) {
+      return null;
+    }
+    const { left, top } = grid.getBoundingClientRect();
+    const box = {
+      column: Math.min(columns - 1, Math.floor((event.clientX - left) / columnStep)),
+      row: Math.floor((event.clientY - top) / rowStep),
+    };
+    return placeAt(placed, box, { width: columns, height: 1 }) && box;
+  };
+  const writingIn = (grid: HTMLElement) =>
+    document.activeElement instanceof HTMLTextAreaElement && grid.contains(document.activeElement);
 
   const handles = (item: T): Handles | null => {
     if (!onPlace || stacked) {
@@ -215,7 +246,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, fitsContent, c
   });
   const dragged = drag && placed.find((item) => item.id === drag.id);
   // In edit mode, each cell has a faint outline, with empty rows below the charts to drag them into.
-  const cellRows = onPlace ? rowsUsed(placed) + roomBelow : 0;
+  const cellRows = onPlace ? (items.length === 0 ? emptyRows : rowsUsed(placed) + roomBelow) : 0;
   const cells: ReactNode[] = [];
   for (let r = 0; r < cellRows; r++) {
     for (let c = 0; c < columns; c++) {
@@ -246,8 +277,41 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, fitsContent, c
         gap,
         userSelect: drag ? 'none' : undefined,
       }}
+      onPointerMove={(event) => {
+        // A touch has no hover: tapping opens the menu.
+        if (plus?.open || event.pointerType === 'touch') {
+          return;
+        }
+        const box = writingIn(event.currentTarget) ? null : emptyBox(event);
+        if (box?.column !== plus?.column || box?.row !== plus?.row) {
+          setPlus(box && { ...box, open: false });
+        }
+      }}
+      onPointerLeave={() => setPlus((p) => (p?.open ? p : null))}
+      onPointerDown={(event) => {
+        pressCloses.current = plus?.open === true || writingIn(event.currentTarget);
+      }}
+      onClick={(event) => {
+        const box = pressCloses.current ? null : emptyBox(event);
+        if (box) {
+          setPlus({ ...box, open: true });
+        }
+      }}
     >
       {cells}
+      {addMenu && plus && !drag && (
+        <Box style={area({ ...plus, width: 1, height: 1 })}>
+          <Menu opened={plus.open} onChange={(open) => !open && setPlus(null)} position="bottom-start">
+            <Menu.Target>
+              {/* The grid takes its click. It isn't reached with Tab, since Add does the same. */}
+              <ActionIcon variant="light" w="100%" h="100%" miw={0} mih={0} tabIndex={-1} aria-label="Add here">
+                +
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>{addMenu(plus)}</Menu.Dropdown>
+          </Menu>
+        </Box>
+      )}
       {dragged && (
         <Box
           aria-hidden
@@ -278,7 +342,7 @@ export function DashboardGrid<T extends Placed>({ items, onPlace, fitsContent, c
           follow.opacity = 0.9;
         }
         return (
-          <Box key={item.id} miw={0} mih={0} pos="relative" style={{ ...area(item.place), ...follow }}>
+          <Box key={item.id} data-grid-item miw={0} mih={0} pos="relative" style={{ ...area(item.place), ...follow }}>
             {children(item, handles(item))}
           </Box>
         );

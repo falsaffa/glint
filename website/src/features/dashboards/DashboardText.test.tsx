@@ -150,6 +150,24 @@ test('text is duplicated and removed', async () => {
   expect([input.charts[0].place.row, input.texts[0].place.row]).toEqual([0, 12]);
 });
 
+test('Save as… copies text', async () => {
+  const { ConnectError, Code } = await import('@connectrpc/connect');
+  api.updateDashboard.mockRejectedValue(new ConnectError('Someone else saved this dashboard.', Code.Aborted));
+  api.createDashboard.mockReset().mockResolvedValue({ dashboard: { id: 'b2' } });
+  api.listFolders.mockResolvedValue({
+    folders: [{ id: 'f', name: 'Finance', parentId: '', private: false, myFolder: false, access: FolderAccess.ADMIN }],
+  });
+  await edit();
+  fireEvent.click(button('Edit Targets'));
+  fireEvent.change(box(), { target: { value: 'Mine' } });
+  fireEvent.click(button('Save'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Save as…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Save as a new dashboard' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.createDashboard).toHaveBeenCalled());
+  expect(api.createDashboard.mock.lastCall![0].input.texts).toEqual([text('t', 'Mine', 0)]);
+});
+
 test('empty text says so, and isn’t a change or saved', async () => {
   await edit();
   fireEvent.keyDown(await addText(), { key: 'Escape' });
@@ -214,4 +232,81 @@ test('text is called by the start of its first line', () => {
   expect(textName('---\n> Quote')).toBe('Quote');
   expect(textName(' \n')).toBe('Empty text');
   expect(textName('A very long first line that goes on for much too long')).toBe('A very long first line that goes on for…');
+});
+
+// Before the page has a width, a column and a row are about 33 pixels, gap included.
+const grid = () => screen.getAllByTestId('grid-cell')[0]!.parentElement!;
+const over = (column: number, row: number) => ({ clientX: column * 32.75 + 10, clientY: row * 33 + 10 });
+const plus = () => screen.queryByRole('button', { name: 'Add here' });
+async function menuAt(column: number, row: number) {
+  fireEvent.pointerMove(grid(), over(column, row));
+  fireEvent.pointerDown(plus()!, over(column, row));
+  fireEvent.click(plus()!, over(column, row));
+  await screen.findByRole('menuitem', { name: 'Text' });
+}
+
+test('pointing at an empty box shows a plus sign, which adds text there', async () => {
+  await edit();
+  // On the text and the chart there's none.
+  fireEvent.pointerMove(grid(), over(3, 1));
+  expect(plus()).toBeNull();
+  fireEvent.pointerMove(grid(), over(20, 6));
+  expect(plus()!.parentElement!.style.gridColumn).toBe('21 / span 1');
+  expect(plus()!.tabIndex).toBe(-1);
+  fireEvent.pointerLeave(grid());
+  expect(plus()).toBeNull();
+
+  await menuAt(20, 6);
+  // It stays while its menu is open.
+  fireEvent.pointerMove(grid(), over(25, 8));
+  expect(plus()!.parentElement!.style.gridColumn).toBe('21 / span 1');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+  const writing = await screen.findByRole('textbox', { name: 'Markdown of Empty text' });
+  expect(document.activeElement).toBe(writing);
+  fireEvent.change(writing, { target: { value: 'Beside' } });
+  const input = await save();
+  // It floats up to the top of the gap, and the chart beside it stays.
+  expect(input.texts[1].place).toEqual({ column: 20, row: 4, width: 12, height: 4 });
+  expect(input.charts[0].place).toEqual({ column: 0, row: 4, width: 16, height: 12 });
+});
+
+test('closing the grid’s menu adds nothing, and nor does the click that ends writing', async () => {
+  await edit();
+  await menuAt(20, 6);
+  fireEvent.pointerDown(grid(), over(25, 8));
+  fireEvent.mouseDown(grid(), over(25, 8));
+  fireEvent.click(grid(), over(25, 8));
+  await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
+
+  fireEvent.click(button('Edit Targets'));
+  fireEvent.pointerMove(grid(), over(20, 6));
+  expect(plus()).toBeNull();
+  fireEvent.pointerDown(grid(), over(20, 6));
+  act(() => (document.activeElement as HTMLElement).blur());
+  fireEvent.click(grid(), over(20, 6));
+  expect(screen.queryByRole('menuitem')).toBeNull();
+  expect(button('Save').hasAttribute('disabled')).toBe(true);
+});
+
+test('an empty dashboard is filled from its grid, with a tap too', async () => {
+  api.getDashboard.mockResolvedValue(dashboard([]));
+  open();
+  expect(await screen.findByText('This dashboard is empty.')).toBeTruthy();
+  expect(screen.queryAllByTestId('grid-cell')).toHaveLength(0);
+  fireEvent.click(button('Edit'));
+  expect(await screen.findByText(/Click anywhere on the grid/)).toBeTruthy();
+  // A tap doesn't hover first.
+  fireEvent.pointerDown(grid(), over(4, 3));
+  fireEvent.click(grid(), over(4, 3));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Text' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: /^Markdown/ }), { target: { value: 'First' } });
+  expect((await save()).texts[0].place).toEqual({ column: 4, row: 0, width: 28, height: 4 });
+});
+
+test('nothing is offered outside edit mode', async () => {
+  open();
+  const place = (await screen.findByRole('group', { name: 'Targets' })).parentElement!.parentElement!;
+  fireEvent.pointerMove(place, over(20, 6));
+  fireEvent.click(place, over(20, 6));
+  expect(plus()).toBeNull();
 });

@@ -125,3 +125,46 @@ export function arrange<T extends Placed>(items: T[], id: string, place: Place):
 export function placeAtBottom(items: Placed[], width: number, height: number, least = minHeight): Place {
   return clampPlace({ column: 0, row: rowsUsed(items), width, height }, least);
 }
+
+/** One box of the grid. */
+export interface GridBox {
+  column: number;
+  row: number;
+}
+
+/**
+ * Where something new goes when it's added from an empty box: its top left
+ * corner there, narrowed to the room to its right, so that nothing beside it
+ * is pushed aside. With too little room, it starts further left. Null if the
+ * box isn't empty, or the gap it's in is too narrow for anything.
+ */
+export function placeAt(
+  items: Placed[],
+  { column, row }: GridBox,
+  { width, height }: { width: number; height: number },
+): Place | null {
+  if (column < 0 || column >= columns || row < 0) {
+    return null;
+  }
+  // The empty stretch of the box's row that the box is in.
+  let left = 0;
+  let right = columns;
+  for (const { place } of items) {
+    if (row < place.row || row >= place.row + place.height) {
+      continue;
+    }
+    const end = place.column + place.width;
+    if (end <= column) {
+      left = Math.max(left, end);
+    } else if (place.column > column) {
+      right = Math.min(right, place.column);
+    } else {
+      return null;
+    }
+  }
+  if (right - left < minWidth) {
+    return null;
+  }
+  const start = Math.min(column, right - minWidth);
+  return { column: start, row, width: Math.min(width, right - start), height };
+}

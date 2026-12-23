@@ -57,7 +57,7 @@ import {
   toInput,
   type Dashboard,
 } from './dashboardSlice';
-import { stackBelow } from './layout';
+import { stackBelow, type GridBox } from './layout';
 import { TextSection } from './TextSection';
 
 type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | null;
@@ -77,6 +77,8 @@ export function DashboardPage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Where a chart being chosen goes, if it's being added from the grid. */
+  const [pickFor, setPickFor] = useState<GridBox | null>(null);
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
   /** The text being written now, if any is. */
   const [writing, setWriting] = useState<string | null>(null);
@@ -234,13 +236,14 @@ export function DashboardPage() {
     }
   };
   const close = () => setDialog(null);
-  const add = (what: Addition) => {
+  const add = (what: Addition, box: GridBox | null = null) => {
     if (what === 'new-chart') {
-      void navigate(`/dashboards/${dashboardId}/charts/new`);
+      void navigate(`/dashboards/${dashboardId}/charts/new`, { state: { box } });
     } else if (what === 'copy-chart') {
+      setPickFor(box);
       setDialog('pick');
     } else {
-      setWriting(dispatch(textAdded()).payload.id);
+      setWriting(dispatch(textAdded(box)).payload.id);
     }
   };
 
@@ -296,7 +299,7 @@ export function DashboardPage() {
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                <AddItems draft={draft} onAdd={add} />
+                <AddItems draft={draft} onAdd={(what) => add(what)} />
               </Menu.Dropdown>
             </Menu>
             <Menu position="bottom-end">
@@ -357,7 +360,12 @@ export function DashboardPage() {
         onSettingsFor={setSettingsFor}
         onValueChange={rerunLinked}
       />
-      {items.length === 0 ? (
+      {items.length === 0 && draft && !narrow && (
+        <Text c="dimmed" size="sm">
+          This dashboard is empty. Click anywhere on the grid to add a chart or text.
+        </Text>
+      )}
+      {items.length === 0 && (!draft || narrow) ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
             {draft ? 'This dashboard is empty. Add a chart or text with Add.' : 'This dashboard is empty.'}
@@ -367,6 +375,7 @@ export function DashboardPage() {
         <DashboardGrid
           items={items}
           onPlace={draft ? (id, place) => dispatch(itemPlaced({ id, place })) : undefined}
+          addMenu={draft ? (box) => <AddItems draft={draft} onAdd={(what) => add(what, box)} /> : undefined}
           fitsContent={(item) => item.kind === 'text'}
         >
           {(item, handles) => {
@@ -451,7 +460,7 @@ export function DashboardPage() {
         </Modal>
       )}
       {dialog === 'copy' && draft && <SaveAsDialog draft={draft} onClose={close} />}
-      {dialog === 'pick' && <CopyChartDialog onClose={close} />}
+      {dialog === 'pick' && <CopyChartDialog box={pickFor} onClose={close} />}
     </Stack>
   );
 }
