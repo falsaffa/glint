@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   runChart: vi.fn(),
   findFilters: vi.fn(),
   listFolders: vi.fn(),
+  listShared: vi.fn(() => Promise.resolve({ items: [] as object[] })),
   getChart: vi.fn(),
   createChart: vi.fn(),
   updateChart: vi.fn(),
@@ -349,7 +350,7 @@ test('a Viewer sees a chart and its filters, but no SQL, chart editor, or Save',
 });
 
 test('an Editor with Viewer access sees the SQL, read-only, and no Save', async () => {
-  api.getChart.mockResolvedValue({ chart: stored({ access: FolderAccess.VIEWER }) });
+  api.getChart.mockResolvedValue({ chart: stored({ access: FolderAccess.VIEWER, folderAccess: FolderAccess.VIEWER }) });
   renderAs('editor', '/charts/k1');
   expect(await screen.findByRole('heading', { name: 'Totals' })).toBeTruthy();
   expect(screen.getByText(/you have Viewer access to its folder/)).toBeTruthy();

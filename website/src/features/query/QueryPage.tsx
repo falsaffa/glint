@@ -28,6 +28,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { BackLink, BackToFolder } from '../../components/BackLink';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
+import { ShareButton } from '../folders/ShareButton';
 import { atLeast } from '../folders/foldersSlice';
 import { useRole } from '../session/useRole';
 import { AddConnection } from '../connections/AddConnection';
@@ -524,6 +525,7 @@ export function Workspace({
           {dashboardControls ?? (
             <>
               {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+              {saved && <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />}
               <Suspense fallback={<Button disabled>Save</Button>}>
                 <SaveControls connectionId={connectionId} />
               </Suspense>
@@ -642,9 +644,14 @@ function ChartViewer() {
           <Text size="xs" c="dimmed" mt={4}>
             {role === 'viewer'
               ? 'You can view this chart and change its filters.'
-              : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
+              : saved.folderAccess === 'none'
+                ? 'You can view this chart, but not change it: it was shared with you as Viewer.'
+                : 'You can view this chart, but not change it: you have Viewer access to its folder.'}
           </Text>
         </div>
+        <Box ml="auto">
+          <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />
+        </Box>
       </Group>
       {!connectionId && (
         <Alert color="yellow" py="xs">

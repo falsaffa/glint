@@ -159,26 +159,28 @@ type Preview = { to: string; changes: AccessChange[] | null; error: string | nul
 function usePreview(moving: Moving, to: string | null) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const { folderId, from } = moving;
+  const itemKind = moving.item?.kind;
+  const itemId = moving.item?.id;
   useEffect(() => {
     if (to === null) {
       return;
     }
     let current = true;
-    previewMove({ folderId, from }, to).then(
+    previewMove({ folderId, item: itemKind && itemId ? { kind: itemKind, id: itemId } : undefined, from }, to).then(
       (changes) => current && setPreview({ to, changes, error: null }),
       (failure: unknown) => current && setPreview({ to, changes: null, error: errorMessage(failure) }),
     );
     return () => {
       current = false;
     };
-  }, [folderId, from, to]);
+  }, [folderId, itemKind, itemId, from, to]);
   return preview?.to === to ? preview : null;
 }
 
 interface MoveDialogProps {
   folders: Folder[];
-  /** What's moving. For a folder, it can't move into itself. */
-  item: { name: string; folderId?: string; parentId: string | null };
+  /** What's moving. For a folder, it can't move into itself. A chart or dashboard keeps its own grants. */
+  item: { name: string; folderId?: string; shared?: Moving['item']; parentId: string | null };
   /** Whether it can go at the top level. Only folders can, and only if the top-level setting allows it. */
   allowTop: boolean;
   onSubmit: (parentId: string) => Promise<unknown>;
@@ -195,7 +197,7 @@ export function MoveDialog({ folders, item, allowTop, onSubmit, onClose }: MoveD
   ]);
   const unchanged = target !== null && (target === topLevel ? item.parentId === null : target === item.parentId);
   const preview = usePreview(
-    { folderId: item.folderId, from: item.parentId ?? organizationTop },
+    { folderId: item.folderId, item: item.shared, from: item.parentId ?? organizationTop },
     target === null || unchanged ? null : target,
   );
 
