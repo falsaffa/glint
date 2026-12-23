@@ -16,5 +16,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=backend /glint /glint
 COPY --from=website /src/dist /web
 ENV GLINT_HOST=0.0.0.0 GLINT_WEB_DIR=/web
-EXPOSE 1228 1229 1230
+# The website, the API, and MCP. 1229 has only the API, and 1230 only MCP, for
+# those who publish them.
+EXPOSE 1228
 ENTRYPOINT ["/glint"]
