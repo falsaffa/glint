@@ -2,11 +2,12 @@ package filters
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/falsaffa/glint/backend/internal/source"
 )
 
 var newYork, _ = time.LoadLocation("America/New_York")
@@ -20,7 +21,7 @@ func TestApplyingRewritesOnlyTheTargets(t *testing.T) {
 	sql := `SELECT * FROM orders o
 WHERE o.created_at >= '2026-01-01' AND o.created_at < '2026-02-01' AND o.status = 'paid'
 ORDER BY 1`
-	key := Find(sql, orders).Targets[0].Key
+	key := Find(Postgres, sql, orders).Targets[0].Key
 
 	tests := []struct {
 		name   string
@@ -54,7 +55,7 @@ ORDER BY 1`
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			applied, err := Apply(sql, orders, []Value{{Targets: []string{key}, Range: tt.value}}, now, newYork)
+			applied, err := Apply(Postgres, sql, orders, []Value{{Targets: []string{key}, Range: tt.value}}, now, newYork)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,8 +74,8 @@ func TestOneValueCanChangeSeveralTargets(t *testing.T) {
 	sql := `WITH o AS (SELECT * FROM orders WHERE created_at >= '2026-01-01'),
 r AS (SELECT * FROM refunds WHERE created_at BETWEEN '2026-01-01' AND '2026-01-31')
 SELECT * FROM o, r WHERE o.created_at < now()`
-	found := Find(sql, orders).Targets
-	applied, err := Apply(sql, orders, []Value{
+	found := Find(Postgres, sql, orders).Targets
+	applied, err := Apply(Postgres, sql, orders, []Value{
 		{Targets: []string{found[0].Key, found[1].Key}, Range: since("2026-06-01")},
 	}, now, newYork)
 	if err != nil {
@@ -90,7 +91,7 @@ SELECT * FROM o, r WHERE o.created_at < now()`
 
 func TestValuesThatCantBeApplied(t *testing.T) {
 	sql := `SELECT * FROM orders WHERE created_at >= '2026-01-01'`
-	key := Find(sql, orders).Targets[0].Key
+	key := Find(Postgres, sql, orders).Targets[0].Key
 	tests := map[string][]Value{
 		"A filter's conditions aren't in the SQL any more. Edit the filter, or put the conditions back.": {
 			{Targets: []string{"main/where/updated_at"}, Range: since("2026-01-01")},
@@ -108,17 +109,17 @@ func TestValuesThatCantBeApplied(t *testing.T) {
 		},
 	}
 	for want, values := range tests {
-		_, err := Apply(sql, orders, values, now, newYork)
+		_, err := Apply(Postgres, sql, orders, values, now, newYork)
 		var applyErr *Error
 		if !errors.As(err, &applyErr) || applyErr.Message != want {
 			t.Errorf("got %v, want %q", err, want)
 		}
 	}
 
-	if _, err := Apply(`SELECT * FROM orders WHERE`, orders, []Value{{Targets: []string{key}, Range: since("2026-01-01")}}, now, newYork); err == nil {
+	if _, err := Apply(Postgres, `SELECT * FROM orders WHERE`, orders, []Value{{Targets: []string{key}, Range: since("2026-01-01")}}, now, newYork); err == nil {
 		t.Error("SQL that can't be read can't be filtered")
 	}
-	if applied, err := Apply(`SELECT * FROM orders WHERE`, orders, nil, now, newYork); err != nil || applied.SQL != `SELECT * FROM orders WHERE` {
+	if applied, err := Apply(Postgres, `SELECT * FROM orders WHERE`, orders, nil, now, newYork); err != nil || applied.SQL != `SELECT * FROM orders WHERE` {
 		t.Error("with no values, the SQL runs as written, even if Glint can't read it")
 	}
 }
@@ -146,7 +147,7 @@ func TestPeriodsAreWorkedOutWhenTheyRun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := "[" + format(t, from, pgtype.DateOID) + ", " + format(t, to, pgtype.DateOID) + ")"
+		got := "[" + format(t, from, source.Date) + ", " + format(t, to, source.Date) + ")"
 		if got != tt.want {
 			t.Errorf("%s: got %s, want %s", describeRange(&tt.value), got, tt.want)
 		}
@@ -154,21 +155,29 @@ func TestPeriodsAreWorkedOutWhenTheyRun(t *testing.T) {
 
 	// The last 30 days end now, so they start at this time of day.
 	from, _, _ := Range{Relative: &Relative{Kind: Last, Count: 30, Unit: Day}}.resolve(now, newYork)
-	if got := format(t, from, pgtype.TimestamptzOID); got != "2026-11-21 15:30:00-05:00" {
+	if got := format(t, from, source.Moment); got != "2026-11-21 15:30:00-05:00" {
 		t.Errorf("the last 30 days start at %s", got)
 	}
 }
 
-func format(t *testing.T, e *end, oid uint32) string {
+func format(t *testing.T, e *end, typ source.Type) string {
 	t.Helper()
 	if e == nil {
 		return "…"
 	}
-	s, err := e.param.Format(oid, newYork)
+	v, err := e.param.Format(typ, newYork)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return v.Text
+}
+
+// show writes a parameter's value for comparing, with a list in brackets.
+func show(v source.Value) string {
+	if v.List != nil {
+		return fmt.Sprint(v.List)
+	}
+	return v.Text
 }
 
 func TestParametersMatchTheColumnType(t *testing.T) {
@@ -181,28 +190,28 @@ func TestParametersMatchTheColumnType(t *testing.T) {
 	}
 	tests := []struct {
 		param Param
-		oid   uint32
+		typ   source.Type
 		want  string
 	}{
 		// A day starts at midnight where the data is, which moves with the clocks.
-		{param("2026-03-08"), pgtype.TimestamptzOID, "2026-03-08 00:00:00-05:00"},
-		{param("2026-03-09"), pgtype.TimestamptzOID, "2026-03-09 00:00:00-04:00"},
-		{param("2026-03-08"), pgtype.TimestampOID, "2026-03-08 00:00:00"},
-		{param("2026-03-08"), pgtype.DateOID, "2026-03-08"},
-		{param("2026-07-01T09:30:00"), pgtype.TimestamptzOID, "2026-07-01 09:30:00-04:00"},
-		{param("2026-07-01T09:30:00.25"), pgtype.TimestampOID, "2026-07-01 09:30:00.25"},
+		{param("2026-03-08"), source.Moment, "2026-03-08 00:00:00-05:00"},
+		{param("2026-03-09"), source.Moment, "2026-03-09 00:00:00-04:00"},
+		{param("2026-03-08"), source.Clock, "2026-03-08 00:00:00"},
+		{param("2026-03-08"), source.Date, "2026-03-08"},
+		{param("2026-07-01T09:30:00"), source.Moment, "2026-07-01 09:30:00-04:00"},
+		{param("2026-07-01T09:30:00.25"), source.Clock, "2026-07-01 09:30:00.25"},
 		// A moment with an offset stays the same moment.
-		{param("2026-07-01T23:30:00Z"), pgtype.TimestamptzOID, "2026-07-01 23:30:00Z"},
-		{param("2026-07-01T23:30:00Z"), pgtype.TimestampOID, "2026-07-01 19:30:00"},
-		{param("2026-07-02T01:30:00+02:00"), pgtype.DateOID, "2026-07-01"},
+		{param("2026-07-01T23:30:00Z"), source.Moment, "2026-07-01 23:30:00Z"},
+		{param("2026-07-01T23:30:00Z"), source.Clock, "2026-07-01 19:30:00"},
+		{param("2026-07-02T01:30:00+02:00"), source.Date, "2026-07-01"},
 	}
 	for _, tt := range tests {
-		got, err := tt.param.Format(tt.oid, newYork)
-		if err != nil || got != tt.want {
+		got, err := tt.param.Format(tt.typ, newYork)
+		if err != nil || got.Text != tt.want {
 			t.Errorf("got %q, %v, want %q", got, err, tt.want)
 		}
 	}
-	if _, err := param("2026-01-01").Format(pgtype.TextOID, newYork); err == nil || !strings.Contains(err.Error(), "only filter dates and times") {
+	if _, err := param("2026-01-01").Format(source.Text, newYork); err == nil || !strings.Contains(err.Error(), "only filter dates and times") {
 		t.Errorf("a text column gave %v", err)
 	}
 }
@@ -210,7 +219,7 @@ func TestParametersMatchTheColumnType(t *testing.T) {
 func TestApplyingOtherKinds(t *testing.T) {
 	sql := `SELECT * FROM orders o
 WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_paid AND o.created_at >= '2026-01-01'`
-	found := Find(sql, orders)
+	found := Find(Postgres, sql, orders)
 	keyOf := func(k Kind) string {
 		for _, target := range found.Targets {
 			if target.Kind == k {
@@ -233,13 +242,13 @@ WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_
 			name:   "is one of",
 			value:  Value{Targets: []string{text}, Text: &TextValues{Values: []string{"paid", `a "quoted", {braced} \ value`}}},
 			want:   "WHERE (o.status = ANY($1)) AND o.total >= 10 AND o.total < 100 AND o.is_paid",
-			params: []string{`{"paid","a \"quoted\", {braced} \\ value"}`},
+			params: []string{`[paid a "quoted", {braced} \ value]`},
 		},
 		{
 			name:   "is not one of",
 			value:  Value{Targets: []string{text}, Text: &TextValues{Values: []string{"paid"}, Negated: true}},
 			want:   "WHERE (o.status <> ALL($1)) AND",
-			params: []string{`{"paid"}`},
+			params: []string{"[paid]"},
 		},
 		{
 			name:   "between",
@@ -271,10 +280,10 @@ WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_
 			want:  "AND TRUE AND TRUE AND o.is_paid",
 		},
 	}
-	types := map[Kind]uint32{Text: pgtype.TextArrayOID, Number: pgtype.NumericOID, Boolean: pgtype.BoolOID}
+	types := map[Kind]source.Type{Text: source.Text, Number: source.Decimal, Boolean: source.Bool}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			applied, err := Apply(sql, orders, []Value{tt.value}, now, newYork)
+			applied, err := Apply(Postgres, sql, orders, []Value{tt.value}, now, newYork)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -284,11 +293,11 @@ WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_
 			kind, _ := tt.value.KindOf()
 			var got []string
 			for _, p := range applied.Params {
-				text, err := p.Format(types[kind], newYork)
+				v, err := p.Format(types[kind], newYork)
 				if err != nil {
 					t.Fatal(err)
 				}
-				got = append(got, text)
+				got = append(got, show(v))
 			}
 			if strings.Join(got, "|") != strings.Join(tt.params, "|") {
 				t.Errorf("params %q, want %q", got, tt.params)
@@ -299,7 +308,7 @@ WHERE o.status IN ('paid', 'sent') AND o.total >= 10 AND o.total < 100 AND o.is_
 
 func TestValuesOfTheWrongKindAreRefused(t *testing.T) {
 	sql := `SELECT * FROM orders o WHERE o.status = 'paid' AND o.total > 10 AND o.created_at >= '2026-01-01'`
-	found := Find(sql, orders)
+	found := Find(Postgres, sql, orders)
 	tests := []struct {
 		value Value
 		want  string
@@ -311,7 +320,7 @@ func TestValuesOfTheWrongKindAreRefused(t *testing.T) {
 		{Value{Name: "Status", Targets: []string{found.Targets[0].Key}, Text: &TextValues{}}, "The filter “Status” has no values."},
 	}
 	for _, tt := range tests {
-		_, err := Apply(sql, orders, []Value{tt.value}, now, newYork)
+		_, err := Apply(Postgres, sql, orders, []Value{tt.value}, now, newYork)
 		var e *Error
 		if !errors.As(err, &e) || !strings.Contains(e.Message, tt.want) {
 			t.Errorf("got %v, want %q", err, tt.want)
@@ -322,29 +331,29 @@ func TestValuesOfTheWrongKindAreRefused(t *testing.T) {
 func TestOtherParametersMatchTheColumnType(t *testing.T) {
 	tests := []struct {
 		param Param
-		oid   uint32
+		typ   source.Type
 		want  string
 		err   string
 	}{
-		{Param{kind: number, number: "42"}, pgtype.Int4OID, "42", ""},
-		{Param{kind: number, number: " 9.5 "}, pgtype.NumericOID, "9.5", ""},
-		{Param{kind: number, number: "9.5"}, pgtype.Int4OID, "", "needs a whole number"},
-		{Param{kind: number, number: "99999"}, pgtype.Int2OID, "", "needs a whole number"},
-		{Param{kind: number, number: "NaN"}, pgtype.Float8OID, "", "isn't one"},
-		{Param{kind: boolean, boolean: true}, pgtype.BoolOID, "true", ""},
-		{Param{kind: boolean, boolean: true}, pgtype.TextOID, "", "true or false"},
-		{Param{kind: textList, list: []string{"1", "2"}}, pgtype.Int8ArrayOID, `{"1","2"}`, ""},
-		{Param{kind: textList, list: []string{"1", "x"}}, pgtype.Int8ArrayOID, "", "“x” isn't one"},
-		{Param{kind: textList, list: []string{"6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d4e"}}, pgtype.UUIDArrayOID, `{"6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d4e"}`, ""},
-		{Param{kind: textList, list: []string{"nope"}}, pgtype.UUIDArrayOID, "", "is for IDs"},
-		// An enum's array type is the database's own, so Postgres checks its values.
-		{Param{kind: textList, list: []string{"online"}}, 91234, `{"online"}`, ""},
+		{Param{kind: number, number: "42"}, source.Int32, "42", ""},
+		{Param{kind: number, number: " 9.5 "}, source.Decimal, "9.5", ""},
+		{Param{kind: number, number: "9.5"}, source.Int32, "", "needs a whole number"},
+		{Param{kind: number, number: "99999"}, source.Int16, "", "needs a whole number"},
+		{Param{kind: number, number: "NaN"}, source.Decimal, "", "isn't one"},
+		{Param{kind: boolean, boolean: true}, source.Bool, "true", ""},
+		{Param{kind: boolean, boolean: true}, source.Text, "", "true or false"},
+		{Param{kind: textList, list: []string{"1", "2"}}, source.Int64, "[1 2]", ""},
+		{Param{kind: textList, list: []string{"1", "x"}}, source.Int64, "", "“x” isn't one"},
+		{Param{kind: textList, list: []string{"6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d4e"}}, source.UUID, "[6f1c1e2a-8a51-4bfa-9d0e-1f6a3b9c2d4e]", ""},
+		{Param{kind: textList, list: []string{"nope"}}, source.UUID, "", "is for IDs"},
+		// An enum is the database's own type, so Postgres checks its values.
+		{Param{kind: textList, list: []string{"online"}}, source.Unknown, "[online]", ""},
 	}
 	for _, tt := range tests {
 		tt.param.filter = "The filter “F”"
-		got, err := tt.param.Format(tt.oid, newYork)
+		got, err := tt.param.Format(tt.typ, newYork)
 		switch {
-		case tt.err == "" && (err != nil || got != tt.want):
+		case tt.err == "" && (err != nil || show(got) != tt.want):
 			t.Errorf("%+v: got %q, %v, want %q", tt.param, got, err, tt.want)
 		case tt.err != "" && (err == nil || !strings.Contains(err.Error(), tt.err) || !strings.Contains(err.Error(), "“F”")):
 			t.Errorf("%+v: got %v, want %q", tt.param, err, tt.err)

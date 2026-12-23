@@ -12,6 +12,14 @@ import (
 	pgquery "github.com/wasilibs/go-pgquery"
 )
 
+// Dialect is a database's own kind of SQL.
+type Dialect string
+
+const (
+	Postgres Dialect = "postgres"
+	BigQuery Dialect = "bigquery"
+)
+
 // Kind is what a target's column holds, which says what values a filter on it takes.
 type Kind string
 
@@ -145,7 +153,10 @@ type Tables map[Table]map[string]string
 func Warm() { _, _ = pgquery.Parse("SELECT 1") }
 
 // Find lists the time conditions in sql that a filter can change.
-func Find(sql string, tables Tables) Result {
+func Find(dialect Dialect, sql string, tables Tables) Result {
+	if dialect != Postgres {
+		return Result{Unreadable: "Filters aren't available for this kind of database yet."}
+	}
 	q, reason := read(sql)
 	if q == nil {
 		return Result{Unreadable: reason}

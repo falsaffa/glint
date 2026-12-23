@@ -60,8 +60,8 @@ Read before starting work:
 - An AI app acts as the person who connected it, with their current role and access. Methods that change who has access, and all of Settings, stay hidden from AI apps. Admins turn MCP on or off in Settings › AI, which is checked on every request.
 - AI apps can read and add connections, but never change or delete them. No other method that takes or returns a password or token may be exposed over MCP.
 - AI apps get their access tokens, which are JWTs, from PocketID. Glint only checks them (`backend/internal/auth/apps.go`). The website still uses session tokens.
-- All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
-- Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
+- All access to a customer's database goes through the Glint server, and only the packages in `backend/internal/source` connect to it. Nothing else may, least of all the browser, and no API may return a stored password.
+- Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - Never store or log rows from a customer's database.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.

@@ -20,6 +20,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
 // Service implements ConnectionService, SchemaService, QueryService, and
@@ -54,13 +55,14 @@ var tableKinds = map[string]glintv1.TableKind{
 }
 
 func toProto(c Connection) *glintv1.Connection {
+	pg := c.Source.(postgres.Config)
 	out := &glintv1.Connection{
-		Id: c.ID, Name: c.Name, Host: c.Source.Host, Port: uint32(c.Source.Port),
-		Database: c.Source.Database, Username: c.Source.Username,
+		Id: c.ID, Name: c.Name, Host: pg.Host, Port: uint32(pg.Port),
+		Database: pg.Database, Username: pg.Username,
 		SyncState: syncStates[c.SyncState], SyncError: c.SyncError, TimeZone: c.TimeZone,
 	}
 	for mode, name := range sslModes {
-		if name == c.Source.SSLMode {
+		if name == pg.SSLMode {
 			out.SslMode = mode
 		}
 	}
@@ -111,10 +113,10 @@ func (s *Service) get(ctx context.Context, id string) (Connection, error) {
 }
 
 // resolve checks the input and fills in the stored password when editing.
-func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (Details, source.Config, error) {
+func (s *Service) resolve(ctx context.Context, id string, in *glintv1.ConnectionInput) (Details, postgres.Config, error) {
 	name := strings.TrimSpace(in.GetName())
 	d := Details{Name: name, TimeZone: cmp.Or(strings.TrimSpace(in.GetTimeZone()), "UTC")}
-	cfg := source.Config{
+	cfg := postgres.Config{
 		Host:     strings.TrimSpace(in.GetHost()),
 		Port:     uint16(in.GetPort()),
 		Database: in.GetDatabase(),
@@ -152,7 +154,7 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 		return d, cfg, err
 	}
 	if cfg.Password == "" {
-		old := stored.Source
+		old := stored.Source.(postgres.Config)
 		// Otherwise someone could capture the password by pointing the
 		// connection at their own server.
 		if old.Password != "" && (cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode) {
@@ -172,20 +174,20 @@ func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glint
 	if err != nil {
 		return nil, fail("test connection", err)
 	}
-	canWrite, err := source.Test(ctx, cfg)
+	report, err := cfg.Test(ctx)
 	if err != nil {
 		return nil, fail("test connection", err)
 	}
-	return connect.NewResponse(&glintv1.TestConnectionResponse{CanWrite: canWrite}), nil
+	return connect.NewResponse(&glintv1.TestConnectionResponse{CanWrite: report.CanWrite}), nil
 }
 
 // save tests the connection, stores it with write, and starts a sync.
-func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(d Details, cfg source.Config) (string, error)) (*glintv1.Connection, error) {
+func (s *Service) save(ctx context.Context, existingID string, in *glintv1.ConnectionInput, write func(d Details, cfg postgres.Config) (string, error)) (*glintv1.Connection, error) {
 	d, cfg, err := s.resolve(ctx, existingID, in)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := source.Test(ctx, cfg); err != nil {
+	if _, err := cfg.Test(ctx); err != nil {
 		return nil, err
 	}
 	id, err := write(d, cfg)
@@ -209,7 +211,7 @@ func (s *Service) CreateConnection(ctx context.Context, req *connect.Request[gli
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	conn, err := s.save(ctx, "", req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
+	conn, err := s.save(ctx, "", req.Msg.Input, func(d Details, cfg postgres.Config) (string, error) {
 		id := uuid.NewString()
 		return id, s.Store.Create(ctx, id, d, cfg)
 	})
@@ -228,7 +230,7 @@ func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[gli
 	if id == "" {
 		return nil, fail("update connection", ErrNotFound)
 	}
-	conn, err := s.save(ctx, id, req.Msg.Input, func(d Details, cfg source.Config) (string, error) {
+	conn, err := s.save(ctx, id, req.Msg.Input, func(d Details, cfg postgres.Config) (string, error) {
 		return id, s.Store.Update(ctx, id, d, cfg)
 	})
 	if err != nil {
@@ -365,7 +367,7 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 	sql, params, err := s.applyFilters(ctx, conn, sql, values)
 	var result *source.Result
 	if err == nil {
-		result, err = source.Query(ctx, conn.Source, sql, params, s.Limits)
+		result, err = conn.Source.Query(ctx, sql, params, s.Limits)
 	}
 	var (
 		queryErr  *source.QueryError

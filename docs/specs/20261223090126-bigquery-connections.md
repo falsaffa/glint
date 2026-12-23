@@ -1,6 +1,6 @@
 # BigQuery connections
 
-Status: Approved. Step 1 is done, and steps 2 to 5 haven't been started
+Status: Approved. Steps 3 to 5 are being built
 
 ## Goal
 
@@ -171,7 +171,7 @@ The schema tables already fit.
 Each step is its own branch.
 
 1. (Done) **Test the token.** Google refuses writes with a read-only token, so queries need no extra dry run.
-2. **Room for two.** The interface, the migration, and shared parameter types, with Postgres working exactly as before.
+2. (Done) **Room for two.** The interface, the migration, and shared parameter types, with Postgres working exactly as before.
 3. **Connecting.** The key, the form, the connection test, and the schema.
 4. **Querying.** Running, limits, cancelling, errors, the editor, and charts. BigQuery is usable from here, without filters.
 5. **Filters.** The GoogleSQL reader, and lists of values.

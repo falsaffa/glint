@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	pgquery "github.com/wasilibs/go-pgquery"
+
+	"github.com/falsaffa/glint/backend/internal/source"
 )
 
 // Value is what to use in place of what some targets' SQL says. It holds one
@@ -102,11 +103,11 @@ const (
 // The SQL changes only where those targets' conditions are. Values become
 // parameters, never SQL. Relative periods are worked out from now in loc, and
 // tables must be what was given to Find.
-func Apply(sql string, tables Tables, values []Value, now time.Time, loc *time.Location) (Applied, error) {
+func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.Time, loc *time.Location) (Applied, error) {
 	if len(values) == 0 {
 		return Applied{SQL: sql}, nil
 	}
-	found := Find(sql, tables)
+	found := Find(dialect, sql, tables)
 	if found.Unreadable != "" {
 		return Applied{}, &Error{Message: found.Unreadable}
 	}
@@ -367,90 +368,59 @@ func parseParam(s string) (Param, error) {
 	return Param{kind: clock, t: t}, err
 }
 
-// Format writes the parameter for a column of type oid, as Postgres reads it.
-// Dates and clock times are in loc.
-func (p Param) Format(oid uint32, loc *time.Location) (string, error) {
+// Format writes the parameter for a column of a type, or for a text list, of
+// its elements' type. Dates and clock times are in loc.
+func (p Param) Format(typ source.Type, loc *time.Location) (source.Value, error) {
 	switch p.kind {
 	case textList:
-		return p.formatList(oid)
-	case number:
-		return p.formatNumber(oid, p.number)
-	case boolean:
-		if oid != pgtype.BoolOID {
-			return "", failf("%s is true or false, and its column holds something else.", p.filter)
+		for _, v := range p.list {
+			if err := p.checkText(typ, v); err != nil {
+				return source.Value{}, err
+			}
 		}
-		return strconv.FormatBool(p.boolean), nil
+		return source.Value{List: p.list}, nil
+	case number:
+		text, err := p.formatNumber(typ, p.number)
+		return source.Value{Text: text}, err
+	case boolean:
+		if typ != source.Bool {
+			return source.Value{}, failf("%s is true or false, and its column holds something else.", p.filter)
+		}
+		return source.Value{Text: strconv.FormatBool(p.boolean)}, nil
 	}
 	wall := p.t
 	if p.kind == moment {
 		wall = p.t.In(loc)
 	}
-	switch oid {
-	case pgtype.DateOID:
-		return wall.Format(time.DateOnly), nil
-	case pgtype.TimestampOID:
-		return wall.Format("2006-01-02 15:04:05.999999"), nil
-	case pgtype.TimestamptzOID:
+	switch typ {
+	case source.Date:
+		return source.Value{Text: wall.Format(time.DateOnly)}, nil
+	case source.Clock:
+		return source.Value{Text: wall.Format("2006-01-02 15:04:05.999999")}, nil
+	case source.Moment:
 		at := p.t
 		if p.kind != moment {
 			at = time.Date(wall.Year(), wall.Month(), wall.Day(), wall.Hour(), wall.Minute(), wall.Second(), wall.Nanosecond(), loc)
 		}
-		return at.Format("2006-01-02 15:04:05.999999Z07:00"), nil
+		return source.Value{Text: at.Format("2006-01-02 15:04:05.999999Z07:00")}, nil
 	}
-	return "", failf("Glint can only filter dates and times, and one of the filtered columns holds something else.")
+	return source.Value{}, failf("Glint can only filter dates and times, and one of the filtered columns holds something else.")
 }
 
-// formatList writes a text list as an array of the column's type, whatever
-// that is: text, varchar, uuid, an enum, or a number. Each value is quoted,
-// so a comma or brace in one stays part of it.
-func (p Param) formatList(oid uint32) (string, error) {
-	element, known := arrayElements[oid]
-	var b strings.Builder
-	b.WriteByte('{')
-	for i, v := range p.list {
-		if known {
-			if _, err := p.formatNumberOrText(element, v); err != nil {
-				return "", err
-			}
-		}
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteByte('"')
-		b.WriteString(strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v))
-		b.WriteByte('"')
-	}
-	b.WriteByte('}')
-	return b.String(), nil
-}
-
-// arrayElements gives the element type of the array types whose values
-// Glint checks itself. Postgres checks the rest, such as enums.
-var arrayElements = map[uint32]uint32{
-	pgtype.Int2ArrayOID:    pgtype.Int2OID,
-	pgtype.Int4ArrayOID:    pgtype.Int4OID,
-	pgtype.Int8ArrayOID:    pgtype.Int8OID,
-	pgtype.NumericArrayOID: pgtype.NumericOID,
-	pgtype.Float4ArrayOID:  pgtype.Float4OID,
-	pgtype.Float8ArrayOID:  pgtype.Float8OID,
-	pgtype.UUIDArrayOID:    pgtype.UUIDOID,
-	pgtype.TextArrayOID:    pgtype.TextOID,
-	pgtype.VarcharArrayOID: pgtype.VarcharOID,
-	pgtype.BPCharArrayOID:  pgtype.BPCharOID,
-}
-
-// formatNumberOrText checks one value of a list against its element type.
-func (p Param) formatNumberOrText(oid uint32, v string) (string, error) {
-	switch oid {
-	case pgtype.UUIDOID:
+// checkText checks one value of a text list, whose column can hold text, an
+// ID, or a number. The database checks other types, such as enums.
+func (p Param) checkText(typ source.Type, v string) error {
+	switch typ {
+	case source.Text, source.Unknown:
+		return nil
+	case source.UUID:
 		if !uuidPattern.MatchString(v) {
-			return "", failf("%s is for IDs, and “%s” isn't one.", p.filter, v)
+			return failf("%s is for IDs, and “%s” isn't one.", p.filter, v)
 		}
-		return v, nil
-	case pgtype.TextOID, pgtype.VarcharOID, pgtype.BPCharOID:
-		return v, nil
+		return nil
 	}
-	return p.formatNumber(oid, v)
+	_, err := p.formatNumber(typ, v)
+	return err
 }
 
 // decimal is a number as people write it: 12, -3.5, .5, or 1e6.
@@ -460,9 +430,9 @@ var uuidPattern = regexp.MustCompile(`^\{?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-
 
 // formatNumber checks a number against the column's type, and writes it as
 // written. A column of another type, such as text, gets it as written.
-func (p Param) formatNumber(oid uint32, v string) (string, error) {
+func (p Param) formatNumber(typ source.Type, v string) (string, error) {
 	v = strings.TrimSpace(v)
-	bits := map[uint32]int{pgtype.Int2OID: 16, pgtype.Int4OID: 32, pgtype.Int8OID: 64}[oid]
+	bits := map[source.Type]int{source.Int16: 16, source.Int32: 32, source.Int64: 64}[typ]
 	switch {
 	case bits > 0:
 		if _, err := strconv.ParseInt(v, 10, bits); err != nil {
@@ -471,7 +441,7 @@ func (p Param) formatNumber(oid uint32, v string) (string, error) {
 			}
 			return "", failf("%s needs a whole number in its column's range, and “%s” isn't one.", p.filter, v)
 		}
-	case oid == pgtype.NumericOID || oid == pgtype.Float4OID || oid == pgtype.Float8OID:
+	case typ == source.Decimal:
 		if !decimal.MatchString(v) {
 			return "", failf("%s needs a number, and “%s” isn't one.", p.filter, v)
 		}

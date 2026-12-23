@@ -12,6 +12,7 @@ import (
 
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
 var (
@@ -28,12 +29,12 @@ const (
 	SyncFailed    SyncState = "failed"
 )
 
-// Connection is a stored connection. Its source config includes the decrypted
-// password, so never log one or return it from the API as it is.
+// Connection is a stored connection. Its source includes the decrypted
+// password or key, so never log one or return it from the API as it is.
 type Connection struct {
 	ID        string
 	Name      string
-	Source    source.Config
+	Source    source.Database
 	SyncState SyncState
 	SyncError string
 	SyncedAt  *time.Time
@@ -57,25 +58,27 @@ func NewStore(pool *pgxpool.Pool, box *secret.Box) *Store {
 	return &Store{pool: pool, box: box}
 }
 
-const connectionColumns = `id, name, host, port, database_name, username, password_encrypted, ssl_mode, sync_state, sync_error, synced_at, time_zone`
+const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode, sync_state, sync_error, synced_at, time_zone`
 
 func (s *Store) scan(row pgx.Row) (Connection, error) {
 	var (
 		c      Connection
+		pg     postgres.Config
 		sealed []byte
 	)
-	err := row.Scan(&c.ID, &c.Name, &c.Source.Host, &c.Source.Port, &c.Source.Database, &c.Source.Username,
-		&sealed, &c.Source.SSLMode, &c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone)
+	err := row.Scan(&c.ID, &c.Name, &pg.Host, &pg.Port, &pg.Database, &pg.Username,
+		&sealed, &pg.SSLMode, &c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
 	if err != nil {
 		return Connection{}, err
 	}
-	c.Source.Password, err = s.box.Open(sealed, c.ID)
+	pg.Password, err = s.box.Open(sealed, c.ID)
 	if err != nil {
 		return Connection{}, fmt.Errorf("password of connection %s: %w", c.ID, err)
 	}
+	c.Source = pg
 	return c, nil
 }
 
@@ -92,9 +95,9 @@ func (s *Store) List(ctx context.Context) ([]Connection, error) {
 }
 
 // Create saves a new connection, with its first sync pending.
-func (s *Store) Create(ctx context.Context, id string, d Details, cfg source.Config) error {
+func (s *Store) Create(ctx context.Context, id string, d Details, cfg postgres.Config) error {
 	_, err := s.pool.Exec(ctx, `
-		INSERT INTO connections (id, name, host, port, database_name, username, password_encrypted, ssl_mode, time_zone)
+		INSERT INTO connections (id, name, host, port, database_name, username, secret_encrypted, ssl_mode, time_zone)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		id, d.Name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode, d.TimeZone)
 	return nameTaken(err)
@@ -102,10 +105,10 @@ func (s *Store) Create(ctx context.Context, id string, d Details, cfg source.Con
 
 // Update saves new details and marks a sync as pending, even if one is running:
 // that one read the old database, and SaveSchema will discard it.
-func (s *Store) Update(ctx context.Context, id string, d Details, cfg source.Config) error {
+func (s *Store) Update(ctx context.Context, id string, d Details, cfg postgres.Config) error {
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE connections
-		SET name = $2, host = $3, port = $4, database_name = $5, username = $6, password_encrypted = $7,
+		SET name = $2, host = $3, port = $4, database_name = $5, username = $6, secret_encrypted = $7,
 			ssl_mode = $8, time_zone = $9, sync_state = 'pending', sync_error = '', updated_at = now()
 		WHERE id = $1`,
 		id, d.Name, cfg.Host, cfg.Port, cfg.Database, cfg.Username, s.box.Seal(cfg.Password, id), cfg.SSLMode, d.TimeZone)

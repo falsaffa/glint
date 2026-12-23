@@ -93,7 +93,7 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 	}
 	query := valuesSQL(*target.Source, MaxFilterValues+1)
 	limits := source.Limits{Duration: 5 * time.Second, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
-	result, err := source.Query(ctx, conn.Source, query, nil, limits)
+	result, err := conn.Source.Query(ctx, query, nil, limits)
 	var queryErr *source.QueryError
 	if errors.As(err, &queryErr) {
 		return nil, tell(connect.CodeFailedPrecondition, "Glint couldn't read this column's values: "+queryErr.Message)
@@ -212,17 +212,21 @@ func TimeRangeToProto(r *filters.Range) *glintv1.TimeRange {
 // FindTargets reads sql for the conditions a filter can change, using the
 // connection's synced schema. An empty connectionID reads it without one.
 func (s *Service) FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error) {
-	var tables filters.Tables
+	var (
+		tables  filters.Tables
+		dialect = filters.Postgres
+	)
 	if connectionID != "" {
-		if _, err := s.get(ctx, connectionID); err != nil {
+		conn, err := s.get(ctx, connectionID)
+		if err != nil {
 			return filters.Result{}, err
 		}
-		var err error
+		dialect = conn.dialect()
 		if tables, err = s.tables(ctx, connectionID); err != nil {
 			return filters.Result{}, err
 		}
 	}
-	return filters.Find(sql, tables), nil
+	return filters.Find(dialect, sql, tables), nil
 }
 
 // tables are the column types of a connection's synced schema, for filters.
@@ -242,9 +246,12 @@ func (s *Service) tables(ctx context.Context, connectionID string) (filters.Tabl
 	return tables, nil
 }
 
+// dialect is the kind of SQL a connection takes.
+func (c Connection) dialect() filters.Dialect { return filters.Postgres }
+
 // applyFilters puts filter values into sql. Values become parameters, which
-// are written once Postgres says what type each column is.
-func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string, values []*glintv1.FilterValue) (string, source.Params, error) {
+// are written once the database says what type each column is.
+func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string, values []*glintv1.FilterValue) (string, []source.Param, error) {
 	if len(values) == 0 {
 		return sql, nil, nil
 	}
@@ -268,23 +275,13 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 	if s.Now != nil {
 		now = s.Now
 	}
-	applied, err := filters.Apply(sql, tables, in, now(), loc)
+	applied, err := filters.Apply(conn.dialect(), sql, tables, in, now(), loc)
 	if err != nil {
 		return "", nil, err
 	}
-	params := func(types []uint32) ([]string, error) {
-		if len(types) != len(applied.Params) {
-			return nil, fmt.Errorf("the query has %d parameters, and the filters gave %d", len(types), len(applied.Params))
-		}
-		texts := make([]string, len(types))
-		for i, p := range applied.Params {
-			text, err := p.Format(types[i], loc)
-			if err != nil {
-				return nil, err
-			}
-			texts[i] = text
-		}
-		return texts, nil
+	var params []source.Param
+	for _, p := range applied.Params {
+		params = append(params, source.Param{Format: func(typ source.Type) (source.Value, error) { return p.Format(typ, loc) }})
 	}
 	return applied.SQL, params, nil
 }
