@@ -9,6 +9,7 @@ package glintv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -120,19 +121,626 @@ func (x *GetAppSetupResponse) GetEnabled() bool {
 	return false
 }
 
+// AuthorizationRequest is what an AI app put in the address of /apps/authorize,
+// as OAuth 2.1 names it.
+type AuthorizationRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ResponseType        string                 `protobuf:"bytes,1,opt,name=response_type,json=responseType,proto3" json:"response_type,omitempty"`
+	ClientId            string                 `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	RedirectUri         string                 `protobuf:"bytes,3,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
+	Scope               string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	State               string                 `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
+	CodeChallenge       string                 `protobuf:"bytes,6,opt,name=code_challenge,json=codeChallenge,proto3" json:"code_challenge,omitempty"`
+	CodeChallengeMethod string                 `protobuf:"bytes,7,opt,name=code_challenge_method,json=codeChallengeMethod,proto3" json:"code_challenge_method,omitempty"`
+	// The server the app wants a token for. If set, it's Glint's MCP server.
+	Resource      string `protobuf:"bytes,8,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizationRequest) Reset() {
+	*x = AuthorizationRequest{}
+	mi := &file_glint_v1_app_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizationRequest) ProtoMessage() {}
+
+func (x *AuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AuthorizationRequest) GetResponseType() string {
+	if x != nil {
+		return x.ResponseType
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetRedirectUri() string {
+	if x != nil {
+		return x.RedirectUri
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetCodeChallenge() string {
+	if x != nil {
+		return x.CodeChallenge
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetCodeChallengeMethod() string {
+	if x != nil {
+		return x.CodeChallengeMethod
+	}
+	return ""
+}
+
+func (x *AuthorizationRequest) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+type DescribeAuthorizationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *AuthorizationRequest  `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeAuthorizationRequest) Reset() {
+	*x = DescribeAuthorizationRequest{}
+	mi := &file_glint_v1_app_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeAuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeAuthorizationRequest) ProtoMessage() {}
+
+func (x *DescribeAuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeAuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*DescribeAuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DescribeAuthorizationRequest) GetRequest() *AuthorizationRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type DescribeAuthorizationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name the app gave itself.
+	AppName string `protobuf:"bytes,1,opt,name=app_name,json=appName,proto3" json:"app_name,omitempty"`
+	// Where the app is: its metadata document's host, or "this computer" for
+	// apps set up by hand.
+	AppAddress string `protobuf:"bytes,2,opt,name=app_address,json=appAddress,proto3" json:"app_address,omitempty"`
+	// Whether it asks to make changes as well as read.
+	AsksToChange  bool `protobuf:"varint,3,opt,name=asks_to_change,json=asksToChange,proto3" json:"asks_to_change,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeAuthorizationResponse) Reset() {
+	*x = DescribeAuthorizationResponse{}
+	mi := &file_glint_v1_app_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeAuthorizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeAuthorizationResponse) ProtoMessage() {}
+
+func (x *DescribeAuthorizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeAuthorizationResponse.ProtoReflect.Descriptor instead.
+func (*DescribeAuthorizationResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DescribeAuthorizationResponse) GetAppName() string {
+	if x != nil {
+		return x.AppName
+	}
+	return ""
+}
+
+func (x *DescribeAuthorizationResponse) GetAppAddress() string {
+	if x != nil {
+		return x.AppAddress
+	}
+	return ""
+}
+
+func (x *DescribeAuthorizationResponse) GetAsksToChange() bool {
+	if x != nil {
+		return x.AsksToChange
+	}
+	return false
+}
+
+type AuthorizeRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Request *AuthorizationRequest  `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	// False refuses the app.
+	Allow bool `protobuf:"varint,2,opt,name=allow,proto3" json:"allow,omitempty"`
+	// Whether it may make changes, if it asked to.
+	Change        bool `protobuf:"varint,3,opt,name=change,proto3" json:"change,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeRequest) Reset() {
+	*x = AuthorizeRequest{}
+	mi := &file_glint_v1_app_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeRequest) ProtoMessage() {}
+
+func (x *AuthorizeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizeRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AuthorizeRequest) GetRequest() *AuthorizationRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *AuthorizeRequest) GetAllow() bool {
+	if x != nil {
+		return x.Allow
+	}
+	return false
+}
+
+func (x *AuthorizeRequest) GetChange() bool {
+	if x != nil {
+		return x.Change
+	}
+	return false
+}
+
+type AuthorizeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Where to send the browser: the app's own address, with a code or a refusal.
+	RedirectUrl   string `protobuf:"bytes,1,opt,name=redirect_url,json=redirectUrl,proto3" json:"redirect_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeResponse) Reset() {
+	*x = AuthorizeResponse{}
+	mi := &file_glint_v1_app_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeResponse) ProtoMessage() {}
+
+func (x *AuthorizeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeResponse.ProtoReflect.Descriptor instead.
+func (*AuthorizeResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AuthorizeResponse) GetRedirectUrl() string {
+	if x != nil {
+		return x.RedirectUrl
+	}
+	return ""
+}
+
+// An AI app that the caller allowed to act as them.
+type ConnectedApp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Its client ID: a metadata document's address, or glint-mcp.
+	ClientId string `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// Whether it may make changes as well as read.
+	CanChange   bool                   `protobuf:"varint,4,opt,name=can_change,json=canChange,proto3" json:"can_change,omitempty"`
+	ConnectedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
+	// Unset if it never used Glint.
+	LastUsedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectedApp) Reset() {
+	*x = ConnectedApp{}
+	mi := &file_glint_v1_app_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectedApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectedApp) ProtoMessage() {}
+
+func (x *ConnectedApp) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectedApp.ProtoReflect.Descriptor instead.
+func (*ConnectedApp) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ConnectedApp) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ConnectedApp) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ConnectedApp) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *ConnectedApp) GetCanChange() bool {
+	if x != nil {
+		return x.CanChange
+	}
+	return false
+}
+
+func (x *ConnectedApp) GetConnectedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ConnectedAt
+	}
+	return nil
+}
+
+func (x *ConnectedApp) GetLastUsedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUsedAt
+	}
+	return nil
+}
+
+type ListConnectedAppsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConnectedAppsRequest) Reset() {
+	*x = ListConnectedAppsRequest{}
+	mi := &file_glint_v1_app_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConnectedAppsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConnectedAppsRequest) ProtoMessage() {}
+
+func (x *ListConnectedAppsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConnectedAppsRequest.ProtoReflect.Descriptor instead.
+func (*ListConnectedAppsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{8}
+}
+
+type ListConnectedAppsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Apps          []*ConnectedApp        `protobuf:"bytes,1,rep,name=apps,proto3" json:"apps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListConnectedAppsResponse) Reset() {
+	*x = ListConnectedAppsResponse{}
+	mi := &file_glint_v1_app_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListConnectedAppsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListConnectedAppsResponse) ProtoMessage() {}
+
+func (x *ListConnectedAppsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListConnectedAppsResponse.ProtoReflect.Descriptor instead.
+func (*ListConnectedAppsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListConnectedAppsResponse) GetApps() []*ConnectedApp {
+	if x != nil {
+		return x.Apps
+	}
+	return nil
+}
+
+type DisconnectAppRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectAppRequest) Reset() {
+	*x = DisconnectAppRequest{}
+	mi := &file_glint_v1_app_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectAppRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectAppRequest) ProtoMessage() {}
+
+func (x *DisconnectAppRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectAppRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectAppRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *DisconnectAppRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DisconnectAppResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectAppResponse) Reset() {
+	*x = DisconnectAppResponse{}
+	mi := &file_glint_v1_app_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectAppResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectAppResponse) ProtoMessage() {}
+
+func (x *DisconnectAppResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_app_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectAppResponse.ProtoReflect.Descriptor instead.
+func (*DisconnectAppResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_app_proto_rawDescGZIP(), []int{11}
+}
+
 var File_glint_v1_app_proto protoreflect.FileDescriptor
 
 const file_glint_v1_app_proto_rawDesc = "" +
 	"\n" +
-	"\x12glint/v1/app.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\x14\n" +
+	"\x12glint/v1/app.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x14\n" +
 	"\x12GetAppSetupRequest\"e\n" +
 	"\x13GetAppSetupResponse\x12\x17\n" +
 	"\amcp_url\x18\x01 \x01(\tR\x06mcpUrl\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled2\x91\x01\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"\x9e\x02\n" +
+	"\x14AuthorizationRequest\x12#\n" +
+	"\rresponse_type\x18\x01 \x01(\tR\fresponseType\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12!\n" +
+	"\fredirect_uri\x18\x03 \x01(\tR\vredirectUri\x12\x14\n" +
+	"\x05scope\x18\x04 \x01(\tR\x05scope\x12\x14\n" +
+	"\x05state\x18\x05 \x01(\tR\x05state\x12%\n" +
+	"\x0ecode_challenge\x18\x06 \x01(\tR\rcodeChallenge\x122\n" +
+	"\x15code_challenge_method\x18\a \x01(\tR\x13codeChallengeMethod\x12\x1a\n" +
+	"\bresource\x18\b \x01(\tR\bresource\"X\n" +
+	"\x1cDescribeAuthorizationRequest\x128\n" +
+	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\"\x81\x01\n" +
+	"\x1dDescribeAuthorizationResponse\x12\x19\n" +
+	"\bapp_name\x18\x01 \x01(\tR\aappName\x12\x1f\n" +
+	"\vapp_address\x18\x02 \x01(\tR\n" +
+	"appAddress\x12$\n" +
+	"\x0easks_to_change\x18\x03 \x01(\bR\fasksToChange\"z\n" +
+	"\x10AuthorizeRequest\x128\n" +
+	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\x12\x14\n" +
+	"\x05allow\x18\x02 \x01(\bR\x05allow\x12\x16\n" +
+	"\x06change\x18\x03 \x01(\bR\x06change\"6\n" +
+	"\x11AuthorizeResponse\x12!\n" +
+	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\xeb\x01\n" +
+	"\fConnectedApp\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12\x1d\n" +
+	"\n" +
+	"can_change\x18\x04 \x01(\bR\tcanChange\x12=\n" +
+	"\fconnected_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x12<\n" +
+	"\flast_used_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastUsedAt\"\x1a\n" +
+	"\x18ListConnectedAppsRequest\"G\n" +
+	"\x19ListConnectedAppsResponse\x12*\n" +
+	"\x04apps\x18\x01 \x03(\v2\x16.glint.v1.ConnectedAppR\x04apps\"&\n" +
+	"\x14DisconnectAppRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
+	"\x15DisconnectAppResponse2\x8d\x05\n" +
 	"\n" +
 	"AppService\x12\x82\x01\n" +
-	"\vGetAppSetup\x12\x1c.glint.v1.GetAppSetupRequest\x1a\x1d.glint.v1.GetAppSetupResponse\"6\x8a\xb5\x182\x120An AI app that can call it is already connected.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\vGetAppSetup\x12\x1c.glint.v1.GetAppSetupRequest\x1a\x1d.glint.v1.GetAppSetupResponse\"6\x8a\xb5\x182\x120An AI app that can call it is already connected.\x12\x8c\x01\n" +
+	"\x15DescribeAuthorization\x12&.glint.v1.DescribeAuthorizationRequest\x1a'.glint.v1.DescribeAuthorizationResponse\"\"\x8a\xb5\x18\x1e\x12\x1cOnly people approve AI apps.\x12d\n" +
+	"\tAuthorize\x12\x1a.glint.v1.AuthorizeRequest\x1a\x1b.glint.v1.AuthorizeResponse\"\x1e\x8a\xb5\x18\x1a\x12\x18It gives AI apps access.\x12\x90\x01\n" +
+	"\x11ListConnectedApps\x12\".glint.v1.ListConnectedAppsRequest\x1a#.glint.v1.ListConnectedAppsResponse\"2\x8a\xb5\x18.\x12,Only people manage the AI apps they allowed.\x12r\n" +
+	"\rDisconnectApp\x12\x1e.glint.v1.DisconnectAppRequest\x1a\x1f.glint.v1.DisconnectAppResponse\" \x8a\xb5\x18\x1c\x12\x1aIt changes who has access.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_app_proto_rawDescOnce sync.Once
@@ -146,19 +754,43 @@ func file_glint_v1_app_proto_rawDescGZIP() []byte {
 	return file_glint_v1_app_proto_rawDescData
 }
 
-var file_glint_v1_app_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_glint_v1_app_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_glint_v1_app_proto_goTypes = []any{
-	(*GetAppSetupRequest)(nil),  // 0: glint.v1.GetAppSetupRequest
-	(*GetAppSetupResponse)(nil), // 1: glint.v1.GetAppSetupResponse
+	(*GetAppSetupRequest)(nil),            // 0: glint.v1.GetAppSetupRequest
+	(*GetAppSetupResponse)(nil),           // 1: glint.v1.GetAppSetupResponse
+	(*AuthorizationRequest)(nil),          // 2: glint.v1.AuthorizationRequest
+	(*DescribeAuthorizationRequest)(nil),  // 3: glint.v1.DescribeAuthorizationRequest
+	(*DescribeAuthorizationResponse)(nil), // 4: glint.v1.DescribeAuthorizationResponse
+	(*AuthorizeRequest)(nil),              // 5: glint.v1.AuthorizeRequest
+	(*AuthorizeResponse)(nil),             // 6: glint.v1.AuthorizeResponse
+	(*ConnectedApp)(nil),                  // 7: glint.v1.ConnectedApp
+	(*ListConnectedAppsRequest)(nil),      // 8: glint.v1.ListConnectedAppsRequest
+	(*ListConnectedAppsResponse)(nil),     // 9: glint.v1.ListConnectedAppsResponse
+	(*DisconnectAppRequest)(nil),          // 10: glint.v1.DisconnectAppRequest
+	(*DisconnectAppResponse)(nil),         // 11: glint.v1.DisconnectAppResponse
+	(*timestamppb.Timestamp)(nil),         // 12: google.protobuf.Timestamp
 }
 var file_glint_v1_app_proto_depIdxs = []int32{
-	0, // 0: glint.v1.AppService.GetAppSetup:input_type -> glint.v1.GetAppSetupRequest
-	1, // 1: glint.v1.AppService.GetAppSetup:output_type -> glint.v1.GetAppSetupResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2,  // 0: glint.v1.DescribeAuthorizationRequest.request:type_name -> glint.v1.AuthorizationRequest
+	2,  // 1: glint.v1.AuthorizeRequest.request:type_name -> glint.v1.AuthorizationRequest
+	12, // 2: glint.v1.ConnectedApp.connected_at:type_name -> google.protobuf.Timestamp
+	12, // 3: glint.v1.ConnectedApp.last_used_at:type_name -> google.protobuf.Timestamp
+	7,  // 4: glint.v1.ListConnectedAppsResponse.apps:type_name -> glint.v1.ConnectedApp
+	0,  // 5: glint.v1.AppService.GetAppSetup:input_type -> glint.v1.GetAppSetupRequest
+	3,  // 6: glint.v1.AppService.DescribeAuthorization:input_type -> glint.v1.DescribeAuthorizationRequest
+	5,  // 7: glint.v1.AppService.Authorize:input_type -> glint.v1.AuthorizeRequest
+	8,  // 8: glint.v1.AppService.ListConnectedApps:input_type -> glint.v1.ListConnectedAppsRequest
+	10, // 9: glint.v1.AppService.DisconnectApp:input_type -> glint.v1.DisconnectAppRequest
+	1,  // 10: glint.v1.AppService.GetAppSetup:output_type -> glint.v1.GetAppSetupResponse
+	4,  // 11: glint.v1.AppService.DescribeAuthorization:output_type -> glint.v1.DescribeAuthorizationResponse
+	6,  // 12: glint.v1.AppService.Authorize:output_type -> glint.v1.AuthorizeResponse
+	9,  // 13: glint.v1.AppService.ListConnectedApps:output_type -> glint.v1.ListConnectedAppsResponse
+	11, // 14: glint.v1.AppService.DisconnectApp:output_type -> glint.v1.DisconnectAppResponse
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_app_proto_init() }
@@ -173,7 +805,7 @@ func file_glint_v1_app_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_app_proto_rawDesc), len(file_glint_v1_app_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

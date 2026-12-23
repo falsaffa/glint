@@ -35,12 +35,33 @@ const (
 const (
 	// AppServiceGetAppSetupProcedure is the fully-qualified name of the AppService's GetAppSetup RPC.
 	AppServiceGetAppSetupProcedure = "/glint.v1.AppService/GetAppSetup"
+	// AppServiceDescribeAuthorizationProcedure is the fully-qualified name of the AppService's
+	// DescribeAuthorization RPC.
+	AppServiceDescribeAuthorizationProcedure = "/glint.v1.AppService/DescribeAuthorization"
+	// AppServiceAuthorizeProcedure is the fully-qualified name of the AppService's Authorize RPC.
+	AppServiceAuthorizeProcedure = "/glint.v1.AppService/Authorize"
+	// AppServiceListConnectedAppsProcedure is the fully-qualified name of the AppService's
+	// ListConnectedApps RPC.
+	AppServiceListConnectedAppsProcedure = "/glint.v1.AppService/ListConnectedApps"
+	// AppServiceDisconnectAppProcedure is the fully-qualified name of the AppService's DisconnectApp
+	// RPC.
+	AppServiceDisconnectAppProcedure = "/glint.v1.AppService/DisconnectApp"
 )
 
 // AppServiceClient is a client for the glint.v1.AppService service.
 type AppServiceClient interface {
 	// GetAppSetup returns what an AI app needs to connect to Glint. None of it is secret.
 	GetAppSetup(context.Context, *connect.Request[v1.GetAppSetupRequest]) (*connect.Response[v1.GetAppSetupResponse], error)
+	// DescribeAuthorization checks an AI app's request to act as the caller,
+	// and says which app it is and what it asks for.
+	DescribeAuthorization(context.Context, *connect.Request[v1.DescribeAuthorizationRequest]) (*connect.Response[v1.DescribeAuthorizationResponse], error)
+	// Authorize allows or refuses an AI app's request, and returns where to send
+	// the browser back to the app.
+	Authorize(context.Context, *connect.Request[v1.AuthorizeRequest]) (*connect.Response[v1.AuthorizeResponse], error)
+	// ListConnectedApps returns the AI apps the caller has allowed.
+	ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error)
+	// DisconnectApp ends an AI app's access as the caller at once.
+	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.DisconnectAppResponse], error)
 }
 
 // NewAppServiceClient constructs a client for the glint.v1.AppService service. By default, it uses
@@ -60,12 +81,40 @@ func NewAppServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(appServiceMethods.ByName("GetAppSetup")),
 			connect.WithClientOptions(opts...),
 		),
+		describeAuthorization: connect.NewClient[v1.DescribeAuthorizationRequest, v1.DescribeAuthorizationResponse](
+			httpClient,
+			baseURL+AppServiceDescribeAuthorizationProcedure,
+			connect.WithSchema(appServiceMethods.ByName("DescribeAuthorization")),
+			connect.WithClientOptions(opts...),
+		),
+		authorize: connect.NewClient[v1.AuthorizeRequest, v1.AuthorizeResponse](
+			httpClient,
+			baseURL+AppServiceAuthorizeProcedure,
+			connect.WithSchema(appServiceMethods.ByName("Authorize")),
+			connect.WithClientOptions(opts...),
+		),
+		listConnectedApps: connect.NewClient[v1.ListConnectedAppsRequest, v1.ListConnectedAppsResponse](
+			httpClient,
+			baseURL+AppServiceListConnectedAppsProcedure,
+			connect.WithSchema(appServiceMethods.ByName("ListConnectedApps")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectApp: connect.NewClient[v1.DisconnectAppRequest, v1.DisconnectAppResponse](
+			httpClient,
+			baseURL+AppServiceDisconnectAppProcedure,
+			connect.WithSchema(appServiceMethods.ByName("DisconnectApp")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // appServiceClient implements AppServiceClient.
 type appServiceClient struct {
-	getAppSetup *connect.Client[v1.GetAppSetupRequest, v1.GetAppSetupResponse]
+	getAppSetup           *connect.Client[v1.GetAppSetupRequest, v1.GetAppSetupResponse]
+	describeAuthorization *connect.Client[v1.DescribeAuthorizationRequest, v1.DescribeAuthorizationResponse]
+	authorize             *connect.Client[v1.AuthorizeRequest, v1.AuthorizeResponse]
+	listConnectedApps     *connect.Client[v1.ListConnectedAppsRequest, v1.ListConnectedAppsResponse]
+	disconnectApp         *connect.Client[v1.DisconnectAppRequest, v1.DisconnectAppResponse]
 }
 
 // GetAppSetup calls glint.v1.AppService.GetAppSetup.
@@ -73,10 +122,40 @@ func (c *appServiceClient) GetAppSetup(ctx context.Context, req *connect.Request
 	return c.getAppSetup.CallUnary(ctx, req)
 }
 
+// DescribeAuthorization calls glint.v1.AppService.DescribeAuthorization.
+func (c *appServiceClient) DescribeAuthorization(ctx context.Context, req *connect.Request[v1.DescribeAuthorizationRequest]) (*connect.Response[v1.DescribeAuthorizationResponse], error) {
+	return c.describeAuthorization.CallUnary(ctx, req)
+}
+
+// Authorize calls glint.v1.AppService.Authorize.
+func (c *appServiceClient) Authorize(ctx context.Context, req *connect.Request[v1.AuthorizeRequest]) (*connect.Response[v1.AuthorizeResponse], error) {
+	return c.authorize.CallUnary(ctx, req)
+}
+
+// ListConnectedApps calls glint.v1.AppService.ListConnectedApps.
+func (c *appServiceClient) ListConnectedApps(ctx context.Context, req *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error) {
+	return c.listConnectedApps.CallUnary(ctx, req)
+}
+
+// DisconnectApp calls glint.v1.AppService.DisconnectApp.
+func (c *appServiceClient) DisconnectApp(ctx context.Context, req *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.DisconnectAppResponse], error) {
+	return c.disconnectApp.CallUnary(ctx, req)
+}
+
 // AppServiceHandler is an implementation of the glint.v1.AppService service.
 type AppServiceHandler interface {
 	// GetAppSetup returns what an AI app needs to connect to Glint. None of it is secret.
 	GetAppSetup(context.Context, *connect.Request[v1.GetAppSetupRequest]) (*connect.Response[v1.GetAppSetupResponse], error)
+	// DescribeAuthorization checks an AI app's request to act as the caller,
+	// and says which app it is and what it asks for.
+	DescribeAuthorization(context.Context, *connect.Request[v1.DescribeAuthorizationRequest]) (*connect.Response[v1.DescribeAuthorizationResponse], error)
+	// Authorize allows or refuses an AI app's request, and returns where to send
+	// the browser back to the app.
+	Authorize(context.Context, *connect.Request[v1.AuthorizeRequest]) (*connect.Response[v1.AuthorizeResponse], error)
+	// ListConnectedApps returns the AI apps the caller has allowed.
+	ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error)
+	// DisconnectApp ends an AI app's access as the caller at once.
+	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.DisconnectAppResponse], error)
 }
 
 // NewAppServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -92,10 +171,42 @@ func NewAppServiceHandler(svc AppServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(appServiceMethods.ByName("GetAppSetup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	appServiceDescribeAuthorizationHandler := connect.NewUnaryHandler(
+		AppServiceDescribeAuthorizationProcedure,
+		svc.DescribeAuthorization,
+		connect.WithSchema(appServiceMethods.ByName("DescribeAuthorization")),
+		connect.WithHandlerOptions(opts...),
+	)
+	appServiceAuthorizeHandler := connect.NewUnaryHandler(
+		AppServiceAuthorizeProcedure,
+		svc.Authorize,
+		connect.WithSchema(appServiceMethods.ByName("Authorize")),
+		connect.WithHandlerOptions(opts...),
+	)
+	appServiceListConnectedAppsHandler := connect.NewUnaryHandler(
+		AppServiceListConnectedAppsProcedure,
+		svc.ListConnectedApps,
+		connect.WithSchema(appServiceMethods.ByName("ListConnectedApps")),
+		connect.WithHandlerOptions(opts...),
+	)
+	appServiceDisconnectAppHandler := connect.NewUnaryHandler(
+		AppServiceDisconnectAppProcedure,
+		svc.DisconnectApp,
+		connect.WithSchema(appServiceMethods.ByName("DisconnectApp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.AppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AppServiceGetAppSetupProcedure:
 			appServiceGetAppSetupHandler.ServeHTTP(w, r)
+		case AppServiceDescribeAuthorizationProcedure:
+			appServiceDescribeAuthorizationHandler.ServeHTTP(w, r)
+		case AppServiceAuthorizeProcedure:
+			appServiceAuthorizeHandler.ServeHTTP(w, r)
+		case AppServiceListConnectedAppsProcedure:
+			appServiceListConnectedAppsHandler.ServeHTTP(w, r)
+		case AppServiceDisconnectAppProcedure:
+			appServiceDisconnectAppHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -107,4 +218,20 @@ type UnimplementedAppServiceHandler struct{}
 
 func (UnimplementedAppServiceHandler) GetAppSetup(context.Context, *connect.Request[v1.GetAppSetupRequest]) (*connect.Response[v1.GetAppSetupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.AppService.GetAppSetup is not implemented"))
+}
+
+func (UnimplementedAppServiceHandler) DescribeAuthorization(context.Context, *connect.Request[v1.DescribeAuthorizationRequest]) (*connect.Response[v1.DescribeAuthorizationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.AppService.DescribeAuthorization is not implemented"))
+}
+
+func (UnimplementedAppServiceHandler) Authorize(context.Context, *connect.Request[v1.AuthorizeRequest]) (*connect.Response[v1.AuthorizeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.AppService.Authorize is not implemented"))
+}
+
+func (UnimplementedAppServiceHandler) ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.AppService.ListConnectedApps is not implemented"))
+}
+
+func (UnimplementedAppServiceHandler) DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.DisconnectAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.AppService.DisconnectApp is not implemented"))
 }

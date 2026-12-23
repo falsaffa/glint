@@ -12,6 +12,9 @@ export default defineConfig({
     proxy: {
       '^/glint\\.': 'http://127.0.0.1:1229',
       '/auth/': 'http://127.0.0.1:1229',
+      // How AI apps get access. /apps/authorize is the website's own page.
+      '/.well-known/oauth-authorization-server': 'http://127.0.0.1:1229',
+      '/apps/token': 'http://127.0.0.1:1229',
     },
   },
   test: {

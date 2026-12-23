@@ -47,6 +47,8 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"plain HTTP elsewhere": with("GLINT_BASE_URL", "http://glint.example"),
 		"an IP address":        with("GLINT_BASE_URL", "https://192.0.2.1"),
 		"MCP URL with a path":  with("GLINT_MCP_URL", "https://glint.example/mcp"),
+		"an app over HTTP":     with("GLINT_MCP_APPS", "http://ai.example/client.json"),
+		"an app's wildcard":    with("GLINT_MCP_APPS", "https://*.example/client.json"),
 	}
 	for name, values := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -54,5 +56,19 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 				t.Fatal("expected an error")
 			}
 		})
+	}
+}
+
+func TestMCPApps(t *testing.T) {
+	cfg, err := Load(env(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.MCPApps) != 3 || cfg.MCPApps[0] != "https://claude.ai/oauth/*" {
+		t.Fatalf("by default: %q", cfg.MCPApps)
+	}
+	cfg, err = Load(env(with("GLINT_MCP_APPS", "https://ai.example/client.json, https://other.example/oauth/*")))
+	if err != nil || len(cfg.MCPApps) != 2 || cfg.MCPApps[1] != "https://other.example/oauth/*" {
+		t.Fatalf("got %q, %v", cfg.MCPApps, err)
 	}
 }

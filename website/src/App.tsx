@@ -1,6 +1,6 @@
 import { Alert, AppShell, Button, Center, Loader, Stack } from '@mantine/core';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { ChartColorsProvider } from './charts/ChartColorsProvider';
 import { AccountPage } from './features/account/AccountPage';
@@ -13,7 +13,8 @@ import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { Header } from './features/shell/Header';
 import { InvitePage, SetupPage, SignInLinkPage } from './features/session/LinkPages';
-import { SignInPage } from './features/session/SignInPage';
+import { SignInPage, takeReturnPath } from './features/session/SignInPage';
+import { AuthorizePage } from './features/apps/AuthorizePage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store';
 
@@ -76,11 +77,23 @@ function SignedInApp() {
   const dispatch = useAppDispatch();
   const session = useAppSelector((state) => state.session);
   const colorsSettled = useAppSelector((state) => state.chartColors.settled);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     void dispatch(fetchCurrentUser());
     void dispatch(fetchChartColors());
   }, [dispatch]);
+
+  // Back from signing in with the provider, which always returns to /.
+  const signedIn = session.phase === 'signedIn';
+  useEffect(() => {
+    // Only once signed in: reading the path forgets it.
+    const back = signedIn ? takeReturnPath() : null;
+    if (back) {
+      void navigate(back, { replace: true });
+    }
+  }, [signedIn, navigate]);
 
   if (session.phase === 'loading' || (session.phase === 'signedIn' && !colorsSettled)) {
     return <Loading />;
@@ -106,6 +119,10 @@ function SignedInApp() {
   }
   if (session.phase === 'signedOut') {
     return <SignInPage />;
+  }
+  // An AI app asking for access gets a page of its own, without the rest of Glint.
+  if (pathname === '/apps/authorize') {
+    return <AuthorizePage />;
   }
 
   return (

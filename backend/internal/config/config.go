@@ -16,6 +16,10 @@ import (
 	"github.com/falsaffa/glint/backend/internal/source"
 )
 
+// DefaultMCPApps are the AI apps that identify themselves with a metadata
+// document and may ask for access, unless GLINT_MCP_APPS says otherwise.
+const DefaultMCPApps = "https://claude.ai/oauth/*, https://chatgpt.com/oauth/*, https://vscode.dev/oauth/*"
+
 type Config struct {
 	// DatabaseURL points at the Glint database, not at a customer's.
 	DatabaseURL string
@@ -36,6 +40,9 @@ type Config struct {
 	BaseURL *url.URL
 	// MCPURL is the address AI apps reach MCPPort at, without a path.
 	MCPURL *url.URL
+	// MCPApps are the metadata documents of the AI apps that may ask for
+	// access. Each is an https address, or one ending in * for any below it.
+	MCPApps []string
 	// EncryptionKey protects stored connection passwords.
 	EncryptionKey string
 	// QueryLimits apply to every query on a customer's database.
@@ -95,6 +102,14 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil || cfg.MCPURL.Host == "" || strings.Trim(cfg.MCPURL.Path, "/") != "" || cfg.MCPURL.RawQuery != "" ||
 		(cfg.MCPURL.Scheme != "http" && cfg.MCPURL.Scheme != "https") {
 		return Config{}, errors.New("GLINT_MCP_URL must be a full http or https address without a path")
+	}
+
+	cfg.MCPApps = strings.Fields(strings.ReplaceAll(or("GLINT_MCP_APPS", DefaultMCPApps), ",", " "))
+	for _, app := range cfg.MCPApps {
+		if u, err := url.Parse(strings.TrimSuffix(app, "*")); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil ||
+			strings.Contains(strings.TrimSuffix(app, "*"), "*") {
+			return Config{}, fmt.Errorf("GLINT_MCP_APPS has %q, which isn't an https address, or one ending in *", app)
+		}
 	}
 
 	cfg.EncryptionKey = getenv("GLINT_ENCRYPTION_KEY")

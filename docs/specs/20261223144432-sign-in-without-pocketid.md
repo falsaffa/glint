@@ -1,6 +1,6 @@
 # Sign in without PocketID
 
-Status: Building: steps 1 and 2 of 4 are built
+Status: Building: steps 1 to 3 of 4 are built
 
 ## Goal
 
@@ -133,7 +133,8 @@ New tables, through new migrations. Merged ones aren't edited.
 
 ### API (ConnectRPC)
 
-- `AccountService`: list, rename, and remove your passkeys, unlink your identity provider account, and list and disconnect your apps. Adding a passkey or a link goes through `/auth/`, since the browser and the provider take part.
+- `AccountService`: list, rename, and remove your passkeys, and unlink your identity provider account. Adding a passkey or a link goes through `/auth/`, since the browser and the provider take part.
+- `AppService` gains approving an app's request, for the page at `/apps/authorize`, and listing and disconnecting your apps. Apps get their tokens from `/apps/token`, which isn't an API method, since apps call it without a session.
 - `SettingsService` gains making a sign-in link, and Users gains each person's ways in.
 - Every new method is hidden from AI apps: they change who can sign in, or who has access.
 
@@ -161,10 +162,10 @@ New tables, through new migrations. Merged ones aren't edited.
 - [x] A replayed passkey answer, one for another host, and one without user verification are refused.
 - [x] People add, rename, and remove passkeys, and link and unlink the identity provider, but can't remove their last way in.
 - [x] A sign-in link from an admin, or from `glint sign-in-link`, lets someone add a way in, and tells them by email that it was made.
-- [ ] Deactivating someone ends their sessions and their apps' access at once.
-- [ ] The official MCP client discovers Glint, is approved in Glint, and makes, updates, and runs a chart, with no PocketID running.
-- [ ] Unticking Make changes takes those tools away, and Disconnect ends an app's access at once.
-- [ ] Glint fetches no metadata document from an address that isn't on its allowlist, or is on a private network.
+- [x] Deactivating someone ends their sessions and their apps' access at once.
+- [x] The official MCP client discovers Glint, is approved in Glint, and makes, updates, and runs a chart, with no PocketID running.
+- [x] Unticking Make changes takes those tools away, and Disconnect ends an app's access at once.
+- [x] Glint fetches no metadata document from an address that isn't on its allowlist, or is on a private network.
 - [ ] A real PocketID, set up as the identity provider, signs people in, and an existing Glint's PocketID users go on signing in with it. (Run by hand.)
 - [ ] Glint starts and works with no PocketID, and no `GLINT_POCKETID_*` setting.
 - [ ] Its main journeys have end-to-end tests: setting up, signing in with a passkey, joining with a passkey and with the identity provider, and approving an AI app.

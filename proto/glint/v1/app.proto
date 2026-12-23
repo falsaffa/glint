@@ -3,14 +3,36 @@ syntax = "proto3";
 package glint.v1;
 
 import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
-// AppService tells people how to connect AI apps to Glint.
+// AppService tells people how to connect AI apps to Glint, and is how they
+// approve and disconnect them. Glint is the apps' authorization server: an app
+// sends the person to /apps/authorize, where the page uses these methods, and
+// gets its tokens from /apps/token.
 service AppService {
   // GetAppSetup returns what an AI app needs to connect to Glint. None of it is secret.
   rpc GetAppSetup(GetAppSetupRequest) returns (GetAppSetupResponse) {
     option (mcp) = {hidden_because: "An AI app that can call it is already connected."};
+  }
+  // DescribeAuthorization checks an AI app's request to act as the caller,
+  // and says which app it is and what it asks for.
+  rpc DescribeAuthorization(DescribeAuthorizationRequest) returns (DescribeAuthorizationResponse) {
+    option (mcp) = {hidden_because: "Only people approve AI apps."};
+  }
+  // Authorize allows or refuses an AI app's request, and returns where to send
+  // the browser back to the app.
+  rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse) {
+    option (mcp) = {hidden_because: "It gives AI apps access."};
+  }
+  // ListConnectedApps returns the AI apps the caller has allowed.
+  rpc ListConnectedApps(ListConnectedAppsRequest) returns (ListConnectedAppsResponse) {
+    option (mcp) = {hidden_because: "Only people manage the AI apps they allowed."};
+  }
+  // DisconnectApp ends an AI app's access as the caller at once.
+  rpc DisconnectApp(DisconnectAppRequest) returns (DisconnectAppResponse) {
+    option (mcp) = {hidden_because: "It changes who has access."};
   }
 }
 
@@ -24,3 +46,69 @@ message GetAppSetupResponse {
   // Whether an admin has turned AI apps on. While they're off, none can connect.
   bool enabled = 3;
 }
+
+// AuthorizationRequest is what an AI app put in the address of /apps/authorize,
+// as OAuth 2.1 names it.
+message AuthorizationRequest {
+  string response_type = 1;
+  string client_id = 2;
+  string redirect_uri = 3;
+  string scope = 4;
+  string state = 5;
+  string code_challenge = 6;
+  string code_challenge_method = 7;
+  // The server the app wants a token for. If set, it's Glint's MCP server.
+  string resource = 8;
+}
+
+message DescribeAuthorizationRequest {
+  AuthorizationRequest request = 1;
+}
+
+message DescribeAuthorizationResponse {
+  // The name the app gave itself.
+  string app_name = 1;
+  // Where the app is: its metadata document's host, or "this computer" for
+  // apps set up by hand.
+  string app_address = 2;
+  // Whether it asks to make changes as well as read.
+  bool asks_to_change = 3;
+}
+
+message AuthorizeRequest {
+  AuthorizationRequest request = 1;
+  // False refuses the app.
+  bool allow = 2;
+  // Whether it may make changes, if it asked to.
+  bool change = 3;
+}
+
+message AuthorizeResponse {
+  // Where to send the browser: the app's own address, with a code or a refusal.
+  string redirect_url = 1;
+}
+
+// An AI app that the caller allowed to act as them.
+message ConnectedApp {
+  string id = 1;
+  string name = 2;
+  // Its client ID: a metadata document's address, or glint-mcp.
+  string client_id = 3;
+  // Whether it may make changes as well as read.
+  bool can_change = 4;
+  google.protobuf.Timestamp connected_at = 5;
+  // Unset if it never used Glint.
+  google.protobuf.Timestamp last_used_at = 6;
+}
+
+message ListConnectedAppsRequest {}
+
+message ListConnectedAppsResponse {
+  repeated ConnectedApp apps = 1;
+}
+
+message DisconnectAppRequest {
+  string id = 1;
+}
+
+message DisconnectAppResponse {}

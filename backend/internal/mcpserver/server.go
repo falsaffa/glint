@@ -28,6 +28,7 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/appauth"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -50,11 +51,11 @@ type tool struct {
 }
 
 // New serves MCP. api has the handlers of every service, and must not check
-// sessions itself: a checks each request's token, and calls run as its user.
-// address is where apps reach this server, without a path. enabled is asked on
-// every request.
-func New(api http.Handler, a *auth.Auth, address *url.URL, enabled func(context.Context) (bool, error)) (http.Handler, error) {
-	access := &access{auth: a, address: address}
+// sessions itself: apps checks each request's token, and calls run as its
+// user. address is where apps reach this server, without a path. enabled is
+// asked on every request.
+func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(context.Context) (bool, error)) (http.Handler, error) {
+	access := &access{apps: apps, address: address}
 	tools, err := makeTools(api)
 	if err != nil {
 		return nil, err
@@ -183,7 +184,7 @@ func (t *tool) call(ctx context.Context, req *mcp.CallToolRequest, charts *chart
 	}
 	user, ok := userOf(req.Extra.TokenInfo)
 	if !ok {
-		return failure("Glint doesn't know this person, hasn't seen them for a while, or no longer lets them in. Ask them to sign in on Glint's website, then try again.")
+		return failure("Glint no longer lets this person in. An admin can reactivate them.")
 	}
 	in := dynamicpb.NewMessage(t.method.Input())
 	if err := parseInput(req.Params.Arguments, in, charts); err != nil {

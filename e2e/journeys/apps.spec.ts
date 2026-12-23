@@ -1,0 +1,108 @@
+import { createHash, randomBytes } from 'node:crypto';
+
+import type { APIRequestContext } from '@playwright/test';
+
+import { call } from '../support/api.ts';
+import { chooseFromMenu } from '../support/menu.ts';
+import { admin, glintURL, mcpPort } from '../support/settings.ts';
+import { expect, test } from '../support/test.ts';
+
+/** Where the AI app, Glint's own MCP client, waits for its code. Nothing listens there: the test catches it. */
+const callback = 'http://localhost:4199/callback';
+const mcp = `http://localhost:${mcpPort}/mcp`;
+
+/** Asks the MCP who it's talking to, as an AI app does first. */
+function startMCP(request: APIRequestContext, token: string) {
+  return request.post(mcp, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
+    data: {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } },
+    },
+  });
+}
+
+test('an AI app is approved in Glint, works for the person, and stops when they disconnect it', async ({
+  page,
+  browser,
+  request,
+  problems,
+}) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+
+  // The app finds Glint from the MCP's address.
+  const metadata = await request.get(`${glintURL}/.well-known/oauth-authorization-server`);
+  expect(metadata.ok()).toBe(true);
+  const { authorization_endpoint: authorizeURL, token_endpoint: tokenURL } = (await metadata.json()) as {
+    authorization_endpoint: string;
+    token_endpoint: string;
+  };
+
+  // It opens Glint in a browser that isn't signed in.
+  const verifier = randomBytes(32).toString('base64url');
+  const authorize = new URL(authorizeURL);
+  for (const [name, value] of Object.entries({
+    response_type: 'code',
+    client_id: 'glint-mcp',
+    redirect_uri: callback,
+    scope: 'read change',
+    state: 'the-state',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    resource: mcp,
+  })) {
+    authorize.searchParams.set(name, value);
+  }
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  problems.watch(context);
+  const theirs = await context.newPage();
+  let code = '';
+  await theirs.route(`${callback}**`, async (route) => {
+    const back = new URL(route.request().url());
+    expect(back.searchParams.get('state')).toBe('the-state');
+    code = back.searchParams.get('code') ?? '';
+    await route.fulfill({ contentType: 'text/plain', body: 'You can close this window.' });
+  });
+  await theirs.goto(authorize.href);
+
+  // They sign in, and come back to what the app asked.
+  await theirs.getByRole('link', { name: 'Sign in with PocketID' }).click();
+  // Before they sign in, Glint asks who they are.
+  problems.expect(/error response: 401 .*(GetCurrentUser|GetChartColors)$/);
+  await expect(theirs.getByRole('link', { name: /^Continue as/ })).toBeVisible();
+  const provider = new URL(theirs.url());
+  provider.searchParams.set('email', admin.email);
+  provider.searchParams.set('name', admin.name);
+  await theirs.goto(provider.href);
+  await expect(theirs.getByRole('heading', { name: 'Allow Local AI app to use Glint?' })).toBeVisible();
+  await expect(theirs.getByRole('checkbox', { name: 'Make changes' })).toBeChecked();
+  await theirs.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(theirs.getByText('You can close this window.')).toBeVisible();
+  // Glint sends them back to the app, with its code.
+  problems.expect(/request to another address: http:\/\/localhost:4199\/callback\?/);
+  expect(code).not.toBe('');
+  await context.close();
+
+  // The app trades the code for tokens, and the MCP lets it in.
+  const tokens = await request.post(tokenURL, {
+    form: { grant_type: 'authorization_code', code, redirect_uri: callback, client_id: 'glint-mcp', code_verifier: verifier },
+  });
+  expect(tokens.ok()).toBe(true);
+  const { access_token: token } = (await tokens.json()) as { access_token: string };
+  expect((await startMCP(request, token)).ok()).toBe(true);
+
+  // On their Account page, they see it, and disconnect it.
+  await page.goto('/');
+  await chooseFromMenu(page.getByRole('button', { name: new RegExp(admin.name) }), 'Account');
+  const apps = page.getByRole('table', { name: 'Connected apps' });
+  const row = apps.getByRole('row', { name: /Local AI app/ });
+  await expect(row.getByText('Read and make changes')).toBeVisible();
+  await row.getByRole('button', { name: 'Disconnect…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+  await expect(apps.getByRole('row', { name: /Local AI app/ })).toHaveCount(0);
+
+  // At once, the app can't use Glint.
+  expect((await startMCP(request, token)).status()).toBe(401);
+});

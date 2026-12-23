@@ -9,6 +9,7 @@ import { errorMessage } from '../../api/errors';
 import { createPasskey, passkeyMessage } from '../../api/passkeys';
 import { linkProviderUrl, listSignInProviders, type SignInProvider } from '../../api/signIn';
 import type { LinkedIdentity, Passkey } from '../../gen/glint/v1/account_pb';
+import { ConnectedApps } from './ConnectedApps';
 
 function formatDate(t: Timestamp | undefined) {
   return t ? timestampDate(t).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'Never';
@@ -19,7 +20,7 @@ const linkErrors: Record<string, string> = {
   signed_out: 'You were signed out before it was linked. Sign in, then try again.',
 };
 
-/** /account: how the signed-in person signs in, which only they can change. */
+/** /account: how the signed-in person signs in, and the AI apps they allowed, which only they can change. */
 export function AccountPage() {
   const [params, setParams] = useSearchParams();
   const [ways, setWays] = useState<{ passkeys: Passkey[]; identities: LinkedIdentity[] } | null>(null);
@@ -201,6 +202,8 @@ export function AccountPage() {
           ))}
         </>
       )}
+
+      <ConnectedApps />
 
       <RenameDialog
         key={renaming?.id ?? ''}

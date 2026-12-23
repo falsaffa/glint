@@ -22,6 +22,7 @@ import (
 	// Time zones for filters, whatever the machine has installed.
 	_ "time/tzdata"
 
+	"github.com/falsaffa/glint/backend/internal/appauth"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/bookmarks"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -170,8 +171,6 @@ func run(ctx context.Context) error {
 		IssuerURL:    cfg.PocketID.IssuerURL,
 		ClientID:     cfg.PocketID.ClientID,
 		ClientSecret: cfg.PocketID.ClientSecret,
-
-		IssuesAppTokens: true,
 	}})
 	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL, SignInLinks: signIn.Store()}
 	if setUp, err := signIn.Store().IsSetUp(ctx); err != nil {
@@ -193,7 +192,7 @@ func run(ctx context.Context) error {
 		Folders:     &folders.Service{Store: folderStore},
 		Charts:      &charts.Service{Store: chartStore, Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
-		AppAddress:  cfg.MCPURL,
+		Apps:        appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
 		Settings:    admin,
 		Content:     &content.Service{Folders: folderStore, Charts: chartStore},
 		Bookmarks:   &bookmarks.Service{Store: bookmarks.NewStore(pool)},

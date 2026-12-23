@@ -1,0 +1,121 @@
+import { Alert, Button, Card, Center, Checkbox, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
+
+import { appClient } from '../../api/clients';
+import { errorMessage } from '../../api/errors';
+import type { DescribeAuthorizationResponse } from '../../gen/glint/v1/app_pb';
+
+/** What an AI app put in the address, as OAuth names it. */
+function requestFrom(search: string) {
+  const q = new URLSearchParams(search);
+  const get = (name: string) => q.get(name) ?? '';
+  return {
+    responseType: get('response_type'),
+    clientId: get('client_id'),
+    redirectUri: get('redirect_uri'),
+    scope: get('scope'),
+    state: get('state'),
+    codeChallenge: get('code_challenge'),
+    codeChallengeMethod: get('code_challenge_method'),
+    resource: get('resource'),
+  };
+}
+
+function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <Center mih="100vh" p="md">
+      <Card withBorder w="100%" maw={440} p="xl">
+        <Stack>{children}</Stack>
+      </Card>
+    </Center>
+  );
+}
+
+/**
+ * /apps/authorize: an AI app asks to use Glint as the signed-in person. Until
+ * Glint has checked the app and where it goes back to, a problem is shown
+ * here and nothing is sent to it.
+ */
+export function AuthorizePage() {
+  const { search } = useLocation();
+  const request = useMemo(() => requestFrom(search), [search]);
+  const [app, setApp] = useState<DescribeAuthorizationResponse | { problem: string } | null>(null);
+  const [change, setChange] = useState(true);
+  const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    appClient.describeAuthorization({ request }).then(setApp, (failure: unknown) => setApp({ problem: errorMessage(failure) }));
+  }, [request]);
+
+  async function decide(allow: boolean) {
+    setBusy(allow ? 'allow' : 'deny');
+    setProblem(null);
+    try {
+      const res = await appClient.authorize({ request, allow, change });
+      // Back to the app, which may be on this computer.
+      window.location.assign(res.redirectUrl);
+    } catch (failure) {
+      setProblem(errorMessage(failure));
+      setBusy(null);
+    }
+  }
+
+  if (app === null) {
+    return (
+      <Page>
+        <Loader size="sm" aria-label="Checking the app" />
+      </Page>
+    );
+  }
+  if ('problem' in app) {
+    return (
+      <Page>
+        <Title order={1} size="h2">
+          Connect an AI app
+        </Title>
+        <Alert color="orange" title="This app can't connect">
+          {app.problem}
+        </Alert>
+      </Page>
+    );
+  }
+  return (
+    <Page>
+      <Title order={1} size="h2">
+        Allow {app.appName} to use Glint?
+      </Title>
+      <Text size="sm" c="dimmed">
+        From {app.appAddress}. It acts as you, with what your role and access let you do.
+      </Text>
+      {problem && (
+        <Alert color="red" title="Nothing changed">
+          {problem}
+        </Alert>
+      )}
+      <Stack gap="xs">
+        <Checkbox checked disabled label="Read your charts, dashboards, and data" />
+        {app.asksToChange && (
+          <Checkbox
+            checked={change}
+            onChange={(e) => setChange(e.currentTarget.checked)}
+            label="Make changes"
+            description="Create, edit, and delete charts, dashboards, and folders, and add connections"
+          />
+        )}
+      </Stack>
+      <Text size="xs" c="dimmed">
+        You can disconnect it at any time on your Account page.
+      </Text>
+      <Group justify="flex-end">
+        <Button variant="default" onClick={() => void decide(false)} loading={busy === 'deny'} disabled={busy === 'allow'}>
+          Don&apos;t allow
+        </Button>
+        <Button onClick={() => void decide(true)} loading={busy === 'allow'} disabled={busy === 'deny'}>
+          Allow
+        </Button>
+      </Group>
+    </Page>
+  );
+}

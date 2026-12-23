@@ -21,8 +21,8 @@ import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
 import { claudeCodeCommands, cursorConfig, reachableFromCloud, type Access } from './appSetup';
 
 /**
- * How to connect an AI app to Glint's MCP server. Glint can only suggest what
- * to allow: the person grants it on PocketID's screen.
+ * How to connect an AI app to Glint's MCP server. Glint then asks the person
+ * what to allow, on its own approval page.
  */
 export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
   const [setup, setSetup] = useState<GetAppSetupResponse | null>(null);
@@ -72,7 +72,7 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
         {!setup && !error && <Loader size="sm" aria-label="Loading the setup steps" />}
         {setup && <Steps setup={setup} access={access} />}
         <Text size="sm" c="dimmed">
-          To disconnect an app, remove its access in PocketID. It can take up to an hour to stop working.
+          To disconnect an app, use Connected apps on your Account page. It stops working at once.
         </Text>
       </Stack>
     </Modal>
@@ -82,8 +82,8 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
 function Steps({ setup, access }: { setup: GetAppSetupResponse; access: Access }) {
   const approve =
     access === 'change'
-      ? 'PocketID opens and asks what to allow. Leave “Make changes” ticked.'
-      : 'PocketID opens and asks what to allow. If it lists “Make changes”, untick it.';
+      ? 'Glint opens and asks what to allow. Leave “Make changes” ticked.'
+      : 'Glint opens and asks what to allow. If it lists “Make changes”, untick it.';
   return (
     <Tabs defaultValue="claude-code" keepMounted={false}>
       <Tabs.List>

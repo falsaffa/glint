@@ -5,13 +5,15 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_glint_v1_mcp } from "./mcp_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file glint/v1/app.proto.
  */
 export const file_glint_v1_app: GenFile = /*@__PURE__*/
-  fileDesc("ChJnbGludC92MS9hcHAucHJvdG8SCGdsaW50LnYxIhQKEkdldEFwcFNldHVwUmVxdWVzdCJKChNHZXRBcHBTZXR1cFJlc3BvbnNlEg8KB21jcF91cmwYASABKAkSEQoJY2xpZW50X2lkGAIgASgJEg8KB2VuYWJsZWQYAyABKAgykQEKCkFwcFNlcnZpY2USggEKC0dldEFwcFNldHVwEhwuZ2xpbnQudjEuR2V0QXBwU2V0dXBSZXF1ZXN0Gh0uZ2xpbnQudjEuR2V0QXBwU2V0dXBSZXNwb25zZSI2irUYMhIwQW4gQUkgYXBwIHRoYXQgY2FuIGNhbGwgaXQgaXMgYWxyZWFkeSBjb25uZWN0ZWQuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp]);
+  fileDesc("ChJnbGludC92MS9hcHAucHJvdG8SCGdsaW50LnYxIhQKEkdldEFwcFNldHVwUmVxdWVzdCJKChNHZXRBcHBTZXR1cFJlc3BvbnNlEg8KB21jcF91cmwYASABKAkSEQoJY2xpZW50X2lkGAIgASgJEg8KB2VuYWJsZWQYAyABKAgivQEKFEF1dGhvcml6YXRpb25SZXF1ZXN0EhUKDXJlc3BvbnNlX3R5cGUYASABKAkSEQoJY2xpZW50X2lkGAIgASgJEhQKDHJlZGlyZWN0X3VyaRgDIAEoCRINCgVzY29wZRgEIAEoCRINCgVzdGF0ZRgFIAEoCRIWCg5jb2RlX2NoYWxsZW5nZRgGIAEoCRIdChVjb2RlX2NoYWxsZW5nZV9tZXRob2QYByABKAkSEAoIcmVzb3VyY2UYCCABKAkiTwocRGVzY3JpYmVBdXRob3JpemF0aW9uUmVxdWVzdBIvCgdyZXF1ZXN0GAEgASgLMh4uZ2xpbnQudjEuQXV0aG9yaXphdGlvblJlcXVlc3QiXgodRGVzY3JpYmVBdXRob3JpemF0aW9uUmVzcG9uc2USEAoIYXBwX25hbWUYASABKAkSEwoLYXBwX2FkZHJlc3MYAiABKAkSFgoOYXNrc190b19jaGFuZ2UYAyABKAgiYgoQQXV0aG9yaXplUmVxdWVzdBIvCgdyZXF1ZXN0GAEgASgLMh4uZ2xpbnQudjEuQXV0aG9yaXphdGlvblJlcXVlc3QSDQoFYWxsb3cYAiABKAgSDgoGY2hhbmdlGAMgASgIIikKEUF1dGhvcml6ZVJlc3BvbnNlEhQKDHJlZGlyZWN0X3VybBgBIAEoCSKzAQoMQ29ubmVjdGVkQXBwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJY2xpZW50X2lkGAMgASgJEhIKCmNhbl9jaGFuZ2UYBCABKAgSMAoMY29ubmVjdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3VzZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhoKGExpc3RDb25uZWN0ZWRBcHBzUmVxdWVzdCJBChlMaXN0Q29ubmVjdGVkQXBwc1Jlc3BvbnNlEiQKBGFwcHMYASADKAsyFi5nbGludC52MS5Db25uZWN0ZWRBcHAiIgoURGlzY29ubmVjdEFwcFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGlzY29ubmVjdEFwcFJlc3BvbnNlMo0FCgpBcHBTZXJ2aWNlEoIBCgtHZXRBcHBTZXR1cBIcLmdsaW50LnYxLkdldEFwcFNldHVwUmVxdWVzdBodLmdsaW50LnYxLkdldEFwcFNldHVwUmVzcG9uc2UiNoq1GDISMEFuIEFJIGFwcCB0aGF0IGNhbiBjYWxsIGl0IGlzIGFscmVhZHkgY29ubmVjdGVkLhKMAQoVRGVzY3JpYmVBdXRob3JpemF0aW9uEiYuZ2xpbnQudjEuRGVzY3JpYmVBdXRob3JpemF0aW9uUmVxdWVzdBonLmdsaW50LnYxLkRlc2NyaWJlQXV0aG9yaXphdGlvblJlc3BvbnNlIiKKtRgeEhxPbmx5IHBlb3BsZSBhcHByb3ZlIEFJIGFwcHMuEmQKCUF1dGhvcml6ZRIaLmdsaW50LnYxLkF1dGhvcml6ZVJlcXVlc3QaGy5nbGludC52MS5BdXRob3JpemVSZXNwb25zZSIeirUYGhIYSXQgZ2l2ZXMgQUkgYXBwcyBhY2Nlc3MuEpABChFMaXN0Q29ubmVjdGVkQXBwcxIiLmdsaW50LnYxLkxpc3RDb25uZWN0ZWRBcHBzUmVxdWVzdBojLmdsaW50LnYxLkxpc3RDb25uZWN0ZWRBcHBzUmVzcG9uc2UiMoq1GC4SLE9ubHkgcGVvcGxlIG1hbmFnZSB0aGUgQUkgYXBwcyB0aGV5IGFsbG93ZWQuEnIKDURpc2Nvbm5lY3RBcHASHi5nbGludC52MS5EaXNjb25uZWN0QXBwUmVxdWVzdBofLmdsaW50LnYxLkRpc2Nvbm5lY3RBcHBSZXNwb25zZSIgirUYHBIaSXQgY2hhbmdlcyB3aG8gaGFzIGFjY2Vzcy5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.GetAppSetupRequest
@@ -60,7 +62,278 @@ export const GetAppSetupResponseSchema: GenMessage<GetAppSetupResponse> = /*@__P
   messageDesc(file_glint_v1_app, 1);
 
 /**
- * AppService tells people how to connect AI apps to Glint.
+ * AuthorizationRequest is what an AI app put in the address of /apps/authorize,
+ * as OAuth 2.1 names it.
+ *
+ * @generated from message glint.v1.AuthorizationRequest
+ */
+export type AuthorizationRequest = Message<"glint.v1.AuthorizationRequest"> & {
+  /**
+   * @generated from field: string response_type = 1;
+   */
+  responseType: string;
+
+  /**
+   * @generated from field: string client_id = 2;
+   */
+  clientId: string;
+
+  /**
+   * @generated from field: string redirect_uri = 3;
+   */
+  redirectUri: string;
+
+  /**
+   * @generated from field: string scope = 4;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: string state = 5;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string code_challenge = 6;
+   */
+  codeChallenge: string;
+
+  /**
+   * @generated from field: string code_challenge_method = 7;
+   */
+  codeChallengeMethod: string;
+
+  /**
+   * The server the app wants a token for. If set, it's Glint's MCP server.
+   *
+   * @generated from field: string resource = 8;
+   */
+  resource: string;
+};
+
+/**
+ * Describes the message glint.v1.AuthorizationRequest.
+ * Use `create(AuthorizationRequestSchema)` to create a new message.
+ */
+export const AuthorizationRequestSchema: GenMessage<AuthorizationRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 2);
+
+/**
+ * @generated from message glint.v1.DescribeAuthorizationRequest
+ */
+export type DescribeAuthorizationRequest = Message<"glint.v1.DescribeAuthorizationRequest"> & {
+  /**
+   * @generated from field: glint.v1.AuthorizationRequest request = 1;
+   */
+  request?: AuthorizationRequest | undefined;
+};
+
+/**
+ * Describes the message glint.v1.DescribeAuthorizationRequest.
+ * Use `create(DescribeAuthorizationRequestSchema)` to create a new message.
+ */
+export const DescribeAuthorizationRequestSchema: GenMessage<DescribeAuthorizationRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 3);
+
+/**
+ * @generated from message glint.v1.DescribeAuthorizationResponse
+ */
+export type DescribeAuthorizationResponse = Message<"glint.v1.DescribeAuthorizationResponse"> & {
+  /**
+   * The name the app gave itself.
+   *
+   * @generated from field: string app_name = 1;
+   */
+  appName: string;
+
+  /**
+   * Where the app is: its metadata document's host, or "this computer" for
+   * apps set up by hand.
+   *
+   * @generated from field: string app_address = 2;
+   */
+  appAddress: string;
+
+  /**
+   * Whether it asks to make changes as well as read.
+   *
+   * @generated from field: bool asks_to_change = 3;
+   */
+  asksToChange: boolean;
+};
+
+/**
+ * Describes the message glint.v1.DescribeAuthorizationResponse.
+ * Use `create(DescribeAuthorizationResponseSchema)` to create a new message.
+ */
+export const DescribeAuthorizationResponseSchema: GenMessage<DescribeAuthorizationResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 4);
+
+/**
+ * @generated from message glint.v1.AuthorizeRequest
+ */
+export type AuthorizeRequest = Message<"glint.v1.AuthorizeRequest"> & {
+  /**
+   * @generated from field: glint.v1.AuthorizationRequest request = 1;
+   */
+  request?: AuthorizationRequest | undefined;
+
+  /**
+   * False refuses the app.
+   *
+   * @generated from field: bool allow = 2;
+   */
+  allow: boolean;
+
+  /**
+   * Whether it may make changes, if it asked to.
+   *
+   * @generated from field: bool change = 3;
+   */
+  change: boolean;
+};
+
+/**
+ * Describes the message glint.v1.AuthorizeRequest.
+ * Use `create(AuthorizeRequestSchema)` to create a new message.
+ */
+export const AuthorizeRequestSchema: GenMessage<AuthorizeRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 5);
+
+/**
+ * @generated from message glint.v1.AuthorizeResponse
+ */
+export type AuthorizeResponse = Message<"glint.v1.AuthorizeResponse"> & {
+  /**
+   * Where to send the browser: the app's own address, with a code or a refusal.
+   *
+   * @generated from field: string redirect_url = 1;
+   */
+  redirectUrl: string;
+};
+
+/**
+ * Describes the message glint.v1.AuthorizeResponse.
+ * Use `create(AuthorizeResponseSchema)` to create a new message.
+ */
+export const AuthorizeResponseSchema: GenMessage<AuthorizeResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 6);
+
+/**
+ * An AI app that the caller allowed to act as them.
+ *
+ * @generated from message glint.v1.ConnectedApp
+ */
+export type ConnectedApp = Message<"glint.v1.ConnectedApp"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Its client ID: a metadata document's address, or glint-mcp.
+   *
+   * @generated from field: string client_id = 3;
+   */
+  clientId: string;
+
+  /**
+   * Whether it may make changes as well as read.
+   *
+   * @generated from field: bool can_change = 4;
+   */
+  canChange: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp connected_at = 5;
+   */
+  connectedAt?: Timestamp | undefined;
+
+  /**
+   * Unset if it never used Glint.
+   *
+   * @generated from field: google.protobuf.Timestamp last_used_at = 6;
+   */
+  lastUsedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message glint.v1.ConnectedApp.
+ * Use `create(ConnectedAppSchema)` to create a new message.
+ */
+export const ConnectedAppSchema: GenMessage<ConnectedApp> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 7);
+
+/**
+ * @generated from message glint.v1.ListConnectedAppsRequest
+ */
+export type ListConnectedAppsRequest = Message<"glint.v1.ListConnectedAppsRequest"> & {
+};
+
+/**
+ * Describes the message glint.v1.ListConnectedAppsRequest.
+ * Use `create(ListConnectedAppsRequestSchema)` to create a new message.
+ */
+export const ListConnectedAppsRequestSchema: GenMessage<ListConnectedAppsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 8);
+
+/**
+ * @generated from message glint.v1.ListConnectedAppsResponse
+ */
+export type ListConnectedAppsResponse = Message<"glint.v1.ListConnectedAppsResponse"> & {
+  /**
+   * @generated from field: repeated glint.v1.ConnectedApp apps = 1;
+   */
+  apps: ConnectedApp[];
+};
+
+/**
+ * Describes the message glint.v1.ListConnectedAppsResponse.
+ * Use `create(ListConnectedAppsResponseSchema)` to create a new message.
+ */
+export const ListConnectedAppsResponseSchema: GenMessage<ListConnectedAppsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 9);
+
+/**
+ * @generated from message glint.v1.DisconnectAppRequest
+ */
+export type DisconnectAppRequest = Message<"glint.v1.DisconnectAppRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message glint.v1.DisconnectAppRequest.
+ * Use `create(DisconnectAppRequestSchema)` to create a new message.
+ */
+export const DisconnectAppRequestSchema: GenMessage<DisconnectAppRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 10);
+
+/**
+ * @generated from message glint.v1.DisconnectAppResponse
+ */
+export type DisconnectAppResponse = Message<"glint.v1.DisconnectAppResponse"> & {
+};
+
+/**
+ * Describes the message glint.v1.DisconnectAppResponse.
+ * Use `create(DisconnectAppResponseSchema)` to create a new message.
+ */
+export const DisconnectAppResponseSchema: GenMessage<DisconnectAppResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_app, 11);
+
+/**
+ * AppService tells people how to connect AI apps to Glint, and is how they
+ * approve and disconnect them. Glint is the apps' authorization server: an app
+ * sends the person to /apps/authorize, where the page uses these methods, and
+ * gets its tokens from /apps/token.
  *
  * @generated from service glint.v1.AppService
  */
@@ -74,6 +347,48 @@ export const AppService: GenService<{
     methodKind: "unary";
     input: typeof GetAppSetupRequestSchema;
     output: typeof GetAppSetupResponseSchema;
+  },
+  /**
+   * DescribeAuthorization checks an AI app's request to act as the caller,
+   * and says which app it is and what it asks for.
+   *
+   * @generated from rpc glint.v1.AppService.DescribeAuthorization
+   */
+  describeAuthorization: {
+    methodKind: "unary";
+    input: typeof DescribeAuthorizationRequestSchema;
+    output: typeof DescribeAuthorizationResponseSchema;
+  },
+  /**
+   * Authorize allows or refuses an AI app's request, and returns where to send
+   * the browser back to the app.
+   *
+   * @generated from rpc glint.v1.AppService.Authorize
+   */
+  authorize: {
+    methodKind: "unary";
+    input: typeof AuthorizeRequestSchema;
+    output: typeof AuthorizeResponseSchema;
+  },
+  /**
+   * ListConnectedApps returns the AI apps the caller has allowed.
+   *
+   * @generated from rpc glint.v1.AppService.ListConnectedApps
+   */
+  listConnectedApps: {
+    methodKind: "unary";
+    input: typeof ListConnectedAppsRequestSchema;
+    output: typeof ListConnectedAppsResponseSchema;
+  },
+  /**
+   * DisconnectApp ends an AI app's access as the caller at once.
+   *
+   * @generated from rpc glint.v1.AppService.DisconnectApp
+   */
+  disconnectApp: {
+    methodKind: "unary";
+    input: typeof DisconnectAppRequestSchema;
+    output: typeof DisconnectAppResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_glint_v1_app, 0);

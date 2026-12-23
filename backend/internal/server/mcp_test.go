@@ -19,9 +19,11 @@ import (
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+	"golang.org/x/oauth2"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/appauth"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
@@ -72,15 +74,16 @@ func newMCPApp(t *testing.T) *mcpApp {
 	mcpListener, mcpURL := listen(t)
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), site, []auth.ProviderConfig{{
-		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret", IssuesAppTokens: true,
+		Name: "pocketid", Label: "PocketID", IssuerURL: provider.url, ClientID: "glint", ClientSecret: "secret",
 	}})
+	store := settings.NewStore(pool)
 	services := server.Services{
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
-		AppAddress:  mcpURL,
-		Settings:    &settings.Service{Store: settings.NewStore(pool)},
+		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
+		Settings:    &settings.Service{Store: store},
 	}
 	if err := services.Settings.Store.SetMCPEnabled(ctx, true); err != nil {
 		t.Fatal(err)
@@ -163,43 +166,116 @@ func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
 	return nil, ""
 }
 
-// claims are what the provider puts in an access token for the person who is
-// signed in.
-func (m *mcpApp) claims(scope string) map[string]any {
-	return map[string]any{
-		"iss": m.provider.url, "sub": "subject-1", "aud": []string{m.mcpURL + "/mcp"},
-		"exp": time.Now().Add(time.Hour).Unix(), "scope": scope, "client_id": "https://ai.example/client.json",
+// requestFrom reads an app's request from the address it sends people to.
+func requestFrom(u *url.URL) *glintv1.AuthorizationRequest {
+	q := u.Query()
+	return &glintv1.AuthorizationRequest{
+		ResponseType: q.Get("response_type"), ClientId: q.Get("client_id"), RedirectUri: q.Get("redirect_uri"),
+		Scope: q.Get("scope"), State: q.Get("state"), CodeChallenge: q.Get("code_challenge"),
+		CodeChallengeMethod: q.Get("code_challenge_method"), Resource: q.Get("resource"),
 	}
 }
 
-// bearer sends an access token with each request.
-type bearer string
-
-func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
-	req = req.Clone(req.Context())
-	req.Header.Set("Authorization", "Bearer "+string(b))
-	return http.DefaultTransport.RoundTrip(req)
+// approve answers an app's request as the person signed in on the website
+// with person, as the approval page does, and returns where the browser goes.
+func (m *mcpApp) approve(t *testing.T, person *http.Client, request *glintv1.AuthorizationRequest, allow bool) (*url.URL, error) {
+	t.Helper()
+	res, err := glintv1connect.NewAppServiceClient(person, m.url).Authorize(t.Context(), connect.NewRequest(&glintv1.AuthorizeRequest{
+		Request: request, Allow: allow, Change: slices.Contains(strings.Fields(request.Scope), "change"),
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return url.Parse(res.Msg.RedirectUrl)
 }
 
-// connectAI connects the official MCP client with a token of this scope.
+// connectAI connects the official MCP client, as the person, for this scope.
 func (m *mcpApp) connectAI(t *testing.T, scope string) *mcp.ClientSession {
 	t.Helper()
-	return m.connectAs(t, "subject-1", scope)
+	return m.connectAs(t, m.person, scope)
 }
 
-func (m *mcpApp) connectAs(t *testing.T, subject, scope string) *mcp.ClientSession {
+// connectAs connects the official MCP client as whoever is signed in with
+// person. It finds Glint, the person approves it, and it gets its tokens.
+func (m *mcpApp) connectAs(t *testing.T, person *http.Client, scope string) *mcp.ClientSession {
 	t.Helper()
-	claims := m.claims(scope)
-	claims["sub"] = subject
+	handler, err := sdkauth.NewAuthorizationCodeHandler(&sdkauth.AuthorizationCodeHandlerConfig{
+		PreregisteredClient: &oauthex.ClientCredentials{ClientID: appauth.LocalClientID},
+		RedirectURL:         "http://localhost:4100/callback",
+		ScopeFilter:         func([]string) []string { return strings.Fields(scope) },
+		AuthorizationCodeFetcher: func(_ context.Context, args *sdkauth.AuthorizationArgs) (*sdkauth.AuthorizationResult, error) {
+			u, err := url.Parse(args.URL)
+			if err != nil {
+				return nil, err
+			}
+			back, err := m.approve(t, person, requestFrom(u), true)
+			if err != nil {
+				return nil, err
+			}
+			q := back.Query()
+			return &sdkauth.AuthorizationResult{Code: q.Get("code"), State: q.Get("state"), Iss: q.Get("iss")}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
-		Endpoint: m.mcpURL + "/mcp", HTTPClient: &http.Client{Transport: bearer(m.provider.sign(claims))},
-	}, nil)
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.mcpURL + "/mcp", OAuthHandler: handler}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { session.Close() })
 	return session
+}
+
+// tokens is what the token endpoint answered.
+type tokens struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	Scope        string `json:"scope"`
+	ExpiresIn    int    `json:"expires_in"`
+	Error        string `json:"error"`
+}
+
+// redeem posts a form to the token endpoint.
+func (m *mcpApp) redeem(t *testing.T, form url.Values) (int, tokens) {
+	t.Helper()
+	res, err := http.PostForm(m.url+appauth.TokenPath, form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out tokens
+	json.NewDecoder(res.Body).Decode(&out)
+	return res.StatusCode, out
+}
+
+// localRequest is an app on this computer asking for scope.
+func localRequest(scope string) (*glintv1.AuthorizationRequest, string) {
+	verifier := oauth2.GenerateVerifier()
+	return &glintv1.AuthorizationRequest{
+		ResponseType: "code", ClientId: appauth.LocalClientID, RedirectUri: "http://127.0.0.1:4100/callback",
+		Scope: scope, State: "the-state", CodeChallenge: oauth2.S256ChallengeFromVerifier(verifier), CodeChallengeMethod: "S256",
+	}, verifier
+}
+
+// getTokens approves an app on this computer as the person, and trades its
+// code for tokens.
+func (m *mcpApp) getTokens(t *testing.T, scope string) tokens {
+	t.Helper()
+	request, verifier := localRequest(scope)
+	back, err := m.approve(t, m.person, request, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, got := m.redeem(t, url.Values{
+		"grant_type": {"authorization_code"}, "code": {back.Query().Get("code")}, "client_id": {appauth.LocalClientID},
+		"redirect_uri": {request.RedirectUri}, "code_verifier": {verifier},
+	})
+	if status != http.StatusOK || got.AccessToken == "" {
+		t.Fatalf("got %d %+v", status, got)
+	}
+	return got
 }
 
 // use calls a tool and returns its text.
@@ -396,27 +472,30 @@ func (m *mcpApp) status(t *testing.T, token string) int {
 
 func TestMCPNeedsAnAccessToken(t *testing.T) {
 	m := newMCPApp(t)
-	with := func(name string, value any) string {
-		claims := m.claims("read change")
-		claims[name] = value
-		return m.provider.sign(claims)
-	}
 	base, _ := url.Parse(m.url)
-	otherKey := newFakeProvider(t)
+	valid, expired, disconnected := m.getTokens(t, "read"), m.getTokens(t, "read"), m.getTokens(t, "read")
+	m.exec(t, `UPDATE app_tokens SET expires_at = now() WHERE token_hash = sha256($1::bytea)`, expired.AccessToken)
+	// Made by hand: approving always allows reading.
+	m.exec(t, `
+		WITH g AS (INSERT INTO app_grants (user_id, client_id, client_name, scopes) SELECT id, 'other', 'Other', '{}' FROM users RETURNING id)
+		INSERT INTO app_tokens (token_hash, kind, grant_id, scopes, expires_at) SELECT sha256('no-read'), 'access', id, '{}', now() + interval '1 hour' FROM g`)
+	code, _ := localRequest("read")
+	back, err := m.approve(t, m.person, code, true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := map[string]struct {
 		token string
 		want  int
 	}{
-		"valid":                  {m.provider.sign(m.claims("read")), http.StatusOK},
+		"valid":                  {valid.AccessToken, http.StatusOK},
 		"none":                   {"", http.StatusUnauthorized},
 		"made up":                {"abc", http.StatusUnauthorized},
 		"a website session":      {m.person.Jar.Cookies(base)[0].Value, http.StatusUnauthorized},
-		"expired":                {with("exp", time.Now().Add(-time.Minute).Unix()), http.StatusUnauthorized},
-		"for signing in":         {with("aud", "glint"), http.StatusUnauthorized},
-		"for another server":     {with("aud", "https://other.example/mcp"), http.StatusUnauthorized},
-		"from another provider":  {with("iss", "https://evil.example"), http.StatusUnauthorized},
-		"signed by someone else": {otherKey.sign(m.claims("read")), http.StatusUnauthorized},
-		"without the read scope": {with("scope", "openid"), http.StatusForbidden},
+		"expired":                {expired.AccessToken, http.StatusUnauthorized},
+		"a refresh token":        {valid.RefreshToken, http.StatusUnauthorized},
+		"a code":                 {back.Query().Get("code"), http.StatusUnauthorized},
+		"without the read scope": {"no-read", http.StatusForbidden},
 	}
 	for name, tt := range tests {
 		if got := m.status(t, tt.token); got != tt.want {
@@ -424,10 +503,29 @@ func TestMCPNeedsAnAccessToken(t *testing.T) {
 		}
 	}
 
+	// Disconnecting ends an app's access at once, with no hour left on its token.
+	apps := glintv1connect.NewAppServiceClient(m.person, m.url)
+	list, err := apps.ListConnectedApps(t.Context(), connect.NewRequest(&glintv1.ListConnectedAppsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, app := range list.Msg.Apps {
+		if app.ClientId == appauth.LocalClientID {
+			if _, err := apps.DisconnectApp(t.Context(), connect.NewRequest(&glintv1.DisconnectAppRequest{Id: app.Id})); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, token := range []string{valid.AccessToken, disconnected.AccessToken} {
+		if got := m.status(t, token); got != http.StatusUnauthorized {
+			t.Errorf("a disconnected app got %d", got)
+		}
+	}
+
 	// An access token is no use on the website's API, which isn't on the MCP port.
 	req, _ := http.NewRequest("POST", m.url+glintv1connect.ConnectionServiceListConnectionsProcedure, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+m.provider.sign(m.claims("read change")))
+	req.Header.Set("Authorization", "Bearer "+m.getTokens(t, "read change").AccessToken)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -449,32 +547,34 @@ func TestMCPNeedsAnAccessToken(t *testing.T) {
 func TestMCPSaysWhoGivesAccess(t *testing.T) {
 	m := newMCPApp(t)
 	_, body := get(t, m.mcpURL+"/.well-known/oauth-protected-resource/mcp")
-	for _, want := range []string{`"resource":"` + m.mcpURL + `/mcp"`, `"authorization_servers":["` + m.provider.url + `"]`} {
+	for _, want := range []string{`"resource":"` + m.mcpURL + `/mcp"`, `"authorization_servers":["` + m.url + `"]`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("got %s, want %s", body, want)
 		}
 	}
+	// Glint is the authorization server, on the website's address.
+	_, body = get(t, m.url+appauth.MetadataPath)
+	var meta map[string]any
+	if err := json.Unmarshal([]byte(body), &meta); err != nil {
+		t.Fatal(err)
+	}
+	if meta["issuer"] != m.url || meta["authorization_endpoint"] != m.url+"/apps/authorize" || meta["token_endpoint"] != m.url+appauth.TokenPath ||
+		meta["client_id_metadata_document_supported"] != true || !slices.Contains(meta["code_challenge_methods_supported"].([]any), any("S256")) {
+		t.Errorf("got %s", body)
+	}
 }
 
-// The provider gives apps tokens for anyone with an account. Only signing in on
-// the website checks who may use Glint.
-func TestAIAppsActOnlyForPeopleWhoSignedInRecently(t *testing.T) {
+// Glint checks the person on every request, so an app keeps working however
+// long ago they last signed in on the website, until they're deactivated.
+func TestAIAppsActForPeopleAsTheyAreNow(t *testing.T) {
 	m := newMCPApp(t)
 	ai := m.connectAI(t, "read change")
 	ask(t, ai, "list_connections", nil)
-	if _, err := m.pool.Exec(t.Context(), `UPDATE users SET last_sign_in_at = now() - interval '31 days'`); err != nil {
-		t.Fatal(err)
-	}
-	if text, failed := use(t, ai, "list_connections", nil); !failed || !strings.Contains(text, "sign in on Glint's website") {
-		t.Errorf("someone who hasn't signed in lately got %s", text)
-	}
-	m.signIn(t, m.person)
+	m.exec(t, `UPDATE users SET last_sign_in_at = now() - interval '90 days'`)
 	ask(t, ai, "list_connections", nil)
-	if _, err := m.pool.Exec(t.Context(), `UPDATE identities SET subject = 'someone-else'`); err != nil {
-		t.Fatal(err)
-	}
-	if text, failed := use(t, ai, "list_connections", nil); !failed {
-		t.Errorf("someone unknown got %s", text)
+	m.exec(t, `UPDATE users SET deactivated_at = now()`)
+	if text, failed := use(t, ai, "list_connections", nil); !failed || !strings.Contains(text, "no longer lets this person in") {
+		t.Errorf("someone deactivated got %s", text)
 	}
 }
 
@@ -546,7 +646,10 @@ func TestAppsHaveTheAccessOfTheirPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ben := m.connectAs(t, "subject-2", "read change")
+	benBrowser := browser(t)
+	m.provider.subject, m.provider.email = "subject-2", "ben@example.com"
+	m.signIn(t, benBrowser)
+	ben := m.connectAs(t, benBrowser, "read change")
 	if got := ask(t, ben, "get_current_user", nil)["user"].(map[string]any)["email"]; got != "ben@example.com" {
 		t.Fatalf("Ben's app acts as %v", got)
 	}

@@ -13,8 +13,10 @@ const api = vi.hoisted(() => ({
   unlinkIdentity: vi.fn(),
   listSignInProviders: vi.fn(),
   createPasskey: vi.fn(),
+  listConnectedApps: vi.fn(),
+  disconnectApp: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ accountClient: api }));
+vi.mock('../../api/clients', () => ({ accountClient: api, appClient: api }));
 vi.mock('../../api/signIn', async (original) => ({
   ...(await original<typeof import('../../api/signIn')>()),
   listSignInProviders: api.listSignInProviders,
@@ -33,6 +35,7 @@ beforeEach(() => {
   api.listWaysIn.mockResolvedValue({ passkeys: [laptop], identities: [] });
   api.listSignInProviders.mockResolvedValue([{ name: 'pocketid', label: 'PocketID', issuer: 'pocketid' }]);
   api.createPasskey.mockResolvedValue(undefined);
+  api.listConnectedApps.mockResolvedValue({ apps: [] });
 });
 
 function renderAccount(path = '/account') {
@@ -95,4 +98,18 @@ test('says the provider is linked, and unlinks it', async () => {
 test('explains an account that is someone else’s', async () => {
   renderAccount('/account?link_error=identity_taken');
   expect(await screen.findByText(/someone else's way into Glint/)).toBeTruthy();
+});
+
+test('lists connected apps, and disconnects one at once', async () => {
+  const claude = { id: 'g1', name: 'Claude', clientId: 'https://claude.ai/oauth/x', canChange: true, connectedAt: timestampFromMs(0) };
+  api.listConnectedApps.mockResolvedValue({ apps: [claude] });
+  renderAccount();
+  const table = await screen.findByRole('table', { name: 'Connected apps' });
+  expect(within(table).getByText('Claude')).toBeTruthy();
+  expect(within(table).getByText('Read and make changes')).toBeTruthy();
+  api.listConnectedApps.mockResolvedValue({ apps: [] });
+  fireEvent.click(within(table).getByRole('button', { name: 'Disconnect…' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  await waitFor(() => expect(api.disconnectApp).toHaveBeenCalledWith({ id: 'g1' }));
+  expect(await screen.findByText(/No AI apps yet/)).toBeTruthy();
 });

@@ -12,13 +12,14 @@ import (
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
+	"github.com/falsaffa/glint/backend/internal/appauth"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
-// What an access token allows. scripts/register-mcp.sh tells PocketID about these.
+// What an access token allows.
 const (
-	scopeRead   = "read"
-	scopeChange = "change"
+	scopeRead   = appauth.ScopeRead
+	scopeChange = appauth.ScopeChange
 	allScopes   = scopeRead + " " + scopeChange
 )
 
@@ -27,10 +28,9 @@ const metadataPath = "/.well-known/oauth-protected-resource"
 
 const userKey = "user"
 
-// access checks tokens. The sign-in provider issues them, after asking the
-// user, so Glint has no part in how apps get one.
+// access checks tokens, which Glint gave the app after the person approved it.
 type access struct {
-	auth    *auth.Auth
+	apps    *appauth.Server
 	address *url.URL
 }
 
@@ -42,7 +42,7 @@ func (a *access) metadata() http.Handler {
 	return sdkauth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
 		Resource:               a.at("/mcp"),
 		ResourceName:           "Glint",
-		AuthorizationServers:   a.auth.AppIssuers(),
+		AuthorizationServers:   []string{a.apps.Issuer()},
 		ScopesSupported:        []string{scopeRead, scopeChange},
 		BearerMethodsSupported: []string{"header"},
 	})
@@ -51,8 +51,8 @@ func (a *access) metadata() http.Handler {
 // require rejects requests without a valid token, and says where to get one.
 func (a *access) require(next http.Handler) http.Handler {
 	verify := func(ctx context.Context, raw string, _ *http.Request) (*sdkauth.TokenInfo, error) {
-		token, err := a.auth.CheckAppToken(ctx, raw, a.at("/mcp"))
-		if errors.Is(err, auth.ErrNoSession) {
+		token, err := a.apps.Check(ctx, raw)
+		if errors.Is(err, appauth.ErrInvalidToken) {
 			return nil, sdkauth.ErrInvalidToken
 		}
 		if err != nil {

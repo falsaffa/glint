@@ -81,6 +81,4 @@ case $status in
     ;;
 esac
 
-POCKETID_API_KEY=$DEV_POCKETID_API_KEY ./scripts/register-mcp.sh http://localhost:1411 http://localhost:1230
-
 echo "Secrets are ready."

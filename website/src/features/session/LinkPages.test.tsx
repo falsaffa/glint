@@ -31,6 +31,7 @@ vi.mock('../../api/passkeys', async (original) => ({
 }));
 
 const { PasskeyError } = await import('../../api/passkeys');
+const { takeReturnPath } = await import('./SignInPage');
 
 beforeEach(() => {
   for (const call of Object.values(api)) {
@@ -162,4 +163,20 @@ test('a passkey that fails leaves the invitation to try again', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Create a passkey' }));
   expect(await screen.findByText("You haven't joined yet")).toBeTruthy();
   expect(api.assign).not.toHaveBeenCalled();
+});
+
+test("signing in on an AI app's approval page goes back to it", async () => {
+  vi.stubGlobal('location', { ...window.location, assign: api.assign, pathname: '/apps/authorize', search: '?client_id=glint-mcp' });
+  renderApp('/apps/authorize?client_id=glint-mcp');
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in with a passkey' }));
+  await waitFor(() => expect(api.assign).toHaveBeenCalledWith('/apps/authorize?client_id=glint-mcp'));
+
+  // The provider always comes back to /, so the page is remembered once, and only if it's in Glint.
+  fireEvent.click(screen.getByRole('link', { name: 'Sign in with PocketID' }));
+  expect(takeReturnPath()).toBe('/apps/authorize?client_id=glint-mcp');
+  expect(takeReturnPath()).toBeNull();
+  for (const elsewhere of ['//evil.example/x', 'https://evil.example', '/\\evil.example']) {
+    sessionStorage.setItem('glint.signInReturn', elsewhere);
+    expect(takeReturnPath()).toBeNull();
+  }
 });

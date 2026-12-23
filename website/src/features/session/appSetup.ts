@@ -1,6 +1,6 @@
 import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
 
-/** What an AI app may do. PocketID asks the person to agree to these. */
+/** What an AI app may do. Glint asks the person to agree to these. */
 export type Access = 'read' | 'change';
 
 type Setup = Pick<GetAppSetupResponse, 'mcpUrl' | 'clientId'>;

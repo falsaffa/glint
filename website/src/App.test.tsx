@@ -18,8 +18,10 @@ const api = vi.hoisted(() => ({
   createDashboard: vi.fn(),
   getDashboard: vi.fn(),
   getChartColors: vi.fn(),
+  describeAuthorization: vi.fn(),
 }));
 vi.mock('./api/clients', () => ({
+  appClient: api,
   chartClient: api,
   connectionClient: api,
   dashboardClient: api,
@@ -62,6 +64,17 @@ test('explains a denied sign-in', async () => {
   window.history.replaceState(null, '', '/?sign_in_error=denied');
   renderApp();
   expect(await screen.findByText(/doesn't have access to Glint/)).toBeTruthy();
+});
+
+test('back from signing in with the provider, Glint opens the page they were on', async () => {
+  // The provider always comes back to /.
+  sessionStorage.setItem('glint.signInReturn', '/apps/authorize?client_id=unknown');
+  api.getCurrentUser.mockResolvedValue({ user });
+  api.describeAuthorization.mockRejectedValue(new ConnectError('Glint doesn’t know this app.', Code.InvalidArgument));
+  renderApp();
+  expect(await screen.findByText("This app can't connect")).toBeTruthy();
+  expect(api.describeAuthorization).toHaveBeenCalledOnce();
+  expect(sessionStorage.getItem('glint.signInReturn')).toBeNull();
 });
 
 test('signs out', async () => {

@@ -16,6 +16,24 @@ const errorMessages: Record<string, string> = {
   identity_taken: "That account is someone else's way into Glint, so it can't be yours too. Sign in with your own.",
 };
 
+const returnKey = 'glint.signInReturn';
+
+/** Where the person was when they had to sign in, such as an AI app's approval page. */
+function hereToReturnTo(): string | null {
+  const { pathname, search } = window.location;
+  return pathname === '/' ? null : pathname + search;
+}
+
+/**
+ * Where to go after signing in with the provider, which always comes back to
+ * /. It's forgotten once read, and only ever a path in Glint.
+ */
+export function takeReturnPath(): string | null {
+  const back = sessionStorage.getItem(returnKey);
+  sessionStorage.removeItem(returnKey);
+  return back?.startsWith('/') && !back.startsWith('//') && !back.startsWith('/\\') ? back : null;
+}
+
 export function SignInPage() {
   const [providers, setProviders] = useState<SignInProvider[] | 'failed' | null>(null);
   // Unknown if Glint couldn't say, and then the page offers signing in.
@@ -35,8 +53,8 @@ export function SignInPage() {
     setPasskeyProblem(null);
     try {
       await signInWithPasskey();
-      // The whole app starts again, signed in.
-      window.location.assign('/');
+      // The whole app starts again, signed in, where they were.
+      window.location.assign(hereToReturnTo() ?? '/');
     } catch (failure) {
       setPasskeyProblem(passkeyMessage(failure));
       setSigningIn(false);
@@ -103,7 +121,19 @@ export function SignInPage() {
           </Button>
           {Array.isArray(providers) &&
             providers.map((provider) => (
-              <Button key={provider.name} component="a" href={signInUrl(provider)} variant="default" fullWidth>
+              <Button
+                key={provider.name}
+                component="a"
+                href={signInUrl(provider)}
+                onClick={() => {
+                  const here = hereToReturnTo();
+                  if (here) {
+                    sessionStorage.setItem(returnKey, here);
+                  }
+                }}
+                variant="default"
+                fullWidth
+              >
                 Sign in with {provider.label}
               </Button>
             ))}
