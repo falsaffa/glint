@@ -4,15 +4,21 @@ import { expectDrawn } from '../support/chart.ts';
 import { viewer } from '../support/settings.ts';
 import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
 
-/** Keeps the text of everything the API sends a page. */
-function record(page: Page) {
-  const received: Promise<string>[] = [];
-  page.on('response', (response) => {
-    if (response.url().includes('/glint.v1.')) {
-      received.push(response.text());
-    }
+/**
+ * Keeps the text of everything the API sends a page, until it's read. Each reply
+ * is kept before the page gets it, since a browser discards those of a page it left.
+ */
+async function record(page: Page) {
+  const received: string[] = [];
+  await page.route('**/glint.v1.*/**', async (route) => {
+    const response = await route.fetch();
+    received.push(await response.text());
+    await route.fulfill({ response });
   });
-  return async () => (await Promise.all(received)).join('\n');
+  return async () => {
+    await page.unrouteAll({ behavior: 'wait' });
+    return received.join('\n');
+  };
 }
 
 test('a Viewer opens a shared chart, and never receives its SQL', async ({ page, data, viewerPage }) => {
@@ -22,7 +28,7 @@ test('a Viewer opens a shared chart, and never receives its SQL', async ({ page,
   const chart = await data.chart('Sales by region', sample);
   const dashboard = await data.dashboard('Sales', { 'By region': sample });
 
-  const sentToAdmin = record(page);
+  const sentToAdmin = await record(page);
   await page.goto(`/charts/${chart.id}`);
   const drawn = { name: /bar chart of total by region/ };
   await expectDrawn(page.getByRole('img', drawn), barColor);
@@ -39,7 +45,7 @@ test('a Viewer opens a shared chart, and never receives its SQL', async ({ page,
   await sharing.getByRole('button', { name: 'Save' }).click();
   await expect(sharing).toBeHidden();
 
-  const sentToViewer = record(viewerPage);
+  const sentToViewer = await record(viewerPage);
   await viewerPage.goto(`/charts/${chart.id}`);
   await expectDrawn(viewerPage.getByRole('img', drawn), barColor);
   await expect(viewerPage.getByText('You can view this chart and change its filters.')).toBeVisible();
@@ -56,7 +62,7 @@ test('someone without access is refused, and learns nothing about it', async ({ 
   const chart = await data.chart(secret, samples.bars);
   const dashboard = await data.dashboard(secret, { 'By region': samples.bars });
 
-  const sent = record(viewerPage);
+  const sent = await record(viewerPage);
   await viewerPage.goto(`/charts/${chart.id}`);
   await expect(viewerPage.getByText('The chart didn’t open')).toBeVisible();
   problems.expect(/error response: 40[34] .*\/GetChart$/);
