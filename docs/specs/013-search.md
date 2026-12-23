@@ -86,8 +86,8 @@ It opens in the center, over the page, with the cursor in its text box.
 - Every word typed must match, in any order. A word can also match the name of the folder the item is directly in, so "finance revenue" finds Revenue in Finance. At least one word must match the item itself, so "finance" alone doesn't list everything in Finance.
 - Capitals and accents don't matter: "cafe" finds "Café".
 - A word matches part of another: "rev" finds "Revenue". A single letter matches only the start of a word.
-- **Typos.** A word of 4 to 7 letters can be one letter off, and one of 8 or more, two. An extra letter, a missing one, a wrong one, and two swapped each count as one. The first letter has to be right. This works on words still being typed too: "revn" finds "Revenue".
-- **Order.** The best matches come first: a whole word, then the start of one, then the middle of one, then a typo. A match in the name beats one in the description, a chart's title, or the folder. Ties go to what changed last.
+- **Typos.** A word of 4 to 7 letters can be one letter off, and one of 8 or more, two. An extra letter, a missing one, a wrong one, and two swapped each count as one. The first letter has to be right. This works on words still being typed too: "revn" finds "Revenue". A word with a digit in it has to be exact, since 2025 isn't a misspelled 2026.
+- **Order.** Matches without a typo come before any with one. Then a match in the name beats one in a chart's title or the description, and those beat one in the folder. Then a whole word beats the start of one, which beats the middle of one. Typing a name in full puts it first, and ties go to what changed last.
 - A chart on a dashboard isn't a result of its own. It has no page to view it on, only its place in the dashboard, so it finds the dashboard, and the text under the dashboard's name says which chart matched.
 - SQL isn't searched. Viewers can't see it, and a result could reveal what's in it.
 - Nothing from a customer's database is searched.
@@ -113,7 +113,7 @@ Both ways were tried before writing this, on the Postgres that Glint's tests use
 | The same in 2,000 items | Not measured | About 6 ms at worst |
 | Needs | An extension in each customer's database | Nothing new |
 
-Those times are from one computer, with a simpler version of the matching and no access checks or folder names. Step 1 measures the real one.
+Those times are from one computer, with a simpler version of the matching and no access checks or folder names. The real one, with everything, takes at most 45 ms for 5,000 items and 155 ms for 20,000 on the same computer. `GLINT_TIME_SEARCH=1 go test ./internal/search -run Speed -v` measures it again.
 
 - A small or medium business has hundreds or a few thousand items, so this has room to grow. If one ever passes about 50,000, Postgres can first narrow down the items without changing the API.
 - Dedicated search engines were ruled out: they'd need a second container, a copy of every name, and their own access checks.
@@ -207,17 +207,17 @@ Each step is its own branch.
 
 ## Acceptance Criteria
 
-- [ ] Folders, charts, and dashboards are found by part of their name, in any order of words, whatever the capitals and accents.
-- [ ] "revnue", "slaes", and "cutsomers" find Revenue, Sales, and Customers, and an exact match always comes above a typo.
+- [x] Folders, charts, and dashboards are found by part of their name, in any order of words, whatever the capitals and accents.
+- [x] "revnue", "slaes", and "cutsomers" find Revenue, Sales, and Customers, and an exact match always comes above a typo.
 - [ ] A dashboard is found by the title of a chart on it, and the text under its name says which.
 - [ ] Before typing, the dialog lists what the user opened last, on any computer, without what they can't see any more.
-- [ ] Nobody finds, counts, or sees the creator of something they can't open. Losing access removes it from the next search.
+- [x] Nobody finds, counts, or sees the creator of something they can't open. Losing access removes it from the next search.
 - [ ] Filters by kind and creator work alone, together, and without a search.
 - [ ] More than 50 results says how many there are.
 - [ ] The box and the shortcut open the dialog from every page, including from the SQL editor, and it can be used with the keyboard alone.
 - [ ] Opening a result from a chart with unsaved changes asks first.
-- [ ] A search over 5,000 items takes under 100 ms on the server.
-- [ ] Adding a table without deciding on search fails a test.
+- [x] A search over 5,000 items takes under 100 ms on the server.
+- [x] Adding a table without deciding on search fails a test.
 
 ## Later
 

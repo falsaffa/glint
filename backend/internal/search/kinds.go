@@ -1,0 +1,75 @@
+// Package search finds what people made in Glint, wherever it is, and keeps
+// what each user opened last. It reads what the user can see from the Glint
+// database and matches it here, so there is no index to keep up to date. See
+// docs/specs/013-search.md.
+package search
+
+import glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+
+// source is where one kind of item comes from.
+type source struct {
+	kind glintv1.SearchKind
+	// tables are those whose text it searches.
+	tables []string
+	// query selects every item of this kind, whoever can see it. The store adds
+	// the access check around it, so a source can't forget it. Its columns are:
+	//
+	//	id           uuid
+	//	name         text
+	//	description  text, or ''
+	//	access_in    uuid    the folder whose access it has
+	//	folder_id    uuid    the folder it's in, or null at the top
+	//	created_by   uuid    may be null
+	//	updated_at   timestamptz
+	//	chart_type   text, or ''
+	//	contents     text[]  titles of what it holds
+	query string
+	// recent is its column in recently_opened, if opening it is kept there.
+	recent string
+}
+
+// sources has everything people can make and open. Something new goes here, and
+// gets a SearchKind.
+var sources = []source{
+	{
+		kind:   glintv1.SearchKind_SEARCH_KIND_CHART,
+		tables: []string{"charts"},
+		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at,
+			coalesce(config->>'type', '') AS chart_type, '{}'::text[] AS contents FROM charts`,
+		recent: "chart_id",
+	},
+	{
+		kind:   glintv1.SearchKind_SEARCH_KIND_DASHBOARD,
+		tables: []string{"dashboards", "dashboard_charts"},
+		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at, '' AS chart_type,
+			ARRAY(SELECT c.title FROM dashboard_charts c WHERE c.dashboard_id = dashboards.id ORDER BY c.position) AS contents
+			FROM dashboards`,
+		recent: "dashboard_id",
+	},
+	{
+		kind:   glintv1.SearchKind_SEARCH_KIND_FOLDER,
+		tables: []string{"folders"},
+		query: `SELECT id, name, '' AS description, id AS access_in, parent_id AS folder_id, created_by, updated_at,
+			'' AS chart_type, '{}'::text[] AS contents FROM folders`,
+	},
+}
+
+// notSearched has every other table, and why search leaves it out. A test fails
+// for a table that is neither here nor in sources.
+var notSearched = map[string]string{
+	"bookmarks":           "each user's own list of things search already finds",
+	"connection_grants":   "who may query what, which is managed in Settings",
+	"connections":         "set up in Settings, by admins only",
+	"folder_grants":       "who may see what, which is managed by sharing",
+	"group_members":       "managed in Settings",
+	"groups":              "managed in Settings",
+	"invitation_groups":   "managed in Settings",
+	"invitations":         "managed in Settings",
+	"recently_opened":     "each user's own list of things search already finds",
+	"sessions":            "not something people open",
+	"settings":            "not something people open",
+	"source_columns":      "a customer's database, not something made in Glint",
+	"source_foreign_keys": "a customer's database, not something made in Glint",
+	"source_tables":       "a customer's database, not something made in Glint",
+	"users":               "managed in Settings",
+}

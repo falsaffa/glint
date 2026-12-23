@@ -19,6 +19,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
 )
@@ -96,6 +97,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}}
 	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}}
 	all := &content.Service{Folders: f.Store, Charts: c.Store}
+	find := &search.Service{Store: search.NewStore(pool)}
 
 	created, err := f.CreateFolder(ada, connect.NewRequest(&glintv1.CreateFolderRequest{Name: "Finance"}))
 	if err != nil {
@@ -159,7 +161,30 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			}
 		},
 	}
+	open["Search"] = func() {
+		res, err := find.Search(ben, connect.NewRequest(&glintv1.SearchRequest{Query: "Finance"}))
+		if err != nil || len(res.Msg.Results) != 0 || res.Msg.Total != 0 {
+			t.Errorf("Search: %v, %v", res, err)
+		}
+	}
+	open["ListCreators"] = func() {
+		res, err := find.ListCreators(ben, connect.NewRequest(&glintv1.ListCreatorsRequest{}))
+		if err != nil || slices.ContainsFunc(res.Msg.Creators, func(x *glintv1.Creator) bool { return x.UserId == auth.CurrentUser(ada).ID }) {
+			t.Errorf("ListCreators: %v, %v", res, err)
+		}
+	}
+	open["ListRecentlyOpened"] = func() {
+		res, err := find.ListRecentlyOpened(ben, connect.NewRequest(&glintv1.ListRecentlyOpenedRequest{}))
+		if err != nil || len(res.Msg.Results) != 0 {
+			t.Errorf("ListRecentlyOpened: %v, %v", res, err)
+		}
+	}
 	calls := map[string]func() error{
+		"RecordOpened": func() error {
+			_, err := find.RecordOpened(ben, connect.NewRequest(&glintv1.RecordOpenedRequest{Kind: glintv1.SearchKind_SEARCH_KIND_CHART, Id: chart.Id}))
+			return err
+		},
+
 		// Folders.
 		"CreateFolder": func() error {
 			_, err := f.CreateFolder(ben, connect.NewRequest(&glintv1.CreateFolderRequest{ParentId: finance, Name: "Mine"}))
@@ -291,6 +316,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	names = append(names, methods[glintv1connect.ChartServiceHandler]()...)
 	names = append(names, methods[glintv1connect.DashboardServiceHandler]()...)
 	names = append(names, methods[glintv1connect.ContentServiceHandler]()...)
+	names = append(names, methods[glintv1connect.SearchServiceHandler]()...)
 	for _, name := range names {
 		if check, ok := open[name]; ok {
 			check()

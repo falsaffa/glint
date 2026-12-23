@@ -52,6 +52,7 @@ Read before starting work:
 - AI apps get their access tokens, which are JWTs, from PocketID. Glint only checks them (`backend/internal/auth/apps.go`). The website still uses session tokens.
 - All access to a customer's database goes through the Glint server, and only `backend/internal/source` connects to it. Nothing else may, least of all the browser, and no API may return a stored password.
 - Run users' SQL only with `source.Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
+- Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - Never store or log rows from a customer's database.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
 - Each build step gets its own branch. `make lint` and `make test` must pass before it's done.

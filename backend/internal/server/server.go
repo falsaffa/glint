@@ -20,6 +20,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
+	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/settings"
 )
 
@@ -34,6 +35,7 @@ type Services struct {
 	Settings   *settings.Service
 	Content    *content.Service
 	Bookmarks  *bookmarks.Service
+	Search     *search.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -56,6 +58,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
+	rpc.Handle(glintv1connect.NewSearchServiceHandler(services.Search, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 	return rpc

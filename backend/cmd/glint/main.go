@@ -28,6 +28,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/pocketid"
 	"github.com/falsaffa/glint/backend/internal/queue"
+	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
 	"github.com/falsaffa/glint/backend/internal/settings"
@@ -118,6 +119,7 @@ func run(ctx context.Context) error {
 		Settings:    admin,
 		Content:     &content.Service{Folders: folderStore, Charts: chartStore},
 		Bookmarks:   &bookmarks.Service{Store: bookmarks.NewStore(pool)},
+		Search:      &search.Service{Store: search.NewStore(pool)},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)

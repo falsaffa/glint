@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// SearchService finds what people made in Glint, wherever it is. It only ever
+// returns what the user can see.
+service SearchService {
+  // Search finds folders, charts, and dashboards by name, description, or
+  // folder, and dashboards by the titles of their charts too. It allows for
+  // typos. The best matches come first. Without a query, it returns what
+  // changed most recently.
+  rpc Search(SearchRequest) returns (SearchResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListCreators returns the people who created something the user can see, to
+  // search by.
+  rpc ListCreators(ListCreatorsRequest) returns (ListCreatorsResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListRecentlyOpened returns the charts and dashboards the user opened last
+  // on the website, latest first.
+  rpc ListRecentlyOpened(ListRecentlyOpenedRequest) returns (ListRecentlyOpenedResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // RecordOpened notes that the user opened a chart or a dashboard.
+  rpc RecordOpened(RecordOpenedRequest) returns (RecordOpenedResponse) {
+    option (mcp) = {hidden_because: "It's for what people open themselves."};
+  }
+}
+
+// What search can find. Each one needs an entry in
+// backend/internal/search/kinds.go.
+enum SearchKind {
+  SEARCH_KIND_UNSPECIFIED = 0;
+  SEARCH_KIND_CHART = 1;
+  SEARCH_KIND_DASHBOARD = 2;
+  SEARCH_KIND_FOLDER = 3;
+}
+
+message SearchResult {
+  SearchKind kind = 1;
+  // The chart's, dashboard's, or folder's ID.
+  string id = 2;
+  string name = 3;
+  // A chart config's type, such as "series". Empty for anything else.
+  string chart_type = 4;
+  // The names of the folders it's in, from the top. Empty for a folder at the top.
+  repeated string folder_path = 5;
+  // The name of who created it, or empty if they're gone.
+  string created_by = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  // The part of the description that matched, if the name didn't.
+  string description_match = 8;
+  // The title of the chart on a dashboard that matched best, if the
+  // dashboard's name didn't.
+  string chart_match = 9;
+  // How many more of the dashboard's charts matched.
+  int32 more_chart_matches = 10;
+  // The pieces of text that matched, as they're written in the name,
+  // description_match, or chart_match.
+  repeated string matched_text = 11;
+}
+
+message SearchRequest {
+  // At most 200 characters. Every word must match.
+  string query = 1;
+  // Only these kinds. Empty means all.
+  repeated SearchKind kinds = 2;
+  // Only what this user created, by an ID from ListCreators. Empty means anyone.
+  string created_by_id = 3;
+}
+
+message SearchResponse {
+  // At most 50.
+  repeated SearchResult results = 1;
+  // How many matched in all.
+  int32 total = 2;
+}
+
+message Creator {
+  string user_id = 1;
+  string name = 2;
+  string email = 3;
+}
+
+message ListCreatorsRequest {}
+
+message ListCreatorsResponse {
+  // By name.
+  repeated Creator creators = 1;
+}
+
+message ListRecentlyOpenedRequest {}
+
+message ListRecentlyOpenedResponse {
+  // At most 10.
+  repeated SearchResult results = 1;
+}
+
+message RecordOpenedRequest {
+  // A chart or a dashboard.
+  SearchKind kind = 1;
+  string id = 2;
+}
+
+message RecordOpenedResponse {}
