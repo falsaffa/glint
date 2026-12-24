@@ -325,6 +325,14 @@ describe('the form', () => {
         type: 'table',
         columns: [{ column: 'revenue', shade: { scale: 'positive-negative', middle: 9, better: 'lower' } }],
       },
+      ...formats.map((format): ChartConfig => ({
+        version: 1,
+        type: 'number',
+        title: { text: 'A' },
+        value: { column: 'revenue', label: 'A', format },
+        over: { column: 'week' },
+        compare: { with: 'column', column: 'new_customers', label: 'B', show: 'both', good: 'up' },
+      })),
       {
         version: 1,
         type: 'ab-test',

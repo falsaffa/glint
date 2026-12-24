@@ -5,6 +5,7 @@ import {
   DistributionChartIcon,
   FunnelChartIcon,
   MatrixChartIcon,
+  NumberChartIcon,
   PieChartIcon,
   ScatterChartIcon,
   TableChartIcon,
@@ -21,6 +22,7 @@ const chartIcons: Record<string, typeof ChartIcon> = {
   'ab-test': AbTestChartIcon,
   table: TableChartIcon,
   matrix: MatrixChartIcon,
+  number: NumberChartIcon,
 };
 
 /** The icon for a chart config's type, or a general one if it isn't known. */

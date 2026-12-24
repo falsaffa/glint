@@ -1,0 +1,241 @@
+import { MantineProvider } from '@mantine/core';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+
+import type { NumberChartConfig } from './config';
+import { fitNumber, NumberChart } from './NumberChart';
+import { comparisonLine, describeNumber } from './numberWords';
+import { resolveChart, type ChartData, type ResolvedNumberChart } from './resolve';
+import { formatPath, validateConfig } from './validate';
+
+const months = (...rows: (string | null)[][]): ChartData => ({
+  columns: [
+    { name: 'month', type: 'date' },
+    { name: 'revenue', type: 'numeric' },
+    { name: 'target', type: 'numeric' },
+  ],
+  rows,
+});
+const year = months(
+  ['2026-03-01', '1240', '1200'],
+  ['2026-01-01', '860', '900'],
+  ['2026-02-01', '1100', '1000'],
+);
+const plain: NumberChartConfig = { version: 1, type: 'number', value: { column: 'revenue' } };
+const over: NumberChartConfig = { ...plain, over: { column: 'month' } };
+const previous: NumberChartConfig = { ...over, compare: { with: 'previous' } };
+
+function resolved(config: NumberChartConfig, data: ChartData): ResolvedNumberChart {
+  const chart = resolveChart(config, data);
+  if (!chart.ok) {
+    throw new Error(chart.problems.map(({ message }) => message).join(' '));
+  }
+  return chart.value as ResolvedNumberChart;
+}
+const problems = (config: NumberChartConfig, data: ChartData) => {
+  const chart = resolveChart(config, data);
+  return chart.ok ? [] : chart.problems.map(({ path, message }) => (path.length > 0 ? `${formatPath(path)}: ${message}` : message));
+};
+/** What's written below the number. */
+const line = (config: NumberChartConfig, data: ChartData = year) => {
+  const written = comparisonLine(resolved(config, data));
+  return written && [written.arrow, written.words].filter(Boolean).join(' ');
+};
+
+describe('a number chart', () => {
+  test('shows the first row without an over column, with no warning', () => {
+    const chart = resolved(plain, year);
+    expect([chart.text, chart.value, chart.place, chart.comparison, chart.warnings]).toEqual(['1,240', 1240, null, null, []]);
+  });
+
+  test('shows the latest row with an over column, in order of time', () => {
+    const chart = resolved(over, year);
+    expect([chart.text, chart.place, chart.warnings]).toEqual(['1,240', 'Mar 2026', []]);
+    const reversed = resolved(over, { ...year, rows: [...year.rows].reverse() });
+    expect(reversed.text).toBe('1,240');
+  });
+
+  test('puts numbers in order, and keeps the order of text', () => {
+    const data = (type: string, ...rows: string[][]): ChartData => ({
+      columns: [
+        { name: 'month', type },
+        { name: 'revenue', type: 'int8' },
+      ],
+      rows,
+    });
+    expect(resolved(previous, data('int4', ['10', '5'], ['9', '4'], ['2', '1'])).text).toBe('5');
+    const text = resolved(previous, data('text', ['March', '5'], ['January', '4'], ['February', '1']));
+    expect([text.text, text.place, text.comparison?.label]).toEqual(['1', 'February', 'January']);
+  });
+
+  test('can’t show two rows for one place', () => {
+    const repeated = months(['2026-01-01', '1', null], ['2026-01-01', '2', null]);
+    expect(problems(over, repeated)).toEqual([
+      'over.column: "month" has several rows for "Jan 2026", but a number chart can only show one for each. Add up the rows in the SQL with GROUP BY.',
+    ]);
+  });
+
+  test('says why it can’t be drawn', () => {
+    expect(problems(plain, months())).toEqual(['There are no rows to draw.']);
+    expect(problems(plain, months(['2026-01-01', 'lots', null]))).toEqual([
+      'value.column: "revenue" contains "lots", which isn\'t a number.',
+    ]);
+    expect(problems({ ...plain, value: { column: 'sales' } }, year)).toEqual([
+      'value.column: The result has no column named "sales". It has: month, revenue, target.',
+    ]);
+  });
+
+  test('warns about rows that can’t be put in order', () => {
+    const chart = resolved(over, months(['2026-01-01', '1', null], [null, '2', null]));
+    expect([chart.text, chart.warnings]).toEqual([
+      '1',
+      ['1 row without a value in "month" can\'t be put in order, so it’s left out.'],
+    ]);
+  });
+
+  test('shows NULL as no value, never 0', () => {
+    const chart = resolved(previous, months(['2026-01-01', '5', null], ['2026-02-01', null, null]));
+    expect([chart.text, chart.value, chart.comparison?.change]).toEqual([null, null, null]);
+    expect(describeNumber(chart)).toBe('No value, compared with 5 in Jan 2026.');
+    expect(line(previous, months(['2026-01-01', null, null], ['2026-02-01', '5', null]))).toBe('No value to compare with');
+  });
+
+  test('uses its format', () => {
+    const chart = resolved({ ...plain, value: { column: 'revenue', format: { type: 'currency', currency: 'USD' } } }, year);
+    expect(chart.text).toBe('$1,240.00');
+  });
+});
+
+describe('the comparison', () => {
+  test('is the previous value, by its place unless it has a label', () => {
+    expect(line(previous)).toBe('▲ 12.7% from 1,100 in Feb 2026');
+    expect(line({ ...previous, compare: { with: 'previous', label: 'last month' } })).toBe('▲ 12.7% from 1,100 last month');
+    expect(line(previous, months(['2026-01-01', '5', null]))).toBe('No value to compare with');
+  });
+
+  test('or another column, by its name unless it has a label', () => {
+    const target: NumberChartConfig = { ...plain, compare: { with: 'column', column: 'target' } };
+    expect(line(target)).toBe('▲ 3.3% from 1,200 target');
+    expect(line({ ...target, compare: { ...target.compare!, label: 'the target' } })).toBe('▲ 3.3% from 1,200 the target');
+  });
+
+  test('shows the percentage, the difference, or both', () => {
+    const shows = (show: 'percent' | 'difference' | 'both') =>
+      line({ ...previous, compare: { with: 'previous', label: 'last month', show } });
+    expect(shows('percent')).toBe('▲ 12.7% from 1,100 last month');
+    expect(shows('difference')).toBe('▲ +140 from 1,100 last month');
+    expect(shows('both')).toBe('▲ +140 (12.7%) from 1,100 last month');
+    const down = months(['2026-01-01', '1100', null], ['2026-02-01', '990.5', null]);
+    expect(line({ ...previous, compare: { with: 'previous', show: 'both' } }, down)).toBe(
+      '▼ −109.5 (10%) from 1,100 in Jan 2026',
+    );
+  });
+
+  test('says when nothing changed', () => {
+    const same = months(['2026-01-01', '5', null], ['2026-02-01', '5.0', null]);
+    expect(line(previous, same)).toBe('Same as Jan 2026');
+    expect(resolved({ ...previous, compare: { with: 'previous', good: 'up' } }, same).comparison?.change?.tone).toBeNull();
+  });
+
+  test('has no percentage from 0 or below, which would mislead', () => {
+    const from = (before: string) => line(previous, months(['2026-01-01', before, null], ['2026-02-01', '30', null]));
+    expect(from('0')).toBe('▲ +30 from 0 in Jan 2026');
+    expect(from('-10')).toBe('▲ +40 from -10 in Jan 2026');
+  });
+
+  test('has no color unless the config says which way is good', () => {
+    const tone = (good?: 'up' | 'down' | 'neither', data = year) =>
+      resolved({ ...previous, compare: { with: 'previous', ...(good && { good }) } }, data).comparison?.change?.tone;
+    const fell = months(['2026-01-01', '5', null], ['2026-02-01', '4', null]);
+    expect([tone(), tone('neither'), tone('up'), tone('down')]).toEqual([null, null, 'positive', 'negative']);
+    expect([tone('up', fell), tone('down', fell)]).toEqual(['negative', 'positive']);
+  });
+
+  test('is in the value’s format, and a percentage’s difference is in points', () => {
+    const rates = months(['2026-01-01', '0.232', null], ['2026-02-01', '0.253', null]);
+    const percent: NumberChartConfig = {
+      ...previous,
+      value: { column: 'revenue', format: { type: 'percent', decimals: 1 } },
+      compare: { with: 'previous', show: 'difference' },
+    };
+    expect(line(percent, rates)).toBe('▲ +2.1 pts from 23.2% in Jan 2026');
+    const money: NumberChartConfig = {
+      ...previous,
+      value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      compare: { with: 'previous', show: 'both', label: 'last month' },
+    };
+    expect(line(money)).toBe('▲ +$140 (12.7%) from $1,100 last month');
+    // Decimals add up exactly.
+    const sums = months(['2026-01-01', '0.1', null], ['2026-02-01', '0.3', null]);
+    expect(line({ ...previous, compare: { with: 'previous', show: 'difference' } }, sums)).toBe('▲ +0.2 from 0.1 in Jan 2026');
+  });
+
+  test('is described for screen readers as a person would read it', () => {
+    const chart = resolved(
+      {
+        ...previous,
+        title: { text: 'Monthly revenue' },
+        value: { column: 'revenue', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+        compare: { with: 'previous', label: 'last month' },
+      },
+      year,
+    );
+    expect(describeNumber(chart)).toBe('Monthly revenue. Revenue: $1,240, up 12.7% from $1,100 last month.');
+    expect(describeNumber(resolved(plain, year))).toBe('1,240.');
+  });
+});
+
+describe('the config of a number chart', () => {
+  const checked = (config: object) => {
+    const result = validateConfig(config);
+    return result.ok ? [] : result.problems.map(({ path, message }) => `${formatPath(path)}: ${message}`);
+  };
+
+  test('needs an over column to compare with the previous value', () => {
+    expect(checked({ ...plain, compare: { with: 'previous' } })).toEqual([
+      'compare.with: Comparing with the previous value needs "over", to say which row comes before.',
+    ]);
+  });
+
+  test('needs another column to compare with', () => {
+    expect(checked({ ...plain, compare: { with: 'column' } })).toEqual(['compare.column: Say which column to compare with.']);
+    expect(checked({ ...plain, compare: { with: 'column', column: 'revenue' } })).toEqual([
+      'compare.column: This is the column with the number. Choose another one to compare with.',
+    ]);
+    expect(checked({ ...over, compare: { with: 'previous', column: 'target' } })).toEqual([
+      'compare.column: Only a comparison with another column has a column.',
+    ]);
+  });
+});
+
+describe('drawing a number', () => {
+  const draw = (config: NumberChartConfig, data: ChartData = year) =>
+    render(
+      <MantineProvider env="test">
+        <NumberChart chart={resolved(config, data)} />
+      </MantineProvider>,
+    );
+
+  test('writes its label, number, and comparison as text', () => {
+    draw({ ...previous, value: { column: 'revenue', label: 'Revenue' }, compare: { with: 'previous', label: 'last month' } });
+    const figure = screen.getByRole('figure', { name: 'Revenue: 1,240, up 12.7% from 1,100 last month.' });
+    expect(figure.textContent).toBe('Revenue1,240▲12.7% from 1,100 last month');
+  });
+
+  test('writes text from the data as text', () => {
+    const html = '<b>bold</b>';
+    draw({ ...plain, value: { column: 'revenue', label: html } });
+    expect(screen.getByText(html)).toBeTruthy();
+    expect(document.querySelector('b')).toBeNull();
+  });
+
+  test('fits its number to its box, without cutting it short', () => {
+    // "1,240" is about 3.1 times as wide as it is high.
+    expect(fitNumber(3.1, 1000, 400)).toBe(120);
+    expect(fitNumber(3.1, 100, 400)).toBe(30);
+    expect(fitNumber(3.1, 1000, 34)).toBe(30);
+    // In a box too small for it, it's as small as it gets.
+    expect(fitNumber(10.5, 60, 400)).toBe(12);
+    expect(fitNumber(2.5, 1000, 400, true)).toBe(40);
+  });
+});

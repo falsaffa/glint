@@ -165,6 +165,37 @@ export const productData: ChartData = {
   ],
 };
 
+/** Made-up orders so far today, for a number on its own. */
+export const ordersToday: ChartData = {
+  columns: [{ name: 'orders', type: 'int8' }],
+  rows: [['386']],
+};
+
+/** Made-up revenue this month and last, in one row, for a number compared with another column. */
+export const revenueThisMonth: ChartData = {
+  columns: [
+    { name: 'this_month', type: 'numeric' },
+    { name: 'last_month', type: 'numeric' },
+  ],
+  rows: [['48210.50', '42780.00']],
+};
+
+/** Made-up refunds for each month, which went up last month. */
+export const monthlyRefunds: ChartData = {
+  columns: [
+    { name: 'month', type: 'date' },
+    { name: 'refunds', type: 'numeric' },
+  ],
+  rows: [
+    ['2026-07-01', '1840.00'],
+    ['2026-08-01', '2120.00'],
+    ['2026-09-01', '1960.00'],
+    ['2026-10-01', '1710.00'],
+    ['2026-11-01', '1890.00'],
+    ['2026-12-01', '2315.00'],
+  ],
+};
+
 /** Made-up steps from a visit to an order, for the funnel. */
 export const stepData: ChartData = {
   columns: [

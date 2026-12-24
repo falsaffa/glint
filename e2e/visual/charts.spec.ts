@@ -15,6 +15,9 @@ const examples = {
   'Highlights on bars': 'series',
   'Daily sales': 'series',
   'Daily sales with lines': 'series',
+  Number: 'number',
+  'Number against another': 'number',
+  'Number against the one before': 'number',
   Pie: 'pie',
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',
@@ -111,7 +114,10 @@ for (const mode of ['light', 'dark'] as const) {
           : type === 'ab-test'
             ? // Its bars are pictures, and its results are text around them.
               page.getByRole('figure', { name: /A\/B test/ })
-            : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
+            : type === 'number'
+              ? // It's text, named by what a person would read.
+                page.getByRole('figure', { name: /\d/ })
+              : page.getByRole('img', { name: /chart|treemap|scatter plot|funnel|distribution/ });
         await expect(chart).toBeVisible();
         if (type === 'ab-test') {
           const pictures = { 'A/B test, as funnels': 3, 'A/B test, only the results': 0 }[example] ?? 1;
