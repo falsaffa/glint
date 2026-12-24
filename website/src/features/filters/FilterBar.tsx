@@ -80,7 +80,7 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
           <Button
             size="xs"
             variant={value ? 'light' : 'default'}
-            color={missing ? 'red' : undefined}
+            c={missing ? 'red' : undefined}
             rightSection={<AccordionChevron size={12} />}
             onClick={() => setOpened((o) => !o)}
             aria-label={`${name}: ${text}`}

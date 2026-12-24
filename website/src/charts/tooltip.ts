@@ -2,6 +2,7 @@ import { writeRate } from './abTestWords';
 import type { Overlay } from './analyze/overlay';
 import { amountFormatter, numberFormatter } from './format';
 import {
+  seriesFormat,
   stageShares,
   type ResolvedAbTest,
   type ResolvedDistribution,
@@ -31,7 +32,7 @@ export function tooltipContent(
   params: unknown,
   overlay: Overlay | null = null,
 ): HTMLElement | string {
-  const { x, axes } = chart;
+  const { x } = chart;
   const isCategory = x.type === 'category';
   // Reference lines, and what an analysis adds, come after the real series.
   const items = ([params].flat() as Hovered[]).filter((item) => item.seriesIndex < chart.series.length);
@@ -55,7 +56,8 @@ export function tooltipContent(
     }
     const inZones = point.y === null ? [] : zonesHolding(chart.highlights, series.axis, point.y);
     inZones.forEach((zone) => zones.add(zone));
-    const write = numberFormatter(tooltipFormat(axes[series.axis]!.format));
+    const format = seriesFormat(chart, series);
+    const write = numberFormatter(tooltipFormat(format));
     const row = element('div', '', { display: 'flex', alignItems: 'center', gap: '8px', lineHeight: '20px' });
     row.append(
       element('span', '', { width: '12px', height: '3px', borderRadius: '2px', background: colors[seriesIndex]! }),
@@ -66,7 +68,7 @@ export function tooltipContent(
     root.append(row);
     const expected = seriesIndex === overlay?.series ? overlay.expected.get(point.x) : undefined;
     if (expected) {
-      const amount = amountFormatter(axes[series.axis]!.format);
+      const amount = amountFormatter(format);
       const place = { inside: 'Within', above: 'Above', below: 'Below' }[expected.place];
       const text = `${place} the expected ${amount(expected.low)} to ${amount(expected.high)}`;
       root.append(element('div', text, { color: theme.mutedText, marginLeft: '20px' }));

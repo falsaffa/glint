@@ -23,7 +23,7 @@ export function filterRequest({ query }: RootState): { filters: FilterValue[]; r
     if (current && (current.unreadable || filter.targets.some((t) => !current.targets.some((f) => f.target === t)))) {
       return {
         filters,
-        refuse: `The filter “${filter.name || 'Untitled'}” isn’t in the SQL any more. Use the chart’s own value for it, or fix it in Filters.`,
+        refuse: `The filter “${filter.name || 'Untitled'}” isn’t in the SQL any more. Use the chart’s own value for it, or fix it in the Filters tab.`,
       };
     }
     filters.push(

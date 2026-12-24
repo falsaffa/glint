@@ -15,6 +15,7 @@ import type { SeriesChartConfig, YAxisConfig } from './config';
 import { placeLabels } from './distribution';
 import { amountFormatter, numberFormatter } from './format';
 import {
+  seriesFormat,
   stageShares,
   type Point,
   type DistributionBar,
@@ -285,7 +286,7 @@ function compileSeries(
     const { config } = series;
     const color = colors[i]!;
     const pointsByIndex = slots === null ? series.points : byCategory(series, slots);
-    const labelFormat = numberFormatter(config.labels?.format ?? chart.axes[series.axis]!.format);
+    const labelFormat = numberFormatter(seriesFormat(chart, series));
     const stacked = config.stack !== undefined;
     const common = {
       name: series.name,

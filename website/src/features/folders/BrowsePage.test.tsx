@@ -133,6 +133,56 @@ test('opens on My Folder, with the organization folders below it', async () => {
   expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Share…']);
 });
 
+test('outlines what’s loading, and shows a folder’s own folders before its charts', async () => {
+  charts.f = [chart('c', 'Sales by month', 'f')];
+  const answers: (() => void)[] = [];
+  const held =
+    (answer: (request: { folderId: string }) => Promise<object>) => async (request: { folderId: string }) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return answer(request);
+    };
+  api.listFolders.mockImplementation(held(() => Promise.resolve({ folders, canCreateTopLevel })));
+  api.listCharts.mockImplementation(held(() => Promise.resolve({ charts: charts.f, dashboards: [] })));
+  renderBrowse('/browse/f');
+  expect(screen.getByRole('status', { name: 'Loading folders' })).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Folders' })).toBeNull();
+  expect(screen.queryByText("This folder isn't here")).toBeNull();
+
+  answers.shift()!();
+  expect(await screen.findByRole('heading', { name: 'Finance' })).toBeTruthy();
+  expect(screen.queryByRole('status', { name: 'Loading folders' })).toBeNull();
+  expect(screen.getByRole('status', { name: 'Loading charts' })).toBeTruthy();
+  // The outline's rows are only for the eye: these are the headings and Revenue.
+  const table = screen.getByRole('table');
+  expect(within(table).getAllByRole('row')).toHaveLength(2);
+  expect(within(table).getByRole('link', { name: 'Revenue' })).toBeTruthy();
+
+  answers.shift()!();
+  expect(await within(table).findByRole('link', { name: 'Sales by month' })).toBeTruthy();
+  expect(screen.queryByRole('status', { name: 'Loading charts' })).toBeNull();
+});
+
+test('a folder isn’t called empty until its charts have loaded', async () => {
+  let answer = () => {};
+  api.listCharts.mockImplementation(
+    () => new Promise((resolve) => (answer = () => resolve({ charts: [], dashboards: [] }))),
+  );
+  renderBrowse('/browse/r');
+  expect(await screen.findByRole('status', { name: 'Loading charts' })).toBeTruthy();
+  expect(screen.queryByText('This folder is empty.')).toBeNull();
+  answer();
+  expect(await screen.findByText('This folder is empty.')).toBeTruthy();
+});
+
+test('Shared with me loads beside the folders, and only once', async () => {
+  renderBrowse('/browse/shared');
+  expect(screen.getByRole('heading', { name: 'Shared with me' })).toBeTruthy();
+  expect(screen.getByRole('status', { name: 'Loading what’s shared with you' })).toBeTruthy();
+  expect(await screen.findByRole('navigation', { name: 'Folders' })).toBeTruthy();
+  expect(await screen.findByText('Nothing has been shared with you yet.')).toBeTruthy();
+  expect(api.listShared).toHaveBeenCalledTimes(1);
+});
+
 test('shows a nested folder with its path', async () => {
   renderBrowse('/browse/r');
   expect(await screen.findByRole('heading', { name: 'Revenue' })).toBeTruthy();

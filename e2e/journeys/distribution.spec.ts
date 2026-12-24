@@ -1,4 +1,5 @@
 import { expectDrawn } from '../support/chart.ts';
+import { clickSwitch } from '../support/switches.ts';
 import { barColor, expect, madeUpWord, test } from '../support/test.ts';
 
 /** The first of Glint's chart colors, which a chart has until someone chooses another. */
@@ -48,6 +49,8 @@ test('a result with too many rows is counted in the SQL, where it shows, and its
   await page.goto(`/query/${data.connectionId}`);
   const sql = page.getByRole('textbox', { name: 'SQL' });
   await sql.fill(manyRows);
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await clickSwitch(page, 'Filter by region in the main query');
   await expect(page.getByRole('button', { name: /^Region: / })).toBeVisible();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await page.getByText('Visualize', { exact: true }).click();

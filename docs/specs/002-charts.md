@@ -203,6 +203,7 @@ interface ChartData {
 
 - With `x.type: auto`, dates and timestamps use a time axis in charts with only lines. Everything else uses categories: bars, so that each has its own label, and numbers, because a number on X is often a year or an ID.
 - Positions on the chart use ordinary JavaScript numbers. Tooltips format the original text, so large numbers keep every digit.
+- A tooltip writes a series' values in the series' own format, whether or not its labels are shown, or else as its axis does. It never shortens them.
 - Times are shown in the time zone Postgres returned. Glint never shifts them to the browser's time zone.
 
 ### Data is never changed

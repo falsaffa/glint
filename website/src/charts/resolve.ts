@@ -224,6 +224,11 @@ export interface ResolvedSeries {
   points: Point[];
 }
 
+/** How a series' values are written, in its labels and in the tooltip: in its own format, or else as its axis is. */
+export function seriesFormat(chart: ResolvedSeriesChart, { config, axis }: ResolvedSeries): ValueFormat | undefined {
+  return config.labels?.format ?? chart.axes[axis]!.format;
+}
+
 export interface Point {
   /** For categories, an index into the labels. */
   x: number;

@@ -1243,8 +1243,9 @@ function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
             </>
           )}
           <Field path={path('missing')} label="Missing values" fallback="gap" />
+          {/* The tooltip uses it too, so it's here whether or not the values are written on the chart. */}
+          <FormatFields path={path('labels', 'format')} label="Value format" />
           <Field path={path('labels', 'show')} label="Write values on the chart" fallback={false} />
-          {series.labels?.show && <FormatFields path={path('labels', 'format')} label="Value format" />}
         </Stack>
       </Collapse>
     </ItemCard>
