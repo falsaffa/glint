@@ -211,6 +211,8 @@ describe('compiling', () => {
         expect(chart.value.rows.length).toBe(data.rows.length);
       } else if (chart.ok && chart.value.type === 'ab-test') {
         expect(chart.value.groups.length).toBe(data.rows.length);
+      } else if (chart.ok && chart.value.type === 'number') {
+        expect(chart.value.text).not.toBeNull();
       } else {
         expect(compile(config, data).series.length).toBeGreaterThan(0);
       }
@@ -277,7 +279,7 @@ describe('pie charts', () => {
 
   test('needs a type', () => {
     expect(problemsOf({ version: 1, x: { column: 'x' }, series: [] })).toEqual([
-      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "distribution", "ab-test", "table", "matrix".',
+      'type: "type" must be one of: "series", "pie", "treemap", "scatter", "funnel", "distribution", "ab-test", "number", "table", "matrix".',
     ]);
     expect(problemsOf({ ...pie, value: { column: 'n', format: { type: 'date' } } })).toEqual([
       'value.format.type: "type" must be one of: "number", "currency", "percent".',
@@ -1126,9 +1128,15 @@ describe('the tooltip', () => {
       expect(value({ show: true, format: { type: 'number', decimals: 1, compact: true } })).toBe('1,234.6');
     });
 
-    test("uses the axis' format when the labels have none, or aren't shown", () => {
+    test("uses the axis' format when the series has none", () => {
       expect(value({ show: true }, { type: 'number', decimals: 2 })).toBe('1,234.57');
-      expect(value({ show: false, format: { type: 'number', decimals: 3 } }, { type: 'number', decimals: 2 })).toBe('1,234.57');
+      expect(value(undefined, { type: 'number', decimals: 2 })).toBe('1,234.57');
+    });
+
+    test("applies whether or not the values are written on the chart", () => {
+      const format = { type: 'number', decimals: 3 } as const;
+      expect(value({ format }, { type: 'number', decimals: 2 })).toBe('1,234.568');
+      expect(value({ show: false, format }, { type: 'number', decimals: 2 })).toBe('1,234.568');
     });
   });
 });

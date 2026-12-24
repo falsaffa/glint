@@ -8,6 +8,7 @@ import {
   type ShadeConfig,
   type FunnelChartConfig,
   type MatrixChartConfig,
+  type NumberChartConfig,
   type PieChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
@@ -53,10 +54,62 @@ export type ResolvedChart =
   | ResolvedDistribution
   | ResolvedAbTest
   | ResolvedTable
-  | ResolvedMatrix;
+  | ResolvedMatrix
+  | ResolvedNumberChart;
 
-/** The charts that ECharts draws whole. Tables, matrices, and the results of A/B tests are real text. */
-export type DrawnChart = Exclude<ResolvedChart, ResolvedAbTest | ResolvedTable | ResolvedMatrix>;
+/** The charts that ECharts draws whole. Tables, matrices, numbers, and the results of A/B tests are real text. */
+export type DrawnChart = Exclude<ResolvedChart, ResolvedAbTest | ResolvedTable | ResolvedMatrix | ResolvedNumberChart>;
+
+/** One value, with what it's compared with. See docs/specs/20261224083031-number-chart.md. */
+export interface ResolvedNumberChart {
+  type: 'number';
+  config: NumberChartConfig;
+  /** The value as shown, such as "$1,240", or null for NULL, which shows "No value". */
+  text: string | null;
+  value: number | null;
+  /** Which row it's from, such as "Mar 2026", with an over column. */
+  place: string | null;
+  comparison: NumberComparison | null;
+  /** The values up to the latest, which is the last of them. */
+  history: NumberHistory | null;
+  warnings: string[];
+}
+
+export interface NumberHistory {
+  /** Whether the points are placed by time. Otherwise they're evenly spaced. */
+  time: boolean;
+  points: HistoryPoint[];
+}
+
+export interface HistoryPoint {
+  /** A time, or the point's place in order. */
+  x: number;
+  /** Null for NULL, which is a gap in the line. */
+  y: number | null;
+  /** Such as "Mar 2026". */
+  place: string;
+  /** The value as the database printed it. */
+  text: string | null;
+}
+
+export interface NumberComparison {
+  /** What it's compared with, such as "the previous month", "the previous record", or "target". */
+  label: string;
+  /** As shown, or null if there's nothing to compare with. */
+  text: string | null;
+  /** Null unless both numbers are there. */
+  change: NumberChange | null;
+}
+
+export interface NumberChange {
+  direction: 'up' | 'down' | 'same';
+  /** With its sign, such as "+$140" or "−2.1 pts". */
+  difference: string;
+  /** Without a sign, such as "12.7%". Null where the comparison is 0 or below, which would mislead. */
+  percent: string | null;
+  /** The arrow's color: up is positive unless the config says otherwise. Null with no change, or with neither. */
+  tone: 'positive' | 'negative' | null;
+}
 
 export interface ResolvedMatrix {
   type: 'matrix';
@@ -171,9 +224,9 @@ export interface ResolvedSeries {
   points: Point[];
 }
 
-/** How a series' values are written: as its labels are, if it shows any, or else as its axis is. */
+/** How a series' values are written, in its labels and in the tooltip: in its own format, or else as its axis is. */
 export function seriesFormat(chart: ResolvedSeriesChart, { config, axis }: ResolvedSeries): ValueFormat | undefined {
-  return (config.labels?.show ? config.labels.format : undefined) ?? chart.axes[axis]!.format;
+  return config.labels?.format ?? chart.axes[axis]!.format;
 }
 
 export interface Point {
@@ -407,6 +460,8 @@ export function resolveChart(config: ChartConfig, data: ChartData, colorCount = 
         return { ok: true, value: resolveTable(config, data) };
       case 'matrix':
         return { ok: true, value: resolveMatrix(config, data) };
+      case 'number':
+        return { ok: true, value: resolveNumber(config, data) };
     }
   } catch (error) {
     if (error instanceof Unresolvable) {
@@ -904,6 +959,200 @@ function resolveFunnel(config: FunnelChartConfig, data: ChartData): ResolvedFunn
   }
   const largest = Math.max(0, ...stages.map((stage) => stage.value ?? 0));
   return { type: 'funnel', config, stages, largest, warnings };
+}
+
+function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumberChart {
+  const problems: Problem[] = [];
+  const find = columnFinder(data, problems);
+  const valueColumn = find(config.value.column, ['value', 'column']);
+  const overColumn = config.over ? find(config.over.column, ['over', 'column']) : null;
+  const compareColumn =
+    config.compare?.with === 'column' && config.compare.column
+      ? find(config.compare.column, ['compare', 'column'])
+      : null;
+  if (problems.length > 0) {
+    throw new Unresolvable(...problems);
+  }
+  if (data.rows.length === 0) {
+    throw new Unresolvable({ path: [], message: 'There are no rows to draw.' });
+  }
+  const warnings = initialWarnings(data);
+  // Without an over column, the first row is the value, and the rest are left out on purpose.
+  const ordered =
+    overColumn === null
+      ? { rows: [data.rows[0]!], places: [null], times: null }
+      : orderRows(config, data, overColumn, warnings);
+  const latest = ordered.rows.length - 1;
+  const row = ordered.rows[latest];
+  if (!row) {
+    throw new Unresolvable({
+      path: ['over', 'column'],
+      message: `No row has a value in "${config.over!.column}", so none is the latest.`,
+    });
+  }
+
+  const format = config.value.format;
+  const show = numberFormatter(format);
+  const readValue = (text: string | null, column: string, path: Problem['path']) => {
+    if (text === null) {
+      return null;
+    }
+    const value = parseNumber(text);
+    if (value === null) {
+      throw new Unresolvable({ path, message: `"${column}" contains ${quote(text)}, which isn't a number.` });
+    }
+    return value;
+  };
+  const text = row[valueColumn]!;
+  const value = readValue(text, config.value.column, ['value', 'column']);
+
+  let comparison: NumberComparison | null = null;
+  const { compare } = config;
+  if (compare) {
+    let against: string | null;
+    let label: string;
+    if (compare.with === 'column') {
+      against = row[compareColumn!]!;
+      readValue(against, compare.column!, ['compare', 'column']);
+      label = compare.label ?? compare.column!;
+    } else {
+      const previous = ordered.rows[latest - 1];
+      against = previous ? previous[valueColumn]! : null;
+      readValue(against, config.value.column, ['value', 'column']);
+      const { times } = ordered;
+      label = compare.label ?? `the previous ${times && latest > 0 ? stepBetween(times[latest - 1]!, times[latest]!) : 'record'}`;
+    }
+    comparison = {
+      label,
+      text: against === null ? null : show(against),
+      change: text === null || against === null ? null : changeBetween(text, against, config),
+    };
+  }
+  let history: NumberHistory | null = null;
+  if (config.history) {
+    const first = Math.max(0, ordered.rows.length - (config.history.last ?? ordered.rows.length));
+    const { times } = ordered;
+    const points = ordered.rows.slice(first).map((row, i): HistoryPoint => {
+      const at = first + i;
+      const shown = row[valueColumn]!;
+      return {
+        x: times ? times[at]! : at,
+        y: readValue(shown, config.value.column, ['value', 'column']),
+        place: ordered.places[at]!,
+        text: shown,
+      };
+    });
+    history = { time: times !== null, points };
+  }
+  return {
+    type: 'number',
+    config,
+    text: text === null ? null : show(text),
+    value,
+    place: ordered.places[latest] ?? null,
+    comparison,
+    history,
+    warnings,
+  };
+}
+
+/**
+ * What one time is to the next, such as a month, by the calendar. Anything
+ * else, such as two months apart, is a record.
+ */
+export function stepBetween(from: number, to: number): string {
+  const [a, b] = [new Date(from), new Date(to)];
+  const hour = 60 * 60 * 1000;
+  if (to - from === hour) {
+    return 'hour';
+  }
+  const midnight = (date: Date) => date.getTime() % (24 * hour) === 0;
+  if (!midnight(a) || !midnight(b)) {
+    return 'record';
+  }
+  const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+  if (a.getUTCDate() === 1 && b.getUTCDate() === 1) {
+    if (months === 12 && a.getUTCMonth() === 0) {
+      return 'year';
+    }
+    if (months === 3 && a.getUTCMonth() % 3 === 0) {
+      return 'quarter';
+    }
+    if (months === 1) {
+      return 'month';
+    }
+  }
+  const days = (to - from) / (24 * hour);
+  return days === 1 ? 'day' : days === 7 ? 'week' : 'record';
+}
+
+/** Puts the rows in order by the over column, with the place of each, such as "Mar 2026". */
+function orderRows(config: NumberChartConfig, data: ChartData, column: number, warnings: string[]) {
+  const name = config.over!.column;
+  const holdsTimes = timeTypes.has(data.columns[column]!.type);
+  const texts = data.rows.map((row) => row[column]!);
+  const placed = data.rows.filter((_, i) => texts[i] !== null);
+  const missing = data.rows.length - placed.length;
+  if (missing > 0) {
+    warnings.push(`${count(missing, 'row')} without a value in "${name}" can't be put in order, so ${missing === 1 ? 'it’s' : 'they’re'} left out.`);
+  }
+  const known = placed.map((row) => row[column]!);
+  const times = holdsTimes ? known.map((text) => parseTime(text)) : [];
+  const numbers = !holdsTimes && numericTypes.has(data.columns[column]!.type) ? known.map((text) => parseNumber(text)) : [];
+  const keys: (number | string)[] = holdsTimes && times.every((time) => time !== null)
+    ? (times as number[])
+    : numbers.length > 0 && numbers.every((number) => number !== null)
+      ? (numbers as number[])
+      : known;
+  const pattern = typeof keys[0] === 'number' && holdsTimes ? timePatternFor(keys as number[]) : null;
+  const placeOf = (i: number) => (pattern ? formatTime(keys[i] as number, pattern) : known[i]!);
+
+  const seen = new Map<number | string, number>();
+  keys.forEach((key, i) => {
+    if (seen.has(key)) {
+      throw new Unresolvable({
+        path: ['over', 'column'],
+        message: `"${name}" has several rows for ${quote(placeOf(i))}, but a number chart can only show one for each. Add up the rows in the SQL with GROUP BY.`,
+      });
+    }
+    seen.set(key, i);
+  });
+  // Times and numbers are put in order. Text keeps the query's.
+  const order = keys.map((_, i) => i);
+  if (typeof keys[0] === 'number') {
+    order.sort((a, b) => (keys[a] as number) - (keys[b] as number));
+  }
+  return {
+    rows: order.map((i) => placed[i]!),
+    places: order.map(placeOf),
+    times: pattern ? order.map((i) => keys[i] as number) : null,
+  };
+}
+
+/** The arithmetic between two numbers on the chart, and the arrow's color: up is positive, unless the config reverses it. */
+function changeBetween(text: string, against: string, config: NumberChartConfig): NumberChange {
+  const [value, base] = [Number(text), Number(against)];
+  const format = config.value.format;
+  const decimals = Math.max(decimalsOf(value), decimalsOf(base));
+  const difference = Number((value - base).toFixed(Math.min(20, decimals)));
+  const direction = difference > 0 ? 'up' : difference < 0 ? 'down' : 'same';
+  const sign = difference > 0 ? '+' : difference < 0 ? '−' : '';
+  let shown: string;
+  if (format?.type === 'percent') {
+    // A difference of percentages is in points, such as 2.1 pts.
+    const points = Math.abs(difference) * 100;
+    const places = format.decimals ?? Math.min(10, Math.max(0, decimals - 2));
+    shown = `${numberFormatter({ type: 'number', decimals: places })(Number(points.toFixed(places)))} pts`;
+  } else {
+    shown = numberFormatter(format)(Math.abs(difference));
+  }
+  const percent =
+    base > 0
+      ? new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(Math.abs(difference) / base)
+      : null;
+  const good = config.compare?.good ?? 'up';
+  const tone = good === 'neither' || direction === 'same' ? null : direction === good ? 'positive' : 'negative';
+  return { direction, difference: sign + shown, percent, tone };
 }
 
 /** With fewer values than this, how they spread out may be chance. */

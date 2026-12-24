@@ -325,6 +325,15 @@ describe('the form', () => {
         type: 'table',
         columns: [{ column: 'revenue', shade: { scale: 'positive-negative', middle: 9, better: 'lower' } }],
       },
+      ...formats.map((format): ChartConfig => ({
+        version: 1,
+        type: 'number',
+        title: { text: 'A' },
+        value: { column: 'revenue', label: 'A', format },
+        over: { column: 'week' },
+        compare: { with: 'column', column: 'new_customers', label: 'B', show: 'both', good: 'up' },
+        history: { last: 12, color: 'red' },
+      })),
       {
         version: 1,
         type: 'ab-test',
@@ -414,6 +423,19 @@ describe('the form', () => {
     expect(latest.config.series[0]!.type).toBe('line');
     expect(field(container, 'series.*.line.curve')).not.toBeNull();
     expect(field(container, 'series.*.bar.width')).toBeNull();
+  });
+
+  test.each(['bar', 'line'] as const)('formats the values of a %s without writing them on the chart', (type) => {
+    const plain = show({ ...base, series: [{ type, column: 'revenue' }] });
+    expect(field(plain.container, 'series.*.labels.format.type').value).toBe('Automatic');
+
+    const { latest, container } = show<SeriesChartConfig>({
+      ...base,
+      series: [{ type, column: 'revenue', labels: { format: { type: 'currency', currency: 'USD' } } }],
+    });
+    expect(field(container, 'series.*.labels.format.type').value).toBe('Currency');
+    fireEvent.change(field(container, 'series.*.labels.format.currency'), { target: { value: 'EUR' } });
+    expect(latest.config.series[0]!.labels).toEqual({ format: { type: 'currency', currency: 'EUR' } });
   });
 
   test('switches a series between the left and right axes', () => {

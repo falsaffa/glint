@@ -68,13 +68,23 @@ describe('suggesting a chart', () => {
       type: 'distribution',
       values: { column: 'total' },
     });
-    // One number is a figure, an ID measures nothing, and NaN has no place on a chart.
-    expect(first(['total numeric'], '1.5').type).toBe('table');
+    // An ID measures nothing, and NaN has no place on a chart.
     expect(first(['customer_id int4'], '1', '2').type).toBe('table');
     expect(first(['total numeric'], '1', 'NaN').type).toBe('table');
     expect(first(['total numeric'], 'null', 'null').type).toBe('table');
     expect(first(['size text'], '1', '2').type).toBe('table');
     expect(first(['items int4', 'orders int8'], '1 5', '2 9').type).toBe('series');
+  });
+
+  test('shows one number as a number', () => {
+    const first = (columns: string[], ...rows: string[]) => suggestOrTable(table(columns, ...rows));
+    expect(first(['total numeric'], '1.5')).toEqual({ version: 1, type: 'number', value: { column: 'total' } });
+    // A sum of no rows is NULL, which shows as "No value".
+    expect(first(['total numeric'], 'null').type).toBe('number');
+    expect(first(['customer_id int4'], '7').type).toBe('table');
+    expect(first(['total numeric'], 'NaN').type).toBe('table');
+    expect(first(['name text'], 'Ada').type).toBe('table');
+    expect(first(['total numeric', 'city text'], '1 Oslo').type).toBe('series');
   });
 
   test('skips columns it can’t use', () => {

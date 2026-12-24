@@ -8,6 +8,11 @@ import type { ChartType } from '../config';
 /** Each type of chart, in the order they're offered, with what it's for. */
 export const chartTypes: { value: ChartType; label: string; description: string }[] = [
   { value: 'series', label: 'Bar and line', description: 'Compare values across categories or over time.' },
+  {
+    value: 'number',
+    label: 'Number',
+    description: 'One value that matters, with what it compares to or how it got there.',
+  },
   { value: 'pie', label: 'Pie', description: 'Show how parts make up a whole.' },
   { value: 'treemap', label: 'Treemap', description: 'Compare many parts of a whole, by size.' },
   { value: 'scatter', label: 'Scatter', description: 'See how two numbers relate, one point per row.' },
