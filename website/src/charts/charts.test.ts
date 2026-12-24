@@ -13,7 +13,9 @@ import {
   type DistributionChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
+  type SeriesConfig,
   type TreemapChartConfig,
+  type ValueFormat,
 } from './config';
 import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
 import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
@@ -1103,6 +1105,31 @@ describe('the tooltip', () => {
     const content = show(table({ x: 'text', y: 'int8' }, ['<img src=x onerror=alert(1)>', '1']));
     expect(content.querySelector('img')).toBeNull();
     expect(content.textContent).toContain('<img src=x');
+  });
+
+  describe("with a series' own format", () => {
+    const data = table({ x: 'text', y: 'numeric' }, ['a', '1234.56789']);
+    /** The value the tooltip shows, with this format on the axis, and these labels on the series. */
+    const value = (labels: SeriesConfig['labels'], axis?: ValueFormat) => {
+      const chart = resolved({ ...base, y: [{ id: 'left', format: axis }], series: [{ type: 'line', column: 'y', labels }] }, data);
+      const content = tooltipContent(chart, ['#000'], chartThemes.light, { seriesIndex: 0, dataIndex: 0 }) as HTMLElement;
+      return content.querySelectorAll('span')[1]!.textContent;
+    };
+
+    test('writes values as the labels do, whatever the axis has', () => {
+      const three = { show: true, format: { type: 'number', decimals: 3 } } as const;
+      expect(value(three)).toBe('1,234.568');
+      expect(value(three, { type: 'number', decimals: 0 })).toBe('1,234.568');
+    });
+
+    test("doesn't shorten them", () => {
+      expect(value({ show: true, format: { type: 'number', decimals: 1, compact: true } })).toBe('1,234.6');
+    });
+
+    test("uses the axis' format when the labels have none, or aren't shown", () => {
+      expect(value({ show: true }, { type: 'number', decimals: 2 })).toBe('1,234.57');
+      expect(value({ show: false, format: { type: 'number', decimals: 3 } }, { type: 'number', decimals: 2 })).toBe('1,234.57');
+    });
   });
 });
 

@@ -1,5 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { Alert, Anchor, Card, Loader, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Card, Stack, Table, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -9,6 +9,7 @@ import { chartIconOf } from '../../components/chartIcons';
 import { DashboardIcon, FolderIcon } from '../../components/icons';
 import { SharedKind } from '../../gen/glint/v1/folder_pb';
 import type { BookmarkTarget } from '../bookmarks/bookmarksSlice';
+import { LoadingStatus, RowsOutline } from './BrowseOutline';
 import { Row } from './BrowseRow';
 import { chartKind } from './useCharts';
 
@@ -87,11 +88,10 @@ export function SharedWithMe() {
           Charts, dashboards, and folders people have shared with you, newest first.
         </Text>
       </div>
+      {items === null && !error && <LoadingStatus label="Loading what’s shared with you" />}
       {error ? (
         <Alert color="red">{error}</Alert>
-      ) : items === null ? (
-        <Loader size="sm" aria-label="Loading what’s shared with you" />
-      ) : items.length === 0 ? (
+      ) : items?.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
             Nothing has been shared with you yet.
@@ -108,7 +108,8 @@ export function SharedWithMe() {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {items.map((item) => {
+            {items === null && <RowsOutline />}
+            {items?.map((item) => {
               const target: BookmarkTarget = { kind: item.kind, id: item.id, name: item.name };
               return (
                 <Row

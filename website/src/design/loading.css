@@ -1,0 +1,28 @@
+/*
+ * An outline of what's loading, made of Mantine's Skeletons. It waits a moment
+ * before it fades in, so what loads quickly doesn't flash gray first. Its
+ * space is taken from the start, so nothing moves when it shows.
+ */
+
+:root {
+  --glint-outline-wait: 150ms;
+}
+
+.glint-outline {
+  animation: glint-outline-in 200ms ease-out both;
+  /* --glint-outline-waited is how long it has been loading already, for an outline that takes over from another. */
+  animation-delay: calc(var(--glint-outline-wait) - var(--glint-outline-waited, 0ms));
+}
+
+@keyframes glint-outline-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Mantine's pulse doesn't stop by itself for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .glint-outline .mantine-Skeleton-root::after {
+    animation: none;
+  }
+}
