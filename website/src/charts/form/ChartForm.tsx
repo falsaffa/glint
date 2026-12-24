@@ -33,6 +33,7 @@ import {
   type DistributionChartConfig,
   type FunnelChartConfig,
   type MatrixChartConfig,
+  type NumberChartConfig,
   type PieChartConfig,
   type ScatterChartConfig,
   type SeriesChartConfig,
@@ -53,6 +54,7 @@ import {
   axisSide,
   changeType,
   holdsNumbers,
+  isNumeric,
   maxSteps,
   moveItem,
   newHighlight,
@@ -109,6 +111,7 @@ export function ChartForm({ config, data, problems, onChange }: Props) {
         {config.type === 'ab-test' && <AbTestSections />}
         {config.type === 'table' && <TableChartSections />}
         {config.type === 'matrix' && <MatrixChartSections />}
+        {config.type === 'number' && <NumberChartSections />}
       </Stack>
     </FormContext>
   );
@@ -641,6 +644,126 @@ function FunnelChartSections() {
         <Field path={['tooltip', 'show']} label="Show values when pointing at the chart" fallback={true} />
       </Section>
     </Accordion>
+  );
+}
+
+const changeChoices = { percent: 'The percentage', difference: 'The difference', both: 'Both' };
+
+function NumberChartSections() {
+  const { config, change } = useChartForm();
+  const { compare, over, history } = config as NumberChartConfig;
+  return (
+    <Accordion defaultValue="value" variant="separated">
+      <Section id="value" title="Value">
+        <Pair>
+          <Field path={['value', 'column']} label="Value column" kind="number-column" required />
+          <Field path={['value', 'label']} label="Label" placeholder="None" />
+        </Pair>
+        <FormatFields path={['value', 'format']} label="Value format" />
+      </Section>
+      <Section id="over" title="Over">
+        <Field
+          path={['over', 'column']}
+          label="Over column"
+          kind="column"
+          placeholder="None: the first row"
+          description="Puts the rows in order, such as by month. The number is then the latest row's, rather than the first's."
+        />
+      </Section>
+      <Section id="compare" title="Compare with">
+        <CompareWithField />
+        {compare?.with === 'column' && (
+          <Field path={['compare', 'column']} label="Column to compare with" kind="number-column" required />
+        )}
+        {compare && (
+          <>
+            <Pair>
+              <Field
+                path={['compare', 'label']}
+                label="Label"
+                placeholder={compare.with === 'column' ? (compare.column ?? 'The column') : 'Automatic'}
+                suggestions={compare.with === 'column' ? ['target', 'last year'] : ['last month', 'last week', 'yesterday']}
+              />
+              <Field path={['compare', 'show']} label="The change shows" fallback="percent" choiceLabels={changeChoices} />
+            </Pair>
+            <Switch
+              label="Reverse the colors"
+              description="Down is green and up is red, such as for costs or refunds."
+              size="sm"
+              data-path="compare.good"
+              checked={compare.good === 'down'}
+              onChange={(event) =>
+                change(setValue(config, ['compare', 'good'], event.currentTarget.checked ? 'down' : undefined))
+              }
+            />
+          </>
+        )}
+      </Section>
+      <Section id="history" title="History">
+        <Switch
+          label="Show a line of the values up to the latest"
+          description={over ? undefined : 'Choose an over column first, to put the values in order.'}
+          size="sm"
+          data-path="history"
+          checked={history !== undefined}
+          disabled={!over && !history}
+          onChange={(event) => {
+            // An empty history is shown, with every setting at its default.
+            const next: NumberChartConfig = { ...(config as NumberChartConfig), history: {} };
+            if (!event.currentTarget.checked) {
+              delete next.history;
+            }
+            change(next);
+          }}
+        />
+        {history && (
+          <Pair>
+            <Field path={['history', 'last']} label="How many values" placeholder="All of them" />
+            <Field path={['history', 'color']} label="Color" kind="color" />
+          </Pair>
+        )}
+      </Section>
+      <TitleSection />
+    </Accordion>
+  );
+}
+
+/** Nothing, the previous value, or another column. Choosing nothing removes the comparison. */
+function CompareWithField() {
+  const { config, data, problems, change } = useChartForm();
+  const number = config as NumberChartConfig;
+  const { compare, over } = number;
+  const problem = problems.find(({ path }) => path[0] === 'compare' && path[1] === 'with');
+  const choose = (choice: string | null) => {
+    const next = { ...number };
+    if (choice === 'previous' || choice === 'column') {
+      const { column, ...kept } = compare ?? {};
+      const other =
+        column ??
+        data.columns.find((item, i) => item.name !== number.value.column && isNumeric(data, i))?.name ??
+        '';
+      next.compare = choice === 'column' ? { ...kept, with: 'column', column: other } : { ...kept, with: 'previous' };
+    } else {
+      delete next.compare;
+    }
+    change(next);
+  };
+  return (
+    <Select
+      label="Compare with"
+      size="sm"
+      data-path="compare.with"
+      error={problem?.message}
+      description={over ? undefined : 'Choose an over column to compare with the previous value.'}
+      data={[
+        { value: 'none', label: 'Nothing' },
+        { value: 'previous', label: 'The previous value', disabled: !over && compare?.with !== 'previous' },
+        { value: 'column', label: 'Another column' },
+      ]}
+      value={compare?.with ?? 'none'}
+      onChange={choose}
+      allowDeselect={false}
+    />
   );
 }
 

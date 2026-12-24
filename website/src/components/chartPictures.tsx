@@ -15,7 +15,17 @@ export interface PictureColors {
   muted: string;
 }
 
-export type PictureType = 'series' | 'pie' | 'treemap' | 'scatter' | 'distribution' | 'funnel' | 'ab-test' | 'matrix' | 'table';
+export type PictureType =
+  | 'series'
+  | 'number'
+  | 'pie'
+  | 'treemap'
+  | 'scatter'
+  | 'distribution'
+  | 'funnel'
+  | 'ab-test'
+  | 'matrix'
+  | 'table';
 
 interface Props {
   type: PictureType;
@@ -53,6 +63,24 @@ const pictures: Record<PictureType, (colors: PictureColors) => ReactNode> = {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </>
+  ),
+  number: ({ palette, muted }) => (
+    <>
+      <rect x={14} y={10} width={28} height={4} rx={2} fill={muted} />
+      <text
+        x={12}
+        y={42}
+        fill={palette[0]}
+        fontSize={28}
+        fontWeight={700}
+        fontFamily="'Inter Variable', sans-serif"
+        letterSpacing={-1}
+      >
+        1,240
+      </text>
+      <path d="M14 55l4-6 4 6z" fill={palette[0]} />
+      <rect x={26} y={50} width={36} height={4} rx={2} fill={muted} />
     </>
   ),
   pie: ({ palette }) => (

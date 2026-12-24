@@ -1,4 +1,10 @@
-import type { DistributionChartConfig, SeriesChartConfig, SeriesConfig, TableChartConfig } from './config';
+import type {
+  DistributionChartConfig,
+  NumberChartConfig,
+  SeriesChartConfig,
+  SeriesConfig,
+  TableChartConfig,
+} from './config';
 import { parseNumber } from './format';
 import { numericTypes, timeTypes, type ChartData } from './resolve';
 
@@ -65,11 +71,29 @@ function suggestDistribution({ columns, rows }: ChartData): DistributionChartCon
     : null;
 }
 
+/** One number, in one row, is the answer itself, such as this month's revenue. NULL shows as "No value". */
+function suggestNumber({ columns, rows }: ChartData): NumberChartConfig | null {
+  const [column] = columns;
+  const [text] = rows[0] ?? [];
+  if (columns.length !== 1 || rows.length !== 1 || !numericTypes.has(column!.type) || idName.test(column!.name)) {
+    return null;
+  }
+  return text === null || parseNumber(text!) !== null ? { version: 1, type: 'number', value: { column: column!.name } } : null;
+}
+
 /**
- * The chart to start from for some results: a distribution of a lone column, a
- * suggested series chart, or else a table of every column, which suits any results, even none. So a query
- * that has run always has a chart to show and save.
+ * The chart to start from for some results: one number, a distribution of a
+ * lone column, a suggested series chart, or else a table of every column, which
+ * suits any results, even none. So a query that has run always has a chart to
+ * show and save.
  */
-export function suggestOrTable(data: ChartData): DistributionChartConfig | SeriesChartConfig | TableChartConfig {
-  return (data.rows.length > 0 ? (suggestDistribution(data) ?? suggestConfig(data)) : null) ?? { version: 1, type: 'table' };
+export function suggestOrTable(
+  data: ChartData,
+): NumberChartConfig | DistributionChartConfig | SeriesChartConfig | TableChartConfig {
+  return (
+    (data.rows.length > 0 ? (suggestNumber(data) ?? suggestDistribution(data) ?? suggestConfig(data)) : null) ?? {
+      version: 1,
+      type: 'table',
+    }
+  );
 }

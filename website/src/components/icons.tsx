@@ -145,6 +145,15 @@ export function MatrixChartIcon(props: IconProps) {
   );
 }
 
+/** A number sign, for a chart of one number. */
+export function NumberChartIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 9h15M4 15h15M10.5 4L8.5 20M15.5 4l-2 16" />
+    </Icon>
+  );
+}
+
 /** Rows under a heading, for a table. */
 export function TableChartIcon(props: IconProps) {
   return (

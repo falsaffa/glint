@@ -525,6 +525,79 @@ const funnelChart = z.strictObject({
   tooltip: z.strictObject({ show: z.boolean().optional() }).optional(),
 });
 
+/** One value, large, with what it's compared with. See docs/specs/20261224083031-number-chart.md. */
+const numberChart = z
+  .strictObject({
+    ...common,
+    type: z.literal('number'),
+    value: z
+      .strictObject({
+        column: columnName.describe('The column with the number. It shows the first row, or the latest with "over".'),
+        label: text.optional().describe('Shown above the number, such as "Revenue".'),
+        format: valueFormat.optional(),
+      })
+      .describe('The one number the chart is about.'),
+    over: z
+      .strictObject({
+        column: columnName.describe('Such as a month. Times and numbers are put in order, and text keeps the query\'s order.'),
+      })
+      .optional()
+      .describe('Puts the rows in order. The latest row has the number, and the one before it can be compared with.'),
+    compare: z
+      .strictObject({
+        with: z
+          .enum(['previous', 'column'])
+          .describe('The row before the latest, which needs "over", or another number in the same row, such as a target.'),
+        column: columnName.optional().describe('With "column", the column to compare with.'),
+        label: text
+          .optional()
+          .describe('Such as "last month". The default is the previous row\'s place, or the column\'s name.'),
+        show: z
+          .enum(['percent', 'difference', 'both'])
+          .optional()
+          .describe('How the change is written. The default is percent.'),
+        good: z
+          .enum(['up', 'down', 'neither'])
+          .optional()
+          .describe(
+            'Which way is good: the arrow is in the positive color that way, and the negative color the other. The default is up. With neither, it\'s in the text color.',
+          ),
+      })
+      .optional()
+      .describe('Another number below the value, and how far apart the two are.'),
+    history: z
+      .strictObject({
+        last: z
+          .int()
+          .min(2)
+          .max(1000)
+          .optional()
+          .describe('How many of the latest values it shows, the latest included. The default is all of them.'),
+        color: color.optional().describe("The line's color. The default is the first chart color."),
+      })
+      .optional()
+      .describe('A small line of the values up to the latest, below the number. It needs "over". An empty object shows it.'),
+  })
+  .superRefine((config, context) => {
+    const problem = (path: string[], message: string) => context.addIssue({ code: 'custom', path, message });
+    const { compare } = config;
+    if (compare?.with === 'previous' && !config.over) {
+      problem(['compare', 'with'], 'Comparing with the previous value needs "over", to say which row comes before.');
+    }
+    if (compare?.with === 'column' && !compare.column) {
+      problem(['compare', 'column'], 'Say which column to compare with.');
+    }
+    if (compare?.with === 'column' && compare.column === config.value.column) {
+      problem(['compare', 'column'], 'This is the column with the number. Choose another one to compare with.');
+    }
+    if (compare?.with === 'previous' && compare.column) {
+      problem(['compare', 'column'], 'Only a comparison with another column has a column.');
+    }
+    if (config.history && !config.over) {
+      problem(['history'], 'A history needs "over", to put the values in order.');
+    }
+  });
+
 /** How a set of values spreads out. See docs/specs/20261223142214-distribution-chart.md. */
 const distributionChart = z
   .strictObject({
@@ -912,6 +985,7 @@ export const chartConfigSchema = z.discriminatedUnion('type', [
   funnelChart,
   distributionChart,
   abTestChart,
+  numberChart,
   tableChart,
   matrixChart,
 ]);
@@ -925,6 +999,7 @@ export type TreemapChartConfig = z.infer<typeof treemapChart>;
 export type FunnelChartConfig = z.infer<typeof funnelChart>;
 export type DistributionChartConfig = z.infer<typeof distributionChart>;
 export type AbTestChartConfig = z.infer<typeof abTestChart>;
+export type NumberChartConfig = z.infer<typeof numberChart>;
 export type AbTestKind = (typeof abTestKinds)[number];
 export type TableChartConfig = z.infer<typeof tableChart>;
 export type MatrixChartConfig = z.infer<typeof matrixChart>;

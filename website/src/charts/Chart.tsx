@@ -15,6 +15,7 @@ import type { ChartConfig } from './config';
 import { LazyEChart } from './LazyEChart';
 import type { PointerHandlers } from './EChart';
 import { resolveChart, type ChartData, type DrawnChart, type ResolvedChart, type ResolvedSeriesChart } from './resolve';
+import { NumberChart } from './NumberChart';
 import { MatrixChart, TableChart } from './TableChart';
 import { formatPath, type Problem } from './validate';
 
@@ -135,6 +136,8 @@ export const Chart = memo(function Chart({
             <MatrixChart chart={chart} />
           ) : chart.type === 'ab-test' ? (
             <AbTestChart chart={chart} />
+          ) : chart.type === 'number' ? (
+            <NumberChart chart={chart} />
           ) : (
             <LazyEChart option={option!} label={describe(chart, overlay)} pointer={handlers} still={still} />
           )}
@@ -146,7 +149,7 @@ export const Chart = memo(function Chart({
 
 /** Whether ECharts draws all of a chart. */
 const isDrawn = (chart: ResolvedChart): chart is DrawnChart =>
-  chart.type !== 'table' && chart.type !== 'matrix' && chart.type !== 'ab-test';
+  chart.type !== 'table' && chart.type !== 'matrix' && chart.type !== 'ab-test' && chart.type !== 'number';
 
 export function ChartProblems({ problems }: { problems: Problem[] }) {
   return (

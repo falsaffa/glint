@@ -8,6 +8,7 @@ import {
   type DistributionChartConfig,
   type FunnelChartConfig,
   type MatrixChartConfig,
+  type NumberChartConfig,
   type PieChartConfig,
   type TableChartConfig,
   type TableColumnConfig,
@@ -21,7 +22,7 @@ import {
 } from '../config';
 import type { Path } from '../jsonSchema';
 import { parseNumber, parseTime } from '../format';
-import { numericTypes, type ChartData } from '../resolve';
+import { numericTypes, timeTypes, type ChartData } from '../resolve';
 
 /*
  * Changes to a config made by the form. Each returns a new config and keeps
@@ -124,6 +125,10 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
     if (Object.keys(bins).length === 0) {
       delete next.bins;
     }
+  }
+  if (top === 'history' && index !== undefined && next.type === 'number' && config.type === 'number' && config.history) {
+    // An empty history is still shown, with every setting at its default.
+    next = { ...next, history: next.history ?? {} };
   }
   if (top === 'title' && next.title) {
     const title = { ...next.title, text: next.title.text ?? '' };
@@ -411,6 +416,8 @@ function rolesOf(config: ChartConfig): Roles {
         value: config.value.column,
         format: config.value.format,
       };
+    case 'number':
+      return { category: config.over?.column, value: config.value.column, format: config.value.format };
     case 'scatter':
       return {
         category: config.pointName ?? config.colorBy?.column,
@@ -545,6 +552,18 @@ export function changeType(config: ChartConfig, type: ChartType, data: ChartData
         value: { column: value, ...(format && { format }) },
       };
       return matrix;
+    }
+    case 'number': {
+      // A series chart's X puts its rows in order, as does a column of times.
+      const over =
+        config.type === 'series' ? roles.category : data.columns.find((column) => timeTypes.has(column.type))?.name;
+      const number: NumberChartConfig = {
+        ...shared,
+        type: 'number',
+        value: { column: value, ...(format && { format }) },
+        ...(over && over !== value && { over: { column: over } }),
+      };
+      return number;
     }
     case 'table': {
       // Every column, as the query returns them.

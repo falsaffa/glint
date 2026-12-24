@@ -25,6 +25,7 @@ import {
   type ResolvedAbTest,
   type ResolvedDistribution,
   type ResolvedFunnelChart,
+  type ResolvedNumberChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
   type ResolvedSeries,
@@ -48,6 +49,7 @@ import {
   distributionTooltipContent,
   funnelTooltipContent,
   highlightTooltipContent,
+  historyTooltipContent,
   pieTooltipContent,
   scatterTooltipContent,
   tooltipContent,
@@ -1034,6 +1036,58 @@ function compileFunnel(chart: ResolvedFunnelChart, theme: ChartTheme): EChartsCo
       formatter: (params: unknown) => funnelTooltipContent(chart, colors, theme, params),
     },
     series: [spacer, bars],
+  };
+}
+
+/**
+ * A number chart's history as a sparkline: a thin line with no axes or grid,
+ * whose height follows its values rather than zero, and a dot at the latest.
+ * Pointing at it shows each value.
+ */
+export function compileSparkline(chart: ResolvedNumberChart, theme: ChartTheme): EChartsCoreOption {
+  const { points, time } = chart.history!;
+  const own = chart.config.history?.color;
+  const color = own ? configColor(own, theme) : theme.palette[0]!;
+  const latest = points.at(-1)!;
+  return {
+    animationDuration: 300,
+    animationDurationUpdate: 200,
+    textStyle: { fontFamily },
+    // Room for the dots, which would be cut off at the edges.
+    grid: { top: 5, bottom: 5, left: 5, right: 5 },
+    tooltip: {
+      show: true,
+      trigger: 'axis',
+      confine: true,
+      backgroundColor: theme.surface,
+      borderColor: theme.axisLine,
+      textStyle: { color: theme.text, fontSize: 13, fontFamily },
+      axisPointer: { type: 'line', lineStyle: { color: theme.axisLine } },
+      formatter: (params: unknown) => historyTooltipContent(chart, theme, params),
+    },
+    xAxis: { type: time ? 'time' : 'value', show: false, min: 'dataMin', max: 'dataMax' },
+    yAxis: { type: 'value', show: false, scale: true },
+    series: [
+      {
+        type: 'line',
+        data: points.map(({ x, y }) => [x, y]),
+        showSymbol: false,
+        symbol: 'circle',
+        symbolSize: 7,
+        connectNulls: false,
+        lineStyle: { color, width: 2 },
+        itemStyle: { color, borderColor: theme.surface, borderWidth: 2 },
+        emphasis: { disabled: true },
+      } satisfies LineSeriesOption,
+      {
+        type: 'scatter',
+        silent: true,
+        tooltip: { show: false },
+        data: latest.y === null ? [] : [[latest.x, latest.y]],
+        symbolSize: 7,
+        itemStyle: { color, borderColor: theme.surface, borderWidth: 2 },
+      } satisfies ScatterSeriesOption,
+    ],
   };
 }
 

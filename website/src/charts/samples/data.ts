@@ -165,6 +165,77 @@ export const productData: ChartData = {
   ],
 };
 
+/** Made-up orders so far today, for a number on its own. */
+export const ordersToday: ChartData = {
+  columns: [{ name: 'orders', type: 'int8' }],
+  rows: [['386']],
+};
+
+/** Made-up revenue this month and last, in one row, for a number compared with another column. */
+export const revenueThisMonth: ChartData = {
+  columns: [
+    { name: 'this_month', type: 'numeric' },
+    { name: 'last_month', type: 'numeric' },
+  ],
+  rows: [['48210.50', '42780.00']],
+};
+
+/** Made-up refunds for each month, which went up last month. */
+export const monthlyRefunds: ChartData = {
+  columns: [
+    { name: 'month', type: 'date' },
+    { name: 'refunds', type: 'numeric' },
+  ],
+  rows: [
+    ['2026-07-01', '1840.00'],
+    ['2026-08-01', '2120.00'],
+    ['2026-09-01', '1960.00'],
+    ['2026-10-01', '1710.00'],
+    ['2026-11-01', '1890.00'],
+    ['2026-12-01', '2315.00'],
+  ],
+};
+
+/** Made-up revenue for each month of a year, with a dip in February. */
+export const monthlyRevenue: ChartData = {
+  columns: [
+    { name: 'month', type: 'date' },
+    { name: 'revenue', type: 'numeric' },
+  ],
+  rows: [
+    ['2026-01-01', '41200.00'],
+    ['2026-02-01', '38900.00'],
+    ['2026-03-01', '43650.00'],
+    ['2026-04-01', '45100.00'],
+    ['2026-05-01', '44020.00'],
+    ['2026-06-01', '47380.00'],
+    ['2026-07-01', '46200.00'],
+    ['2026-08-01', '49870.00'],
+    ['2026-09-01', '51230.00'],
+    ['2026-10-01', '50110.00'],
+    ['2026-11-01', '53480.00'],
+    ['2026-12-01', '57940.00'],
+  ],
+};
+
+/** Made-up sign-ups each week, with a week that has none recorded. */
+export const weeklySignups: ChartData = {
+  columns: [
+    { name: 'week', type: 'date' },
+    { name: 'sign_ups', type: 'int8' },
+  ],
+  rows: [
+    ['2026-11-02', '212'],
+    ['2026-11-09', '198'],
+    ['2026-11-16', '241'],
+    ['2026-11-23', null],
+    ['2026-11-30', '263'],
+    ['2026-12-07', '250'],
+    ['2026-12-14', '287'],
+    ['2026-12-21', '274'],
+  ],
+};
+
 /** Made-up steps from a visit to an order, for the funnel. */
 export const stepData: ChartData = {
   columns: [

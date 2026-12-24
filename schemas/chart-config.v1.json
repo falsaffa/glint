@@ -2519,6 +2519,233 @@
         },
         "type": {
           "type": "string",
+          "const": "number"
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The column with the number. It shows the first row, or the latest with \"over\"."
+            },
+            "label": {
+              "description": "Shown above the number, such as \"Revenue\".",
+              "type": "string",
+              "maxLength": 200
+            },
+            "format": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "number"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    },
+                    "prefix": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "suffix": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "currency"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$",
+                      "description": "A three-letter currency code, such as \"USD\"."
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    },
+                    "compact": {
+                      "type": "boolean",
+                      "description": "Shorten large numbers, such as 12K."
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "percent"
+                    },
+                    "decimals": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10,
+                      "description": "How many digits to show after the decimal point."
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Shows 0.25 as 25%."
+                }
+              ]
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false,
+          "description": "The one number the chart is about."
+        },
+        "over": {
+          "description": "Puts the rows in order. The latest row has the number, and the one before it can be compared with.",
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Such as a month. Times and numbers are put in order, and text keeps the query's order."
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "compare": {
+          "description": "Another number below the value, and how far apart the two are.",
+          "type": "object",
+          "properties": {
+            "with": {
+              "type": "string",
+              "enum": [
+                "previous",
+                "column"
+              ],
+              "description": "The row before the latest, which needs \"over\", or another number in the same row, such as a target."
+            },
+            "column": {
+              "description": "With \"column\", the column to compare with.",
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "description": "Such as \"last month\". The default is the previous row's place, or the column's name.",
+              "type": "string",
+              "maxLength": 200
+            },
+            "show": {
+              "description": "How the change is written. The default is percent.",
+              "type": "string",
+              "enum": [
+                "percent",
+                "difference",
+                "both"
+              ]
+            },
+            "good": {
+              "description": "Which way is good: the arrow is in the positive color that way, and the negative color the other. The default is up. With neither, it's in the text color.",
+              "type": "string",
+              "enum": [
+                "up",
+                "down",
+                "neither"
+              ]
+            }
+          },
+          "required": [
+            "with"
+          ],
+          "additionalProperties": false
+        },
+        "history": {
+          "description": "A small line of the values up to the latest, below the number. It needs \"over\". An empty object shows it.",
+          "type": "object",
+          "properties": {
+            "last": {
+              "description": "How many of the latest values it shows, the latest included. The default is all of them.",
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 1000
+            },
+            "color": {
+              "description": "The line's color. The default is the first chart color.",
+              "type": "string",
+              "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "type",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "type": {
+          "type": "string",
           "const": "table"
         },
         "columns": {
