@@ -426,13 +426,15 @@
                 ]
               },
               "labels": {
-                "description": "Values written next to the marks.",
+                "description": "The series' values, as they're written.",
                 "type": "object",
                 "properties": {
                   "show": {
+                    "description": "Write the values next to the marks. The default is false.",
                     "type": "boolean"
                   },
                   "format": {
+                    "description": "How the series' values are written, in the tooltip too, even without labels. The default is its axis' format.",
                     "oneOf": [
                       {
                         "type": "object",

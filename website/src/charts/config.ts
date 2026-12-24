@@ -101,9 +101,14 @@ const series = z.strictObject({
     .optional()
     .describe('How to draw missing values. The default is gap.'),
   labels: z
-    .strictObject({ show: z.boolean().optional(), format: valueFormat.optional() })
+    .strictObject({
+      show: z.boolean().optional().describe('Write the values next to the marks. The default is false.'),
+      format: valueFormat
+        .optional()
+        .describe("How the series' values are written, in the tooltip too, even without labels. The default is its axis' format."),
+    })
     .optional()
-    .describe('Values written next to the marks.'),
+    .describe("The series' values, as they're written."),
   bar: z
     .strictObject({
       width: z.number().min(1).max(200).optional().describe('In pixels.'),

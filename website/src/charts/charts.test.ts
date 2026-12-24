@@ -1126,9 +1126,15 @@ describe('the tooltip', () => {
       expect(value({ show: true, format: { type: 'number', decimals: 1, compact: true } })).toBe('1,234.6');
     });
 
-    test("uses the axis' format when the labels have none, or aren't shown", () => {
+    test("uses the axis' format when the series has none", () => {
       expect(value({ show: true }, { type: 'number', decimals: 2 })).toBe('1,234.57');
-      expect(value({ show: false, format: { type: 'number', decimals: 3 } }, { type: 'number', decimals: 2 })).toBe('1,234.57');
+      expect(value(undefined, { type: 'number', decimals: 2 })).toBe('1,234.57');
+    });
+
+    test("applies whether or not the values are written on the chart", () => {
+      const format = { type: 'number', decimals: 3 } as const;
+      expect(value({ format }, { type: 'number', decimals: 2 })).toBe('1,234.568');
+      expect(value({ show: false, format }, { type: 'number', decimals: 2 })).toBe('1,234.568');
     });
   });
 });

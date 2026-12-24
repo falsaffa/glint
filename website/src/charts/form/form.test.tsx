@@ -416,6 +416,19 @@ describe('the form', () => {
     expect(field(container, 'series.*.bar.width')).toBeNull();
   });
 
+  test.each(['bar', 'line'] as const)('formats the values of a %s without writing them on the chart', (type) => {
+    const plain = show({ ...base, series: [{ type, column: 'revenue' }] });
+    expect(field(plain.container, 'series.*.labels.format.type').value).toBe('Automatic');
+
+    const { latest, container } = show<SeriesChartConfig>({
+      ...base,
+      series: [{ type, column: 'revenue', labels: { format: { type: 'currency', currency: 'USD' } } }],
+    });
+    expect(field(container, 'series.*.labels.format.type').value).toBe('Currency');
+    fireEvent.change(field(container, 'series.*.labels.format.currency'), { target: { value: 'EUR' } });
+    expect(latest.config.series[0]!.labels).toEqual({ format: { type: 'currency', currency: 'EUR' } });
+  });
+
   test('switches a series between the left and right axes', () => {
     const { latest, container } = show({ ...base, series: [...base.series, { type: 'line', column: 'conversion_rate' }] });
     const axisSwitch = () => container.querySelectorAll<HTMLElement>('[data-path="series.*.axis"]')[1]!;
