@@ -36,7 +36,7 @@ import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
-import { FiltersButton, type Highlight } from '../filters/FiltersPanel';
+import { FiltersTab, type Highlight } from '../filters/FiltersTab';
 import { runRequest } from '../filters/request';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
@@ -424,21 +424,29 @@ export function Workspace({
 
   // The SQL slides away, except while someone drags it or prefers less motion.
   const slide = resizing || reduceMotion ? undefined : 'flex-basis 250ms ease';
-  // The left pane: the chart's own settings, the database and its schema, or how the
-  // results are drawn. All stay mounted, so switching keeps what's open in each.
+  // The left pane: the chart's own settings, the database and its schema, how the
+  // results are drawn, its filters, or what its values say. All stay mounted, so switching keeps what's open in each.
   const leftPane = (
     <Tabs
       value={tab}
-      onChange={(value) => value && setTab(value as LeftTab)}
+      onChange={(value) => {
+        if (value) {
+          setTab(value as LeftTab);
+          // What the Filters tab pointed at goes with it.
+          setHighlight(null);
+        }
+      }}
       h="100%"
       display="flex"
       style={{ flexDirection: 'column' }}
     >
       <Tabs.List>
-        <Tabs.Tab value="chart">Chart</Tabs.Tab>
-        <Tabs.Tab value="connection">Connection</Tabs.Tab>
-        <Tabs.Tab value="visualization">Visualization</Tabs.Tab>
-        <Tabs.Tab value="analyze">Analyze</Tabs.Tab>
+        {/* Closer than usual, so that all five fit beside the SQL on a small laptop. */}
+        {leftTabs.map(({ value, label }) => (
+          <Tabs.Tab key={value} value={value} px="xs">
+            {label}
+          </Tabs.Tab>
+        ))}
       </Tabs.List>
       <Tabs.Panel value="chart" pt="sm" flex={1} mih={0}>
         <ChartDescription />
@@ -456,6 +464,9 @@ export function Workspace({
         <Suspense fallback={<Loading label="Loading the chart editor" />}>
           <QueryChartEditor />
         </Suspense>
+      </Tabs.Panel>
+      <Tabs.Panel value="filters" pt="sm" flex={1} mih={0}>
+        <FiltersTab onHighlight={setHighlight} onRun={rerun} />
       </Tabs.Panel>
       <Tabs.Panel value="analyze" pt="sm" flex={1} mih={0}>
         {/* Nothing is worked out until it's opened. */}
@@ -569,7 +580,6 @@ export function Workspace({
                 value={view}
                 onChange={(value) => dispatch(viewChanged(value as ResultView))}
               />
-              <FiltersButton onHighlight={setHighlight} />
               <Box ml="auto">
                 <FilterBar onChange={rerun} />
               </Box>
@@ -798,7 +808,14 @@ const mac = /mac|iphone|ipad/i.test(
 );
 
 /** The left pane's tabs. */
-type LeftTab = 'chart' | 'connection' | 'visualization' | 'analyze';
+const leftTabs = [
+  { value: 'chart', label: 'Chart' },
+  { value: 'connection', label: 'Connection' },
+  { value: 'visualization', label: 'Visualization' },
+  { value: 'filters', label: 'Filters' },
+  { value: 'analyze', label: 'Analyze' },
+] as const;
+type LeftTab = (typeof leftTabs)[number]['value'];
 
 /** Handles show only their dots. */
 const handleStyles = { thumb: { border: 'none', background: 'none' } };

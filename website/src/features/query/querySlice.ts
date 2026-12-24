@@ -8,7 +8,7 @@ import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
 import type { FilterValue } from '../../gen/glint/v1/filter_pb';
-import { columnLabel, utf16Positions } from '../filters/time';
+import { utf16Positions } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 import type { Access } from '../folders/foldersSlice';
 import { targetInside, targetOutside } from './countInSql';
@@ -109,13 +109,13 @@ interface FiltersState {
   found: { sql: string; connectionId: string | null; targets: FoundTarget[]; unreadable: string } | null;
   /** Identifies the current search. Null when not looking. */
   finding: string | null;
-  /** Targets found so far, so that one turned off stays off. */
-  seen: string[];
-  /** Whether targets found from now on are new. The first search on a saved chart finds what it already had. */
-  seeded: boolean;
+  /** Filters switched off since the chart was opened. They aren't part of the chart. */
+  off: ChartFilter[];
+  /** The ids of all of them, on or off, in the order they have above the chart. */
+  order: string[];
 }
 
-const noFilters: FiltersState = { list: [], values: {}, found: null, finding: null, seen: [], seeded: false };
+const noFilters: FiltersState = { list: [], values: {}, found: null, finding: null, off: [], order: [] };
 
 /** A chart on a dashboard, being changed in the editor. It's saved with the dashboard, not on its own. */
 export interface DashboardChartEditing {
@@ -194,9 +194,18 @@ function restore(state: QueryState, saved: SavedChart) {
   state.connectionId = saved.connectionId;
   state.sql = saved.sql;
   state.chart = saved.draft;
-  state.filters.list = saved.filters.map((f) => ({ ...f, targets: [...f.targets] }));
+  setFilters(state.filters, saved.filters);
   // Values stay only for filters that are still there, with the same kind.
   state.filters.values = keepFitting(state.filters.values, saved.filters);
+}
+
+/** Makes these the chart's filters. Any others switched off stay as they are. */
+function setFilters(filters: FiltersState, list: ChartFilter[]) {
+  const ids = list.map((f) => f.id);
+  const taken = new Set(list.flatMap((f) => f.targets));
+  filters.list = list.map((f) => ({ ...f, targets: [...f.targets] }));
+  filters.order = [...ids, ...filters.order.filter((id) => !ids.includes(id))];
+  filters.off = filters.off.filter((f) => !ids.includes(f.id) && !f.targets.some((t) => taken.has(t)));
 }
 
 /** The values that are for one of the filters, and fit its kind. */
@@ -290,9 +299,6 @@ export const runQuery = createAsyncThunk(
   },
 );
 
-/** Whether a target is in the main query itself, rather than a CTE or subquery. */
-const inMainQuery = (target: string) => target.startsWith('main/') && target.split('/').length === 3;
-
 /** Asks the server which conditions in the SQL a filter can change. */
 export const findFilters = createAsyncThunk(
   'query/findFilters',
@@ -313,27 +319,26 @@ export const findFilters = createAsyncThunk(
           writtenSql: t.writtenSql,
           ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
         })),
-        // Ids for any filters made from these targets.
-        ids: Object.fromEntries(targets.map((t) => [t.target, crypto.randomUUID()])),
       };
     } catch (error) {
       if (signal.aborted) {
         throw error;
       }
-      return { unreadable: `Glint couldn’t look for filters: ${errorMessage(error)}`, targets: [], ids: {} };
+      return { unreadable: `Glint couldn’t look for filters: ${errorMessage(error)}`, targets: [] };
     }
   },
 );
 
-/** Takes a target out of whichever filter has it, and drops filters left with none. */
+/** Takes a target out of whichever filter has it, on or off, and drops filters left with none. */
 function release(filters: FiltersState, target: string) {
-  for (const filter of filters.list) {
+  for (const filter of [...filters.list, ...filters.off]) {
     filter.targets = filter.targets.filter((t) => t !== target);
   }
   for (const filter of filters.list.filter((f) => f.targets.length === 0)) {
     delete filters.values[filter.id];
   }
   filters.list = filters.list.filter((f) => f.targets.length > 0);
+  filters.off = filters.off.filter((f) => f.targets.length > 0);
 }
 
 /**
@@ -364,7 +369,7 @@ function followConditions({ counting, filters }: QueryState, sql: string) {
     return;
   }
   counting.inside = !counting.inside;
-  for (const filter of filters.list) {
+  for (const filter of [...filters.list, ...filters.off]) {
     filter.targets = filter.targets.map(counting.inside ? targetInside : targetOutside);
   }
 }
@@ -466,6 +471,7 @@ const querySlice = createSlice({
         filters: {
           ...noFilters,
           list: filters.map((f) => ({ ...f, targets: [...f.targets] })),
+          order: filters.map((f) => f.id),
           values: { ...payload.values },
         },
       };
@@ -509,25 +515,42 @@ const querySlice = createSlice({
       },
       prepare: (target: string, filterId: string | null) => ({ payload: { target, filterId } }),
     },
-    /** Makes a new filter from a target. */
-    filterCreated: {
+    /** Makes a target a filter, or puts back the filter it was, as it was. */
+    filterSwitchedOn: {
       reducer: (state, { payload }: PayloadAction<{ target: string; id: string; name: string; kind: Kind }>) => {
-        release(state.filters, payload.target);
-        state.filters.list.push({ id: payload.id, name: payload.name, kind: payload.kind, targets: [payload.target] });
+        const { filters } = state;
+        const before = filters.off.find((f) => f.targets.includes(payload.target));
+        if (!before) {
+          const { target, ...filter } = payload;
+          filters.list.push({ ...filter, targets: [target] });
+          filters.order.push(filter.id);
+          return;
+        }
+        // Any of its conditions that left the SQL in the meantime stay out.
+        const inSql = (target: string) => filters.found?.targets.some((t) => t.target === target);
+        filters.off = filters.off.filter((f) => f.id !== before.id);
+        filters.list.push({ ...before, targets: before.targets.filter(inSql) });
+        filters.list.sort((a, b) => filters.order.indexOf(a.id) - filters.order.indexOf(b.id));
       },
       prepare: (target: string, name: string, kind: Kind) => ({
         payload: { target, name, kind, id: crypto.randomUUID() },
       }),
+    },
+    /** Takes a filter off the chart. It's kept until the page is left, so that it can come back as it was. */
+    filterSwitchedOff: (state, { payload }: PayloadAction<string>) => {
+      const { filters } = state;
+      const filter = filters.list.find((f) => f.id === payload);
+      if (filter) {
+        filters.list = filters.list.filter((f) => f.id !== payload);
+        filters.off.push(filter);
+        delete filters.values[payload];
+      }
     },
     filterRenamed: (state, { payload }: PayloadAction<{ id: string; name: string }>) => {
       const filter = state.filters.list.find((f) => f.id === payload.id);
       if (filter) {
         filter.name = payload.name;
       }
-    },
-    filterRemoved: (state, { payload }: PayloadAction<string>) => {
-      state.filters.list = state.filters.list.filter((f) => f.id !== payload);
-      delete state.filters.values[payload];
     },
     /** Chooses a period for this viewing, or with null, goes back to what the SQL says. */
     filterValueChanged: (state, { payload }: PayloadAction<{ id: string; value: FilterChoice | null }>) => {
@@ -565,27 +588,6 @@ const querySlice = createSlice({
         }
         filters.finding = null;
         filters.found = { ...meta.arg, targets: payload.targets, unreadable: payload.unreadable };
-        // A new chart's conditions in the main query start as filters. Those in
-        // CTEs and subqueries often shouldn't change, so they wait to be chosen.
-        // So do a dashboard's charts: those saved before charts kept filters have none until someone adds them.
-        const existing = state.saved !== null || (state.editing !== null && state.editing.chartId !== null);
-        const quiet = existing && !filters.seeded;
-        filters.seeded = true;
-        const assigned = new Set(filters.list.flatMap((f) => f.targets));
-        for (const t of payload.targets) {
-          if (filters.seen.includes(t.target)) {
-            continue;
-          }
-          filters.seen.push(t.target);
-          if (!quiet && inMainQuery(t.target) && !assigned.has(t.target)) {
-            filters.list.push({
-              id: payload.ids[t.target]!,
-              name: columnLabel(t.columnName),
-              kind: t.kind,
-              targets: [t.target],
-            });
-          }
-        }
       })
       .addCase(runQuery.pending, (state, { meta }) => {
         state.running = meta.requestId;
@@ -630,9 +632,9 @@ export const {
   changesDiscarded,
   newChartStarted,
   filterTargetAssigned,
-  filterCreated,
+  filterSwitchedOn,
+  filterSwitchedOff,
   filterRenamed,
-  filterRemoved,
   filterValueChanged,
   filterValuesLoaded,
 } = querySlice.actions;

@@ -109,13 +109,13 @@ export function readyToSave(state: RootState, connectionId: string | null): Save
   // A saved filter must change something, so the server checks this too.
   const filters = state.query.filters.list;
   if (filters.some((f) => !f.name.trim())) {
-    return { ok: false, reason: 'Name each filter first, in Filters.' };
+    return { ok: false, reason: 'Name each filter first, in the Filters tab.' };
   }
   const lost = filters.find((f) => missingTargets(state, f.targets).length > 0);
   if (lost) {
     return {
       ok: false,
-      reason: `The filter “${lost.name.trim()}” isn’t in the SQL any more. Fix it in Filters first.`,
+      reason: `The filter “${lost.name.trim()}” isn’t in the SQL any more. Fix it in the Filters tab first.`,
     };
   }
   return {

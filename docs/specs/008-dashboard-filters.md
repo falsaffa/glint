@@ -125,6 +125,8 @@ SELECT DISTINCT "status" FROM "public"."orders" WHERE "status" IS NOT NULL ORDER
 
 ### Filters panel
 
+> Now the [Filters tab](20261224083938-filters-tab.md).
+
 The panel shows each target's kind next to its place and written value. A Chart Filter can only change targets of one kind, so a target can only be added to a filter of its own kind.
 
 ## Dashboards

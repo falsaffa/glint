@@ -117,7 +117,7 @@ func CheckTargets(ctx context.Context, finder TargetFinder, connectionID, sql st
 		return tell(connect.CodeFailedPrecondition, "Glint can't keep this chart's filters, because it can't read the SQL. "+found.Unreadable)
 	}
 	if f, ok := missing(list, found); ok {
-		return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” isn't in the SQL any more. Fix it in Filters, or remove it.", f.Name))
+		return tell(connect.CodeFailedPrecondition, fmt.Sprintf("The filter “%s” isn't in the SQL any more. Fix it in the Filters tab, or switch it off.", f.Name))
 	}
 	byKey := map[string]filters.Target{}
 	for _, t := range found.Targets {

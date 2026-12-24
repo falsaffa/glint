@@ -183,7 +183,7 @@ test('a chart is changed in the chart editor, and saved with the dashboard', asy
   expect((screen.getByLabelText('Chart name') as HTMLInputElement).value).toBe('Revenue');
   // It has the dashboard's results, so it needn't run. Its filters can be changed here.
   expect(await screen.findByRole('img')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /^Filters/ })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Filters' })).toBeTruthy();
   expect(done().getAttribute('aria-disabled')).toBe('false');
 
   // Results from other SQL can't go back to the dashboard.
@@ -232,12 +232,11 @@ test('a dashboard chart’s filters are made in its editor, and saved with the d
   await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
 
   // A chart already on the dashboard doesn't get filters by itself.
-  fireEvent.click(await screen.findByRole('button', { name: 'Filters' }));
-  const select = await screen.findByRole('combobox', { name: 'Filter for created_at in the main query' });
-  expect((select as HTMLInputElement).value).toBe('Not a filter');
-  fireEvent.click(select);
-  fireEvent.click(await screen.findByRole('option', { name: 'New filter' }));
-  await screen.findByRole('button', { name: 'Filters (1)' });
+  fireEvent.click(await screen.findByRole('tab', { name: 'Filters' }));
+  const filter = await screen.findByRole('switch', { name: 'Filter by created_at in the main query' });
+  expect((filter as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(filter);
+  await screen.findByRole('button', { name: /^Created at: / });
 
   fireEvent.click(done());
   expect(await screen.findByRole('region', { name: 'Revenue' })).toBeTruthy();

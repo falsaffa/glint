@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { call } from '../support/api.ts';
 import { bigQueryConnection } from '../support/bigquery.ts';
 import { expectDrawn } from '../support/chart.ts';
+import { clickSwitch } from '../support/switches.ts';
 import { barColor, expect, samples, test } from '../support/test.ts';
 
 test('a dashboard filter changes the charts linked to it, and only those', async ({ page, data, request }) => {
@@ -145,4 +146,55 @@ test('a dashboard filter changes a chart of BigQuery data, with values from its 
   await page.getByRole('button', { name: 'Save to the dashboard' }).click();
   await expect(page).toHaveURL(`/dashboards/${dashboard.id}`);
   await expectDrawn(page.getByRole('region', { name: 'Orders by status', exact: true }).getByRole('img'), barColor);
+});
+
+test('a condition in the SQL becomes a filter above the chart, and is saved with it', async ({ page, data }) => {
+  // Five tabs beside the SQL, on a small laptop.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/query/${data.connectionId}`);
+  await page.getByRole('textbox', { name: 'SQL' }).fill(
+    `WITH recent AS (SELECT * FROM orders WHERE region IN ('North', 'South')) SELECT region, sum(amount) AS total FROM recent WHERE amount > 0 GROUP BY region ORDER BY region`,
+  );
+  const tabs = page.getByRole('tab');
+  await expect(tabs).toHaveText(['Chart', 'Connection', 'Visualization', 'Filters', 'Analyze']);
+  const tops = await tabs.evaluateAll((all) => all.map((tab) => Math.round(tab.getBoundingClientRect().top)));
+  expect(new Set(tops).size, 'the tabs are on one row').toBe(1);
+
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await expect(page.getByRole('switch')).toHaveCount(2);
+  await expect(page.getByRole('switch', { checked: true })).toHaveCount(0);
+  const chips = page.getByRole('group', { name: 'Chart filters' });
+  await expect(chips).toHaveCount(0);
+
+  const card = page.getByRole('group', { name: 'region in the CTE recent' });
+  await clickSwitch(page, 'Filter by region in the CTE recent');
+  await card.getByRole('textbox', { name: 'Name' }).fill('Where');
+  await expect(chips.getByRole('button')).toHaveText(['Where:North, South']);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByText('Visualize', { exact: true }).click();
+  const chart = page.getByRole('img', { name: /total by region/i });
+  await expect(chart).toHaveAccessibleName(/with 2 categories/);
+
+  await chips.getByRole('button', { name: /^Where: / }).click();
+  const values = page.getByRole('combobox', { name: 'Values' });
+  await values.press('Backspace');
+  await values.press('Escape');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(chart).toHaveAccessibleName(/with 1 categories/);
+
+  // Off, and the chart is as its SQL says. On again, and it's the filter it was.
+  await clickSwitch(page, 'Filter by region in the CTE recent');
+  await expect(chips).toHaveCount(0);
+  await expect(chart).toHaveAccessibleName(/with 2 categories/);
+  await clickSwitch(page, 'Filter by region in the CTE recent');
+  await expect(chips.getByRole('button')).toHaveText(['Where:North, South']);
+
+  await page.getByLabel('Chart name').fill('Filtered sales');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save chart' });
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/charts\//);
+  await page.reload();
+  await expect(chips.getByRole('button')).toHaveText(['Where:North, South']);
+  await expect(chart).toHaveAccessibleName(/with 2 categories/);
 });

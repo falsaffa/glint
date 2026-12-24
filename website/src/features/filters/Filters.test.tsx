@@ -24,8 +24,13 @@ vi.mock('../../api/clients', () => ({
 // ECharts needs a canvas. This shows what would be drawn instead.
 vi.mock('../../charts/EChart', () => ({ default: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
 vi.mock('../query/SqlEditor', () => ({
-  SqlEditor: ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
-    <textarea aria-label="SQL" value={value} onChange={(event) => onChange(event.target.value)} />
+  SqlEditor: ({ value, onChange, highlighted }: { value: string; onChange: (value: string) => void; highlighted: unknown }) => (
+    <textarea
+      aria-label="SQL"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      data-highlighted={JSON.stringify(highlighted)}
+    />
   ),
 }));
 
@@ -88,6 +93,19 @@ function lastRun() {
   };
 }
 
+/** Opens the Filters tab, and switches on the filter for a column in the main query. */
+async function switchOn(column: string) {
+  fireEvent.click(await screen.findByRole('tab', { name: 'Filters' }));
+  fireEvent.click(await screen.findByRole('switch', { name: `Filter by ${column} in the main query` }));
+}
+
+/** The conditions listed in the Filters tab, in order. */
+function cards() {
+  return within(screen.getByRole('tabpanel', { name: 'Filters' }))
+    .getAllByRole('group')
+    .map((card) => card.getAttribute('aria-label'));
+}
+
 async function choose(chip: string, period: string) {
   fireEvent.click(await screen.findByRole('button', { name: chip }));
   fireEvent.click(await screen.findByRole('button', { name: period }));
@@ -96,6 +114,7 @@ async function choose(chip: string, period: string) {
 test('finds a time condition and changes its period without changing the SQL', async () => {
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
+  await switchOn('created_at');
 
   expect(await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' })).toBeTruthy();
   expect(api.findFilters).toHaveBeenLastCalledWith({ connectionId: 'c1', sql }, expect.anything());
@@ -136,6 +155,7 @@ test('filters stay on their conditions when the values are counted in the SQL, a
   );
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(plain);
+  await switchOn('created_at');
   await choose('Created at: Since Jan 1, 2026', 'Last 30 days');
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
 
@@ -190,6 +210,7 @@ test('a text filter offers the column’s values, and takes typed ones', async (
   api.listFilterValues.mockResolvedValue({ values: ['paid', 'refunded', 'sent'], more: true, fromColumn: true });
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
+  await switchOn('status');
 
   fireEvent.click(await screen.findByRole('button', { name: 'Status: paid' }));
   await waitFor(() =>
@@ -221,6 +242,7 @@ test('a number filter takes a range', async () => {
   api.findFilters.mockResolvedValue({ targets: [total], unreadable: '' });
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
+  await switchOn('total');
 
   fireEvent.click(await screen.findByRole('button', { name: 'Total: > 10' }));
   fireEvent.click(screen.getByRole('combobox', { name: 'Show rows where it’s' }));
@@ -249,6 +271,7 @@ test('a true/false filter can be true, false, or any', async () => {
   api.findFilters.mockResolvedValue({ targets: [isPaid], unreadable: '' });
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
+  await switchOn('is_paid');
 
   await choose('Is paid: True', 'False');
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
@@ -261,32 +284,37 @@ test('a true/false filter can be true, false, or any', async () => {
 });
 
 test('a filter only changes conditions of its own kind', async () => {
-  api.findFilters.mockResolvedValue({ targets: [main, status], unreadable: '' });
+  const sent = ofKind('main/where/sent', 'sent', FilterKind.TEXT, { writtenText: { values: ['yes'], negated: false } });
+  api.findFilters.mockResolvedValue({ targets: [main, status, sent], unreadable: '' });
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
-  await screen.findByRole('button', { name: 'Status: paid' });
+  await switchOn('created_at');
+  // No other date to change with it.
+  expect(screen.queryByRole('combobox', { name: 'Also changes' })).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }));
-  expect(await screen.findAllByText('Date')).toHaveLength(2);
-  const select = await screen.findByRole('combobox', { name: 'Filter for status in the main query' });
-  fireEvent.click(select);
-  expect(await screen.findByRole('option', { name: 'Status' })).toBeTruthy();
-  expect(screen.queryByRole('option', { name: 'Created at' })).toBeNull();
+  await switchOn('status');
+  fireEvent.click(screen.getByRole('combobox', { name: 'Also changes' }));
+  expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['sent · main query']);
 });
 
-test('conditions in a CTE wait to be chosen, and one filter can change several', async () => {
+test('every condition is listed and starts off, and one filter can change several', async () => {
   api.findFilters.mockResolvedValue({ targets: [inCTE, main], unreadable: '' });
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
-  await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' });
-  expect(within(screen.getByRole('group', { name: 'Chart filters' })).getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Filters' }));
+  await screen.findByRole('group', { name: 'created_at in the main query' });
+  expect(cards()).toEqual(['created_at in the CTE r', 'created_at in the main query']);
+  expect(screen.getAllByRole('switch').map((one) => (one as HTMLInputElement).checked)).toEqual([false, false]);
+  expect(screen.queryByRole('group', { name: 'Chart filters' })).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }));
-  const cte = await screen.findByRole('combobox', { name: 'Filter for created_at in the CTE r' });
-  expect((cte as HTMLInputElement).value).toBe('Not a filter');
-  fireEvent.click(cte);
-  fireEvent.click(await screen.findByRole('option', { name: 'Created at' }));
-  await waitFor(() => expect((cte as HTMLInputElement).value).toBe('Created at'));
+  await switchOn('created_at');
+  expect(within(screen.getByRole('group', { name: 'Chart filters' })).getAllByRole('button')).toHaveLength(1);
+  // Showing it changes nothing about the results.
+  expect(api.runQuery).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('combobox', { name: 'Also changes' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'created_at · CTE r' }));
+  // The other is part of this filter now, so it has no card of its own.
+  await waitFor(() => expect(cards()).toEqual(['created_at in the main query']));
 
   // Renaming applies to the chip.
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Order date' } });
@@ -295,23 +323,62 @@ test('conditions in a CTE wait to be chosen, and one filter can change several',
   expect(lastRun().filters?.[0]?.targets).toEqual(['main/where/created_at', 'main/cte:r/where/created_at']);
 });
 
+test('a filter switched off and on again is the same filter, in the same place', async () => {
+  api.findFilters.mockResolvedValue({ targets: [main, status], unreadable: '' });
+  const { store } = renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+  await switchOn('created_at');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Order date' } });
+  await switchOn('status');
+  const before = store.getState().query.filters.list;
+  await choose('Order date: Since Jan 1, 2026', 'Last 7 days');
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
+
+  // Its value goes with it, so the query runs as the SQL says.
+  fireEvent.click(screen.getByRole('switch', { name: 'Filter by created_at in the main query' }));
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
+  expect(lastRun().filters).toBeUndefined();
+  expect(screen.queryByRole('button', { name: /^Order date: / })).toBeNull();
+  expect(cards()).toEqual(['created_at in the main query', 'status in the main query']);
+
+  fireEvent.click(screen.getByRole('switch', { name: 'Filter by created_at in the main query' }));
+  expect(await screen.findByRole('button', { name: 'Order date: Since Jan 1, 2026' })).toBeTruthy();
+  // The same id, so that a dashboard's filter linked to it stays linked.
+  expect(store.getState().query.filters.list).toEqual(before);
+  expect(api.runQuery).toHaveBeenCalledTimes(2);
+});
+
 test('a filter whose conditions leave the SQL says so, and won’t run without them', async () => {
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql(sql);
+  await switchOn('created_at');
   await choose('Created at: Since Jan 1, 2026', 'Last 7 days');
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
 
   api.findFilters.mockResolvedValue({ targets: [], unreadable: '' });
   await writeSql('SELECT count(*) AS n FROM orders');
-  fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }));
-  expect(await screen.findByText('Not found in the SQL. Put its conditions back, or remove it.')).toBeTruthy();
+  expect(await screen.findByText('Not found in the SQL. Put its conditions back, or switch it off.')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
   expect(await screen.findByText(/The filter “Created at” isn’t in the SQL any more/)).toBeTruthy();
   expect(api.runQuery).toHaveBeenCalledTimes(1);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Remove the filter Created at' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Filter Created at' }));
   await waitFor(() => expect(screen.queryByRole('group', { name: 'Chart filters' })).toBeNull());
+  expect(await screen.findByText(/Glint didn’t find any conditions to filter/)).toBeTruthy();
+});
+
+test('pointing at a condition highlights it in the SQL, until the tab changes', async () => {
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Filters' }));
+  const card = await screen.findByRole('group', { name: 'created_at in the main query' });
+  const highlighted = () => screen.getByLabelText('SQL').getAttribute('data-highlighted');
+  expect(highlighted()).toBe('null');
+  fireEvent.mouseEnter(card);
+  expect(highlighted()).toBe('[{"from":0,"to":10}]');
+  fireEvent.click(screen.getByRole('tab', { name: 'Chart' }));
+  expect(highlighted()).toBe('null');
 });
 
 test('says why it can’t look for filters', async () => {
@@ -319,6 +386,6 @@ test('says why it can’t look for filters', async () => {
   renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
   await writeSql('SELECT FROM WHERE');
   await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
   expect(await screen.findByText('Glint couldn’t read this SQL: syntax error.')).toBeTruthy();
 });
