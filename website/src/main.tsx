@@ -2,6 +2,7 @@ import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import '@fontsource-variable/inter';
 import './design/lift.css';
+import './design/loading.css';
 import './design/nav.css';
 import './design/home.css';
 import './design/notifications.css';

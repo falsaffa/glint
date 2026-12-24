@@ -8,7 +8,6 @@ import {
   Card,
   Grid,
   Group,
-  Loader,
   Menu,
   ScrollArea,
   Stack,
@@ -38,6 +37,7 @@ import { locationLabel, organizationTop } from './FolderPicker';
 import { atLeast, type Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
 import { previewMove, type AccessChange } from './sharing';
+import { FolderOutline, LoadingStatus, RowsOutline, TreeOutline } from './BrowseOutline';
 import { Row } from './BrowseRow';
 import { ItemShareDialog } from './ItemShareDialog';
 import { SharedWithMe, sharedWithMe } from './SharedWithMe';
@@ -71,13 +71,22 @@ export function BrowsePage() {
       ? (items.find((folder) => folder.id === folderId) ?? (folderId ? undefined : home(items)))
       : undefined;
   // A folder shown only on the way to others shows nothing else.
-  const charts = useCharts(current && atLeast(current.access, 'viewer') ? current.id : undefined);
+  const listed = current && atLeast(current.access, 'viewer') ? current.id : undefined;
+  const charts = useCharts(listed);
+  const loading = listed !== undefined && charts.charts === null && !charts.error;
+  // Until the first folder has loaded, its outline takes over from the whole page's, without fading in again.
+  const [openedAt] = useState(() => performance.now());
+  const [opened, setOpened] = useState(false);
+  if (!opened && items && !loading) {
+    setOpened(true);
+  }
   const dispatch = useAppDispatch();
   const store = useAppStore();
 
-  if (items === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading folders" />;
+  if (items === null && error) {
+    return <Alert color="red">{error}</Alert>;
   }
+  const folders = items ?? [];
   const close = () => setDialog(null);
   const done = async () => {
     await Promise.all([reload(), charts.reload()]);
@@ -136,18 +145,22 @@ export function BrowsePage() {
   };
 
   return (
-    <DragMoveProvider folders={items} canCreateTopLevel={canCreateTopLevel} onMove={dropped}>
+    <DragMoveProvider folders={folders} canCreateTopLevel={canCreateTopLevel} onMove={dropped}>
       <Grid>
         <Grid.Col span={{ base: 12, md: 3 }}>
           <ScrollArea.Autosize mah="calc(100dvh - 120px)" type="auto">
-            <BrowseTree
-              folders={items}
-              selected={current?.id ?? null}
-              sharedView={sharedView}
-              onCreateInOrganization={
-                canCreateTopLevel ? () => setDialog({ kind: 'create', location: organizationTop }) : undefined
-              }
-            />
+            {items === null ? (
+              <TreeOutline />
+            ) : (
+              <BrowseTree
+                folders={folders}
+                selected={current?.id ?? null}
+                sharedView={sharedView}
+                onCreateInOrganization={
+                  canCreateTopLevel ? () => setDialog({ kind: 'create', location: organizationTop }) : undefined
+                }
+              />
+            )}
           </ScrollArea.Autosize>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 9 }}>
@@ -157,10 +170,19 @@ export function BrowsePage() {
             </Alert>
           )}
           {current ? (
-            <FolderView folder={current} folders={items} charts={charts} onAction={setDialog} />
-          ) : sharedView || !folderId ? (
+            <FolderView
+              folder={current}
+              folders={folders}
+              charts={charts}
+              loading={loading}
+              loadingSince={opened ? undefined : openedAt}
+              onAction={setDialog}
+            />
+          ) : sharedView || (items && !folderId) ? (
             // With no folders of their own, what's shared with them is where they start.
             <SharedWithMe />
+          ) : items === null ? (
+            <FolderOutline />
           ) : (
             <Alert color="yellow" title="This folder isn't here">
               It may have been deleted or moved somewhere you can&apos;t see. Choose another folder.
@@ -170,7 +192,7 @@ export function BrowsePage() {
 
         {dialog?.kind === 'create' && (
           <CreateFolderDialog
-            folders={items}
+            folders={folders}
             initialLocation={dialog.location}
             allowTop={canCreateTopLevel}
             onClose={close}
@@ -198,7 +220,7 @@ export function BrowsePage() {
         )}
         {dialog?.kind === 'move' && (
           <MoveDialog
-            folders={items}
+            folders={folders}
             item={{
               name: dialog.folder.name,
               folderId: dialog.folder.id,
@@ -237,7 +259,7 @@ export function BrowsePage() {
         )}
         {dialog?.kind === 'move-chart' && current && (
           <MoveDialog
-            folders={items}
+            folders={folders}
             item={{
               name: dialog.chart.name,
               shared: { kind: dialog.chart.kind, id: dialog.chart.id },
@@ -263,7 +285,7 @@ export function BrowsePage() {
         {dialog?.kind === 'confirm-move' && (
           <ConfirmMoveDialog
             name={dialog.item.name}
-            to={locationLabel(items, dialog.target)}
+            to={locationLabel(folders, dialog.target)}
             changes={dialog.changes}
             withContents={dialog.item.kind === 'folder'}
             onClose={close}
@@ -352,10 +374,14 @@ interface FolderViewProps {
   folder: Folder;
   folders: Folder[];
   charts: { charts: ChartRow[] | null; error: string | null };
+  /** Whether its charts and dashboards are still loading. The folders inside it are known already. */
+  loading: boolean;
+  /** When the wait began, if the page's outline has been showing since. */
+  loadingSince?: number;
   onAction: (dialog: Dialog) => void;
 }
 
-function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
+function FolderView({ folder, folders, charts, loading, loadingSince, onAction }: FolderViewProps) {
   const path = pathTo(folders, folder.id);
   const [sort, setSort] = useState<Sort>({ by: 'name', descending: false });
   const inside = sortFolders(childrenOf(folders, folder.id), sort);
@@ -413,9 +439,8 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
         </Group>
       </Group>
       {charts.error && !pathOnly && <Alert color="red">{charts.error}</Alert>}
-      {charts.charts === null && !charts.error && !pathOnly ? (
-        <Loader size="sm" aria-label="Loading charts" />
-      ) : inside.length === 0 && chartRows.length === 0 ? (
+      {loading && <LoadingStatus label="Loading charts" />}
+      {!loading && inside.length === 0 && chartRows.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">
             This folder is empty.
@@ -495,6 +520,7 @@ function FolderView({ folder, folders, charts, onAction }: FolderViewProps) {
                 />
               </Row>
             ))}
+            {loading && <RowsOutline since={loadingSince} />}
           </Table.Tbody>
         </Table>
       )}

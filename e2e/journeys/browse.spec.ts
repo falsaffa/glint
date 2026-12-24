@@ -28,3 +28,41 @@ test('a chart is moved into a new folder, found there, and opened', async ({ pag
   await page.getByRole('table').getByRole('link', { name: 'Sales by region' }).click();
   await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/ }), barColor);
 });
+
+test('an outline shows while a folder loads, and nothing moves when it arrives', async ({ page, data }) => {
+  await data.chart('Sales by region', samples.bars);
+  const hold = async (method: string) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**/glint.v1.${method}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    return release;
+  };
+  const sendFolders = await hold('FolderService/ListFolders');
+  const sendCharts = await hold('ChartService/ListCharts');
+  await page.goto(`/browse/${data.folder.id}`);
+
+  // Rows of the outline are hidden from screen readers, so they're found by their tags.
+  const firstRow = page.locator('main tbody tr').first();
+  const organization = page.locator('main').getByText('Organization', { exact: true });
+  // Not widths: the line beside Organization makes room for its + button.
+  const place = async (item: typeof firstRow) => {
+    const { x, y, height } = (await item.boundingBox())!;
+    return { x, y, height };
+  };
+  const places = async () => ({ row: await place(firstRow), organization: await place(organization) });
+  await expect(page.getByRole('status', { name: 'Loading folders' })).toBeAttached();
+  await expect(firstRow).toHaveCSS('opacity', '1');
+  const outlined = await places();
+
+  sendFolders();
+  await expect(page.getByRole('heading', { name: data.folder.name })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading charts' })).toBeAttached();
+  expect(await places()).toEqual(outlined);
+
+  sendCharts();
+  await expect(page.getByRole('table').getByRole('link', { name: 'Sales by region' })).toBeVisible();
+  expect(await places()).toEqual(outlined);
+});
