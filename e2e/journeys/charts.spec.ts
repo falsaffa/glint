@@ -29,3 +29,37 @@ test('a saved table shows its rows', async ({ page, data }) => {
   await expect(page.getByRole('cell', { name: 'West' })).toBeVisible();
   await expect(page.getByRole('cell', { name: '210' })).toBeVisible();
 });
+
+test('a series’ value format applies to the tooltip without writing values on the chart', async ({ page, data }) => {
+  const chart = await data.chart('Sales by region', samples.bars);
+  const drawn = page.getByRole('img', { name: /bar chart of total by region/ });
+  // The tooltip is inside the chart. Bars fill much of the plot, so its middle always has one beside it.
+  const point = async () => {
+    const box = (await drawn.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.5);
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
+  };
+  const dollars = drawn.getByText(/^\$[\d,]+\.\d\d$/);
+
+  await page.goto(`/charts/${chart.id}`);
+  await expectDrawn(drawn, barColor);
+  await point();
+  await expect(drawn.getByText('total', { exact: true })).toBeVisible();
+  await expect(dollars).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Visualization' }).click();
+  await page.getByRole('button', { name: 'Series', exact: true }).click();
+  await page.getByRole('button', { name: 'More settings' }).click();
+  await expect(page.getByRole('switch', { name: 'Write values on the chart' })).not.toBeChecked();
+  await page.getByRole('combobox', { name: 'Value format' }).click();
+  await page.getByRole('option', { name: 'Currency' }).click();
+  await point();
+  await expect(dollars).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await expectDrawn(drawn, barColor);
+  await point();
+  await expect(dollars).toBeVisible();
+});
