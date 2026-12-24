@@ -58,6 +58,7 @@ export async function connectAIApp(request: APIRequestContext) {
     return result;
   }
   return {
+    token,
     callTool: (name: string, args: object) => ask<ToolResult>('tools/call', { name, arguments: args }),
     /** The page that a tool's results are shown with. */
     viewOf: async (name: string) => {

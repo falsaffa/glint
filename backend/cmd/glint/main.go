@@ -29,6 +29,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -171,6 +172,8 @@ func run(ctx context.Context) error {
 		background.Wait()
 	}()
 	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns}
+	conns.Context = definitions
 
 	identityProviders := idp.NewStore(pool, box)
 	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, identityProviders)
@@ -188,7 +191,7 @@ func run(ctx context.Context) error {
 	services := server.Services{
 		Connections:       conns,
 		Folders:           &folders.Service{Store: folderStore},
-		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL},
+		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL, Context: definitions},
 		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: cfg.BaseURL},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
@@ -197,6 +200,7 @@ func run(ctx context.Context) error {
 		Content:           &content.Service{Folders: folderStore, Charts: chartStore},
 		Bookmarks:         &bookmarks.Service{Store: bookmarks.NewStore(pool)},
 		Search:            &search.Service{Store: search.NewStore(pool)},
+		Context:           definitions,
 		Notifications:     &notifications.Service{Store: notifications.NewStore(pool)},
 	}
 	queueCheck := func(ctx context.Context) error {

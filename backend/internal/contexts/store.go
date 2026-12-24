@@ -1,0 +1,481 @@
+// Package contexts keeps what the organization's words mean and how its numbers
+// are worked out, and gives that to whoever queries its data. See
+// docs/specs/20261224090028-context.md. Its entries, their SQL, and what's
+// looked up are never logged.
+package contexts
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/charts"
+)
+
+// maxEntries is the most entries the organization can have.
+const maxEntries = 1000
+
+var (
+	ErrNotFound = errors.New("no such entry")
+	// ErrConflict means the entry was saved since the version the change started from.
+	ErrConflict = errors.New("entry was saved since")
+	// ErrNoConnection means it names a connection that doesn't exist.
+	ErrNoConnection = errors.New("no such connection")
+	ErrFull         = errors.New("too many entries")
+	// ErrUnstorable means the text holds a character Postgres can't store, such as a null.
+	ErrUnstorable = errors.New("text can't be stored")
+)
+
+// TakenError means another entry has one of the names, somewhere both apply.
+type TakenError struct {
+	// Name is the one that's taken, and By the name of the entry that has it.
+	Name, By string
+}
+
+func (e *TakenError) Error() string { return fmt.Sprintf("the name %q is taken", e.Name) }
+
+// Type is what kind of thing an entry says.
+type Type string
+
+const (
+	Glossary   Type = "glossary"
+	SegmentOf  Type = "segment"
+	Metric     Type = "metric"
+	Note       Type = "note"
+	Preference Type = "preference"
+)
+
+// defines says whether the type gives words a meaning, so that no two entries
+// can share a name.
+func (t Type) defines() bool { return t == Glossary || t == SegmentOf || t == Metric }
+
+// Table is a table of a connection.
+type Table struct {
+	ConnectionID string `json:"connectionId"`
+	Schema       string `json:"schema"`
+	Name         string `json:"name"`
+}
+
+func (t Table) String() string { return t.Schema + "." + t.Name }
+
+// Segment is a segment's condition on a table. Its connection is empty if it
+// was deleted.
+type Segment struct {
+	Table
+	Condition string `json:"condition"`
+}
+
+// Chart is a metric's chart. Its connection is empty if it was deleted.
+type Chart struct {
+	ConnectionID string          `json:"connectionId"`
+	SQL          string          `json:"sql"`
+	Config       string          `json:"config"`
+	Filters      []charts.Filter `json:"filters"`
+	AddsUp       bool            `json:"addsUp"`
+}
+
+// Content is what an entry says. Each version of it is kept as JSON.
+type Content struct {
+	Type       Type     `json:"type"`
+	Name       string   `json:"name"`
+	OtherNames []string `json:"otherNames"`
+	Meaning    string   `json:"meaning"`
+	// Everywhere is whether it's true on every connection. Otherwise it applies
+	// on those in Connections.
+	Everywhere  bool      `json:"everywhere"`
+	Connections []string  `json:"connections"`
+	Segments    []Segment `json:"segments,omitempty"`
+	Charts      []Chart   `json:"charts,omitempty"`
+	// Tables are those a note names, a segment's, or those a metric's SQL reads.
+	Tables []Table `json:"tables,omitempty"`
+}
+
+// names are all the names it goes by.
+func (c Content) names() []string { return append([]string{c.Name}, c.OtherNames...) }
+
+// appliesOn says whether it holds on a connection.
+func (c Content) appliesOn(connectionID string) bool {
+	return c.Everywhere || slices.Contains(c.Connections, connectionID)
+}
+
+// meets says whether there's a connection that both apply on, even one that's
+// only added later.
+func (c Content) meets(o Content) bool {
+	switch {
+	case c.Everywhere:
+		return o.Everywhere || len(o.Connections) > 0
+	case o.Everywhere:
+		return len(c.Connections) > 0
+	}
+	return slices.ContainsFunc(c.Connections, func(id string) bool { return slices.Contains(o.Connections, id) })
+}
+
+// Entry is something in the organization's context.
+type Entry struct {
+	ID string
+	Content
+	Version   int64
+	UpdatedBy string // a name, or empty if they're gone
+	UpdatedAt time.Time
+	// Gone are its tables that the last schema sync didn't find.
+	Gone []Table
+}
+
+// Version is an entry as it was saved.
+type Version struct {
+	Number int64
+	Content
+	Reason  string
+	SavedBy string // a name, or empty if they're gone
+	SavedAt time.Time
+}
+
+// Store keeps the organization's context in the Glint database. It checks no
+// access: the service does.
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+
+// List returns every entry, by name.
+func (s *Store) List(ctx context.Context) ([]Entry, error) { return s.read(ctx, nil) }
+
+// Get returns the entries with these IDs that exist, in that order.
+func (s *Store) Get(ctx context.Context, ids ...string) ([]Entry, error) {
+	list, err := s.read(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var out []Entry
+	for _, id := range ids {
+		if i := slices.IndexFunc(list, func(e Entry) bool { return e.ID == id }); i >= 0 {
+			out = append(out, list[i])
+		}
+	}
+	return out, nil
+}
+
+// About returns the entries about any table of a connection, by name.
+func (s *Store) About(ctx context.Context, connectionID string) ([]Entry, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT entry_id::text FROM context_tables WHERE connection_id = $1`, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return s.read(ctx, ids)
+}
+
+func (s *Store) read(ctx context.Context, ids []string) (list []Entry, err error) {
+	// One snapshot, in case an entry is saved between the queries.
+	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err = pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
+		list, err = load(ctx, tx, ids)
+		return err
+	})
+	return list, err
+}
+
+// load reads entries by name: those with these IDs, or all if ids is nil.
+func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) {
+	rows, err := q.Query(ctx, `
+		SELECT e.id::text, e.type, e.name, e.other_names, e.meaning, e.everywhere, e.version, coalesce(u.name, ''), e.updated_at,
+			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id ORDER BY 1)
+		FROM context_entries e
+		LEFT JOIN users u ON u.id = e.updated_by
+		WHERE $1::uuid[] IS NULL OR e.id = ANY($1::uuid[])
+		ORDER BY lower(e.name), e.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
+		var e Entry
+		err := row.Scan(&e.ID, &e.Type, &e.Name, &e.OtherNames, &e.Meaning, &e.Everywhere, &e.Version, &e.UpdatedBy, &e.UpdatedAt, &e.Connections)
+		return e, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	index := make(map[string]*Entry, len(list))
+	for i := range list {
+		index[list[i].ID] = &list[i]
+	}
+	// An entry that isn't in the list was saved in the meantime.
+	each := func(sql string, id *string, into []any, add func(e *Entry) error) error {
+		rows, err := q.Query(ctx, sql, ids)
+		if err != nil {
+			return err
+		}
+		_, err = pgx.ForEachRow(rows, append([]any{id}, into...), func() error {
+			if e := index[*id]; e != nil {
+				return add(e)
+			}
+			return nil
+		})
+		return err
+	}
+	var (
+		id            string
+		seg           Segment
+		chart         Chart
+		chosenFilters string
+		table         Table
+		gone          bool
+	)
+	if err := each(`
+		SELECT entry_id::text, coalesce(connection_id::text, ''), schema_name, table_name, condition FROM context_segments
+		WHERE $1::uuid[] IS NULL OR entry_id = ANY($1::uuid[]) ORDER BY entry_id, position`,
+		&id, []any{&seg.ConnectionID, &seg.Schema, &seg.Name, &seg.Condition}, func(e *Entry) error {
+			e.Segments = append(e.Segments, seg)
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+	if err := each(`
+		SELECT entry_id::text, coalesce(connection_id::text, ''), sql, config::text, filters::text, adds_up FROM context_charts
+		WHERE $1::uuid[] IS NULL OR entry_id = ANY($1::uuid[]) ORDER BY entry_id, position`,
+		&id, []any{&chart.ConnectionID, &chart.SQL, &chart.Config, &chosenFilters, &chart.AddsUp}, func(e *Entry) error {
+			c := chart
+			c.Filters = nil
+			e.Charts = append(e.Charts, c)
+			return json.Unmarshal([]byte(chosenFilters), &e.Charts[len(e.Charts)-1].Filters)
+		}); err != nil {
+		return nil, err
+	}
+	err = each(`
+		SELECT t.entry_id::text, t.connection_id::text, t.schema_name, t.table_name, s.id IS NULL
+		FROM context_tables t
+		LEFT JOIN source_tables s ON s.connection_id = t.connection_id AND s.schema_name = t.schema_name
+			AND s.name = t.table_name AND s.removed_at IS NULL
+		WHERE $1::uuid[] IS NULL OR t.entry_id = ANY($1::uuid[])
+		ORDER BY t.entry_id, t.connection_id, t.schema_name, t.table_name`,
+		&id, []any{&table.ConnectionID, &table.Schema, &table.Name, &gone}, func(e *Entry) error {
+			e.Tables = append(e.Tables, table)
+			if gone {
+				e.Gone = append(e.Gone, table)
+			}
+			return nil
+		})
+	return list, err
+}
+
+// Create adds an entry, and returns its ID.
+func (s *Store) Create(ctx context.Context, userID string, c Content, reason string) (id string, err error) {
+	err = s.change(ctx, "", c, func(tx pgx.Tx) error {
+		var count int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries`).Scan(&count); err != nil {
+			return err
+		}
+		if count >= maxEntries {
+			return ErrFull
+		}
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by, updated_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id::text`,
+			c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, userID).Scan(&id); err != nil {
+			return err
+		}
+		return write(ctx, tx, userID, id, 1, c, reason)
+	})
+	return id, err
+}
+
+// Update replaces what an entry says. version is the one the change started from.
+func (s *Store) Update(ctx context.Context, userID, id string, version int64, c Content, reason string) error {
+	return s.change(ctx, id, c, func(tx pgx.Tx) error {
+		var current int64
+		err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 FOR UPDATE`, id).Scan(&current)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return ErrNotFound
+		case err != nil:
+			return err
+		case current != version:
+			return ErrConflict
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE context_entries
+			SET type = $2, name = $3, other_names = $4, meaning = $5, everywhere = $6, version = version + 1, updated_by = $7, updated_at = now()
+			WHERE id = $1`, id, c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, userID); err != nil {
+			return err
+		}
+		for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables"} {
+			if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE entry_id = $1`, id); err != nil {
+				return err
+			}
+		}
+		return write(ctx, tx, userID, id, current+1, c, reason)
+	})
+}
+
+// change runs one that saves c as the entry id, or as a new one. It has a lock,
+// so that two people can't take the same name at once.
+func (s *Store) change(ctx context.Context, id string, c Content, save func(pgx.Tx) error) error {
+	return storeError(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.context'))`); err != nil {
+			return err
+		}
+		if err := checkNames(ctx, tx, id, c); err != nil {
+			return err
+		}
+		return save(tx)
+	}))
+}
+
+// write saves everything about an entry that isn't in context_entries.
+func write(ctx context.Context, tx pgx.Tx, userID, id string, version int64, c Content, reason string) error {
+	content, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	batch := &pgx.Batch{}
+	for _, connection := range c.Connections {
+		batch.Queue(`INSERT INTO context_connections (entry_id, connection_id) VALUES ($1, $2)`, id, connection)
+	}
+	for i, seg := range c.Segments {
+		batch.Queue(`
+			INSERT INTO context_segments (entry_id, position, connection_id, schema_name, table_name, condition)
+			VALUES ($1, $2, $3, $4, $5, $6)`, id, i, seg.ConnectionID, seg.Schema, seg.Name, seg.Condition)
+	}
+	for i, chart := range c.Charts {
+		filters, err := json.Marshal(notNil(chart.Filters))
+		if err != nil {
+			return err
+		}
+		batch.Queue(`
+			INSERT INTO context_charts (entry_id, position, connection_id, sql, config, filters, adds_up)
+			VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`, id, i, chart.ConnectionID, chart.SQL, chart.Config, string(filters), chart.AddsUp)
+	}
+	for _, t := range c.Tables {
+		batch.Queue(`INSERT INTO context_tables (entry_id, connection_id, schema_name, table_name) VALUES ($1, $2, $3, $4)`,
+			id, t.ConnectionID, t.Schema, t.Name)
+	}
+	batch.Queue(`INSERT INTO context_versions (entry_id, version, content, reason, saved_by) VALUES ($1, $2, $3::jsonb, $4, $5)`,
+		id, version, string(content), reason, userID)
+	return tx.SendBatch(ctx, batch).Close()
+}
+
+// checkNames refuses names that another definition has where both apply, so
+// that a word means one thing in each place.
+func checkNames(ctx context.Context, tx pgx.Tx, id string, c Content) error {
+	if !c.Type.defines() {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT e.id::text, e.type, e.name, e.other_names, e.everywhere,
+			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id)
+		FROM context_entries e ORDER BY lower(e.name), e.id`)
+	if err != nil {
+		return err
+	}
+	var (
+		o     Entry
+		taken = map[string]string{}
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&o.ID, &o.Type, &o.Name, &o.OtherNames, &o.Everywhere, &o.Connections}, func() error {
+		if o.ID != id && o.Type.defines() && c.meets(o.Content) {
+			for _, name := range o.names() {
+				taken[sameName(name)] = o.Name
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	for _, name := range c.names() {
+		if by, ok := taken[sameName(name)]; ok {
+			return &TakenError{Name: name, By: by}
+		}
+	}
+	return nil
+}
+
+// sameName is equal for names that differ only in capitals and spacing.
+func sameName(name string) string {
+	return strings.ToLower(strings.Join(strings.Fields(norm.NFKC.String(name)), " "))
+}
+
+// Delete removes an entry and its history.
+func (s *Store) Delete(ctx context.Context, id string) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM context_entries WHERE id = $1`, id)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// Versions returns an entry's history, the latest first.
+func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at
+		FROM context_versions v LEFT JOIN users u ON u.id = v.saved_by
+		WHERE v.entry_id = $1 ORDER BY v.version DESC`, id)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Version, error) {
+		var (
+			v       Version
+			content []byte
+		)
+		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt); err != nil {
+			return v, err
+		}
+		return v, json.Unmarshal(content, &v.Content)
+	})
+	if err == nil && len(list) == 0 {
+		return nil, ErrNotFound
+	}
+	return list, err
+}
+
+// ConnectionNames returns every connection's name, by its ID.
+func (s *Store) ConnectionNames(ctx context.Context) (map[string]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id::text, name FROM connections`)
+	if err != nil {
+		return nil, err
+	}
+	var id, name string
+	out := map[string]string{}
+	_, err = pgx.ForEachRow(rows, []any{&id, &name}, func() error {
+		out[id] = name
+		return nil
+	})
+	return out, err
+}
+
+// storeError turns a broken database constraint into an error that says why.
+func storeError(err error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	switch {
+	case pgErr.Code == "23503" && strings.Contains(pgErr.ConstraintName, "connection_id"):
+		return ErrNoConnection
+	// A null character, which text and jsonb can't hold.
+	case pgErr.Code == "22021" || pgErr.Code == "22P05":
+		return ErrUnstorable
+	}
+	return err
+}
+
+func notNil[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
+}

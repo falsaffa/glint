@@ -135,6 +135,8 @@ export interface DashboardChartEditing {
 interface QueryState {
   /** Set while the editor is changing a dashboard's chart. */
   editing: DashboardChartEditing | null;
+  /** Whether the editor has a metric's chart, which is saved with the metric. */
+  forMetric: boolean;
   /** Empty until the chart has a name. */
   name: string;
   description: string;
@@ -168,6 +170,7 @@ interface QueryState {
 
 const initialState: QueryState = {
   editing: null,
+  forMetric: false,
   name: '',
   description: '',
   connectionId: null,
@@ -435,6 +438,24 @@ const querySlice = createSlice({
       view: 'chart' as const,
       runOnOpen: true,
     }),
+    /** Shows a metric's chart in the editor, or a new one for it. It has no name of its own, and is saved with the metric. */
+    metricChartOpened: (
+      _state,
+      { payload }: PayloadAction<{ connectionId: string; sql: string; draft: ChartDraft | null; filters: ChartFilter[] }>,
+    ) => ({
+      ...initialState,
+      forMetric: true,
+      connectionId: payload.connectionId,
+      sql: payload.sql,
+      chart: payload.draft,
+      view: payload.draft ? ('chart' as const) : ('table' as const),
+      runOnOpen: payload.sql !== '',
+      filters: {
+        ...noFilters,
+        list: payload.filters.map((f) => ({ ...f, targets: [...f.targets] })),
+        order: payload.filters.map((f) => f.id),
+      },
+    }),
     /**
      * Shows one of a dashboard's charts in the editor. Its results from the
      * dashboard come too, so it needn't run again.
@@ -627,6 +648,7 @@ export const {
   chartOpened,
   shownChartOpened,
   dashboardChartOpened,
+  metricChartOpened,
   runRequested,
   chartSaved,
   changesDiscarded,

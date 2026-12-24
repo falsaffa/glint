@@ -11,6 +11,7 @@ import { NewMenu } from './NewMenu';
 
 const pages = [
   { label: 'Browse', path: '/browse' },
+  { label: 'Context', path: '/context' },
   { label: 'Settings', path: '/settings', adminOnly: true },
 ];
 
@@ -30,10 +31,10 @@ export function Header({ user }: { user: CurrentUser }) {
       data-clear={pathname === '/' || undefined}
     >
       <div className="glint-header">
-        <UnstyledButton component={Link} to="/" className="glint-brand glint-lift">
+        <UnstyledButton component={Link} to="/" className="glint-brand glint-lift" aria-label="Glint">
           <Group gap={8} wrap="nowrap">
             <Mark />
-            <Text component="span" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
+            <Text component="span" className="glint-brand-name" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
               Glint
             </Text>
           </Group>

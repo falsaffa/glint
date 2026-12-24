@@ -1864,7 +1864,9 @@ type ShowNewChartResponse struct {
 	//
 	//	*ShowNewChartResponse_Chart
 	//	*ShowNewChartResponse_Error
-	Outcome       isShowNewChartResponse_Outcome `protobuf_oneof:"outcome"`
+	Outcome isShowNewChartResponse_Outcome `protobuf_oneof:"outcome"`
+	// For AI apps, the organization's context for the tables that the SQL reads.
+	Context       []*ContextForTable `protobuf:"bytes,3,rep,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1920,6 +1922,13 @@ func (x *ShowNewChartResponse) GetError() *QueryError {
 		if x, ok := x.Outcome.(*ShowNewChartResponse_Error); ok {
 			return x.Error
 		}
+	}
+	return nil
+}
+
+func (x *ShowNewChartResponse) GetContext() []*ContextForTable {
+	if x != nil {
+		return x.Context
 	}
 	return nil
 }
@@ -2324,7 +2333,7 @@ var File_glint_v1_chart_proto protoreflect.FileDescriptor
 
 const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x17glint/v1/analysis.proto\x1a\x1bglint/v1/chart_colors.proto\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1aglint/v1/shown_chart.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
+	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x17glint/v1/analysis.proto\x1a\x1bglint/v1/chart_colors.proto\x1a\x16glint/v1/context.proto\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1aglint/v1/shown_chart.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
 	"\x15GetChartColorsRequest\"G\n" +
 	"\x16GetChartColorsResponse\x12-\n" +
 	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xc8\x04\n" +
@@ -2446,10 +2455,11 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
 	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x10\n" +
 	"\x03sql\x18\x03 \x01(\tR\x03sql\x12\x1c\n" +
-	"\x06config\x18\x04 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\"}\n" +
+	"\x06config\x18\x04 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\"\xb2\x01\n" +
 	"\x14ShowNewChartResponse\x12,\n" +
 	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ShownChartH\x00R\x05chart\x12,\n" +
-	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
+	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05error\x123\n" +
+	"\acontext\x18\x03 \x03(\v2\x19.glint.v1.ContextForTableR\acontextB\t\n" +
 	"\aoutcome\"&\n" +
 	"\x14GetShownChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"C\n" +
@@ -2558,8 +2568,9 @@ var file_glint_v1_chart_proto_goTypes = []any{
 	(MissingDates)(0),                     // 50: glint.v1.MissingDates
 	(*ChartAnalysis)(nil),                 // 51: glint.v1.ChartAnalysis
 	(*ShownChart)(nil),                    // 52: glint.v1.ShownChart
-	(*ItemSharing)(nil),                   // 53: glint.v1.ItemSharing
-	(*FolderGrant)(nil),                   // 54: glint.v1.FolderGrant
+	(*ContextForTable)(nil),               // 53: glint.v1.ContextForTable
+	(*ItemSharing)(nil),                   // 54: glint.v1.ItemSharing
+	(*FolderGrant)(nil),                   // 55: glint.v1.FolderGrant
 }
 var file_glint_v1_chart_proto_depIdxs = []int32{
 	38, // 0: glint.v1.GetChartColorsResponse.colors:type_name -> glint.v1.ChartColors
@@ -2596,48 +2607,49 @@ var file_glint_v1_chart_proto_depIdxs = []int32{
 	49, // 31: glint.v1.ShowChartResponse.error:type_name -> glint.v1.QueryError
 	52, // 32: glint.v1.ShowNewChartResponse.chart:type_name -> glint.v1.ShownChart
 	49, // 33: glint.v1.ShowNewChartResponse.error:type_name -> glint.v1.QueryError
-	4,  // 34: glint.v1.GetShownChartResponse.chart:type_name -> glint.v1.ChartInput
-	53, // 35: glint.v1.GetChartGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
-	54, // 36: glint.v1.SetChartGrantsRequest.grants:type_name -> glint.v1.FolderGrant
-	5,  // 37: glint.v1.ChartService.GetChart:input_type -> glint.v1.GetChartRequest
-	7,  // 38: glint.v1.ChartService.ListCharts:input_type -> glint.v1.ListChartsRequest
-	9,  // 39: glint.v1.ChartService.CreateChart:input_type -> glint.v1.CreateChartRequest
-	11, // 40: glint.v1.ChartService.UpdateChart:input_type -> glint.v1.UpdateChartRequest
-	13, // 41: glint.v1.ChartService.RenameChart:input_type -> glint.v1.RenameChartRequest
-	15, // 42: glint.v1.ChartService.MoveChart:input_type -> glint.v1.MoveChartRequest
-	17, // 43: glint.v1.ChartService.DeleteChart:input_type -> glint.v1.DeleteChartRequest
-	34, // 44: glint.v1.ChartService.GetChartGrants:input_type -> glint.v1.GetChartGrantsRequest
-	36, // 45: glint.v1.ChartService.SetChartGrants:input_type -> glint.v1.SetChartGrantsRequest
-	19, // 46: glint.v1.ChartService.CountCharts:input_type -> glint.v1.CountChartsRequest
-	21, // 47: glint.v1.ChartService.RunChart:input_type -> glint.v1.RunChartRequest
-	24, // 48: glint.v1.ChartService.AnalyzeChart:input_type -> glint.v1.AnalyzeChartRequest
-	26, // 49: glint.v1.ChartService.ShowChart:input_type -> glint.v1.ShowChartRequest
-	28, // 50: glint.v1.ChartService.ShowNewChart:input_type -> glint.v1.ShowNewChartRequest
-	30, // 51: glint.v1.ChartService.GetShownChart:input_type -> glint.v1.GetShownChartRequest
-	32, // 52: glint.v1.ChartService.ListChartFilterValues:input_type -> glint.v1.ListChartFilterValuesRequest
-	0,  // 53: glint.v1.ChartService.GetChartColors:input_type -> glint.v1.GetChartColorsRequest
-	6,  // 54: glint.v1.ChartService.GetChart:output_type -> glint.v1.GetChartResponse
-	8,  // 55: glint.v1.ChartService.ListCharts:output_type -> glint.v1.ListChartsResponse
-	10, // 56: glint.v1.ChartService.CreateChart:output_type -> glint.v1.CreateChartResponse
-	12, // 57: glint.v1.ChartService.UpdateChart:output_type -> glint.v1.UpdateChartResponse
-	14, // 58: glint.v1.ChartService.RenameChart:output_type -> glint.v1.RenameChartResponse
-	16, // 59: glint.v1.ChartService.MoveChart:output_type -> glint.v1.MoveChartResponse
-	18, // 60: glint.v1.ChartService.DeleteChart:output_type -> glint.v1.DeleteChartResponse
-	35, // 61: glint.v1.ChartService.GetChartGrants:output_type -> glint.v1.GetChartGrantsResponse
-	37, // 62: glint.v1.ChartService.SetChartGrants:output_type -> glint.v1.SetChartGrantsResponse
-	20, // 63: glint.v1.ChartService.CountCharts:output_type -> glint.v1.CountChartsResponse
-	23, // 64: glint.v1.ChartService.RunChart:output_type -> glint.v1.RunChartResponse
-	25, // 65: glint.v1.ChartService.AnalyzeChart:output_type -> glint.v1.AnalyzeChartResponse
-	27, // 66: glint.v1.ChartService.ShowChart:output_type -> glint.v1.ShowChartResponse
-	29, // 67: glint.v1.ChartService.ShowNewChart:output_type -> glint.v1.ShowNewChartResponse
-	31, // 68: glint.v1.ChartService.GetShownChart:output_type -> glint.v1.GetShownChartResponse
-	33, // 69: glint.v1.ChartService.ListChartFilterValues:output_type -> glint.v1.ListChartFilterValuesResponse
-	1,  // 70: glint.v1.ChartService.GetChartColors:output_type -> glint.v1.GetChartColorsResponse
-	54, // [54:71] is the sub-list for method output_type
-	37, // [37:54] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	53, // 34: glint.v1.ShowNewChartResponse.context:type_name -> glint.v1.ContextForTable
+	4,  // 35: glint.v1.GetShownChartResponse.chart:type_name -> glint.v1.ChartInput
+	54, // 36: glint.v1.GetChartGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
+	55, // 37: glint.v1.SetChartGrantsRequest.grants:type_name -> glint.v1.FolderGrant
+	5,  // 38: glint.v1.ChartService.GetChart:input_type -> glint.v1.GetChartRequest
+	7,  // 39: glint.v1.ChartService.ListCharts:input_type -> glint.v1.ListChartsRequest
+	9,  // 40: glint.v1.ChartService.CreateChart:input_type -> glint.v1.CreateChartRequest
+	11, // 41: glint.v1.ChartService.UpdateChart:input_type -> glint.v1.UpdateChartRequest
+	13, // 42: glint.v1.ChartService.RenameChart:input_type -> glint.v1.RenameChartRequest
+	15, // 43: glint.v1.ChartService.MoveChart:input_type -> glint.v1.MoveChartRequest
+	17, // 44: glint.v1.ChartService.DeleteChart:input_type -> glint.v1.DeleteChartRequest
+	34, // 45: glint.v1.ChartService.GetChartGrants:input_type -> glint.v1.GetChartGrantsRequest
+	36, // 46: glint.v1.ChartService.SetChartGrants:input_type -> glint.v1.SetChartGrantsRequest
+	19, // 47: glint.v1.ChartService.CountCharts:input_type -> glint.v1.CountChartsRequest
+	21, // 48: glint.v1.ChartService.RunChart:input_type -> glint.v1.RunChartRequest
+	24, // 49: glint.v1.ChartService.AnalyzeChart:input_type -> glint.v1.AnalyzeChartRequest
+	26, // 50: glint.v1.ChartService.ShowChart:input_type -> glint.v1.ShowChartRequest
+	28, // 51: glint.v1.ChartService.ShowNewChart:input_type -> glint.v1.ShowNewChartRequest
+	30, // 52: glint.v1.ChartService.GetShownChart:input_type -> glint.v1.GetShownChartRequest
+	32, // 53: glint.v1.ChartService.ListChartFilterValues:input_type -> glint.v1.ListChartFilterValuesRequest
+	0,  // 54: glint.v1.ChartService.GetChartColors:input_type -> glint.v1.GetChartColorsRequest
+	6,  // 55: glint.v1.ChartService.GetChart:output_type -> glint.v1.GetChartResponse
+	8,  // 56: glint.v1.ChartService.ListCharts:output_type -> glint.v1.ListChartsResponse
+	10, // 57: glint.v1.ChartService.CreateChart:output_type -> glint.v1.CreateChartResponse
+	12, // 58: glint.v1.ChartService.UpdateChart:output_type -> glint.v1.UpdateChartResponse
+	14, // 59: glint.v1.ChartService.RenameChart:output_type -> glint.v1.RenameChartResponse
+	16, // 60: glint.v1.ChartService.MoveChart:output_type -> glint.v1.MoveChartResponse
+	18, // 61: glint.v1.ChartService.DeleteChart:output_type -> glint.v1.DeleteChartResponse
+	35, // 62: glint.v1.ChartService.GetChartGrants:output_type -> glint.v1.GetChartGrantsResponse
+	37, // 63: glint.v1.ChartService.SetChartGrants:output_type -> glint.v1.SetChartGrantsResponse
+	20, // 64: glint.v1.ChartService.CountCharts:output_type -> glint.v1.CountChartsResponse
+	23, // 65: glint.v1.ChartService.RunChart:output_type -> glint.v1.RunChartResponse
+	25, // 66: glint.v1.ChartService.AnalyzeChart:output_type -> glint.v1.AnalyzeChartResponse
+	27, // 67: glint.v1.ChartService.ShowChart:output_type -> glint.v1.ShowChartResponse
+	29, // 68: glint.v1.ChartService.ShowNewChart:output_type -> glint.v1.ShowNewChartResponse
+	31, // 69: glint.v1.ChartService.GetShownChart:output_type -> glint.v1.GetShownChartResponse
+	33, // 70: glint.v1.ChartService.ListChartFilterValues:output_type -> glint.v1.ListChartFilterValuesResponse
+	1,  // 71: glint.v1.ChartService.GetChartColors:output_type -> glint.v1.GetChartColorsResponse
+	55, // [55:72] is the sub-list for method output_type
+	38, // [38:55] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_chart_proto_init() }
@@ -2647,6 +2659,7 @@ func file_glint_v1_chart_proto_init() {
 	}
 	file_glint_v1_analysis_proto_init()
 	file_glint_v1_chart_colors_proto_init()
+	file_glint_v1_context_proto_init()
 	file_glint_v1_dashboard_proto_init()
 	file_glint_v1_filter_proto_init()
 	file_glint_v1_folder_proto_init()

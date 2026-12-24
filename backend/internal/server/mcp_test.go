@@ -29,6 +29,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -50,6 +51,7 @@ type mcpApp struct {
 	person       *http.Client
 	connectionID string
 	conns        *connections.Service
+	context      *contexts.Service
 }
 
 func listen(t *testing.T) (net.Listener, *url.URL) {
@@ -89,10 +91,13 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), site, addProvider(t, pool, provider))
 	store := settings.NewStore(pool)
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns}
+	conns.Context = definitions
 	services := server.Services{
+		Context:     definitions,
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site},
+		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site, Context: definitions},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: site},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
@@ -114,7 +119,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	}
 	m := &mcpApp{
 		app: &app{url: site.String(), pool: pool, provider: provider, auth: a}, mcpURL: mcpURL.String(),
-		person: browser(t), connectionID: connectionID, conns: conns,
+		person: browser(t), connectionID: connectionID, conns: conns, context: definitions,
 	}
 	m.signIn(t, m.person)
 	return m
@@ -989,5 +994,69 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	chart["sql"] = "DELETE FROM orders"
 	if text, failed := use(t, ai, "show_new_chart", chart); !failed {
 		t.Errorf("got %s", text)
+	}
+}
+
+// Two people's apps have the same definitions, whichever way they ask.
+func TestAIAppsUseTheOrganizationsDefinitions(t *testing.T) {
+	m := newMCPApp(t)
+	var userID string
+	if err := m.pool.QueryRow(t.Context(), `SELECT id::text FROM users LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	admin := auth.WithUser(t.Context(), auth.User{ID: userID, Role: auth.RoleAdmin})
+	create := func(in *glintv1.ContextInput) {
+		t.Helper()
+		if _, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: in})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create(&glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_SEGMENT, Name: "Northern order", Meaning: "One from the North.", Everywhere: true,
+		Segments: []*glintv1.ContextSegment{{ConnectionId: m.connectionID, Table: "orders", Condition: "region = 'North'"}},
+	})
+	create(&glintv1.ContextInput{Type: glintv1.ContextType_CONTEXT_TYPE_GLOSSARY, Name: "ARR", Meaning: "Annual recurring revenue.", Everywhere: true})
+
+	ai := m.connectAI(t, "read")
+	if !strings.Contains(ai.InitializeResult().Instructions, "find_context") {
+		t.Error("the instructions don't mention find_context")
+	}
+	if list, _ := use(t, ai, "list_connections", nil); !strings.Contains(list, "Northern order") || !strings.Contains(list, "ARR") {
+		t.Errorf("got %s", list)
+	}
+	found := ask(t, ai, "find_context", map[string]any{"connection_id": m.connectionID, "words": []string{"northern orders", "churn"}})["found"].([]any)
+	order, churn := found[0].(map[string]any), found[1].(map[string]any)
+	if order["not_defined"] != nil || churn["not_defined"] != true {
+		t.Errorf("got %v", found)
+	}
+	id := order["entries"].([]any)[0].(map[string]any)["id"]
+	if text, _ := use(t, ai, "get_context", map[string]any{"ids": []any{id}}); !strings.Contains(text, "region = 'North'") {
+		t.Errorf("got %s", text)
+	}
+	if text, _ := use(t, ai, "get_schema", map[string]any{"connection_id": m.connectionID}); !strings.Contains(text, "Northern order") {
+		t.Errorf("got %s", text)
+	}
+	for sql, missing := range map[string]bool{
+		"SELECT sum(total) AS total FROM orders":                              true,
+		"SELECT sum(o.total) AS total FROM orders o WHERE 'North' = o.region": false,
+	} {
+		for tool, arguments := range map[string]map[string]any{
+			"run_query": {},
+			"show_new_chart": {"name": "Sales", "config": map[string]any{
+				"version": 1, "type": "table",
+			}},
+		} {
+			arguments["connection_id"], arguments["sql"] = m.connectionID, sql
+			text, failed := use(t, ai, tool, arguments)
+			if failed || !strings.Contains(text, "One from the North.") || strings.Contains(text, `"condition_not_found":true`) != missing {
+				t.Errorf("%s with %s: got %s", tool, sql, text)
+			}
+		}
+	}
+	// Approving is for people, on the website.
+	for _, name := range toolNames(t, m.connectAI(t, "read change")) {
+		if strings.HasSuffix(name, "_context") && name != "find_context" && name != "get_context" {
+			t.Errorf("an app has %s", name)
+		}
 	}
 }

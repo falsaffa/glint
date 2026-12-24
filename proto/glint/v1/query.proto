@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/context.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/mcp.proto";
 
@@ -29,6 +30,8 @@ message RunQueryResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
+  // For AI apps, the organization's context for the tables that the SQL reads.
+  repeated ContextForTable context = 3;
 }
 
 message QueryResult {

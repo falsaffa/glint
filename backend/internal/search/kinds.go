@@ -33,6 +33,9 @@ type source struct {
 	// shared is set for a kind that can be shared on its own, apart from its
 	// folder, so that one shared with the user is found too.
 	shared access.Kind
+	// everyone is set for a kind that isn't in folders, and that everyone who
+	// signs in can see. Its access_in is null.
+	everyone bool
 }
 
 // sources has everything people can make and open. Something new goes here, and
@@ -67,6 +70,14 @@ var sources = []source{
 		query: `SELECT id, name, '' AS description, id AS access_in, parent_id AS folder_id, created_by, updated_at,
 			'' AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts FROM folders`,
 	},
+	{
+		// Only its words. Its SQL and tables are for whoever can query them.
+		kind:   glintv1.SearchKind_SEARCH_KIND_CONTEXT,
+		tables: []string{"context_entries"},
+		query: `SELECT id, name, meaning AS description, NULL::uuid AS access_in, NULL::uuid AS folder_id, created_by, updated_at,
+			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts FROM context_entries`,
+		everyone: true,
+	},
 }
 
 // notSearched has every other table, and why search leaves it out. A test fails
@@ -74,6 +85,11 @@ var sources = []source{
 var notSearched = map[string]string{
 	"bookmarks":           "each user's own list of things search already finds",
 	"chart_grants":        "who may see what, which is managed by sharing",
+	"context_charts":      "how a metric is worked out, for whoever can query its connection",
+	"context_connections": "where context applies",
+	"context_segments":    "SQL, for whoever can query its connection",
+	"context_tables":      "tables, for whoever can query their connection",
+	"context_versions":    "each entry's history, which its page lists",
 	"dashboard_grants":    "who may see what, which is managed by sharing",
 	"connection_grants":   "who may query what, which is managed in Settings",
 	"connections":         "set up in Settings, by admins only",

@@ -203,7 +203,7 @@ func TestANewChartIsCheckedBeforeItsKept(t *testing.T) {
 	}
 }
 
-// checkColumns knows these three settings. A new one that names a column fails
+// CheckColumns knows these three settings. A new one that names a column fails
 // here until it knows that too.
 func TestTheConfigNamesColumnsOnlyWhereTheyreChecked(t *testing.T) {
 	text, err := os.ReadFile("../../../schemas/chart-config.v1.json")

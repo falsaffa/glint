@@ -18,6 +18,7 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -41,6 +42,9 @@ type Service struct {
 	Runner Runner
 	// BaseURL is the address people open Glint at, for links to charts.
 	BaseURL *url.URL
+	// Context goes to AI apps with the charts of their own SQL. Nil means
+	// there's none.
+	Context connections.Context
 }
 
 func toProto(c Chart) *glintv1.Chart {

@@ -112,6 +112,20 @@ test('a dashboard found by its text shows the part that matched', async () => {
   expect(within(options()[0]!).getByText('revenue').tagName).toBe('MARK');
 });
 
+test('an entry in Context found by another name says which, and opens there', async () => {
+  const customer = result(SearchKind.CONTEXT, 'e1', 'Customer', {
+    folderPath: [],
+    chartMatch: 'client',
+    matchedText: ['client'],
+  });
+  api.search.mockResolvedValue({ results: [customer], total: 1 });
+  await open();
+  type('client');
+  await screen.findByText('1 result');
+  expect(options()[0]!.textContent).toContain('Also called “client”');
+  expect(options()[0]!.getAttribute('href')).toBe('/context/e1');
+});
+
 test('the keys choose and open a result', async () => {
   const { router } = await open();
   type('reve');

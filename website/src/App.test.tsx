@@ -198,7 +198,7 @@ test('the header has Settings for admins, in place of Connections and Status', a
   api.listFolders.mockResolvedValue({ folders: [] });
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Settings']);
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Context', 'Settings']);
 });
 
 test('the header has no Settings for anyone else', async () => {
@@ -206,7 +206,7 @@ test('the header has no Settings for anyone else', async () => {
   api.listFolders.mockResolvedValue({ folders: [] });
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse']);
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Context']);
 });
 
 test('the header marks Browse while in it, but not while a chart is open', async () => {

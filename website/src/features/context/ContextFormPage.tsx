@@ -1,0 +1,343 @@
+import {
+  Alert,
+  Button,
+  Group,
+  Input,
+  Loader,
+  Modal,
+  MultiSelect,
+  Radio,
+  SegmentedControl,
+  Stack,
+  TagsInput,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router';
+
+import { contextClient } from '../../api/clients';
+import { errorMessage } from '../../api/errors';
+import { ContextType, type ContextEntry } from '../../gen/glint/v1/context_pb';
+import type { Connection } from '../connections/connectionsSlice';
+import { useConnections } from '../connections/useConnections';
+import { useRole } from '../session/useRole';
+import {
+  draftFrom,
+  emptyDraft,
+  newKey,
+  nextConnection,
+  toInput,
+  withConnection,
+  type ChartDraft,
+  type EntryDraft,
+} from './draft';
+import { entryTypes, typeList, type EntryType } from './entries';
+import { MetricChartEditor } from './MetricChartEditor';
+import { MetricFields } from './MetricFields';
+import { SegmentFields } from './SegmentFields';
+import { useTableNames } from './useTableNames';
+
+/** Adds an entry at /context/new, or changes one at /context/{id}/edit, for admins. */
+export function ContextFormPage() {
+  const { entryId } = useParams();
+  const isAdmin = useRole() === 'admin';
+  const { items, error: connectionsError } = useConnections();
+  const [entry, setEntry] = useState<ContextEntry | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!entryId) {
+      return;
+    }
+    const opening = new AbortController();
+    contextClient.getContext({ ids: [entryId] }, { signal: opening.signal }).then(
+      ({ entries }) =>
+        entries[0] ? setEntry(entries[0]) : setError('This entry doesn’t exist any more. Someone may have deleted it.'),
+      (problem: unknown) => !opening.signal.aborted && setError(errorMessage(problem)),
+    );
+    return () => opening.abort();
+  }, [entryId]);
+
+  if (!isAdmin) {
+    return <Navigate to={entryId ? `/context/${entryId}` : '/context'} replace />;
+  }
+  const problem = error ?? (items === null ? connectionsError : null);
+  if (problem) {
+    return (
+      <Alert color="red" title="The entry didn’t open" maw={560}>
+        {problem}
+      </Alert>
+    );
+  }
+  if (items === null || (entryId && entry?.id !== entryId)) {
+    return <Loader aria-label="Opening the entry" />;
+  }
+  return <EntryForm key={entryId ?? 'new'} existing={entryId ? entry : null} connections={items} />;
+}
+
+/** What people can type for a table of a connection in a list with others. */
+const tableValue = (connectionId: string, table: string) => `${connectionId} ${table}`;
+
+function EntryForm({ existing, connections }: { existing: ContextEntry | null; connections: Connection[] }) {
+  const navigate = useNavigate();
+  const [original] = useState(() => (existing ? draftFrom(existing.entry!) : emptyDraft()));
+  const [draft, setDraft] = useState(original);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  /** The chart in the editor, which takes the form's place. */
+  const [editing, setEditing] = useState<{ chart: ChartDraft | null; startsOn: string } | null>(null);
+  const saved = useRef(false);
+
+  const change = (next: EntryDraft) => {
+    setDraft(next);
+    setFailure(null);
+  };
+  const set = (part: Partial<EntryDraft>) => change({ ...draft, ...part });
+  const changed = editing !== null || JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(original));
+
+  const save = async () => {
+    if (draft.everywhere === null) {
+      setFailure('Choose where it applies: everywhere, or on which connections.');
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      const input = toInput(draft);
+      const { entry } = existing
+        ? await contextClient.updateContext({ id: existing.id, version: existing.version, input, reason })
+        : await contextClient.createContext({ input });
+      saved.current = true;
+      await navigate(`/context/${entry!.id}`);
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setBusy(false);
+    }
+  };
+
+  const guard = <LeaveGuard changed={changed} saved={saved} />;
+  if (editing) {
+    const { chart, startsOn } = editing;
+    return (
+      <>
+        {guard}
+        <MetricChartEditor
+          metric={draft.name}
+          chart={chart}
+          startsOn={startsOn}
+          connections={connections}
+          taken={draft.charts.filter((c) => c !== chart).map((c) => c.connectionId)}
+          onCancel={() => setEditing(null)}
+          onUse={(made) => {
+            const charts = chart
+              ? draft.charts.map((c) => (c === chart ? { ...c, ...made } : c))
+              : [...draft.charts, { ...made, key: newKey(), addsUp: false }];
+            change(withConnection({ ...draft, charts }, made.connectionId));
+            setEditing(null);
+          }}
+        />
+      </>
+    );
+  }
+
+  const { label, about, example } = entryTypes[draft.type];
+  const namePlaceholder: Record<EntryType, string> = {
+    [ContextType.GLOSSARY]: 'Churn',
+    [ContextType.SEGMENT]: 'Customer',
+    [ContextType.METRIC]: 'Net sales',
+    [ContextType.NOTE]: 'Amounts are in cents',
+    [ContextType.PREFERENCE]: 'Bar charts',
+  };
+  return (
+    <Stack maw={680} mx="auto">
+      {guard}
+      <Title order={2}>{existing ? `Edit ${existing.entry!.name}` : 'New entry'}</Title>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <Stack gap="lg">
+          <Input.Wrapper label="Type" labelElement="div" description={about}>
+            <SegmentedControl
+              aria-label="Type"
+              mt={4}
+              fullWidth
+              data={typeList.map((type) => ({ value: String(type), label: entryTypes[type].label }))}
+              value={String(draft.type)}
+              onChange={(type) => set({ type: Number(type) as EntryType })}
+            />
+          </Input.Wrapper>
+          <TextInput
+            label="Name"
+            placeholder={namePlaceholder[draft.type]}
+            value={draft.name}
+            onChange={(event) => set({ name: event.currentTarget.value })}
+          />
+          <TagsInput
+            label="Other names"
+            description="What else people call it, so that it’s found by those too. Press Enter after each."
+            value={draft.otherNames}
+            onChange={(otherNames) => set({ otherNames })}
+            // A name that was typed but not entered is still meant.
+            acceptValueOnBlur
+          />
+          <Textarea
+            label={draft.type === ContextType.PREFERENCE || draft.type === ContextType.NOTE ? label : 'Meaning'}
+            description="In words that anyone here would understand"
+            placeholder={example}
+            value={draft.meaning}
+            onChange={(event) => set({ meaning: event.currentTarget.value })}
+            autosize
+            minRows={3}
+          />
+          <Radio.Group
+            label="Applies"
+            value={draft.everywhere === null ? null : draft.everywhere ? 'everywhere' : 'some'}
+            onChange={(where) => set({ everywhere: where === 'everywhere' })}
+          >
+            <Stack gap="xs" mt={6}>
+              <Radio
+                value="everywhere"
+                label="Everywhere"
+                description="It’s true of the whole business, on every connection, those added later too"
+              />
+              <Radio value="some" label="Only on some connections" />
+              {draft.everywhere === false && (
+                <MultiSelect
+                  aria-label="Connections"
+                  placeholder={draft.connectionIds.length === 0 ? 'Choose connections' : undefined}
+                  data={connections.map(({ id, name }) => ({ value: id, label: name }))}
+                  value={draft.connectionIds}
+                  onChange={(connectionIds) => set({ connectionIds })}
+                  ml={28}
+                />
+              )}
+            </Stack>
+          </Radio.Group>
+          {draft.type === ContextType.SEGMENT && (
+            <SegmentFields draft={draft} onChange={change} connections={connections} />
+          )}
+          {draft.type === ContextType.METRIC && (
+            <MetricFields
+              draft={draft}
+              onChange={change}
+              connections={connections}
+              onEdit={(chart) =>
+                setEditing({
+                  chart,
+                  startsOn: nextConnection(draft, draft.charts.map((c) => c.connectionId), connections.map((c) => c.id)),
+                })
+              }
+            />
+          )}
+          {draft.type === ContextType.NOTE && draft.everywhere !== null && (
+            <NoteTables draft={draft} onChange={change} connections={connections} />
+          )}
+          {existing && (
+            <TextInput
+              label="Why it’s changing"
+              description="Optional. It’s kept in the history."
+              value={reason}
+              onChange={(event) => setReason(event.currentTarget.value)}
+            />
+          )}
+          {failure && (
+            <Alert color="red" title="That didn’t work">
+              <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                {failure}
+              </Text>
+            </Alert>
+          )}
+          <Group>
+            <Button type="submit" loading={busy}>
+              {existing ? 'Save changes' : 'Add entry'}
+            </Button>
+            <Button
+              variant="subtle"
+              color="gray"
+              component={Link}
+              to={existing ? `/context/${existing.id}` : '/context'}
+            >
+              Cancel
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Stack>
+  );
+}
+
+/** The tables a note is about, so that an app gets it with them. */
+function NoteTables({ draft, onChange, connections }: { draft: EntryDraft; onChange: (draft: EntryDraft) => void; connections: Connection[] }) {
+  const applies = connections.filter(({ id }) => draft.everywhere || draft.connectionIds.includes(id));
+  const names = useTableNames(applies.map((c) => c.id));
+  const data = applies.map(({ id, name }) => {
+    const loaded = names[id];
+    const tables = new Set(loaded && 'tables' in loaded ? loaded.tables : []);
+    // One that's gone stays, to show what it was.
+    draft.tables.filter((t) => t.connectionId === id).forEach((t) => tables.add(t.table));
+    return { group: name, items: [...tables].map((table) => ({ value: tableValue(id, table), label: table })) };
+  });
+  const shown = new Set(data.flatMap(({ items }) => items.map(({ value }) => value)));
+  const failed = applies.flatMap(({ id, name }) => {
+    const loaded = names[id];
+    return loaded && 'failure' in loaded ? [`${name}: ${loaded.failure}`] : [];
+  });
+  return (
+    <MultiSelect
+      label="Tables"
+      description="Optional. AI apps get a note about particular tables when they look at those, and any other note from the start."
+      placeholder={draft.tables.length === 0 ? 'Choose tables' : undefined}
+      data={data}
+      value={draft.tables.map((t) => tableValue(t.connectionId, t.table)).filter((value) => shown.has(value))}
+      onChange={(values) =>
+        onChange({
+          ...draft,
+          tables: values.map((value) => {
+            const space = value.indexOf(' ');
+            return { connectionId: value.slice(0, space), table: value.slice(space + 1) };
+          }),
+        })
+      }
+      error={failed.length > 0 ? failed.join('\n') : undefined}
+      searchable
+      limit={100}
+      nothingFoundMessage="No table has this name"
+    />
+  );
+}
+
+/** Asks before leaving a form with changes, whether to another page or by reloading. */
+function LeaveGuard({ changed, saved }: { changed: boolean; saved: { current: boolean } }) {
+  const blocker = useBlocker(() => changed && !saved.current);
+  useEffect(() => {
+    if (!changed) {
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed]);
+  return (
+    <Modal opened={blocker.state === 'blocked'} onClose={() => blocker.reset?.()} title="Leave without saving?">
+      <Stack>
+        <Text size="sm">Your changes to this entry will be lost.</Text>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={() => blocker.reset?.()}>
+            Stay
+          </Button>
+          <Button color="red" onClick={() => blocker.proceed?.()}>
+            Leave
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

@@ -4,6 +4,7 @@ package glint.v1;
 
 import "glint/v1/analysis.proto";
 import "glint/v1/chart_colors.proto";
+import "glint/v1/context.proto";
 import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
@@ -61,8 +62,8 @@ service ChartService {
   rpc SetChartGrants(SetChartGrantsRequest) returns (SetChartGrantsResponse) {
     option (mcp) = {hidden_because: "Only people decide who has access to what."};
   }
-  // CountCharts counts the charts that use a connection, everyone's and those
-  // on dashboards included. For admins, who manage connections.
+  // CountCharts counts the charts that use a connection: everyone's, and those of
+  // dashboards and metrics. For admins, who manage connections.
   rpc CountCharts(CountChartsRequest) returns (CountChartsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -327,6 +328,8 @@ message ShowNewChartResponse {
     ShownChart chart = 1;
     QueryError error = 2;
   }
+  // For AI apps, the organization's context for the tables that the SQL reads.
+  repeated ContextForTable context = 3;
 }
 
 message GetShownChartRequest {

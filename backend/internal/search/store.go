@@ -122,10 +122,10 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 				coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(u.email, '')
 			FROM (`+src.query+`) i
 			LEFT JOIN users u ON u.id = i.created_by
-			WHERE (i.access_in = ANY($1::uuid[]) OR i.id = ANY($4::uuid[]))
+			WHERE ($5 OR i.access_in = ANY($1::uuid[]) OR i.id = ANY($4::uuid[]))
 				AND ($2 = '' OR i.created_by::text = $2)
 				AND ($3::uuid[] IS NULL OR i.id = ANY($3::uuid[]))`,
-			open, only.createdBy, only.ids, granted)
+			open, only.createdBy, only.ids, granted, src.everyone)
 		if err != nil {
 			return nil, err
 		}

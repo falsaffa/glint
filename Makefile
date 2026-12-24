@@ -1,4 +1,4 @@
-.PHONY: install secrets dev sign-in-link stop generate analysis-accuracy migration spec test test-backend test-website test-bigquery e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
+.PHONY: install secrets dev sign-in-link stop generate analysis-accuracy answers migration spec test test-backend test-website test-bigquery e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -30,6 +30,9 @@ generate: ## Regenerate code and MCP tools from proto/, the JSON Schema for char
 
 analysis-accuracy: ## Measure how often the chart analysis is right, on made-up charts
 	./scripts/build-analysis.sh measure
+
+answers: e2e-build ## Measure how much context helps Claude answer right, in 100 conversations, which cost money or count towards a plan
+	cd e2e && npx playwright test --config answers/playwright.config.ts
 
 migration: ## Add a migration named by the time, as in `make migration name=add_widgets`
 	./scripts/new-migration.sh "$(name)"

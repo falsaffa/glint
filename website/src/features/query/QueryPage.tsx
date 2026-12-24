@@ -281,10 +281,12 @@ interface WorkspaceProps {
   connections: Connection[];
   onConnectionChange: (id: string) => void;
   /**
-   * For a dashboard's chart: what goes where Save does. The dashboard asks
-   * before leaving.
+   * For a dashboard's or a metric's chart: what goes where Save does. The
+   * dashboard or the metric asks before leaving.
    */
   dashboardControls?: ReactNode;
+  /** In place of the chart's own name and description, which a metric's chart doesn't have. */
+  title?: ReactNode;
   /** Shown above the chart's title, such as which dashboard the chart belongs to. */
   above?: ReactNode;
   /**
@@ -300,6 +302,7 @@ export function Workspace({
   connections,
   onConnectionChange,
   dashboardControls,
+  title,
   above,
   locked = false,
 }: WorkspaceProps) {
@@ -310,9 +313,10 @@ export function Workspace({
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   // A new chart opens on its database, to choose it and find tables to query. An
-  // existing one, saved, on a dashboard, or from an AI app, opens on how it's drawn, unless its
+  // existing one, saved, on a dashboard, in a metric, or from an AI app, opens on how it's drawn, unless its
   // database was deleted and another must be chosen.
-  const existing = saved !== null || shown !== null || (editing !== null && editing.chartId !== null);
+  const existing =
+    saved !== null || shown !== null || (editing !== null && editing.chartId !== null) || (title !== undefined && sql !== '');
   const [tab, setTab] = useState<LeftTab>(existing && connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -442,7 +446,7 @@ export function Workspace({
     >
       <Tabs.List>
         {/* Closer than usual, so that all five fit beside the SQL on a small laptop. */}
-        {leftTabs.map(({ value, label }) => (
+        {leftTabs.filter(({ value }) => title === undefined || value !== 'chart').map(({ value, label }) => (
           <Tabs.Tab key={value} value={value} px="xs">
             {label}
           </Tabs.Tab>
@@ -618,7 +622,7 @@ export function Workspace({
           ) : (
             saved && <BackToFolder folderId={saved.folderId} />
           )}
-          <ChartHeading />
+          {title ?? <ChartHeading />}
         </Group>
         <Group gap="xs" wrap="nowrap">
           {dashboardControls ?? (

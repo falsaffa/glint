@@ -1,0 +1,134 @@
+import type { Page } from '@playwright/test';
+
+import { connectAIApp } from '../support/aiApp.ts';
+import { call } from '../support/api.ts';
+import { expectDrawn } from '../support/chart.ts';
+import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
+
+/** The sample database's name, which the form asks for. */
+async function connectionName(page: Page, connectionId: string) {
+  const { connections } = await call<{ connections: { id: string; name: string }[] }>(
+    page.request,
+    'ConnectionService/ListConnections',
+  );
+  return connections.find(({ id }) => id === connectionId)!.name;
+}
+
+test('an admin defines a word on the Context page, and AI apps then use it', async ({ page, request, data, problems }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request);
+  const word = madeUpWord();
+  const other = madeUpWord();
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError).toBeFalsy();
+    return result.content[0]!.text;
+  };
+  const find = () => ask('find_context', { connection_id: data.connectionId, words: [other] });
+  // Nobody has said what it means, and the app is told so.
+  expect(JSON.parse(await find())).toMatchObject({ found: [{ word: other, not_defined: true }] });
+
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('link', { name: 'Context' }).click();
+  await page.getByRole('link', { name: 'New entry' }).click();
+  await page.getByText('Segment', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('combobox', { name: 'Other names' }).fill(other);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order that counts, which is one from the North.');
+  await page.getByRole('radio', { name: 'Only on some connections' }).check();
+  await page.getByRole('button', { name: 'Add a condition' }).click();
+  const condition = page.getByRole('group', { name: 'Condition' });
+  await condition.getByRole('combobox', { name: 'Connection' }).click();
+  await page.getByRole('option', { name: await connectionName(page, data.connectionId), exact: true }).click();
+  await condition.getByRole('combobox', { name: 'Table' }).click();
+  await page.getByRole('option', { name: 'public.orders' }).click();
+
+  // A condition that doesn't work can't be saved.
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("place = 'North'");
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('alert')).toContainText('column "place" does not exist');
+  problems.expect(/error response: 400 .*CreateContext$/);
+
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("region = 'North'");
+  await condition.getByRole('button', { name: 'Count rows' }).click();
+  await expect(condition.getByText('2 of 6 rows match')).toBeVisible();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: word })).toBeVisible();
+  await expect(page.getByLabel('Condition')).toHaveText("region = 'North'");
+
+  // The app finds it by its other name, with its condition.
+  const { found } = JSON.parse(await find()) as { found: { entries: { id: string; name: string }[] }[] };
+  const [entry] = found[0]!.entries;
+  expect(entry!.name).toBe(word);
+  expect(await ask('get_context', { ids: [entry!.id] })).toContain("region = 'North'");
+  // It's reminded when it leaves the condition out, and not when it's there.
+  const hintFor = async (sql: string) => {
+    const { context } = JSON.parse(await ask('run_query', { connection_id: data.connectionId, sql })) as {
+      context: { name: string; condition_not_found?: boolean }[];
+    };
+    return context.find(({ name }) => name === word)!;
+  };
+  expect(await hintFor('SELECT count(*) FROM orders')).toMatchObject({ condition_not_found: true });
+  expect(await hintFor("SELECT count(*) FROM orders AS o WHERE o.region='North'")).not.toHaveProperty('condition_not_found');
+
+  // Changing it keeps what it was.
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order from the North.');
+  await page.getByRole('textbox', { name: 'Why it’s changing' }).fill('Fewer words');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  const history = page.getByLabel('History');
+  await expect(history.getByText('Changed the meaning')).toBeVisible();
+  await expect(history.getByText('“Fewer words”')).toBeVisible();
+  await expect(history.getByText('It was: An order that counts, which is one from the North.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+});
+
+test('a metric keeps its own copy of a chart, which everyone can find by its words', async ({
+  page,
+  viewerPage,
+  request,
+  data,
+}) => {
+  const word = madeUpWord();
+  const chart = await data.chart(`${word} chart`, samples.bars);
+  await page.goto('/context/new');
+  await page.getByText('Metric', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('What orders were worth, before refunds.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  await page.getByRole('button', { name: 'Copy a saved chart' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Copy a saved chart' });
+  await dialog.getByText(data.folder.name).click();
+  await dialog.getByRole('button', { name: chart.name }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+
+  // Its chart can be changed in the chart editor, which comes back to the form.
+  await page.getByRole('button', { name: 'Edit chart' }).click();
+  await expect(page.getByRole('heading', { name: `Chart for ${word}` })).toBeVisible();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await page.getByRole('button', { name: 'Use this chart' }).click();
+  await page.getByRole('checkbox', { name: 'Its periods add up' }).check();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+  const address = page.url();
+
+  // The saved chart was only copied.
+  await call(request, 'ChartService/DeleteChart', { id: chart.id });
+  await page.reload();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+
+  // Someone who can't query the database gets its meaning, and not its SQL.
+  await viewerPage.goto('/');
+  await viewerPage.getByRole('button', { name: 'Search', exact: true }).click();
+  await viewerPage.getByRole('combobox', { name: 'Search' }).fill(word);
+  await viewerPage.getByRole('option', { name: new RegExp(word) }).click();
+  await expect(viewerPage).toHaveURL(address);
+  await expect(viewerPage.getByText('What orders were worth, before refunds.')).toBeVisible();
+  await expect(viewerPage.getByText(/databases that you can’t query/)).toBeVisible();
+  await expect(viewerPage.getByLabel('SQL')).toHaveCount(0);
+  await expect(viewerPage.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+});

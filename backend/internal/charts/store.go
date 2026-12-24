@@ -396,13 +396,14 @@ func (s *Store) Share(ctx context.Context, id string, grants []access.Grant) err
 	})
 }
 
-// Count counts the charts that use a connection, in every folder and on every
+// Count counts the charts that use a connection, in every folder, metric, and
 // dashboard, since deleting the connection affects them all.
 func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 	var n int64
 	err := s.pool.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM charts WHERE connection_id = $1)
-			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
+			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)
+			+ (SELECT count(*) FROM context_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
 	return n, err
 }
 

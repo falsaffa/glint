@@ -54,7 +54,7 @@ func (s *Service) Search(ctx context.Context, req *connect.Request[glintv1.Searc
 	}
 	for _, kind := range req.Msg.Kinds {
 		if _, ok := glintv1.SearchKind_name[int32(kind)]; !ok || kind == glintv1.SearchKind_SEARCH_KIND_UNSPECIFIED {
-			return nil, invalid("Choose charts, dashboards, or folders to search.")
+			return nil, invalid("Choose charts, dashboards, folders, or context to search.")
 		}
 	}
 	q := Query{Text: req.Msg.Query, Kinds: req.Msg.Kinds}
