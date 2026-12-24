@@ -11,7 +11,7 @@ const firstColor = '#7a45e0';
 const sql = `SELECT ('2026-01-01'::date + make_interval(months => n))::date AS month, 1000 + 50 * n AS revenue
 FROM generate_series(0, 11) AS months(n)`;
 
-const compared = '1,550, up 3.3% from 1,500 in Nov 2026.';
+const compared = '1,550, up 3.3% from 1,500 the previous month.';
 const history = 'From Jan 2026 to Dec 2026, it went from 1,000 to 1,550.';
 
 test('a query becomes a number, compared with the month before and with its history, which fits any box', async ({
@@ -36,7 +36,7 @@ test('a query becomes a number, compared with the month before and with its hist
   await page.getByRole('combobox', { name: 'Compare with' }).click();
   await page.getByRole('option', { name: 'The previous value' }).click();
   const figure = page.getByRole('figure', { name: compared, exact: true });
-  await expect(figure).toContainText('▲3.3% from 1,500 in Nov 2026');
+  await expect(figure).toContainText('▲3.3% from 1,500 the previous month');
 
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await page.getByRole('switch', { name: 'Show a line of the values up to the latest' }).click();

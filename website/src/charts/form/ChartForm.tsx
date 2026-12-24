@@ -648,7 +648,6 @@ function FunnelChartSections() {
 }
 
 const changeChoices = { percent: 'The percentage', difference: 'The difference', both: 'Both' };
-const goodChoices = { neither: 'Neither, in the text color', up: 'Up', down: 'Down' };
 
 function NumberChartSections() {
   const { config, change } = useChartForm();
@@ -682,17 +681,20 @@ function NumberChartSections() {
               <Field
                 path={['compare', 'label']}
                 label="Label"
-                placeholder={compare.with === 'column' ? (compare.column ?? 'The column') : 'The previous row'}
+                placeholder={compare.with === 'column' ? (compare.column ?? 'The column') : 'Automatic'}
                 suggestions={compare.with === 'column' ? ['target', 'last year'] : ['last month', 'last week', 'yesterday']}
               />
               <Field path={['compare', 'show']} label="The change shows" fallback="percent" choiceLabels={changeChoices} />
             </Pair>
-            <Field
-              path={['compare', 'good']}
-              label="Which way is good"
-              fallback="neither"
-              choiceLabels={goodChoices}
-              description="Colors the change positive or negative. Glint never decides that more is better."
+            <Switch
+              label="Reverse the colors"
+              description="Down is green and up is red, such as for costs or refunds."
+              size="sm"
+              data-path="compare.good"
+              checked={compare.good === 'down'}
+              onChange={(event) =>
+                change(setValue(config, ['compare', 'good'], event.currentTarget.checked ? 'down' : undefined))
+              }
             />
           </>
         )}

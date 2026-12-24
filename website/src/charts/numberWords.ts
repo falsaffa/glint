@@ -10,10 +10,8 @@ import type { NumberComparison, ResolvedNumberChart } from './resolve';
 /** What's shown for NULL, never 0. */
 export const noValue = 'No value';
 
-/** What it's compared with, as it follows a number: "last month", "in Feb 2026", or "target". */
-function against({ label, isPlace }: NumberComparison): string {
-  return isPlace ? `in ${label}` : label;
-}
+/** What it's compared with, as it follows a number: "last month", "the previous day", or "target". */
+const against = ({ label }: NumberComparison): string => label;
 
 /** The line below the number, such as "12.7% from $1,100 last month", with its arrow, if any. */
 export function comparisonLine(chart: ResolvedNumberChart): { arrow: '▲' | '▼' | null; words: string } | null {

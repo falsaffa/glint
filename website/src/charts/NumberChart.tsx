@@ -15,12 +15,12 @@ const weight = 650;
 /** Its line height, as a share of its size. */
 const lineHeight = 1.1;
 /** The largest it gets, so that a full page still has room below it. */
-const largest = 120;
+const largest = 84;
 /** The smallest, in a box too small for anything else. */
 const smallest = 12;
 /** What's around the number, in pixels: its label, and the comparison. */
 const labelHeight = 22;
-const comparisonHeight = 24;
+const comparisonHeight = 32;
 /** The sparkline's height: it gets shorter in a small box, and below the least it's left out. */
 const leastLine = 24;
 const tallestLine = 96;
@@ -43,6 +43,7 @@ export function NumberChart({ chart }: { chart: ResolvedNumberChart }) {
   const measured = useMemo(() => (hasSize ? measure(shown, fonts) : 0), [shown, hasSize, fonts]);
   const line = comparisonLine(chart);
   const tone = chart.comparison?.change?.tone;
+  // Only the arrow is colored. Its direction, and the words, say which way it went.
   const color = tone ? configColor(tone, theme) : theme.text;
   const label = config.value.label;
   const room = height - (label ? labelHeight : 0) - (line ? comparisonHeight : 0);
@@ -53,9 +54,9 @@ export function NumberChart({ chart }: { chart: ResolvedNumberChart }) {
   return (
     <Stack component="figure" m={0} gap="xs" h="100%" aria-label={describeNumber(chart)} style={{ overflow: 'hidden' }}>
       <ChartTitle title={config.title} />
-      <Stack ref={ref} gap={2} flex={1} mih={0} justify="center" miw={0}>
+      <Stack ref={ref} gap={2} flex={1} mih={0} justify="center" align="center" miw={0} ta="center">
         {label && (
-          <Text fz={14} lh={`${labelHeight - 2}px`} c={theme.mutedText} truncate title={label}>
+          <Text fz={14} lh={`${labelHeight - 2}px`} c={theme.mutedText} truncate title={label} maw="100%">
             {label}
           </Text>
         )}
@@ -69,13 +70,13 @@ export function NumberChart({ chart }: { chart: ResolvedNumberChart }) {
           {shown}
         </Text>
         {line && (
-          <Text fz={14} lh={`${comparisonHeight - 4}px`} c={theme.mutedText} truncate title={line.words}>
+          <Text fz={14} lh="20px" mt={comparisonHeight - 24} c={theme.mutedText} truncate title={line.words} maw="100%">
             {line.arrow && (
               <Box component="span" c={color} aria-hidden mr={4}>
                 {line.arrow}
               </Box>
             )}
-            <Box component="span" c={tone ? color : theme.text} fw={500}>
+            <Box component="span" c={theme.text} fw={500}>
               {line.words}
             </Box>
           </Text>
@@ -90,7 +91,7 @@ function Sparkline({ chart, height }: { chart: ResolvedNumberChart; height: numb
   const theme = useChartTheme();
   const option = useMemo(() => compileSparkline(chart, theme), [chart, theme]);
   return (
-    <Box h={height} mt={lineGap - 2} style={{ flexShrink: 0 }}>
+    <Box h={height} mt={lineGap - 2} style={{ flexShrink: 0, alignSelf: 'stretch' }}>
       <LazyEChart option={option} label={describeHistory(chart) ?? 'A line of one value.'} />
     </Box>
   );
@@ -121,8 +122,8 @@ export function fitWithLine(
  * wide it is at 1 pixel in the page's own font. So it's never cut short.
  */
 export function fitNumber(measured: number, width: number, height: number, muted = false): number {
-  // A little room, for the font's own spacing and for rounding.
-  const byWidth = (width * 0.96) / measured;
+  // It leaves some room at the sides, so that it doesn't press against the box.
+  const byWidth = (width * 0.7) / measured;
   const byHeight = height / lineHeight;
   return Math.floor(Math.max(smallest, Math.min(muted ? largest / 3 : largest, byWidth, byHeight)));
 }

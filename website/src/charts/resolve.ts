@@ -93,10 +93,8 @@ export interface HistoryPoint {
 }
 
 export interface NumberComparison {
-  /** What it's compared with, such as "last month", "Feb 2026", or "target". */
+  /** What it's compared with, such as "the previous month", "the previous record", or "target". */
   label: string;
-  /** Whether the label is the previous row's place, such as "Feb 2026", rather than a name. */
-  isPlace: boolean;
   /** As shown, or null if there's nothing to compare with. */
   text: string | null;
   /** Null unless both numbers are there. */
@@ -109,7 +107,7 @@ export interface NumberChange {
   difference: string;
   /** Without a sign, such as "12.7%". Null where the comparison is 0 or below, which would mislead. */
   percent: string | null;
-  /** Only when the config says which way is good. */
+  /** The arrow's color: up is positive unless the config says otherwise. Null with no change, or with neither. */
   tone: 'positive' | 'negative' | null;
 }
 
@@ -1008,7 +1006,6 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
   if (compare) {
     let against: string | null;
     let label: string;
-    let isPlace = false;
     if (compare.with === 'column') {
       against = row[compareColumn!]!;
       readValue(against, compare.column!, ['compare', 'column']);
@@ -1017,12 +1014,11 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
       const previous = ordered.rows[latest - 1];
       against = previous ? previous[valueColumn]! : null;
       readValue(against, config.value.column, ['value', 'column']);
-      isPlace = !compare.label && previous !== undefined;
-      label = compare.label ?? (previous ? ordered.places[latest - 1]! : 'before');
+      const { times } = ordered;
+      label = compare.label ?? `the previous ${times && latest > 0 ? stepBetween(times[latest - 1]!, times[latest]!) : 'record'}`;
     }
     comparison = {
       label,
-      isPlace,
       text: against === null ? null : show(against),
       change: text === null || against === null ? null : changeBetween(text, against, config),
     };
@@ -1053,6 +1049,36 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
     history,
     warnings,
   };
+}
+
+/**
+ * What one time is to the next, such as a month, by the calendar. Anything
+ * else, such as two months apart, is a record.
+ */
+export function stepBetween(from: number, to: number): string {
+  const [a, b] = [new Date(from), new Date(to)];
+  const hour = 60 * 60 * 1000;
+  if (to - from === hour) {
+    return 'hour';
+  }
+  const midnight = (date: Date) => date.getTime() % (24 * hour) === 0;
+  if (!midnight(a) || !midnight(b)) {
+    return 'record';
+  }
+  const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+  if (a.getUTCDate() === 1 && b.getUTCDate() === 1) {
+    if (months === 12 && a.getUTCMonth() === 0) {
+      return 'year';
+    }
+    if (months === 3 && a.getUTCMonth() % 3 === 0) {
+      return 'quarter';
+    }
+    if (months === 1) {
+      return 'month';
+    }
+  }
+  const days = (to - from) / (24 * hour);
+  return days === 1 ? 'day' : days === 7 ? 'week' : 'record';
 }
 
 /** Puts the rows in order by the over column, with the place of each, such as "Mar 2026". */
@@ -1098,7 +1124,7 @@ function orderRows(config: NumberChartConfig, data: ChartData, column: number, w
   };
 }
 
-/** The arithmetic between two numbers on the chart: never whether it's good, unless the config says. */
+/** The arithmetic between two numbers on the chart, and the arrow's color: up is positive, unless the config reverses it. */
 function changeBetween(text: string, against: string, config: NumberChartConfig): NumberChange {
   const [value, base] = [Number(text), Number(against)];
   const format = config.value.format;
@@ -1119,7 +1145,7 @@ function changeBetween(text: string, against: string, config: NumberChartConfig)
     base > 0
       ? new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 }).format(Math.abs(difference) / base)
       : null;
-  const good = config.compare?.good ?? 'neither';
+  const good = config.compare?.good ?? 'up';
   const tone = good === 'neither' || direction === 'same' ? null : direction === good ? 'positive' : 'negative';
   return { direction, difference: sign + shown, percent, tone };
 }

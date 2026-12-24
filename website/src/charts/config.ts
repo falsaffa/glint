@@ -555,7 +555,7 @@ const numberChart = z
           .enum(['up', 'down', 'neither'])
           .optional()
           .describe(
-            'Which way is good: the change is in the positive or negative color. The default is neither, in the text color.',
+            'Which way is good: the arrow is in the positive color that way, and the negative color the other. The default is up. With neither, it\'s in the text color.',
           ),
       })
       .optional()

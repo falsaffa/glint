@@ -8,7 +8,7 @@ import { fitNumber, fitWithLine, NumberChart } from './NumberChart';
 import { comparisonLine, describeHistory, describeNumber } from './numberWords';
 import { chartThemes } from './theme';
 import { historyTooltipContent } from './tooltip';
-import { resolveChart, type ChartData, type ResolvedNumberChart } from './resolve';
+import { resolveChart, stepBetween, type ChartData, type ResolvedNumberChart } from './resolve';
 import { formatPath, validateConfig } from './validate';
 
 const months = (...rows: (string | null)[][]): ChartData => ({
@@ -68,7 +68,7 @@ describe('a number chart', () => {
     });
     expect(resolved(previous, data('int4', ['10', '5'], ['9', '4'], ['2', '1'])).text).toBe('5');
     const text = resolved(previous, data('text', ['March', '5'], ['January', '4'], ['February', '1']));
-    expect([text.text, text.place, text.comparison?.label]).toEqual(['1', 'February', 'January']);
+    expect([text.text, text.place, text.comparison?.label]).toEqual(['1', 'February', 'the previous record']);
   });
 
   test('can’t show two rows for one place', () => {
@@ -99,7 +99,7 @@ describe('a number chart', () => {
   test('shows NULL as no value, never 0', () => {
     const chart = resolved(previous, months(['2026-01-01', '5', null], ['2026-02-01', null, null]));
     expect([chart.text, chart.value, chart.comparison?.change]).toEqual([null, null, null]);
-    expect(describeNumber(chart)).toBe('No value, compared with 5 in Jan 2026.');
+    expect(describeNumber(chart)).toBe('No value, compared with 5 the previous month.');
     expect(line(previous, months(['2026-01-01', null, null], ['2026-02-01', '5', null]))).toBe('No value to compare with');
   });
 
@@ -110,10 +110,26 @@ describe('a number chart', () => {
 });
 
 describe('the comparison', () => {
-  test('is the previous value, by its place unless it has a label', () => {
-    expect(line(previous)).toBe('▲ 12.7% from 1,100 in Feb 2026');
+  test('is the previous value, by its step in time unless it has a label', () => {
+    expect(line(previous)).toBe('▲ 12.7% from 1,100 the previous month');
     expect(line({ ...previous, compare: { with: 'previous', label: 'last month' } })).toBe('▲ 12.7% from 1,100 last month');
     expect(line(previous, months(['2026-01-01', '5', null]))).toBe('No value to compare with');
+  });
+
+  test('names the step from the previous row by the calendar, or else calls it the previous record', () => {
+    const step = (from: string, to: string) => stepBetween(Date.parse(from), Date.parse(to));
+    expect([
+      step('2026-01-01T10:00Z', '2026-01-01T11:00Z'),
+      step('2026-01-31Z', '2026-02-01Z'),
+      step('2026-12-07Z', '2026-12-14Z'),
+      step('2026-12-01Z', '2027-01-01Z'),
+      step('2026-01-01Z', '2026-04-01Z'),
+      step('2025-01-01Z', '2026-01-01Z'),
+    ]).toEqual(['hour', 'day', 'week', 'month', 'quarter', 'year']);
+    // A missing month, or times of day, are steps of no name.
+    expect([step('2026-01-01Z', '2026-03-01Z'), step('2026-01-01T10:00Z', '2026-01-01T10:30Z')]).toEqual(['record', 'record']);
+    const days = months(['2026-12-13', '1537', null], ['2026-12-14', '2321', null]);
+    expect(line(previous, days)).toBe('▲ 51% from 1,537 the previous day');
   });
 
   test('or another column, by its name unless it has a label', () => {
@@ -130,27 +146,27 @@ describe('the comparison', () => {
     expect(shows('both')).toBe('▲ +140 (12.7%) from 1,100 last month');
     const down = months(['2026-01-01', '1100', null], ['2026-02-01', '990.5', null]);
     expect(line({ ...previous, compare: { with: 'previous', show: 'both' } }, down)).toBe(
-      '▼ −109.5 (10%) from 1,100 in Jan 2026',
+      '▼ −109.5 (10%) from 1,100 the previous month',
     );
   });
 
   test('says when nothing changed', () => {
     const same = months(['2026-01-01', '5', null], ['2026-02-01', '5.0', null]);
-    expect(line(previous, same)).toBe('Same as Jan 2026');
+    expect(line(previous, same)).toBe('Same as the previous month');
     expect(resolved({ ...previous, compare: { with: 'previous', good: 'up' } }, same).comparison?.change?.tone).toBeNull();
   });
 
   test('has no percentage from 0 or below, which would mislead', () => {
     const from = (before: string) => line(previous, months(['2026-01-01', before, null], ['2026-02-01', '30', null]));
-    expect(from('0')).toBe('▲ +30 from 0 in Jan 2026');
-    expect(from('-10')).toBe('▲ +40 from -10 in Jan 2026');
+    expect(from('0')).toBe('▲ +30 from 0 the previous month');
+    expect(from('-10')).toBe('▲ +40 from -10 the previous month');
   });
 
-  test('has no color unless the config says which way is good', () => {
+  test('has a green arrow up and a red one down, unless the colors are reversed', () => {
     const tone = (good?: 'up' | 'down' | 'neither', data = year) =>
       resolved({ ...previous, compare: { with: 'previous', ...(good && { good }) } }, data).comparison?.change?.tone;
     const fell = months(['2026-01-01', '5', null], ['2026-02-01', '4', null]);
-    expect([tone(), tone('neither'), tone('up'), tone('down')]).toEqual([null, null, 'positive', 'negative']);
+    expect([tone(), tone('neither'), tone('up'), tone('down')]).toEqual(['positive', null, 'positive', 'negative']);
     expect([tone('up', fell), tone('down', fell)]).toEqual(['negative', 'positive']);
   });
 
@@ -161,7 +177,7 @@ describe('the comparison', () => {
       value: { column: 'revenue', format: { type: 'percent', decimals: 1 } },
       compare: { with: 'previous', show: 'difference' },
     };
-    expect(line(percent, rates)).toBe('▲ +2.1 pts from 23.2% in Jan 2026');
+    expect(line(percent, rates)).toBe('▲ +2.1 pts from 23.2% the previous month');
     const money: NumberChartConfig = {
       ...previous,
       value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
@@ -170,7 +186,7 @@ describe('the comparison', () => {
     expect(line(money)).toBe('▲ +$140 (12.7%) from $1,100 last month');
     // Decimals add up exactly.
     const sums = months(['2026-01-01', '0.1', null], ['2026-02-01', '0.3', null]);
-    expect(line({ ...previous, compare: { with: 'previous', show: 'difference' } }, sums)).toBe('▲ +0.2 from 0.1 in Jan 2026');
+    expect(line({ ...previous, compare: { with: 'previous', show: 'difference' } }, sums)).toBe('▲ +0.2 from 0.1 the previous month');
   });
 
   test('is described for screen readers as a person would read it', () => {
@@ -271,12 +287,12 @@ describe('the history', () => {
 
   test('gets shorter in a small box, and is left out below the least', () => {
     // A wide box: the number is as large as it gets, and the line has the rest.
-    expect(fitWithLine(3.1, 1000, 400, false, true)).toEqual({ size: 120, lineHeight: 96 });
+    expect(fitWithLine(3.1, 1000, 400, false, true)).toEqual({ size: 84, lineHeight: 96 });
     // A short box: the number gives up a little for the line.
-    expect(fitWithLine(3.1, 1000, 130, false, true)).toEqual({ size: 89, lineHeight: 24 });
+    expect(fitWithLine(3.1, 1000, 110, false, true)).toEqual({ size: 70, lineHeight: 25 });
     // Shorter still, the number keeps its size, and the line is left out.
     expect(fitWithLine(3.1, 1000, 60, false, true)).toEqual({ size: 54, lineHeight: 0 });
-    expect(fitWithLine(3.1, 1000, 400, false, false)).toEqual({ size: 120, lineHeight: 0 });
+    expect(fitWithLine(3.1, 1000, 400, false, false)).toEqual({ size: 84, lineHeight: 0 });
   });
 });
 
@@ -326,11 +342,11 @@ describe('drawing a number', () => {
 
   test('fits its number to its box, without cutting it short', () => {
     // "1,240" is about 3.1 times as wide as it is high.
-    expect(fitNumber(3.1, 1000, 400)).toBe(120);
-    expect(fitNumber(3.1, 100, 400)).toBe(30);
+    expect(fitNumber(3.1, 1000, 400)).toBe(84);
+    expect(fitNumber(3.1, 100, 400)).toBe(22);
     expect(fitNumber(3.1, 1000, 34)).toBe(30);
     // In a box too small for it, it's as small as it gets.
     expect(fitNumber(10.5, 60, 400)).toBe(12);
-    expect(fitNumber(2.5, 1000, 400, true)).toBe(40);
+    expect(fitNumber(2.5, 1000, 400, true)).toBe(28);
   });
 });
