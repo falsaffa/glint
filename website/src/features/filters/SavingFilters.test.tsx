@@ -126,12 +126,14 @@ function renderPage(path: string) {
 
 const saveButton = () => screen.findByRole('button', { name: 'Save' });
 
-test('a new chart saves the filters found in its SQL', async () => {
+test('a new chart saves the filters switched on', async () => {
   api.createChart.mockImplementation(({ folderId, input }) =>
     Promise.resolve({ chart: { ...input, id: 'new', folderId, version: 1n, access: FolderAccess.ADMIN } }),
   );
   renderPage('/query/c1');
   fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: sql } });
+  fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Filter by created_at in the main query' }));
   await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' });
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
   await screen.findByText('Oslo');
@@ -187,7 +189,7 @@ test('changing a filter is a change to save, and Save sends it', async () => {
   );
   renderPage('/charts/k1');
   await screen.findByRole('button', { name: 'Saved' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Filters (1)' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), { target: { value: 'Ordered' } });
 
   await waitFor(async () => expect((await saveButton()).hasAttribute('disabled')).toBe(false));
@@ -196,6 +198,18 @@ test('changing a filter is a change to save, and Save sends it', async () => {
   expect(api.updateChart.mock.calls[0]![0].input.filters).toEqual([
     expect.objectContaining({ id: filterId, name: 'Ordered', targets: ['main/where/created_at'] }),
   ]);
+});
+
+test('switching a saved filter off is a change, and switching it back on isn’t', async () => {
+  renderPage('/charts/k1');
+  await screen.findByRole('button', { name: 'Saved' });
+  fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
+  const filter = await screen.findByRole('switch', { name: 'Filter by created_at in the main query' });
+  expect((filter as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(filter);
+  await waitFor(async () => expect((await saveButton()).hasAttribute('disabled')).toBe(false));
+  fireEvent.click(filter);
+  expect(await screen.findByRole('button', { name: 'Saved' })).toBeTruthy();
 });
 
 test('Save waits while a filter’s conditions aren’t in the SQL', async () => {
@@ -210,7 +224,7 @@ test('Save waits while a filter’s conditions aren’t in the SQL', async () =>
   await waitFor(() => expect(save.getAttribute('aria-disabled')).toBe('true'));
   fireEvent.mouseEnter(save);
   expect(
-    await screen.findByText('The filter “Order date” isn’t in the SQL any more. Fix it in Filters first.'),
+    await screen.findByText('The filter “Order date” isn’t in the SQL any more. Fix it in the Filters tab first.'),
   ).toBeTruthy();
   fireEvent.click(save);
   expect(api.updateChart).not.toHaveBeenCalled();

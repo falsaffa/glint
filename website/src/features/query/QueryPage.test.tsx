@@ -100,7 +100,7 @@ test('the Connection tab shows the database’s schema', async () => {
   renderPage('/query/c1');
   // A new chart opens on its connection, between the chart's own settings and its visualization.
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map((tab) => tab.textContent)).toEqual(['Chart', 'Connection', 'Visualization', 'Analyze']);
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['Chart', 'Connection', 'Visualization', 'Filters', 'Analyze']);
   expect(screen.getByRole('tab', { name: 'Connection' }).getAttribute('aria-selected')).toBe('true');
 
   expect((screen.getByRole('combobox', { name: 'Database' }) as HTMLInputElement).value).toBe('Shop');

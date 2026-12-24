@@ -139,6 +139,8 @@ A row above the results shows the chart's filters, in both Table and Visualize v
 
 ### Filters panel
 
+> Replaced by the [Filters tab](20261224083938-filters-tab.md), where every condition starts off, main query included.
+
 The **Filters** button opens a panel that lists every target found in the SQL, by where it is and its written value. Pointing at one highlights its conditions in the SQL. Each target can be turned on as a Chart Filter, given a name, or added to an existing filter, so that one filter changes it as well.
 
 - A new target in the main query starts turned on. Targets anywhere else start off, because changing a CTE's period is often not what the owner wants.
