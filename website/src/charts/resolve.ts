@@ -171,6 +171,11 @@ export interface ResolvedSeries {
   points: Point[];
 }
 
+/** How a series' values are written: as its labels are, if it shows any, or else as its axis is. */
+export function seriesFormat(chart: ResolvedSeriesChart, { config, axis }: ResolvedSeries): ValueFormat | undefined {
+  return (config.labels?.show ? config.labels.format : undefined) ?? chart.axes[axis]!.format;
+}
+
 export interface Point {
   /** For categories, an index into the labels. */
   x: number;
