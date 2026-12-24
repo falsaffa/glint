@@ -18,6 +18,8 @@ const examples = {
   Number: 'number',
   'Number against another': 'number',
   'Number against the one before': 'number',
+  'Number and its history': 'number',
+  'Number with a short history': 'number',
   Pie: 'pie',
   Treemap: 'treemap',
   'Treemap with groups': 'treemap',

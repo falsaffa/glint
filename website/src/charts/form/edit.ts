@@ -126,6 +126,10 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
       delete next.bins;
     }
   }
+  if (top === 'history' && index !== undefined && next.type === 'number' && config.type === 'number' && config.history) {
+    // An empty history is still shown, with every setting at its default.
+    next = { ...next, history: next.history ?? {} };
+  }
   if (top === 'title' && next.title) {
     const title = { ...next.title, text: next.title.text ?? '' };
     if (title.text === '' && Object.keys(title).length === 1) {

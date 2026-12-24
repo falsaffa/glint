@@ -6,6 +6,7 @@ import {
   type ResolvedAbTest,
   type ResolvedDistribution,
   type ResolvedFunnelChart,
+  type ResolvedNumberChart,
   type ResolvedPieChart,
   type ResolvedScatterChart,
   type ResolvedSeriesChart,
@@ -326,6 +327,23 @@ export function scatterTooltipContent(
     row.append(element('span', name, { color: theme.mutedText }), element('span', value, { fontWeight: '600' }));
     root.append(row);
   }
+  return root;
+}
+
+/** Builds the tooltip for a point of a number chart's history: its place and value, such as "Mar 2026 · $1,100". */
+export function historyTooltipContent(chart: ResolvedNumberChart, theme: ChartTheme, params: unknown): HTMLElement | string {
+  const hovered = (params as Hovered[]).find(({ seriesIndex }) => seriesIndex === 0);
+  const point = hovered && chart.history?.points[hovered.dataIndex];
+  if (!point) {
+    return '';
+  }
+  const write = numberFormatter(tooltipFormat(chart.config.value.format));
+  const root = element('div', '', { display: 'flex', gap: '6px', lineHeight: '20px', whiteSpace: 'nowrap' });
+  root.append(
+    element('span', point.place, { color: theme.mutedText }),
+    element('span', '·', { color: theme.mutedText }),
+    element('span', point.text === null ? 'No value' : write(point.text), { fontWeight: '600' }),
+  );
   return root;
 }
 

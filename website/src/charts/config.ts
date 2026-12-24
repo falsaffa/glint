@@ -560,6 +560,18 @@ const numberChart = z
       })
       .optional()
       .describe('Another number below the value, and how far apart the two are.'),
+    history: z
+      .strictObject({
+        last: z
+          .int()
+          .min(2)
+          .max(1000)
+          .optional()
+          .describe('How many of the latest values it shows, the latest included. The default is all of them.'),
+        color: color.optional().describe("The line's color. The default is the first chart color."),
+      })
+      .optional()
+      .describe('A small line of the values up to the latest, below the number. It needs "over". An empty object shows it.'),
   })
   .superRefine((config, context) => {
     const problem = (path: string[], message: string) => context.addIssue({ code: 'custom', path, message });
@@ -575,6 +587,9 @@ const numberChart = z
     }
     if (compare?.with === 'previous' && compare.column) {
       problem(['compare', 'column'], 'Only a comparison with another column has a column.');
+    }
+    if (config.history && !config.over) {
+      problem(['history'], 'A history needs "over", to put the values in order.');
     }
   });
 

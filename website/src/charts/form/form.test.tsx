@@ -332,6 +332,7 @@ describe('the form', () => {
         value: { column: 'revenue', label: 'A', format },
         over: { column: 'week' },
         compare: { with: 'column', column: 'new_customers', label: 'B', show: 'both', good: 'up' },
+        history: { last: 12, color: 'red' },
       })),
       {
         version: 1,

@@ -9,6 +9,7 @@ import {
   growthData,
   monthlyOrders,
   monthlyRefunds,
+  monthlyRevenue,
   orderData,
   ordersToday,
   productData,
@@ -17,6 +18,7 @@ import {
   stepData,
   storeData,
   supplierTest,
+  weeklySignups,
 } from './data';
 import { deliveryCounts, orderRows, sizeCounts } from './orders';
 
@@ -258,6 +260,36 @@ export const examples: Example[] = [
       value: { column: 'refunds', format: { type: 'currency', currency: 'USD', decimals: 0 } },
       over: { column: 'month' },
       compare: { with: 'previous', good: 'down' },
+    },
+  },
+  {
+    id: 'number-history',
+    name: 'Number and its history',
+    about: 'This month’s revenue, against last month’s, and the year that led to it.',
+    data: monthlyRevenue,
+    config: {
+      version: 1,
+      type: 'number',
+      title: { text: 'Monthly revenue' },
+      value: { column: 'revenue', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      over: { column: 'month' },
+      compare: { with: 'previous', label: 'last month', good: 'up' },
+      history: {},
+    },
+  },
+  {
+    id: 'number-short-history',
+    name: 'Number with a short history',
+    about: 'Sign-ups this week and the 6 weeks before, with a week that has none recorded.',
+    data: weeklySignups,
+    config: {
+      version: 1,
+      type: 'number',
+      title: { text: 'Sign-ups this week' },
+      value: { column: 'sign_ups' },
+      over: { column: 'week' },
+      compare: { with: 'previous', label: 'last week', show: 'difference' },
+      history: { last: 7, color: '#0a9bc4' },
     },
   },
   {

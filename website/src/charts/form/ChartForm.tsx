@@ -651,8 +651,8 @@ const changeChoices = { percent: 'The percentage', difference: 'The difference',
 const goodChoices = { neither: 'Neither, in the text color', up: 'Up', down: 'Down' };
 
 function NumberChartSections() {
-  const { config } = useChartForm();
-  const { compare } = config as NumberChartConfig;
+  const { config, change } = useChartForm();
+  const { compare, over, history } = config as NumberChartConfig;
   return (
     <Accordion defaultValue="value" variant="separated">
       <Section id="value" title="Value">
@@ -695,6 +695,30 @@ function NumberChartSections() {
               description="Colors the change positive or negative. Glint never decides that more is better."
             />
           </>
+        )}
+      </Section>
+      <Section id="history" title="History">
+        <Switch
+          label="Show a line of the values up to the latest"
+          description={over ? undefined : 'Choose an over column first, to put the values in order.'}
+          size="sm"
+          data-path="history"
+          checked={history !== undefined}
+          disabled={!over && !history}
+          onChange={(event) => {
+            // An empty history is shown, with every setting at its default.
+            const next: NumberChartConfig = { ...(config as NumberChartConfig), history: {} };
+            if (!event.currentTarget.checked) {
+              delete next.history;
+            }
+            change(next);
+          }}
+        />
+        {history && (
+          <Pair>
+            <Field path={['history', 'last']} label="How many values" placeholder="All of them" />
+            <Field path={['history', 'color']} label="Color" kind="color" />
+          </Pair>
         )}
       </Section>
       <TitleSection />

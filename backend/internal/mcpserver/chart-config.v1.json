@@ -2683,6 +2683,24 @@
             "with"
           ],
           "additionalProperties": false
+        },
+        "history": {
+          "description": "A small line of the values up to the latest, below the number. It needs \"over\". An empty object shows it.",
+          "type": "object",
+          "properties": {
+            "last": {
+              "description": "How many of the latest values it shows, the latest included. The default is all of them.",
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 1000
+            },
+            "color": {
+              "description": "The line's color. The default is the first chart color.",
+              "type": "string",
+              "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

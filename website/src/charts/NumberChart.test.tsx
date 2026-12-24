@@ -2,9 +2,12 @@ import { MantineProvider } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 
+import { compileSparkline } from './compile';
 import type { NumberChartConfig } from './config';
-import { fitNumber, NumberChart } from './NumberChart';
-import { comparisonLine, describeNumber } from './numberWords';
+import { fitNumber, fitWithLine, NumberChart } from './NumberChart';
+import { comparisonLine, describeHistory, describeNumber } from './numberWords';
+import { chartThemes } from './theme';
+import { historyTooltipContent } from './tooltip';
 import { resolveChart, type ChartData, type ResolvedNumberChart } from './resolve';
 import { formatPath, validateConfig } from './validate';
 
@@ -182,6 +185,98 @@ describe('the comparison', () => {
     );
     expect(describeNumber(chart)).toBe('Monthly revenue. Revenue: $1,240, up 12.7% from $1,100 last month.');
     expect(describeNumber(resolved(plain, year))).toBe('1,240.');
+  });
+});
+
+describe('the history', () => {
+  const history: NumberChartConfig = { ...over, history: {} };
+  const points = (config: NumberChartConfig, data: ChartData = year) =>
+    resolved(config, data).history!.points.map(({ place, y }) => `${place} ${y}`);
+
+  test('is every row up to the latest, in order', () => {
+    expect(points(history)).toEqual(['Jan 2026 860', 'Feb 2026 1100', 'Mar 2026 1240']);
+    expect(resolved(history, year).history!.time).toBe(true);
+    expect(resolved(over, year).history).toBeNull();
+  });
+
+  test('can be only the latest values', () => {
+    expect(points({ ...history, history: { last: 2 } })).toEqual(['Feb 2026 1100', 'Mar 2026 1240']);
+    expect(points({ ...history, history: { last: 50 } })).toHaveLength(3);
+  });
+
+  test('has a gap for NULL', () => {
+    const gap = months(['2026-01-01', '1', null], ['2026-02-01', null, null], ['2026-03-01', '3', null]);
+    expect(points(history, gap)).toEqual(['Jan 2026 1', 'Feb 2026 null', 'Mar 2026 3']);
+    const series = (compileSparkline(resolved(history, gap), chartThemes.light) as { series: { data: unknown[] }[] }).series;
+    expect(series[0]!.data).toEqual([
+      [Date.UTC(2026, 0, 1), 1],
+      [Date.UTC(2026, 1, 1), null],
+      [Date.UTC(2026, 2, 1), 3],
+    ]);
+    // A dot at the latest.
+    expect(series[1]!.data).toEqual([[Date.UTC(2026, 2, 1), 3]]);
+  });
+
+  test('is evenly spaced unless it’s over time', () => {
+    const text: ChartData = {
+      columns: [
+        { name: 'month', type: 'text' },
+        { name: 'revenue', type: 'int8' },
+      ],
+      rows: [
+        ['March', '5'],
+        ['April', '7'],
+      ],
+    };
+    const chart = resolved(history, text);
+    expect([chart.history!.time, chart.history!.points.map(({ x }) => x)]).toEqual([false, [0, 1]]);
+  });
+
+  test('needs an over column', () => {
+    const result = validateConfig({ ...plain, history: {} });
+    expect(result.ok ? [] : result.problems.map(({ message }) => message)).toEqual([
+      'A history needs "over", to put the values in order.',
+    ]);
+  });
+
+  test('shows each value when pointing at it, as text', () => {
+    const money: NumberChartConfig = {
+      ...history,
+      value: { column: 'revenue', format: { type: 'currency', currency: 'USD', decimals: 0, compact: true } },
+    };
+    const content = historyTooltipContent(resolved(money, year), chartThemes.light, [{ seriesIndex: 0, dataIndex: 1 }]);
+    expect((content as HTMLElement).textContent).toBe('Feb 2026·$1,100');
+    expect(historyTooltipContent(resolved(money, year), chartThemes.light, [{ seriesIndex: 0, dataIndex: 9 }])).toBe('');
+  });
+
+  test('is described in words', () => {
+    const dip = months(
+      ['2026-01-01', '860', null],
+      ['2026-02-01', '790', null],
+      ['2026-03-01', '1100', null],
+      ['2026-04-01', '1240', null],
+    );
+    const money: NumberChartConfig = {
+      ...history,
+      value: { column: 'revenue', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
+      compare: { with: 'previous', label: 'last month' },
+    };
+    expect(describeNumber(resolved(money, dip))).toBe(
+      'Revenue: $1,240, up 12.7% from $1,100 last month. From Jan 2026 to Apr 2026, it went from $860 to $1,240, lowest $790 in Feb 2026.',
+    );
+    const peak = months(['2026-01-01', '1', null], ['2026-02-01', '9', null], ['2026-03-01', '5', null]);
+    expect(describeHistory(resolved(history, peak))).toBe('From Jan 2026 to Mar 2026, it went from 1 to 5, highest 9 in Feb 2026.');
+    expect(describeHistory(resolved(history, months(['2026-01-01', '1', null])))).toBeNull();
+  });
+
+  test('gets shorter in a small box, and is left out below the least', () => {
+    // A wide box: the number is as large as it gets, and the line has the rest.
+    expect(fitWithLine(3.1, 1000, 400, false, true)).toEqual({ size: 120, lineHeight: 96 });
+    // A short box: the number gives up a little for the line.
+    expect(fitWithLine(3.1, 1000, 130, false, true)).toEqual({ size: 89, lineHeight: 24 });
+    // Shorter still, the number keeps its size, and the line is left out.
+    expect(fitWithLine(3.1, 1000, 60, false, true)).toEqual({ size: 54, lineHeight: 0 });
+    expect(fitWithLine(3.1, 1000, 400, false, false)).toEqual({ size: 120, lineHeight: 0 });
   });
 });
 

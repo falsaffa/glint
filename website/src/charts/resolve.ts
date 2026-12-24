@@ -70,7 +70,26 @@ export interface ResolvedNumberChart {
   /** Which row it's from, such as "Mar 2026", with an over column. */
   place: string | null;
   comparison: NumberComparison | null;
+  /** The values up to the latest, which is the last of them. */
+  history: NumberHistory | null;
   warnings: string[];
+}
+
+export interface NumberHistory {
+  /** Whether the points are placed by time. Otherwise they're evenly spaced. */
+  time: boolean;
+  points: HistoryPoint[];
+}
+
+export interface HistoryPoint {
+  /** A time, or the point's place in order. */
+  x: number;
+  /** Null for NULL, which is a gap in the line. */
+  y: number | null;
+  /** Such as "Mar 2026". */
+  place: string;
+  /** The value as the database printed it. */
+  text: string | null;
 }
 
 export interface NumberComparison {
@@ -956,7 +975,10 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
   }
   const warnings = initialWarnings(data);
   // Without an over column, the first row is the value, and the rest are left out on purpose.
-  const ordered = overColumn === null ? { rows: [data.rows[0]!], places: [null] } : orderRows(config, data, overColumn, warnings);
+  const ordered =
+    overColumn === null
+      ? { rows: [data.rows[0]!], places: [null], times: null }
+      : orderRows(config, data, overColumn, warnings);
   const latest = ordered.rows.length - 1;
   const row = ordered.rows[latest];
   if (!row) {
@@ -1005,6 +1027,22 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
       change: text === null || against === null ? null : changeBetween(text, against, config),
     };
   }
+  let history: NumberHistory | null = null;
+  if (config.history) {
+    const first = Math.max(0, ordered.rows.length - (config.history.last ?? ordered.rows.length));
+    const { times } = ordered;
+    const points = ordered.rows.slice(first).map((row, i): HistoryPoint => {
+      const at = first + i;
+      const shown = row[valueColumn]!;
+      return {
+        x: times ? times[at]! : at,
+        y: readValue(shown, config.value.column, ['value', 'column']),
+        place: ordered.places[at]!,
+        text: shown,
+      };
+    });
+    history = { time: times !== null, points };
+  }
   return {
     type: 'number',
     config,
@@ -1012,6 +1050,7 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
     value,
     place: ordered.places[latest] ?? null,
     comparison,
+    history,
     warnings,
   };
 }
@@ -1052,7 +1091,11 @@ function orderRows(config: NumberChartConfig, data: ChartData, column: number, w
   if (typeof keys[0] === 'number') {
     order.sort((a, b) => (keys[a] as number) - (keys[b] as number));
   }
-  return { rows: order.map((i) => placed[i]!), places: order.map(placeOf) };
+  return {
+    rows: order.map((i) => placed[i]!),
+    places: order.map(placeOf),
+    times: pattern ? order.map((i) => keys[i] as number) : null,
+  };
 }
 
 /** The arithmetic between two numbers on the chart: never whether it's good, unless the config says. */
