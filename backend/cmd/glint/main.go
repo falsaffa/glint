@@ -188,8 +188,8 @@ func run(ctx context.Context) error {
 	services := server.Services{
 		Connections:       conns,
 		Folders:           &folders.Service{Store: folderStore},
-		Charts:            &charts.Service{Store: chartStore, Runner: conns},
-		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns},
+		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL},
+		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: cfg.BaseURL},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
@@ -204,7 +204,14 @@ func run(ctx context.Context) error {
 		return err
 	}
 	api := server.API(signIn, services, pool.Ping, queueCheck)
-	mcp, err := server.MCP(signIn, services, pool.Ping, queueCheck)
+	// With `make dev`, the website isn't built, so AI apps get links to charts instead.
+	chartView := ""
+	if cfg.WebDir != "" {
+		if chartView, err = server.ChartView(os.DirFS(cfg.WebDir)); err != nil {
+			slog.Warn("AI apps get links to charts, and can't show them, since the website was built without the page for it", "error", err)
+		}
+	}
+	mcp, err := server.MCP(signIn, services, chartView, pool.Ping, queueCheck)
 	if err != nil {
 		return err
 	}

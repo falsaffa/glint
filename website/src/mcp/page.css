@@ -1,0 +1,6 @@
+/* The conversation shows around the card, so the page has no color of its own. */
+html,
+body {
+  margin: 0;
+  background: transparent !important;
+}

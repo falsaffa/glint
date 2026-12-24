@@ -160,3 +160,24 @@ func TestRunningWithTheChartsOwnValues(t *testing.T) {
 		t.Errorf("an unknown filter gave %q", msg)
 	}
 }
+
+func TestShowingADashboardsChart(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.signIn(t, "ada")
+	d := f.create(t, ctx, f.myFolder(t, ctx), &glintv1.DashboardInput{Name: "D", Charts: []*glintv1.DashboardChart{chart("Orders", f.connection(t, "Shop"), 0, 0, 4, 4)}})
+
+	res, err := f.ShowDashboardChart(ctx, connect.NewRequest(&glintv1.ShowDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[0].Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := res.Msg.GetChart()
+	if shown.GetName() != "Orders" || shown.Config == "" || shown.Result == nil || len(shown.Colors.GetLight().GetPalette()) == 0 || shown.TimeZone != "UTC" {
+		t.Errorf("got %+v", shown)
+	}
+	if want := "https://glint.example/dashboards/" + d.Id + "/charts/" + d.Charts[0].Id; shown.GetUrl() != want {
+		t.Errorf("got link %q, want %q", shown.GetUrl(), want)
+	}
+	if _, err := f.ShowDashboardChart(f.signIn(t, "bob"), connect.NewRequest(&glintv1.ShowDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[0].Id})); code(err) != connect.CodeNotFound {
+		t.Errorf("someone else: %v", err)
+	}
+}

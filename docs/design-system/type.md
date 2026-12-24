@@ -29,11 +29,12 @@ Glint is set in Inter, served with the app. Headings are semibold and a little t
 - **Medium weight, 500, marks a name** in a list, such as a row's name in Browse. Bold is for headings.
 - **Text people write goes one step down.** In Markdown on a dashboard, `#` is Heading 2's size, `##` Heading 3's, and `###` and below Heading 4's, so nothing in it outranks the dashboard's name. Their `order` follows on from the name's too, so a screen reader reads them as parts of the dashboard. Everything else is Body.
 - **Charts use Inter too.** `compile.ts` names it first, so a chart's labels match the page around it.
+- **Charts in AI apps use the system's font,** unless the computer has Inter. Their page loads nothing, and carrying the font would make it larger.
 
 ## In the code
 
 - `website/src/main.tsx` imports `@fontsource-variable/inter`.
-- `website/src/design/theme.ts` sets `fontFamily`, the heading sizes and weight, a letter spacing of -0.011em on `Title`, and tabular figures on `Table`.
+- `website/src/design/base.ts` sets `fontFamily`, and the heading sizes and weight. `theme.ts` adds a letter spacing of -0.011em on `Title`, and tabular figures on `Table`.
 - `website/src/components/Markdown.tsx` draws Markdown with Mantine's components, and `website/src/design/text.css` spaces them. Import it lazily: it's a fair amount of code.
 
 ## Still open

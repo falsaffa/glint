@@ -2646,7 +2646,7 @@ var File_glint_v1_settings_proto protoreflect.FileDescriptor
 
 const file_glint_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x17glint/v1/settings.proto\x12\bglint.v1\x1a\x14glint/v1/chart.proto\x1a\x12glint/v1/mcp.proto\x1a\x16glint/v1/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"P\n" +
+	"\x17glint/v1/settings.proto\x12\bglint.v1\x1a\x1bglint/v1/chart_colors.proto\x1a\x12glint/v1/mcp.proto\x1a\x16glint/v1/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"P\n" +
 	"\aGeneral\x12E\n" +
 	"\x11top_level_folders\x18\x01 \x01(\x0e2\x19.glint.v1.TopLevelFoldersR\x0ftopLevelFolders\"\x13\n" +
 	"\x11GetGeneralRequest\"A\n" +
@@ -3002,7 +3002,7 @@ func file_glint_v1_settings_proto_init() {
 	if File_glint_v1_settings_proto != nil {
 		return
 	}
-	file_glint_v1_chart_proto_init()
+	file_glint_v1_chart_colors_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_session_proto_init()
 	type x struct{}

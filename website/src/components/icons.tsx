@@ -356,3 +356,30 @@ export function BellIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** An arrow leaving a box, for a link that opens elsewhere. */
+export function OpenIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+    </Icon>
+  );
+}
+
+/** Corners pointing out, to fill the screen. */
+export function ExpandIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6" />
+    </Icon>
+  );
+}
+
+/** Corners pointing in, to go back. */
+export function ShrinkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M19 10h-5V5M5 14h5v5M14 10l6-6M10 14l-6 6" />
+    </Icon>
+  );
+}

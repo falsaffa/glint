@@ -65,6 +65,15 @@ export interface SavedChart {
   canQuery: boolean;
 }
 
+/** A chart that an AI app showed the user, and that isn't saved. */
+export interface ShownChart {
+  id: string;
+  name: string;
+  connectionId: string;
+  sql: string;
+  draft: ChartDraft;
+}
+
 /** A Chart Filter: a name for some conditions in the SQL, whose value can be changed. */
 export interface ChartFilter {
   id: string;
@@ -133,6 +142,8 @@ interface QueryState {
   connectionId: string | null;
   /** Null for a new chart. */
   saved: SavedChart | null;
+  /** Set for a new chart that was opened from an AI app's link, as it was then. */
+  shown: ShownChart | null;
   /** Whether to run the query as soon as there's a database, for a chart that has just been opened. */
   runOnOpen: boolean;
   sql: string;
@@ -161,6 +172,7 @@ const initialState: QueryState = {
   description: '',
   connectionId: null,
   saved: null,
+  shown: null,
   runOnOpen: false,
   sql: '',
   ranOn: null,
@@ -176,6 +188,7 @@ const initialState: QueryState = {
 /** Puts a saved chart back as it was saved. */
 function restore(state: QueryState, saved: SavedChart) {
   state.saved = saved;
+  state.shown = null;
   state.name = saved.name;
   state.description = saved.description;
   state.connectionId = saved.connectionId;
@@ -406,6 +419,17 @@ const querySlice = createSlice({
       state.view = 'chart';
       state.runOnOpen = true;
     },
+    /** Shows a new chart that an AI app made. It runs at once, and can be changed and saved. */
+    shownChartOpened: (_state, { payload }: PayloadAction<ShownChart>) => ({
+      ...initialState,
+      shown: payload,
+      name: payload.name,
+      connectionId: payload.connectionId,
+      sql: payload.sql,
+      chart: payload.draft,
+      view: 'chart' as const,
+      runOnOpen: true,
+    }),
     /**
      * Shows one of a dashboard's charts in the editor. Its results from the
      * dashboard come too, so it needn't run again.
@@ -599,6 +623,7 @@ export const {
   descriptionChanged,
   connectionChanged,
   chartOpened,
+  shownChartOpened,
   dashboardChartOpened,
   runRequested,
   chartSaved,

@@ -133,6 +133,25 @@ type Period struct {
 
 // Run analyzes a chart. Its errors never hold the chart's data.
 func Run(ctx context.Context, request Request) (*Analysis, error) {
+	answer, err := RunJSON(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	var out Analysis
+	if err := json.Unmarshal(answer, &out); err != nil {
+		return nil, errUnreadable
+	}
+	return &out, nil
+}
+
+// Neither says more, since the message underneath could quote a value.
+var (
+	errUnreadable = errors.New("the analysis gave an answer that can't be read")
+	errUnclear    = errors.New("the analysis didn't understand its request")
+)
+
+// RunJSON is Run, with the answer as the website's own analysis gives it.
+func RunJSON(ctx context.Context, request Request) ([]byte, error) {
 	text, err := json.Marshal(request)
 	if err != nil {
 		return nil, fmt.Errorf("write the request for the analysis: %w", err)
@@ -142,15 +161,13 @@ func Run(ctx context.Context, request Request) (*Analysis, error) {
 		return nil, err
 	}
 	var out struct {
-		Analysis
 		Error string `json:"error"`
 	}
-	// Either message could quote a value, so neither goes any further.
 	if err := json.Unmarshal(answer, &out); err != nil {
-		return nil, errors.New("the analysis gave an answer that can't be read")
+		return nil, errUnreadable
 	}
 	if out.Error != "" {
-		return nil, errors.New("the analysis didn't understand its request")
+		return nil, errUnclear
 	}
-	return &out.Analysis, nil
+	return answer, nil
 }

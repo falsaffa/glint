@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -29,8 +28,7 @@ const (
 type Runner interface {
 	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
-	// LocalNow is the time now on the clock of the connection's time zone.
-	LocalNow(ctx context.Context, connectionID string) (time.Time, error)
+	Clock
 	ValueLister
 }
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -551,6 +552,11 @@ func (s *Store) Share(ctx context.Context, id string, grants []access.Grant) err
 		}
 		return access.SetItemSharing(ctx, tx, auth.CurrentUser(ctx), access.Dashboard, id, o.folderID, o.level, grants)
 	})
+}
+
+// Colors returns the organization's chart colors.
+func (s *Store) Colors(ctx context.Context) (chartcolors.Colors, error) {
+	return chartcolors.Get(ctx, s.pool)
 }
 
 // constraint turns a broken database constraint into an error that says why.

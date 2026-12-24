@@ -181,6 +181,12 @@ func renderRows(m protoreflect.Message) map[string]any {
 	if err != nil {
 		return map[string]any{"note": "Glint couldn't read the result."}
 	}
+	return renderSomeRows(&result, maxRows, maxRowBytes, "Aggregate, filter, or select fewer columns to see all of it.")
+}
+
+// renderSomeRows writes at most this many rows and bytes of them. If it leaves
+// any out, it says how many, and then rest.
+func renderSomeRows(result *glintv1.QueryResult, most, mostBytes int, rest string) map[string]any {
 	columns := make([]string, len(result.Columns))
 	for i, c := range result.Columns {
 		columns[i] = c.Name + " (" + c.Type + ")"
@@ -192,7 +198,7 @@ func renderRows(m protoreflect.Message) map[string]any {
 			values[i] = v.Text
 			size += len(v.GetText()) + 3
 		}
-		if len(rows) == maxRows || size > maxRowBytes {
+		if len(rows) == most || size > mostBytes {
 			break
 		}
 		rows = append(rows, values)
@@ -200,7 +206,7 @@ func renderRows(m protoreflect.Message) map[string]any {
 	out := map[string]any{"columns": columns, "rows": rows, "row_count": len(result.Rows), "duration_ms": result.DurationMs}
 	var notes []string
 	if left := len(result.Rows) - len(rows); left > 0 {
-		notes = append(notes, fmt.Sprintf("Only the first %d of %d rows are here. Aggregate, filter, or select fewer columns to see all of it.", len(rows), len(result.Rows)))
+		notes = append(notes, fmt.Sprintf("Only the first %d of %d rows are here. %s", len(rows), len(result.Rows), rest))
 	}
 	if result.Truncated {
 		notes = append(notes, fmt.Sprintf("The query has more rows: Glint stopped reading after %d.", len(result.Rows)))

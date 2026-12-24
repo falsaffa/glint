@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/mcp.proto.
  */
 export const file_glint_v1_mcp: GenFile = /*@__PURE__*/
-  fileDesc("ChJnbGludC92MS9tY3AucHJvdG8SCGdsaW50LnYxIlYKCU1jcEFjY2VzcxIlCgZlZmZlY3QYASABKA4yEy5nbGludC52MS5NY3BFZmZlY3RIABIYCg5oaWRkZW5fYmVjYXVzZRgCIAEoCUgAQggKBmFjY2VzcypqCglNY3BFZmZlY3QSGgoWTUNQX0VGRkVDVF9VTlNQRUNJRklFRBAAEhQKEE1DUF9FRkZFQ1RfUkVBRFMQARITCg9NQ1BfRUZGRUNUX0FERFMQAhIWChJNQ1BfRUZGRUNUX0NIQU5HRVMQAzpHCgNtY3ASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgLMhMuZ2xpbnQudjEuTWNwQWNjZXNzUgNtY3A6QgoMY2hhcnRfY29uZmlnEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjRhgMgASgIUgtjaGFydENvbmZpZ0I4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("ChJnbGludC92MS9tY3AucHJvdG8SCGdsaW50LnYxIncKCU1jcEFjY2VzcxIlCgZlZmZlY3QYASABKA4yEy5nbGludC52MS5NY3BFZmZlY3RIABIYCg5oaWRkZW5fYmVjYXVzZRgCIAEoCUgAEh8KBHZpZXcYAyABKA4yES5nbGludC52MS5NY3BWaWV3QggKBmFjY2Vzcyo3CgdNY3BWaWV3EhgKFE1DUF9WSUVXX1VOU1BFQ0lGSUVEEAASEgoOTUNQX1ZJRVdfQ0hBUlQQASpqCglNY3BFZmZlY3QSGgoWTUNQX0VGRkVDVF9VTlNQRUNJRklFRBAAEhQKEE1DUF9FRkZFQ1RfUkVBRFMQARITCg9NQ1BfRUZGRUNUX0FERFMQAhIWChJNQ1BfRUZGRUNUX0NIQU5HRVMQAzpHCgNtY3ASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgLMhMuZ2xpbnQudjEuTWNwQWNjZXNzUgNtY3A6QgoMY2hhcnRfY29uZmlnEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjRhgMgASgIUgtjaGFydENvbmZpZ0I4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * @generated from message glint.v1.McpAccess
@@ -38,6 +38,13 @@ export type McpAccess = Message<"glint.v1.McpAccess"> & {
     value: string;
     case: "hiddenBecause";
   } | { case: undefined; value?: undefined };
+
+  /**
+   * What AI apps that support MCP Apps show for the method's answer.
+   *
+   * @generated from field: glint.v1.McpView view = 3;
+   */
+  view: McpView;
 };
 
 /**
@@ -46,6 +53,29 @@ export type McpAccess = Message<"glint.v1.McpAccess"> & {
  */
 export const McpAccessSchema: GenMessage<McpAccess> = /*@__PURE__*/
   messageDesc(file_glint_v1_mcp, 0);
+
+/**
+ * @generated from enum glint.v1.McpView
+ */
+export enum McpView {
+  /**
+   * @generated from enum value: MCP_VIEW_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Glint's own chart. The response has a ShownChart.
+   *
+   * @generated from enum value: MCP_VIEW_CHART = 1;
+   */
+  CHART = 1,
+}
+
+/**
+ * Describes the enum glint.v1.McpView.
+ */
+export const McpViewSchema: GenEnum<McpView> = /*@__PURE__*/
+  enumDesc(file_glint_v1_mcp, 0);
 
 /**
  * @generated from enum glint.v1.McpEffect
@@ -82,7 +112,7 @@ export enum McpEffect {
  * Describes the enum glint.v1.McpEffect.
  */
 export const McpEffectSchema: GenEnum<McpEffect> = /*@__PURE__*/
-  enumDesc(file_glint_v1_mcp, 0);
+  enumDesc(file_glint_v1_mcp, 1);
 
 /**
  * Every method must set this. A test fails if one doesn't.

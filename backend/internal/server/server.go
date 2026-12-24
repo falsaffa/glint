@@ -77,10 +77,18 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 
 // MCP serves AI apps at services.Apps.MCPAddress. Its tools call the same
 // methods as API, and need an access token in place of a session. While an
-// admin has it off, it refuses every request.
-func MCP(a *auth.Auth, services Services, database, queue Check) (http.Handler, error) {
+// admin has it off, it refuses every request. chartView is the page that draws
+// charts in AI apps, from ChartView, or empty without one.
+func MCP(a *auth.Auth, services Services, chartView string, database, queue Check) (http.Handler, error) {
 	apps := services.Apps
-	return mcpserver.New(methods(a, services, database, queue), apps, apps.MCPAddress(), services.Settings.Store.MCPEnabled)
+	return mcpserver.New(methods(a, services, database, queue), apps, apps.MCPAddress(), services.Settings.Store.MCPEnabled, chartView)
+}
+
+// ChartView reads the page that draws charts in AI apps from the built website.
+// It's served over MCP only: on the website, /mcp/ belongs to MCP itself.
+func ChartView(web fs.FS) (string, error) {
+	page, err := fs.ReadFile(web, "mcp/chart.html")
+	return string(page), err
 }
 
 // API serves ConnectRPC, gRPC, and gRPC-Web, plus sign-in and a health check.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"unicode/utf8"
 
@@ -41,6 +42,7 @@ const (
 type Runner interface {
 	charts.TargetFinder
 	charts.ValueLister
+	charts.Clock
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
 }
 
@@ -48,6 +50,8 @@ type Runner interface {
 type Service struct {
 	Store  *Store
 	Runner Runner
+	// BaseURL is the address people open Glint at, for links to charts.
+	BaseURL *url.URL
 }
 
 func toProto(d Dashboard) *glintv1.Dashboard {
@@ -283,36 +287,75 @@ func (s *Service) DeleteDashboard(ctx context.Context, req *connect.Request[glin
 }
 
 func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[glintv1.RunDashboardChartRequest]) (*connect.Response[glintv1.RunDashboardChartResponse], error) {
-	if !validID(req.Msg.DashboardId) {
-		return nil, fail("run dashboard chart", ErrNotFound)
-	}
-	if !validID(req.Msg.ChartId) {
-		return nil, fail("run dashboard chart", ErrChartNotFound)
-	}
-	c, dashboardFilters, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
-	if err != nil {
-		return nil, fail("run dashboard chart", err)
-	}
-	if c.ConnectionID == "" {
-		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
-	}
-	values, message := chartValues(c, dashboardFilters, req.Msg.Filters)
-	if len(req.Msg.ChartFilters) > 0 {
-		values, message = ownValues(c, req.Msg.ChartFilters)
-	}
-	if message != "" {
-		return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Error{
-			Error: &glintv1.QueryError{Message: message},
-		}}), nil
-	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	_, result, queryErr, err := s.run(ctx, "run dashboard chart", req.Msg.DashboardId, req.Msg.ChartId, req.Msg.Filters, req.Msg.ChartFilters)
 	switch {
 	case err != nil:
-		return nil, fail("run dashboard chart", err)
+		return nil, err
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Error{Error: queryErr}}), nil
 	}
 	return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Result{Result: result}}), nil
+}
+
+// run runs one of a dashboard's charts, for someone who can open the dashboard.
+// Its error is ready to return from the API.
+func (s *Service) run(ctx context.Context, action, dashboardID, chartID string, filters, chartFilters []*glintv1.DashboardFilterValue) (Chart, *glintv1.QueryResult, *glintv1.QueryError, error) {
+	if !validID(dashboardID) {
+		return Chart{}, nil, nil, fail(action, ErrNotFound)
+	}
+	if !validID(chartID) {
+		return Chart{}, nil, nil, fail(action, ErrChartNotFound)
+	}
+	c, dashboardFilters, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, dashboardID, chartID)
+	if err != nil {
+		return Chart{}, nil, nil, fail(action, err)
+	}
+	if c.ConnectionID == "" {
+		return Chart{}, nil, nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
+	}
+	values, message := chartValues(c, dashboardFilters, filters)
+	if len(chartFilters) > 0 {
+		values, message = ownValues(c, chartFilters)
+	}
+	if message != "" {
+		return c, nil, &glintv1.QueryError{Message: message}, nil
+	}
+	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	if err != nil {
+		return Chart{}, nil, nil, fail(action, err)
+	}
+	return c, result, queryErr, nil
+}
+
+// ShowDashboardChart runs one of a dashboard's charts, for an AI app to draw.
+func (s *Service) ShowDashboardChart(ctx context.Context, req *connect.Request[glintv1.ShowDashboardChartRequest]) (*connect.Response[glintv1.ShowDashboardChartResponse], error) {
+	const action = "show dashboard chart"
+	c, result, queryErr, err := s.run(ctx, action, req.Msg.DashboardId, req.Msg.ChartId, req.Msg.Filters, nil)
+	switch {
+	case err != nil:
+		return nil, err
+	case queryErr != nil:
+		return connect.NewResponse(&glintv1.ShowDashboardChartResponse{Outcome: &glintv1.ShowDashboardChartResponse_Error{Error: queryErr}}), nil
+	}
+	link := s.BaseURL.JoinPath("dashboards", req.Msg.DashboardId)
+	if values := (url.Values{}); len(req.Msg.Filters) > 0 {
+		// The dashboard's filters are chosen on its own page, not on the chart's.
+		for _, f := range req.Msg.Filters {
+			charts.AddToAddress(values, f.FilterId, f.Value)
+		}
+		link.RawQuery = values.Encode()
+	} else {
+		link = link.JoinPath("charts", c.ID)
+	}
+	colors, err := s.Store.Colors(ctx)
+	if err != nil {
+		return nil, fail(action, err)
+	}
+	shown, err := charts.Shown(ctx, s.Runner, c.ConnectionID, c.Title, c.Config, result, colors, link)
+	if err != nil {
+		return nil, fail(action, err)
+	}
+	return connect.NewResponse(&glintv1.ShowDashboardChartResponse{Outcome: &glintv1.ShowDashboardChartResponse_Chart{Chart: shown}}), nil
 }
 
 func (s *Service) GetDashboardGrants(ctx context.Context, req *connect.Request[glintv1.GetDashboardGrantsRequest]) (*connect.Response[glintv1.GetDashboardGrantsResponse], error) {

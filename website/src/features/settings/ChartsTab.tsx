@@ -22,6 +22,7 @@ import { colorWarnings } from '../../charts/colorWarnings';
 import { maxSeries } from '../../charts/resolve';
 import { suggestColor } from '../../charts/suggestColor';
 import {
+  colorsFrom,
   addColor,
   chartThemes,
   glintColors,
@@ -35,7 +36,7 @@ import {
   type Mode,
 } from '../../charts/theme';
 import { useAppDispatch } from '../../store';
-import { chartColorsSaved, colorsFromProto } from '../session/chartColorsSlice';
+import { chartColorsSaved } from '../session/chartColorsSlice';
 import { ColorField, isHex } from './ColorField';
 import { ColorPreview } from './ColorPreview';
 
@@ -73,7 +74,7 @@ export function ChartsTab() {
   useEffect(() => {
     chartClient.getChartColors({}).then(
       (res) => {
-        const colors = colorsFromProto(res.colors);
+        const colors = colorsFrom(res.colors);
         setSaved(colors);
         setDraft(colors);
       },

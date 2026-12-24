@@ -53,6 +53,7 @@ import {
   runDiscarded,
   runQuery,
   runRequested,
+  shownChartOpened,
   sqlChanged,
   viewChanged,
   type QueryFailure,
@@ -86,11 +87,11 @@ export function QueryPage() {
   const { items, error } = useConnections();
   const role = useRole();
 
-  // Coming here from a saved chart, or a dashboard's, starts a new one. Only on
+  // Coming here from a saved chart, a dashboard's, or an AI app's, starts a new one. Only on
   // arrival: saving here makes a saved chart, and then opens it.
   useEffect(() => {
-    const { saved, editing } = store.getState().query;
-    if (saved || editing) {
+    const { saved, editing, shown } = store.getState().query;
+    if (saved || editing || shown) {
       dispatch(newChartStarted());
     }
   }, [store, dispatch]);
@@ -180,16 +181,7 @@ export function SavedChartPage() {
   }, [chartId, location.key, justSaved, store, dispatch]);
 
   if (failure?.chartId === chartId) {
-    return (
-      <Alert color="red" title="The chart didn’t open" maw={560}>
-        <Stack align="flex-start" gap="sm">
-          <Text size="sm">{failure.message}</Text>
-          <Button component={Link} to="/browse" variant="default" size="xs">
-            Browse charts
-          </Button>
-        </Stack>
-      </Alert>
-    );
+    return <NotOpened message={failure.message} />;
   }
   // Someone who can only view the chart gets neither the editor nor Save.
   if (saved?.id === chartId && !atLeast(saved.access, 'editor')) {
@@ -205,6 +197,81 @@ export function SavedChartPage() {
       onConnectionChange={(id) => dispatch(connectionChanged(id))}
       locked={saved.connectionId !== null && !saved.canQuery}
     />
+  );
+}
+
+/**
+ * A chart an AI app showed the user without saving it, at /shown/{id}. It opens
+ * in the editor as a new chart, and runs at once. The link works for 30 days.
+ */
+export function ShownChartPage() {
+  const { shownId = '' } = useParams();
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const openId = useAppSelector((state) => state.query.shown?.id);
+  const connectionId = useAppSelector((state) => state.query.connectionId);
+  const { items, error } = useConnections();
+  const [failure, setFailure] = useState<{ shownId: string; message: string } | null>(null);
+  const { key } = useLocation();
+
+  useEffect(() => {
+    // Still open, such as after a visit to Browse: it keeps any changes, and runs again.
+    if (store.getState().query.shown?.id === shownId) {
+      dispatch(runRequested());
+      return;
+    }
+    const opening = new AbortController();
+    void (async () => {
+      try {
+        const [{ chart }, { draftFromStored }] = await Promise.all([
+          chartClient.getShownChart({ id: shownId }, { signal: opening.signal }),
+          import('./saving'),
+        ]);
+        if (opening.signal.aborted) {
+          return;
+        }
+        const { name, connectionId, sql, config } = chart!;
+        const opened = draftFromStored(config);
+        if (opened.ok) {
+          dispatch(shownChartOpened({ id: shownId, name, connectionId, sql, draft: opened.draft }));
+        } else {
+          setFailure({ shownId, message: `This chart can’t be opened. ${opened.message}` });
+        }
+      } catch (problem) {
+        if (!opening.signal.aborted) {
+          setFailure({ shownId, message: errorMessage(problem) });
+        }
+      }
+    })();
+    return () => opening.abort();
+  }, [shownId, key, store, dispatch]);
+
+  if (failure?.shownId === shownId) {
+    return <NotOpened message={failure.message} />;
+  }
+  if (items === null || openId !== shownId) {
+    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
+  }
+  return (
+    <Workspace
+      connection={items.find((c) => c.id === connectionId) ?? null}
+      connections={items}
+      onConnectionChange={(id) => dispatch(connectionChanged(id))}
+    />
+  );
+}
+
+/** Why a chart's link doesn't open it. */
+function NotOpened({ message }: { message: string }) {
+  return (
+    <Alert color="red" title="The chart didn’t open" maw={560}>
+      <Stack align="flex-start" gap="sm">
+        <Text size="sm">{message}</Text>
+        <Button component={Link} to="/browse" variant="default" size="xs">
+          Browse charts
+        </Button>
+      </Stack>
+    </Alert>
   );
 }
 
@@ -239,13 +306,13 @@ export function Workspace({
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
-  const { sql, running, view, runOnOpen, saved, editing } = useAppSelector((state) => state.query);
+  const { sql, running, view, runOnOpen, saved, shown, editing } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   // A new chart opens on its database, to choose it and find tables to query. An
-  // existing one, saved or on a dashboard, opens on how it's drawn, unless its
+  // existing one, saved, on a dashboard, or from an AI app, opens on how it's drawn, unless its
   // database was deleted and another must be chosen.
-  const existing = saved !== null || (editing !== null && editing.chartId !== null);
+  const existing = saved !== null || shown !== null || (editing !== null && editing.chartId !== null);
   const [tab, setTab] = useState<LeftTab>(existing && connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();

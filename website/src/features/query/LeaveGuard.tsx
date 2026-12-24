@@ -17,7 +17,7 @@ export function LeaveGuard() {
     const stays =
       nextLocation.pathname === currentLocation.pathname ||
       // A new chart switches database by changing the address.
-      (!state.query.saved && nextLocation.pathname.startsWith('/query'));
+      (!state.query.saved && !state.query.shown && nextLocation.pathname.startsWith('/query'));
     return !stays && hasChanges(state);
   });
 

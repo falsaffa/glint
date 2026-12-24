@@ -418,7 +418,7 @@ func constraint(err error) error {
 		return err
 	}
 	switch {
-	case pgErr.Code == "23503" && pgErr.ConstraintName == "charts_connection_id_fkey":
+	case pgErr.Code == "23503" && (pgErr.ConstraintName == "charts_connection_id_fkey" || pgErr.ConstraintName == "shown_charts_connection_id_fkey"):
 		return ErrNoConnection
 	// A null character, which text and jsonb can't hold.
 	case pgErr.Code == "22021" || pgErr.Code == "22P05":

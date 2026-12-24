@@ -25,11 +25,22 @@ export function configKey(draft: ChartDraft | null): string {
 /**
  * Whether leaving would lose something. For a saved chart, that's a change to
  * its name, description, database, SQL, chart, or filters. For a new one,
- * anything in it. Running the query, switching between table and chart, and
+ * anything in it, or if an AI app's link opened it, a change to it. Running the query, switching between table and chart, and
  * choosing periods for filters don't count.
  */
 export function hasChanges({ query }: RootState): boolean {
-  const { saved } = query;
+  const { saved, shown } = query;
+  if (!saved && shown) {
+    // The link opens it again as it was.
+    return (
+      query.name !== shown.name ||
+      query.description.trim() !== '' ||
+      query.connectionId !== shown.connectionId ||
+      query.sql !== shown.sql ||
+      configKey(query.chart) !== configKey(shown.draft) ||
+      query.filters.list.length > 0
+    );
+  }
   if (!saved) {
     return (
       query.sql.trim() !== '' ||

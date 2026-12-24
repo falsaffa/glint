@@ -22,126 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// The organization's chart colors.
-type ChartColors struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Light *ChartColorSet         `protobuf:"bytes,1,opt,name=light,proto3" json:"light,omitempty"`
-	// Unset when Glint adjusts the light colors for dark mode.
-	Dark          *ChartColorSet `protobuf:"bytes,2,opt,name=dark,proto3" json:"dark,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ChartColors) Reset() {
-	*x = ChartColors{}
-	mi := &file_glint_v1_chart_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ChartColors) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ChartColors) ProtoMessage() {}
-
-func (x *ChartColors) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ChartColors.ProtoReflect.Descriptor instead.
-func (*ChartColors) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *ChartColors) GetLight() *ChartColorSet {
-	if x != nil {
-		return x.Light
-	}
-	return nil
-}
-
-func (x *ChartColors) GetDark() *ChartColorSet {
-	if x != nil {
-		return x.Dark
-	}
-	return nil
-}
-
-// The chart colors for one mode. Each is hex, such as "#12355b", or empty for
-// Glint's own.
-type ChartColorSet struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// From 8 to 50, in the order that series take them. Glint has 8 of its own,
-	// so any after those can't be empty. Both modes have the same number.
-	Palette []string `protobuf:"bytes,1,rep,name=palette,proto3" json:"palette,omitempty"`
-	// For good values, wherever a chart config says "positive".
-	Positive string `protobuf:"bytes,2,opt,name=positive,proto3" json:"positive,omitempty"`
-	// For bad values, wherever a chart config says "negative".
-	Negative      string `protobuf:"bytes,3,opt,name=negative,proto3" json:"negative,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ChartColorSet) Reset() {
-	*x = ChartColorSet{}
-	mi := &file_glint_v1_chart_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ChartColorSet) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ChartColorSet) ProtoMessage() {}
-
-func (x *ChartColorSet) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ChartColorSet.ProtoReflect.Descriptor instead.
-func (*ChartColorSet) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *ChartColorSet) GetPalette() []string {
-	if x != nil {
-		return x.Palette
-	}
-	return nil
-}
-
-func (x *ChartColorSet) GetPositive() string {
-	if x != nil {
-		return x.Positive
-	}
-	return ""
-}
-
-func (x *ChartColorSet) GetNegative() string {
-	if x != nil {
-		return x.Negative
-	}
-	return ""
-}
-
 type GetChartColorsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -150,7 +30,7 @@ type GetChartColorsRequest struct {
 
 func (x *GetChartColorsRequest) Reset() {
 	*x = GetChartColorsRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[2]
+	mi := &file_glint_v1_chart_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -162,7 +42,7 @@ func (x *GetChartColorsRequest) String() string {
 func (*GetChartColorsRequest) ProtoMessage() {}
 
 func (x *GetChartColorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[2]
+	mi := &file_glint_v1_chart_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -175,7 +55,7 @@ func (x *GetChartColorsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChartColorsRequest.ProtoReflect.Descriptor instead.
 func (*GetChartColorsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{2}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{0}
 }
 
 type GetChartColorsResponse struct {
@@ -187,7 +67,7 @@ type GetChartColorsResponse struct {
 
 func (x *GetChartColorsResponse) Reset() {
 	*x = GetChartColorsResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[3]
+	mi := &file_glint_v1_chart_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -199,7 +79,7 @@ func (x *GetChartColorsResponse) String() string {
 func (*GetChartColorsResponse) ProtoMessage() {}
 
 func (x *GetChartColorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[3]
+	mi := &file_glint_v1_chart_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -212,7 +92,7 @@ func (x *GetChartColorsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChartColorsResponse.ProtoReflect.Descriptor instead.
 func (*GetChartColorsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *GetChartColorsResponse) GetColors() *ChartColors {
@@ -256,7 +136,7 @@ type Chart struct {
 
 func (x *Chart) Reset() {
 	*x = Chart{}
-	mi := &file_glint_v1_chart_proto_msgTypes[4]
+	mi := &file_glint_v1_chart_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -268,7 +148,7 @@ func (x *Chart) String() string {
 func (*Chart) ProtoMessage() {}
 
 func (x *Chart) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[4]
+	mi := &file_glint_v1_chart_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -281,7 +161,7 @@ func (x *Chart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Chart.ProtoReflect.Descriptor instead.
 func (*Chart) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{4}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Chart) GetId() string {
@@ -414,7 +294,7 @@ type ChartSummary struct {
 
 func (x *ChartSummary) Reset() {
 	*x = ChartSummary{}
-	mi := &file_glint_v1_chart_proto_msgTypes[5]
+	mi := &file_glint_v1_chart_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +306,7 @@ func (x *ChartSummary) String() string {
 func (*ChartSummary) ProtoMessage() {}
 
 func (x *ChartSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[5]
+	mi := &file_glint_v1_chart_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +319,7 @@ func (x *ChartSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChartSummary.ProtoReflect.Descriptor instead.
 func (*ChartSummary) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ChartSummary) GetId() string {
@@ -508,7 +388,7 @@ type ChartInput struct {
 
 func (x *ChartInput) Reset() {
 	*x = ChartInput{}
-	mi := &file_glint_v1_chart_proto_msgTypes[6]
+	mi := &file_glint_v1_chart_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +400,7 @@ func (x *ChartInput) String() string {
 func (*ChartInput) ProtoMessage() {}
 
 func (x *ChartInput) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[6]
+	mi := &file_glint_v1_chart_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,7 +413,7 @@ func (x *ChartInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChartInput.ProtoReflect.Descriptor instead.
 func (*ChartInput) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ChartInput) GetName() string {
@@ -587,7 +467,7 @@ type GetChartRequest struct {
 
 func (x *GetChartRequest) Reset() {
 	*x = GetChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[7]
+	mi := &file_glint_v1_chart_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +479,7 @@ func (x *GetChartRequest) String() string {
 func (*GetChartRequest) ProtoMessage() {}
 
 func (x *GetChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[7]
+	mi := &file_glint_v1_chart_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -612,7 +492,7 @@ func (x *GetChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChartRequest.ProtoReflect.Descriptor instead.
 func (*GetChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetChartRequest) GetId() string {
@@ -631,7 +511,7 @@ type GetChartResponse struct {
 
 func (x *GetChartResponse) Reset() {
 	*x = GetChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[8]
+	mi := &file_glint_v1_chart_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +523,7 @@ func (x *GetChartResponse) String() string {
 func (*GetChartResponse) ProtoMessage() {}
 
 func (x *GetChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[8]
+	mi := &file_glint_v1_chart_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +536,7 @@ func (x *GetChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChartResponse.ProtoReflect.Descriptor instead.
 func (*GetChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetChartResponse) GetChart() *Chart {
@@ -675,7 +555,7 @@ type ListChartsRequest struct {
 
 func (x *ListChartsRequest) Reset() {
 	*x = ListChartsRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[9]
+	mi := &file_glint_v1_chart_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -687,7 +567,7 @@ func (x *ListChartsRequest) String() string {
 func (*ListChartsRequest) ProtoMessage() {}
 
 func (x *ListChartsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[9]
+	mi := &file_glint_v1_chart_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -700,7 +580,7 @@ func (x *ListChartsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChartsRequest.ProtoReflect.Descriptor instead.
 func (*ListChartsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListChartsRequest) GetFolderId() string {
@@ -720,7 +600,7 @@ type ListChartsResponse struct {
 
 func (x *ListChartsResponse) Reset() {
 	*x = ListChartsResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[10]
+	mi := &file_glint_v1_chart_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -732,7 +612,7 @@ func (x *ListChartsResponse) String() string {
 func (*ListChartsResponse) ProtoMessage() {}
 
 func (x *ListChartsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[10]
+	mi := &file_glint_v1_chart_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,7 +625,7 @@ func (x *ListChartsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChartsResponse.ProtoReflect.Descriptor instead.
 func (*ListChartsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListChartsResponse) GetCharts() []*ChartSummary {
@@ -772,7 +652,7 @@ type CreateChartRequest struct {
 
 func (x *CreateChartRequest) Reset() {
 	*x = CreateChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[11]
+	mi := &file_glint_v1_chart_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +664,7 @@ func (x *CreateChartRequest) String() string {
 func (*CreateChartRequest) ProtoMessage() {}
 
 func (x *CreateChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[11]
+	mi := &file_glint_v1_chart_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +677,7 @@ func (x *CreateChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChartRequest.ProtoReflect.Descriptor instead.
 func (*CreateChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateChartRequest) GetFolderId() string {
@@ -823,7 +703,7 @@ type CreateChartResponse struct {
 
 func (x *CreateChartResponse) Reset() {
 	*x = CreateChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[12]
+	mi := &file_glint_v1_chart_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -835,7 +715,7 @@ func (x *CreateChartResponse) String() string {
 func (*CreateChartResponse) ProtoMessage() {}
 
 func (x *CreateChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[12]
+	mi := &file_glint_v1_chart_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -848,7 +728,7 @@ func (x *CreateChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChartResponse.ProtoReflect.Descriptor instead.
 func (*CreateChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateChartResponse) GetChart() *Chart {
@@ -870,7 +750,7 @@ type UpdateChartRequest struct {
 
 func (x *UpdateChartRequest) Reset() {
 	*x = UpdateChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[13]
+	mi := &file_glint_v1_chart_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -882,7 +762,7 @@ func (x *UpdateChartRequest) String() string {
 func (*UpdateChartRequest) ProtoMessage() {}
 
 func (x *UpdateChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[13]
+	mi := &file_glint_v1_chart_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -895,7 +775,7 @@ func (x *UpdateChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChartRequest.ProtoReflect.Descriptor instead.
 func (*UpdateChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateChartRequest) GetId() string {
@@ -928,7 +808,7 @@ type UpdateChartResponse struct {
 
 func (x *UpdateChartResponse) Reset() {
 	*x = UpdateChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[14]
+	mi := &file_glint_v1_chart_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -940,7 +820,7 @@ func (x *UpdateChartResponse) String() string {
 func (*UpdateChartResponse) ProtoMessage() {}
 
 func (x *UpdateChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[14]
+	mi := &file_glint_v1_chart_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -953,7 +833,7 @@ func (x *UpdateChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChartResponse.ProtoReflect.Descriptor instead.
 func (*UpdateChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{14}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateChartResponse) GetChart() *Chart {
@@ -973,7 +853,7 @@ type RenameChartRequest struct {
 
 func (x *RenameChartRequest) Reset() {
 	*x = RenameChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[15]
+	mi := &file_glint_v1_chart_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -985,7 +865,7 @@ func (x *RenameChartRequest) String() string {
 func (*RenameChartRequest) ProtoMessage() {}
 
 func (x *RenameChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[15]
+	mi := &file_glint_v1_chart_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -998,7 +878,7 @@ func (x *RenameChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameChartRequest.ProtoReflect.Descriptor instead.
 func (*RenameChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{15}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RenameChartRequest) GetId() string {
@@ -1024,7 +904,7 @@ type RenameChartResponse struct {
 
 func (x *RenameChartResponse) Reset() {
 	*x = RenameChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[16]
+	mi := &file_glint_v1_chart_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +916,7 @@ func (x *RenameChartResponse) String() string {
 func (*RenameChartResponse) ProtoMessage() {}
 
 func (x *RenameChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[16]
+	mi := &file_glint_v1_chart_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +929,7 @@ func (x *RenameChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameChartResponse.ProtoReflect.Descriptor instead.
 func (*RenameChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{16}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RenameChartResponse) GetChart() *Chart {
@@ -1069,7 +949,7 @@ type MoveChartRequest struct {
 
 func (x *MoveChartRequest) Reset() {
 	*x = MoveChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[17]
+	mi := &file_glint_v1_chart_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +961,7 @@ func (x *MoveChartRequest) String() string {
 func (*MoveChartRequest) ProtoMessage() {}
 
 func (x *MoveChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[17]
+	mi := &file_glint_v1_chart_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +974,7 @@ func (x *MoveChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveChartRequest.ProtoReflect.Descriptor instead.
 func (*MoveChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{17}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MoveChartRequest) GetId() string {
@@ -1120,7 +1000,7 @@ type MoveChartResponse struct {
 
 func (x *MoveChartResponse) Reset() {
 	*x = MoveChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[18]
+	mi := &file_glint_v1_chart_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1132,7 +1012,7 @@ func (x *MoveChartResponse) String() string {
 func (*MoveChartResponse) ProtoMessage() {}
 
 func (x *MoveChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[18]
+	mi := &file_glint_v1_chart_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1145,7 +1025,7 @@ func (x *MoveChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveChartResponse.ProtoReflect.Descriptor instead.
 func (*MoveChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{18}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MoveChartResponse) GetChart() *Chart {
@@ -1164,7 +1044,7 @@ type DeleteChartRequest struct {
 
 func (x *DeleteChartRequest) Reset() {
 	*x = DeleteChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[19]
+	mi := &file_glint_v1_chart_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1176,7 +1056,7 @@ func (x *DeleteChartRequest) String() string {
 func (*DeleteChartRequest) ProtoMessage() {}
 
 func (x *DeleteChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[19]
+	mi := &file_glint_v1_chart_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1189,7 +1069,7 @@ func (x *DeleteChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChartRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{19}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteChartRequest) GetId() string {
@@ -1207,7 +1087,7 @@ type DeleteChartResponse struct {
 
 func (x *DeleteChartResponse) Reset() {
 	*x = DeleteChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[20]
+	mi := &file_glint_v1_chart_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +1099,7 @@ func (x *DeleteChartResponse) String() string {
 func (*DeleteChartResponse) ProtoMessage() {}
 
 func (x *DeleteChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[20]
+	mi := &file_glint_v1_chart_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +1112,7 @@ func (x *DeleteChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChartResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{20}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{18}
 }
 
 type CountChartsRequest struct {
@@ -1244,7 +1124,7 @@ type CountChartsRequest struct {
 
 func (x *CountChartsRequest) Reset() {
 	*x = CountChartsRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[21]
+	mi := &file_glint_v1_chart_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1256,7 +1136,7 @@ func (x *CountChartsRequest) String() string {
 func (*CountChartsRequest) ProtoMessage() {}
 
 func (x *CountChartsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[21]
+	mi := &file_glint_v1_chart_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1269,7 +1149,7 @@ func (x *CountChartsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountChartsRequest.ProtoReflect.Descriptor instead.
 func (*CountChartsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{21}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CountChartsRequest) GetConnectionId() string {
@@ -1288,7 +1168,7 @@ type CountChartsResponse struct {
 
 func (x *CountChartsResponse) Reset() {
 	*x = CountChartsResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[22]
+	mi := &file_glint_v1_chart_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1300,7 +1180,7 @@ func (x *CountChartsResponse) String() string {
 func (*CountChartsResponse) ProtoMessage() {}
 
 func (x *CountChartsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[22]
+	mi := &file_glint_v1_chart_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1313,7 +1193,7 @@ func (x *CountChartsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountChartsResponse.ProtoReflect.Descriptor instead.
 func (*CountChartsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{22}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CountChartsResponse) GetCount() int64 {
@@ -1333,7 +1213,7 @@ type RunChartRequest struct {
 
 func (x *RunChartRequest) Reset() {
 	*x = RunChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[23]
+	mi := &file_glint_v1_chart_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1345,7 +1225,7 @@ func (x *RunChartRequest) String() string {
 func (*RunChartRequest) ProtoMessage() {}
 
 func (x *RunChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[23]
+	mi := &file_glint_v1_chart_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1238,7 @@ func (x *RunChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunChartRequest.ProtoReflect.Descriptor instead.
 func (*RunChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{23}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RunChartRequest) GetChartId() string {
@@ -1394,7 +1274,7 @@ type ChartFilterValue struct {
 
 func (x *ChartFilterValue) Reset() {
 	*x = ChartFilterValue{}
-	mi := &file_glint_v1_chart_proto_msgTypes[24]
+	mi := &file_glint_v1_chart_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1406,7 +1286,7 @@ func (x *ChartFilterValue) String() string {
 func (*ChartFilterValue) ProtoMessage() {}
 
 func (x *ChartFilterValue) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[24]
+	mi := &file_glint_v1_chart_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1419,7 +1299,7 @@ func (x *ChartFilterValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChartFilterValue.ProtoReflect.Descriptor instead.
 func (*ChartFilterValue) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{24}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ChartFilterValue) GetFilterId() string {
@@ -1528,7 +1408,7 @@ type RunChartResponse struct {
 
 func (x *RunChartResponse) Reset() {
 	*x = RunChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[25]
+	mi := &file_glint_v1_chart_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1540,7 +1420,7 @@ func (x *RunChartResponse) String() string {
 func (*RunChartResponse) ProtoMessage() {}
 
 func (x *RunChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[25]
+	mi := &file_glint_v1_chart_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1553,7 +1433,7 @@ func (x *RunChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunChartResponse.ProtoReflect.Descriptor instead.
 func (*RunChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{25}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RunChartResponse) GetOutcome() isRunChartResponse_Outcome {
@@ -1620,7 +1500,7 @@ type AnalyzeChartRequest struct {
 
 func (x *AnalyzeChartRequest) Reset() {
 	*x = AnalyzeChartRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[26]
+	mi := &file_glint_v1_chart_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1632,7 +1512,7 @@ func (x *AnalyzeChartRequest) String() string {
 func (*AnalyzeChartRequest) ProtoMessage() {}
 
 func (x *AnalyzeChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[26]
+	mi := &file_glint_v1_chart_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1645,7 +1525,7 @@ func (x *AnalyzeChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeChartRequest.ProtoReflect.Descriptor instead.
 func (*AnalyzeChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{26}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AnalyzeChartRequest) GetChartId() string {
@@ -1703,7 +1583,7 @@ type AnalyzeChartResponse struct {
 
 func (x *AnalyzeChartResponse) Reset() {
 	*x = AnalyzeChartResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[27]
+	mi := &file_glint_v1_chart_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1715,7 +1595,7 @@ func (x *AnalyzeChartResponse) String() string {
 func (*AnalyzeChartResponse) ProtoMessage() {}
 
 func (x *AnalyzeChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[27]
+	mi := &file_glint_v1_chart_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1728,7 +1608,7 @@ func (x *AnalyzeChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeChartResponse.ProtoReflect.Descriptor instead.
 func (*AnalyzeChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{27}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AnalyzeChartResponse) GetOutcome() isAnalyzeChartResponse_Outcome {
@@ -1772,6 +1652,383 @@ func (*AnalyzeChartResponse_Analysis) isAnalyzeChartResponse_Outcome() {}
 
 func (*AnalyzeChartResponse_Error) isAnalyzeChartResponse_Outcome() {}
 
+type ShowChartRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChartId       string                 `protobuf:"bytes,1,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
+	Filters       []*ChartFilterValue    `protobuf:"bytes,2,rep,name=filters,proto3" json:"filters,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShowChartRequest) Reset() {
+	*x = ShowChartRequest{}
+	mi := &file_glint_v1_chart_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShowChartRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShowChartRequest) ProtoMessage() {}
+
+func (x *ShowChartRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_chart_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShowChartRequest.ProtoReflect.Descriptor instead.
+func (*ShowChartRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ShowChartRequest) GetChartId() string {
+	if x != nil {
+		return x.ChartId
+	}
+	return ""
+}
+
+func (x *ShowChartRequest) GetFilters() []*ChartFilterValue {
+	if x != nil {
+		return x.Filters
+	}
+	return nil
+}
+
+type ShowChartResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Outcome:
+	//
+	//	*ShowChartResponse_Chart
+	//	*ShowChartResponse_Error
+	Outcome       isShowChartResponse_Outcome `protobuf_oneof:"outcome"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShowChartResponse) Reset() {
+	*x = ShowChartResponse{}
+	mi := &file_glint_v1_chart_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShowChartResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShowChartResponse) ProtoMessage() {}
+
+func (x *ShowChartResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_chart_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShowChartResponse.ProtoReflect.Descriptor instead.
+func (*ShowChartResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ShowChartResponse) GetOutcome() isShowChartResponse_Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+func (x *ShowChartResponse) GetChart() *ShownChart {
+	if x != nil {
+		if x, ok := x.Outcome.(*ShowChartResponse_Chart); ok {
+			return x.Chart
+		}
+	}
+	return nil
+}
+
+func (x *ShowChartResponse) GetError() *QueryError {
+	if x != nil {
+		if x, ok := x.Outcome.(*ShowChartResponse_Error); ok {
+			return x.Error
+		}
+	}
+	return nil
+}
+
+type isShowChartResponse_Outcome interface {
+	isShowChartResponse_Outcome()
+}
+
+type ShowChartResponse_Chart struct {
+	Chart *ShownChart `protobuf:"bytes,1,opt,name=chart,proto3,oneof"`
+}
+
+type ShowChartResponse_Error struct {
+	Error *QueryError `protobuf:"bytes,2,opt,name=error,proto3,oneof"`
+}
+
+func (*ShowChartResponse_Chart) isShowChartResponse_Outcome() {}
+
+func (*ShowChartResponse_Error) isShowChartResponse_Outcome() {}
+
+type ShowNewChartRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A short title that says what the chart shows.
+	Name         string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	// One read-only statement. Aggregate in it, so that it returns only what the
+	// chart draws.
+	Sql string `protobuf:"bytes,3,opt,name=sql,proto3" json:"sql,omitempty"`
+	// Its columns must be ones the SQL returns.
+	Config        string `protobuf:"bytes,4,opt,name=config,proto3" json:"config,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShowNewChartRequest) Reset() {
+	*x = ShowNewChartRequest{}
+	mi := &file_glint_v1_chart_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShowNewChartRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShowNewChartRequest) ProtoMessage() {}
+
+func (x *ShowNewChartRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_chart_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShowNewChartRequest.ProtoReflect.Descriptor instead.
+func (*ShowNewChartRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ShowNewChartRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ShowNewChartRequest) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *ShowNewChartRequest) GetSql() string {
+	if x != nil {
+		return x.Sql
+	}
+	return ""
+}
+
+func (x *ShowNewChartRequest) GetConfig() string {
+	if x != nil {
+		return x.Config
+	}
+	return ""
+}
+
+type ShowNewChartResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Outcome:
+	//
+	//	*ShowNewChartResponse_Chart
+	//	*ShowNewChartResponse_Error
+	Outcome       isShowNewChartResponse_Outcome `protobuf_oneof:"outcome"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShowNewChartResponse) Reset() {
+	*x = ShowNewChartResponse{}
+	mi := &file_glint_v1_chart_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShowNewChartResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShowNewChartResponse) ProtoMessage() {}
+
+func (x *ShowNewChartResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_chart_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShowNewChartResponse.ProtoReflect.Descriptor instead.
+func (*ShowNewChartResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ShowNewChartResponse) GetOutcome() isShowNewChartResponse_Outcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+func (x *ShowNewChartResponse) GetChart() *ShownChart {
+	if x != nil {
+		if x, ok := x.Outcome.(*ShowNewChartResponse_Chart); ok {
+			return x.Chart
+		}
+	}
+	return nil
+}
+
+func (x *ShowNewChartResponse) GetError() *QueryError {
+	if x != nil {
+		if x, ok := x.Outcome.(*ShowNewChartResponse_Error); ok {
+			return x.Error
+		}
+	}
+	return nil
+}
+
+type isShowNewChartResponse_Outcome interface {
+	isShowNewChartResponse_Outcome()
+}
+
+type ShowNewChartResponse_Chart struct {
+	Chart *ShownChart `protobuf:"bytes,1,opt,name=chart,proto3,oneof"`
+}
+
+type ShowNewChartResponse_Error struct {
+	Error *QueryError `protobuf:"bytes,2,opt,name=error,proto3,oneof"`
+}
+
+func (*ShowNewChartResponse_Chart) isShowNewChartResponse_Outcome() {}
+
+func (*ShowNewChartResponse_Error) isShowNewChartResponse_Outcome() {}
+
+type GetShownChartRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShownChartRequest) Reset() {
+	*x = GetShownChartRequest{}
+	mi := &file_glint_v1_chart_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShownChartRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShownChartRequest) ProtoMessage() {}
+
+func (x *GetShownChartRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_chart_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShownChartRequest.ProtoReflect.Descriptor instead.
+func (*GetShownChartRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetShownChartRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetShownChartResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// It has no description or filters.
+	Chart         *ChartInput `protobuf:"bytes,1,opt,name=chart,proto3" json:"chart,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShownChartResponse) Reset() {
+	*x = GetShownChartResponse{}
+	mi := &file_glint_v1_chart_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShownChartResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShownChartResponse) ProtoMessage() {}
+
+func (x *GetShownChartResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_chart_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShownChartResponse.ProtoReflect.Descriptor instead.
+func (*GetShownChartResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetShownChartResponse) GetChart() *ChartInput {
+	if x != nil {
+		return x.Chart
+	}
+	return nil
+}
+
 type ListChartFilterValuesRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	ChartId string                 `protobuf:"bytes,1,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
@@ -1783,7 +2040,7 @@ type ListChartFilterValuesRequest struct {
 
 func (x *ListChartFilterValuesRequest) Reset() {
 	*x = ListChartFilterValuesRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[28]
+	mi := &file_glint_v1_chart_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +2052,7 @@ func (x *ListChartFilterValuesRequest) String() string {
 func (*ListChartFilterValuesRequest) ProtoMessage() {}
 
 func (x *ListChartFilterValuesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[28]
+	mi := &file_glint_v1_chart_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +2065,7 @@ func (x *ListChartFilterValuesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChartFilterValuesRequest.ProtoReflect.Descriptor instead.
 func (*ListChartFilterValuesRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{28}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListChartFilterValuesRequest) GetChartId() string {
@@ -1837,7 +2094,7 @@ type ListChartFilterValuesResponse struct {
 
 func (x *ListChartFilterValuesResponse) Reset() {
 	*x = ListChartFilterValuesResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[29]
+	mi := &file_glint_v1_chart_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +2106,7 @@ func (x *ListChartFilterValuesResponse) String() string {
 func (*ListChartFilterValuesResponse) ProtoMessage() {}
 
 func (x *ListChartFilterValuesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[29]
+	mi := &file_glint_v1_chart_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,7 +2119,7 @@ func (x *ListChartFilterValuesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChartFilterValuesResponse.ProtoReflect.Descriptor instead.
 func (*ListChartFilterValuesResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{29}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListChartFilterValuesResponse) GetValues() []string {
@@ -1895,7 +2152,7 @@ type GetChartGrantsRequest struct {
 
 func (x *GetChartGrantsRequest) Reset() {
 	*x = GetChartGrantsRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[30]
+	mi := &file_glint_v1_chart_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +2164,7 @@ func (x *GetChartGrantsRequest) String() string {
 func (*GetChartGrantsRequest) ProtoMessage() {}
 
 func (x *GetChartGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[30]
+	mi := &file_glint_v1_chart_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1920,7 +2177,7 @@ func (x *GetChartGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChartGrantsRequest.ProtoReflect.Descriptor instead.
 func (*GetChartGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{30}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetChartGrantsRequest) GetChartId() string {
@@ -1939,7 +2196,7 @@ type GetChartGrantsResponse struct {
 
 func (x *GetChartGrantsResponse) Reset() {
 	*x = GetChartGrantsResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[31]
+	mi := &file_glint_v1_chart_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1951,7 +2208,7 @@ func (x *GetChartGrantsResponse) String() string {
 func (*GetChartGrantsResponse) ProtoMessage() {}
 
 func (x *GetChartGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[31]
+	mi := &file_glint_v1_chart_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1964,7 +2221,7 @@ func (x *GetChartGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChartGrantsResponse.ProtoReflect.Descriptor instead.
 func (*GetChartGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{31}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetChartGrantsResponse) GetSharing() *ItemSharing {
@@ -1985,7 +2242,7 @@ type SetChartGrantsRequest struct {
 
 func (x *SetChartGrantsRequest) Reset() {
 	*x = SetChartGrantsRequest{}
-	mi := &file_glint_v1_chart_proto_msgTypes[32]
+	mi := &file_glint_v1_chart_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1997,7 +2254,7 @@ func (x *SetChartGrantsRequest) String() string {
 func (*SetChartGrantsRequest) ProtoMessage() {}
 
 func (x *SetChartGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[32]
+	mi := &file_glint_v1_chart_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2010,7 +2267,7 @@ func (x *SetChartGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChartGrantsRequest.ProtoReflect.Descriptor instead.
 func (*SetChartGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{32}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetChartGrantsRequest) GetChartId() string {
@@ -2035,7 +2292,7 @@ type SetChartGrantsResponse struct {
 
 func (x *SetChartGrantsResponse) Reset() {
 	*x = SetChartGrantsResponse{}
-	mi := &file_glint_v1_chart_proto_msgTypes[33]
+	mi := &file_glint_v1_chart_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +2304,7 @@ func (x *SetChartGrantsResponse) String() string {
 func (*SetChartGrantsResponse) ProtoMessage() {}
 
 func (x *SetChartGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_chart_proto_msgTypes[33]
+	mi := &file_glint_v1_chart_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,21 +2317,14 @@ func (x *SetChartGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChartGrantsResponse.ProtoReflect.Descriptor instead.
 func (*SetChartGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_chart_proto_rawDescGZIP(), []int{33}
+	return file_glint_v1_chart_proto_rawDescGZIP(), []int{37}
 }
 
 var File_glint_v1_chart_proto protoreflect.FileDescriptor
 
 const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x17glint/v1/analysis.proto\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"i\n" +
-	"\vChartColors\x12-\n" +
-	"\x05light\x18\x01 \x01(\v2\x17.glint.v1.ChartColorSetR\x05light\x12+\n" +
-	"\x04dark\x18\x02 \x01(\v2\x17.glint.v1.ChartColorSetR\x04dark\"a\n" +
-	"\rChartColorSet\x12\x18\n" +
-	"\apalette\x18\x01 \x03(\tR\apalette\x12\x1a\n" +
-	"\bpositive\x18\x02 \x01(\tR\bpositive\x12\x1a\n" +
-	"\bnegative\x18\x03 \x01(\tR\bnegative\"\x17\n" +
+	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x17glint/v1/analysis.proto\x1a\x1bglint/v1/chart_colors.proto\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1aglint/v1/shown_chart.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
 	"\x15GetChartColorsRequest\"G\n" +
 	"\x16GetChartColorsResponse\x12-\n" +
 	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xc8\x04\n" +
@@ -2184,7 +2434,27 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x14AnalyzeChartResponse\x125\n" +
 	"\banalysis\x18\x01 \x01(\v2\x17.glint.v1.ChartAnalysisH\x00R\banalysis\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
-	"\aoutcome\"Q\n" +
+	"\aoutcome\"c\n" +
+	"\x10ShowChartRequest\x12\x19\n" +
+	"\bchart_id\x18\x01 \x01(\tR\achartId\x124\n" +
+	"\afilters\x18\x02 \x03(\v2\x1a.glint.v1.ChartFilterValueR\afilters\"z\n" +
+	"\x11ShowChartResponse\x12,\n" +
+	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ShownChartH\x00R\x05chart\x12,\n" +
+	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
+	"\aoutcome\"~\n" +
+	"\x13ShowNewChartRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
+	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x10\n" +
+	"\x03sql\x18\x03 \x01(\tR\x03sql\x12\x1c\n" +
+	"\x06config\x18\x04 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\"}\n" +
+	"\x14ShowNewChartResponse\x12,\n" +
+	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ShownChartH\x00R\x05chart\x12,\n" +
+	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
+	"\aoutcome\"&\n" +
+	"\x14GetShownChartRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"C\n" +
+	"\x15GetShownChartResponse\x12*\n" +
+	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ChartInputR\x05chart\"Q\n" +
 	"\x1cListChartFilterValuesRequest\x12\x19\n" +
 	"\bchart_id\x18\x01 \x01(\tR\achartId\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\"l\n" +
@@ -2200,8 +2470,7 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x15SetChartGrantsRequest\x12\x19\n" +
 	"\bchart_id\x18\x01 \x01(\tR\achartId\x12-\n" +
 	"\x06grants\x18\x02 \x03(\v2\x15.glint.v1.FolderGrantR\x06grants\"\x18\n" +
-	"\x16SetChartGrantsResponse2\xbd\n" +
-	"\n" +
+	"\x16SetChartGrantsResponse2\x9a\r\n" +
 	"\fChartService\x12I\n" +
 	"\bGetChart\x12\x19.glint.v1.GetChartRequest\x1a\x1a.glint.v1.GetChartResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
@@ -2215,7 +2484,10 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x0eSetChartGrants\x12\x1f.glint.v1.SetChartGrantsRequest\x1a .glint.v1.SetChartGrantsResponse\"0\x8a\xb5\x18,\x12*Only people decide who has access to what.\x12R\n" +
 	"\vCountCharts\x12\x1c.glint.v1.CountChartsRequest\x1a\x1d.glint.v1.CountChartsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12I\n" +
 	"\bRunChart\x12\x19.glint.v1.RunChartRequest\x1a\x1a.glint.v1.RunChartResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12U\n" +
-	"\fAnalyzeChart\x12\x1d.glint.v1.AnalyzeChartRequest\x1a\x1e.glint.v1.AnalyzeChartResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12p\n" +
+	"\fAnalyzeChart\x12\x1d.glint.v1.AnalyzeChartRequest\x1a\x1e.glint.v1.AnalyzeChartResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12N\n" +
+	"\tShowChart\x12\x1a.glint.v1.ShowChartRequest\x1a\x1b.glint.v1.ShowChartResponse\"\b\x8a\xb5\x18\x04\x18\x01\b\x01\x12W\n" +
+	"\fShowNewChart\x12\x1d.glint.v1.ShowNewChartRequest\x1a\x1e.glint.v1.ShowNewChartResponse\"\b\x8a\xb5\x18\x04\x18\x01\b\x01\x12\xb1\x01\n" +
+	"\rGetShownChart\x12\x1e.glint.v1.GetShownChartRequest\x1a\x1f.glint.v1.GetShownChartResponse\"_\x8a\xb5\x18[\x12YIt opens a link on the website. The AI app that made the chart already has what it holds.\x12p\n" +
 	"\x15ListChartFilterValues\x12&.glint.v1.ListChartFilterValuesRequest\x1a'.glint.v1.ListChartFilterValuesResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\xa5\x01\n" +
 	"\x0eGetChartColors\x12\x1f.glint.v1.GetChartColorsRequest\x1a .glint.v1.GetChartColorsResponse\"P\x8a\xb5\x18L\x12JCharts use these colors without being told, so an AI app never needs them.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
@@ -2231,125 +2503,141 @@ func file_glint_v1_chart_proto_rawDescGZIP() []byte {
 	return file_glint_v1_chart_proto_rawDescData
 }
 
-var file_glint_v1_chart_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_glint_v1_chart_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_glint_v1_chart_proto_goTypes = []any{
-	(*ChartColors)(nil),                   // 0: glint.v1.ChartColors
-	(*ChartColorSet)(nil),                 // 1: glint.v1.ChartColorSet
-	(*GetChartColorsRequest)(nil),         // 2: glint.v1.GetChartColorsRequest
-	(*GetChartColorsResponse)(nil),        // 3: glint.v1.GetChartColorsResponse
-	(*Chart)(nil),                         // 4: glint.v1.Chart
-	(*ChartSummary)(nil),                  // 5: glint.v1.ChartSummary
-	(*ChartInput)(nil),                    // 6: glint.v1.ChartInput
-	(*GetChartRequest)(nil),               // 7: glint.v1.GetChartRequest
-	(*GetChartResponse)(nil),              // 8: glint.v1.GetChartResponse
-	(*ListChartsRequest)(nil),             // 9: glint.v1.ListChartsRequest
-	(*ListChartsResponse)(nil),            // 10: glint.v1.ListChartsResponse
-	(*CreateChartRequest)(nil),            // 11: glint.v1.CreateChartRequest
-	(*CreateChartResponse)(nil),           // 12: glint.v1.CreateChartResponse
-	(*UpdateChartRequest)(nil),            // 13: glint.v1.UpdateChartRequest
-	(*UpdateChartResponse)(nil),           // 14: glint.v1.UpdateChartResponse
-	(*RenameChartRequest)(nil),            // 15: glint.v1.RenameChartRequest
-	(*RenameChartResponse)(nil),           // 16: glint.v1.RenameChartResponse
-	(*MoveChartRequest)(nil),              // 17: glint.v1.MoveChartRequest
-	(*MoveChartResponse)(nil),             // 18: glint.v1.MoveChartResponse
-	(*DeleteChartRequest)(nil),            // 19: glint.v1.DeleteChartRequest
-	(*DeleteChartResponse)(nil),           // 20: glint.v1.DeleteChartResponse
-	(*CountChartsRequest)(nil),            // 21: glint.v1.CountChartsRequest
-	(*CountChartsResponse)(nil),           // 22: glint.v1.CountChartsResponse
-	(*RunChartRequest)(nil),               // 23: glint.v1.RunChartRequest
-	(*ChartFilterValue)(nil),              // 24: glint.v1.ChartFilterValue
-	(*RunChartResponse)(nil),              // 25: glint.v1.RunChartResponse
-	(*AnalyzeChartRequest)(nil),           // 26: glint.v1.AnalyzeChartRequest
-	(*AnalyzeChartResponse)(nil),          // 27: glint.v1.AnalyzeChartResponse
-	(*ListChartFilterValuesRequest)(nil),  // 28: glint.v1.ListChartFilterValuesRequest
-	(*ListChartFilterValuesResponse)(nil), // 29: glint.v1.ListChartFilterValuesResponse
-	(*GetChartGrantsRequest)(nil),         // 30: glint.v1.GetChartGrantsRequest
-	(*GetChartGrantsResponse)(nil),        // 31: glint.v1.GetChartGrantsResponse
-	(*SetChartGrantsRequest)(nil),         // 32: glint.v1.SetChartGrantsRequest
-	(*SetChartGrantsResponse)(nil),        // 33: glint.v1.SetChartGrantsResponse
-	(*timestamppb.Timestamp)(nil),         // 34: google.protobuf.Timestamp
-	(*ChartFilter)(nil),                   // 35: glint.v1.ChartFilter
-	(FolderAccess)(0),                     // 36: glint.v1.FolderAccess
-	(*DashboardSummary)(nil),              // 37: glint.v1.DashboardSummary
-	(*TimeRange)(nil),                     // 38: glint.v1.TimeRange
-	(*TextValues)(nil),                    // 39: glint.v1.TextValues
-	(*NumberRange)(nil),                   // 40: glint.v1.NumberRange
-	(*BoolValue)(nil),                     // 41: glint.v1.BoolValue
-	(*AnyValue)(nil),                      // 42: glint.v1.AnyValue
-	(*QueryResult)(nil),                   // 43: glint.v1.QueryResult
-	(*QueryError)(nil),                    // 44: glint.v1.QueryError
-	(MissingDates)(0),                     // 45: glint.v1.MissingDates
-	(*ChartAnalysis)(nil),                 // 46: glint.v1.ChartAnalysis
-	(*ItemSharing)(nil),                   // 47: glint.v1.ItemSharing
-	(*FolderGrant)(nil),                   // 48: glint.v1.FolderGrant
+	(*GetChartColorsRequest)(nil),         // 0: glint.v1.GetChartColorsRequest
+	(*GetChartColorsResponse)(nil),        // 1: glint.v1.GetChartColorsResponse
+	(*Chart)(nil),                         // 2: glint.v1.Chart
+	(*ChartSummary)(nil),                  // 3: glint.v1.ChartSummary
+	(*ChartInput)(nil),                    // 4: glint.v1.ChartInput
+	(*GetChartRequest)(nil),               // 5: glint.v1.GetChartRequest
+	(*GetChartResponse)(nil),              // 6: glint.v1.GetChartResponse
+	(*ListChartsRequest)(nil),             // 7: glint.v1.ListChartsRequest
+	(*ListChartsResponse)(nil),            // 8: glint.v1.ListChartsResponse
+	(*CreateChartRequest)(nil),            // 9: glint.v1.CreateChartRequest
+	(*CreateChartResponse)(nil),           // 10: glint.v1.CreateChartResponse
+	(*UpdateChartRequest)(nil),            // 11: glint.v1.UpdateChartRequest
+	(*UpdateChartResponse)(nil),           // 12: glint.v1.UpdateChartResponse
+	(*RenameChartRequest)(nil),            // 13: glint.v1.RenameChartRequest
+	(*RenameChartResponse)(nil),           // 14: glint.v1.RenameChartResponse
+	(*MoveChartRequest)(nil),              // 15: glint.v1.MoveChartRequest
+	(*MoveChartResponse)(nil),             // 16: glint.v1.MoveChartResponse
+	(*DeleteChartRequest)(nil),            // 17: glint.v1.DeleteChartRequest
+	(*DeleteChartResponse)(nil),           // 18: glint.v1.DeleteChartResponse
+	(*CountChartsRequest)(nil),            // 19: glint.v1.CountChartsRequest
+	(*CountChartsResponse)(nil),           // 20: glint.v1.CountChartsResponse
+	(*RunChartRequest)(nil),               // 21: glint.v1.RunChartRequest
+	(*ChartFilterValue)(nil),              // 22: glint.v1.ChartFilterValue
+	(*RunChartResponse)(nil),              // 23: glint.v1.RunChartResponse
+	(*AnalyzeChartRequest)(nil),           // 24: glint.v1.AnalyzeChartRequest
+	(*AnalyzeChartResponse)(nil),          // 25: glint.v1.AnalyzeChartResponse
+	(*ShowChartRequest)(nil),              // 26: glint.v1.ShowChartRequest
+	(*ShowChartResponse)(nil),             // 27: glint.v1.ShowChartResponse
+	(*ShowNewChartRequest)(nil),           // 28: glint.v1.ShowNewChartRequest
+	(*ShowNewChartResponse)(nil),          // 29: glint.v1.ShowNewChartResponse
+	(*GetShownChartRequest)(nil),          // 30: glint.v1.GetShownChartRequest
+	(*GetShownChartResponse)(nil),         // 31: glint.v1.GetShownChartResponse
+	(*ListChartFilterValuesRequest)(nil),  // 32: glint.v1.ListChartFilterValuesRequest
+	(*ListChartFilterValuesResponse)(nil), // 33: glint.v1.ListChartFilterValuesResponse
+	(*GetChartGrantsRequest)(nil),         // 34: glint.v1.GetChartGrantsRequest
+	(*GetChartGrantsResponse)(nil),        // 35: glint.v1.GetChartGrantsResponse
+	(*SetChartGrantsRequest)(nil),         // 36: glint.v1.SetChartGrantsRequest
+	(*SetChartGrantsResponse)(nil),        // 37: glint.v1.SetChartGrantsResponse
+	(*ChartColors)(nil),                   // 38: glint.v1.ChartColors
+	(*timestamppb.Timestamp)(nil),         // 39: google.protobuf.Timestamp
+	(*ChartFilter)(nil),                   // 40: glint.v1.ChartFilter
+	(FolderAccess)(0),                     // 41: glint.v1.FolderAccess
+	(*DashboardSummary)(nil),              // 42: glint.v1.DashboardSummary
+	(*TimeRange)(nil),                     // 43: glint.v1.TimeRange
+	(*TextValues)(nil),                    // 44: glint.v1.TextValues
+	(*NumberRange)(nil),                   // 45: glint.v1.NumberRange
+	(*BoolValue)(nil),                     // 46: glint.v1.BoolValue
+	(*AnyValue)(nil),                      // 47: glint.v1.AnyValue
+	(*QueryResult)(nil),                   // 48: glint.v1.QueryResult
+	(*QueryError)(nil),                    // 49: glint.v1.QueryError
+	(MissingDates)(0),                     // 50: glint.v1.MissingDates
+	(*ChartAnalysis)(nil),                 // 51: glint.v1.ChartAnalysis
+	(*ShownChart)(nil),                    // 52: glint.v1.ShownChart
+	(*ItemSharing)(nil),                   // 53: glint.v1.ItemSharing
+	(*FolderGrant)(nil),                   // 54: glint.v1.FolderGrant
 }
 var file_glint_v1_chart_proto_depIdxs = []int32{
-	1,  // 0: glint.v1.ChartColors.light:type_name -> glint.v1.ChartColorSet
-	1,  // 1: glint.v1.ChartColors.dark:type_name -> glint.v1.ChartColorSet
-	0,  // 2: glint.v1.GetChartColorsResponse.colors:type_name -> glint.v1.ChartColors
-	34, // 3: glint.v1.Chart.created_at:type_name -> google.protobuf.Timestamp
-	34, // 4: glint.v1.Chart.updated_at:type_name -> google.protobuf.Timestamp
-	35, // 5: glint.v1.Chart.filters:type_name -> glint.v1.ChartFilter
-	36, // 6: glint.v1.Chart.access:type_name -> glint.v1.FolderAccess
-	36, // 7: glint.v1.Chart.folder_access:type_name -> glint.v1.FolderAccess
-	34, // 8: glint.v1.ChartSummary.updated_at:type_name -> google.protobuf.Timestamp
-	35, // 9: glint.v1.ChartInput.filters:type_name -> glint.v1.ChartFilter
-	4,  // 10: glint.v1.GetChartResponse.chart:type_name -> glint.v1.Chart
-	5,  // 11: glint.v1.ListChartsResponse.charts:type_name -> glint.v1.ChartSummary
-	37, // 12: glint.v1.ListChartsResponse.dashboards:type_name -> glint.v1.DashboardSummary
-	6,  // 13: glint.v1.CreateChartRequest.input:type_name -> glint.v1.ChartInput
-	4,  // 14: glint.v1.CreateChartResponse.chart:type_name -> glint.v1.Chart
-	6,  // 15: glint.v1.UpdateChartRequest.input:type_name -> glint.v1.ChartInput
-	4,  // 16: glint.v1.UpdateChartResponse.chart:type_name -> glint.v1.Chart
-	4,  // 17: glint.v1.RenameChartResponse.chart:type_name -> glint.v1.Chart
-	4,  // 18: glint.v1.MoveChartResponse.chart:type_name -> glint.v1.Chart
-	24, // 19: glint.v1.RunChartRequest.filters:type_name -> glint.v1.ChartFilterValue
-	38, // 20: glint.v1.ChartFilterValue.time:type_name -> glint.v1.TimeRange
-	39, // 21: glint.v1.ChartFilterValue.text:type_name -> glint.v1.TextValues
-	40, // 22: glint.v1.ChartFilterValue.number:type_name -> glint.v1.NumberRange
-	41, // 23: glint.v1.ChartFilterValue.boolean:type_name -> glint.v1.BoolValue
-	42, // 24: glint.v1.ChartFilterValue.any:type_name -> glint.v1.AnyValue
-	43, // 25: glint.v1.RunChartResponse.result:type_name -> glint.v1.QueryResult
-	44, // 26: glint.v1.RunChartResponse.error:type_name -> glint.v1.QueryError
-	24, // 27: glint.v1.AnalyzeChartRequest.filters:type_name -> glint.v1.ChartFilterValue
-	45, // 28: glint.v1.AnalyzeChartRequest.missing_dates:type_name -> glint.v1.MissingDates
-	46, // 29: glint.v1.AnalyzeChartResponse.analysis:type_name -> glint.v1.ChartAnalysis
-	44, // 30: glint.v1.AnalyzeChartResponse.error:type_name -> glint.v1.QueryError
-	47, // 31: glint.v1.GetChartGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
-	48, // 32: glint.v1.SetChartGrantsRequest.grants:type_name -> glint.v1.FolderGrant
-	7,  // 33: glint.v1.ChartService.GetChart:input_type -> glint.v1.GetChartRequest
-	9,  // 34: glint.v1.ChartService.ListCharts:input_type -> glint.v1.ListChartsRequest
-	11, // 35: glint.v1.ChartService.CreateChart:input_type -> glint.v1.CreateChartRequest
-	13, // 36: glint.v1.ChartService.UpdateChart:input_type -> glint.v1.UpdateChartRequest
-	15, // 37: glint.v1.ChartService.RenameChart:input_type -> glint.v1.RenameChartRequest
-	17, // 38: glint.v1.ChartService.MoveChart:input_type -> glint.v1.MoveChartRequest
-	19, // 39: glint.v1.ChartService.DeleteChart:input_type -> glint.v1.DeleteChartRequest
-	30, // 40: glint.v1.ChartService.GetChartGrants:input_type -> glint.v1.GetChartGrantsRequest
-	32, // 41: glint.v1.ChartService.SetChartGrants:input_type -> glint.v1.SetChartGrantsRequest
-	21, // 42: glint.v1.ChartService.CountCharts:input_type -> glint.v1.CountChartsRequest
-	23, // 43: glint.v1.ChartService.RunChart:input_type -> glint.v1.RunChartRequest
-	26, // 44: glint.v1.ChartService.AnalyzeChart:input_type -> glint.v1.AnalyzeChartRequest
-	28, // 45: glint.v1.ChartService.ListChartFilterValues:input_type -> glint.v1.ListChartFilterValuesRequest
-	2,  // 46: glint.v1.ChartService.GetChartColors:input_type -> glint.v1.GetChartColorsRequest
-	8,  // 47: glint.v1.ChartService.GetChart:output_type -> glint.v1.GetChartResponse
-	10, // 48: glint.v1.ChartService.ListCharts:output_type -> glint.v1.ListChartsResponse
-	12, // 49: glint.v1.ChartService.CreateChart:output_type -> glint.v1.CreateChartResponse
-	14, // 50: glint.v1.ChartService.UpdateChart:output_type -> glint.v1.UpdateChartResponse
-	16, // 51: glint.v1.ChartService.RenameChart:output_type -> glint.v1.RenameChartResponse
-	18, // 52: glint.v1.ChartService.MoveChart:output_type -> glint.v1.MoveChartResponse
-	20, // 53: glint.v1.ChartService.DeleteChart:output_type -> glint.v1.DeleteChartResponse
-	31, // 54: glint.v1.ChartService.GetChartGrants:output_type -> glint.v1.GetChartGrantsResponse
-	33, // 55: glint.v1.ChartService.SetChartGrants:output_type -> glint.v1.SetChartGrantsResponse
-	22, // 56: glint.v1.ChartService.CountCharts:output_type -> glint.v1.CountChartsResponse
-	25, // 57: glint.v1.ChartService.RunChart:output_type -> glint.v1.RunChartResponse
-	27, // 58: glint.v1.ChartService.AnalyzeChart:output_type -> glint.v1.AnalyzeChartResponse
-	29, // 59: glint.v1.ChartService.ListChartFilterValues:output_type -> glint.v1.ListChartFilterValuesResponse
-	3,  // 60: glint.v1.ChartService.GetChartColors:output_type -> glint.v1.GetChartColorsResponse
-	47, // [47:61] is the sub-list for method output_type
-	33, // [33:47] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	38, // 0: glint.v1.GetChartColorsResponse.colors:type_name -> glint.v1.ChartColors
+	39, // 1: glint.v1.Chart.created_at:type_name -> google.protobuf.Timestamp
+	39, // 2: glint.v1.Chart.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 3: glint.v1.Chart.filters:type_name -> glint.v1.ChartFilter
+	41, // 4: glint.v1.Chart.access:type_name -> glint.v1.FolderAccess
+	41, // 5: glint.v1.Chart.folder_access:type_name -> glint.v1.FolderAccess
+	39, // 6: glint.v1.ChartSummary.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 7: glint.v1.ChartInput.filters:type_name -> glint.v1.ChartFilter
+	2,  // 8: glint.v1.GetChartResponse.chart:type_name -> glint.v1.Chart
+	3,  // 9: glint.v1.ListChartsResponse.charts:type_name -> glint.v1.ChartSummary
+	42, // 10: glint.v1.ListChartsResponse.dashboards:type_name -> glint.v1.DashboardSummary
+	4,  // 11: glint.v1.CreateChartRequest.input:type_name -> glint.v1.ChartInput
+	2,  // 12: glint.v1.CreateChartResponse.chart:type_name -> glint.v1.Chart
+	4,  // 13: glint.v1.UpdateChartRequest.input:type_name -> glint.v1.ChartInput
+	2,  // 14: glint.v1.UpdateChartResponse.chart:type_name -> glint.v1.Chart
+	2,  // 15: glint.v1.RenameChartResponse.chart:type_name -> glint.v1.Chart
+	2,  // 16: glint.v1.MoveChartResponse.chart:type_name -> glint.v1.Chart
+	22, // 17: glint.v1.RunChartRequest.filters:type_name -> glint.v1.ChartFilterValue
+	43, // 18: glint.v1.ChartFilterValue.time:type_name -> glint.v1.TimeRange
+	44, // 19: glint.v1.ChartFilterValue.text:type_name -> glint.v1.TextValues
+	45, // 20: glint.v1.ChartFilterValue.number:type_name -> glint.v1.NumberRange
+	46, // 21: glint.v1.ChartFilterValue.boolean:type_name -> glint.v1.BoolValue
+	47, // 22: glint.v1.ChartFilterValue.any:type_name -> glint.v1.AnyValue
+	48, // 23: glint.v1.RunChartResponse.result:type_name -> glint.v1.QueryResult
+	49, // 24: glint.v1.RunChartResponse.error:type_name -> glint.v1.QueryError
+	22, // 25: glint.v1.AnalyzeChartRequest.filters:type_name -> glint.v1.ChartFilterValue
+	50, // 26: glint.v1.AnalyzeChartRequest.missing_dates:type_name -> glint.v1.MissingDates
+	51, // 27: glint.v1.AnalyzeChartResponse.analysis:type_name -> glint.v1.ChartAnalysis
+	49, // 28: glint.v1.AnalyzeChartResponse.error:type_name -> glint.v1.QueryError
+	22, // 29: glint.v1.ShowChartRequest.filters:type_name -> glint.v1.ChartFilterValue
+	52, // 30: glint.v1.ShowChartResponse.chart:type_name -> glint.v1.ShownChart
+	49, // 31: glint.v1.ShowChartResponse.error:type_name -> glint.v1.QueryError
+	52, // 32: glint.v1.ShowNewChartResponse.chart:type_name -> glint.v1.ShownChart
+	49, // 33: glint.v1.ShowNewChartResponse.error:type_name -> glint.v1.QueryError
+	4,  // 34: glint.v1.GetShownChartResponse.chart:type_name -> glint.v1.ChartInput
+	53, // 35: glint.v1.GetChartGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
+	54, // 36: glint.v1.SetChartGrantsRequest.grants:type_name -> glint.v1.FolderGrant
+	5,  // 37: glint.v1.ChartService.GetChart:input_type -> glint.v1.GetChartRequest
+	7,  // 38: glint.v1.ChartService.ListCharts:input_type -> glint.v1.ListChartsRequest
+	9,  // 39: glint.v1.ChartService.CreateChart:input_type -> glint.v1.CreateChartRequest
+	11, // 40: glint.v1.ChartService.UpdateChart:input_type -> glint.v1.UpdateChartRequest
+	13, // 41: glint.v1.ChartService.RenameChart:input_type -> glint.v1.RenameChartRequest
+	15, // 42: glint.v1.ChartService.MoveChart:input_type -> glint.v1.MoveChartRequest
+	17, // 43: glint.v1.ChartService.DeleteChart:input_type -> glint.v1.DeleteChartRequest
+	34, // 44: glint.v1.ChartService.GetChartGrants:input_type -> glint.v1.GetChartGrantsRequest
+	36, // 45: glint.v1.ChartService.SetChartGrants:input_type -> glint.v1.SetChartGrantsRequest
+	19, // 46: glint.v1.ChartService.CountCharts:input_type -> glint.v1.CountChartsRequest
+	21, // 47: glint.v1.ChartService.RunChart:input_type -> glint.v1.RunChartRequest
+	24, // 48: glint.v1.ChartService.AnalyzeChart:input_type -> glint.v1.AnalyzeChartRequest
+	26, // 49: glint.v1.ChartService.ShowChart:input_type -> glint.v1.ShowChartRequest
+	28, // 50: glint.v1.ChartService.ShowNewChart:input_type -> glint.v1.ShowNewChartRequest
+	30, // 51: glint.v1.ChartService.GetShownChart:input_type -> glint.v1.GetShownChartRequest
+	32, // 52: glint.v1.ChartService.ListChartFilterValues:input_type -> glint.v1.ListChartFilterValuesRequest
+	0,  // 53: glint.v1.ChartService.GetChartColors:input_type -> glint.v1.GetChartColorsRequest
+	6,  // 54: glint.v1.ChartService.GetChart:output_type -> glint.v1.GetChartResponse
+	8,  // 55: glint.v1.ChartService.ListCharts:output_type -> glint.v1.ListChartsResponse
+	10, // 56: glint.v1.ChartService.CreateChart:output_type -> glint.v1.CreateChartResponse
+	12, // 57: glint.v1.ChartService.UpdateChart:output_type -> glint.v1.UpdateChartResponse
+	14, // 58: glint.v1.ChartService.RenameChart:output_type -> glint.v1.RenameChartResponse
+	16, // 59: glint.v1.ChartService.MoveChart:output_type -> glint.v1.MoveChartResponse
+	18, // 60: glint.v1.ChartService.DeleteChart:output_type -> glint.v1.DeleteChartResponse
+	35, // 61: glint.v1.ChartService.GetChartGrants:output_type -> glint.v1.GetChartGrantsResponse
+	37, // 62: glint.v1.ChartService.SetChartGrants:output_type -> glint.v1.SetChartGrantsResponse
+	20, // 63: glint.v1.ChartService.CountCharts:output_type -> glint.v1.CountChartsResponse
+	23, // 64: glint.v1.ChartService.RunChart:output_type -> glint.v1.RunChartResponse
+	25, // 65: glint.v1.ChartService.AnalyzeChart:output_type -> glint.v1.AnalyzeChartResponse
+	27, // 66: glint.v1.ChartService.ShowChart:output_type -> glint.v1.ShowChartResponse
+	29, // 67: glint.v1.ChartService.ShowNewChart:output_type -> glint.v1.ShowNewChartResponse
+	31, // 68: glint.v1.ChartService.GetShownChart:output_type -> glint.v1.GetShownChartResponse
+	33, // 69: glint.v1.ChartService.ListChartFilterValues:output_type -> glint.v1.ListChartFilterValuesResponse
+	1,  // 70: glint.v1.ChartService.GetChartColors:output_type -> glint.v1.GetChartColorsResponse
+	54, // [54:71] is the sub-list for method output_type
+	37, // [37:54] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_chart_proto_init() }
@@ -2358,26 +2646,36 @@ func file_glint_v1_chart_proto_init() {
 		return
 	}
 	file_glint_v1_analysis_proto_init()
+	file_glint_v1_chart_colors_proto_init()
 	file_glint_v1_dashboard_proto_init()
 	file_glint_v1_filter_proto_init()
 	file_glint_v1_folder_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_query_proto_init()
-	file_glint_v1_chart_proto_msgTypes[24].OneofWrappers = []any{
+	file_glint_v1_shown_chart_proto_init()
+	file_glint_v1_chart_proto_msgTypes[22].OneofWrappers = []any{
 		(*ChartFilterValue_Time)(nil),
 		(*ChartFilterValue_Text)(nil),
 		(*ChartFilterValue_Number)(nil),
 		(*ChartFilterValue_Boolean)(nil),
 		(*ChartFilterValue_Any)(nil),
 	}
-	file_glint_v1_chart_proto_msgTypes[25].OneofWrappers = []any{
+	file_glint_v1_chart_proto_msgTypes[23].OneofWrappers = []any{
 		(*RunChartResponse_Result)(nil),
 		(*RunChartResponse_Error)(nil),
 	}
-	file_glint_v1_chart_proto_msgTypes[26].OneofWrappers = []any{}
-	file_glint_v1_chart_proto_msgTypes[27].OneofWrappers = []any{
+	file_glint_v1_chart_proto_msgTypes[24].OneofWrappers = []any{}
+	file_glint_v1_chart_proto_msgTypes[25].OneofWrappers = []any{
 		(*AnalyzeChartResponse_Analysis)(nil),
 		(*AnalyzeChartResponse_Error)(nil),
+	}
+	file_glint_v1_chart_proto_msgTypes[27].OneofWrappers = []any{
+		(*ShowChartResponse_Chart)(nil),
+		(*ShowChartResponse_Error)(nil),
+	}
+	file_glint_v1_chart_proto_msgTypes[29].OneofWrappers = []any{
+		(*ShowNewChartResponse_Chart)(nil),
+		(*ShowNewChartResponse_Error)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -2385,7 +2683,7 @@ func file_glint_v1_chart_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_chart_proto_rawDesc), len(file_glint_v1_chart_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

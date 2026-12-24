@@ -22,6 +22,53 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type McpView int32
+
+const (
+	McpView_MCP_VIEW_UNSPECIFIED McpView = 0
+	// Glint's own chart. The response has a ShownChart.
+	McpView_MCP_VIEW_CHART McpView = 1
+)
+
+// Enum value maps for McpView.
+var (
+	McpView_name = map[int32]string{
+		0: "MCP_VIEW_UNSPECIFIED",
+		1: "MCP_VIEW_CHART",
+	}
+	McpView_value = map[string]int32{
+		"MCP_VIEW_UNSPECIFIED": 0,
+		"MCP_VIEW_CHART":       1,
+	}
+)
+
+func (x McpView) Enum() *McpView {
+	p := new(McpView)
+	*p = x
+	return p
+}
+
+func (x McpView) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (McpView) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_mcp_proto_enumTypes[0].Descriptor()
+}
+
+func (McpView) Type() protoreflect.EnumType {
+	return &file_glint_v1_mcp_proto_enumTypes[0]
+}
+
+func (x McpView) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use McpView.Descriptor instead.
+func (McpView) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{0}
+}
+
 type McpEffect int32
 
 const (
@@ -61,11 +108,11 @@ func (x McpEffect) String() string {
 }
 
 func (McpEffect) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_mcp_proto_enumTypes[0].Descriptor()
+	return file_glint_v1_mcp_proto_enumTypes[1].Descriptor()
 }
 
 func (McpEffect) Type() protoreflect.EnumType {
-	return &file_glint_v1_mcp_proto_enumTypes[0]
+	return &file_glint_v1_mcp_proto_enumTypes[1]
 }
 
 func (x McpEffect) Number() protoreflect.EnumNumber {
@@ -74,7 +121,7 @@ func (x McpEffect) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use McpEffect.Descriptor instead.
 func (McpEffect) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{0}
+	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{1}
 }
 
 type McpAccess struct {
@@ -83,7 +130,9 @@ type McpAccess struct {
 	//
 	//	*McpAccess_Effect
 	//	*McpAccess_HiddenBecause
-	Access        isMcpAccess_Access `protobuf_oneof:"access"`
+	Access isMcpAccess_Access `protobuf_oneof:"access"`
+	// What AI apps that support MCP Apps show for the method's answer.
+	View          McpView `protobuf:"varint,3,opt,name=view,proto3,enum=glint.v1.McpView" json:"view,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -141,6 +190,13 @@ func (x *McpAccess) GetHiddenBecause() string {
 		}
 	}
 	return ""
+}
+
+func (x *McpAccess) GetView() McpView {
+	if x != nil {
+		return x.View
+	}
+	return McpView_MCP_VIEW_UNSPECIFIED
 }
 
 type isMcpAccess_Access interface {
@@ -201,11 +257,15 @@ var File_glint_v1_mcp_proto protoreflect.FileDescriptor
 
 const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\n" +
-	"\x12glint/v1/mcp.proto\x12\bglint.v1\x1a google/protobuf/descriptor.proto\"m\n" +
+	"\x12glint/v1/mcp.proto\x12\bglint.v1\x1a google/protobuf/descriptor.proto\"\x94\x01\n" +
 	"\tMcpAccess\x12-\n" +
 	"\x06effect\x18\x01 \x01(\x0e2\x13.glint.v1.McpEffectH\x00R\x06effect\x12'\n" +
-	"\x0ehidden_because\x18\x02 \x01(\tH\x00R\rhiddenBecauseB\b\n" +
-	"\x06access*j\n" +
+	"\x0ehidden_because\x18\x02 \x01(\tH\x00R\rhiddenBecause\x12%\n" +
+	"\x04view\x18\x03 \x01(\x0e2\x11.glint.v1.McpViewR\x04viewB\b\n" +
+	"\x06access*7\n" +
+	"\aMcpView\x12\x18\n" +
+	"\x14MCP_VIEW_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eMCP_VIEW_CHART\x10\x01*j\n" +
 	"\tMcpEffect\x12\x1a\n" +
 	"\x16MCP_EFFECT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10MCP_EFFECT_READS\x10\x01\x12\x13\n" +
@@ -226,24 +286,26 @@ func file_glint_v1_mcp_proto_rawDescGZIP() []byte {
 	return file_glint_v1_mcp_proto_rawDescData
 }
 
-var file_glint_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_glint_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_glint_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_glint_v1_mcp_proto_goTypes = []any{
-	(McpEffect)(0),                     // 0: glint.v1.McpEffect
-	(*McpAccess)(nil),                  // 1: glint.v1.McpAccess
-	(*descriptorpb.MethodOptions)(nil), // 2: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),  // 3: google.protobuf.FieldOptions
+	(McpView)(0),                       // 0: glint.v1.McpView
+	(McpEffect)(0),                     // 1: glint.v1.McpEffect
+	(*McpAccess)(nil),                  // 2: glint.v1.McpAccess
+	(*descriptorpb.MethodOptions)(nil), // 3: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 4: google.protobuf.FieldOptions
 }
 var file_glint_v1_mcp_proto_depIdxs = []int32{
-	0, // 0: glint.v1.McpAccess.effect:type_name -> glint.v1.McpEffect
-	2, // 1: glint.v1.mcp:extendee -> google.protobuf.MethodOptions
-	3, // 2: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
-	1, // 3: glint.v1.mcp:type_name -> glint.v1.McpAccess
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	3, // [3:4] is the sub-list for extension type_name
-	1, // [1:3] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	1, // 0: glint.v1.McpAccess.effect:type_name -> glint.v1.McpEffect
+	0, // 1: glint.v1.McpAccess.view:type_name -> glint.v1.McpView
+	3, // 2: glint.v1.mcp:extendee -> google.protobuf.MethodOptions
+	4, // 3: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
+	2, // 4: glint.v1.mcp:type_name -> glint.v1.McpAccess
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	4, // [4:5] is the sub-list for extension type_name
+	2, // [2:4] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_mcp_proto_init() }
@@ -260,7 +322,7 @@ func file_glint_v1_mcp_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_mcp_proto_rawDesc), len(file_glint_v1_mcp_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   1,
 			NumExtensions: 2,
 			NumServices:   0,

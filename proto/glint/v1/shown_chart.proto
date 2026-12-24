@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/chart_colors.proto";
+import "glint/v1/mcp.proto";
+import "glint/v1/query.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// ShownChart is everything it takes to draw a chart outside the website, such
+// as in an AI app: how it looks, and what its query returned.
+message ShownChart {
+  string name = 1;
+  string config = 2 [(chart_config) = true];
+  QueryResult result = 3;
+  // The organization's colors, for whatever the config doesn't color itself.
+  ChartColors colors = 4;
+  // Opens the chart in Glint.
+  string url = 5;
+  // The database's time zone, such as "Europe/London".
+  string time_zone = 6;
+  // For a chart that keeps lines from Analyze, the answer they're drawn from, as
+  // the JSON that the website's own analysis gives. Otherwise empty.
+  string analysis = 7;
+}
