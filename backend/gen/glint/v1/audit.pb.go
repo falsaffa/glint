@@ -31,7 +31,7 @@ const (
 	AuditKind_AUDIT_KIND_SIGN_IN AuditKind = 1
 	// Users, invitations, and groups.
 	AuditKind_AUDIT_KIND_PEOPLE AuditKind = 2
-	// Charts, dashboards, and folders being made, changed, moved, and deleted.
+	// Charts, dashboards, folders, and context being made, changed, moved, and deleted.
 	AuditKind_AUDIT_KIND_CONTENT AuditKind = 3
 	// Charts, dashboards, and folders being opened.
 	AuditKind_AUDIT_KIND_OPENED AuditKind = 4
@@ -134,18 +134,23 @@ const (
 	AuditAction_AUDIT_ACTION_GROUP_RENAMED           AuditAction = 35
 	AuditAction_AUDIT_ACTION_GROUP_DELETED           AuditAction = 36
 	AuditAction_AUDIT_ACTION_GROUP_MEMBERS_CHANGED   AuditAction = 37
-	// The target says whether it's a chart, a dashboard, or a folder.
-	AuditAction_AUDIT_ACTION_CONTENT_CREATED    AuditAction = 50
-	AuditAction_AUDIT_ACTION_CONTENT_CHANGED    AuditAction = 51
-	AuditAction_AUDIT_ACTION_CONTENT_RENAMED    AuditAction = 52
-	AuditAction_AUDIT_ACTION_CONTENT_MOVED      AuditAction = 53
-	AuditAction_AUDIT_ACTION_CONTENT_DELETED    AuditAction = 54
-	AuditAction_AUDIT_ACTION_CONTENT_OPENED     AuditAction = 55
-	AuditAction_AUDIT_ACTION_CONTENT_SHARED     AuditAction = 56
-	AuditAction_AUDIT_ACTION_CONNECTION_CREATED AuditAction = 70
-	AuditAction_AUDIT_ACTION_CONNECTION_CHANGED AuditAction = 71
-	AuditAction_AUDIT_ACTION_CONNECTION_DELETED AuditAction = 72
-	AuditAction_AUDIT_ACTION_CONNECTION_SYNCED  AuditAction = 73
+	// The target says whether it's a chart, a dashboard, a folder, or context.
+	AuditAction_AUDIT_ACTION_CONTENT_CREATED AuditAction = 50
+	AuditAction_AUDIT_ACTION_CONTENT_CHANGED AuditAction = 51
+	AuditAction_AUDIT_ACTION_CONTENT_RENAMED AuditAction = 52
+	AuditAction_AUDIT_ACTION_CONTENT_MOVED   AuditAction = 53
+	AuditAction_AUDIT_ACTION_CONTENT_DELETED AuditAction = 54
+	AuditAction_AUDIT_ACTION_CONTENT_OPENED  AuditAction = 55
+	AuditAction_AUDIT_ACTION_CONTENT_SHARED  AuditAction = 56
+	// Someone suggested a change to the organization's context. Approving it is
+	// recorded as the change itself.
+	AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTED            AuditAction = 57
+	AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED  AuditAction = 58
+	AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN AuditAction = 59
+	AuditAction_AUDIT_ACTION_CONNECTION_CREATED           AuditAction = 70
+	AuditAction_AUDIT_ACTION_CONNECTION_CHANGED           AuditAction = 71
+	AuditAction_AUDIT_ACTION_CONNECTION_DELETED           AuditAction = 72
+	AuditAction_AUDIT_ACTION_CONNECTION_SYNCED            AuditAction = 73
 	// Who can query it changed.
 	AuditAction_AUDIT_ACTION_CONNECTION_SHARED  AuditAction = 74
 	AuditAction_AUDIT_ACTION_APP_CONNECTED      AuditAction = 80
@@ -203,6 +208,9 @@ var (
 		54:  "AUDIT_ACTION_CONTENT_DELETED",
 		55:  "AUDIT_ACTION_CONTENT_OPENED",
 		56:  "AUDIT_ACTION_CONTENT_SHARED",
+		57:  "AUDIT_ACTION_CONTEXT_SUGGESTED",
+		58:  "AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED",
+		59:  "AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN",
 		70:  "AUDIT_ACTION_CONNECTION_CREATED",
 		71:  "AUDIT_ACTION_CONNECTION_CHANGED",
 		72:  "AUDIT_ACTION_CONNECTION_DELETED",
@@ -224,60 +232,63 @@ var (
 		111: "AUDIT_ACTION_VALUES_LISTED",
 	}
 	AuditAction_value = map[string]int32{
-		"AUDIT_ACTION_UNSPECIFIED":             0,
-		"AUDIT_ACTION_SIGNED_IN":               1,
-		"AUDIT_ACTION_SIGNED_OUT":              2,
-		"AUDIT_ACTION_SIGN_IN_REFUSED":         3,
-		"AUDIT_ACTION_PASSKEY_ADDED":           4,
-		"AUDIT_ACTION_PASSKEY_REMOVED":         5,
-		"AUDIT_ACTION_IDENTITY_LINKED":         6,
-		"AUDIT_ACTION_IDENTITY_UNLINKED":       7,
-		"AUDIT_ACTION_SIGN_IN_LINK_CREATED":    8,
-		"AUDIT_ACTION_SETUP_LINK_CREATED":      9,
-		"AUDIT_ACTION_USER_JOINED":             20,
-		"AUDIT_ACTION_USER_ADDED":              21,
-		"AUDIT_ACTION_USER_ROLE_CHANGED":       22,
-		"AUDIT_ACTION_USER_GROUPS_CHANGED":     23,
-		"AUDIT_ACTION_USER_DETAILS_CHANGED":    24,
-		"AUDIT_ACTION_USER_DEACTIVATED":        25,
-		"AUDIT_ACTION_USER_REACTIVATED":        26,
-		"AUDIT_ACTION_USER_MANAGED":            27,
-		"AUDIT_ACTION_USER_UNMANAGED":          28,
-		"AUDIT_ACTION_INVITATION_CREATED":      29,
-		"AUDIT_ACTION_INVITATION_CHANGED":      30,
-		"AUDIT_ACTION_INVITATION_RESENT":       31,
-		"AUDIT_ACTION_INVITATION_LINK_CREATED": 32,
-		"AUDIT_ACTION_INVITATION_REVOKED":      33,
-		"AUDIT_ACTION_GROUP_CREATED":           34,
-		"AUDIT_ACTION_GROUP_RENAMED":           35,
-		"AUDIT_ACTION_GROUP_DELETED":           36,
-		"AUDIT_ACTION_GROUP_MEMBERS_CHANGED":   37,
-		"AUDIT_ACTION_CONTENT_CREATED":         50,
-		"AUDIT_ACTION_CONTENT_CHANGED":         51,
-		"AUDIT_ACTION_CONTENT_RENAMED":         52,
-		"AUDIT_ACTION_CONTENT_MOVED":           53,
-		"AUDIT_ACTION_CONTENT_DELETED":         54,
-		"AUDIT_ACTION_CONTENT_OPENED":          55,
-		"AUDIT_ACTION_CONTENT_SHARED":          56,
-		"AUDIT_ACTION_CONNECTION_CREATED":      70,
-		"AUDIT_ACTION_CONNECTION_CHANGED":      71,
-		"AUDIT_ACTION_CONNECTION_DELETED":      72,
-		"AUDIT_ACTION_CONNECTION_SYNCED":       73,
-		"AUDIT_ACTION_CONNECTION_SHARED":       74,
-		"AUDIT_ACTION_APP_CONNECTED":           80,
-		"AUDIT_ACTION_APP_DISCONNECTED":        81,
-		"AUDIT_ACTION_SETTINGS_CHANGED":        90,
-		"AUDIT_ACTION_PROVIDER_CREATED":        91,
-		"AUDIT_ACTION_PROVIDER_CHANGED":        92,
-		"AUDIT_ACTION_PROVIDER_DELETED":        93,
-		"AUDIT_ACTION_SCIM_TOKEN_CREATED":      94,
-		"AUDIT_ACTION_SCIM_CHANGED":            95,
-		"AUDIT_ACTION_SCIM_TURNED_OFF":         96,
-		"AUDIT_ACTION_AUDIT_TURNED_ON":         97,
-		"AUDIT_ACTION_AUDIT_TURNED_OFF":        98,
-		"AUDIT_ACTION_AUDIT_CHANGED":           99,
-		"AUDIT_ACTION_QUERY_RUN":               110,
-		"AUDIT_ACTION_VALUES_LISTED":           111,
+		"AUDIT_ACTION_UNSPECIFIED":                  0,
+		"AUDIT_ACTION_SIGNED_IN":                    1,
+		"AUDIT_ACTION_SIGNED_OUT":                   2,
+		"AUDIT_ACTION_SIGN_IN_REFUSED":              3,
+		"AUDIT_ACTION_PASSKEY_ADDED":                4,
+		"AUDIT_ACTION_PASSKEY_REMOVED":              5,
+		"AUDIT_ACTION_IDENTITY_LINKED":              6,
+		"AUDIT_ACTION_IDENTITY_UNLINKED":            7,
+		"AUDIT_ACTION_SIGN_IN_LINK_CREATED":         8,
+		"AUDIT_ACTION_SETUP_LINK_CREATED":           9,
+		"AUDIT_ACTION_USER_JOINED":                  20,
+		"AUDIT_ACTION_USER_ADDED":                   21,
+		"AUDIT_ACTION_USER_ROLE_CHANGED":            22,
+		"AUDIT_ACTION_USER_GROUPS_CHANGED":          23,
+		"AUDIT_ACTION_USER_DETAILS_CHANGED":         24,
+		"AUDIT_ACTION_USER_DEACTIVATED":             25,
+		"AUDIT_ACTION_USER_REACTIVATED":             26,
+		"AUDIT_ACTION_USER_MANAGED":                 27,
+		"AUDIT_ACTION_USER_UNMANAGED":               28,
+		"AUDIT_ACTION_INVITATION_CREATED":           29,
+		"AUDIT_ACTION_INVITATION_CHANGED":           30,
+		"AUDIT_ACTION_INVITATION_RESENT":            31,
+		"AUDIT_ACTION_INVITATION_LINK_CREATED":      32,
+		"AUDIT_ACTION_INVITATION_REVOKED":           33,
+		"AUDIT_ACTION_GROUP_CREATED":                34,
+		"AUDIT_ACTION_GROUP_RENAMED":                35,
+		"AUDIT_ACTION_GROUP_DELETED":                36,
+		"AUDIT_ACTION_GROUP_MEMBERS_CHANGED":        37,
+		"AUDIT_ACTION_CONTENT_CREATED":              50,
+		"AUDIT_ACTION_CONTENT_CHANGED":              51,
+		"AUDIT_ACTION_CONTENT_RENAMED":              52,
+		"AUDIT_ACTION_CONTENT_MOVED":                53,
+		"AUDIT_ACTION_CONTENT_DELETED":              54,
+		"AUDIT_ACTION_CONTENT_OPENED":               55,
+		"AUDIT_ACTION_CONTENT_SHARED":               56,
+		"AUDIT_ACTION_CONTEXT_SUGGESTED":            57,
+		"AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED":  58,
+		"AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN": 59,
+		"AUDIT_ACTION_CONNECTION_CREATED":           70,
+		"AUDIT_ACTION_CONNECTION_CHANGED":           71,
+		"AUDIT_ACTION_CONNECTION_DELETED":           72,
+		"AUDIT_ACTION_CONNECTION_SYNCED":            73,
+		"AUDIT_ACTION_CONNECTION_SHARED":            74,
+		"AUDIT_ACTION_APP_CONNECTED":                80,
+		"AUDIT_ACTION_APP_DISCONNECTED":             81,
+		"AUDIT_ACTION_SETTINGS_CHANGED":             90,
+		"AUDIT_ACTION_PROVIDER_CREATED":             91,
+		"AUDIT_ACTION_PROVIDER_CHANGED":             92,
+		"AUDIT_ACTION_PROVIDER_DELETED":             93,
+		"AUDIT_ACTION_SCIM_TOKEN_CREATED":           94,
+		"AUDIT_ACTION_SCIM_CHANGED":                 95,
+		"AUDIT_ACTION_SCIM_TURNED_OFF":              96,
+		"AUDIT_ACTION_AUDIT_TURNED_ON":              97,
+		"AUDIT_ACTION_AUDIT_TURNED_OFF":             98,
+		"AUDIT_ACTION_AUDIT_CHANGED":                99,
+		"AUDIT_ACTION_QUERY_RUN":                    110,
+		"AUDIT_ACTION_VALUES_LISTED":                111,
 	}
 )
 
@@ -379,6 +390,8 @@ const (
 	AuditTargetKind_AUDIT_TARGET_KIND_APP               AuditTargetKind = 8
 	AuditTargetKind_AUDIT_TARGET_KIND_IDENTITY_PROVIDER AuditTargetKind = 9
 	AuditTargetKind_AUDIT_TARGET_KIND_SETTINGS          AuditTargetKind = 10
+	// An entry in the organization's context.
+	AuditTargetKind_AUDIT_TARGET_KIND_CONTEXT AuditTargetKind = 11
 )
 
 // Enum value maps for AuditTargetKind.
@@ -395,6 +408,7 @@ var (
 		8:  "AUDIT_TARGET_KIND_APP",
 		9:  "AUDIT_TARGET_KIND_IDENTITY_PROVIDER",
 		10: "AUDIT_TARGET_KIND_SETTINGS",
+		11: "AUDIT_TARGET_KIND_CONTEXT",
 	}
 	AuditTargetKind_value = map[string]int32{
 		"AUDIT_TARGET_KIND_UNSPECIFIED":       0,
@@ -408,6 +422,7 @@ var (
 		"AUDIT_TARGET_KIND_APP":               8,
 		"AUDIT_TARGET_KIND_IDENTITY_PROVIDER": 9,
 		"AUDIT_TARGET_KIND_SETTINGS":          10,
+		"AUDIT_TARGET_KIND_CONTEXT":           11,
 	}
 )
 
@@ -1592,7 +1607,7 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\x16AUDIT_KIND_CONNECTIONS\x10\x06\x12\x13\n" +
 	"\x0fAUDIT_KIND_APPS\x10\a\x12\x17\n" +
 	"\x13AUDIT_KIND_SETTINGS\x10\b\x12\x16\n" +
-	"\x12AUDIT_KIND_QUERIES\x10\t*\xc8\x0e\n" +
+	"\x12AUDIT_KIND_QUERIES\x10\t*\xc9\x0f\n" +
 	"\vAuditAction\x12\x1c\n" +
 	"\x18AUDIT_ACTION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16AUDIT_ACTION_SIGNED_IN\x10\x01\x12\x1b\n" +
@@ -1628,7 +1643,10 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\x1aAUDIT_ACTION_CONTENT_MOVED\x105\x12 \n" +
 	"\x1cAUDIT_ACTION_CONTENT_DELETED\x106\x12\x1f\n" +
 	"\x1bAUDIT_ACTION_CONTENT_OPENED\x107\x12\x1f\n" +
-	"\x1bAUDIT_ACTION_CONTENT_SHARED\x108\x12#\n" +
+	"\x1bAUDIT_ACTION_CONTENT_SHARED\x108\x12\"\n" +
+	"\x1eAUDIT_ACTION_CONTEXT_SUGGESTED\x109\x12,\n" +
+	"(AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED\x10:\x12-\n" +
+	")AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN\x10;\x12#\n" +
 	"\x1fAUDIT_ACTION_CONNECTION_CREATED\x10F\x12#\n" +
 	"\x1fAUDIT_ACTION_CONNECTION_CHANGED\x10G\x12#\n" +
 	"\x1fAUDIT_ACTION_CONNECTION_DELETED\x10H\x12\"\n" +
@@ -1653,7 +1671,7 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\x15AUDIT_ACTOR_KIND_USER\x10\x01\x12&\n" +
 	"\"AUDIT_ACTOR_KIND_IDENTITY_PROVIDER\x10\x02\x12\x1c\n" +
 	"\x18AUDIT_ACTOR_KIND_COMMAND\x10\x03\x12\x1c\n" +
-	"\x18AUDIT_ACTOR_KIND_UNKNOWN\x10\x04*\xf1\x02\n" +
+	"\x18AUDIT_ACTOR_KIND_UNKNOWN\x10\x04*\x90\x03\n" +
 	"\x0fAuditTargetKind\x12!\n" +
 	"\x1dAUDIT_TARGET_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16AUDIT_TARGET_KIND_USER\x10\x01\x12 \n" +
@@ -1666,7 +1684,8 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\x15AUDIT_TARGET_KIND_APP\x10\b\x12'\n" +
 	"#AUDIT_TARGET_KIND_IDENTITY_PROVIDER\x10\t\x12\x1e\n" +
 	"\x1aAUDIT_TARGET_KIND_SETTINGS\x10\n" +
-	"*\xb4\x01\n" +
+	"\x12\x1d\n" +
+	"\x19AUDIT_TARGET_KIND_CONTEXT\x10\v*\xb4\x01\n" +
 	"\fAuditOutcome\x12\x1d\n" +
 	"\x19AUDIT_OUTCOME_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15AUDIT_OUTCOME_STARTED\x10\x01\x12\x18\n" +

@@ -1,4 +1,4 @@
-.PHONY: install secrets dev sign-in-link stop generate analysis-accuracy migration spec test test-backend test-website test-bigquery e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
+.PHONY: install secrets dev sign-in-link stop generate analysis-accuracy answers migration spec release-note release check-release-note test test-backend test-website test-bigquery e2e e2e-ui e2e-report e2e-repeat e2e-speed e2e-build e2e-server e2e-website e2e-databases screenshots screenshots-update screenshots-report check scan lint image
 
 install: ## Install dependencies
 	npm --prefix website ci
@@ -31,11 +31,20 @@ generate: ## Regenerate code and MCP tools from proto/, the JSON Schema for char
 analysis-accuracy: ## Measure how often Analyze's range holds the next value, on made-up charts
 	./scripts/build-analysis.sh measure
 
+answers: e2e-build ## Measure how much context helps Claude answer right, in 100 conversations, which cost money or count towards a plan
+	cd e2e && npx playwright test --config answers/playwright.config.ts
+
 migration: ## Add a migration named by the time, as in `make migration name=add_widgets`
 	./scripts/new-migration.sh "$(name)"
 
 spec: ## Add a spec named by the time, as in `make spec name=saved-views`
 	./scripts/new-spec.sh "$(name)"
+
+release-note: ## Add a note for the next release, as in `make release-note name=saved-views`
+	./scripts/new-release-note.sh "$(name)"
+
+release: ## Combine the pending release notes into a version, as in `make release version=0.1.0`
+	./scripts/release.sh "$(version)"
 
 test: test-backend test-website ## Run all tests
 
@@ -89,13 +98,17 @@ screenshots-update: e2e-website ## Replace the screenshots of charts that were m
 screenshots-report: ## Open the report from the last `make screenshots`, with before, after, and the difference
 	cd e2e && npx playwright show-report visual/report
 
-check: lint test e2e screenshots ## Run every check, before a branch is done
+check: check-release-note lint test e2e screenshots ## Run every check, before a branch is done
+
+check-release-note:
+	./scripts/check-release-notes.sh branch
 
 scan: ## Look for vulnerable dependencies and committed secrets, before a release
 	./scripts/scan.sh
 
 lint: ## Check formatting, types, and common mistakes
 	./scripts/check-spec-names.sh
+	./scripts/check-release-notes.sh
 	./scripts/build-analysis.sh check
 	cd backend && test -z "$$(gofmt -l .)" && go vet ./... && go tool staticcheck ./...
 	npm --prefix website run lint

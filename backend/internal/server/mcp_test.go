@@ -34,6 +34,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -58,6 +59,7 @@ type mcpApp struct {
 	conns        *connections.Service
 	// password is the customer's database's.
 	password string
+	context  *contexts.Service
 }
 
 func listen(t *testing.T) (net.Listener, *url.URL) {
@@ -99,10 +101,13 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	providers := addProvider(t, pool, provider)
 	a := auth.New(auth.NewStore(pool), site, providers)
 	store := settings.NewStore(pool)
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}
+	conns.Context = definitions
 	services := server.Services{
+		Context:     definitions,
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool, log), Runner: conns, BaseURL: site},
+		Charts:      &charts.Service{Store: charts.NewStore(pool, log), Runner: conns, BaseURL: site, Context: definitions},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool, log), Runner: conns, BaseURL: site},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
@@ -126,7 +131,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	}
 	m := &mcpApp{
 		app: &app{url: site.String(), pool: pool, provider: provider, auth: a, providers: providers, log: log}, mcpURL: mcpURL.String(),
-		person: browser(t), connectionID: connectionID, conns: conns,
+		person: browser(t), connectionID: connectionID, conns: conns, context: definitions,
 	}
 	c, err := conns.Store.Get(ctx, connectionID)
 	if err != nil {
@@ -217,6 +222,7 @@ func (m *mcpApp) approve(t *testing.T, person *http.Client, request *glintv1.Aut
 	t.Helper()
 	res, err := glintv1connect.NewAppServiceClient(person, m.url).Authorize(t.Context(), connect.NewRequest(&glintv1.AuthorizeRequest{
 		Request: request, Allow: allow, Change: slices.Contains(strings.Fields(request.Scope), "change"),
+		Remember: slices.Contains(strings.Fields(request.Scope), "remember"),
 	}))
 	if err != nil {
 		return nil, err
@@ -578,7 +584,7 @@ func (m *mcpApp) status(t *testing.T, token string) int {
 	if res.StatusCode == http.StatusUnauthorized && !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata=") {
 		t.Error("a refusal should say where to get access")
 	}
-	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change"`) {
+	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change remember"`) {
 		t.Errorf("a refusal should name every permission: %s", res.Header.Get("WWW-Authenticate"))
 	}
 	return res.StatusCode
@@ -715,8 +721,8 @@ func TestAppsAskForEveryPermission(t *testing.T) {
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	_, err = client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.mcpURL + "/mcp", OAuthHandler: handler}, nil)
 	// In any order.
-	if got := strings.Fields(asked); len(got) != 2 || !slices.Contains(got, "read") || !slices.Contains(got, "change") {
-		t.Errorf("the app asked for %q, want both permissions (%v)", asked, err)
+	if got := strings.Fields(asked); len(got) != 3 || !slices.Contains(got, "read") || !slices.Contains(got, "change") || !slices.Contains(got, "remember") {
+		t.Errorf("the app asked for %q, want every permission (%v)", asked, err)
 	}
 }
 
@@ -943,7 +949,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 			with[tool.Name] = true
 		}
 	}
-	if len(with) != 3 || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
+	if len(with) != 4 || !with["show_metric"] || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
 		t.Errorf("tools with a view: %v", with)
 	}
 	read, err := ai.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: page})
@@ -1004,5 +1010,175 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	chart["sql"] = "DELETE FROM orders"
 	if text, failed := use(t, ai, "show_new_chart", chart); !failed {
 		t.Errorf("got %s", text)
+	}
+}
+
+// Two people's apps have the same definitions, whichever way they ask.
+func TestAIAppsUseTheOrganizationsDefinitions(t *testing.T) {
+	m := newMCPApp(t)
+	var userID string
+	if err := m.pool.QueryRow(t.Context(), `SELECT id::text FROM users LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	admin := auth.WithUser(t.Context(), auth.User{ID: userID, Role: auth.RoleAdmin})
+	create := func(in *glintv1.ContextInput) {
+		t.Helper()
+		if _, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: in})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create(&glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_SEGMENT, Name: "Northern order", Meaning: "One from the North.", Everywhere: true,
+		Segments: []*glintv1.ContextSegment{{ConnectionId: m.connectionID, Table: "orders", Condition: "region = 'North'"}},
+	})
+	create(&glintv1.ContextInput{Type: glintv1.ContextType_CONTEXT_TYPE_GLOSSARY, Name: "ARR", Meaning: "Annual recurring revenue.", Everywhere: true})
+
+	ai := m.connectAI(t, "read")
+	if !strings.Contains(ai.InitializeResult().Instructions, "find_context") {
+		t.Error("the instructions don't mention find_context")
+	}
+	if list, _ := use(t, ai, "list_connections", nil); !strings.Contains(list, "Northern order") || !strings.Contains(list, "ARR") {
+		t.Errorf("got %s", list)
+	}
+	found := ask(t, ai, "find_context", map[string]any{"connection_id": m.connectionID, "words": []string{"northern orders", "churn"}})["found"].([]any)
+	order, churn := found[0].(map[string]any), found[1].(map[string]any)
+	if order["not_defined"] != nil || churn["not_defined"] != true {
+		t.Errorf("got %v", found)
+	}
+	id := order["entries"].([]any)[0].(map[string]any)["id"]
+	if text, _ := use(t, ai, "get_context", map[string]any{"ids": []any{id}}); !strings.Contains(text, "region = 'North'") {
+		t.Errorf("got %s", text)
+	}
+	if text, _ := use(t, ai, "get_schema", map[string]any{"connection_id": m.connectionID}); !strings.Contains(text, "Northern order") {
+		t.Errorf("got %s", text)
+	}
+	for sql, missing := range map[string]bool{
+		"SELECT sum(total) AS total FROM orders":                              true,
+		"SELECT sum(o.total) AS total FROM orders o WHERE 'North' = o.region": false,
+	} {
+		for tool, arguments := range map[string]map[string]any{
+			"run_query": {},
+			"show_new_chart": {"name": "Sales", "config": map[string]any{
+				"version": 1, "type": "table",
+			}},
+		} {
+			arguments["connection_id"], arguments["sql"] = m.connectionID, sql
+			text, failed := use(t, ai, tool, arguments)
+			if failed || !strings.Contains(text, "One from the North.") || strings.Contains(text, `"condition_not_found":true`) != missing {
+				t.Errorf("%s with %s: got %s", tool, sql, text)
+			}
+		}
+	}
+	// Approving is for people, on the website.
+	for _, name := range toolNames(t, m.connectAI(t, "read change")) {
+		if strings.HasSuffix(name, "_context") && name != "find_context" && name != "get_context" {
+			t.Errorf("an app has %s", name)
+		}
+	}
+}
+
+// A question that a metric answers is answered with its own chart.
+func TestAIAppsAnswerWithAMetric(t *testing.T) {
+	m := newMCPApp(t)
+	var userID string
+	if err := m.pool.QueryRow(t.Context(), `SELECT id::text FROM users LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	const sql = `SELECT day AS month, n AS sales FROM (VALUES ('2026-01-01'::date, 10), ('2026-02-01'::date, 20)) v (day, n) WHERE day >= '2026-01-01'`
+	admin := auth.WithUser(t.Context(), auth.User{ID: userID, Role: auth.RoleAdmin})
+	found, err := m.context.Connections.FindTargets(admin, m.connectionID, sql)
+	if err != nil || len(found.Targets) != 1 {
+		t.Fatalf("got %v, %v", found, err)
+	}
+	res, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: &glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_METRIC, Name: "Sales", Meaning: "Paid orders.", Everywhere: true,
+		Charts: []*glintv1.ContextChart{{
+			ConnectionId: m.connectionID, Sql: sql, AddsUp: true,
+			Config:  `{"version": 1, "type": "series", "x": {"column": "month"}, "series": [{"type": "bar", "column": "sales"}]}`,
+			Filters: []*glintv1.ChartFilter{{Id: "0b3c1f7e-5c1f-4b1c-9d57-0c1f6f0a7b11", Name: "Month", Targets: []string{found.Targets[0].Key}}},
+		}},
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai, id := m.connectAI(t, "read"), res.Msg.Entry.Id
+	period := map[string]any{"absolute": map[string]any{
+		"from": map[string]any{"value": "2026-01-01", "inclusive": true}, "to": map[string]any{"value": "2026-01-20"},
+	}}
+
+	shown, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "show_metric", Arguments: map[string]any{"id": id, "period": period}})
+	if err != nil || shown.IsError {
+		t.Fatalf("got %v, %v", shown, err)
+	}
+	text := shown.Content[0].(*mcp.TextContent).Text
+	for _, want := range []string{`"name":"Sales"`, "/context/" + id, `"meaning":"Paid orders."`, `"by":"month"`, `"total":"10"`, `"partly_counted":["2026-01-01"]`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s isn't in %s", want, text)
+		}
+	}
+	if page, _ := json.Marshal(shown.Meta["glint/chart"]); !strings.Contains(string(page), `"2026-01-01"`) {
+		t.Errorf("the page gets %s", page)
+	}
+
+	got := ask(t, ai, "run_metric", map[string]any{
+		"id": id, "compare": []any{map[string]any{"at": "2026-02-01", "value": "25"}}, "compare_total": "30",
+	})
+	compared := got["compared"].([]any)[0].(map[string]any)
+	if compared["difference"] != "5" || compared["difference_percent"] != "25.0" || got["compared_total"].(map[string]any)["difference"] != "0" {
+		t.Errorf("got %v", got)
+	}
+	if text, failed := use(t, ai, "run_metric", map[string]any{"id": id, "connection_id": "00000000-0000-0000-0000-000000000000"}); !failed || !strings.Contains(text, "doesn't exist") {
+		t.Errorf("got %s", text)
+	}
+}
+
+// Saving what the user says needs its own permission, and only suggests.
+func TestAppsThatMayRemember(t *testing.T) {
+	m := newMCPApp(t)
+	for scope, may := range map[string]bool{"read": false, "read change": false, "read remember": true} {
+		ai := m.connectAI(t, scope)
+		names := toolNames(t, ai)
+		for _, name := range []string{"save_context", "forget_context"} {
+			if slices.Contains(names, name) != may {
+				t.Errorf("with %q, an app has %v", scope, names)
+			}
+		}
+		if slices.Contains(names, "suggest_context") != may || slices.Contains(names, "create_chart") != (scope == "read change") {
+			t.Errorf("with %q, an app has %v", scope, names)
+		}
+		if says := ai.InitializeResult().Instructions; strings.Contains(says, "suggest_context") != may {
+			t.Errorf("with %q, the instructions are %s", scope, says)
+		}
+		prompt, err := ai.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "set_up_context"})
+		if (err == nil) != may {
+			t.Errorf("with %q, the guide gave %v", scope, err)
+		}
+		if may && !strings.Contains(prompt.Messages[0].Content.(*mcp.TextContent).Text, "Never choose for me") {
+			t.Errorf("got %v", prompt.Messages)
+		}
+	}
+	ai := m.connectAI(t, "read remember")
+	made := ask(t, ai, "suggest_context", map[string]any{
+		"input":  map[string]any{"type": "CONTEXT_TYPE_GLOSSARY", "name": "Churn", "meaning": "A canceled subscription.", "everywhere": true},
+		"reason": "The user said so.",
+	})
+	if link, _ := made["url"].(string); !strings.Contains(link, "/context/suggestions/") {
+		t.Errorf("got %v", made)
+	}
+	if found, _ := use(t, ai, "find_context", map[string]any{"words": []string{"churn"}}); !strings.Contains(found, `"not_defined":true`) {
+		t.Errorf("a suggestion is used already: %s", found)
+	}
+
+	// What the user said is there in their next conversation, with an app that only reads.
+	saved := ask(t, ai, "save_context", map[string]any{
+		"input":     map[string]any{"type": "CONTEXT_TYPE_PREFERENCE", "name": "Charts", "meaning": "Bars, not lines.", "everywhere": true},
+		"confirmed": true,
+	})
+	if text, _ := use(t, m.connectAI(t, "read"), "list_connections", nil); !strings.Contains(text, "Bars, not lines.") || !strings.Contains(text, `"CONTEXT_STATUS_CONFIRMED"`) {
+		t.Errorf("got %s", text)
+	}
+	ask(t, ai, "forget_context", map[string]any{"id": saved["entry"].(map[string]any)["id"]})
+	if text, _ := use(t, ai, "list_connections", nil); strings.Contains(text, "Bars") {
+		t.Errorf("it's still there: %s", text)
 	}
 }

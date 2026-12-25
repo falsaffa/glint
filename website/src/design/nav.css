@@ -99,17 +99,28 @@ span.glint-nav-search-label {
   min-width: 76px;
 }
 /* With little room, Glint's mark is enough to go home. */
-@media (max-width: 52em) {
+@media (max-width: 59em) {
   .glint-nav-home {
     display: none;
   }
 }
-@media (max-width: 48em) {
+@media (max-width: 55em) {
   .glint-nav-search {
     padding-inline: 8px;
   }
   .glint-nav-search-label {
     display: none;
+  }
+}
+@media (max-width: 47em) {
+  .glint-brand-name {
+    display: none;
+  }
+  .glint-brand {
+    padding-inline-end: 8px;
+  }
+  .glint-nav-item:not(.glint-nav-search) {
+    padding-inline: 10px;
   }
 }
 

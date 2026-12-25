@@ -53,6 +53,8 @@ type request struct {
 	state    string
 	// change is whether it asks to make changes as well as read.
 	change bool
+	// remember is whether it asks to keep what the person tells it.
+	remember bool
 }
 
 // check checks an app's request. Until the app and its destination are known
@@ -91,7 +93,8 @@ func (s *Service) check(ctx context.Context, in *glintv1.AuthorizationRequest) (
 	scopes := strings.Fields(in.GetScope())
 	return request{
 		client: c, redirect: in.GetRedirectUri(), state: in.GetState(),
-		change: len(scopes) == 0 || slices.Contains(scopes, ScopeChange),
+		change:   len(scopes) == 0 || slices.Contains(scopes, ScopeChange),
+		remember: len(scopes) == 0 || slices.Contains(scopes, ScopeRemember),
 	}, nil
 }
 
@@ -101,7 +104,7 @@ func (s *Service) DescribeAuthorization(ctx context.Context, req *connect.Reques
 		return nil, failed("describe an app's request", err)
 	}
 	return connect.NewResponse(&glintv1.DescribeAuthorizationResponse{
-		AppName: r.client.name, AppAddress: r.client.address(), AsksToChange: r.change,
+		AppName: r.client.name, AppAddress: r.client.address(), AsksToChange: r.change, AsksToRemember: r.remember,
 	}), nil
 }
 
@@ -126,13 +129,14 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 	if r.change && req.Msg.GetChange() {
 		scopes = append(scopes, ScopeChange)
 	}
+	if r.remember && req.Msg.GetRemember() {
+		scopes = append(scopes, ScopeRemember)
+	}
 	code := newToken()
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var grantID string
 		err := tx.QueryRow(ctx, `
 			INSERT INTO app_grants (user_id, client_id, client_name, scopes) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (user_id, client_id) DO UPDATE SET client_name = excluded.client_name,
-				scopes = ARRAY(SELECT DISTINCT unnest(app_grants.scopes || excluded.scopes) ORDER BY 1)
 			RETURNING id`, auth.CurrentUser(ctx).ID, r.client.id, r.client.name, scopes).Scan(&grantID)
 		if err != nil {
 			return err
@@ -163,8 +167,11 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 
 func (s *Service) ListConnectedApps(ctx context.Context, _ *connect.Request[glintv1.ListConnectedAppsRequest]) (*connect.Response[glintv1.ListConnectedAppsResponse], error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, client_name, client_id, scopes, created_at, last_used_at FROM app_grants
-		WHERE user_id = $1 ORDER BY created_at, id`, auth.CurrentUser(ctx).ID)
+		SELECT id, client_name, client_id, scopes, created_at, last_used_at FROM app_grants g
+		WHERE user_id = $1 AND EXISTS (
+			SELECT 1 FROM app_tokens t
+			WHERE t.grant_id = g.id AND t.kind IN ('access', 'refresh') AND t.used_at IS NULL AND t.expires_at > now())
+		ORDER BY created_at, id`, auth.CurrentUser(ctx).ID)
 	if err != nil {
 		return nil, failed("list connected apps", err)
 	}
@@ -178,7 +185,7 @@ func (s *Service) ListConnectedApps(ctx context.Context, _ *connect.Request[glin
 		if err := row.Scan(&app.Id, &app.Name, &app.ClientId, &scopes, &created, &lastUsed); err != nil {
 			return nil, err
 		}
-		app.CanChange = slices.Contains(scopes, ScopeChange)
+		app.CanChange, app.CanRemember = slices.Contains(scopes, ScopeChange), slices.Contains(scopes, ScopeRemember)
 		app.ConnectedAt = timestamppb.New(created)
 		if lastUsed != nil {
 			app.LastUsedAt = timestamppb.New(*lastUsed)

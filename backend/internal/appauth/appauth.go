@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -40,6 +41,9 @@ const (
 const (
 	ScopeRead   = "read"
 	ScopeChange = "change"
+	// ScopeRemember lets an app keep what the person tells it, in their own
+	// context, and suggest changes to the organization's.
+	ScopeRemember = "remember"
 )
 
 // MetadataPath is where apps find out how to get access (RFC 8414).
@@ -50,6 +54,9 @@ const TokenPath = "/apps/token"
 
 // authorizePath is the website's page where people approve an app.
 const authorizePath = "/apps/authorize"
+
+// maxName is the most characters kept of an app's name for itself.
+const maxName = 60
 
 // maxTokenRequest is far more than any token request.
 const maxTokenRequest = 16 << 10
@@ -120,7 +127,7 @@ func (s *Server) metadata(w http.ResponseWriter, _ *http.Request) {
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"scopes_supported":                               []string{ScopeRead, ScopeChange},
+		"scopes_supported":                               []string{ScopeRead, ScopeChange, ScopeRemember},
 		"client_id_metadata_document_supported":          true,
 		"authorization_response_iss_parameter_supported": true,
 	})
@@ -303,6 +310,11 @@ func issue(ctx context.Context, tx pgx.Tx, grantID string, scopes []string) (tok
 	if err != nil {
 		return tokenSet{}, fmt.Errorf("save tokens: %w", err)
 	}
+	// Nothing brings back a connection without any, whose app was never
+	// finished connecting, or wasn't used for as long as a refresh token works.
+	if _, err := tx.Exec(ctx, `DELETE FROM app_grants g WHERE NOT EXISTS (SELECT 1 FROM app_tokens t WHERE t.grant_id = g.id)`); err != nil {
+		return tokenSet{}, fmt.Errorf("remove ended connections: %w", err)
+	}
 	return tokens, nil
 }
 
@@ -311,7 +323,12 @@ type Access struct {
 	// User is who the app acts as. It's nil if they're deactivated.
 	User *auth.User
 	// App is what the app calls itself.
-	App       string
+	App string
+	// Connection is the approval that the token came from.
+	Connection string
+	// Local is whether it's an app on someone's own computer. They all have one
+	// client ID, so what each is called is known only once it says so.
+	Local     bool
 	Scopes    []string
 	ExpiresAt time.Time
 }
@@ -329,31 +346,52 @@ func (s *Server) Check(ctx context.Context, raw string) (Access, error) {
 	var (
 		a           Access
 		u           auth.User
-		grantID     string
+		clientID    string
 		deactivated bool
 		lastUsed    *time.Time
 	)
 	err := s.pool.QueryRow(ctx, `
-		SELECT g.id, g.client_name, t.scopes, t.expires_at, g.last_used_at, u.id, u.email, u.name, u.role, u.deactivated_at IS NOT NULL
+		SELECT g.id, g.client_id, g.client_name, t.scopes, t.expires_at, g.last_used_at, u.id, u.email, u.name, u.role, u.deactivated_at IS NOT NULL
 		FROM app_tokens t JOIN app_grants g ON g.id = t.grant_id JOIN users u ON u.id = g.user_id
 		WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > now()`, hash(raw),
-	).Scan(&grantID, &a.App, &a.Scopes, &a.ExpiresAt, &lastUsed, &u.ID, &u.Email, &u.Name, &u.Role, &deactivated)
+	).Scan(&a.Connection, &clientID, &a.App, &a.Scopes, &a.ExpiresAt, &lastUsed, &u.ID, &u.Email, &u.Name, &u.Role, &deactivated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Access{}, ErrInvalidToken
 	}
 	if err != nil {
 		return Access{}, fmt.Errorf("check access token: %w", err)
 	}
+	a.Local = clientID == LocalClientID
 	if !deactivated {
 		a.User = &u
 	}
 	// Connected apps shows when each was last used, to the minute.
 	if lastUsed == nil || time.Since(*lastUsed) > time.Minute {
-		if _, err := s.pool.Exec(ctx, `UPDATE app_grants SET last_used_at = now() WHERE id = $1`, grantID); err != nil {
+		if _, err := s.pool.Exec(ctx, `UPDATE app_grants SET last_used_at = now() WHERE id = $1`, a.Connection); err != nil {
 			slog.Warn("couldn't note when an app was used", "error", err)
 		}
 	}
 	return a, nil
+}
+
+// Name keeps what an app on someone's own computer calls itself, such as Claude
+// Code, to tell it from others there. Other apps have the name in their
+// metadata document, and keep it.
+func (s *Server) Name(ctx context.Context, connection, name string) error {
+	name = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.IsPrint(r) {
+			return r
+		}
+		return ' '
+	}, name)), " ")
+	if letters := []rune(name); len(letters) > maxName {
+		name = string(letters[:maxName])
+	}
+	if name == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE app_grants SET client_name = $2 WHERE id = $1 AND client_id = $3 AND client_name <> $2`, connection, name, LocalClientID)
+	return err
 }
 
 func newToken() string {

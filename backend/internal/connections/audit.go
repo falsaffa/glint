@@ -102,3 +102,9 @@ func (s *Service) refused(ctx context.Context, err error, action audit.Action, c
 		s.Store.log.Refuse(ctx, audit.Query{Action: action, Connection: target(conn.ID, conn.Name), SQL: sql, Filters: values})
 	}
 }
+
+// RecordRefused notes SQL that someone may not run on a connection, for
+// whoever checks that before calling this service.
+func (s *Service) RecordRefused(ctx context.Context, connectionID, sql string) {
+	s.refused(ctx, connect.NewError(connect.CodePermissionDenied, nil), glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, connectionID, sql, nil)
+}

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/context.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "google/protobuf/timestamp.proto";
@@ -28,8 +29,8 @@ service ConnectionService {
   rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListConnections returns the connections the caller can query. Admins can
-  // query them all.
+  // ListConnections returns the connections the caller can query, and the names
+  // of the organization's own definitions. Admins can query them all.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -175,9 +176,11 @@ message ListConnectionsRequest {}
 
 message ListConnectionsResponse {
   repeated Connection connections = 1;
+  // For AI apps, what to know about the organization before querying.
+  ContextOverview context = 2;
   // Whether every query people run is recorded, for admins to see. Its
   // results never are.
-  bool queries_recorded = 2;
+  bool queries_recorded = 3;
 }
 
 message UpdateConnectionRequest {

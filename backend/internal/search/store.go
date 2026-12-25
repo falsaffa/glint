@@ -117,15 +117,20 @@ func (s *Store) visible(ctx context.Context, only only) ([]item, error) {
 				granted = append(granted, id)
 			}
 		}
+		args := []any{open, only.createdBy, only.ids, granted, src.everyone}
+		whose := ""
+		if src.owned {
+			args = append(args, user.ID)
+			whose = " AND (i.owner_id IS NULL OR i.owner_id::text = $6)"
+		}
 		rows, err := s.pool.Query(ctx, `
 			SELECT i.id::text, i.name, i.description, coalesce(i.folder_id::text, ''), i.updated_at, i.chart_type, i.contents, i.texts,
 				coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(u.email, '')
 			FROM (`+src.query+`) i
 			LEFT JOIN users u ON u.id = i.created_by
-			WHERE (i.access_in = ANY($1::uuid[]) OR i.id = ANY($4::uuid[]))
+			WHERE ($5 OR i.access_in = ANY($1::uuid[]) OR i.id = ANY($4::uuid[]))
 				AND ($2 = '' OR i.created_by::text = $2)
-				AND ($3::uuid[] IS NULL OR i.id = ANY($3::uuid[]))`,
-			open, only.createdBy, only.ids, granted)
+				AND ($3::uuid[] IS NULL OR i.id = ANY($3::uuid[]))`+whose, args...)
 		if err != nil {
 			return nil, err
 		}

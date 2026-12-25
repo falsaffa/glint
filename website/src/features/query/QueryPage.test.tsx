@@ -201,6 +201,21 @@ test('tells null apart from empty text and warns about missing rows', async () =
   expect(api.runQuery.mock.calls[0]![0]).toEqual({ connectionId: 'c1', sql: 'SELECT 1' });
 });
 
+test('says what’s defined about the tables that the SQL read, with links', async () => {
+  const defined = (id: string, name: string, conditionNotFound = false) => ({ id, name, meaning: `What ${name} means`, conditionNotFound });
+  const result = { case: 'result', value: { columns: [{ name: 'n', type: 'int8' }], rows: [], truncated: false, durationMs: 1n } };
+  api.runQuery.mockResolvedValueOnce({ outcome: result, context: [defined('e1', 'Customer', true), defined('e2', 'Net sales')] });
+  renderPage('/query/c1');
+  await run('SELECT count(*) FROM companies');
+  const hint = await screen.findByRole('note', { name: 'Context for these tables' });
+  expect(hint.textContent).toBe('Glint didn’t find the condition for Customer in this SQL. Also defined for these tables: Net sales.');
+  expect(screen.getByRole('link', { name: 'Customer' }).getAttribute('href')).toBe('/context/e1');
+
+  api.runQuery.mockResolvedValueOnce({ outcome: result, context: [] });
+  await run('SELECT 1');
+  await waitFor(() => expect(screen.queryByRole('note')).toBeNull());
+});
+
 test('shows where a query went wrong', async () => {
   api.runQuery.mockResolvedValue({
     outcome: { case: 'error', value: { message: 'no such table', detail: '', hint: 'Look again', position: 15 } },

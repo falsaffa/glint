@@ -385,8 +385,11 @@ func (x *GetSchemaRequest) GetNamesOnly() bool {
 }
 
 type GetSchemaResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tables        []*Table               `protobuf:"bytes,1,rep,name=tables,proto3" json:"tables,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Tables []*Table               `protobuf:"bytes,1,rep,name=tables,proto3" json:"tables,omitempty"`
+	// For AI apps, the organization's notes and segments for these tables. It
+	// needs their columns, so it's left out with names_only.
+	Context       []*ContextForTable `protobuf:"bytes,2,rep,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -424,6 +427,13 @@ func (*GetSchemaResponse) Descriptor() ([]byte, []int) {
 func (x *GetSchemaResponse) GetTables() []*Table {
 	if x != nil {
 		return x.Tables
+	}
+	return nil
+}
+
+func (x *GetSchemaResponse) GetContext() []*ContextForTable {
+	if x != nil {
+		return x.Context
 	}
 	return nil
 }
@@ -512,7 +522,7 @@ var File_glint_v1_schema_proto protoreflect.FileDescriptor
 
 const file_glint_v1_schema_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\xeb\x01\n" +
+	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\"\xeb\x01\n" +
 	"\x05Table\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +
@@ -539,9 +549,10 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06tables\x18\x02 \x03(\tR\x06tables\x12\x1d\n" +
 	"\n" +
-	"names_only\x18\x03 \x01(\bR\tnamesOnly\"<\n" +
+	"names_only\x18\x03 \x01(\bR\tnamesOnly\"q\n" +
 	"\x11GetSchemaResponse\x12'\n" +
-	"\x06tables\x18\x01 \x03(\v2\x0f.glint.v1.TableR\x06tables\"8\n" +
+	"\x06tables\x18\x01 \x03(\v2\x0f.glint.v1.TableR\x06tables\x123\n" +
+	"\acontext\x18\x02 \x03(\v2\x19.glint.v1.ContextForTableR\acontext\"8\n" +
 	"\x11SyncSchemaRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\"\x14\n" +
 	"\x12SyncSchemaResponse*\x92\x01\n" +
@@ -579,21 +590,23 @@ var file_glint_v1_schema_proto_goTypes = []any{
 	(*GetSchemaResponse)(nil),  // 5: glint.v1.GetSchemaResponse
 	(*SyncSchemaRequest)(nil),  // 6: glint.v1.SyncSchemaRequest
 	(*SyncSchemaResponse)(nil), // 7: glint.v1.SyncSchemaResponse
+	(*ContextForTable)(nil),    // 8: glint.v1.ContextForTable
 }
 var file_glint_v1_schema_proto_depIdxs = []int32{
 	0, // 0: glint.v1.Table.kind:type_name -> glint.v1.TableKind
 	2, // 1: glint.v1.Table.columns:type_name -> glint.v1.Column
 	3, // 2: glint.v1.Table.foreign_keys:type_name -> glint.v1.ForeignKey
 	1, // 3: glint.v1.GetSchemaResponse.tables:type_name -> glint.v1.Table
-	4, // 4: glint.v1.SchemaService.GetSchema:input_type -> glint.v1.GetSchemaRequest
-	6, // 5: glint.v1.SchemaService.SyncSchema:input_type -> glint.v1.SyncSchemaRequest
-	5, // 6: glint.v1.SchemaService.GetSchema:output_type -> glint.v1.GetSchemaResponse
-	7, // 7: glint.v1.SchemaService.SyncSchema:output_type -> glint.v1.SyncSchemaResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	8, // 4: glint.v1.GetSchemaResponse.context:type_name -> glint.v1.ContextForTable
+	4, // 5: glint.v1.SchemaService.GetSchema:input_type -> glint.v1.GetSchemaRequest
+	6, // 6: glint.v1.SchemaService.SyncSchema:input_type -> glint.v1.SyncSchemaRequest
+	5, // 7: glint.v1.SchemaService.GetSchema:output_type -> glint.v1.GetSchemaResponse
+	7, // 8: glint.v1.SchemaService.SyncSchema:output_type -> glint.v1.SyncSchemaResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_schema_proto_init() }
@@ -601,6 +614,7 @@ func file_glint_v1_schema_proto_init() {
 	if File_glint_v1_schema_proto != nil {
 		return
 	}
+	file_glint_v1_context_proto_init()
 	file_glint_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

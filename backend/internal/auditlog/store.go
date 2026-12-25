@@ -196,6 +196,7 @@ func (s *Store) Event(ctx context.Context, id int64) (Event, error) {
 // existing finds things that are open to every admin while they exist.
 var existing = map[audit.TargetKind]string{
 	audit.User: "users", audit.Group: "groups", audit.Connection: "connections",
+	audit.Context: "context_entries",
 }
 
 // CanOpen says whether what an entry is about still exists, and the signed-in

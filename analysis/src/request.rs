@@ -100,7 +100,7 @@ pub struct Point {
 const MOST_PERCENTILES: usize = 10;
 
 /// Reads a number as the database prints it. NaN and Infinity aren't numbers here.
-fn number(text: &str) -> Option<f64> {
+pub fn number(text: &str) -> Option<f64> {
     let first = text.trim_start_matches(['+', '-']).as_bytes().first()?;
     if !first.is_ascii_digit() && *first != b'.' {
         return None;

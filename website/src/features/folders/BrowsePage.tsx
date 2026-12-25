@@ -28,6 +28,7 @@ import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
 import { chartIconOf } from '../../components/chartIcons';
 import { DashboardIcon, FolderIcon } from '../../components/icons';
+import { newMetricPath } from '../context/entries';
 import { BookmarkButton, useBookmark } from '../bookmarks/BookmarkButton';
 import type { BookmarkTarget } from '../bookmarks/bookmarksSlice';
 import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
@@ -517,6 +518,7 @@ function FolderView({ folder, folders, charts, loading, loadingSince, onAction }
                   onRename={canEdit ? () => onAction({ kind: 'rename-chart', chart }) : undefined}
                   onMove={canEdit ? () => onAction({ kind: 'move-chart', chart }) : undefined}
                   onDelete={canEdit ? () => onAction({ kind: 'delete-chart', chart }) : undefined}
+                  metricFrom={role === 'admin' && chart.kind === 'chart' ? chart.id : undefined}
                 />
               </Row>
             ))}
@@ -618,10 +620,12 @@ interface ItemMenuProps {
   onRename?: () => void;
   onMove?: () => void;
   onDelete?: () => void;
+  /** The chart that Make this a metric copies. */
+  metricFrom?: string;
 }
 
-/** Bookmark, Share…, Rename, Move…, and Delete, for a folder or a chart: those the user may do. */
-function ItemMenu({ target, canBookmark = true, onShare, onRename, onMove, onDelete }: ItemMenuProps) {
+/** Bookmark, Share…, Rename, Move…, Make this a metric, and Delete, for a folder or a chart: those the user may do. */
+function ItemMenu({ target, canBookmark = true, onShare, onRename, onMove, onDelete, metricFrom }: ItemMenuProps) {
   const found = useBookmark(target);
   const bookmark = canBookmark ? found : null;
   if (!bookmark && !onShare && !onRename && !onMove && !onDelete) {
@@ -639,6 +643,11 @@ function ItemMenu({ target, canBookmark = true, onShare, onRename, onMove, onDel
         {onShare && <Menu.Item onClick={onShare}>Share…</Menu.Item>}
         {onRename && <Menu.Item onClick={onRename}>Rename</Menu.Item>}
         {onMove && <Menu.Item onClick={onMove}>Move…</Menu.Item>}
+        {metricFrom && (
+          <Menu.Item component={Link} to={newMetricPath(metricFrom)}>
+            Make this a metric
+          </Menu.Item>
+        )}
         {onDelete && (
           <Menu.Item color="red" onClick={onDelete}>
             Delete

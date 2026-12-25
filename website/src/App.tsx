@@ -4,6 +4,10 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 
 import { ChartColorsProvider } from './charts/ChartColorsProvider';
 import { AccountPage } from './features/account/AccountPage';
+import { ContextEntryPage } from './features/context/ContextEntryPage';
+import { ContextFormPage } from './features/context/ContextFormPage';
+import { ContextPage } from './features/context/ContextPage';
+import { SuggestionPage } from './features/context/SuggestionPage';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { BrowsePage } from './features/folders/BrowsePage';
@@ -151,6 +155,12 @@ function SignedInApp() {
           <Route path="/shown/:shownId" element={<ShownChartPage />} />
           <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
           <Route path="/dashboards/:dashboardId/charts/:chartId" element={<DashboardChartPage />} />
+          <Route path="/context" element={<ContextPage />} />
+          <Route path="/context/new" element={<ContextFormPage />} />
+          <Route path="/context/suggestions/:suggestionId" element={<SuggestionPage />} />
+          <Route path="/context/suggestions/:suggestionId/edit" element={<ContextFormPage />} />
+          <Route path="/context/:entryId" element={<ContextEntryPage />} />
+          <Route path="/context/:entryId/edit" element={<ContextFormPage />} />
           <Route path="/settings/*" element={<SettingsPage />} />
           <Route path="/account" element={<AccountPage />} />
           {/* Connections and Status moved into Settings. */}

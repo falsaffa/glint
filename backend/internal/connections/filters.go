@@ -328,6 +328,19 @@ func (s *Service) now() time.Time {
 	return time.Now()
 }
 
+// LocalNow is the time now on the clock of a connection's time zone.
+func (s *Service) LocalNow(ctx context.Context, connectionID string) (time.Time, error) {
+	conn, err := s.get(ctx, connectionID)
+	if err != nil {
+		return time.Time{}, fail("read time zone", err)
+	}
+	loc, err := time.LoadLocation(conn.TimeZone)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("time zone of connection %s: %w", conn.ID, err)
+	}
+	return s.now().In(loc), nil
+}
+
 // findTypes asks BigQuery which type of time the columns hold that neither the
 // schema nor the SQL gives away. Its checks are free, and run nothing.
 func findTypes(ctx context.Context, cfg bigquery.Config, sql string, applied *filters.Applied) error {

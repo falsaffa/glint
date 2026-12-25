@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/context.proto";
 import "glint/v1/mcp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -66,6 +67,9 @@ message GetSchemaRequest {
 
 message GetSchemaResponse {
   repeated Table tables = 1;
+  // For AI apps, the organization's notes and segments for these tables. It
+  // needs their columns, so it's left out with names_only.
+  repeated ContextForTable context = 2;
 }
 
 message SyncSchemaRequest {

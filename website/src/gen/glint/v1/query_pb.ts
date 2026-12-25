@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ContextForTable } from "./context_pb";
+import { file_glint_v1_context } from "./context_pb";
 import type { FilterValue } from "./filter_pb";
 import { file_glint_v1_filter } from "./filter_pb";
 import { file_glint_v1_mcp } from "./mcp_pb";
@@ -13,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/query.proto.
  */
 export const file_glint_v1_query: GenFile = /*@__PURE__*/
-  fileDesc("ChRnbGludC92MS9xdWVyeS5wcm90bxIIZ2xpbnQudjEiXQoPUnVuUXVlcnlSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEiYKB2ZpbHRlcnMYAyADKAsyFS5nbGludC52MS5GaWx0ZXJWYWx1ZSJtChBSdW5RdWVyeVJlc3BvbnNlEicKBnJlc3VsdBgBIAEoCzIVLmdsaW50LnYxLlF1ZXJ5UmVzdWx0SAASJQoFZXJyb3IYAiABKAsyFC5nbGludC52MS5RdWVyeUVycm9ySABCCQoHb3V0Y29tZSKBAQoLUXVlcnlSZXN1bHQSJwoHY29sdW1ucxgBIAMoCzIWLmdsaW50LnYxLlJlc3VsdENvbHVtbhIhCgRyb3dzGAIgAygLMhMuZ2xpbnQudjEuUmVzdWx0Um93EhEKCXRydW5jYXRlZBgDIAEoCBITCgtkdXJhdGlvbl9tcxgEIAEoAyIqCgxSZXN1bHRDb2x1bW4SDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJIjIKCVJlc3VsdFJvdxIlCgZ2YWx1ZXMYASADKAsyFS5nbGludC52MS5SZXN1bHRWYWx1ZSIpCgtSZXN1bHRWYWx1ZRIRCgR0ZXh0GAEgASgJSACIAQFCBwoFX3RleHQiTQoKUXVlcnlFcnJvchIPCgdtZXNzYWdlGAEgASgJEg4KBmRldGFpbBgCIAEoCRIMCgRoaW50GAMgASgJEhAKCHBvc2l0aW9uGAQgASgFMlkKDFF1ZXJ5U2VydmljZRJJCghSdW5RdWVyeRIZLmdsaW50LnYxLlJ1blF1ZXJ5UmVxdWVzdBoaLmdsaW50LnYxLlJ1blF1ZXJ5UmVzcG9uc2UiBoq1GAIIAUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_filter, file_glint_v1_mcp]);
+  fileDesc("ChRnbGludC92MS9xdWVyeS5wcm90bxIIZ2xpbnQudjEiXQoPUnVuUXVlcnlSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEiYKB2ZpbHRlcnMYAyADKAsyFS5nbGludC52MS5GaWx0ZXJWYWx1ZSKZAQoQUnVuUXVlcnlSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAEioKB2NvbnRleHQYAyADKAsyGS5nbGludC52MS5Db250ZXh0Rm9yVGFibGVCCQoHb3V0Y29tZSKBAQoLUXVlcnlSZXN1bHQSJwoHY29sdW1ucxgBIAMoCzIWLmdsaW50LnYxLlJlc3VsdENvbHVtbhIhCgRyb3dzGAIgAygLMhMuZ2xpbnQudjEuUmVzdWx0Um93EhEKCXRydW5jYXRlZBgDIAEoCBITCgtkdXJhdGlvbl9tcxgEIAEoAyIqCgxSZXN1bHRDb2x1bW4SDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJIjIKCVJlc3VsdFJvdxIlCgZ2YWx1ZXMYASADKAsyFS5nbGludC52MS5SZXN1bHRWYWx1ZSIpCgtSZXN1bHRWYWx1ZRIRCgR0ZXh0GAEgASgJSACIAQFCBwoFX3RleHQiTQoKUXVlcnlFcnJvchIPCgdtZXNzYWdlGAEgASgJEg4KBmRldGFpbBgCIAEoCRIMCgRoaW50GAMgASgJEhAKCHBvc2l0aW9uGAQgASgFMlkKDFF1ZXJ5U2VydmljZRJJCghSdW5RdWVyeRIZLmdsaW50LnYxLlJ1blF1ZXJ5UmVxdWVzdBoaLmdsaW50LnYxLlJ1blF1ZXJ5UmVzcG9uc2UiBoq1GAIIAUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_context, file_glint_v1_filter, file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.RunQueryRequest
@@ -65,6 +67,13 @@ export type RunQueryResponse = Message<"glint.v1.RunQueryResponse"> & {
     value: QueryError;
     case: "error";
   } | { case: undefined; value?: undefined };
+
+  /**
+   * Context for the tables that the SQL reads.
+   *
+   * @generated from field: repeated glint.v1.ContextForTable context = 3;
+   */
+  context: ContextForTable[];
 };
 
 /**

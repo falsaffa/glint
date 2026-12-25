@@ -65,6 +65,10 @@ var kinds = map[Action]glintv1.AuditKind{
 	glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED:  glintv1.AuditKind_AUDIT_KIND_OPENED,
 	glintv1.AuditAction_AUDIT_ACTION_CONTENT_SHARED:  glintv1.AuditKind_AUDIT_KIND_SHARING,
 
+	glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTED:            glintv1.AuditKind_AUDIT_KIND_CONTENT,
+	glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED:  glintv1.AuditKind_AUDIT_KIND_CONTENT,
+	glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN: glintv1.AuditKind_AUDIT_KIND_CONTENT,
+
 	glintv1.AuditAction_AUDIT_ACTION_CONNECTION_CREATED: glintv1.AuditKind_AUDIT_KIND_CONNECTIONS,
 	glintv1.AuditAction_AUDIT_ACTION_CONNECTION_CHANGED: glintv1.AuditKind_AUDIT_KIND_CONNECTIONS,
 	glintv1.AuditAction_AUDIT_ACTION_CONNECTION_DELETED: glintv1.AuditKind_AUDIT_KIND_CONNECTIONS,
@@ -120,6 +124,8 @@ const (
 	App        TargetKind = "app"
 	Provider   TargetKind = "identity_provider"
 	Settings   TargetKind = "settings"
+	// Context is an entry in the organization's context.
+	Context TargetKind = "context"
 )
 
 // Target is what an entry is about, named as it is now.

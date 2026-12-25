@@ -67,13 +67,13 @@ ALTER TABLE settings
 -- Admins are told when the audit log is turned off or keeps less.
 ALTER TABLE notifications DROP CONSTRAINT notifications_target_kind_check;
 ALTER TABLE notifications ADD CONSTRAINT notifications_target_kind_check
-    CHECK (target_kind IN ('user', 'group', 'chart', 'dashboard', 'folder', 'audit_log'));
+    CHECK (target_kind IN ('user', 'group', 'chart', 'dashboard', 'folder', 'context', 'suggestion', 'audit_log'));
 
 -- +goose Down
 DELETE FROM notifications WHERE target_kind = 'audit_log';
 ALTER TABLE notifications DROP CONSTRAINT notifications_target_kind_check;
 ALTER TABLE notifications ADD CONSTRAINT notifications_target_kind_check
-    CHECK (target_kind IN ('user', 'group', 'chart', 'dashboard', 'folder'));
+    CHECK (target_kind IN ('user', 'group', 'chart', 'dashboard', 'folder', 'context', 'suggestion'));
 ALTER TABLE settings DROP COLUMN audit_enabled, DROP COLUMN audit_queries, DROP COLUMN audit_days;
 DROP TABLE audit_queries;
 DROP TABLE audit_sql;

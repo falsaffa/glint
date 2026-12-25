@@ -3,13 +3,13 @@ import { useCallback, useState } from 'react';
 import { shallowEqual } from 'react-redux';
 
 import { useAppDispatch, useAppSelector } from '../../store';
-import { filterValueChanged, type ChartFilter } from '../query/querySlice';
+import { filterValueChanged, type ChartFilter, type FoundTarget } from '../query/querySlice';
 import { hasChanges } from '../query/changes';
 import { ClearHalf } from './ClearHalf';
 import { foundTextOptions, savedTextOptions } from './options';
 import { missingTargets } from './request';
 import { describeChoice, type FilterChoice } from './value';
-import { ListOpenContext, useListOpen, ValuePicker } from './ValuePicker';
+import { ListOpenContext, useListOpen, ValuePicker, type TextOptions } from './ValuePicker';
 
 /** The chart's filters, above its results. Changing one runs the chart again. */
 export function FilterBar({ onChange }: { onChange: () => void }) {
@@ -28,15 +28,12 @@ export function FilterBar({ onChange }: { onChange: () => void }) {
 
 function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () => void }) {
   const dispatch = useAppDispatch();
-  const [opened, setOpened] = useState(false);
-  const { closeOnEscape, onListOpen } = useListOpen();
   const value = useAppSelector((state) => state.query.filters.values[filter.id] ?? null);
   const missing = useAppSelector((state) => missingTargets(state, filter.targets).length > 0);
   const targets = useAppSelector(
     (state) => state.query.filters.found?.targets.filter((t) => filter.targets.includes(t.target)) ?? [],
     shallowEqual,
   );
-  const target = targets[0];
   // The database the conditions were found for.
   const connectionId = useAppSelector((state) => state.query.filters.found?.connectionId ?? null);
   const sql = useAppSelector((state) => state.query.filters.found?.sql ?? '');
@@ -47,6 +44,38 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
       savedId ? savedTextOptions(savedId, filter.targets, targets) : foundTextOptions(connectionId, sql, targets),
     [savedId, filter.targets, connectionId, sql, targets],
   );
+  return (
+    <FilterButton
+      filter={filter}
+      value={value}
+      missing={missing}
+      targets={targets}
+      loadOptions={loadOptions}
+      onChange={(next) => {
+        dispatch(filterValueChanged({ id: filter.id, value: next }));
+        onChange();
+      }}
+    />
+  );
+}
+
+interface FilterButtonProps {
+  filter: ChartFilter;
+  /** What replaces what the SQL says for now, if anything does. */
+  value: FilterChoice | null;
+  /** Whether its conditions aren't in the SQL any more. */
+  missing: boolean;
+  /** Its conditions as found in the SQL, once they are. */
+  targets: FoundTarget[];
+  loadOptions: () => Promise<TextOptions>;
+  onChange: (value: FilterChoice | null) => void;
+}
+
+/** One filter: its name and value, which open a picker for another. */
+export function FilterButton({ filter, value, missing, targets, loadOptions, onChange }: FilterButtonProps) {
+  const [opened, setOpened] = useState(false);
+  const { closeOnEscape, onListOpen } = useListOpen();
+  const target = targets[0];
   const name = filter.name.trim() || 'Untitled filter';
 
   // What the SQL says, or what replaces it for now.
@@ -61,9 +90,8 @@ function FilterChip({ filter, onChange }: { filter: ChartFilter; onChange: () =>
   const own = filter.kind === 'date' ? 'period' : 'value';
 
   function choose(next: FilterChoice | null) {
-    dispatch(filterValueChanged({ id: filter.id, value: next }));
     setOpened(false);
-    onChange();
+    onChange(next);
   }
 
   return (

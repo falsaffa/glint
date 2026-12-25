@@ -33,6 +33,12 @@ type source struct {
 	// shared is set for a kind that can be shared on its own, apart from its
 	// folder, so that one shared with the user is found too.
 	shared access.Kind
+	// everyone is set for a kind that isn't in folders, and that everyone who
+	// signs in can see. Its access_in is null.
+	everyone bool
+	// owned is set for a kind of which some are one person's own, which only they
+	// find. Its query has one more column, owner_id, which is null for the rest.
+	owned bool
 }
 
 // sources has everything people can make and open. Something new goes here, and
@@ -67,40 +73,57 @@ var sources = []source{
 		query: `SELECT id, name, '' AS description, id AS access_in, parent_id AS folder_id, created_by, updated_at,
 			'' AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts FROM folders`,
 	},
+	{
+		// Only its words. Its SQL and tables are for whoever can query them.
+		kind:   glintv1.SearchKind_SEARCH_KIND_CONTEXT,
+		tables: []string{"context_entries"},
+		query: `SELECT id, name, meaning AS description, NULL::uuid AS access_in, NULL::uuid AS folder_id, created_by, updated_at,
+			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, owner_id FROM context_entries`,
+		everyone: true,
+		owned:    true,
+	},
 }
 
 // notSearched has every other table, and why search leaves it out. A test fails
 // for a table that is neither here nor in sources.
 var notSearched = map[string]string{
-	"audit_events":        "the audit log, read in Settings by admins only",
-	"audit_queries":       "the audit log, read in Settings by admins only",
-	"audit_sql":           "the audit log, read in Settings by admins only",
-	"bookmarks":           "each user's own list of things search already finds",
-	"chart_grants":        "who may see what, which is managed by sharing",
-	"dashboard_grants":    "who may see what, which is managed by sharing",
-	"connection_grants":   "who may query what, which is managed in Settings",
-	"connections":         "set up in Settings, by admins only",
-	"folder_grants":       "who may see what, which is managed by sharing",
-	"group_members":       "managed in Settings",
-	"groups":              "managed in Settings",
-	"invitation_groups":   "managed in Settings",
-	"invitations":         "managed in Settings",
-	"notifications":       "each user's own, which the header's bell lists",
-	"recently_opened":     "each user's own list of things search already finds",
-	"shown_charts":        "how to draw charts an AI app showed one person, kept for 30 days",
-	"sessions":            "not something people open",
-	"identities":          "ways to sign in, not something people open",
-	"passkeys":            "ways to sign in, not something people open",
-	"passkey_challenges":  "kept for minutes while signing in",
-	"sign_in_links":       "managed in Settings, and by the glint command",
-	"app_clients":         "what AI apps say about themselves, not something people open",
-	"app_grants":          "managed on the Account page, not something people open",
-	"app_tokens":          "not something people open",
-	"identity_providers":  "managed in Settings › Sign-in, not something people open",
-	"scim_links":          "who an identity provider manages, not something people open",
-	"settings":            "not something people open",
-	"source_columns":      "a customer's database, not something made in Glint",
-	"source_foreign_keys": "a customer's database, not something made in Glint",
-	"source_tables":       "a customer's database, not something made in Glint",
-	"users":               "managed in Settings",
+	"audit_events":           "the audit log, read in Settings by admins only",
+	"audit_queries":          "the audit log, read in Settings by admins only",
+	"audit_sql":              "the audit log, read in Settings by admins only",
+	"bookmarks":              "each user's own list of things search already finds",
+	"chart_grants":           "who may see what, which is managed by sharing",
+	"context_charts":         "how a metric is worked out, for whoever can query its connection",
+	"context_connections":    "where context applies",
+	"context_lookups":        "words nobody has defined, which the Context page lists for admins",
+	"context_segments":       "SQL, for whoever can query its connection",
+	"context_suggestions":    "for admins to decide on, which the Context page lists",
+	"context_tables":         "tables, for whoever can query their connection",
+	"context_unneeded_words": "words that need no definition, not something people open",
+	"context_versions":       "each entry's history, which its page lists",
+	"dashboard_grants":       "who may see what, which is managed by sharing",
+	"connection_grants":      "who may query what, which is managed in Settings",
+	"connections":            "set up in Settings, by admins only",
+	"folder_grants":          "who may see what, which is managed by sharing",
+	"group_members":          "managed in Settings",
+	"groups":                 "managed in Settings",
+	"invitation_groups":      "managed in Settings",
+	"invitations":            "managed in Settings",
+	"notifications":          "each user's own, which the header's bell lists",
+	"recently_opened":        "each user's own list of things search already finds",
+	"shown_charts":           "how to draw charts an AI app showed one person, kept for 30 days",
+	"sessions":               "not something people open",
+	"identities":             "ways to sign in, not something people open",
+	"passkeys":               "ways to sign in, not something people open",
+	"passkey_challenges":     "kept for minutes while signing in",
+	"sign_in_links":          "managed in Settings, and by the glint command",
+	"app_clients":            "what AI apps say about themselves, not something people open",
+	"app_grants":             "managed on the Account page, not something people open",
+	"app_tokens":             "not something people open",
+	"identity_providers":     "managed in Settings › Sign-in, not something people open",
+	"scim_links":             "who an identity provider manages, not something people open",
+	"settings":               "not something people open",
+	"source_columns":         "a customer's database, not something made in Glint",
+	"source_foreign_keys":    "a customer's database, not something made in Glint",
+	"source_tables":          "a customer's database, not something made in Glint",
+	"users":                  "managed in Settings",
 }

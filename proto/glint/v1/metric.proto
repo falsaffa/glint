@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/filter.proto";
+import "glint/v1/mcp.proto";
+import "glint/v1/query.proto";
+import "glint/v1/shown_chart.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// MetricService answers with the organization's metrics: the entries of
+// ContextService that say how a number is worked out, each with its own chart.
+service MetricService {
+  // ShowMetric shows the user a metric's own chart, for the period they asked
+  // about. Use it when a metric answers the question, and write no SQL.
+  rpc ShowMetric(ShowMetricRequest) returns (ShowMetricResponse) {
+    option (mcp) = {
+      effect: MCP_EFFECT_READS
+      view: MCP_VIEW_CHART
+    };
+  }
+  // RunMetric runs a metric's chart for a period, and returns its rows. Give it
+  // your own numbers to compare when your SQL differs from the metric's, such as
+  // sales by region. If they differ, find out why: fix your SQL, or tell the user
+  // both numbers. Never change a number to fit. If it fails, say that your answer
+  // wasn't checked.
+  rpc RunMetric(RunMetricRequest) returns (RunMetricResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+}
+
+message ShowMetricRequest {
+  // The metric's, from FindContext.
+  string id = 1;
+  // Needed if the metric has charts for several connections.
+  string connection_id = 2;
+  // Without one, the period that the metric's SQL has.
+  TimeRange period = 3;
+}
+
+message ShowMetricResponse {
+  oneof outcome {
+    ShownChart chart = 1;
+    QueryError error = 2;
+  }
+  MetricFacts metric = 3;
+}
+
+message RunMetricRequest {
+  // The metric's, from FindContext.
+  string id = 1;
+  // Needed if the metric has charts for several connections.
+  string connection_id = 2;
+  // Without one, the period that the metric's SQL has.
+  TimeRange period = 3;
+  // Your own numbers to compare, one for each of the chart's periods.
+  repeated NumberToCompare compare = 4;
+  // Your own number to compare with all of the periods added up, if they add up.
+  string compare_total = 5;
+}
+
+message NumberToCompare {
+  // The date the period starts, such as 2026-03-01.
+  string at = 1;
+  // Only digits, such as 1310200.50.
+  string value = 2;
+}
+
+message RunMetricResponse {
+  oneof outcome {
+    QueryResult result = 1;
+    QueryError error = 2;
+  }
+  MetricFacts metric = 3;
+  repeated ComparedNumber compared = 4;
+  ComparedNumber compared_total = 5;
+  // Why some numbers weren't compared.
+  string not_compared = 6;
+}
+
+// MetricFacts is what to know about a metric's numbers.
+message MetricFacts {
+  string meaning = 1;
+  // How long each period is: hour, day, week, month, quarter, or year. Empty if
+  // the chart isn't by date.
+  string by = 2;
+  // Whether the periods can be added up into longer ones.
+  bool adds_up = 3;
+  // All of the periods added up, if they add up.
+  string total = 4;
+  // Periods that are only partly counted, since the dates asked for start or end
+  // inside of them.
+  repeated string partly_counted = 5;
+  // The period that isn't over yet.
+  string unfinished = 6;
+}
+
+// ComparedNumber is a number of the metric's beside yours.
+message ComparedNumber {
+  // The date the period starts. Empty for the total.
+  string at = 1;
+  // Empty if the metric has no number for it.
+  string metric = 2;
+  string yours = 3;
+  // Yours less the metric's.
+  string difference = 4;
+  // The same, as a percentage of the metric's. Empty if that's 0.
+  string difference_percent = 5;
+}

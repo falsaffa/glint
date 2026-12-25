@@ -276,9 +276,12 @@ type DescribeAuthorizationResponse struct {
 	// apps set up by hand.
 	AppAddress string `protobuf:"bytes,2,opt,name=app_address,json=appAddress,proto3" json:"app_address,omitempty"`
 	// Whether it asks to make changes as well as read.
-	AsksToChange  bool `protobuf:"varint,3,opt,name=asks_to_change,json=asksToChange,proto3" json:"asks_to_change,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AsksToChange bool `protobuf:"varint,3,opt,name=asks_to_change,json=asksToChange,proto3" json:"asks_to_change,omitempty"`
+	// Whether it asks to keep what the person tells it, in their own context, and
+	// to suggest changes to the organization's.
+	AsksToRemember bool `protobuf:"varint,4,opt,name=asks_to_remember,json=asksToRemember,proto3" json:"asks_to_remember,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *DescribeAuthorizationResponse) Reset() {
@@ -332,13 +335,22 @@ func (x *DescribeAuthorizationResponse) GetAsksToChange() bool {
 	return false
 }
 
+func (x *DescribeAuthorizationResponse) GetAsksToRemember() bool {
+	if x != nil {
+		return x.AsksToRemember
+	}
+	return false
+}
+
 type AuthorizeRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Request *AuthorizationRequest  `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	// False refuses the app.
 	Allow bool `protobuf:"varint,2,opt,name=allow,proto3" json:"allow,omitempty"`
 	// Whether it may make changes, if it asked to.
-	Change        bool `protobuf:"varint,3,opt,name=change,proto3" json:"change,omitempty"`
+	Change bool `protobuf:"varint,3,opt,name=change,proto3" json:"change,omitempty"`
+	// Whether it may keep what the person tells it, if it asked to.
+	Remember      bool `protobuf:"varint,4,opt,name=remember,proto3" json:"remember,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -394,6 +406,13 @@ func (x *AuthorizeRequest) GetChange() bool {
 	return false
 }
 
+func (x *AuthorizeRequest) GetRemember() bool {
+	if x != nil {
+		return x.Remember
+	}
+	return false
+}
+
 type AuthorizeResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Where to send the browser: the app's own address, with a code or a refusal.
@@ -443,14 +462,17 @@ func (x *AuthorizeResponse) GetRedirectUrl() string {
 type ConnectedApp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// What the app calls itself.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// Its client ID: a metadata document's address, or glint-mcp.
 	ClientId string `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	// Whether it may make changes as well as read.
 	CanChange   bool                   `protobuf:"varint,4,opt,name=can_change,json=canChange,proto3" json:"can_change,omitempty"`
 	ConnectedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
 	// Unset if it never used Glint.
-	LastUsedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	// Whether it may keep what the person tells it.
+	CanRemember   bool `protobuf:"varint,7,opt,name=can_remember,json=canRemember,proto3" json:"can_remember,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -525,6 +547,13 @@ func (x *ConnectedApp) GetLastUsedAt() *timestamppb.Timestamp {
 		return x.LastUsedAt
 	}
 	return nil
+}
+
+func (x *ConnectedApp) GetCanRemember() bool {
+	if x != nil {
+		return x.CanRemember
+	}
+	return false
 }
 
 type ListConnectedAppsRequest struct {
@@ -707,18 +736,20 @@ const file_glint_v1_app_proto_rawDesc = "" +
 	"\x15code_challenge_method\x18\a \x01(\tR\x13codeChallengeMethod\x12\x1a\n" +
 	"\bresource\x18\b \x01(\tR\bresource\"X\n" +
 	"\x1cDescribeAuthorizationRequest\x128\n" +
-	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\"\x81\x01\n" +
+	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\"\xab\x01\n" +
 	"\x1dDescribeAuthorizationResponse\x12\x19\n" +
 	"\bapp_name\x18\x01 \x01(\tR\aappName\x12\x1f\n" +
 	"\vapp_address\x18\x02 \x01(\tR\n" +
 	"appAddress\x12$\n" +
-	"\x0easks_to_change\x18\x03 \x01(\bR\fasksToChange\"z\n" +
+	"\x0easks_to_change\x18\x03 \x01(\bR\fasksToChange\x12(\n" +
+	"\x10asks_to_remember\x18\x04 \x01(\bR\x0easksToRemember\"\x96\x01\n" +
 	"\x10AuthorizeRequest\x128\n" +
 	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\x12\x14\n" +
 	"\x05allow\x18\x02 \x01(\bR\x05allow\x12\x16\n" +
-	"\x06change\x18\x03 \x01(\bR\x06change\"6\n" +
+	"\x06change\x18\x03 \x01(\bR\x06change\x12\x1a\n" +
+	"\bremember\x18\x04 \x01(\bR\bremember\"6\n" +
 	"\x11AuthorizeResponse\x12!\n" +
-	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\xeb\x01\n" +
+	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\x8e\x02\n" +
 	"\fConnectedApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -727,7 +758,8 @@ const file_glint_v1_app_proto_rawDesc = "" +
 	"can_change\x18\x04 \x01(\bR\tcanChange\x12=\n" +
 	"\fconnected_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x12<\n" +
 	"\flast_used_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"lastUsedAt\"\x1a\n" +
+	"lastUsedAt\x12!\n" +
+	"\fcan_remember\x18\a \x01(\bR\vcanRemember\"\x1a\n" +
 	"\x18ListConnectedAppsRequest\"G\n" +
 	"\x19ListConnectedAppsResponse\x12*\n" +
 	"\x04apps\x18\x01 \x03(\v2\x16.glint.v1.ConnectedAppR\x04apps\"&\n" +

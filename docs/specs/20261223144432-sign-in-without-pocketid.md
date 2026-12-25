@@ -116,7 +116,7 @@ New tables, through new migrations. Merged ones aren't edited.
 | `passkey_challenges` | Each challenge Glint sent for a passkey ceremony, for what, and its expiry. It's used once and deleted, so an old answer can't be replayed |
 | `sign_in_links` | A setup or sign-in link's hash, who it's for, who made it, its expiry, and when it was used |
 | `app_clients` | Each AI app Glint has seen: its client ID, name, and destinations, from its metadata document |
-| `app_grants` | Who approved which app for what, and when it was last used |
+| `app_grants` | Each connection: who approved which app for what, and when it was last used |
 | `app_tokens` | The hashes of codes, access tokens, and refresh tokens, and what each is for and until when |
 
 - `users.provider` and `users.subject` move into `identities`, and are then dropped. On startup until then, Glint gives the rows still named `pocketid` the issuer of the PocketID it was set up with, so the migration knows which issuer they belong to.

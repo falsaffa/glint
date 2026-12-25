@@ -1,0 +1,106 @@
+/*
+ * Glow: the light on the Context page. See docs/design-system/glow.md.
+ */
+
+:root {
+  /* Glint's violet, and the colors of the home page's sky. */
+  --glint-glow-colors:
+    var(--mantine-color-glint-5), #ee6fa0, #f7a35c, #ee6fa0, var(--mantine-color-glint-5), #4c62d9, #4cb8e8, #4c62d9,
+    var(--mantine-color-glint-5);
+  --glint-glow-strength: 0.5;
+  --glint-glow-wash: 17%;
+}
+[data-mantine-color-scheme='dark'] {
+  --glint-glow-strength: 0.42;
+  --glint-glow-wash: 20%;
+}
+
+/* What glows: a light behind it that spreads onto the page, and a thin edge in the same colors. */
+.glint-glow {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--glint-glow-radius, var(--mantine-radius-xl));
+}
+.glint-glow-light,
+.glint-glow-edge {
+  position: absolute;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.glint-glow-light {
+  inset: -7px;
+  border-radius: calc(var(--glint-glow-radius, var(--mantine-radius-xl)) + 7px);
+  filter: blur(22px);
+  opacity: var(--glint-glow-strength);
+  transition: opacity 300ms ease;
+}
+.glint-glow-edge {
+  inset: -1.5px;
+  border-radius: calc(var(--glint-glow-radius, var(--mantine-radius-xl)) + 1.5px);
+}
+/* Brighter while it's used. */
+.glint-glow:focus-within > .glint-glow-light {
+  opacity: calc(var(--glint-glow-strength) + 0.3);
+}
+/*
+ * The colors are a strip behind each, twice over, which slides by one of the
+ * two and starts again where nobody can tell. It only moves, so that a frame
+ * costs next to nothing.
+ */
+.glint-glow-light::before,
+.glint-glow-edge::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 300%;
+  background: linear-gradient(90deg, var(--glint-glow-colors)) 0 0 / 50% 100%;
+  animation: glint-glow-drift 24s linear infinite;
+}
+@keyframes glint-glow-drift {
+  to {
+    translate: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glint-glow-light::before,
+  .glint-glow-edge::before {
+    animation: none;
+  }
+}
+
+/* The softer light at the top of the page, behind its header, which fades out above the list. */
+.glint-glow-page {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 460px;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 42% 78% at 50% 0%,
+      color-mix(in srgb, var(--mantine-color-glint-5) var(--glint-glow-wash), transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 38% 62% at 16% 0%,
+      color-mix(in srgb, #4cb8e8 var(--glint-glow-wash), transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 38% 62% at 84% 0%,
+      color-mix(in srgb, #ee6fa0 var(--glint-glow-wash), transparent),
+      transparent
+    );
+}
+
+/* The words under the page's title, in lines of about the same length. */
+.glint-glow-saying {
+  text-wrap: balance;
+}
+
+/* Its own edge is the glow's, and it has a solid surface, so the text on it reads as anywhere. */
+.glint-glow-field {
+  border-color: transparent;
+}

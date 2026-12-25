@@ -35,6 +35,8 @@ type Service struct {
 	// Now is the time relative filters are worked out from, and which decides
 	// which dates aren't over. Nil means the clock.
 	Now func() time.Time
+	// Context goes to AI apps with schemas and results. Nil means there's none.
+	Context Context
 }
 
 var sslModes = map[glintv1.SslMode]string{
@@ -343,6 +345,11 @@ func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv
 			res.Connections = append(res.Connections, toProto(c))
 		}
 	}
+	if s.Context != nil && auth.FromApp(ctx) {
+		if res.Context, err = s.Context.Overview(ctx); err != nil {
+			return nil, fail("list connections", err)
+		}
+	}
 	return connect.NewResponse(res), nil
 }
 
@@ -388,6 +395,7 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 		return nil, fail("get schema", err)
 	}
 	res := &glintv1.GetSchemaResponse{}
+	var returned []filters.Table
 	for _, t := range tables {
 		if len(req.Msg.Tables) > 0 && !slices.Contains(req.Msg.Tables, t.Name) && !slices.Contains(req.Msg.Tables, t.Schema+"."+t.Name) {
 			continue
@@ -409,6 +417,12 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 			})
 		}
 		res.Tables = append(res.Tables, out)
+		returned = append(returned, filters.Table{Schema: t.Schema, Name: t.Name})
+	}
+	if s.Context != nil && auth.FromApp(ctx) && len(returned) > 0 {
+		if res.Context, err = s.Context.ForTables(ctx, conn.ID, returned); err != nil {
+			return nil, fail("get schema", err)
+		}
 	}
 	return connect.NewResponse(res), nil
 }
@@ -425,7 +439,10 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: queryErr}}), nil
 	}
-	return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Result{Result: result}}), nil
+	return connect.NewResponse(&glintv1.RunQueryResponse{
+		Outcome: &glintv1.RunQueryResponse_Result{Result: result},
+		Context: ContextForSQL(ctx, s.Context, req.Msg.ConnectionId, req.Msg.Sql),
+	}), nil
 }
 
 // Run runs sql on a connection with filter values. The database's own

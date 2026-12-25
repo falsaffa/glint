@@ -40,7 +40,7 @@ enum AuditKind {
   AUDIT_KIND_SIGN_IN = 1;
   // Users, invitations, and groups.
   AUDIT_KIND_PEOPLE = 2;
-  // Charts, dashboards, and folders being made, changed, moved, and deleted.
+  // Charts, dashboards, folders, and context being made, changed, moved, and deleted.
   AUDIT_KIND_CONTENT = 3;
   // Charts, dashboards, and folders being opened.
   AUDIT_KIND_OPENED = 4;
@@ -89,7 +89,7 @@ enum AuditAction {
   AUDIT_ACTION_GROUP_DELETED = 36;
   AUDIT_ACTION_GROUP_MEMBERS_CHANGED = 37;
 
-  // The target says whether it's a chart, a dashboard, or a folder.
+  // The target says whether it's a chart, a dashboard, a folder, or context.
   AUDIT_ACTION_CONTENT_CREATED = 50;
   AUDIT_ACTION_CONTENT_CHANGED = 51;
   AUDIT_ACTION_CONTENT_RENAMED = 52;
@@ -97,6 +97,11 @@ enum AuditAction {
   AUDIT_ACTION_CONTENT_DELETED = 54;
   AUDIT_ACTION_CONTENT_OPENED = 55;
   AUDIT_ACTION_CONTENT_SHARED = 56;
+  // Someone suggested a change to the organization's context. Approving it is
+  // recorded as the change itself.
+  AUDIT_ACTION_CONTEXT_SUGGESTED = 57;
+  AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED = 58;
+  AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN = 59;
 
   AUDIT_ACTION_CONNECTION_CREATED = 70;
   AUDIT_ACTION_CONNECTION_CHANGED = 71;
@@ -154,6 +159,8 @@ enum AuditTargetKind {
   AUDIT_TARGET_KIND_APP = 8;
   AUDIT_TARGET_KIND_IDENTITY_PROVIDER = 9;
   AUDIT_TARGET_KIND_SETTINGS = 10;
+  // An entry in the organization's context.
+  AUDIT_TARGET_KIND_CONTEXT = 11;
 }
 
 // What it was done to, as it was named then.

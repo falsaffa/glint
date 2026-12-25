@@ -123,6 +123,7 @@ func TestEverythingIsInTheAuditLog(t *testing.T) {
 	seen := map[string]bool{}
 	t.Run("people", func(t *testing.T) { recordsPeople(t, seen) })
 	t.Run("content", func(t *testing.T) { recordsContent(t, seen) })
+	t.Run("context", func(t *testing.T) { recordsContext(t, seen) })
 	for number, name := range glintv1.AuditAction_name {
 		if action := audit.ActionName(glintv1.AuditAction(number)); number != 0 && !seen[action] {
 			t.Errorf("nothing here records %s. Do what it's for in this test, so it's known to be recorded.", name)
@@ -433,10 +434,11 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 	ai := m.connectAI(t, "read change")
 	ask(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "SELECT 1"})
 	log.want(t, "Ada: app_connected app Local AI app [Can read and make changes]", "Ada with an app: query_run connection Shop worked: SELECT 1")
+	// By then it has said what it's called.
 	apps := glintv1connect.NewAppServiceClient(m.person, m.url)
 	connected := must(t, apps.ListConnectedApps, &glintv1.ListConnectedAppsRequest{}).Apps
 	must(t, apps.DisconnectApp, &glintv1.DisconnectAppRequest{Id: connected[0].Id})
-	log.want(t, "Ada: app_disconnected app Local AI app")
+	log.want(t, "Ada: app_disconnected app test")
 
 	// Connections, without their passwords.
 	must(t, glintv1connect.NewSchemaServiceClient(m.person, m.url).SyncSchema, &glintv1.SyncSchemaRequest{ConnectionId: m.connectionID})
@@ -453,6 +455,84 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 	must(t, connectionAPI.CreateConnection, &glintv1.CreateConnectionRequest{Input: settings})
 	log.want(t, fmt.Sprintf("Ada: connection_created connection Store | Host:  > %s | Port:  > %d | Database:  > %s | Username:  > %s | SSL mode:  > disable | Time zone:  > America/New_York",
 		c.Host, c.Port, c.Database, c.Username))
+}
+
+// The organization's context is recorded, and people's own isn't.
+func recordsContext(t *testing.T, seen map[string]bool) {
+	m := newMCPApp(t)
+	m.join(t, "Ben", "ben@example.com", "editor")
+	benClient := browser(t)
+	m.signIn(t, benClient)
+	ben, err := m.currentUser(t, benClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.exec(t, `UPDATE users SET name = 'Ben' WHERE id = $1`, ben.Id)
+	m.exec(t, `UPDATE users SET name = 'Ada' WHERE id <> $1`, ben.Id)
+	m.exec(t, `UPDATE settings SET audit_queries = true`)
+	m.exec(t, `DELETE FROM audit_events`)
+	log := m.follow(seen)
+
+	// An admin's changes, and what they say is only in the entry's history.
+	api, bens := glintv1connect.NewContextServiceClient(m.person, m.url), glintv1connect.NewContextServiceClient(benClient, m.url)
+	word := func(name, meaning string, others ...string) *glintv1.ContextInput {
+		return &glintv1.ContextInput{Type: glintv1.ContextType_CONTEXT_TYPE_GLOSSARY, Name: name, Meaning: meaning, OtherNames: others, Everywhere: true}
+	}
+	e := must(t, api.CreateContext, &glintv1.CreateContextRequest{Input: word("Churn", "They left")}).Entry
+	e = must(t, api.UpdateContext, &glintv1.UpdateContextRequest{Id: e.Id, Version: e.Version, Input: word("Churn", "They left for good", "Attrition")}).Entry
+	e = must(t, api.UpdateContext, &glintv1.UpdateContextRequest{Id: e.Id, Version: e.Version, Input: word("Churn", "They left for good", "Attrition")}).Entry
+	e = must(t, api.UpdateContext, &glintv1.UpdateContextRequest{Id: e.Id, Version: e.Version, Input: word("Lost customers", "They left for good", "Attrition")}).Entry
+	log.want(t, "Ada: content_created context Churn", "Ada: content_changed context Churn [Changed other names and meaning]",
+		"Ada: content_renamed context Lost customers | Name: Churn > Lost customers")
+
+	// Ben's own aren't anyone else's, until an admin adds one for everyone.
+	own := must(t, bens.SaveContext, &glintv1.SaveContextRequest{Input: word("Whale", "A big customer"), Confirmed: true}).Entry
+	other := must(t, bens.SaveContext, &glintv1.SaveContextRequest{Input: word("Minnow", "A small one"), Confirmed: true}).Entry
+	must(t, bens.ForgetContext, &glintv1.ForgetContextRequest{Id: other.Id})
+	log.want(t)
+	must(t, api.CreateContext, &glintv1.CreateContextRequest{Input: word("Whale", "A big customer"), FromId: own.Id})
+	log.want(t, "Ada: content_created context Whale [From Ben's own]")
+
+	// Suggestions, and what admins do about them.
+	suggest, decide := glintv1connect.NewSuggestionServiceClient(benClient, m.url), glintv1connect.NewSuggestionServiceClient(m.person, m.url)
+	id := must(t, suggest.SuggestContext, &glintv1.SuggestContextRequest{Input: word("Trial", "Before they pay"), Reason: "Support asks"}).Id
+	must(t, decide.ApproveSuggestion, &glintv1.ApproveSuggestionRequest{Id: id})
+	change := &glintv1.SuggestContextRequest{Id: e.Id, Version: e.Version, Input: word("Lost customers", "Gone", "Attrition"), Reason: "Simpler"}
+	must(t, decide.DeclineSuggestion, &glintv1.DeclineSuggestionRequest{Id: must(t, suggest.SuggestContext, change).Id, Reason: "Too short"})
+	must(t, suggest.WithdrawSuggestion, &glintv1.WithdrawSuggestionRequest{Id: must(t, suggest.SuggestContext, change).Id})
+	must(t, decide.ApproveSuggestion, &glintv1.ApproveSuggestionRequest{Id: must(t, suggest.SuggestContext, change).Id, Version: e.Version})
+	e = must(t, api.GetContext, &glintv1.GetContextRequest{Ids: []string{e.Id}}).Entries[0]
+	must(t, decide.ApproveSuggestion, &glintv1.ApproveSuggestionRequest{
+		Id: must(t, suggest.SuggestContext, &glintv1.SuggestContextRequest{Id: e.Id, Version: e.Version, Remove: true, Reason: "Unused"}).Id, Version: e.Version,
+	})
+	log.want(t, "Ben: context_suggested context Trial [To add it]", "Ada: content_created context Trial [Suggested by Ben]",
+		"Ben: context_suggested context Lost customers [To change it]", "Ada: context_suggestion_declined context Lost customers [Suggested by Ben]",
+		"Ben: context_suggested context Lost customers [To change it]", "Ben: context_suggestion_withdrawn context Lost customers",
+		"Ben: context_suggested context Lost customers [To change it]", "Ada: content_changed context Lost customers [Changed meaning. Suggested by Ben]",
+		"Ben: context_suggested context Lost customers [To remove it]", "Ada: content_deleted context Lost customers [Suggested by Ben]")
+
+	// Counting a segment's rows runs SQL that someone wrote.
+	count := &glintv1.CountSegmentRequest{Segment: &glintv1.ContextSegment{ConnectionId: m.connectionID, Table: "public.orders", Condition: "total > 5"}}
+	must(t, api.CountSegment, count)
+	if _, err := bens.CountSegment(t.Context(), connect.NewRequest(count)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("got %v", err)
+	}
+	got := log.more(t)
+	if len(got) != 2 || !strings.HasPrefix(got[0], "Ada: query_run connection Shop worked: ") || !strings.Contains(got[0], "total > 5") ||
+		got[1] != "Ben: query_run connection Shop refused: SELECT count(*) FROM public.orders WHERE total > 5" {
+		t.Errorf("got %q", got)
+	}
+
+	// A metric's queries say which metric they were for.
+	revenue := must(t, api.CreateContext, &glintv1.CreateContextRequest{Input: &glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_METRIC, Name: "Revenue", Meaning: "What they paid", ConnectionIds: []string{m.connectionID},
+		Charts: []*glintv1.ContextChart{{ConnectionId: m.connectionID, Sql: "SELECT sum(total) AS total FROM orders", Config: `{"version":1,"type":"table"}`}},
+	}}).Entry
+	log.more(t)
+	must(t, glintv1connect.NewMetricServiceClient(m.person, m.url).RunMetric, &glintv1.RunMetricRequest{Id: revenue.Id})
+	if got := log.more(t); len(got) != 1 || !strings.HasPrefix(got[0], "Ada: query_run connection Shop worked for Revenue: ") {
+		t.Errorf("got %q", got)
+	}
 }
 
 // textTargets are the conditions in SQL that a filter can change.

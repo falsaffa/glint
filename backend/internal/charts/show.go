@@ -15,6 +15,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/analysis"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -26,7 +27,7 @@ func Shown(ctx context.Context, name, config string, result *glintv1.QueryResult
 	}
 	if keepsLines(config) {
 		// The choices come from the config, as when the website draws the chart.
-		answer, err := analysis.RunJSON(ctx, analysisRequest(config, result))
+		answer, err := analysis.RunJSON(ctx, AnalysisRequest(config, result))
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +100,7 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.ShowNewChartResponse{Outcome: &glintv1.ShowNewChartResponse_Error{Error: queryErr}}), nil
 	}
-	if err := checkColumns(req.Msg.Config, result); err != nil {
+	if err := CheckColumns(req.Msg.Config, result); err != nil {
 		return nil, err
 	}
 	in := Input{Name: name, ConnectionID: req.Msg.ConnectionId, SQL: req.Msg.Sql, Config: req.Msg.Config}
@@ -111,7 +112,10 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	return connect.NewResponse(&glintv1.ShowNewChartResponse{Outcome: &glintv1.ShowNewChartResponse_Chart{Chart: shown}}), nil
+	return connect.NewResponse(&glintv1.ShowNewChartResponse{
+		Outcome: &glintv1.ShowNewChartResponse_Chart{Chart: shown},
+		Context: connections.ContextForSQL(ctx, s.Context, in.ConnectionID, in.SQL),
+	}), nil
 }
 
 // GetShownChart opens a chart from its link, for whoever it was shown to.
@@ -158,9 +162,9 @@ func (s *Service) requireOwnQuery(ctx context.Context, connectionID string) erro
 	return nil
 }
 
-// checkColumns refuses a chart that names a column its query didn't return. The
+// CheckColumns refuses a chart that names a column its query didn't return. The
 // website shows people the same as they edit, but an AI app never sees the chart.
-func checkColumns(config string, result *glintv1.QueryResult) error {
+func CheckColumns(config string, result *glintv1.QueryResult) error {
 	var chart any
 	if err := json.Unmarshal([]byte(config), &chart); err != nil {
 		return invalid("The chart config must be a JSON object.")

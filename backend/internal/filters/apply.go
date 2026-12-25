@@ -415,6 +415,52 @@ func (r Range) resolve(now time.Time, loc *time.Location) (from, to *end, err er
 	return from, to, nil
 }
 
+// Edges are when a period starts and ends on t's column, as times on loc's
+// clock such as 2026-03-01T00:00:00: from is in the period, and to isn't. An
+// open end is empty. tables must be what was given to Find.
+func (t Target) Edges(r Range, tables Tables, now time.Time, loc *time.Location) (from, to string, err error) {
+	first, last, err := r.resolve(now, loc)
+	if err != nil {
+		return "", "", err
+	}
+	typ := t.typ
+	if t.Source != nil {
+		// BigQuery's names for these differ only in their capitals.
+		if name := strings.ToLower(tables[t.Source.Table][t.Source.Column]); name == "date" {
+			typ = source.Date
+		} else if isTimeType(name) || name == "datetime" {
+			typ = source.Moment
+		}
+	}
+	// day is whether e includes or leaves out a whole day. In a column of
+	// times, a date stands for its midnight.
+	edge := func(e *end, day, second bool) string {
+		at := e.param.t
+		if e.param.kind == moment {
+			at = at.In(loc)
+		}
+		switch {
+		case typ == source.Date || (typ == source.Unknown && e.param.kind == date):
+			y, m, d := at.Date()
+			at = time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+			if day {
+				at = at.AddDate(0, 0, 1)
+			}
+		case second && e.param.kind != date:
+			// Up to and including 23:59:59 is all of the day.
+			at = at.Add(time.Second)
+		}
+		return at.Format("2006-01-02T15:04:05")
+	}
+	if first != nil {
+		from = edge(first, !first.inclusive, false)
+	}
+	if last != nil {
+		to = edge(last, last.inclusive, last.inclusive)
+	}
+	return from, to, nil
+}
+
 func (r Relative) resolve(now time.Time, loc *time.Location) (*end, *end, error) {
 	now = now.In(loc)
 	if r.Kind == Last {

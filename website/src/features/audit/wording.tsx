@@ -37,6 +37,7 @@ const nouns: Partial<Record<AuditTargetKind, string>> = {
   [AuditTargetKind.CHART]: 'chart',
   [AuditTargetKind.DASHBOARD]: 'dashboard',
   [AuditTargetKind.FOLDER]: 'folder',
+  [AuditTargetKind.CONTEXT]: 'context entry',
 };
 const noun = (t: AuditTarget | undefined) => nouns[t?.kind ?? AuditTargetKind.UNSPECIFIED] ?? 'item';
 /** Such as "the folder Finance". */
@@ -177,6 +178,10 @@ const wording: Record<AuditAction, (e: AuditEvent) => Wording> = {
     }),
   }),
 
+  [AuditAction.CONTEXT_SUGGESTED]: (e) => ({ says: <>made a suggestion about {content(e.target)}</> }),
+  [AuditAction.CONTEXT_SUGGESTION_DECLINED]: (e) => ({ says: <>declined a suggestion about {content(e.target)}</> }),
+  [AuditAction.CONTEXT_SUGGESTION_WITHDRAWN]: (e) => ({ says: <>withdrew their suggestion about {content(e.target)}</> }),
+
   [AuditAction.CONNECTION_CREATED]: (e) => ({ says: <>added the connection {target(e)}</> }),
   [AuditAction.CONNECTION_CHANGED]: (e) => ({ says: <>changed the connection {target(e)}</> }),
   [AuditAction.CONNECTION_DELETED]: (e) => ({ says: <>deleted the connection {target(e)}</> }),
@@ -268,6 +273,7 @@ const paths: Partial<Record<AuditTargetKind, string>> = {
   [AuditTargetKind.CHART]: '/charts',
   [AuditTargetKind.DASHBOARD]: '/dashboards',
   [AuditTargetKind.FOLDER]: '/browse',
+  [AuditTargetKind.CONTEXT]: '/context',
   [AuditTargetKind.CONNECTION]: '/settings/connections',
 };
 
