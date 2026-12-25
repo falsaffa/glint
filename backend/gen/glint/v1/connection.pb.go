@@ -901,10 +901,13 @@ func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListConnectionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connections   []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Connections []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
+	// Whether every query people run is recorded, for admins to see. Its
+	// results never are.
+	QueriesRecorded bool `protobuf:"varint,2,opt,name=queries_recorded,json=queriesRecorded,proto3" json:"queries_recorded,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListConnectionsResponse) Reset() {
@@ -942,6 +945,13 @@ func (x *ListConnectionsResponse) GetConnections() []*Connection {
 		return x.Connections
 	}
 	return nil
+}
+
+func (x *ListConnectionsResponse) GetQueriesRecorded() bool {
+	if x != nil {
+		return x.QueriesRecorded
+	}
+	return false
 }
 
 type UpdateConnectionRequest struct {
@@ -1360,9 +1370,10 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.glint.v1.ConnectionR\n" +
 	"connection\"\x18\n" +
-	"\x16ListConnectionsRequest\"Q\n" +
+	"\x16ListConnectionsRequest\"|\n" +
 	"\x17ListConnectionsResponse\x126\n" +
-	"\vconnections\x18\x01 \x03(\v2\x14.glint.v1.ConnectionR\vconnections\"Z\n" +
+	"\vconnections\x18\x01 \x03(\v2\x14.glint.v1.ConnectionR\vconnections\x12)\n" +
+	"\x10queries_recorded\x18\x02 \x01(\bR\x0fqueriesRecorded\"Z\n" +
 	"\x17UpdateConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"P\n" +

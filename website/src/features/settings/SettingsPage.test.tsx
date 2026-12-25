@@ -126,11 +126,11 @@ test('is only for admins', async () => {
   expect(api.listUsers).not.toHaveBeenCalled();
 });
 
-test('has General, Users, Groups, Sign-in, Connections, Content, Charts, AI, and Status tabs, and opens General first', async () => {
+test('has General, Users, Groups, Sign-in, Connections, Content, Charts, AI, Audit log, and Status tabs, and opens General first', async () => {
   const { router } = await renderSettings('/settings');
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/general'));
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Sign-in', 'Connections', 'Content', 'Charts', 'AI', 'Status']);
+  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Sign-in', 'Connections', 'Content', 'Charts', 'AI', 'Audit log', 'Status']);
   fireEvent.click(screen.getByRole('tab', { name: 'Status' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
   expect(await screen.findByText('System status')).toBeTruthy();

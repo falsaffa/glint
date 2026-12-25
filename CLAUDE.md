@@ -72,7 +72,8 @@ Read before starting work:
 - Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - To tell people something happened, call `backend/internal/notify` in the same transaction as the change. Anything that adds a user, or changes someone's role, groups, or whether they're active, must tell the admins. See `docs/specs/20261223191022-notifications.md`.
-- Never store or log rows from a customer's database.
+- Anything that changes something, or opens content, records it with `audit.Record` (`backend/internal/audit`) in the same transaction, and queries people run are recorded where they run, in `connections.Service`. Every new API method goes in `backend/internal/auditlog/methods.go`, with what it records or why it doesn't, and every new action gets words in `website/src/features/audit/wording.tsx`. See `docs/specs/20261225123243-audit-log.md`.
+- Never store or log rows from a customer's database. SQL and filter values in the audit log are the only thing kept that can quote one. They stay in Glint's own database, are recorded only while an Admin has **Record every query** on, and never go in Glint's logs.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
 - Each build step gets its own branch. `make check` must pass before it's done. Everything runs locally: there's no CI, so don't add any without being asked.

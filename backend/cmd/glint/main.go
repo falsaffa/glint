@@ -23,6 +23,8 @@ import (
 	_ "time/tzdata"
 
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/bookmarks"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -88,6 +90,8 @@ func command(ctx context.Context, args []string) error {
 	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
 		return err
 	}
+	// The audit log says who made a link, and this is as much as Glint knows.
+	ctx = audit.WithActor(ctx, audit.Actor{Kind: audit.Command, Name: "The glint command"})
 	store := auth.NewStore(pool)
 	switch {
 	case args[0] == "setup-link" && len(args) == 1:
@@ -184,6 +188,8 @@ func run(ctx context.Context) error {
 	if cfg.Email == nil {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
+	auditLog := auditlog.NewStore(pool)
+	background.Go(func() { auditLog.KeepClean(syncCtx) })
 	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
 	services := server.Services{
 		Connections:       conns,
@@ -198,6 +204,7 @@ func run(ctx context.Context) error {
 		Bookmarks:         &bookmarks.Service{Store: bookmarks.NewStore(pool)},
 		Search:            &search.Service{Store: search.NewStore(pool)},
 		Notifications:     &notifications.Service{Store: notifications.NewStore(pool)},
+		AuditLog:          &auditlog.Service{Store: auditLog},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
@@ -216,12 +223,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	servers := []*http.Server{
-		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api),
-		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), mcp),
+		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api, cfg.TrustedProxies...),
+		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), mcp, cfg.TrustedProxies...),
 	}
 	if cfg.WebDir != "" {
 		site := server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir))
-		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site))
+		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site, cfg.TrustedProxies...))
 	}
 	return serve(ctx, servers)
 }

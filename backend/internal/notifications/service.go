@@ -24,6 +24,7 @@ var kinds = map[notify.Kind]glintv1.NotificationTargetKind{
 	notify.Group:     glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_GROUP,
 	notify.Chart:     glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_CHART,
 	notify.Dashboard: glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_DASHBOARD,
+	notify.AuditLog:  glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_AUDIT_LOG,
 	notify.Folder:    glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_FOLDER,
 }
 

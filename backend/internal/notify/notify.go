@@ -20,6 +20,8 @@ const (
 	Chart     Kind = "chart"
 	Dashboard Kind = "dashboard"
 	Folder    Kind = "folder"
+	// AuditLog opens Settings › Audit log, and never has an ID.
+	AuditLog Kind = "audit_log"
 )
 
 // Target is what clicking a notification opens.

@@ -4,6 +4,7 @@ package server
 import (
 	"io/fs"
 	"net/http"
+	"net/netip"
 	"path"
 	"strings"
 	"time"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/bookmarks"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -44,6 +47,8 @@ type Services struct {
 	Bookmarks     *bookmarks.Service
 	Search        *search.Service
 	Notifications *notifications.Service
+	// AuditLog is who did what, for admins.
+	AuditLog *auditlog.Service
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -70,6 +75,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
 	rpc.Handle(glintv1connect.NewSearchServiceHandler(services.Search, limit))
 	rpc.Handle(glintv1connect.NewNotificationServiceHandler(services.Notifications, limit))
+	rpc.Handle(glintv1connect.NewAuditServiceHandler(services.AuditLog, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
 	return rpc
@@ -149,14 +155,15 @@ func WithWebsite(api, mcp http.Handler, web fs.FS) http.Handler {
 }
 
 // New returns an HTTP server that also accepts HTTP/2 without TLS, which gRPC
-// clients need.
-func New(addr string, handler http.Handler) *http.Server {
+// clients need. proxies are those in front of Glint, whose word is taken for
+// where a request came from.
+func New(addr string, handler http.Handler, proxies ...netip.Prefix) *http.Server {
 	var protocols http.Protocols
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
 		Addr:              addr,
-		Handler:           handler,
+		Handler:           audit.Requests(handler, proxies),
 		Protocols:         &protocols,
 		ReadHeaderTimeout: 10 * time.Second,
 	}

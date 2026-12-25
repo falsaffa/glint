@@ -14,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -225,24 +227,24 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Dashboard, error) {
 			return err
 		}
 		var err error
-		d, err = read(ctx, tx, id)
-		return err
+		if d, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return audit.RecordHourly(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, Target: d.target()})
 	})
 	return d, err
 }
 
-// Chart returns one of a dashboard's charts, and the dashboard's filters.
-func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) (Chart, []Filter, error) {
-	var (
-		c       Chart
-		filters []Filter
-	)
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+// Chart returns one of a dashboard's charts, and the dashboard's filters. what
+// is the dashboard, for the audit log.
+func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) (c Chart, filters []Filter, what audit.Target, err error) {
+	what = Dashboard{ID: dashboardID}.target()
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := open(ctx, tx, dashboardID, access.Viewer, " FOR SHARE"); err != nil {
 			return err
 		}
 		var data []byte
-		if err := tx.QueryRow(ctx, `SELECT filters FROM dashboards WHERE id = $1`, dashboardID).Scan(&data); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT name, filters FROM dashboards WHERE id = $1`, dashboardID).Scan(&what.Name, &data); err != nil {
 			return err
 		}
 		if err := json.Unmarshal(data, &filters); err != nil {
@@ -255,9 +257,12 @@ func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) 
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrChartNotFound
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.RecordHourly(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, Target: what})
 	})
-	return c, filters, err
+	return c, filters, what, err
 }
 
 func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Dashboard, error) {
@@ -284,8 +289,10 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if err := writeFilters(ctx, tx, id, ids, in.Filters); err != nil {
 			return err
 		}
-		d, err = read(ctx, tx, id)
-		return err
+		if d, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return folders.Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, d.target(), folderID)
 	})
 	return d, constraint(err)
 }
@@ -504,11 +511,17 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 		if err != nil {
 			return err
 		}
+		before, err := read(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if err := apply(tx, o); err != nil {
 			return err
 		}
-		d, err = read(ctx, tx, id)
-		return err
+		if d, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return recordChange(ctx, tx, before, d)
 	})
 	return d, constraint(err)
 }
@@ -523,8 +536,11 @@ func (s *Store) Delete(ctx context.Context, userID, id string) error {
 		if err := o.needsFolder(); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM dashboards WHERE id = $1`, id)
-		return err
+		gone := Dashboard{ID: id}
+		if err := tx.QueryRow(ctx, `DELETE FROM dashboards WHERE id = $1 RETURNING name`, id).Scan(&gone.Name); err != nil {
+			return err
+		}
+		return folders.Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, gone.target(), o.folderID)
 	})
 }
 

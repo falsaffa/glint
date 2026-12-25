@@ -59,15 +59,17 @@ function toConnection(message: ConnectionMessage): Connection {
 interface ConnectionsState {
   /** Null until the first load. */
   items: Connection[] | null;
+  /** Whether the audit log keeps the SQL that people run. */
+  queriesRecorded: boolean;
   error: string | null;
 }
 
-const initialState: ConnectionsState = { items: null, error: null };
+const initialState: ConnectionsState = { items: null, queriesRecorded: false, error: null };
 
 export const fetchConnections = createAsyncThunk('connections/fetch', async (_: void, api) => {
   try {
-    const { connections } = await connectionClient.listConnections({});
-    return connections.map(toConnection);
+    const { connections, queriesRecorded } = await connectionClient.listConnections({});
+    return { items: connections.map(toConnection), queriesRecorded };
   } catch (error) {
     return api.rejectWithValue(errorMessage(error));
   }
@@ -79,7 +81,7 @@ const connectionsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchConnections.fulfilled, (_state, { payload }) => ({ items: payload, error: null }))
+      .addCase(fetchConnections.fulfilled, (_state, { payload }) => ({ ...payload, error: null }))
       .addCase(fetchConnections.rejected, (state, { payload }) => {
         state.error = payload as string;
       });

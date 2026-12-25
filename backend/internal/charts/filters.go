@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -193,7 +194,7 @@ func (s *Service) run(ctx context.Context, action, chartID string, in []*glintv1
 	if refused != "" {
 		return c, nil, &glintv1.QueryError{Message: refused}, nil
 	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	result, queryErr, err := s.Runner.Run(audit.ForContent(ctx, c.target(), ""), c.ConnectionID, c.SQL, values)
 	if err != nil {
 		return Chart{}, nil, nil, fail(action, err)
 	}
@@ -262,7 +263,7 @@ func (s *Service) ListChartFilterValues(ctx context.Context, req *connect.Reques
 	if !HasTarget(c.Filters, req.Msg.Target) {
 		return nil, invalid("This chart doesn't have that filter any more. Open the chart again to see its filters.")
 	}
-	res, err := s.Runner.ListValues(ctx, c.ConnectionID, c.SQL, req.Msg.Target)
+	res, err := s.Runner.ListValues(audit.ForContent(ctx, c.target(), ""), c.ConnectionID, c.SQL, req.Msg.Target)
 	if err != nil {
 		return nil, err
 	}

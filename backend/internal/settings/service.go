@@ -347,7 +347,8 @@ func (s *Service) ResendInvitation(ctx context.Context, req *connect.Request[gli
 		return nil, fail("resend invitation", err)
 	}
 	token, tokenHash := newToken()
-	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration))
+	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration),
+		glintv1.AuditAction_AUDIT_ACTION_INVITATION_RESENT)
 	if err != nil {
 		return nil, fail("resend invitation", err)
 	}
@@ -367,7 +368,8 @@ func (s *Service) CreateInvitationLink(ctx context.Context, req *connect.Request
 		return nil, fail("make invitation link", err)
 	}
 	token, tokenHash := newToken()
-	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration))
+	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration),
+		glintv1.AuditAction_AUDIT_ACTION_INVITATION_LINK_CREATED)
 	if err != nil {
 		return nil, fail("make invitation link", err)
 	}

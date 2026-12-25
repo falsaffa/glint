@@ -1,7 +1,7 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
@@ -109,6 +109,22 @@ test('the Connection tab shows the database’s schema', async () => {
   // Nothing about syncing: the Connections page has that.
   expect(screen.queryByText('Synced')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Refresh schema' })).toBeNull();
+});
+
+test('by the database’s title, a quiet icon says when queries are recorded', async () => {
+  const { connections } = await api.listConnections();
+  renderPage('/query/c1');
+  expect(await screen.findByRole('combobox', { name: 'Database' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Admins can see the queries you run' })).toBeNull();
+  cleanup();
+
+  api.listConnections.mockResolvedValue({ connections, queriesRecorded: true });
+  renderPage('/query/c1');
+  const icon = await screen.findByRole('button', { name: 'Admins can see the queries you run' });
+  // The words show only when someone looks for them.
+  expect(screen.queryByText('Admins can see the queries you run')).toBeNull();
+  fireEvent.focus(icon);
+  expect(await screen.findByText('Admins can see the queries you run')).toBeTruthy();
 });
 
 test('searching marks what matches, and opens tables found by a column', async () => {

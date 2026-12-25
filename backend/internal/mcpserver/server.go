@@ -29,6 +29,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -207,7 +208,8 @@ func (t *tool) call(ctx context.Context, req *mcp.CallToolRequest, charts *chart
 	if err := parseInput(req.Params.Arguments, in, charts); err != nil {
 		return failure(err.Error())
 	}
-	res, err := t.client.CallUnary(auth.WithUser(ctx, user), connect.NewRequest(in))
+	ctx = auth.WithUser(audit.WithOrigin(ctx, originOf(req.Extra.TokenInfo)), user)
+	res, err := t.client.CallUnary(ctx, connect.NewRequest(in))
 	if err != nil {
 		var known *connect.Error
 		if errors.As(err, &known) {

@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -32,6 +33,12 @@ func (r Role) WithArticle() string {
 		return "an Editor"
 	}
 	return "a Viewer"
+}
+
+// Label is the role on its own, such as "Editor".
+func (r Role) Label() string {
+	_, name, _ := strings.Cut(r.WithArticle(), " ")
+	return name
 }
 
 // RequireAdmin refuses anyone but an Admin. Services call it first in methods

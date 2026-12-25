@@ -72,6 +72,9 @@ var sources = []source{
 // notSearched has every other table, and why search leaves it out. A test fails
 // for a table that is neither here nor in sources.
 var notSearched = map[string]string{
+	"audit_events":        "the audit log, read in Settings by admins only",
+	"audit_queries":       "the audit log, read in Settings by admins only",
+	"audit_sql":           "the audit log, read in Settings by admins only",
 	"bookmarks":           "each user's own list of things search already finds",
 	"chart_grants":        "who may see what, which is managed by sharing",
 	"dashboard_grants":    "who may see what, which is managed by sharing",

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -51,6 +52,9 @@ type Config struct {
 	// BigQueryTestURL stands in for Google in the browser tests. It must be on
 	// this computer, since service account keys' tokens are asked for there.
 	BigQueryTestURL string
+	// TrustedProxies are those in front of Glint, whose X-Forwarded-For says
+	// who a request came from.
+	TrustedProxies []netip.Prefix
 	// Email is nil when Glint sends no email.
 	Email email.Sender
 }
@@ -130,6 +134,17 @@ func Load(getenv func(string) string) (Config, error) {
 		if err != nil || u.Scheme != "http" || u.Hostname() != "localhost" {
 			return Config{}, errors.New("GLINT_BIGQUERY_TEST_URL is only for tests, and must start with http://localhost")
 		}
+	}
+
+	for _, proxy := range strings.Fields(strings.ReplaceAll(getenv("GLINT_TRUSTED_PROXIES"), ",", " ")) {
+		prefix, err := netip.ParsePrefix(proxy)
+		if addr, notRange := netip.ParseAddr(proxy); notRange == nil {
+			prefix, err = addr.Prefix(addr.BitLen())
+		}
+		if err != nil {
+			return Config{}, fmt.Errorf("GLINT_TRUSTED_PROXIES has %q, which isn't an IP address, or a range such as 10.0.0.0/8", proxy)
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, prefix.Masked())
 	}
 
 	for _, name := range retired {

@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -27,8 +28,10 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/email"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/scim"
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -147,7 +150,8 @@ func newApp(t *testing.T) *app {
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
 	services := server.Services{
 		IdentityProviders: &idp.Service{Store: providers, BaseURL: base},
-		Settings:          &settings.Service{Store: settings.NewStore(pool)},
+		Settings:          &settings.Service{Store: settings.NewStore(pool), Email: sentNowhere{}, BaseURL: base, SignInLinks: a.Store()},
+		AuditLog:          &auditlog.Service{Store: auditlog.NewStore(pool)},
 		SCIM:              scim.New(pool, providers, settings.NewStore(pool), base),
 	}
 	srv := server.New("", server.WithWebsite(server.API(a, services, ok, broken), http.NotFoundHandler(), web))
@@ -155,6 +159,11 @@ func newApp(t *testing.T) *app {
 	t.Cleanup(func() { srv.Close() })
 	return &app{url: base.String(), pool: pool, provider: provider, auth: a, providers: providers}
 }
+
+// sentNowhere stands for a mail server.
+type sentNowhere struct{}
+
+func (sentNowhere) Send(context.Context, email.Message) error { return nil }
 
 // addProvider adds the fake provider as an Admin would, as acme.
 func addProvider(t *testing.T, pool *pgxpool.Pool, provider *fakeProvider) *idp.Store {

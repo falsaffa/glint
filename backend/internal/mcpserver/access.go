@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -39,7 +40,10 @@ func Serves(path string) bool {
 		path == MetadataPath || strings.HasPrefix(path, MetadataPath+"/")
 }
 
-const userKey = "user"
+const (
+	userKey   = "user"
+	originKey = "origin"
+)
 
 // access checks tokens, which Glint gave the app after the person approved it.
 type access struct {
@@ -63,7 +67,7 @@ func (a *access) metadata() http.Handler {
 
 // require rejects requests without a valid token, and says where to get one.
 func (a *access) require(next http.Handler) http.Handler {
-	verify := func(ctx context.Context, raw string, _ *http.Request) (*sdkauth.TokenInfo, error) {
+	verify := func(ctx context.Context, raw string, r *http.Request) (*sdkauth.TokenInfo, error) {
 		token, err := a.apps.Check(ctx, raw)
 		if errors.Is(err, appauth.ErrInvalidToken) {
 			return nil, sdkauth.ErrInvalidToken
@@ -74,7 +78,12 @@ func (a *access) require(next http.Handler) http.Handler {
 		}
 		info := &sdkauth.TokenInfo{Scopes: token.Scopes, Expiration: token.ExpiresAt}
 		if token.User != nil {
-			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User}
+			// For the audit log. Tool calls don't have the request's context.
+			from := audit.OriginOf(r.Context())
+			if from.App = token.App; from.App == "" {
+				from.App = "An AI app"
+			}
+			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User, originKey: from}
 		}
 		return info, nil
 	}
@@ -135,4 +144,10 @@ func userOf(token *sdkauth.TokenInfo) (auth.User, bool) {
 	}
 	user, ok := token.Extra[userKey].(auth.User)
 	return user, ok && user.ID != ""
+}
+
+// originOf is where a tool call came from, and the app that made it.
+func originOf(token *sdkauth.TokenInfo) audit.Origin {
+	from, _ := token.Extra[originKey].(audit.Origin)
+	return from
 }

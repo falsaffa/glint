@@ -19,6 +19,8 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/oauth2"
+
+	"github.com/falsaffa/glint/backend/internal/audit"
 )
 
 const (
@@ -227,7 +229,10 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 		token, err = a.store.SetUpWithIdentity(r.Context(), identity, try.token)
 	case kindLink:
 		token, err = a.store.SignInWithLink(r.Context(), try.token, func(tx pgx.Tx, userID string) error {
-			return addIdentity(r.Context(), tx, userID, identity)
+			if err := addIdentity(r.Context(), tx, userID, identity); err != nil {
+				return err
+			}
+			return recordLinked(r.Context(), tx, userID, identity, "With a sign-in link")
 		})
 	case kindInvite:
 		token, err = a.store.JoinWithIdentity(r.Context(), identity, try.token)
@@ -249,12 +254,14 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 	if errors.Is(err, ErrNotInvited) {
 		// Shows the email they signed in with, so they can ask an admin.
 		slog.Warn("sign-in refused", "provider", p.Name, "reason", "not invited")
+		a.store.refusedIdentity(r.Context(), identity, err)
 		target := a.baseURL.JoinPath("/")
 		target.RawQuery = url.Values{"sign_in_error": {"not_invited"}, "email": {identity.Email}}.Encode()
 		http.Redirect(w, r, target.String(), http.StatusFound)
 		return
 	}
 	if errors.Is(err, ErrDeactivated) {
+		a.store.refusedIdentity(r.Context(), identity, err)
 		a.fail(w, r, p, "deactivated", err)
 		return
 	}
@@ -291,6 +298,8 @@ type contextKey struct{}
 // WithUser returns a context for a request by the user. Require does this for
 // each request, and tests can do it directly.
 func WithUser(ctx context.Context, user User) context.Context {
+	// What they do is recorded as theirs in the audit log.
+	ctx = audit.WithActor(ctx, actorOf(user))
 	return context.WithValue(ctx, contextKey{}, user)
 }
 

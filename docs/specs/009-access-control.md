@@ -28,7 +28,7 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
 - Fine-grained connection rules, such as which tables or rows a user may query. Connection access is all or nothing for now, but stored so finer rules can join it.
 - Permissions on a single chart or dashboard, separate from its folder. [Sharing a Chart or Dashboard](20261223074312-chart-and-dashboard-sharing.md) adds them.
 - Roles or groups taken from PocketID's own groups.
-- An audit log of who changed what.
+- An audit log of who changed what. [Audit log](20261225123243-audit-log.md) adds it.
 
 ## Words
 

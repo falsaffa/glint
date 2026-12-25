@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/secret"
 )
@@ -60,6 +62,14 @@ type SCIMOptions struct {
 
 // ErrSCIMRole refuses adding people through SCIM as Admins.
 var ErrSCIMRole = errors.New("SCIM adds only Viewers and Editors")
+
+// label is how the audit log writes the options.
+func (o SCIMOptions) label() string {
+	if !o.AddsPeople {
+		return "Only invited people"
+	}
+	return "Yes, as " + o.Role.WithArticle()
+}
 
 func (o SCIMOptions) check() error {
 	if o.Role != auth.RoleViewer && o.Role != auth.RoleEditor {
@@ -145,6 +155,37 @@ func (s *Store) get(ctx context.Context, id string) (Provider, error) {
 	return scanProvider(s.pool.QueryRow(ctx, `SELECT `+providerColumns+` FROM identity_providers p WHERE p.id = $1`, id))
 }
 
+func (p Provider) target() audit.Target {
+	return audit.Target{Kind: audit.Provider, ID: p.ID, Name: p.Name}
+}
+
+func yesNo(yes bool) string {
+	if yes {
+		return "Yes"
+	}
+	return "No"
+}
+
+// change runs a change to a provider in a transaction, given how it was, and
+// returns how it is after.
+func (s *Store) change(ctx context.Context, id string, change func(tx pgx.Tx, before Provider) error) (Provider, error) {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Changes at the same time take turns, so each knows what it changed.
+		if _, err := tx.Exec(ctx, `SELECT FROM identity_providers WHERE id = $1 FOR UPDATE`, id); err != nil {
+			return fmt.Errorf("wait for other changes: %w", err)
+		}
+		before, err := scanProvider(tx.QueryRow(ctx, `SELECT `+providerColumns+` FROM identity_providers p WHERE p.id = $1`, id))
+		if err != nil {
+			return err
+		}
+		return change(tx, before)
+	})
+	if err != nil {
+		return Provider{}, err
+	}
+	return s.get(ctx, id)
+}
+
 // Create adds a provider, on at once. The people who signed in with PocketID
 // before identities had issuers are adopted by it, as the first provider.
 func (s *Store) Create(ctx context.Context, p Provider, clientSecret, by string) (Provider, error) {
@@ -166,7 +207,9 @@ func (s *Store) Create(ctx context.Context, p Provider, clientSecret, by string)
 		if _, err := tx.Exec(ctx, `UPDATE identities SET issuer = $1 WHERE issuer = 'pocketid'`, p.Issuer); err != nil {
 			return fmt.Errorf("adopt PocketID identities: %w", err)
 		}
-		return nil
+		return audit.Record(ctx, tx, audit.Event{
+			Action: glintv1.AuditAction_AUDIT_ACTION_PROVIDER_CREATED, Target: p.target(), Detail: p.Issuer,
+		})
 	})
 	if err != nil {
 		return Provider{}, err
@@ -181,26 +224,36 @@ func (s *Store) Update(ctx context.Context, p Provider, clientSecret *string) (P
 	if clientSecret != nil {
 		sealed = s.box.Seal(*clientSecret, p.ID)
 	}
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE identity_providers
-		SET name = $2, client_id = $3, enabled = $4, client_secret = coalesce($5, client_secret), updated_at = now()
-		WHERE id = $1`,
-		p.ID, p.Name, p.ClientID, p.Enabled, sealed)
-	if err != nil {
-		return Provider{}, fmt.Errorf("change identity provider: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return Provider{}, ErrNotFound
-	}
-	return s.get(ctx, p.ID)
+	return s.change(ctx, p.ID, func(tx pgx.Tx, before Provider) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE identity_providers
+			SET name = $2, client_id = $3, enabled = $4, client_secret = coalesce($5, client_secret), updated_at = now()
+			WHERE id = $1`,
+			p.ID, p.Name, p.ClientID, p.Enabled, sealed)
+		if err != nil {
+			return fmt.Errorf("change identity provider: %w", err)
+		}
+		changes := audit.Changed(
+			audit.Change{What: "Name", Before: before.Name, After: p.Name},
+			audit.Change{What: "Client ID", Before: before.ClientID, After: p.ClientID},
+			audit.Change{What: "Lets people sign in", Before: yesNo(before.Enabled), After: yesNo(p.Enabled)},
+		)
+		if clientSecret != nil {
+			changes = append(changes, audit.Change{What: "Client secret", After: "New"})
+		}
+		if len(changes) == 0 {
+			return nil
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_PROVIDER_CHANGED, Target: p.target(), Changes: changes})
+	})
 }
 
 // Delete removes a provider and the identities at it, unless it's the only
 // way in of the person removing it.
 func (s *Store) Delete(ctx context.Context, id, by string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var issuer string
-		err := tx.QueryRow(ctx, `SELECT issuer FROM identity_providers WHERE id = $1 FOR UPDATE`, id).Scan(&issuer)
+		var issuer, name string
+		err := tx.QueryRow(ctx, `SELECT issuer, name FROM identity_providers WHERE id = $1 FOR UPDATE`, id).Scan(&issuer, &name)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -222,7 +275,9 @@ func (s *Store) Delete(ctx context.Context, id, by string) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM identity_providers WHERE id = $1`, id); err != nil {
 			return fmt.Errorf("remove identity provider: %w", err)
 		}
-		return nil
+		return audit.Record(ctx, tx, audit.Event{
+			Action: glintv1.AuditAction_AUDIT_ACTION_PROVIDER_DELETED, Target: Provider{ID: id, Name: name}.target(), Detail: issuer,
+		})
 	})
 }
 
@@ -242,20 +297,28 @@ func (s *Store) SetUpSCIM(ctx context.Context, id string, o SCIMOptions) (string
 		return "", Provider{}, err
 	}
 	token := scimTokenPrefix + rand.Text() + rand.Text()
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE identity_providers SET scim_token_hash = $2,
-			scim_adds_people = CASE WHEN scim_token_hash IS NULL THEN $3 ELSE scim_adds_people END,
-			scim_role = CASE WHEN scim_token_hash IS NULL THEN $4 ELSE scim_role END,
-			updated_at = now()
-		WHERE id = $1`, id, hashToken(token), o.AddsPeople, o.Role)
+	p, err := s.change(ctx, id, func(tx pgx.Tx, before Provider) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE identity_providers SET scim_token_hash = $2,
+				scim_adds_people = CASE WHEN scim_token_hash IS NULL THEN $3 ELSE scim_adds_people END,
+				scim_role = CASE WHEN scim_token_hash IS NULL THEN $4 ELSE scim_role END,
+				updated_at = now()
+			WHERE id = $1`, id, hashToken(token), o.AddsPeople, o.Role)
+		if err != nil {
+			return fmt.Errorf("make SCIM token: %w", err)
+		}
+		e := audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_SCIM_TOKEN_CREATED, Target: before.target()}
+		if before.SCIMEnabled {
+			e.Detail = "The one before it stopped working"
+		} else {
+			e.Changes = []audit.Change{{What: "Adds people", After: o.label()}}
+		}
+		return audit.Record(ctx, tx, e)
+	})
 	if err != nil {
-		return "", Provider{}, fmt.Errorf("make SCIM token: %w", err)
+		return "", Provider{}, err
 	}
-	if tag.RowsAffected() == 0 {
-		return "", Provider{}, ErrNotFound
-	}
-	p, err := s.get(ctx, id)
-	return token, p, err
+	return token, p, nil
 }
 
 // UpdateSCIM changes whether a provider adds people, and as what.
@@ -263,16 +326,19 @@ func (s *Store) UpdateSCIM(ctx context.Context, id string, o SCIMOptions) (Provi
 	if err := o.check(); err != nil {
 		return Provider{}, err
 	}
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE identity_providers SET scim_adds_people = $2, scim_role = $3, updated_at = now() WHERE id = $1`,
-		id, o.AddsPeople, o.Role)
-	if err != nil {
-		return Provider{}, fmt.Errorf("change SCIM: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return Provider{}, ErrNotFound
-	}
-	return s.get(ctx, id)
+	return s.change(ctx, id, func(tx pgx.Tx, before Provider) error {
+		_, err := tx.Exec(ctx, `
+			UPDATE identity_providers SET scim_adds_people = $2, scim_role = $3, updated_at = now() WHERE id = $1`,
+			id, o.AddsPeople, o.Role)
+		if err != nil {
+			return fmt.Errorf("change SCIM: %w", err)
+		}
+		changes := audit.Changed(audit.Change{What: "Adds people", Before: before.SCIMOptions.label(), After: o.label()})
+		if len(changes) == 0 {
+			return nil
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_SCIM_CHANGED, Target: before.target(), Changes: changes})
+	})
 }
 
 // SCIMOptionsOf returns a provider's SCIM options.
@@ -287,14 +353,15 @@ func (s *Store) SCIMOptionsOf(ctx context.Context, id string) (SCIMOptions, erro
 
 // TurnOffSCIM deletes a provider's SCIM token.
 func (s *Store) TurnOffSCIM(ctx context.Context, id string) (Provider, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE identity_providers SET scim_token_hash = NULL, scim_problem = '', updated_at = now() WHERE id = $1`, id)
-	if err != nil {
-		return Provider{}, fmt.Errorf("turn off SCIM: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return Provider{}, ErrNotFound
-	}
-	return s.get(ctx, id)
+	return s.change(ctx, id, func(tx pgx.Tx, before Provider) error {
+		if _, err := tx.Exec(ctx, `UPDATE identity_providers SET scim_token_hash = NULL, scim_problem = '', updated_at = now() WHERE id = $1`, id); err != nil {
+			return fmt.Errorf("turn off SCIM: %w", err)
+		}
+		if !before.SCIMEnabled {
+			return nil
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_SCIM_TURNED_OFF, Target: before.target()})
+	})
 }
 
 // SCIMProvider returns the ID of the provider a SCIM token is for, or

@@ -589,6 +589,43 @@ func TestCancellingStopsTheQueryOnTheServer(t *testing.T) {
 	f.expectIdle(t)
 }
 
+// A query that someone cancels, such as by closing the page, is still in the
+// audit log, with its SQL and how long it ran.
+func TestCancelledQueriesAreRecorded(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	f.settle(t, id)
+	if _, err := f.glint.Exec(t.Context(), `UPDATE settings SET audit_queries = true`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(admin(t))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: `SELECT pg_sleep(60)`}))
+	}()
+	for f.running(t) == 0 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	read := func() (outcome, sql string, took *int64) {
+		t.Helper()
+		if err := f.glint.QueryRow(t.Context(), `SELECT outcome, sql, duration_ms
+			FROM audit_queries JOIN audit_sql ON hash = sql_hash`).Scan(&outcome, &sql, &took); err != nil {
+			t.Fatal(err)
+		}
+		return outcome, sql, took
+	}
+	if outcome, sql, took := read(); outcome != "started" || sql != "SELECT pg_sleep(60)" || took != nil {
+		t.Errorf("while it runs, it's %s, %s, %v", outcome, sql, took)
+	}
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	<-done
+	if outcome, _, took := read(); outcome != "cancelled" || took == nil || *took < 20 {
+		t.Errorf("once it's cancelled, it's %s, after %v", outcome, took)
+	}
+}
+
 // running counts queries that Glint has in progress on the source.
 func (f *fixture) running(t *testing.T) int {
 	t.Helper()

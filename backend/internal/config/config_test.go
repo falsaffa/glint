@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -69,6 +70,7 @@ func TestLoadRejectsIncompleteSettings(t *testing.T) {
 		"an IP address":                  with("GLINT_BASE_URL", "https://192.0.2.1"),
 		"MCP URL with a path":            with("GLINT_MCP_URL", "https://glint.example/mcp"),
 		"an app over HTTP":               with("GLINT_MCP_APPS", "http://ai.example/client.json"),
+		"a proxy's name":                 with("GLINT_TRUSTED_PROXIES", "10.0.0.1, proxy.example"),
 		"an app's wildcard":              with("GLINT_MCP_APPS", "https://*.example/client.json"),
 	}
 	for name, values := range tests {
@@ -100,5 +102,20 @@ func TestMCPApps(t *testing.T) {
 	cfg, err = Load(env(with("GLINT_MCP_APPS", "https://ai.example/client.json, https://other.example/oauth/*")))
 	if err != nil || len(cfg.MCPApps) != 2 || cfg.MCPApps[1] != "https://other.example/oauth/*" {
 		t.Fatalf("got %q, %v", cfg.MCPApps, err)
+	}
+}
+
+func TestTrustedProxies(t *testing.T) {
+	values := map[string]string{"GLINT_DATABASE_URL": "postgres://db", "GLINT_ENCRYPTION_KEY": "0123456789abcdef0123456789abcdef"}
+	cfg, err := Load(env(values))
+	if err != nil || cfg.TrustedProxies != nil {
+		t.Fatalf("got %v, %v", cfg.TrustedProxies, err)
+	}
+	values["GLINT_TRUSTED_PROXIES"] = "10.1.2.3, 192.168.0.0/16 ::1"
+	if cfg, err = Load(env(values)); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := fmt.Sprint(cfg.TrustedProxies), "[10.1.2.3/32 192.168.0.0/16 ::1/128]"; got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }

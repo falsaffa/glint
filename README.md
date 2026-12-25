@@ -39,6 +39,10 @@ With SCIM, the identity provider deactivates people in Glint when it takes Glint
 
 The provider manages the people it assigns Glint to who have a Glint account, matched by email, and Settings › Users marks them. By default, new people still need an invitation. To let the provider add them, tick **Add the people it assigns Glint to**, and choose whether they're Viewers or Editors. They sign in with the provider, with no invitation, as long as it says who they are in a way Glint can trust: `externalId` is their subject there, as with Okta, or their email is verified. Microsoft Entra does neither by default, so give the people it adds a sign-in link from Settings › Users the first time, and they link Entra on their Account page. If the provider reactivates someone, Glint reactivates them only if SCIM was what deactivated them. SCIM never deactivates the last active Admin.
 
+## Behind a proxy
+
+Admins can see who did what in **Settings › Audit log**, with the IP address it came from. If Glint is behind a proxy or load balancer, set `GLINT_TRUSTED_PROXIES` to its addresses or ranges, separated by commas, such as `10.0.0.0/8`. Glint then takes the address from the proxy's `X-Forwarded-For`. Without it, every entry has the proxy's own address.
+
 ## Connect an AI app
 
 Glint is the authorization server for its own MCP server, so nothing needs registering. Turn on AI apps in **Settings › AI**. Then, in Claude Code:
