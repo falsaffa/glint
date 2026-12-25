@@ -8,7 +8,7 @@ import { hasChanges } from '../query/changes';
 import { ClearHalf } from './ClearHalf';
 import { foundTextOptions, savedTextOptions } from './options';
 import { missingTargets } from './request';
-import { describeChoice, type FilterChoice } from './value';
+import { commonGrains, describeChoice, type FilterChoice } from './value';
 import { ListOpenContext, useListOpen, ValuePicker, type TextOptions } from './ValuePicker';
 
 /** The chart's filters, above its results. Changing one runs the chart again. */
@@ -87,7 +87,7 @@ export function FilterButton({ filter, value, missing, targets, loadOptions, onC
         ? describeChoice(target.written)
         : (target?.writtenSql ?? 'As written');
 
-  const own = filter.kind === 'date' ? 'period' : 'value';
+  const own = filter.kind === 'date' ? 'period' : filter.kind === 'grain' ? 'time grain' : 'value';
 
   function choose(next: FilterChoice | null) {
     setOpened(false);
@@ -128,6 +128,7 @@ export function FilterButton({ filter, value, missing, targets, loadOptions, onC
               kind={filter.kind}
               value={value ?? target?.written ?? null}
               loadOptions={filter.kind === 'text' ? loadOptions : undefined}
+              grains={commonGrains(targets)}
               onChange={choose}
             />
           </ListOpenContext.Provider>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery/bigquerytest"
 )
@@ -22,7 +24,9 @@ func (f *fixture) monthly(connectionID, sql string) *glintv1.ContextInput {
 	in := f.sales(connectionID)
 	in.Charts[0].Sql = sql
 	found, err := f.Connections.FindTargets(f.ada, connectionID, sql)
-	if err != nil || len(found.Targets) != 1 {
+	// One condition, on its date. Its time grain comes after it, and isn't one.
+	conditions := slices.DeleteFunc(slices.Clone(found.Targets), func(t filters.Target) bool { return t.Kind == filters.Grain })
+	if err != nil || len(conditions) != 1 || found.Targets[0].Kind != filters.Date {
 		f.t.Fatalf("got %v, %v", found, err)
 	}
 	in.Charts[0].Filters = []*glintv1.ChartFilter{{Id: uuid.NewString(), Name: "Paid on", Targets: []string{found.Targets[0].Key}}}

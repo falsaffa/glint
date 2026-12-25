@@ -7,12 +7,12 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -23,8 +23,10 @@ import (
 	"github.com/falsaffa/glint/backend/internal/audit"
 )
 
+// Cookies, as cookieName names them in browsers.
 const (
 	sessionCookie = "glint_session"
+	// attemptCookie names the sign-in with a provider that's under way.
 	attemptCookie = "glint_sign_in"
 	// passkeyCookie names the challenge a passkey answers.
 	passkeyCookie = "glint_passkey"
@@ -125,13 +127,17 @@ func (a *Auth) withProvider(serve func(http.ResponseWriter, *http.Request, *prov
 // Store returns where users and sessions are kept.
 func (a *Auth) Store() *Store { return a.store }
 
-// Register adds the endpoints that work without a session.
+// Register adds the endpoints that aren't API methods. All but linking work
+// without a session.
 func (a *Auth) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/providers", a.listProviders)
 	a.registerPasskeys(mux)
 	a.registerLinks(mux)
 	mux.HandleFunc("GET /auth/invitations/{token}", a.describeInvitation)
 	mux.HandleFunc("GET /auth/oidc/{provider}/login", a.withProvider(a.login))
+	// A POST that pages on other origins can't make, so only Glint's own
+	// Account page can start linking.
+	mux.Handle("POST /auth/oidc/{provider}/link", http.NewCrossOriginProtection().Handler(a.withProvider(a.startLinking)))
 	mux.HandleFunc("GET /auth/oidc/{provider}/callback", a.withProvider(a.callback))
 }
 
@@ -158,11 +164,19 @@ func (a *Auth) listProviders(w http.ResponseWriter, r *http.Request) {
 
 // login starts signing in with a provider. With ?setup=, ?link=, or ?invite=
 // and a link's token, it uses that setup link, sign-in link, or invitation.
-// With ?add, it adds the identity to whoever is signed in.
 func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
 	// The page that sent them here may have a link's token in its address.
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Cache-Control", "no-store")
 	query := r.URL.Query()
+	if query.Has("add") {
+		// Linking used to start here. Any page can send a browser to an
+		// address, so it starts from the Account page now: see startLinking.
+		target := a.baseURL.JoinPath("account")
+		target.RawQuery = "link_error=failed"
+		http.Redirect(w, r, target.String(), http.StatusFound)
+		return
+	}
 	purpose := attempt{}
 	switch {
 	case query.Get("invite") != "":
@@ -171,36 +185,99 @@ func (a *Auth) login(w http.ResponseWriter, r *http.Request, p *provider) {
 		purpose.kind, purpose.token = kindSetup, query.Get("setup")
 	case query.Get("link") != "":
 		purpose.kind, purpose.token = kindLink, query.Get("link")
-	case query.Has("add"):
-		purpose.kind = kindAdd
 	}
+	// The token goes in the cookie after a dot, and none has one.
 	if len(purpose.token) > 100 || strings.Contains(purpose.token, ".") {
 		a.fail(w, r, p, "link_invalid", errors.New("malformed link token"))
 		return
 	}
-	try := attempt{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier(), kind: purpose.kind, token: purpose.token}
-	target, err := p.loginURL(try)
-	if err != nil {
+	target, err := a.begin(w, r, p, purpose)
+	if errors.Is(err, errUnreachable) {
 		a.fail(w, r, p, "unavailable", err)
 		return
 	}
-	// None of these values contain a dot. Someone new may make an account at
-	// the provider on the way, so it lasts a while.
-	value := strings.Join([]string{try.state, try.nonce, try.verifier, try.kind, try.token}, ".")
-	http.SetCookie(w, a.cookie(attemptCookie, value, "/auth/oidc/"+p.Name+"/", int((30*time.Minute).Seconds())))
-	w.Header().Set("Cache-Control", "no-store")
+	if err != nil {
+		a.fail(w, r, p, "failed", err)
+		return
+	}
 	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// startLinking begins adding the provider's identity to whoever is signed in,
+// and answers with the provider's address to send the browser to. The attempt
+// remembers who began it, and only they can finish it.
+func (a *Auth) startLinking(w http.ResponseWriter, r *http.Request, p *provider) {
+	user, err := a.sessionUser(r)
+	if errors.Is(err, ErrNoSession) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "signed_out"})
+		return
+	}
+	if err != nil {
+		slog.Error("linking an identity couldn't start", "provider", p.Name, "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed"})
+		return
+	}
+	target, err := a.begin(w, r, p, attempt{kind: kindAdd, userID: user.ID})
+	if errors.Is(err, errUnreachable) {
+		slog.Warn("linking an identity couldn't start", "provider", p.Name, "error", err)
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "unavailable"})
+		return
+	}
+	if err != nil {
+		slog.Error("linking an identity couldn't start", "provider", p.Name, "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"url": target})
+}
+
+// errUnreachable means Glint couldn't read a provider's settings.
+var errUnreachable = errors.New("provider is unreachable")
+
+// begin starts an attempt at signing in with p, for purpose, and returns the
+// provider's address to send the browser to. What the attempt is for stays in
+// Glint. The browser gets only its ID, and the token of the link it came with,
+// so nothing put in a browser's cookie can change what a callback does, or
+// whose account it's for.
+func (a *Auth) begin(w http.ResponseWriter, r *http.Request, p *provider, purpose attempt) (string, error) {
+	try := purpose
+	try.state, try.nonce, try.verifier = rand.Text(), rand.Text(), oauth2.GenerateVerifier()
+	target, err := p.loginURL(try)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errUnreachable, err)
+	}
+	id, err := a.store.saveAttempt(r.Context(), p.Name, try)
+	if err != nil {
+		return "", err
+	}
+	http.SetCookie(w, a.cookie(attemptCookie, id+"."+try.token, int(attemptDuration.Seconds())))
+	return target, nil
+}
+
+// attemptOf returns the attempt this browser began with p, and forgets it, so
+// its callback works once.
+func (a *Auth) attemptOf(r *http.Request, p *provider) (attempt, error) {
+	c, err := r.Cookie(a.cookieName(attemptCookie))
+	if err != nil {
+		return attempt{}, errNoAttempt
+	}
+	id, token, _ := strings.Cut(c.Value, ".")
+	try, err := a.store.takeAttempt(r.Context(), p.Name, id)
+	if err != nil {
+		return attempt{}, err
+	}
+	try.token = token
+	return try, nil
 }
 
 func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 	w.Header().Set("Cache-Control", "no-store")
-	http.SetCookie(w, a.cookie(attemptCookie, "", "/auth/oidc/"+p.Name+"/", -1))
+	http.SetCookie(w, a.cookie(attemptCookie, "", -1))
 
-	var try attempt
-	if c, err := r.Cookie(attemptCookie); err == nil {
-		if parts := strings.Split(c.Value, "."); len(parts) == 5 {
-			try = attempt{state: parts[0], nonce: parts[1], verifier: parts[2], kind: parts[3], token: parts[4]}
-		}
+	try, err := a.attemptOf(r, p)
+	if err != nil {
+		a.fail(w, r, p, "failed", fmt.Errorf("no attempt to answer: %w", err))
+		return
 	}
 	query := r.URL.Query()
 	if try.state == "" || subtle.ConstantTimeCompare([]byte(query.Get("state")), []byte(try.state)) != 1 {
@@ -223,7 +300,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 	var token string
 	switch try.kind {
 	case kindAdd:
-		a.linkIdentity(w, r, p, identity)
+		a.linkIdentity(w, r, p, identity, try.userID)
 		return
 	case kindSetup:
 		token, err = a.store.SetUpWithIdentity(r.Context(), identity, try.token)
@@ -269,7 +346,7 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request, p *provider) {
 		a.fail(w, r, p, "failed", err)
 		return
 	}
-	http.SetCookie(w, a.cookie(sessionCookie, token, "/", int(SessionDuration.Seconds())))
+	http.SetCookie(w, a.cookie(sessionCookie, token, int(SessionDuration.Seconds())))
 	http.Redirect(w, r, a.baseURL.JoinPath("/").String(), http.StatusFound)
 }
 
@@ -281,11 +358,27 @@ func (a *Auth) fail(w http.ResponseWriter, r *http.Request, p *provider, reason 
 	http.Redirect(w, r, target.String(), http.StatusFound)
 }
 
-func (a *Auth) cookie(name, value, path string, maxAge int) *http.Cookie {
+// cookieName is what a cookie is called in browsers. Over HTTPS it starts with
+// __Host-, and browsers then take the cookie only from Glint's own address,
+// over HTTPS, for every path. Without it, a page at a neighbouring address,
+// such as another subdomain, or someone on the network could give a browser
+// one of Glint's cookies. Browsers refuse the prefix without HTTPS, which is
+// only so on localhost.
+func (a *Auth) cookieName(name string) string {
+	if a.baseURL.Scheme == "https" {
+		return "__Host-" + name
+	}
+	return name
+}
+
+// cookie makes one of Glint's cookies, which scripts can't read. A negative
+// maxAge removes it.
+func (a *Auth) cookie(name, value string, maxAge int) *http.Cookie {
 	return &http.Cookie{
-		Name:     name,
-		Value:    value,
-		Path:     path,
+		Name:  a.cookieName(name),
+		Value: value,
+		// __Host- needs every path, and no domain.
+		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   a.baseURL.Scheme == "https",
@@ -319,7 +412,7 @@ func (a *Auth) Require(next http.Handler) http.Handler {
 	}
 
 	sessions := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(sessionCookie)
+		c, err := r.Cookie(a.cookieName(sessionCookie))
 		if err != nil {
 			reject(w, r, connect.CodeUnauthenticated, "sign in to continue")
 			return

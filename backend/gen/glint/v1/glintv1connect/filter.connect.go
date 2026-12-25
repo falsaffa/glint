@@ -43,7 +43,9 @@ const (
 
 // FilterServiceClient is a client for the glint.v1.FilterService service.
 type FilterServiceClient interface {
-	// FindFilters lists the conditions in sql that can be filtered.
+	// FindFilters lists the conditions in sql that can be filtered, and its
+	// time grains: each column that a SELECT truncates to a unit, as
+	// date_trunc('month', created_at) does, which can be seen by another unit.
 	FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error)
 	// ListFilterValues reads the values a text target's column holds, so a
 	// picker can offer them. It runs a read-only query on the database.
@@ -94,7 +96,9 @@ func (c *filterServiceClient) ListFilterValues(ctx context.Context, req *connect
 
 // FilterServiceHandler is an implementation of the glint.v1.FilterService service.
 type FilterServiceHandler interface {
-	// FindFilters lists the conditions in sql that can be filtered.
+	// FindFilters lists the conditions in sql that can be filtered, and its
+	// time grains: each column that a SELECT truncates to a unit, as
+	// date_trunc('month', created_at) does, which can be seen by another unit.
 	FindFilters(context.Context, *connect.Request[v1.FindFiltersRequest]) (*connect.Response[v1.FindFiltersResponse], error)
 	// ListFilterValues reads the values a text target's column holds, so a
 	// picker can offer them. It runs a read-only query on the database.

@@ -326,15 +326,15 @@ func (a *Auth) sendChallenge(w http.ResponseWriter, r *http.Request, purpose str
 		a.passkeyFailed(w, "failed", err)
 		return
 	}
-	http.SetCookie(w, a.cookie(passkeyCookie, id, "/auth/passkey/", int(challengeDuration.Seconds())))
+	http.SetCookie(w, a.cookie(passkeyCookie, id, int(challengeDuration.Seconds())))
 	writeJSON(w, http.StatusOK, options)
 }
 
 // takeChallenge returns the ceremony this browser began, for purpose, and
 // forgets it, so it can be answered only once.
 func (a *Auth) takeChallenge(w http.ResponseWriter, r *http.Request, purpose string) (ceremony, error) {
-	http.SetCookie(w, a.cookie(passkeyCookie, "", "/auth/passkey/", -1))
-	cookie, err := r.Cookie(passkeyCookie)
+	http.SetCookie(w, a.cookie(passkeyCookie, "", -1))
+	cookie, err := r.Cookie(a.cookieName(passkeyCookie))
 	if err != nil || uuid.Validate(cookie.Value) != nil {
 		return ceremony{}, errNoChallenge
 	}
@@ -354,7 +354,7 @@ func (a *Auth) takeChallenge(w http.ResponseWriter, r *http.Request, purpose str
 }
 
 func (a *Auth) signedIn(w http.ResponseWriter, token string) {
-	http.SetCookie(w, a.cookie(sessionCookie, token, "/", int(SessionDuration.Seconds())))
+	http.SetCookie(w, a.cookie(sessionCookie, token, int(SessionDuration.Seconds())))
 	writeJSON(w, http.StatusOK, map[string]string{})
 }
 

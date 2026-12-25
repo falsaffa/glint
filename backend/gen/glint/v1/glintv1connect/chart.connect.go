@@ -113,8 +113,10 @@ type ChartServiceClient interface {
 	// dashboards and metrics. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
-	// what the SQL says. Abandoning the call cancels it. For averages,
-	// percentiles, or a trend line, use AnalyzeChart.
+	// what the SQL says. A filter of the kind time grain takes a unit instead,
+	// such as hour or week, and gives the chart by that. Abandoning the call
+	// cancels it. For averages, percentiles, or a trend line, use
+	// AnalyzeChart.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
 	// AnalyzeChart runs a saved bar or line chart as RunChart does, and returns
 	// the numbers behind it, as its Analyze tab shows: the average, median, and
@@ -405,8 +407,10 @@ type ChartServiceHandler interface {
 	// dashboards and metrics. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
-	// what the SQL says. Abandoning the call cancels it. For averages,
-	// percentiles, or a trend line, use AnalyzeChart.
+	// what the SQL says. A filter of the kind time grain takes a unit instead,
+	// such as hour or week, and gives the chart by that. Abandoning the call
+	// cancels it. For averages, percentiles, or a trend line, use
+	// AnalyzeChart.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
 	// AnalyzeChart runs a saved bar or line chart as RunChart does, and returns
 	// the numbers behind it, as its Analyze tab shows: the average, median, and

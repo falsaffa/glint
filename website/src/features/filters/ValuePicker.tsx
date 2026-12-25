@@ -1,6 +1,7 @@
 import { Button, Group, Loader, SegmentedControl, Select, Stack, TagsInput, Text, TextInput } from '@mantine/core';
 import { createContext, useContext, useEffect, useState } from 'react';
 
+import { grainNames, grains as allGrains, type Grain } from './time';
 import { TimePicker } from './TimePicker';
 import { isEquals, numberPattern, type FilterChoice, type Kind } from './value';
 
@@ -36,16 +37,19 @@ export interface TextOptions {
 /**
  * Chooses a value for a filter of any kind. value is the one chosen, or else
  * what the SQL says. loadOptions reads a text filter's values when it opens.
+ * grains are the units a time grain can be given, all of them unless some are named.
  */
 export function ValuePicker({
   kind,
   value,
   loadOptions,
+  grains = allGrains,
   onChange,
 }: {
   kind: Kind;
   value: FilterChoice | null;
   loadOptions?: () => Promise<TextOptions>;
+  grains?: Grain[];
   onChange: (value: FilterChoice) => void;
 }) {
   switch (kind) {
@@ -62,6 +66,8 @@ export function ValuePicker({
       return <NumberPicker value={value} onChange={onChange} />;
     case 'boolean':
       return <BooleanPicker value={value} onChange={onChange} />;
+    case 'grain':
+      return <GrainPicker grains={grains} value={value} onChange={onChange} />;
   }
 }
 
@@ -282,6 +288,38 @@ function BooleanPicker({ value, onChange }: { value: FilterChoice | null; onChan
           {label}
         </Button>
       ))}
+    </Stack>
+  );
+}
+
+/** The units a chart's time can be grouped by. */
+function GrainPicker({
+  grains,
+  value,
+  onChange,
+}: {
+  grains: Grain[];
+  value: FilterChoice | null;
+  onChange: (value: FilterChoice) => void;
+}) {
+  return (
+    <Stack gap={2} miw={140} role="group" aria-label="Group time by">
+      {grains.map((unit) => {
+        const current = value?.kind === 'grain' && value.unit === unit;
+        return (
+          <Button
+            key={unit}
+            size="compact-sm"
+            variant={current ? 'light' : 'subtle'}
+            color={current ? undefined : 'gray'}
+            justify="flex-start"
+            aria-pressed={current}
+            onClick={() => onChange({ kind: 'grain', unit })}
+          >
+            {grainNames[unit]}
+          </Button>
+        );
+      })}
     </Stack>
   );
 }

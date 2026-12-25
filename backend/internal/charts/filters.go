@@ -134,7 +134,7 @@ func CheckTargets(ctx context.Context, finder TargetFinder, connectionID, sql st
 }
 
 // kindWords says what each kind of filter holds, in a message.
-var kindWords = map[filters.Kind]string{filters.Date: "dates", filters.Text: "text", filters.Number: "numbers", filters.Boolean: "true or false"}
+var kindWords = map[filters.Kind]string{filters.Date: "dates", filters.Text: "text", filters.Number: "numbers", filters.Boolean: "true or false", filters.Grain: "a time grain"}
 
 // missing returns the first filter with a condition that isn't in found.
 func missing(list []Filter, found filters.Result) (Filter, bool) {
@@ -226,6 +226,8 @@ func (s *Service) filterValues(ctx context.Context, c Chart, in []*glintv1.Chart
 			value.Value = &glintv1.FilterValue_Number{Number: x.Number}
 		case *glintv1.ChartFilterValue_Boolean:
 			value.Value = &glintv1.FilterValue_Boolean{Boolean: x.Boolean}
+		case *glintv1.ChartFilterValue_Grain:
+			value.Value = &glintv1.FilterValue_Grain{Grain: x.Grain}
 		case *glintv1.ChartFilterValue_Any:
 			value.Value = &glintv1.FilterValue_Any{Any: x.Any}
 		default:

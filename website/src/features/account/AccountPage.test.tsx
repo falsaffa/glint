@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   removePasskey: vi.fn(),
   unlinkIdentity: vi.fn(),
   listSignInProviders: vi.fn(),
+  startLinkingProvider: vi.fn(),
   createPasskey: vi.fn(),
   listConnectedApps: vi.fn(),
   disconnectApp: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('../../api/clients', () => ({ accountClient: api, appClient: api }));
 vi.mock('../../api/signIn', async (original) => ({
   ...(await original<typeof import('../../api/signIn')>()),
   listSignInProviders: api.listSignInProviders,
+  startLinkingProvider: api.startLinkingProvider,
 }));
 vi.mock('../../api/passkeys', async (original) => ({
   ...(await original<typeof import('../../api/passkeys')>()),
@@ -76,10 +78,30 @@ test('says why the last way in can’t be removed', async () => {
   expect(await screen.findByText(/your only way to sign in/)).toBeTruthy();
 });
 
-test('offers linking the provider', async () => {
+test('links the provider by asking Glint where to go', async () => {
+  const assign = vi.fn();
+  vi.stubGlobal('location', { ...window.location, assign });
+  api.startLinkingProvider.mockResolvedValue('https://id.example.com/authorize?state=s');
   renderAccount();
-  const link = await screen.findByRole('link', { name: 'Link your Acme SSO account' });
-  expect(link.getAttribute('href')).toBe('/auth/oidc/acme/login?add');
+  fireEvent.click(await screen.findByRole('button', { name: 'Link your Acme SSO account' }));
+  await waitFor(() => expect(assign).toHaveBeenCalledWith('https://id.example.com/authorize?state=s'));
+  expect(api.startLinkingProvider).toHaveBeenCalledWith(expect.objectContaining({ name: 'acme' }));
+  // Nothing is a plain link, which any other site could send someone to.
+  expect(screen.queryByRole('link', { name: 'Link your Acme SSO account' })).toBeNull();
+  vi.unstubAllGlobals();
+});
+
+test('says why linking couldn’t start', async () => {
+  const { LinkError } = await import('../../api/signIn');
+  api.startLinkingProvider.mockRejectedValue(new LinkError('unavailable'));
+  renderAccount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Link your Acme SSO account' }));
+  expect(await screen.findByText("Glint couldn't reach Acme SSO. Try again in a moment.")).toBeTruthy();
+});
+
+test('explains a link that another account started', async () => {
+  renderAccount('/account?link_error=another_account');
+  expect(await screen.findByText(/started from another Glint account/)).toBeTruthy();
 });
 
 test('says the provider is linked, and unlinks it', async () => {

@@ -160,11 +160,7 @@ func recordsPeople(t *testing.T, seen map[string]bool) {
 		t.Fatalf("adding: %d %s", status, body)
 	}
 	a.provider.email = "ada@example.com"
-	res, err := client.Get(a.url + "/auth/oidc/acme/login?add")
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
+	a.link(t, client, "acme")
 	account := glintv1connect.NewAccountServiceClient(client, a.url)
 	ways := must(t, account.ListWaysIn, &glintv1.ListWaysInRequest{})
 	must(t, account.RemovePasskey, &glintv1.RemovePasskeyRequest{Id: ways.Passkeys[1].Id})

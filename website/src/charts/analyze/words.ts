@@ -55,9 +55,10 @@ export function writer({ settings, axis, values }: Analysis, config: SeriesChart
   const times = axis === 'dates' ? values.flatMap(({ at }) => (at === null ? [] : (parseTime(at) ?? []))) : [];
   const day = 24 * 60 * 60 * 1000;
   const hasHours = times.some((time) => time % day !== 0);
+  const clock = times.some((time) => time % 60_000 !== 0) ? ', HH:mm:ss' : ', HH:mm';
   const year = new Set(times.map((time) => new Date(time).getUTCFullYear())).size > 1 ? ', YYYY' : '';
   const monthly = !hasHours && times.length > 1 && times.every((time) => new Date(time).getUTCDate() === 1);
-  const pattern = monthly ? 'MMMM YYYY' : `dddd, MMMM D${year}${hasHours ? ', HH:mm' : ''}`;
+  const pattern = monthly ? 'MMMM YYYY' : `dddd, MMMM D${year}${hasHours ? clock : ''}`;
   const place = (at: string | null) => {
     const time = axis === 'dates' && at !== null ? parseTime(at) : null;
     return time === null ? (at ?? 'null') : formatTime(time, pattern);

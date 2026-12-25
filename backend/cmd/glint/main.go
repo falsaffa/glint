@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"os/signal"
 	"sync"
@@ -241,12 +242,19 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Browsers that reach Glint over HTTPS are told to never use plain HTTP.
+	secure := func(handler http.Handler, address *url.URL) http.Handler {
+		if address.Scheme == "https" {
+			return server.HTTPSOnly(handler)
+		}
+		return handler
+	}
 	servers := []*http.Server{
-		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api, cfg.TrustedProxies...),
-		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), mcp, cfg.TrustedProxies...),
+		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), secure(api, cfg.BaseURL), cfg.TrustedProxies...),
+		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), secure(mcp, cfg.MCPURL), cfg.TrustedProxies...),
 	}
 	if cfg.WebDir != "" {
-		site := server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir))
+		site := secure(server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir)), cfg.BaseURL)
 		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site, cfg.TrustedProxies...))
 	}
 	return serve(ctx, servers)

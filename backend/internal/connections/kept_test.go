@@ -97,13 +97,19 @@ func TestOnlyTheSameQuestionGetsAKeptResult(t *testing.T) {
 		region := func(names ...string) []*glintv1.FilterValue {
 			return []*glintv1.FilterValue{{Targets: []string{"region"}, Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: names}}}}
 		}
+		by := func(unit glintv1.GrainUnit) []*glintv1.FilterValue {
+			return []*glintv1.FilterValue{{Targets: []string{"month"}, Value: &glintv1.FilterValue_Grain{Grain: &glintv1.TimeGrain{Unit: unit}}}}
+		}
 		north, south, other, changed, elsewhere := want("a"), want("a"), want("a"), want("a"), want("a")
 		north.values, south.values = region("North"), region("South")
+		weekly, monthly := want("a"), want("a")
+		weekly.values, monthly.values = by(glintv1.GrainUnit_GRAIN_UNIT_WEEK), by(glintv1.GrainUnit_GRAIN_UNIT_MONTH)
 		other.sql = "SELECT 2"
 		changed.conn.ChangedAt = time.Now()
 		elsewhere.conn.ID = "warehouse"
 		all := map[string]question{
 			"plain": want("a"), "another chart": want("b"), "north": north, "south": south,
+			"by week": weekly, "by month": monthly,
 			"other SQL": other, "a changed connection": changed, "another connection": elsewhere,
 		}
 		answers := map[string]int{}

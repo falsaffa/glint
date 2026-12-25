@@ -256,6 +256,7 @@ func TestFilterValuesInALink(t *testing.T) {
 	tests := map[string]*glintv1.FilterValue{
 		"any":                 {Value: &glintv1.FilterValue_Any{Any: &glintv1.AnyValue{}}},
 		"true":                {Value: &glintv1.FilterValue_Boolean{Boolean: &glintv1.BoolValue{Value: true}}},
+		"by-week":             {Value: &glintv1.FilterValue_Grain{Grain: &glintv1.TimeGrain{Unit: glintv1.GrainUnit_GRAIN_UNIT_WEEK}}},
 		`in:["a & b","<c>"]`:  {Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"a & b", "<c>"}}}},
 		`not-in:["x"]`:        {Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"x"}, Negated: true}}},
 		"n:[1,9.99)":          {Value: &glintv1.FilterValue_Number{Number: &glintv1.NumberRange{From: bound("1", true), To: bound("9.99", false)}}},

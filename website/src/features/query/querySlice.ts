@@ -8,7 +8,7 @@ import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
 import type { FilterTarget, FilterValue } from '../../gen/glint/v1/filter_pb';
-import { utf16Positions } from '../filters/time';
+import { grainFromProto, utf16Positions, type Grain } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 import type { Access } from '../folders/foldersSlice';
 import { targetInside, targetOutside } from './countInSql';
@@ -107,6 +107,8 @@ export interface FoundTarget {
   /** The value the SQL has now. Null if Glint can't put it into words. */
   written: FilterChoice | null;
   writtenSql: string;
+  /** The units a time grain can be given. Empty for a condition. */
+  grains: Grain[];
   /** Where the conditions are in the SQL, in JavaScript string positions. */
   ranges: { from: number; to: number }[];
 }
@@ -338,6 +340,7 @@ export function foundTargets(sql: string, targets: FilterTarget[]): FoundTarget[
     kind: kindFromProto(t.kind),
     written: writtenChoice(t),
     writtenSql: t.writtenSql,
+    grains: (t.grainUnits ?? []).map(grainFromProto).filter((grain) => grain !== null),
     ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
   }));
 }

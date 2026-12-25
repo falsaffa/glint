@@ -68,8 +68,10 @@ service ChartService {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // RunChart runs a saved chart's SQL, with periods for its filters in place of
-  // what the SQL says. Abandoning the call cancels it. For averages,
-  // percentiles, or a trend line, use AnalyzeChart.
+  // what the SQL says. A filter of the kind time grain takes a unit instead,
+  // such as hour or week, and gives the chart by that. Abandoning the call
+  // cancels it. For averages, percentiles, or a trend line, use
+  // AnalyzeChart.
   rpc RunChart(RunChartRequest) returns (RunChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -255,7 +257,7 @@ message RunChartRequest {
 }
 
 // ChartFilterValue gives one of a chart's filters a value for one run, of
-// the filter's kind or any.
+// the filter's kind or any. A time grain takes only a grain.
 message ChartFilterValue {
   string filter_id = 1;
   oneof value {
@@ -264,6 +266,7 @@ message ChartFilterValue {
     NumberRange number = 4;
     BoolValue boolean = 5;
     AnyValue any = 6;
+    TimeGrain grain = 7;
   }
 }
 

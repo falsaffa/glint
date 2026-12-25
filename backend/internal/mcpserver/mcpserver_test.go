@@ -101,10 +101,11 @@ func TestToolDescriptions(t *testing.T) {
 			t.Errorf("%s should be hidden", tool.definition.Name)
 		}
 	}
-	// AI apps read every tool before the conversation starts, so the whole
-	// list has to stay small.
+	// AI apps read every tool before the conversation starts, whichever ones it
+	// goes on to use, so the whole list has to stay small. Raise this only for
+	// something that's worth that to every conversation.
 	t.Logf("%d tools in %d KB", len(tools), total>>10)
-	if total > 80<<10 {
+	if total > 88<<10 {
 		t.Errorf("the tools take %d KB to describe", total>>10)
 	}
 }
