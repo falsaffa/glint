@@ -115,6 +115,7 @@ var notSearched = map[string]string{
 	"identities":             "ways to sign in, not something people open",
 	"passkeys":               "ways to sign in, not something people open",
 	"passkey_challenges":     "kept for minutes while signing in",
+	"sign_in_attempts":       "kept for minutes while signing in",
 	"sign_in_links":          "managed in Settings, and by the glint command",
 	"app_clients":            "what AI apps say about themselves, not something people open",
 	"app_grants":             "managed on the Account page, not something people open",

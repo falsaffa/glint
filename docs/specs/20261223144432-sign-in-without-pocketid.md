@@ -39,6 +39,8 @@ On a new Glint, with no users yet, the first Admin has to prove they're the one 
 - Passkeys are discoverable, so there's no email to type: the browser offers the passkeys it has for this Glint. Signing in requires user verification, such as a fingerprint, a face, or the device's PIN.
 - The sign-in page explains a refusal as now, for someone not invited or deactivated. An invitation no longer names who it's for at the provider, so Glint can't tell that someone signing in without its link is invited. The not-invited message says to open the invitation's link, if they have one.
 - A session is what it is today: an opaque token in a cookie that lasts 7 days, stored only as a hash.
+- Over HTTPS, Glint's cookies have names that start with `__Host-`, so browsers take them only from Glint's own address, and Glint tells browsers to use only HTTPS for it. No other address, such as another subdomain, can give a browser one of Glint's cookies.
+- A sign-in with the identity provider that's under way is kept in Glint, for 30 minutes at most, and works once. The browser's cookie only names it, so nothing in a cookie can change what the sign-in is for.
 
 ### Joining by invitation
 
@@ -59,6 +61,7 @@ Everyone manages their own ways in on a new **Account** page, opened from the ac
 - **{Provider} account:** with an identity provider, it shows the email linked to it, or **Link your {provider} account**, which goes through the provider and adds that identity as a way in. Unlinking removes it.
 - Removing the last way in is refused, so no one can lock themselves out.
 - Adding a way in while signed in needs no sign-in link: the session is enough.
+- Only the person themselves can start linking, from this page. Glint remembers who began it, and links nothing unless the same person's browser comes back from the provider. An address that another site sends them to links nothing.
 
 ### Losing a passkey
 
@@ -115,6 +118,7 @@ New tables, through new migrations. Merged ones aren't edited.
 | `identities` | User, issuer, and subject, unique on issuer and subject, and when it was last used |
 | `passkey_challenges` | Each challenge Glint sent for a passkey ceremony, for what, and its expiry. It's used once and deleted, so an old answer can't be replayed |
 | `sign_in_links` | A setup or sign-in link's hash, who it's for, who made it, its expiry, and when it was used |
+| `sign_in_attempts` | A sign-in with the identity provider that's under way: what it's for, who began linking, and its expiry |
 | `app_clients` | Each AI app Glint has seen: its client ID, name, and destinations, from its metadata document |
 | `app_grants` | Each connection: who approved which app for what, and when it was last used |
 | `app_tokens` | The hashes of codes, access tokens, and refresh tokens, and what each is for and until when |
@@ -161,6 +165,7 @@ New tables, through new migrations. Merged ones aren't edited.
 - [x] Someone at the identity provider without an account or an invitation is refused.
 - [x] A replayed passkey answer, one for another host, and one without user verification are refused.
 - [x] People add, rename, and remove passkeys, and link and unlink the identity provider, but can't remove their last way in.
+- [x] Linking that someone else began, or that another site started, links nothing.
 - [x] A sign-in link from an admin, or from `glint sign-in-link`, lets someone add a way in, and tells them by email that it was made.
 - [x] Deactivating someone ends their sessions and their apps' access at once.
 - [x] The official MCP client discovers Glint, is approved in Glint, and makes, updates, and runs a chart, with no PocketID running.
