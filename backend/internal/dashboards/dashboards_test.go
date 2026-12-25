@@ -65,8 +65,8 @@ func newFixture(t *testing.T) *fixture {
 	}
 	runner := &fakeRunner{}
 	return &fixture{
-		Service: &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner, BaseURL: &url.URL{Scheme: "https", Host: "glint.example"}},
-		charts:  &charts.Service{Store: charts.NewStore(pool)},
+		Service: &dashboards.Service{Store: dashboards.NewStore(pool, nil), Runner: runner, BaseURL: &url.URL{Scheme: "https", Host: "glint.example"}},
+		charts:  &charts.Service{Store: charts.NewStore(pool, nil)},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		pool:    pool,
 		runner:  runner,

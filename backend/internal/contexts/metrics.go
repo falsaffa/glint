@@ -12,6 +12,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/analysis"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
@@ -144,7 +145,7 @@ func (s *Service) runMetric(ctx context.Context, id, connectionID string, period
 		charts.AddToAddress(address, dates[0].ID, values[0])
 	}
 	r.link.RawQuery = address.Encode()
-	if r.result, r.failed, err = s.Connections.Run(ctx, r.chart.ConnectionID, r.chart.SQL, values); err != nil || r.failed != nil {
+	if r.result, r.failed, err = s.Connections.Run(audit.ForContent(ctx, aboutEntry(e.ID, e.Name), ""), r.chart.ConnectionID, r.chart.SQL, values); err != nil || r.failed != nil {
 		return r, err
 	}
 	if len(dates) == 1 {

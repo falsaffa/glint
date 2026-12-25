@@ -10,6 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
@@ -99,9 +101,17 @@ func notifyJoined(ctx context.Context, tx pgx.Tx, userID string, i Invitation) e
 	if i.InvitedBy != "" {
 		detail += ", invited by " + i.InvitedBy
 	}
+	if err := recordJoined(ctx, tx, userID, detail); err != nil {
+		return err
+	}
 	return notify.Admins(ctx, tx, notify.Actor{ID: userID, Name: name}, notify.Event{
 		Title: name + " joined Glint", Detail: detail, Target: notify.Target{Kind: notify.User, ID: userID},
 	})
+}
+
+// recordJoined records that someone made their account.
+func recordJoined(ctx context.Context, tx pgx.Tx, userID, detail string) error {
+	return recordAsUser(ctx, tx, userID, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_USER_JOINED, Detail: detail})
 }
 
 // JoinWithIdentity uses an invitation's link to make an account whose way in
@@ -111,7 +121,7 @@ func notifyJoined(ctx context.Context, tx pgx.Tx, userID string, i Invitation) e
 // Someone whose identity has an account already is signed in to it, and the
 // invitation is left for its person.
 func (s *Store) JoinWithIdentity(ctx context.Context, id Identity, token string) (string, error) {
-	return s.join(ctx, func(tx pgx.Tx) (string, error) {
+	return s.join(ctx, "With an invitation", func(tx pgx.Tx) (string, error) {
 		userID, err := signInUser(ctx, tx, id)
 		if !errors.Is(err, errNoAccount) {
 			return userID, err
@@ -129,7 +139,8 @@ func (s *Store) JoinWithIdentity(ctx context.Context, id Identity, token string)
 }
 
 // join makes or finds an account with add, and returns its new session's token.
-func (s *Store) join(ctx context.Context, add func(pgx.Tx) (string, error)) (string, error) {
+// how says what they signed in with.
+func (s *Store) join(ctx context.Context, how string, add func(pgx.Tx) (string, error)) (string, error) {
 	session := newToken()
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if err := lockSignIn(ctx, tx); err != nil {
@@ -139,7 +150,7 @@ func (s *Store) join(ctx context.Context, add func(pgx.Tx) (string, error)) (str
 		if err != nil {
 			return err
 		}
-		return startSession(ctx, tx, userID, session)
+		return startSession(ctx, tx, userID, session, how)
 	})
 	if err != nil {
 		return "", err

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/settings"
 )
@@ -95,7 +96,14 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
-		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), providerKey{}, provider)))
+		by, err := s.actor(r.Context(), provider)
+		if err != nil {
+			slog.Error("name the provider of a SCIM request", "error", err)
+			writeError(w, http.StatusInternalServerError, "", "Something went wrong in Glint. Try again.")
+			return
+		}
+		ctx := audit.WithActor(r.Context(), audit.Actor{Kind: audit.IdentityProvider, ID: provider, Name: by.Name})
+		mux.ServeHTTP(w, r.WithContext(context.WithValue(ctx, providerKey{}, provider)))
 	})
 }
 

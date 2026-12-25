@@ -27,6 +27,7 @@ var kinds = map[notify.Kind]glintv1.NotificationTargetKind{
 	notify.Folder:     glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_FOLDER,
 	notify.Context:    glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_CONTEXT,
 	notify.Suggestion: glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_SUGGESTION,
+	notify.AuditLog:   glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_AUDIT_LOG,
 }
 
 // maxIDs is far more than anyone can see at once.

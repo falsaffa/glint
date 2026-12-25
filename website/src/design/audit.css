@@ -1,0 +1,93 @@
+/*
+ * Settings › Audit log. Its entries are one line each, so they have a plain
+ * highlight and don't lift: see docs/design-system/lift.md.
+ */
+
+.glint-audit-day {
+  margin-block: var(--mantine-spacing-sm) 4px;
+  padding-inline: 10px;
+}
+.glint-audit {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.glint-audit-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--glint-radius-item);
+}
+.glint-audit-entry:where(:hover, [aria-expanded='true']) {
+  background-color: var(--mantine-color-default-hover);
+}
+.glint-audit-entry > :not(.glint-audit-says) {
+  flex: none;
+}
+.glint-audit-time {
+  width: 5em;
+  font-variant-numeric: tabular-nums;
+}
+.glint-audit-says {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.glint-audit-chevron {
+  align-self: center;
+  color: var(--mantine-color-dimmed);
+  transition: transform 140ms ease;
+}
+[aria-expanded='true'] > .glint-audit-chevron {
+  transform: rotate(180deg);
+}
+
+/* Under the sentence, past the time. */
+.glint-audit-details {
+  padding: var(--mantine-spacing-xs) 10px var(--mantine-spacing-md) calc(5em * 0.75 + 20px);
+}
+.glint-audit-inner {
+  padding: 4px 0 var(--mantine-spacing-xs) 24px;
+}
+.glint-audit-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+.glint-audit-facts > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+}
+.glint-audit-facts :is(dt, dd) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.glint-audit-facts dt {
+  color: var(--mantine-color-dimmed);
+}
+.glint-audit-sql {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 48em) {
+  .glint-audit-details {
+    padding-left: 10px;
+  }
+  .glint-audit-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glint-audit-chevron {
+    transition: none;
+  }
+}

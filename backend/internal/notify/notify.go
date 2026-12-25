@@ -23,6 +23,8 @@ const (
 	Context   Kind = "context"
 	// Suggestion is a change to the organization's context that someone asked for.
 	Suggestion Kind = "suggestion"
+	// AuditLog opens Settings › Audit log, and never has an ID.
+	AuditLog Kind = "audit_log"
 )
 
 // Target is what clicking a notification opens.

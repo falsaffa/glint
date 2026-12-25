@@ -14,7 +14,7 @@ import (
 
 func TestChartColors(t *testing.T) {
 	f := newFixture(t)
-	reader := &charts.Service{Store: charts.NewStore(f.pool)}
+	reader := &charts.Service{Store: charts.NewStore(f.pool, nil)}
 	viewer := f.add(t, "vic", auth.RoleViewer)
 	get := func() *glintv1.ChartColors {
 		t.Helper()

@@ -15,6 +15,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/folders"
@@ -216,7 +217,7 @@ func (s *Service) UpdateDashboardChart(ctx context.Context, req *connect.Request
 	}
 	userID := auth.CurrentUser(ctx).ID
 	// The chart as saved, which also checks that the user can see the dashboard.
-	was, _, err := s.Store.Chart(ctx, userID, req.Msg.DashboardId, c.ID)
+	was, _, _, err := s.Store.Chart(ctx, userID, req.Msg.DashboardId, c.ID)
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -305,7 +306,7 @@ func (s *Service) run(ctx context.Context, action, dashboardID, chartID string, 
 	if !validID(chartID) {
 		return Chart{}, nil, nil, fail(action, ErrChartNotFound)
 	}
-	c, dashboardFilters, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, dashboardID, chartID)
+	c, dashboardFilters, dashboard, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, dashboardID, chartID)
 	if err != nil {
 		return Chart{}, nil, nil, fail(action, err)
 	}
@@ -319,7 +320,7 @@ func (s *Service) run(ctx context.Context, action, dashboardID, chartID string, 
 	if message != "" {
 		return c, nil, &glintv1.QueryError{Message: message}, nil
 	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	result, queryErr, err := s.Runner.Run(audit.ForContent(ctx, dashboard, c.Title), c.ConnectionID, c.SQL, values)
 	if err != nil {
 		return Chart{}, nil, nil, fail(action, err)
 	}
@@ -639,7 +640,7 @@ func (s *Service) ListDashboardFilterValues(ctx context.Context, req *connect.Re
 	if !validID(req.Msg.ChartId) {
 		return nil, fail("list dashboard filter values", ErrChartNotFound)
 	}
-	c, _, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
+	c, _, dashboard, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
 	if err != nil {
 		return nil, fail("list dashboard filter values", err)
 	}
@@ -649,7 +650,7 @@ func (s *Service) ListDashboardFilterValues(ctx context.Context, req *connect.Re
 	if !charts.HasTarget(c.Filters, req.Msg.Target) {
 		return nil, invalid("This chart doesn't have that filter any more. Open the dashboard again to see its filters.")
 	}
-	res, err := s.Runner.ListValues(ctx, c.ConnectionID, c.SQL, req.Msg.Target)
+	res, err := s.Runner.ListValues(audit.ForContent(ctx, dashboard, c.Title), c.ConnectionID, c.SQL, req.Msg.Target)
 	if err != nil {
 		return nil, err
 	}

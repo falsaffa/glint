@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
@@ -86,7 +87,7 @@ func (r Reader) Table(name string) (filters.Table, error) {
 }
 
 // CheckCondition refuses a condition that isn't one, or that the database
-// can't run. It reads no rows.
+// can't run. It reads no rows, so it isn't in the audit log.
 func (s *Service) CheckCondition(ctx context.Context, connectionID string, table filters.Table, condition string) error {
 	conn, err := s.get(ctx, connectionID)
 	if err != nil {
@@ -114,7 +115,9 @@ func (s *Service) CountRows(ctx context.Context, connectionID string, table filt
 		return 0, 0, err
 	}
 	sql := "SELECT count(CASE WHEN " + filters.ConditionSQL(condition) + " THEN 1 END), count(*) FROM " + filters.QuoteTable(conn.dialect(), table)
+	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql})
 	result, err := conn.Source.Query(ctx, sql, nil, s.Limits)
+	endQuery(ctx, running, result, err)
 	if err != nil {
 		return 0, 0, conditionError(conn, err)
 	}

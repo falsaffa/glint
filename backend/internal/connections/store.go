@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
@@ -63,12 +65,15 @@ const (
 type Store struct {
 	pool *pgxpool.Pool
 	box  *secret.Box
+	log  *audit.Writer
 	// BigQueryTestURL stands in for Google in tests. Empty means Google.
 	BigQueryTestURL string
 }
 
-func NewStore(pool *pgxpool.Pool, box *secret.Box) *Store {
-	return &Store{pool: pool, box: box}
+// NewStore keeps connections in pool, with their passwords encrypted by box, and
+// notes the queries people run in log.
+func NewStore(pool *pgxpool.Pool, box *secret.Box, log *audit.Writer) *Store {
+	return &Store{pool: pool, box: box, log: log}
 }
 
 const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode,
@@ -116,12 +121,17 @@ func (s *Store) Get(ctx context.Context, id string) (Connection, error) {
 	return s.scan(s.pool.QueryRow(ctx, `SELECT `+connectionColumns+` FROM connections WHERE id = $1`, id))
 }
 
-func (s *Store) List(ctx context.Context) ([]Connection, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+connectionColumns+` FROM connections ORDER BY lower(name)`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Connection, error) { return s.scan(row) })
+// List returns every connection, and whether the queries people run on them are
+// recorded, to tell them so. It asks both in one trip.
+func (s *Store) List(ctx context.Context) (list []Connection, recorded bool, err error) {
+	batch := &pgx.Batch{}
+	batch.Queue(`SELECT ` + connectionColumns + ` FROM connections ORDER BY lower(name)`).Query(func(rows pgx.Rows) error {
+		list, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Connection, error) { return s.scan(row) })
+		return err
+	})
+	batch.Queue(`SELECT audit_enabled AND audit_queries FROM settings`).QueryRow(func(row pgx.Row) error { return row.Scan(&recorded) })
+	err = s.pool.SendBatch(ctx, batch).Close()
+	return list, recorded, err
 }
 
 // row is how a source is stored. Its details that don't apply are null.
@@ -160,12 +170,21 @@ func (s *Store) Create(ctx context.Context, id string, d Details, src source.Dat
 	if err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `
 		INSERT INTO connections (id, name, time_zone, kind, secret_encrypted, host, port, database_name, username, ssl_mode,
 			project, service_account, max_query_bytes)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-		id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
-		r.project, r.serviceAccount, r.maxBytes)
+			id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
+			r.project, r.serviceAccount, r.maxBytes)
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Event{
+			Action: glintv1.AuditAction_AUDIT_ACTION_CONNECTION_CREATED, Target: target(id, d.Name),
+			Changes: audit.Changed(settingsOf(d, r)[1:]...),
+		})
+	})
 	return nameTaken(err)
 }
 
@@ -177,26 +196,54 @@ func (s *Store) Update(ctx context.Context, id string, d Details, src source.Dat
 	if err != nil {
 		return err
 	}
-	tag, err := s.pool.Exec(ctx, `
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		before, err := s.scan(tx.QueryRow(ctx, `SELECT `+connectionColumns+` FROM connections WHERE id = $1 FOR UPDATE`, id))
+		if err != nil {
+			return err
+		}
+		old, err := toRow(before.Source)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
 		UPDATE connections
 		SET name = $2, time_zone = $3, secret_encrypted = $5, host = $6, port = $7, database_name = $8, username = $9,
 			ssl_mode = $10, project = $11, service_account = $12, max_query_bytes = $13,
 			sync_state = 'pending', sync_error = '', updated_at = now()
 		WHERE id = $1 AND kind = $4`,
-		id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
-		r.project, r.serviceAccount, r.maxBytes)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
+			id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
+			r.project, r.serviceAccount, r.maxBytes)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		changes := changed(settingsOf(Details{before.Name, before.TimeZone}, old), settingsOf(d, r))
+		if old.secret != r.secret {
+			// What it was, or is, is never kept.
+			changes = append(changes, audit.Change{What: map[Kind]string{KindPostgres: "Password", KindBigQuery: "Service account key"}[r.kind], After: "New"})
+		}
+		if len(changes) == 0 {
+			return nil
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONNECTION_CHANGED, Target: target(id, d.Name), Changes: changes})
+	})
 	return nameTaken(err)
 }
 
 func (s *Store) Delete(ctx context.Context, id string) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM connections WHERE id = $1`, id)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return err
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var name string
+		err := tx.QueryRow(ctx, `DELETE FROM connections WHERE id = $1 RETURNING name`, id).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONNECTION_DELETED, Target: target(id, name)})
+	})
 }
 
 func nameTaken(err error) error {
@@ -209,10 +256,16 @@ func nameTaken(err error) error {
 
 // RequestSync marks a sync as pending, unless one is already running.
 func (s *Store) RequestSync(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx, `
-		UPDATE connections SET sync_state = 'pending', sync_error = ''
-		WHERE id = $1 AND sync_state <> 'running'`, id)
-	return err
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var name string
+		if err := tx.QueryRow(ctx, `
+			UPDATE connections SET sync_state = CASE WHEN sync_state = 'running' THEN 'running' ELSE 'pending' END,
+				sync_error = CASE WHEN sync_state = 'running' THEN sync_error ELSE '' END
+			WHERE id = $1 RETURNING name`, id).Scan(&name); err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONNECTION_SYNCED, Target: target(id, name)})
+	})
 }
 
 // UnfinishedSyncs returns the connections whose sync was cut short by a

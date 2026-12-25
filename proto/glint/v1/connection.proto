@@ -178,6 +178,9 @@ message ListConnectionsResponse {
   repeated Connection connections = 1;
   // For AI apps, what to know about the organization before querying.
   ContextOverview context = 2;
+  // Whether every query people run is recorded, for admins to see. Its
+  // results never are.
+  bool queries_recorded = 3;
 }
 
 message UpdateConnectionRequest {

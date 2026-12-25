@@ -7,7 +7,8 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 )
@@ -39,9 +40,11 @@ type Colors struct {
 }
 
 // Get returns the organization's colors, which are all empty until an admin sets some.
-func Get(ctx context.Context, pool *pgxpool.Pool) (Colors, error) {
+func Get(ctx context.Context, db interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}) (Colors, error) {
 	var light, dark *Set
-	if err := pool.QueryRow(ctx, `SELECT chart_colors_light, chart_colors_dark FROM settings`).Scan(&light, &dark); err != nil {
+	if err := db.QueryRow(ctx, `SELECT chart_colors_light, chart_colors_dark FROM settings`).Scan(&light, &dark); err != nil {
 		return Colors{}, fmt.Errorf("read chart colors: %w", err)
 	}
 	if light == nil {
@@ -51,8 +54,10 @@ func Get(ctx context.Context, pool *pgxpool.Pool) (Colors, error) {
 }
 
 // Save replaces the organization's colors.
-func Save(ctx context.Context, pool *pgxpool.Pool, c Colors) error {
-	if _, err := pool.Exec(ctx, `UPDATE settings SET chart_colors_light = $1, chart_colors_dark = $2`, c.Light, c.Dark); err != nil {
+func Save(ctx context.Context, db interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}, c Colors) error {
+	if _, err := db.Exec(ctx, `UPDATE settings SET chart_colors_light = $1, chart_colors_dark = $2`, c.Light, c.Dark); err != nil {
 		return fmt.Errorf("save chart colors: %w", err)
 	}
 	return nil

@@ -60,7 +60,7 @@ func TestAdminsReachEverything(t *testing.T) {
 	ada := as("ada", auth.RoleAdmin)
 	ben := as("ben", auth.RoleEditor)
 
-	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
+	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool, nil)
 	f := &folders.Service{Store: folderStore}
 	c := &charts.Service{Store: chartStore}
 	s := &content.Service{Folders: folderStore, Charts: chartStore}

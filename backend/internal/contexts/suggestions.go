@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/notify"
@@ -185,6 +186,10 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 			return err
 		}
 		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "removing"}[sug.Kind]
+		toDo := map[SuggestionKind]string{Add: "To add it", Change: "To change it", Remove: "To remove it"}[sug.Kind]
+		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTED, aboutEntry(sug.EntryID, name), "", toDo); err != nil {
+			return err
+		}
 		return notify.Admins(ctx, tx, by, notify.Event{
 			Title:  fmt.Sprintf("%s suggested %s %s", by.Name, what, name),
 			Detail: shorten(sug.Reason),
@@ -203,11 +208,14 @@ func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version
 		if err != nil {
 			return err
 		}
-		as := saving{userID: by.ID, reason: sug.Reason, suggestedBy: sug.SuggesterID, app: sug.App}
+		as := saving{userID: by.ID, reason: sug.Reason, suggestedBy: sug.SuggesterID, app: sug.App, detail: sug.from()}
 		title, target := "", notify.Target{Kind: notify.Context}
 		switch sug.Kind {
 		case Add:
 			if entryID, err = create(ctx, tx, as, content); err != nil {
+				return err
+			}
+			if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, aboutEntry(entryID, content.Name), sug.SuggesterID, as.detail); err != nil {
 				return err
 			}
 			title, target.ID = "added "+content.Name+", which you suggested", entryID
@@ -223,7 +231,7 @@ func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version
 			}
 			title = "removed " + sug.Name + ", as you suggested"
 			// The suggestion goes with the entry.
-			if err := remove(ctx, tx, by, sug.EntryID, id); err != nil {
+			if err := remove(ctx, tx, by, sug.EntryID, &sug); err != nil {
 				return err
 			}
 		}
@@ -261,6 +269,9 @@ func (s *Store) Decline(ctx context.Context, by notify.Actor, id, answer string)
 			id, answer, by.ID); err != nil {
 			return err
 		}
+		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED, aboutEntry(sug.EntryID, sug.Name), sug.SuggesterID, sug.from()); err != nil {
+			return err
+		}
 		return notify.One(ctx, tx, by, sug.SuggesterID, notify.Event{
 			Title:  fmt.Sprintf("%s declined your suggestion about %s", by.Name, sug.Name),
 			Detail: shorten(answer),
@@ -282,8 +293,10 @@ func (s *Store) Withdraw(ctx context.Context, userID, id string) error {
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE context_suggestions SET status = 'withdrawn', decided_at = now() WHERE id = $1`, id)
-		return err
+		if _, err = tx.Exec(ctx, `UPDATE context_suggestions SET status = 'withdrawn', decided_at = now() WHERE id = $1`, id); err != nil {
+			return err
+		}
+		return record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN, aboutEntry(sug.EntryID, sug.Name), "")
 	})
 }
 

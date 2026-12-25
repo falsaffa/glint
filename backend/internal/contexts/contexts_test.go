@@ -75,7 +75,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	t.Cleanup(func() { conn.Close(context.Background()) })
 	conns := &connections.Service{
-		Store: connections.NewStore(pool, box), Limits: source.Limits{Duration: 5 * time.Second, Rows: 100, Bytes: 1 << 20},
+		Store: connections.NewStore(pool, box, nil), Limits: source.Limits{Duration: 5 * time.Second, Rows: 100, Bytes: 1 << 20},
 	}
 	site, _ := url.Parse("http://glint.test")
 	f := &fixture{Service: &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}, t: t, pool: pool, source: conn}
@@ -527,7 +527,7 @@ func TestAttention(t *testing.T) {
 	id, sales := f.mustCreate(customer).Id, f.mustCreate(f.sales(f.production)).Id
 
 	// Whoever deletes the connection is told of the metric's chart too.
-	if n, err := charts.NewStore(f.pool).Count(t.Context(), f.production); err != nil || n != 1 {
+	if n, err := charts.NewStore(f.pool, nil).Count(t.Context(), f.production); err != nil || n != 1 {
 		t.Errorf("%d charts use Production, %v", n, err)
 	}
 

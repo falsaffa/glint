@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
@@ -127,7 +128,14 @@ func (s *Store) setGrants(ctx context.Context, id string, list []access.Grant, l
 			}
 			keep = append(keep, g)
 		}
-		return access.SetGrants(ctx, tx, id, auth.CurrentUser(ctx).ID, keep)
+		if err := access.SetGrants(ctx, tx, id, auth.CurrentUser(ctx).ID, keep); err != nil {
+			return err
+		}
+		after, err := access.Grants(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		return access.RecordSharing(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_SHARED, folder.Target(), current.Grants, after, access.Level.Label)
 	})
 }
 

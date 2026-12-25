@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
@@ -210,8 +211,10 @@ func (s *Store) Create(ctx context.Context, parentID, name string) (Folder, erro
 		if err := access.GrantUser(ctx, tx, created.ID, userID, access.Admin); err != nil {
 			return err
 		}
-		created.Level, err = access.Folder(ctx, tx, auth.CurrentUser(ctx), created.ID)
-		return err
+		if created.Level, err = access.Folder(ctx, tx, auth.CurrentUser(ctx), created.ID); err != nil {
+			return err
+		}
+		return Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, created.Target(), parentID)
 	})
 	return created, constraint(err)
 }
@@ -228,8 +231,11 @@ func (s *Store) Rename(ctx context.Context, id, name string) (Folder, error) {
 		}
 		renamed, err = scan(tx.QueryRow(ctx, `
 			UPDATE folders SET name = $2, updated_at = now() WHERE id = $1 RETURNING `+columns, id, name))
+		if err != nil {
+			return err
+		}
 		renamed.Level = folder.Level
-		return err
+		return RecordChange(ctx, tx, renamed.Target(), ContentChange{Name: folder.Name, FolderID: folder.ParentID, NewFolderID: renamed.ParentID})
 	})
 	return renamed, constraint(err)
 }
@@ -298,8 +304,10 @@ func (s *Store) Move(ctx context.Context, id, parentID string) (Folder, error) {
 		if err != nil {
 			return err
 		}
-		moved.Level, err = access.Folder(ctx, tx, auth.CurrentUser(ctx), id)
-		return err
+		if moved.Level, err = access.Folder(ctx, tx, auth.CurrentUser(ctx), id); err != nil {
+			return err
+		}
+		return RecordChange(ctx, tx, moved.Target(), ContentChange{Name: folder.Name, FolderID: folder.ParentID, NewFolderID: parentID})
 	})
 	return moved, constraint(err)
 }
@@ -325,8 +333,10 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 		} else if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM folders WHERE id = $1`, id)
-		return err
+		if _, err := tx.Exec(ctx, `DELETE FROM folders WHERE id = $1`, id); err != nil {
+			return err
+		}
+		return Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, folder.Target(), folder.ParentID)
 	})
 	return constraint(err)
 }

@@ -12,7 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -115,10 +117,12 @@ func filtersJSON(filters []Filter) string {
 // through its folder and its own grants, with access.Item.
 type Store struct {
 	pool *pgxpool.Pool
+	log  *audit.Writer
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+// NewStore keeps charts in pool, and notes what people open in log.
+func NewStore(pool *pgxpool.Pool, log *audit.Writer) *Store {
+	return &Store{pool: pool, log: log}
 }
 
 const selectChart = `
@@ -209,6 +213,9 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 		chart, err = read(ctx, tx, id)
 		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, chart.target(), "")
+	}
 	return chart, err
 }
 
@@ -217,15 +224,20 @@ func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, [
 	var (
 		list       []Summary
 		dashboards []DashboardSummary
+		opened     audit.Target
 	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare); err != nil {
+		folder, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare)
+		if err != nil {
 			return err
 		}
-		var err error
+		opened = folder.Target()
 		list, dashboards, err = listIn(ctx, tx, folderID)
 		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, opened, "")
+	}
 	return list, dashboards, err
 }
 
@@ -234,14 +246,24 @@ func (s *Store) ListAsAdmin(ctx context.Context, folderID string) ([]Summary, []
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, nil, err
 	}
-	var exists bool
-	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM folders WHERE id = $1)`, folderID).Scan(&exists); err != nil {
-		return nil, nil, err
+	var (
+		list       []Summary
+		dashboards []DashboardSummary
+		opened     = audit.Target{Kind: audit.Folder, ID: folderID}
+	)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// It's an error if there's no such folder.
+		var err error
+		if opened.Name, err = folders.Label(ctx, tx, folderID); err != nil {
+			return err
+		}
+		list, dashboards, err = listIn(ctx, tx, folderID)
+		return err
+	})
+	if err == nil {
+		s.log.Opened(ctx, opened, "In Settings › Content")
 	}
-	if !exists {
-		return nil, nil, folders.ErrNotFound
-	}
-	return listIn(ctx, s.pool, folderID)
+	return list, dashboards, err
 }
 
 // listIn returns the charts and dashboards in a folder, without checking access.
@@ -295,8 +317,10 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if err != nil {
 			return err
 		}
-		chart, err = read(ctx, tx, id)
-		return err
+		if chart, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return folders.Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, chart.target(), folderID)
 	})
 	return chart, constraint(err)
 }
@@ -347,11 +371,17 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 		if err != nil {
 			return err
 		}
+		before, err := read(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if err := apply(tx, o); err != nil {
 			return err
 		}
-		chart, err = read(ctx, tx, id)
-		return err
+		if chart, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return recordChange(ctx, tx, before, chart)
 	})
 	return chart, constraint(err)
 }
@@ -365,8 +395,11 @@ func (s *Store) Delete(ctx context.Context, userID, id string) error {
 		if err := o.needsFolder(); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM charts WHERE id = $1`, id)
-		return err
+		gone := Chart{ID: id}
+		if err := tx.QueryRow(ctx, `DELETE FROM charts WHERE id = $1 RETURNING name`, id).Scan(&gone.Name); err != nil {
+			return err
+		}
+		return folders.Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, gone.target(), o.folderID)
 	})
 }
 

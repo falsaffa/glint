@@ -14,7 +14,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/notify"
 	"github.com/falsaffa/glint/backend/internal/settings"
@@ -367,6 +370,13 @@ func (s *Server) link(ctx context.Context, provider string, c change) (id string
 		if tag.RowsAffected() == 0 {
 			return &scimError{status: http.StatusConflict, scimType: "uniqueness", detail: "This provider already manages the Glint account with this email."}
 		}
+		action, detail := glintv1.AuditAction_AUDIT_ACTION_USER_MANAGED, ""
+		if made {
+			action, detail = glintv1.AuditAction_AUDIT_ACTION_USER_ADDED, "As "+options.Role.WithArticle()
+		}
+		if err := record(ctx, tx, action, id, detail); err != nil {
+			return err
+		}
 		if made {
 			return notify.Admins(ctx, tx, by, notify.Event{
 				Title:  by.Name + " added " + c.newName() + " to Glint",
@@ -556,7 +566,7 @@ func (s *Server) apply(ctx context.Context, provider, id string, c change) (memb
 		if c.email != nil {
 			email = ptr(strings.TrimSpace(*c.email))
 		}
-		if _, err := s.pool.Exec(ctx, `UPDATE users SET name = coalesce($2, name), email = coalesce($3, email) WHERE id = $1`, id, name, email); err != nil {
+		if err := setDetails(ctx, s.pool, id, name, email); err != nil {
 			return member{}, fmt.Errorf("change account: %w", err)
 		}
 	}
@@ -571,6 +581,34 @@ func (s *Server) apply(ctx context.Context, provider, id string, c change) (memb
 		}
 	}
 	return s.member(ctx, provider, id)
+}
+
+// setDetails changes someone's name or email, where they're given.
+func setDetails(ctx context.Context, pool *pgxpool.Pool, id string, name, email *string) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var before, after struct{ name, email string }
+		if err := tx.QueryRow(ctx, `SELECT name, email FROM users WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&before.name, &before.email); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `UPDATE users SET name = coalesce($2, name), email = coalesce($3, email) WHERE id = $1 RETURNING name, email`,
+			id, name, email).Scan(&after.name, &after.email); err != nil {
+			return err
+		}
+		changes := auth.DetailsChanged(before.name, before.email, after.name, after.email)
+		if len(changes) == 0 {
+			return nil
+		}
+		return record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_USER_DETAILS_CHANGED, id, "", changes...)
+	})
+}
+
+// record adds an entry about a user to the audit log.
+func record(ctx context.Context, tx pgx.Tx, action audit.Action, id, detail string, changes ...audit.Change) error {
+	who := audit.Target{Kind: audit.User, ID: id}
+	if err := tx.QueryRow(ctx, `SELECT coalesce(nullif(name, ''), email) FROM users WHERE id = $1`, id).Scan(&who.Name); err != nil {
+		return err
+	}
+	return audit.Record(ctx, tx, audit.Event{Action: action, Target: who, Detail: detail, Changes: changes})
 }
 
 // actor is the provider, as notifications name it.
@@ -627,7 +665,13 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE scim_links SET removed = true, updated_at = now() WHERE provider_id = $1 AND user_id = $2`, provider, m.ID); err != nil {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE scim_links SET removed = true, updated_at = now() WHERE provider_id = $1 AND user_id = $2`, provider, m.ID); err != nil {
+			return err
+		}
+		return record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_USER_UNMANAGED, m.ID, "")
+	})
+	if err != nil {
 		s.fail(w, r, fmt.Errorf("remove link: %w", err))
 		return
 	}

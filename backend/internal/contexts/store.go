@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/text/unicode/norm"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -206,6 +207,8 @@ type saving struct {
 	actor notify.Actor
 	// suggestedBy is the ID of whoever's suggestion it was, or empty.
 	suggestedBy, app string
+	// detail is more for the audit log, such as whose suggestion it was.
+	detail string
 	// owner and status are for someone's own entry. The organization's have none.
 	owner  string
 	status Status
@@ -372,15 +375,26 @@ func load(ctx context.Context, q access.Querier, by Reader, ids []string) ([]Ent
 // came from, which goes, or empty.
 func (s *Store) Create(ctx context.Context, by saving, c Content, from string) (id string, err error) {
 	err = s.locked(ctx, func(tx pgx.Tx) error {
-		if id, err = create(ctx, tx, by, c); err != nil || from == "" {
+		if id, err = create(ctx, tx, by, c); err != nil {
 			return err
 		}
-		var ownerID, name string
-		err := tx.QueryRow(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id IS NOT NULL RETURNING owner_id::text, name`, from).Scan(&ownerID, &name)
+		if from == "" {
+			if by.owner != "" {
+				return nil
+			}
+			return record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, aboutEntry(id, c.Name), "")
+		}
+		var ownerID, owner, name string
+		err := tx.QueryRow(ctx, `
+			DELETE FROM context_entries e USING users u WHERE e.id = $1 AND u.id = e.owner_id
+			RETURNING u.id::text, u.name, e.name`, from).Scan(&ownerID, &owner, &name)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
+			return err
+		}
+		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, aboutEntry(id, c.Name), ownerID, "From "+owner+"'s own"); err != nil {
 			return err
 		}
 		return notify.One(ctx, tx, by.actor, ownerID, notify.Event{
@@ -446,6 +460,11 @@ func update(ctx context.Context, tx pgx.Tx, by saving, id string, version int64,
 	}
 	for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables"} {
 		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE entry_id = $1`, id); err != nil {
+			return err
+		}
+	}
+	if by.owner == "" {
+		if err := recordUpdate(ctx, tx, by, id, version, c); err != nil {
 			return err
 		}
 	}
@@ -598,11 +617,16 @@ func sameName(name string) string {
 // Delete removes an entry of the organization's, its history, and the suggestions about it, whose
 // owners are told.
 func (s *Store) Delete(ctx context.Context, by notify.Actor, id string) error {
-	return s.locked(ctx, func(tx pgx.Tx) error { return remove(ctx, tx, by, id, "") })
+	return s.locked(ctx, func(tx pgx.Tx) error { return remove(ctx, tx, by, id, nil) })
 }
 
-// remove deletes an entry. except is a suggestion whose owner is told apart.
-func remove(ctx context.Context, tx pgx.Tx, by notify.Actor, id, except string) error {
+// remove deletes an entry. as is the suggestion to, whose owner is told apart,
+// or nil.
+func remove(ctx context.Context, tx pgx.Tx, by notify.Actor, id string, as *Suggestion) error {
+	var except, about, detail string
+	if as != nil {
+		except, about, detail = as.ID, as.SuggesterID, as.from()
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT DISTINCT suggested_by::text, e.name FROM context_suggestions s JOIN context_entries e ON e.id = s.entry_id
 		WHERE s.entry_id = $1 AND s.status = 'open' AND s.id::text <> $2 AND s.suggested_by IS NOT NULL`, id, except)
@@ -614,12 +638,16 @@ func remove(ctx context.Context, tx pgx.Tx, by notify.Actor, id, except string) 
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id IS NULL`, id)
+	var name string
+	err = tx.QueryRow(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id IS NULL RETURNING name`, id).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+	if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, aboutEntry(id, name), about, detail); err != nil {
+		return err
 	}
 	for _, o := range owners {
 		if err := notify.One(ctx, tx, by, o.ID, notify.Event{

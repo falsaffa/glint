@@ -20,6 +20,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/database"
@@ -83,6 +85,8 @@ func TestOnlyAdminsManageConnections(t *testing.T) {
 type fixture struct {
 	*connections.Service
 	glint *pgxpool.Pool
+	// log saves the queries that are run.
+	log *audit.Writer
 	// source is a direct line to the customer's database, for setting it up.
 	source *pgx.Conn
 	input  *glintv1.ConnectionInput
@@ -114,7 +118,8 @@ func newFixtureOn(t *testing.T, sourceURL string) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := connections.NewStore(pool, box)
+	log := audittest.Writer(t, pool)
+	store := connections.NewStore(pool, box, log)
 	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +140,7 @@ func newFixtureOn(t *testing.T, sourceURL string) *fixture {
 			Store: store, Syncer: syncer,
 			Limits: source.Limits{Duration: 2 * time.Second, Rows: 100, Bytes: 100_000},
 		},
-		glint: pool, source: conn, input: inputFor(t, sourceURL),
+		glint: pool, log: log, source: conn, input: inputFor(t, sourceURL),
 	}
 }
 
@@ -587,6 +592,44 @@ func TestCancellingStopsTheQueryOnTheServer(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	f.expectIdle(t)
+}
+
+// A query that someone cancels, such as by closing the page, is still in the
+// audit log, with its SQL and how long it ran.
+func TestCancelledQueriesAreRecorded(t *testing.T) {
+	f := newFixture(t)
+	id := f.create(t)
+	f.settle(t, id)
+	if _, err := f.glint.Exec(t.Context(), `UPDATE settings SET audit_queries = true`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(admin(t))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: `SELECT pg_sleep(60)`}))
+	}()
+	for f.running(t) == 0 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	read := func() (outcome, sql string, took *int64) {
+		t.Helper()
+		audittest.Flush(t, f.log)
+		if err := f.glint.QueryRow(t.Context(), `SELECT outcome, sql, duration_ms
+			FROM audit_queries JOIN audit_sql ON hash = sql_hash`).Scan(&outcome, &sql, &took); err != nil {
+			t.Fatal(err)
+		}
+		return outcome, sql, took
+	}
+	if outcome, sql, took := read(); outcome != "started" || sql != "SELECT pg_sleep(60)" || took != nil {
+		t.Errorf("while it runs, it's %s, %s, %v", outcome, sql, took)
+	}
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+	<-done
+	if outcome, _, took := read(); outcome != "cancelled" || took == nil || *took < 20 {
+		t.Errorf("once it's cancelled, it's %s, after %v", outcome, took)
+	}
 }
 
 // running counts queries that Glint has in progress on the source.

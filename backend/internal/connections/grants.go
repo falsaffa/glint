@@ -2,6 +2,7 @@ package connections
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -33,14 +34,32 @@ func (s *Store) Grants(ctx context.Context, id string) ([]access.Principal, erro
 // SetGrants replaces who is granted Can query on a connection.
 func (s *Store) SetGrants(ctx context.Context, id string, list []access.Principal) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var found bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM connections WHERE id = $1 FOR UPDATE)`, id).Scan(&found); err != nil {
-			return err
-		}
-		if !found {
+		var name string
+		err := tx.QueryRow(ctx, `SELECT name FROM connections WHERE id = $1 FOR UPDATE`, id).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
-		return access.SetConnectionGrants(ctx, tx, id, list)
+		if err != nil {
+			return err
+		}
+		before, err := access.ConnectionGrants(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := access.SetConnectionGrants(ctx, tx, id, list); err != nil {
+			return err
+		}
+		after, err := access.ConnectionGrants(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		return access.RecordSharing(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONNECTION_SHARED, target(id, name), canQuery(before), canQuery(after),
+			func(l access.Level) string {
+				if l == access.None {
+					return ""
+				}
+				return "Can query"
+			})
 	})
 }
 

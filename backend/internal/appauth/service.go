@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -144,7 +145,17 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 			INSERT INTO app_tokens (token_hash, kind, grant_id, scopes, code_challenge, redirect_uri, expires_at)
 			VALUES ($1, 'code', $2, $3, $4, $5, $6)`,
 			hash(code), grantID, scopes, req.Msg.GetRequest().GetCodeChallenge(), r.redirect, time.Now().Add(codeDuration))
-		return err
+		if err != nil {
+			return err
+		}
+		allowed := "Can read"
+		if len(scopes) > 1 {
+			allowed = "Can read and make changes"
+		}
+		return audit.Record(ctx, tx, audit.Event{
+			Action: glintv1.AuditAction_AUDIT_ACTION_APP_CONNECTED,
+			Target: audit.Target{Kind: audit.App, ID: r.client.id, Name: r.client.name}, Detail: allowed,
+		})
 	})
 	if err != nil {
 		return nil, failed("approve an app", err)
@@ -192,12 +203,20 @@ func (s *Service) DisconnectApp(ctx context.Context, req *connect.Request[glintv
 		return nil, auth.Tell(connect.CodeNotFound, "This app isn't connected any more. Reload the page.")
 	}
 	// Its tokens go with it, so it stops working at once.
-	tag, err := s.pool.Exec(ctx, `DELETE FROM app_grants WHERE id = $1 AND user_id = $2`, req.Msg.GetId(), auth.CurrentUser(ctx).ID)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		app := audit.Target{Kind: audit.App}
+		err := tx.QueryRow(ctx, `DELETE FROM app_grants WHERE id = $1 AND user_id = $2 RETURNING client_id, client_name`,
+			req.Msg.GetId(), auth.CurrentUser(ctx).ID).Scan(&app.ID, &app.Name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.Tell(connect.CodeNotFound, "This app isn't connected any more. Reload the page.")
+		}
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_APP_DISCONNECTED, Target: app})
+	})
 	if err != nil {
 		return nil, failed("disconnect an app", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, auth.Tell(connect.CodeNotFound, "This app isn't connected any more. Reload the page.")
 	}
 	return connect.NewResponse(&glintv1.DisconnectAppResponse{}), nil
 }

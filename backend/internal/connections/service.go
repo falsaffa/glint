@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
@@ -329,7 +330,7 @@ func (s *Service) GetConnection(ctx context.Context, req *connect.Request[glintv
 }
 
 func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv1.ListConnectionsRequest]) (*connect.Response[glintv1.ListConnectionsResponse], error) {
-	list, err := s.Store.List(ctx)
+	list, recorded, err := s.Store.List(ctx)
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
@@ -338,7 +339,7 @@ func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
-	res := &glintv1.ListConnectionsResponse{}
+	res := &glintv1.ListConnectionsResponse{QueriesRecorded: recorded}
 	for _, c := range list {
 		if all || ids[c.ID] {
 			res.Connections = append(res.Connections, toProto(c))
@@ -428,6 +429,7 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
 		return nil, fail("run query", err)
 	}
 	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
@@ -454,6 +456,7 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 	if strings.TrimSpace(sql) == "" {
 		return nil, nil, invalid("Enter a query.")
 	}
+	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql, Filters: values})
 	// A filter that can't be applied is explained like a query error, so the
 	// query never runs without it.
 	sql, params, err := s.applyFilters(ctx, conn, sql, values)
@@ -461,6 +464,7 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 	if err == nil {
 		result, err = conn.Source.Query(ctx, sql, params, s.Limits)
 	}
+	endQuery(ctx, running, result, err)
 	var (
 		queryErr  *source.QueryError
 		filterErr *filters.Error

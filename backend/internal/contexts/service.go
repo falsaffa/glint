@@ -540,6 +540,7 @@ func (s *Service) CountSegment(ctx context.Context, req *connect.Request[glintv1
 		return nil, fail(action, err)
 	}
 	if !ok {
+		s.Connections.RecordRefused(ctx, seg.ConnectionId, "SELECT count(*) FROM "+seg.Table+" WHERE "+seg.Condition)
 		return nil, auth.Tell(connect.CodePermissionDenied, "You can't query this database. Ask an admin for Can query on it.")
 	}
 	if strings.TrimSpace(seg.Condition) == "" {

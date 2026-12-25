@@ -375,6 +375,16 @@ export function BellIcon(props: IconProps) {
   );
 }
 
+/** A clock turned back, for the audit log. */
+export function HistoryIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5" />
+      <path d="M4 4v4.5h4.5M12 8v4.5l3 1.8" />
+    </Icon>
+  );
+}
+
 /** An arrow leaving a box, for a link that opens elsewhere. */
 export function OpenIcon(props: IconProps) {
   return (

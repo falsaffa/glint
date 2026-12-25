@@ -6,8 +6,10 @@ import (
 	"log/slog"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -22,7 +24,17 @@ func (s *Store) MCPEnabled(ctx context.Context) (bool, error) {
 }
 
 func (s *Store) SetMCPEnabled(ctx context.Context, on bool) error {
-	if _, err := s.pool.Exec(ctx, `UPDATE settings SET mcp_enabled = $1`, on); err != nil {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var before bool
+		if err := tx.QueryRow(ctx, `SELECT mcp_enabled FROM settings FOR UPDATE`).Scan(&before); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE settings SET mcp_enabled = $1`, on); err != nil {
+			return err
+		}
+		return settingsChanged(ctx, tx, "AI", audit.Change{What: "AI apps can use Glint", Before: onOff(before), After: onOff(on)})
+	})
+	if err != nil {
 		return fmt.Errorf("save AI settings: %w", err)
 	}
 	return nil

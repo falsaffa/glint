@@ -16,6 +16,9 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 )
 
 // challengeDuration is how long someone has to answer a passkey's challenge.
@@ -110,6 +113,9 @@ func (a *Auth) finishPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 	}, c.Session, answer)
 	switch {
 	case deactivated:
+		if id, err := uuid.FromBytes(answer.Response.UserHandle); err == nil {
+			a.store.refusedUser(r.Context(), id.String())
+		}
 		a.passkeyFailed(w, "deactivated", ErrDeactivated)
 		return
 	case errors.Is(err, ErrUnknownPasskey):
@@ -254,10 +260,13 @@ func (a *Auth) finishPasskeyRegistration(w http.ResponseWriter, r *http.Request)
 		})
 	case "link":
 		token, err = a.store.signInWithLink(ctx, c.Link, c.UserID, func(tx pgx.Tx, userID string) error {
-			return addPasskey(ctx, tx, userID, credential)
+			if err := addPasskey(ctx, tx, userID, credential); err != nil {
+				return err
+			}
+			return recordPasskey(ctx, tx, userID, "With a sign-in link")
 		})
 	case "invite":
-		token, err = a.store.join(ctx, func(tx pgx.Tx) (string, error) {
+		token, err = a.store.join(ctx, "With an invitation", func(tx pgx.Tx) (string, error) {
 			return useInvitation(ctx, tx, c.Link, func(i Invitation) (string, error) {
 				userID, err := addAccount(ctx, tx, c.UserID, i.Email, i.Name, i.Role)
 				if err != nil {
@@ -273,9 +282,15 @@ func (a *Auth) finishPasskeyRegistration(w http.ResponseWriter, r *http.Request)
 			a.passkeyFailed(w, "signed_out", ErrNoSession)
 			return
 		}
-		err = pgx.BeginFunc(ctx, a.store.pool, func(tx pgx.Tx) error { return addPasskey(ctx, tx, user.ID, credential) })
+		err = pgx.BeginFunc(ctx, a.store.pool, func(tx pgx.Tx) error {
+			if err := addPasskey(ctx, tx, user.ID, credential); err != nil {
+				return err
+			}
+			return recordPasskey(ctx, tx, user.ID, "")
+		})
 	}
 	if errors.Is(err, ErrDeactivated) {
+		a.store.refusedUser(ctx, c.UserID)
 		a.passkeyFailed(w, "deactivated", err)
 		return
 	}
@@ -446,7 +461,7 @@ func (s *Store) signInWithPasskey(ctx context.Context, userID string, credential
 		if tag.RowsAffected() == 0 {
 			return ErrUnknownPasskey
 		}
-		return startSession(ctx, tx, userID, token)
+		return startSession(ctx, tx, userID, token, "With a passkey")
 	})
 	if err != nil {
 		return "", err
@@ -468,4 +483,9 @@ func addPasskey(ctx context.Context, tx pgx.Tx, userID string, credential *webau
 		return fmt.Errorf("add passkey: %w", err)
 	}
 	return nil
+}
+
+// recordPasskey records that a user added a passkey to their account.
+func recordPasskey(ctx context.Context, tx pgx.Tx, userID, detail string) error {
+	return recordAsUser(ctx, tx, userID, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_PASSKEY_ADDED, Detail: detail})
 }

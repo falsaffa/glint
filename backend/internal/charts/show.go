@@ -86,6 +86,11 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 		return nil, err
 	}
 	if err := s.requireOwnQuery(ctx, req.Msg.ConnectionId); err != nil {
+		if connect.CodeOf(err) == connect.CodePermissionDenied {
+			if err := s.Store.recordRefused(ctx, req.Msg.ConnectionId, req.Msg.Sql); err != nil {
+				return nil, fail(action, err)
+			}
+		}
 		return nil, fail(action, err)
 	}
 	result, queryErr, err := s.Runner.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, nil)
