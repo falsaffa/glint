@@ -163,7 +163,7 @@ func lockSignIn(ctx context.Context, tx pgx.Tx) error {
 	}
 	// Signing in is rare enough to be a good time to clear out old sessions,
 	// challenges, and links.
-	for _, table := range []string{"sessions", "passkey_challenges", "sign_in_links"} {
+	for _, table := range []string{"sessions", "passkey_challenges", "sign_in_attempts", "sign_in_links"} {
 		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE expires_at <= now()`); err != nil {
 			return err
 		}

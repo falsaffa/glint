@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router';
 import { accountClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { createPasskey, passkeyMessage } from '../../api/passkeys';
-import { linkProviderUrl, listSignInProviders, type SignInProvider } from '../../api/signIn';
+import { linkMessage, listSignInProviders, startLinkingProvider, type SignInProvider } from '../../api/signIn';
 import type { LinkedIdentity, Passkey } from '../../gen/glint/v1/account_pb';
 import { ConnectedApps } from './ConnectedApps';
 
@@ -18,6 +18,7 @@ function formatDate(t: Timestamp | undefined) {
 const linkErrors: Record<string, string> = {
   identity_taken: "That account is someone else's way into Glint, so it can't be yours too.",
   signed_out: 'You were signed out before it was linked. Sign in, then try again.',
+  another_account: 'That was started from another Glint account, so nothing was linked. Start again from this page.',
 };
 
 /** /account: how the signed-in person signs in, and the AI apps they allowed, which only they can change. */
@@ -28,6 +29,7 @@ export function AccountPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [linking, setLinking] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Passkey | null>(null);
   const [removing, setRemoving] = useState<{ kind: 'passkey'; item: Passkey } | { kind: 'identity'; item: LinkedIdentity } | null>(
     null,
@@ -71,6 +73,18 @@ export function AccountPage() {
       setProblem(passkeyMessage(failure));
     }
     setAdding(false);
+  }
+
+  async function linkProvider(provider: SignInProvider) {
+    setLinking(provider.name);
+    setProblem(null);
+    try {
+      // The provider sends them back here, linked.
+      window.location.assign(await startLinkingProvider(provider));
+    } catch (failure) {
+      setProblem(linkMessage(failure, provider));
+      setLinking(null);
+    }
   }
 
   async function act(action: () => Promise<unknown>, done: string) {
@@ -195,7 +209,7 @@ export function AccountPage() {
           {unlinked.map((provider) => (
             <Group key={provider.name} justify="space-between">
               <Text size="sm">Sign in with your {provider.label} account too.</Text>
-              <Button component="a" href={linkProviderUrl(provider)} variant="default">
+              <Button variant="default" onClick={() => void linkProvider(provider)} loading={linking === provider.name}>
                 Link your {provider.label} account
               </Button>
             </Group>

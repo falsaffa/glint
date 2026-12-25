@@ -130,6 +130,45 @@ func TestOnlyWhatTheDatabaseRefusesIsLeftOut(t *testing.T) {
 	want(t, pool, "Good worked 1", "Sales")
 }
 
+// slower makes each transaction hear later than the one before that it began,
+// as when the computer gets busier.
+type slower struct{ by time.Duration }
+
+type began struct{}
+
+func (s *slower) TraceQueryStart(ctx context.Context, _ *pgx.Conn, q pgx.TraceQueryStartData) context.Context {
+	return context.WithValue(ctx, began{}, q.SQL == "begin")
+}
+
+func (s *slower) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryEndData) {
+	if ctx.Value(began{}) == true {
+		time.Sleep(s.by)
+		s.by += 50 * time.Millisecond
+	}
+}
+
+// Entries stay in order however long the database takes to answer, whether
+// they're saved together, one by one after it refused another, or later.
+func TestEntriesStayInOrderWhenTheDatabaseIsSlow(t *testing.T) {
+	pool := newDatabase(t)
+	exec(t, pool, `ALTER TABLE audit_events ADD CHECK (target_name <> 'Bad')`)
+	cfg := pool.Config()
+	cfg.ConnConfig.Tracer = &slower{}
+	slow, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(slow.Close)
+	w := audittest.Writer(t, slow)
+	for _, name := range []string{"1", "Bad", "2", "3"} {
+		w.Start(t.Context(), query(name)).End(audit.Worked, "", 1)
+	}
+	audittest.Flush(t, w)
+	w.Opened(t.Context(), dashboard("4"), "")
+	audittest.Flush(t, w)
+	want(t, pool, "1 worked 1", "2 worked 1", "3 worked 1", "4")
+}
+
 func TestStoppingSavesWhatIsLeft(t *testing.T) {
 	pool := newDatabase(t)
 	w, err := audit.NewWriter(pool)

@@ -32,15 +32,20 @@ type provider struct {
 	discovered *oidc.Provider
 }
 
-// attempt holds the values that tie a callback to the browser that started it.
+// attempt is a sign-in with a provider that's under way. Glint keeps it, and
+// the browser's cookie names it, so a callback is tied to the browser that
+// started it.
 type attempt struct {
 	state    string
 	nonce    string
 	verifier string
-	// kind is what it's for beyond signing in, one of the kinds below, and
-	// token is the token of the link it began with, if any.
-	kind  string
+	// kind is what it's for beyond signing in, one of the kinds below.
+	kind string
+	// token is the token of the link it began with, if any. It's kept only in
+	// the browser's cookie, never in the database.
 	token string
+	// userID is who began adding the identity to their account, for kindAdd.
+	userID string
 }
 
 // What signing in with a provider can be for, beyond signing in.
@@ -51,7 +56,7 @@ const (
 	kindSetup = "setup"
 	// kindLink adds the identity with a sign-in link, then signs in.
 	kindLink = "link"
-	// kindAdd adds the identity to whoever is signed in.
+	// kindAdd adds the identity to whoever began it, who must be signed in.
 	kindAdd = "add"
 )
 
