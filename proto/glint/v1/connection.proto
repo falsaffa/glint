@@ -101,6 +101,8 @@ message Connection {
   ConnectionKind kind = 12;
   // Set for BigQuery.
   BigQueryDetails bigquery = 13;
+  // The most queries Glint runs at once on a Postgres database.
+  uint32 queries_at_once = 14;
 }
 
 message BigQueryDetails {
@@ -141,6 +143,8 @@ message ConnectionInput {
   ConnectionKind kind = 9;
   // For BigQuery.
   BigQueryInput bigquery = 10;
+  // For Postgres, up to 100. 0 means 8, or no change.
+  uint32 queries_at_once = 11;
 }
 
 message TestConnectionRequest {
@@ -154,6 +158,9 @@ message TestConnectionResponse {
   bool can_write = 1;
   // Whether a BigQuery service account can't see any datasets.
   bool sees_nothing = 2;
+  // How many connections a Postgres database lets this user have open. Zero if
+  // it doesn't say.
+  uint32 most_connections = 3;
 }
 
 message CreateConnectionRequest {

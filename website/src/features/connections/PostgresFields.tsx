@@ -1,7 +1,7 @@
 import { Alert, Code, Group, NumberInput, PasswordInput, Select, Spoiler, Text, TextInput } from '@mantine/core';
 
 import { SslMode } from '../../gen/glint/v1/connection_pb';
-import type { ConnectionForm } from './connectionForm';
+import { mostQueriesAtOnce, type ConnectionForm } from './connectionForm';
 
 const sslModes = [
   { value: String(SslMode.PREFER), label: 'Prefer: use SSL if the server supports it' },
@@ -43,6 +43,15 @@ export function PostgresFields({ form, editing }: { form: ConnectionForm; editin
         {...form.getInputProps('password')}
       />
       <Select label="SSL" data={sslModes} allowDeselect={false} {...form.getInputProps('sslMode')} />
+      <NumberInput
+        label="Queries at once"
+        description="Others wait their turn. Lower it if Glint slows the database down. About twice its number of CPU cores is a good start."
+        min={1}
+        max={mostQueriesAtOnce}
+        allowDecimal={false}
+        styles={{ wrapper: { maxWidth: 110 } }}
+        {...form.getInputProps('queriesAtOnce')}
+      />
     </>
   );
 }

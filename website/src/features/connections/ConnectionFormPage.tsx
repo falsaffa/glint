@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { connectionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import type { TestConnectionResponse } from '../../gen/glint/v1/connection_pb';
 import { useAppDispatch } from '../../store';
 import { BigQueryFields, ReadOnlyServiceAccount } from './BigQueryFields';
 import { bigQueryValues, commonValues, postgresValues, toInput, validate, type FormValues } from './connectionForm';
@@ -65,8 +66,8 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
     setBusy('testing');
     setOutcome(null);
     try {
-      const { canWrite, seesNothing } = await connectionClient.testConnection({ id: existing?.id ?? '', input: toInput(values, existing) });
-      setOutcome({ ok: true, warning: warningFor(values.kind, canWrite, seesNothing) });
+      const report = await connectionClient.testConnection({ id: existing?.id ?? '', input: toInput(values, existing) });
+      setOutcome({ ok: true, warning: warningFor(values, report) });
     } catch (error) {
       setOutcome({ ok: false, message: errorMessage(error) });
     }
@@ -157,14 +158,27 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
 }
 
 /** What to know about a database that Glint can reach. */
-function warningFor(kind: FormValues['kind'], canWrite: boolean, seesNothing: boolean): string | undefined {
+function warningFor(
+  { kind, username, queriesAtOnce }: FormValues,
+  { canWrite, seesNothing, mostConnections }: TestConnectionResponse,
+): string | undefined {
   if (seesNothing) {
     return "But this service account can't see any datasets. Give it the role BigQuery Data Viewer on the project, or on the datasets Glint should see.";
   }
-  if (canWrite) {
-    return kind === 'bigquery'
-      ? "This service account can change data. Glint won't, but one with only the two roles above is safer."
-      : "This user can change data. Glint won't, but a read-only user is safer.";
+  const warnings: string[] = [];
+  if (kind === 'postgres' && mostConnections > 0 && mostConnections < Number(queriesAtOnce)) {
+    const connections = mostConnections === 1 ? '1 connection' : `${mostConnections} connections`;
+    const lower = mostConnections === 1 ? '1' : `${mostConnections} or less`;
+    warnings.push(
+      `This database lets ${username} open ${connections}, and Glint may run ${queriesAtOnce} queries at once. Lower it to ${lower}.`,
+    );
   }
-  return undefined;
+  if (canWrite) {
+    warnings.push(
+      kind === 'bigquery'
+        ? "This service account can change data. Glint won't, but one with only the two roles above is safer."
+        : "This user can change data. Glint won't, but a read-only user is safer.",
+    );
+  }
+  return warnings.join(' ') || undefined;
 }

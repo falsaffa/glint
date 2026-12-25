@@ -5,6 +5,7 @@ package source
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -28,7 +29,14 @@ type Report struct {
 	// SeesNothing is whether there is no table for the user to read, when that's
 	// likely to be a mistake.
 	SeesNothing bool
+	// MostConnections is how many connections the database lets the user have
+	// open. Zero means it doesn't say.
+	MostConnections int
 }
+
+// ErrFull is why a ConnectError happened when the database has as many
+// connections open as it allows, which may be over in a moment.
+var ErrFull = errors.New("the database allows no more connections")
 
 // ConnectError is a failure to connect. Its message is written for the user.
 type ConnectError struct {

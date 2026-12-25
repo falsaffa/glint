@@ -204,7 +204,9 @@ type Connection struct {
 	TimeZone string         `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	Kind     ConnectionKind `protobuf:"varint,12,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
 	// Set for BigQuery.
-	Bigquery      *BigQueryDetails `protobuf:"bytes,13,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	Bigquery *BigQueryDetails `protobuf:"bytes,13,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	// The most queries Glint runs at once on a Postgres database.
+	QueriesAtOnce uint32 `protobuf:"varint,14,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -328,6 +330,13 @@ func (x *Connection) GetBigquery() *BigQueryDetails {
 		return x.Bigquery
 	}
 	return nil
+}
+
+func (x *Connection) GetQueriesAtOnce() uint32 {
+	if x != nil {
+		return x.QueriesAtOnce
+	}
+	return 0
 }
 
 type BigQueryDetails struct {
@@ -476,7 +485,9 @@ type ConnectionInput struct {
 	// Can't be changed when editing.
 	Kind ConnectionKind `protobuf:"varint,9,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
 	// For BigQuery.
-	Bigquery      *BigQueryInput `protobuf:"bytes,10,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	Bigquery *BigQueryInput `protobuf:"bytes,10,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	// For Postgres, up to 100. 0 means 8, or no change.
+	QueriesAtOnce uint32 `protobuf:"varint,11,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -581,6 +592,13 @@ func (x *ConnectionInput) GetBigquery() *BigQueryInput {
 	return nil
 }
 
+func (x *ConnectionInput) GetQueriesAtOnce() uint32 {
+	if x != nil {
+		return x.QueriesAtOnce
+	}
+	return 0
+}
+
 type TestConnectionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set when editing, so that an empty password means the stored one.
@@ -639,9 +657,12 @@ type TestConnectionResponse struct {
 	// Whether the database user is able to change data.
 	CanWrite bool `protobuf:"varint,1,opt,name=can_write,json=canWrite,proto3" json:"can_write,omitempty"`
 	// Whether a BigQuery service account can't see any datasets.
-	SeesNothing   bool `protobuf:"varint,2,opt,name=sees_nothing,json=seesNothing,proto3" json:"sees_nothing,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SeesNothing bool `protobuf:"varint,2,opt,name=sees_nothing,json=seesNothing,proto3" json:"sees_nothing,omitempty"`
+	// How many connections a Postgres database lets this user have open. Zero if
+	// it doesn't say.
+	MostConnections uint32 `protobuf:"varint,3,opt,name=most_connections,json=mostConnections,proto3" json:"most_connections,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TestConnectionResponse) Reset() {
@@ -686,6 +707,13 @@ func (x *TestConnectionResponse) GetSeesNothing() bool {
 		return x.SeesNothing
 	}
 	return false
+}
+
+func (x *TestConnectionResponse) GetMostConnections() uint32 {
+	if x != nil {
+		return x.MostConnections
+	}
+	return 0
 }
 
 type CreateConnectionRequest struct {
@@ -1321,7 +1349,7 @@ var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcc\x03\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x03\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1339,7 +1367,8 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bsyncedAt\x12\x1b\n" +
 	"\ttime_zone\x18\v \x01(\tR\btimeZone\x12,\n" +
 	"\x04kind\x18\f \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x125\n" +
-	"\bbigquery\x18\r \x01(\v2\x19.glint.v1.BigQueryDetailsR\bbigquery\"|\n" +
+	"\bbigquery\x18\r \x01(\v2\x19.glint.v1.BigQueryDetailsR\bbigquery\x12&\n" +
+	"\x0fqueries_at_once\x18\x0e \x01(\rR\rqueriesAtOnce\"|\n" +
 	"\x0fBigQueryDetails\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12'\n" +
 	"\x0fservice_account\x18\x02 \x01(\tR\x0eserviceAccount\x12&\n" +
@@ -1348,7 +1377,7 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12.\n" +
 	"\x13service_account_key\x18\x02 \x01(\tR\x11serviceAccountKey\x12+\n" +
 	"\x0fmax_query_bytes\x18\x03 \x01(\x03H\x00R\rmaxQueryBytes\x88\x01\x01B\x12\n" +
-	"\x10_max_query_bytes\"\xcf\x02\n" +
+	"\x10_max_query_bytes\"\xf7\x02\n" +
 	"\x0fConnectionInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
@@ -1360,13 +1389,15 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\ttime_zone\x18\b \x01(\tR\btimeZone\x12,\n" +
 	"\x04kind\x18\t \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x123\n" +
 	"\bbigquery\x18\n" +
-	" \x01(\v2\x17.glint.v1.BigQueryInputR\bbigquery\"X\n" +
+	" \x01(\v2\x17.glint.v1.BigQueryInputR\bbigquery\x12&\n" +
+	"\x0fqueries_at_once\x18\v \x01(\rR\rqueriesAtOnce\"X\n" +
 	"\x15TestConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
-	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"X\n" +
+	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"\x83\x01\n" +
 	"\x16TestConnectionResponse\x12\x1b\n" +
 	"\tcan_write\x18\x01 \x01(\bR\bcanWrite\x12!\n" +
-	"\fsees_nothing\x18\x02 \x01(\bR\vseesNothing\"J\n" +
+	"\fsees_nothing\x18\x02 \x01(\bR\vseesNothing\x12)\n" +
+	"\x10most_connections\x18\x03 \x01(\rR\x0fmostConnections\"J\n" +
 	"\x17CreateConnectionRequest\x12/\n" +
 	"\x05input\x18\x01 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"P\n" +
 	"\x18CreateConnectionResponse\x124\n" +

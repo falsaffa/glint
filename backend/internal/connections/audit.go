@@ -37,7 +37,7 @@ func settingsOf(d Details, r row) []audit.Change {
 		out = append(out, []audit.Change{
 			{What: "Host", After: text(r.host)}, {What: "Port", After: port},
 			{What: "Database", After: text(r.database)}, {What: "Username", After: text(r.username)},
-			{What: "SSL mode", After: text(r.sslMode)},
+			{What: "SSL mode", After: text(r.sslMode)}, {What: "Queries at once", After: strconv.Itoa(*r.maxQueries)},
 		}...)
 	case KindBigQuery:
 		most := "No limit"

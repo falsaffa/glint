@@ -99,7 +99,7 @@ func newFixture(t *testing.T) *fixture {
 	password, _ := u.User.Password()
 	f.database = postgres.Config{
 		Host: u.Hostname(), Port: uint16(port), Database: strings.TrimPrefix(u.Path, "/"),
-		Username: u.User.Username(), Password: password, SSLMode: "disable",
+		Username: u.User.Username(), Password: password, SSLMode: "disable", MaxQueries: 8,
 	}
 	f.production, f.warehouse = f.connect("Production", f.database), f.connect("Warehouse", f.database)
 	if err := conns.Store.SetGrants(ctx, f.production, []access.Principal{{UserID: auth.CurrentUser(f.ben).ID}}); err != nil {

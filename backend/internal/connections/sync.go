@@ -112,9 +112,7 @@ func (s *Syncer) handle(ctx context.Context, msg jetstream.Msg) {
 
 // sync returns a message for the user alongside any error.
 func (s *Syncer) sync(ctx context.Context, conn Connection) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
-	defer cancel()
-	schema, err := conn.Source.ReadSchema(ctx)
+	schema, err := s.store.readSchema(ctx, conn, syncTimeout)
 	if err != nil {
 		var connectErr *source.ConnectError
 		if errors.As(err, &connectErr) {
@@ -122,6 +120,8 @@ func (s *Syncer) sync(ctx context.Context, conn Connection) (string, error) {
 		}
 		return "Glint couldn't read this database's schema. Try again.", err
 	}
+	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
+	defer cancel()
 	if err := s.store.SaveSchema(ctx, conn.ID, schema); err != nil {
 		return "Glint couldn't save this database's schema. Try again.", err
 	}

@@ -100,7 +100,7 @@ func (s *Service) CheckCondition(ctx context.Context, connectionID string, table
 	if cfg, ok := conn.Source.(bigquery.Config); ok {
 		err = cfg.Check(ctx, sql)
 	} else {
-		_, err = conn.Source.Query(ctx, sql+" LIMIT 0", nil, s.Limits)
+		_, err = s.Store.query(ctx, conn, nil, sql+" LIMIT 0", nil, s.Limits)
 	}
 	return conditionError(conn, err)
 }
@@ -116,7 +116,7 @@ func (s *Service) CountRows(ctx context.Context, connectionID string, table filt
 	}
 	sql := "SELECT count(CASE WHEN " + filters.ConditionSQL(condition) + " THEN 1 END), count(*) FROM " + filters.QuoteTable(conn.dialect(), table)
 	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql})
-	result, err := conn.Source.Query(ctx, sql, nil, s.Limits)
+	result, err := s.Store.query(ctx, conn, running, sql, nil, s.Limits)
 	endQuery(ctx, running, result, err)
 	if err != nil {
 		return 0, 0, conditionError(conn, err)
