@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -20,7 +21,7 @@ func (f *fixture) look(by context.Context, connectionID string, words ...string)
 	f.t.Helper()
 	req := &glintv1.FindContextRequest{ConnectionId: connectionID, Words: words}
 	if _, err := f.FindContext(auth.WithApp(by, "Claude"), connect.NewRequest(req)); err != nil {
-		f.t.Fatal(err)
+		f.t.Error(err)
 	}
 }
 
@@ -98,6 +99,27 @@ func TestMissingWords(t *testing.T) {
 	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM context_lookups`).Scan(&kept); err != nil || kept != 1 {
 		t.Errorf("%d are kept, %v", kept, err)
 	}
+}
+
+func TestLookingUpAtOnce(t *testing.T) {
+	f := newFixture(t)
+	words := []string{"churn", "lead", "mrr", "region", "seat", "trial"}
+	backwards := slices.Clone(words)
+	slices.Reverse(backwards)
+	var wg sync.WaitGroup
+	for i := range 20 {
+		order := words
+		if i%2 == 1 {
+			order = backwards
+		}
+		wg.Go(func() { f.look(f.ben, f.production, order...) })
+	}
+	wg.Wait()
+	var want []string
+	for _, w := range words {
+		want = append(want, w+", Production, 20 by 1")
+	}
+	f.wantMissing(want...)
 }
 
 func TestOwnEntriesDontFillAGap(t *testing.T) {

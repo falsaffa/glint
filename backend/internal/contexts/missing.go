@@ -45,13 +45,16 @@ func (s *Store) keepLookups(ctx context.Context, userID, connectionID string, wo
 		if _, err := tx.Exec(ctx, `DELETE FROM context_lookups WHERE last_at < now() - interval '`+keptFor+`'`); err != nil {
 			return err
 		}
-		seen := map[string]bool{}
-		for _, word := range words {
-			word = sameName(word)
-			if seen[word] || utf8.RuneCountInString(word) > maxNameLength {
+		names := make([]string, len(words))
+		for i, word := range words {
+			names[i] = sameName(word)
+		}
+		// In one order, so that two lookups at once don't wait for each other.
+		slices.Sort(names)
+		for _, word := range slices.Compact(names) {
+			if utf8.RuneCountInString(word) > maxNameLength {
 				continue
 			}
-			seen[word] = true
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO context_lookups (word, connection_id, user_id)
 				SELECT $1, nullif($2, '')::uuid, $3::uuid
