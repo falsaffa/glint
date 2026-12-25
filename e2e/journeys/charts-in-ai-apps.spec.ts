@@ -80,7 +80,7 @@ test('an AI app shows a saved chart with its lines from Analyze, in the dark', a
   const { view } = await showInConversation(page, html, result, 'dark');
 
   // The sandbox can't run the analysis, so the lines are from the server's answer.
-  await expectDrawn(view.getByRole('img', { name: /It shows the expected range and average/ }), barColor);
+  await expectDrawn(view.getByRole('img', { name: /It shows the range and average/ }), barColor);
   await expect(view.getByText(/aren’t shown/)).toHaveCount(0);
   await expect(view.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await call(editorRequest, 'ChartService/DeleteChart', { id: chart.id });

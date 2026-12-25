@@ -378,11 +378,11 @@ test('a Viewer can analyze a chart, from the results already there', async () =>
   await screen.findByRole('img', { name: /bar chart of sales by day/ });
   const button = screen.getByRole('button', { name: 'Analyze' });
   fireEvent.click(button);
-  expect(await screen.findByRole('heading', { name: 'Patterns' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Trend line' })).toBeTruthy();
   expect(button.getAttribute('aria-expanded')).toBe('true');
   expect(api.runChart).toHaveBeenCalledTimes(1);
   fireEvent.click(button);
-  expect(screen.queryByRole('heading', { name: 'Patterns' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Trend line' })).toBeNull();
 });
 
 test('analyzing runs no query, and is not a change to the chart', async () => {
@@ -397,9 +397,10 @@ test('analyzing runs no query, and is not a change to the chart', async () => {
   const calls = () => Object.values(api).reduce((sum, call) => sum + call.mock.calls.length, 0);
   const called = calls();
   fireEvent.click(screen.getByRole('tab', { name: 'Analyze' }));
-  expect(await screen.findByRole('heading', { name: 'Patterns' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Trend line' })).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: '99%' }));
-  expect(await screen.findByText(/^At 99%, a day has to be/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Range' }));
+  expect(await screen.findByRole('img', { name: /It shows the range\.$/ })).toBeTruthy();
   expect(calls()).toBe(called);
   expect(editorSnapshot(store.getState().query)).toBe(before);
 });

@@ -212,7 +212,7 @@ export const examples: Example[] = [
   {
     id: 'daily-sales-with-lines',
     name: 'Daily sales with lines',
-    about: 'The expected range, trend, and average, kept from Analyze.',
+    about: 'The range, trend line, and average, kept from Analyze.',
     data: dailyData,
     config: {
       version: 1,

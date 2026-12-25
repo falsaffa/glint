@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,10 +50,6 @@ func (r *fakeRunner) ListValues(_ context.Context, connectionID, sql, target str
 
 func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
 	return filters.Find(filters.Postgres, sql, nil), nil
-}
-
-func (r *fakeRunner) LocalNow(context.Context, string) (time.Time, error) {
-	return time.Date(2026, 12, 23, 14, 5, 0, 0, time.UTC), nil
 }
 
 func newFixture(t *testing.T) *fixture {

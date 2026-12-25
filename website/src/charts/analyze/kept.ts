@@ -16,12 +16,13 @@ export function withKept(config: SeriesChartConfig, settings: AnalyzeSettings | 
   const next = { ...config };
   delete next.analysis;
   if (settings) {
-    const { series = 0, group, confidence, missingDates, show } = settings;
+    const { series = 0, group, confidence, percentiles = [], leaveOutLast, show } = settings;
     next.analysis = {
       series,
       ...(group !== undefined && { group }),
       ...(confidence && confidence !== 95 && { confidence }),
-      ...(missingDates === 'zero' && { missingDates }),
+      ...(percentiles.length > 0 && { percentiles }),
+      ...(leaveOutLast && { leaveOutLast }),
       show,
     };
   }

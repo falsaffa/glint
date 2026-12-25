@@ -15,28 +15,27 @@ const sales: SeriesChartConfig = {
 
 /** Requests that the server's tests answer too, from the file below. */
 const requests: Record<string, AnalysisRequest> = {
-  'an ordinary quarter': { config: sales, data: dailySales({ days: 98 }), now: '2026-06-08T09:00' },
-  'a low last week': {
+  'an ordinary quarter': { config: sales, data: dailySales({ days: 98 }) },
+  'percentiles, and a wider range': {
     config: sales,
     data: dailySales({ days: 98, change: (i) => (i >= 91 ? 0.7 : 1) }),
-    choices: { confidence: 99 },
+    choices: { confidence: 99, percentiles: [90, 12.5, 25] },
   },
-  'one bad day, and a day that is not over': {
+  'one bad day, without the last': {
     config: { ...sales, series: [{ type: 'bar', column: 'sales' }] },
     data: dailySales({ days: 90, change: (i) => (i === 50 ? 0.2 : 1) }),
-    now: '2026-05-30T14:30',
+    choices: { leaveOutLast: true },
   },
   'steady growth over a year': {
     config: sales,
     data: dailySales({ days: 364, change: (i) => 1 + i / 700 }),
     choices: { confidence: 90 },
   },
-  'a drop that stays, with days missing': {
-    config: { ...sales, analysis: { series: 0, missingDates: 'skip', show: ['range'] } } as SeriesChartConfig,
-    data: (({ columns, rows }) => ({ columns, rows: rows.filter((_, i) => i % 11 !== 3) }))(
-      dailySales({ days: 120, change: (i) => (i >= 70 ? 0.7 : 1) }),
-    ),
+  'days missing, with what the chart keeps': {
+    config: { ...sales, analysis: { series: 0, percentiles: [75], leaveOutLast: true, missingDates: 'zero', show: ['range'] } } as SeriesChartConfig,
+    data: (({ columns, rows }) => ({ columns, rows: rows.filter((_, i) => i % 11 !== 3) }))(dailySales({ days: 120 })),
   },
+  'two days': { config: sales, data: dailySales({ days: 2 }) },
   'one group, by week': {
     config: {
       ...sales,
@@ -51,8 +50,8 @@ const requests: Record<string, AnalysisRequest> = {
 
 test('gives the answers that the server gives', async () => {
   const examples = Object.entries(requests).map(([name, request]) => {
-    const { data, config, now, choices } = request;
-    return { name, request: { config, ...data, now, choices }, answer: analyze(request) };
+    const { data, config, choices } = request;
+    return { name, request: { config, ...data, choices }, answer: analyze(request) };
   });
   // backend/internal/analysis checks that Go gets the same answers. `make generate` rewrites it.
   await expect(`${JSON.stringify(examples, null, 1)}\n`).toMatchFileSnapshot(
@@ -60,39 +59,40 @@ test('gives the answers that the server gives', async () => {
   );
 });
 
-describe('what it says', () => {
+describe('what it works out', () => {
   const answer = (name: string) => analyze(requests[name]!);
 
-  test('nothing much, about an ordinary quarter', () => {
-    const { step, latest, change, patterns, trend, values, limit } = answer('an ordinary quarter');
-    expect([step, limit, change]).toEqual(['day', null, null]);
-    expect(latest).toMatchObject({ kind: 'latest', from: '2026-06-01', to: '2026-06-07', place: 'inside' });
-    expect(['steady', 'unclear']).toContain(trend!.direction);
-    expect(values.some((value) => value.far)).toBe(false);
-    const saturday = patterns.find(({ kind }) => kind === 'weekday')!.parts.find(({ part }) => part === 6)!;
-    expect(saturday.share).toBeGreaterThan(0.15);
+  test('has a trend line, a range, and every value', () => {
+    const { axis, summary, trend, range, values } = answer('an ordinary quarter');
+    expect([axis, summary!.count, values.length]).toEqual(['dates', 98, 98]);
+    expect(trend).toMatchObject({ per: 'day', rSquaredByChance: 1 / 97 });
+    expect(trend!.rSquared).toBeLessThan(0.1);
+    expect(range!.inside / 98).toBeGreaterThan(0.9);
+    expect(values[0]).toMatchObject({ at: '2026-03-02', trend: trend!.start });
   });
 
-  test('that a low week is different, even at 99%', () => {
-    expect(answer('a low last week').latest!.place).toBe('below');
+  test('finds the day that is far too low, and leaves out the last', () => {
+    const { values, notes, summary } = answer('one bad day, without the last');
+    expect(values.filter(({ place }) => place === 'below').map(({ at }) => at)).toEqual(['2026-04-21']);
+    expect(notes).toEqual([{ code: 'lastLeftOut', at: '2026-05-30' }]);
+    expect(summary!.count).toBe(89);
   });
 
-  test('which day was far outside, and that today is left out', () => {
-    const { values, notes } = answer('one bad day, and a day that is not over');
-    expect(values.filter((value) => value.far).map(({ at, place }) => [at, place])).toEqual([['2026-04-21', 'below']]);
-    expect(notes).toContainEqual({ code: 'unfinished', at: '2026-05-30' });
-  });
-
-  test('how fast values grow', () => {
+  test('follows growth', () => {
     const { trend } = answer('steady growth over a year');
-    expect(trend).toMatchObject({ direction: 'increasing', per: 'month' });
-    expect(trend!.overall!.value).toBeGreaterThan(0.35);
+    expect(trend!.share).toBeCloseTo(0.5, 1);
+    expect(trend!.rSquared).toBeGreaterThan(0.4);
   });
 
-  test('when values moved to a new level', () => {
-    const { change } = answer('a drop that stays, with days missing');
-    expect(Math.abs(Date.parse(change!.at) - Date.parse('2026-05-11'))).toBeLessThan(4 * 86_400_000);
-    expect(change!.share).toBeCloseTo(-0.3, 1);
+  test('uses what the chart keeps, and ignores what no longer does anything', () => {
+    const { settings, summary } = answer('days missing, with what the chart keeps');
+    expect(settings).toEqual({ series: 0, group: null, confidence: 95, percentiles: [75], leaveOutLast: true });
+    expect(summary!.count).toBe(108);
+  });
+
+  test('has a line for two values, but no range, and neither a line for names', () => {
+    expect(answer('two days')).toMatchObject({ trend: { rSquared: 1 }, range: null });
+    expect(answer('categories')).toMatchObject({ axis: 'names', trend: null, range: { inside: expect.any(Number) as number } });
   });
 });
 

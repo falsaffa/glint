@@ -70,7 +70,6 @@ const chart = {
   truncated: false,
   colors: { light: { palette: ['#c2185b'], positive: '', negative: '' }, dark: null },
   url,
-  timeZone: 'UTC',
 };
 const answer = (changes: object = {}): ToolResult => ({
   content: [{ type: 'text', text: JSON.stringify({ name: chart.name, url }) }],
@@ -173,15 +172,16 @@ describe('lines kept from Analyze', () => {
   const kept = { config, ...data, rowCount: data.rows.length };
 
   test('are drawn from the server’s answer', async () => {
-    const analysis = testEngine({ config, data, now: '2030-01-01T00:00', choices: {} });
+    const analysis = testEngine({ config, data, choices: {} });
     await opened();
     give(answer({ ...kept, analysis }));
     expect(await screen.findByRole('img', { name: /It shows the average/ })).toBeTruthy();
   });
 
-  test('are said to be missing if it didn’t come', async () => {
+  test('are left out without a warning if it didn’t come', async () => {
     await opened();
     give(answer(kept));
-    expect(await screen.findByText(/The lines from Analyze aren’t shown/)).toBeTruthy();
+    expect(await screen.findByRole('img', { name: /with values over time\.$/ })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

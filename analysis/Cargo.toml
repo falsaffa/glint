@@ -3,7 +3,7 @@ name = "glint-analysis"
 version = "1.0.0"
 edition = "2024"
 publish = false
-description = "Works out averages, trends, patterns, and expected ranges for Glint's charts."
+description = "Works out averages, percentiles, trend lines, and ranges for Glint's charts."
 
 [lib]
 crate-type = ["cdylib", "rlib"]

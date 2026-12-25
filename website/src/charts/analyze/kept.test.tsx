@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -11,6 +11,7 @@ import type { AnalyzeSettings } from './analysis';
 import { AnalyzePanel } from './AnalyzePanel';
 import { dailySales } from './dailySales';
 import { analyzeControls } from './kept';
+import { testEngine } from './testEngine';
 
 const { loadEngine, drawn } = vi.hoisted(() => ({ loadEngine: vi.fn(), drawn: vi.fn() }));
 vi.mock('./engine', async (original) => ({ ...(await original<typeof import('./engine')>()), loadEngine }));
@@ -22,8 +23,7 @@ vi.mock('../EChart', () => ({
   },
 }));
 
-beforeEach(async () => {
-  const { testEngine } = await import('./testEngine');
+beforeEach(() => {
   loadEngine.mockReset().mockResolvedValue(testEngine);
   drawn.mockReset();
 });
@@ -49,13 +49,15 @@ test('a chart draws the lines it keeps, and one without any loads nothing', asyn
   await waitFor(() => expect(drawn).toHaveBeenLastCalledWith(['line']));
   expect(loadEngine).not.toHaveBeenCalled();
   chart(kept);
-  await waitFor(() => expect(drawn).toHaveBeenLastCalledWith(['line', 'custom', 'line']));
+  await waitFor(() => expect(drawn).toHaveBeenLastCalledWith(['line', 'custom', 'line', 'custom']));
 });
 
-test('a chart says why the lines it keeps aren’t there', async () => {
-  chart(kept, dailySales({ days: 20 }));
-  expect(await screen.findByText(/^Some lines from Analyze aren’t shown\. Needs 28 days to say what’s normal\. This chart has 20\.$/)).toBeTruthy();
-  expect(drawn).toHaveBeenLastCalledWith(['line']);
+// The Analyze tab says why. On the chart, a warning would only take its room, as on a dashboard.
+test('a chart that can’t draw some of the lines it keeps draws the rest, without a warning', async () => {
+  chart(kept, dailySales({ days: 2 }));
+  // Two values have a trend line, with its label, but no range.
+  await waitFor(() => expect(drawn).toHaveBeenLastCalledWith(['line', 'line', 'custom']));
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('lines for a group that is gone aren’t drawn for another', async () => {
@@ -65,15 +67,22 @@ test('lines for a group that is gone aren’t drawn for another', async () => {
     series: [{ type: 'line', column: 'sales', splitBy: { column: 'shop' } }],
     analysis: { series: 0, group: 'West', show: ['range'] },
   };
+  const run = vi.fn(testEngine);
+  loadEngine.mockResolvedValue(run);
   chart(config, { columns: [...columns, { name: 'shop', type: 'text' }], rows: rows.map((row) => [...row, 'East']) });
-  expect(await screen.findByText(/aren’t shown\. The results don’t have this series\.$/)).toBeTruthy();
+  await waitFor(() => expect(run).toHaveReturnedWith(expect.objectContaining({ problem: 'series' })));
+  expect(drawn).toHaveBeenLastCalledWith(['line']);
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('a failed download leaves the chart, with a warning', async () => {
-  loadEngine.mockRejectedValue(new Error('offline'));
+test('a failed download leaves the chart as it is, without a warning', async () => {
+  const failed = Promise.reject(new Error('offline'));
+  loadEngine.mockReturnValue(failed);
   chart(kept);
-  expect(await screen.findByText(/couldn’t be worked out/)).toBeTruthy();
+  await waitFor(() => expect(loadEngine).toHaveBeenCalled());
+  await act(() => failed.catch(() => {}));
   expect(drawn).toHaveBeenLastCalledWith(['line']);
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 function Editor({ initial, canChange = true, onConfig }: { initial: SeriesChartConfig; canChange?: boolean; onConfig: (config: ChartConfig) => void }) {
@@ -98,17 +107,27 @@ test('keeping saves the choices with the chart, and turning it off takes them ou
   const onConfig = vi.fn();
   render(<Editor initial={plain} onConfig={onConfig} />);
   const keep = await screen.findByRole('switch', { name: /^Keep on the chart/ });
+  // There's nothing to keep yet.
+  expect((keep as HTMLInputElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole('switch', { name: 'Median' }));
   expect(onConfig).not.toHaveBeenCalled();
 
   fireEvent.click(keep);
-  const saved = { ...plain, analysis: { series: 0, show: ['range', 'outside', 'trend', 'median'] } };
+  const saved = { ...plain, analysis: { series: 0, show: ['median'] } };
   expect(onConfig).toHaveBeenLastCalledWith(saved);
   expect(validateConfig(saved).ok).toBe(true);
 
   // From then on, choices change the chart.
   fireEvent.click(screen.getByRole('radio', { name: '90%' }));
   expect(onConfig).toHaveBeenLastCalledWith({ ...plain, analysis: { ...saved.analysis, confidence: 90 } });
+  fireEvent.click(screen.getByRole('switch', { name: /^Leave out the last value/ }));
+  const percentiles = screen.getByRole('combobox', { name: 'Percentiles' });
+  act(() => percentiles.focus());
+  fireEvent.change(percentiles, { target: { value: '25' } });
+  fireEvent.keyDown(percentiles, { key: 'Enter' });
+  const whole = { ...plain, analysis: { ...saved.analysis, confidence: 90, percentiles: [25], leaveOutLast: true } };
+  expect(onConfig).toHaveBeenLastCalledWith(whole);
+  expect(validateConfig(whole).ok).toBe(true);
 
   fireEvent.click(keep);
   expect(onConfig).toHaveBeenLastCalledWith(plain);
@@ -120,10 +139,10 @@ test('keeping saves the choices with the chart, and turning it off takes them ou
 test('someone who can’t change the chart starts from what it keeps, and can’t keep anything', async () => {
   const onConfig = vi.fn();
   render(<Editor initial={kept} canChange={false} onConfig={onConfig} />);
-  expect(((await screen.findByRole('switch', { name: 'Values outside it' })) as HTMLInputElement).checked).toBe(false);
+  expect(((await screen.findByRole('switch', { name: 'Circle values outside it' })) as HTMLInputElement).checked).toBe(false);
   expect(screen.queryByRole('switch', { name: /^Keep on the chart/ })).toBeNull();
-  fireEvent.click(screen.getByRole('switch', { name: 'Values outside it' }));
-  expect((screen.getByRole('switch', { name: 'Values outside it' }) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole('switch', { name: 'Circle values outside it' }));
+  expect((screen.getByRole('switch', { name: 'Circle values outside it' }) as HTMLInputElement).checked).toBe(true);
   expect(onConfig).not.toHaveBeenCalled();
 });
 
@@ -136,4 +155,7 @@ test('the config names a series that is there, and a group only if it’s split'
   expect(problems({ series: 1, show: [] })).toEqual(['analysis.series']);
   expect(problems({ series: 0, group: 'East', show: [] })).toEqual(['analysis.group']);
   expect(problems({ series: 0, confidence: 80, show: [] })).toEqual(['analysis.confidence']);
+  expect(problems({ series: 0, percentiles: [25, 25], show: [] })).toEqual(['analysis.percentiles.1']);
+  // It no longer does anything, but charts from before may have it.
+  expect(problems({ series: 0, missingDates: 'zero', show: ['range'] })).toEqual([]);
 });

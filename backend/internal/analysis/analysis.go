@@ -1,7 +1,7 @@
-// Package analysis works out what a chart's values say: averages, trends,
-// patterns, and what's different. The math is in analysis/, written in Rust and
-// compiled to a WebAssembly file that the website runs too, so an answer is the
-// same wherever it's asked.
+// Package analysis works out the numbers behind a chart: its average, median,
+// and percentiles, a trend line, and the range most values are in. The math is
+// in analysis/, written in Rust and compiled to a WebAssembly file that the
+// website runs too, so an answer is the same wherever it's asked.
 package analysis
 
 import (
@@ -54,9 +54,7 @@ type Request struct {
 	Columns   []Column        `json:"columns"`
 	Rows      [][]*string     `json:"rows"`
 	Truncated bool            `json:"truncated"`
-	// Now is the time on the clock of the data's time zone, such as "2026-12-23T14:05".
-	Now     string  `json:"now,omitempty"`
-	Choices Choices `json:"choices"`
+	Choices   Choices         `json:"choices"`
 }
 
 // Column is a column of the data. Its type is the database's own, such as "int8" in
@@ -69,10 +67,11 @@ type Column struct {
 // Choices are what an analysis is asked for. Whatever is empty comes from the
 // chart's config, then from the defaults.
 type Choices struct {
-	Series       *int    `json:"series,omitempty"`
-	Group        *string `json:"group,omitempty"`
-	Confidence   int     `json:"confidence,omitempty"`
-	MissingDates string  `json:"missingDates,omitempty"`
+	Series       *int      `json:"series,omitempty"`
+	Group        *string   `json:"group,omitempty"`
+	Confidence   int       `json:"confidence,omitempty"`
+	Percentiles  []float64 `json:"percentiles,omitempty"`
+	LeaveOutLast *bool     `json:"leaveOutLast,omitempty"`
 }
 
 // run gives the file a request as JSON, and returns its answer as JSON. Each run

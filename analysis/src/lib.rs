@@ -10,7 +10,6 @@ pub mod dates;
 pub mod made_up;
 pub mod request;
 pub mod stats;
-pub mod timeline;
 
 pub fn answer(request: &[u8]) -> Vec<u8> {
     let result = serde_json::from_slice::<request::Request>(request)

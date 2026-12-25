@@ -8,7 +8,6 @@ import type { ChartData } from '../resolve';
  */
 
 export type Confidence = 90 | 95 | 99;
-export type MissingDates = 'skip' | 'zero';
 
 /** Whatever isn't chosen comes from the chart's config, then from the defaults. */
 export interface Choices {
@@ -16,11 +15,14 @@ export interface Choices {
   series?: number;
   /** For a split series, the value it's for. NULL is "null". */
   group?: string;
+  /** How much of the values the range should hold, in percent. */
   confidence?: Confidence;
-  missingDates?: MissingDates;
+  /** Such as [25, 75]. */
+  percentiles?: number[];
+  leaveOutLast?: boolean;
 }
 
-/** What can be drawn on the chart. */
+/** What can be drawn on the chart, besides the percentiles, which are drawn once they're chosen. */
 export const lineNames = ['range', 'outside', 'trend', 'average', 'median'] as const;
 export type LineName = (typeof lineNames)[number];
 
@@ -29,13 +31,15 @@ export interface AnalyzeSettings extends Choices {
   show: LineName[];
 }
 
-export const firstSettings: AnalyzeSettings = { show: ['range', 'outside', 'trend'] };
+/** Nothing is drawn until someone asks for it. The panel has the numbers either way. */
+export const firstSettings: AnalyzeSettings = { show: [] };
+
+/** Whether settings draw anything. */
+export const drawsAnything = ({ show, percentiles = [] }: AnalyzeSettings) => show.length > 0 || percentiles.length > 0;
 
 export interface AnalysisRequest {
   config: ChartConfig;
   data: ChartData;
-  /** The time now on the clock of the data's time zone, such as "2026-12-23T14:05". */
-  now?: string;
   choices?: Choices;
 }
 
@@ -43,120 +47,74 @@ export interface Settings {
   series: number;
   group: string | null;
   confidence: Confidence;
-  missingDates: MissingDates;
+  percentiles: number[];
+  leaveOutLast: boolean;
 }
 
-export type Step = 'hour' | 'day' | 'week' | 'month';
-
-/** Dates are as "2026-12-01", or "2026-12-01T14:00" for hourly values. */
 export interface Analysis {
   /** Why there's nothing at all, if there isn't. */
   problem: 'chartType' | 'column' | 'series' | 'notNumbers' | 'empty' | null;
   settings: Settings | null;
-  step: Step | null;
-  summary: Summary | null;
-  /** Why there's only a summary, if so. */
-  limit: Limit | null;
+  /** What X holds. A trend line needs dates or numbers, since names have no order to follow. */
+  axis: 'dates' | 'numbers' | 'names' | null;
   notes: Note[];
+  summary: Summary | null;
+  /** Null with fewer than two values, or names. */
   trend: Trend | null;
-  change: Change | null;
-  patterns: Pattern[];
-  values: Judged[];
-  /** How many values fall outside their range by chance. */
-  outsideByChance: number | null;
-  latest: Period | null;
-  /** The latest calendar weeks and months, newest first. */
-  periods: Period[];
+  /** Null with fewer than three values. */
+  range: Range | null;
+  /** Every value that was used, in order. */
+  values: Placed[];
 }
+
+export type Note =
+  | { code: 'nulls'; count: number }
+  /** Where it is on X, as the database printed it. */
+  | { code: 'lastLeftOut'; at: string | null }
+  | { code: 'cutOff' };
 
 export interface Summary {
   count: number;
   average: number;
   median: number;
+  percentiles: { percent: number; value: number }[];
   lowest: { value: number; at: string | null };
   highest: { value: number; at: string | null };
-  /** Half of the values are between these. */
-  middleLow: number;
-  middleHigh: number;
-  /** Whether a few large or small values pull the average away from the median. */
-  pulled: boolean;
-}
-
-export type Limit =
-  | { code: 'noDates' | 'unreadableDate' | 'spacing' | 'cutOff' | 'constant' | 'wanders' }
-  | { code: 'repeated'; at: string }
-  | { code: 'sparse'; count: number; of: number }
-  | { code: 'history'; have: number; need: number };
-
-export type Note =
-  | { code: 'unfinished' | 'firstPeriod'; at: string }
-  | { code: 'missingSkipped' | 'missingZero'; count: number; of: number }
-  | { code: 'nulls' | 'latest'; count: number }
-  | { code: 'closed'; weekday: number }
-  | { code: 'cutOff' | 'smallCounts' | 'underAYear' };
-
-/** The best estimate, and the range it could be in. */
-export interface Range {
-  value: number;
-  low: number;
-  high: number;
+  /** The sample standard deviation. Null for a single value. */
+  deviation: number | null;
 }
 
 export interface Trend {
-  direction: 'increasing' | 'decreasing' | 'steady' | 'unclear';
-  per: 'week' | 'month' | 'year';
-  amount: Range;
-  /** As a share, such as 0.04 for 4%. Null for values that can be negative. */
-  share: Range | null;
-  /** The share over the whole chart. */
-  overall: Range | null;
-  chance: number;
-}
-
-export interface Change {
-  at: string;
-  before: number;
-  after: number;
+  /** The line at the first value, and at the last. */
+  start: number;
+  end: number;
+  /** From the start to the end, such as 0.04 for 4%. Null if values or the line are negative. */
   share: number | null;
+  /** What the slope is for: an hour, a day, or 1 on an X of numbers. */
+  per: 'hour' | 'day' | 'one';
+  slope: number;
+  /** From 0 to 1. Null if every value is the same. */
+  rSquared: number | null;
+  /** What R² is on average for this many values with no trend at all. */
+  rSquaredByChance: number;
 }
 
-export interface Pattern {
-  kind: 'weekday' | 'hour' | 'weekOfMonth' | 'month' | 'quarter';
-  /** Whether the chart is long enough to tell a pattern from something that happened once. */
-  repeats: boolean;
-  /** Whether chance hardly explains the differences. */
-  clear: boolean;
-  parts: { part: number; amount: number; share: number | null }[];
+export interface Range {
+  /** How far it reaches either way, in the middle of the chart. */
+  width: number;
+  /** The same as a share of the average. Null if values are negative. */
+  share: number | null;
+  /** How many values are inside. */
+  inside: number;
 }
 
-export type Place = 'inside' | 'above' | 'below';
-
-export interface Judged {
-  at: string;
+/** A value, with the trend line and the range where it is. */
+export interface Placed {
+  /** What X holds, as the database printed it. */
+  at: string | null;
   value: number;
-  /** Stands for a date without a row. */
-  filled?: boolean;
-  expected: number;
-  /** The trend at this date, without patterns. */
-  trend: number;
-  /** Null when single values can't be judged. */
+  trend: number | null;
   low: number | null;
   high: number | null;
-  place: Place | null;
-  /** So far outside the range that chance hardly explains it. */
-  far?: boolean;
-}
-
-export interface Period {
-  kind: 'latest' | 'week' | 'month';
-  from: string;
-  to: string;
-  count: number;
-  of: number;
-  average: number;
-  expected: number;
-  low: number;
-  high: number;
-  place: Place;
-  chance: number;
+  place: 'inside' | 'above' | 'below' | null;
 }

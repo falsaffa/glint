@@ -3,21 +3,19 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::dates;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     /// The chart's config, as saved.
     pub config: Value,
-    /// Types are the database's own, such as "int8" in Postgres or "int64" in BigQuery.
     pub columns: Vec<Column>,
     /// Values as the database prints them.
     pub rows: Vec<Vec<Option<String>>>,
     /// Whether the rows were cut off at a limit.
     #[serde(default)]
     pub truncated: bool,
-    /// The time now on the clock of the data's time zone, such as
-    /// "2026-12-23T14:05". Without it, no date counts as unfinished.
-    pub now: Option<String>,
     /// Whatever isn't chosen comes from the config, then from the defaults.
     #[serde(default)]
     pub choices: Choices,
@@ -26,8 +24,6 @@ pub struct Request {
 #[derive(Deserialize)]
 pub struct Column {
     pub name: String,
-    #[serde(rename = "type")]
-    pub kind: String,
 }
 
 #[derive(Default, Deserialize)]
@@ -36,14 +32,8 @@ pub struct Choices {
     pub series: Option<usize>,
     pub group: Option<String>,
     pub confidence: Option<u32>,
-    pub missing_dates: Option<MissingDates>,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum MissingDates {
-    Skip,
-    Zero,
+    pub percentiles: Option<Vec<f64>>,
+    pub leave_out_last: Option<bool>,
 }
 
 /// The choices an analysis was made with.
@@ -54,8 +44,11 @@ pub struct Settings {
     pub series: usize,
     /// For a split series, the value it's for. NULL is "null", as in configs.
     pub group: Option<String>,
+    /// How many of 100 values the range should hold.
     pub confidence: u32,
-    pub missing_dates: MissingDates,
+    /// In order, without repeats.
+    pub percentiles: Vec<f64>,
+    pub leave_out_last: bool,
 }
 
 /// Why there's nothing to analyze at all.
@@ -74,17 +67,37 @@ pub enum Problem {
     Empty,
 }
 
-/// One series of a chart: its values, and where they are along X.
-pub struct Points {
-    pub settings: Settings,
-    /// Whether X holds dates.
-    pub dated: bool,
-    pub x: Vec<Option<String>>,
-    pub y: Vec<Option<f64>>,
+/// What X holds.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Axis {
+    Dates,
+    Numbers,
+    /// Anything else, such as regions, which have no order to follow.
+    Names,
 }
 
-/// Types that hold dates, by Postgres's names and BigQuery's.
-const TIMES: [&str; 4] = ["date", "timestamp", "timestamptz", "datetime"];
+/// One series of a chart.
+pub struct Series {
+    pub settings: Settings,
+    pub axis: Axis,
+    /// From the first to the last on X. Names keep the order of the rows.
+    pub points: Vec<Point>,
+    /// How many rows have no value.
+    pub nulls: usize,
+}
+
+#[derive(Debug)]
+pub struct Point {
+    /// Where it is on X, as the database printed it.
+    pub at: Option<String>,
+    /// The same as a number: a date in days since 1970. For names, it says nothing.
+    pub x: f64,
+    pub y: f64,
+}
+
+/// The most percentiles at once. The chart config has the same limit.
+const MOST_PERCENTILES: usize = 10;
 
 /// Reads a number as the database prints it. NaN and Infinity aren't numbers here.
 fn number(text: &str) -> Option<f64> {
@@ -96,7 +109,7 @@ fn number(text: &str) -> Option<f64> {
 }
 
 /// Finds the chosen series' values in the data.
-pub fn read(request: &Request) -> Result<Points, Problem> {
+pub fn read(request: &Request) -> Result<Series, Problem> {
     let config = &request.config;
     if config["type"] != "series" {
         return Err(Problem::ChartType);
@@ -138,10 +151,10 @@ pub fn read(request: &Request) -> Result<Points, Problem> {
             Some(99) => 99,
             _ => 95,
         },
-        missing_dates: choices.missing_dates.unwrap_or(match saved["missingDates"].as_str() {
-            Some("zero") => MissingDates::Zero,
-            _ => MissingDates::Skip,
-        }),
+        percentiles: tidy(choices.percentiles.clone().unwrap_or_else(|| {
+            saved["percentiles"].as_array().map_or(vec![], |all| all.iter().filter_map(Value::as_f64).collect())
+        })),
+        leave_out_last: choices.leave_out_last.or(saved["leaveOutLast"].as_bool()).unwrap_or(false),
     };
 
     let rows: Vec<_> =
@@ -149,21 +162,60 @@ pub fn read(request: &Request) -> Result<Points, Problem> {
     if rows.is_empty() {
         return Err(if request.rows.is_empty() { Problem::Empty } else { Problem::Series });
     }
-    let mut values = Vec::with_capacity(rows.len());
+    let axis = axis_of(rows.iter().filter_map(|row| row.get(x).and_then(Option::as_deref)));
+    let mut nulls = 0;
+    let mut points = Vec::with_capacity(rows.len());
     for row in &rows {
-        values.push(match cell(row, y) {
-            None => None,
-            Some(text) => Some(number(&text).ok_or(Problem::NotNumbers)?),
-        });
+        let Some(text) = cell(row, y) else {
+            nulls += 1;
+            continue;
+        };
+        let y = number(&text).ok_or(Problem::NotNumbers)?;
+        let at = cell(row, x);
+        let place = match axis {
+            Axis::Names => Some(0.0),
+            // Without a place on X, it isn't on the chart, which warns about it.
+            _ => at.as_deref().and_then(|text| place(axis, text)),
+        };
+        if let Some(x) = place {
+            points.push(Point { at, x, y });
+        }
     }
-    if values.iter().all(Option::is_none) {
+    if points.is_empty() {
         return Err(Problem::Empty);
     }
-    let kind = config["x"]["type"].as_str().unwrap_or("auto");
-    Ok(Points {
-        settings,
-        dated: kind == "time" || (kind != "number" && TIMES.contains(&request.columns[x].kind.as_str())),
-        x: rows.iter().map(|row| cell(row, x)).collect(),
-        y: values,
-    })
+    points.sort_by(|a, b| a.x.total_cmp(&b.x));
+    Ok(Series { settings, axis, points, nulls })
+}
+
+/// What X holds: dates or numbers if all of it is, whatever the column's type.
+fn axis_of<'a>(texts: impl Iterator<Item = &'a str> + Clone) -> Axis {
+    for axis in [Axis::Dates, Axis::Numbers] {
+        let mut some = false;
+        if texts.clone().all(|text| {
+            some = true;
+            place(axis, text).is_some()
+        }) && some
+        {
+            return axis;
+        }
+    }
+    Axis::Names
+}
+
+fn place(axis: Axis, text: &str) -> Option<f64> {
+    match axis {
+        Axis::Dates => dates::parse(text).map(|time| time as f64 / dates::DAY as f64),
+        Axis::Numbers => number(text),
+        Axis::Names => None,
+    }
+}
+
+/// Leaves out what isn't a percentile, and repeats.
+fn tidy(mut percentiles: Vec<f64>) -> Vec<f64> {
+    percentiles.retain(|p| (0.1..=99.9).contains(p));
+    percentiles.sort_by(f64::total_cmp);
+    percentiles.dedup();
+    percentiles.truncate(MOST_PERCENTILES);
+    percentiles
 }

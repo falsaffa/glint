@@ -3,6 +3,8 @@ import { extname, join } from 'node:path';
 
 import { expect, test as base, type Page } from '@playwright/test';
 
+import { clickSwitch } from '../support/switches.ts';
+
 /** Every example in the gallery at `/playground/charts`, and its type of chart. */
 const examples = {
   'Simple bar': 'series',
@@ -138,7 +140,7 @@ for (const mode of ['light', 'dark'] as const) {
         await choose(page, 'Daily sales');
         await write(page, { version: 1, type: 'series', x: { column: 'day' }, ...config });
         await page.mouse.move(0, 0);
-        const chart = page.getByRole('img', { name: /It shows the expected range, trend/ });
+        const chart = page.getByRole('img', { name: /It shows the range, trend line/ });
         await expect(chart).toHaveScreenshot(`lines-on-${where.replaceAll(' ', '-')}-${mode}.png`);
       });
     }
@@ -149,9 +151,15 @@ for (const mode of ['light', 'dark'] as const) {
       await page.evaluate(() => document.fonts.ready);
       await page.getByRole('tab', { name: 'Analyze' }).click();
       const panel = page.getByRole('tabpanel', { name: 'Analyze' });
-      for (const line of ['Average', 'Median']) {
-        await panel.getByRole('switch', { name: line }).click();
+      for (const line of ['Average', 'Median', 'Trend line', 'Range', 'Circle values outside it']) {
+        await clickSwitch(page, line);
       }
+      const percentiles = panel.getByRole('combobox', { name: 'Percentiles' });
+      for (const percentile of ['25', '75']) {
+        await percentiles.fill(percentile);
+        await percentiles.press('Enter');
+      }
+      await percentiles.press('Escape');
       await page.mouse.move(0, 0);
       await expect(page.getByRole('img', { name: /chart of sales/ })).toHaveScreenshot(`daily-sales-analyzed-${mode}.png`);
     });

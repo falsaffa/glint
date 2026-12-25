@@ -25,7 +25,7 @@ function relevant({ config }: AnalysisRequest): object {
   const { type, x, series } = config;
   return {
     type,
-    x: { column: x.column, type: x.type },
+    x: { column: x.column },
     series: series.map(({ column, splitBy }) => ({ column, splitBy: splitBy && { column: splitBy.column } })),
   };
 }
@@ -33,7 +33,7 @@ function relevant({ config }: AnalysisRequest): object {
 /** The answer to a request, from memory if the panel or the chart has already asked. */
 function answer(analyze: Analyze, request: AnalysisRequest): Analysis {
   const config = relevant(request);
-  const key = JSON.stringify([config, request.now, request.choices]);
+  const key = JSON.stringify([config, request.choices]);
   const known = answers.get(request.data) ?? new Map<string, Analysis>();
   answers.set(request.data, known);
   let found = known.get(key);
