@@ -62,8 +62,13 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 				Kind: linkKindsToProto[b.Link.Kind], TargetId: b.Link.TargetID,
 				Target: &glintv1.LinkTarget{
 					State: targetStates[t.State], Name: t.Name, Description: t.Description, FolderName: t.FolderName, ChartType: t.ChartType,
+					Config: t.Config, Filters: charts.FiltersToProto(t.Filters), ConnectionId: t.ConnectionID,
 				},
 			}}
+			// Values can say what a chart is about, so only those who can open it see them.
+			if t.State == TargetOpen {
+				block.GetLink().FixedValues = fixedToProto(b.Link.FixedValues)
+			}
 		case RowBlock:
 			row := &glintv1.FigureRow{Height: b.Row.Height, Split: b.Row.Split}
 			for _, f := range b.Row.Figures {

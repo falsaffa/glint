@@ -178,8 +178,22 @@ func checkLink(l *glintv1.LinkCard) (Link, error) {
 		return Link{}, invalid("Say whether each link card points to a chart, a dashboard, or a document.")
 	case l.TargetId != "" && !validID(l.TargetId):
 		return Link{}, fail("check link card", ErrLinkDenied)
+	case kind != LinkChart && len(l.FixedValues) > 0:
+		return Link{}, invalid("Only a link to a chart has values for filters. Leave them out.")
 	}
-	return Link{Kind: kind, TargetID: l.TargetId}, nil
+	// The values are checked against the chart's filters once it's found.
+	var fixed []FixedValue
+	for _, v := range l.FixedValues {
+		if v.GetValue().GetValue() == nil {
+			return Link{}, invalid("A linked chart has a filter without a value. Give it one, or leave the value out.")
+		}
+		data, err := protojson.Marshal(&glintv1.FilterValue{Value: v.Value.Value})
+		if err != nil {
+			return Link{}, err
+		}
+		fixed = append(fixed, FixedValue{FilterID: v.FilterId, Value: data})
+	}
+	return Link{Kind: kind, TargetID: l.TargetId, FixedValues: fixed}, nil
 }
 
 func checkRow(r *glintv1.FigureRow, chartIDs map[string]bool) (Row, error) {

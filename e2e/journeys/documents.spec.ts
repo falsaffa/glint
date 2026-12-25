@@ -99,11 +99,11 @@ test('a document reads as written, and each chart shows the slice of the data it
     .poll(async () => (await page.getByRole('figure', { name: 'By month' }).boundingBox())!.y)
     .toBeGreaterThan((await north.boundingBox())!.y + 300);
 
-  // A link card shows a picture of the chart's type, never its data, and opens it.
-  const card = page.getByRole('link', { name: /Sales by region/ });
-  await expect(card.getByTestId('picture-series')).toBeVisible();
-  await expect(card.getByText(`In ${data.folder.name}`)).toBeVisible();
-  await card.click();
+  // A linked chart shows whole, marked as linked, and its title opens it.
+  const linked = page.getByRole('figure', { name: 'Sales by region' });
+  await expect(linked.getByText('Linked', { exact: true })).toBeVisible();
+  await expectDrawn(linked.getByRole('img'), barColor);
+  await linked.getByRole('link', { name: 'Sales by region' }).click();
   await expect(page).toHaveURL(new RegExp(`/charts/${saved.id}`));
 });
 
@@ -386,6 +386,107 @@ test('rows and link cards are put in, moved, copied, and taken out with the keyb
   expect(one).not.toEqual(two);
   await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', `/charts/${linked.id}`);
   await expectDrawn(page.getByRole('figure', { name: 'By month' }).nth(1).getByRole('img'), lineColor);
+});
+
+test('a linked chart shows whole, with values chosen while editing that readers can’t change, and only to those who can open it', async ({
+  page,
+  data,
+  request,
+  viewerPage,
+}) => {
+  const { targets } = await call<{ targets: { target: string }[] }>(request, 'FilterService/FindFilters', {
+    connectionId: data.connectionId,
+    sql: regionsSQL,
+  });
+  const region = { id: randomUUID(), name: 'Region', kind: 'FILTER_KIND_TEXT', targets: [targets[0]!.target] };
+  const name = `Orders in ${madeUpWord()}`;
+  const { chart: saved } = await call<{ chart: { id: string } }>(request, 'ChartService/CreateChart', {
+    folderId: data.folder.id,
+    input: {
+      name,
+      connectionId: data.connectionId,
+      sql: regionsSQL,
+      config: JSON.stringify(samples.table.config),
+      filters: [region],
+    },
+  });
+  const document = await makeDocument(request, data, `Linked ${madeUpWord()}`, {
+    blocks: [text('Every order, by where it was made.'), { link: { kind: 'LINK_KIND_CHART', targetId: saved.id } }],
+  });
+  await page.goto(`/documents/${document.id}`);
+  const linked = page.getByRole('figure', { name });
+  await expect(linked.getByText('Linked', { exact: true })).toBeVisible();
+  await expect(linked.getByRole('cell', { name: 'West' })).not.toHaveCount(0);
+  const reading = (await linked.getByRole('table').boundingBox())!;
+
+  // Its values are chosen while editing, on its own filter bar, and it runs again with them.
+  await edit(page);
+  // The chart is drawn as it reads: the text's own styles stop at it.
+  await expect.poll(async () => (await linked.getByRole('table').boundingBox())!.width).toBeCloseTo(reading.width, 0);
+  await linked.getByRole('button', { name: 'Region: As saved' }).click();
+  const values = page.getByRole('combobox', { name: 'Values' });
+  await values.fill('North');
+  await values.press('Enter');
+  await values.press('Escape');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(linked.getByRole('cell', { name: 'West' })).toHaveCount(0);
+  await expect(linked.getByRole('cell', { name: 'North' })).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+
+  // Reading, they're in words, and can't be changed.
+  await expect(linked.getByText('Region: North')).toBeVisible();
+  await expect(linked.getByRole('button', { name: /Region/ })).toHaveCount(0);
+  await expect(linked.getByRole('cell', { name: 'West' })).toHaveCount(0);
+  const { blocks } = await blocksOf(request, document.id);
+  expect(blocks[1]!.link).toMatchObject({ fixedValues: [{ filterId: region.id, value: { text: { values: ['North'] } } }] });
+
+  // Shared the document but not the chart, a reader learns nothing of it, its values included, and nothing runs.
+  await page.getByRole('button', { name: 'Share…' }).click();
+  const sharing = page.getByRole('dialog', { name: `Share ${document.name}` });
+  await sharing.getByRole('combobox', { name: 'Add people or groups' }).fill('vera');
+  await page.getByRole('option', { name: viewer.name }).click();
+  await sharing.getByRole('button', { name: 'Add', exact: true }).click();
+  await sharing.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Document shared')).toBeVisible();
+  const replies: string[] = [];
+  const asked: string[] = [];
+  viewerPage.on('request', (sent) => asked.push(sent.url()));
+  viewerPage.on('response', async (response) => {
+    if (response.url().endsWith('.DocumentService/GetDocument')) {
+      replies.push(await response.text().catch(() => ''));
+    }
+  });
+  await viewerPage.goto(`/documents/${document.id}`);
+  await expect(viewerPage.getByText('A chart you don’t have access to')).toBeVisible();
+  await expect(viewerPage.getByText('Every order, by where it was made.')).toBeVisible();
+  await expect.poll(() => replies.length).toBeGreaterThan(0);
+  expect(replies.join('\n')).not.toContain(name);
+  expect(replies.join('\n')).not.toContain('North');
+  expect(asked.filter((url) => url.endsWith('/RunChart'))).toEqual([]);
+
+  // Opening it from the document opens the chart with its values.
+  await linked.getByRole('link', { name }).click();
+  await expect(page).toHaveURL(new RegExp(`/charts/${saved.id}\\?f\\.${region.id}=`));
+  await expect(page.getByRole('button', { name: 'Region: North' })).toBeVisible();
+});
+
+test('clicking below the last block writes on a new line at the end', async ({ page, data, request }) => {
+  const document = await makeDocument(request, data, 'The end', {
+    blocks: [text('First'), row(chart(data, 'By month', samples.line))],
+  });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  const below = page.getByTestId('below-the-text');
+  await below.click({ position: { x: 300, y: 80 } });
+  await page.keyboard.type('After the chart');
+  // Below text, too, it's a new line, not the end of the last one.
+  await below.click({ position: { x: 300, y: 80 } });
+  await page.keyboard.type('And more');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const saved = await blocksOf(request, document.id);
+  expect(saved.blocks.map((b) => b.text?.markdown ?? 'row')).toEqual(['First', 'row', 'After the chart\n\nAnd more']);
 });
 
 test('a link in text goes to a Glint item chosen by name, or to an address', async ({ page, data, request }) => {

@@ -420,6 +420,107 @@ func TestLinkCardsShowOnlyWhatTheReaderCanOpen(t *testing.T) {
 	}
 }
 
+func chartLink(id string, values ...*glintv1.DashboardFilterValue) *glintv1.DocumentBlock {
+	return &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Link{Link: &glintv1.LinkCard{
+		Kind: glintv1.LinkKind_LINK_KIND_CHART, TargetId: id, FixedValues: values,
+	}}}
+}
+
+func TestLinkedChartsAreShownWithTheirValues(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	ben := f.as(t, "ben", auth.RoleEditor)
+	adaFolder := f.myFolder(t, ada)
+	made, err := f.charts.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: adaFolder, Input: &glintv1.ChartInput{
+		Name: "Refunds by city", ConnectionId: f.connection(t, "Shop"), Sql: refundsSQL, Config: config,
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := made.Msg.Chart.Id
+	// Its filters, as the chart editor would save them after finding them in the SQL.
+	if _, err := f.pool.Exec(t.Context(), `UPDATE charts SET filters = $2 WHERE id = $1`, saved,
+		`[{"id": "`+dateFilter+`", "name": "Refunded at", "targets": ["main/where/refunded_at"]},
+		  {"id": "`+textFilter+`", "name": "Status", "kind": "text", "targets": ["main/where/status"]}]`); err != nil {
+		t.Fatal(err)
+	}
+	dec := &glintv1.DashboardFilterValue{FilterId: dateFilter, Value: dec14()}
+
+	// Values are checked against the chart's own filters.
+	for name, block := range map[string]*glintv1.DocumentBlock{
+		"a filter it doesn't have": chartLink(saved, &glintv1.DashboardFilterValue{FilterId: "f6d9a3b0-6a43-4f4e-9d77-1b2a3c4d5e6f", Value: dec14()}),
+		"another kind of value":    chartLink(saved, &glintv1.DashboardFilterValue{FilterId: dateFilter, Value: paid()}),
+		"two values for one":       chartLink(saved, dec, dec),
+		"no value":                 chartLink(saved, &glintv1.DashboardFilterValue{FilterId: dateFilter}),
+		"values on a dashboard": {Content: &glintv1.DocumentBlock_Link{Link: &glintv1.LinkCard{
+			Kind: glintv1.LinkKind_LINK_KIND_DASHBOARD, TargetId: saved, FixedValues: []*glintv1.DashboardFilterValue{dec},
+		}}},
+	} {
+		_, err := f.CreateDocument(ada, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: adaFolder, Input: &glintv1.DocumentInput{
+			Name: "Notes", Blocks: []*glintv1.DocumentBlock{block},
+		}}))
+		if code(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s gave %v", name, err)
+		}
+	}
+
+	d := f.create(t, ada, adaFolder, &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{chartLink(saved, dec)}})
+	card := d.Blocks[0].GetLink()
+	if len(card.FixedValues) != 1 || card.FixedValues[0].FilterId != dateFilter || card.FixedValues[0].Value.GetTime() == nil {
+		t.Errorf("the card's values are %v", card.FixedValues)
+	}
+	if card.Target.Config == "" || len(card.Target.Filters) != 2 || card.Target.ConnectionId == "" {
+		t.Errorf("Ada sees %+v", card.Target)
+	}
+
+	// Ben, sharing the document but not the chart, learns nothing of it, its values included.
+	_, err = f.SetDocumentGrants(ada, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: d.Id, Grants: []*glintv1.FolderGrant{{
+		Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}},
+		Level:     glintv1.FolderAccess_FOLDER_ACCESS_EDITOR,
+	}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := f.get(ben, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden := seen.Blocks[0].GetLink()
+	if len(hidden.FixedValues) != 0 || hidden.Target.Config != "" || len(hidden.Target.Filters) != 0 || hidden.Target.ConnectionId != "" {
+		t.Errorf("Ben sees %v and %+v", hidden.FixedValues, hidden.Target)
+	}
+
+	// He can't choose values for it, but saving what he was sent keeps Ada's.
+	_, err = f.update(ben, seen, &glintv1.DocumentInput{Name: seen.Name, Blocks: []*glintv1.DocumentBlock{
+		{Id: seen.Blocks[0].Id, Content: chartLink(saved, &glintv1.DashboardFilterValue{FilterId: textFilter, Value: paid()}).Content},
+	}})
+	if code(err) != connect.CodePermissionDenied {
+		t.Errorf("Ben choosing values for a chart he can't open gave %v", err)
+	}
+	if _, err := f.update(ben, seen, &glintv1.DocumentInput{Name: seen.Name, Blocks: append(seen.Blocks, text("Ben's notes"))}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.get(ada, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept := after.Blocks[0].GetLink().FixedValues; len(kept) != 1 || kept[0].FilterId != dateFilter {
+		t.Errorf("after Ben saved, the card's values are %v", kept)
+	}
+
+	// Ada changes them.
+	status := &glintv1.DashboardFilterValue{FilterId: textFilter, Value: paid()}
+	changed, err := f.update(ada, after, &glintv1.DocumentInput{Name: after.Name, Blocks: []*glintv1.DocumentBlock{
+		{Id: after.Blocks[0].Id, Content: chartLink(saved, dec, status).Content},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := changed.Blocks[0].GetLink().FixedValues; len(got) != 2 {
+		t.Errorf("after Ada changed them, the card's values are %v", got)
+	}
+}
+
 func TestWhoCanDoWhatWithADocument(t *testing.T) {
 	f := newFixture(t)
 	ada := f.as(t, "ada", auth.RoleAdmin)

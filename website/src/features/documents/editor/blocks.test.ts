@@ -37,7 +37,17 @@ const blocks: Block[] = [
     id: 'l1',
     target: 'dashboard',
     targetId: 'd1',
-    shown: { state: 'open', name: 'Revenue', description: '', folderName: 'Sales', chartType: '' },
+    shown: {
+      state: 'open',
+      name: 'Revenue',
+      description: '',
+      folderName: 'Sales',
+      chartType: '',
+      config: '',
+      filters: [],
+      connectionId: null,
+    },
+    fixedValues: [],
   },
 ];
 

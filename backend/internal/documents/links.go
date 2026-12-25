@@ -2,12 +2,15 @@ package documents
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/charts"
 )
 
 var (
@@ -33,6 +36,11 @@ type Target struct {
 	Description string
 	FolderName  string // empty when it was shared with them on its own
 	ChartType   string
+	// For a chart, to show it: its config as JSON, its filters, and its
+	// connection. Never its SQL.
+	Config       string
+	Filters      []charts.Filter
+	ConnectionID string // empty if it was deleted
 }
 
 // targetQueries read a link card's item, whoever can see it. They're safe to
@@ -81,6 +89,17 @@ func (s *Store) Targets(ctx context.Context, blocks []Block) (map[string]Target,
 		if folderLevel > access.None {
 			t.FolderName = folder
 		}
+		if b.Link.Kind == LinkChart {
+			var list []byte
+			err := s.pool.QueryRow(ctx, `SELECT config::text, filters, coalesce(connection_id::text, '') FROM charts WHERE id = $1`, b.Link.TargetID).
+				Scan(&t.Config, &list, &t.ConnectionID)
+			if err == nil {
+				err = json.Unmarshal(list, &t.Filters)
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
 		out[b.ID] = t
 	}
 	return out, nil
@@ -90,34 +109,105 @@ func (s *Store) Targets(ctx context.Context, blocks []Block) (map[string]Target,
 // they can't open, unless it was already in the document, and one to an item
 // that's gone, unless the document already had such a card. old is the
 // document as saved, or nil for a new one.
+//
+// It also checks the values a link to a chart is shown with against the
+// chart's filters as they are now, when they're new or changed. Someone who
+// can't open the chart wasn't sent its values, so a card of theirs that
+// comes back without any keeps the values it had.
 func (s *Store) checkLinks(ctx context.Context, old *Document, in Input) error {
-	had := map[Link]int{}
+	had := map[pointsTo]int{}
+	before := map[string]Link{}
 	if old != nil {
 		for _, b := range old.Blocks {
 			if b.Kind == LinkBlock {
-				had[b.Link]++
+				had[b.Link.to()]++
+				before[b.ID] = b.Link
 			}
 		}
 	}
 	user := auth.CurrentUser(ctx)
-	for _, b := range in.Blocks {
+	for i := range in.Blocks {
+		b := &in.Blocks[i]
 		if b.Kind != LinkBlock {
 			continue
 		}
-		if had[b.Link] > 0 {
-			had[b.Link]--
+		if had[b.Link.to()] > 0 {
+			had[b.Link.to()]--
+		} else {
+			if b.Link.TargetID == "" {
+				return ErrLinkGone
+			}
+			err := access.CanOpen(ctx, s.pool, user, linkKinds[b.Link.Kind], b.Link.TargetID)
+			if errors.Is(err, access.ErrNotFound) {
+				return ErrLinkDenied
+			}
+			if err != nil {
+				return err
+			}
+		}
+		if b.Link.Kind != LinkChart {
 			continue
 		}
-		if b.Link.TargetID == "" {
-			return ErrLinkGone
+		was, kept := before[b.ID]
+		kept = kept && was.to() == b.Link.to()
+		if kept && sameValues(was.FixedValues, b.Link.FixedValues) {
+			b.Link.FixedValues = was.FixedValues
+			continue
 		}
-		err := access.CanOpen(ctx, s.pool, user, linkKinds[b.Link.Kind], b.Link.TargetID)
-		if errors.Is(err, access.ErrNotFound) {
-			return ErrLinkDenied
-		}
+		list, open, err := s.linkedFilters(ctx, user, b.Link.TargetID)
 		if err != nil {
 			return err
 		}
+		if !open {
+			switch {
+			case kept && len(b.Link.FixedValues) == 0:
+				b.Link.FixedValues = was.FixedValues
+				continue
+			case len(b.Link.FixedValues) == 0:
+				continue
+			}
+			return ErrLinkDenied
+		}
+		fixed, err := checkFixed(fixedToProto(b.Link.FixedValues), list)
+		if err != nil {
+			return about("A linked chart", err)
+		}
+		b.Link.FixedValues = fixed
 	}
 	return nil
+}
+
+// linkedFilters returns a saved chart's filters, if the user can open it.
+func (s *Store) linkedFilters(ctx context.Context, user auth.User, chartID string) ([]charts.Filter, bool, error) {
+	if chartID == "" {
+		return nil, false, nil
+	}
+	err := access.CanOpen(ctx, s.pool, user, access.Chart, chartID)
+	if errors.Is(err, access.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	var data []byte
+	if err := s.pool.QueryRow(ctx, `SELECT filters FROM charts WHERE id = $1`, chartID).Scan(&data); err != nil {
+		return nil, false, err
+	}
+	var list []charts.Filter
+	return list, true, json.Unmarshal(data, &list)
+}
+
+// sameValues reports whether two lists of fixed values say the same, however
+// their JSON is spaced or ordered.
+func sameValues(a, b []FixedValue) bool {
+	x, y := fixedToProto(a), fixedToProto(b)
+	if len(x) != len(y) || len(a) != len(b) {
+		return false
+	}
+	for i := range x {
+		if !proto.Equal(x[i], y[i]) {
+			return false
+		}
+	}
+	return true
 }

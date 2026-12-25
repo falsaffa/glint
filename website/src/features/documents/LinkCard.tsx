@@ -1,48 +1,39 @@
-import { Box, Center, Group, Paper, Stack, Text } from '@mantine/core';
+import { Center, Group, Paper, Stack, Text } from '@mantine/core';
 import { Link } from 'react-router';
 
-import { usePictureColors } from '../../charts/form/ChartTypePicker';
-import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import { ChartIcon, DashboardIcon, DocumentIcon } from '../../components/icons';
-import type { Block, LinkTargetKind } from './documentSlice';
+import { isLinkedChart, type FixedValue, type LinkBlock, type LinkTargetKind } from './documentSlice';
+import { LinkedChart } from './LinkedChart';
 
 const pages: Record<LinkTargetKind, string> = { chart: 'charts', dashboard: 'dashboards', document: 'documents' };
 
-const pictured: PictureType[] = [
-  'series',
-  'number',
-  'pie',
-  'treemap',
-  'scatter',
-  'distribution',
-  'funnel',
-  'ab-test',
-  'matrix',
-  'table',
-];
-
 /**
- * A card pointing to a chart, a dashboard, or another document, for more about
- * the topic. A chart's card shows a picture of its type, never its data, so it
- * isn't mistaken for part of the document. A reader who can't open the item
- * isn't told its name.
+ * A link to a chart, a dashboard, or another document. A chart the reader can
+ * open shows whole. Anything else is a card pointing to it, for more about the
+ * topic. A reader who can't open the item isn't told its name.
  */
 export function LinkCard({
   block,
   editing = false,
+  onValues,
 }: {
-  block: Extract<Block, { kind: 'link' }>;
+  block: LinkBlock;
   /** While the document is written, a card is part of the page to move, not a link to follow. */
   editing?: boolean;
+  /** While editing: the values chosen for a linked chart's filters. */
+  onValues?: (values: FixedValue[]) => void;
 }) {
   const { target, targetId, shown } = block;
+  if (isLinkedChart(block)) {
+    return <LinkedChart block={block} onValues={editing ? onValues : undefined} />;
+  }
   if (shown.state !== 'open') {
     const words =
       shown.state === 'deleted' ? `This ${target} was deleted` : `A ${target} you don’t have access to`;
     return (
       <Paper withBorder p="sm">
         <Group gap="sm" wrap="nowrap">
-          <Picture kind={target} chartType="" />
+          <Picture kind={target} />
           <Text size="sm" c="dimmed">
             {words}
           </Text>
@@ -52,7 +43,7 @@ export function LinkCard({
   }
   const inside = (
     <Group gap="sm" wrap="nowrap" align="flex-start">
-      <Picture kind={target} chartType={shown.chartType} />
+      <Picture kind={target} />
       <Stack gap={2} miw={0}>
         <Text fw={500} truncate="end">
           {shown.name}
@@ -93,17 +84,9 @@ export function LinkCard({
   );
 }
 
-function Picture({ kind, chartType }: { kind: LinkTargetKind; chartType: string }) {
-  const colors = usePictureColors();
-  if (kind === 'chart' && pictured.includes(chartType as PictureType)) {
-    return (
-      <Box style={{ flexShrink: 0 }} data-testid="link-picture">
-        <ChartPicture type={chartType as PictureType} colors={colors} width={72} />
-      </Box>
-    );
-  }
+function Picture({ kind }: { kind: LinkTargetKind }) {
   return (
-    <Center w={72} h={48} style={{ flexShrink: 0 }} c="dimmed">
+    <Center w={48} h={48} style={{ flexShrink: 0 }} c="dimmed">
       {kind === 'dashboard' ? (
         <DashboardIcon size={24} />
       ) : kind === 'document' ? (

@@ -26,10 +26,12 @@ import {
   editCancelled,
   editStarted,
   hasDocumentChanges,
+  isLinkedChart,
   isSavedAsIs,
   openDocument,
   periodInWords,
   runDocumentChart,
+  runLinkedChart,
   runningAtOnce,
   runUnsavedChart,
   saveDocument,
@@ -37,7 +39,7 @@ import {
   type Block,
   type Document,
 } from './documentSlice';
-import { FigureRow, PageContext, textWidth } from './FigureRow';
+import { FigureRow, PageContext, rowWidth, textWidth } from './FigureRow';
 import { LinkCard } from './LinkCard';
 import { RunQueue } from './runQueue';
 
@@ -138,9 +140,15 @@ export function DocumentPage() {
       }
       const chart = draft && chartsOf(draft).find((c) => c.id === chartId);
       const unsaved = chart && !isSavedAsIs(document, chart);
+      // A linked chart runs as the chart it links to, with the reader's own access.
+      const linked = (draft ?? document.saved)?.blocks.some((b) => b.id === chartId && b.kind === 'link');
       dispatch(chartQueued({ documentId, chartId }));
       now.queue.add(() => {
-        const run = unsaved ? dispatch(runUnsavedChart(chartId)) : dispatch(runDocumentChart({ documentId, chartId }));
+        const run = linked
+          ? dispatch(runLinkedChart(chartId))
+          : unsaved
+            ? dispatch(runUnsavedChart(chartId))
+            : dispatch(runDocumentChart({ documentId, chartId }));
         now.runs.add(run);
         return run.finally(() => now.runs.delete(run));
       });
@@ -441,7 +449,7 @@ function BlockView({ block, narrow, onNear }: BlockProps) {
   }
   if (block.kind === 'link') {
     return (
-      <Box w="100%" maw={textWidth}>
+      <Box w="100%" maw={isLinkedChart(block) ? rowWidth : textWidth}>
         <LinkCard block={block} />
       </Box>
     );

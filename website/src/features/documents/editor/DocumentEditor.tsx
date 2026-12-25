@@ -1,16 +1,18 @@
 import '@mantine/tiptap/styles.css';
 import './editor.css';
 
-import { ActionIcon, Box, Button, Group, Menu, Modal, Portal, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Group, Loader, Menu, Modal, Portal, Stack, Text, TextInput } from '@mantine/core';
 import { RichTextEditor, type RichTextEditorLabels } from '@mantine/tiptap';
 import { Editor, Extension } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
-import { ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
+import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { SearchResult } from '../../../gen/glint/v1/search_pb';
-import type { Block } from '../documentSlice';
+import { chartClient } from '../../../api/clients';
+import { errorMessage } from '../../../api/errors';
+import { filtersFromMessage, type Block, type LinkTarget } from '../documentSlice';
 import { rowWidth } from '../FigureRow';
 import { fromContent, markdownIO, toContent } from './blocks';
 import { LinkView, RowView } from './BlockViews';
@@ -18,7 +20,7 @@ import { textExtensions } from './extensions';
 import { GlintItems, targetKinds } from './GlintItems';
 import { LinkControl } from './LinkControl';
 import { LinkNode, RowNode } from './nodes';
-import { emptyLineAt, insertBlock, moveBlock, selectedBlock } from './operations';
+import { emptyLineAt, insertBlock, moveBlock, selectedBlock, writeAtEnd } from './operations';
 
 const labels: Partial<RichTextEditorLabels> = {
   h1ControlLabel: 'Heading',
@@ -203,31 +205,42 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
     editor?.commands.focus();
   };
 
-  const addLinkCard = (item: SearchResult) => {
+  /** Adds a link to what was chosen, or says why it couldn't. A chart is read first, to show it whole. */
+  const addLinkCard = async (item: SearchResult): Promise<string | null> => {
     const target = targetKinds[item.kind];
+    if (!editor || !target) {
+      return null;
+    }
+    // Until it's saved, when the server says what each reader may see.
+    let shown: LinkTarget = {
+      state: 'open',
+      name: item.name,
+      description: '',
+      folderName: item.folderPath.at(-1) ?? '',
+      chartType: item.chartType,
+      config: '',
+      filters: [],
+      connectionId: null,
+    };
+    if (target === 'chart') {
+      try {
+        const { chart } = await chartClient.getChart({ id: item.id });
+        shown = {
+          ...shown,
+          description: chart!.description,
+          config: chart!.config,
+          filters: filtersFromMessage(chart!.filters),
+          connectionId: chart!.connectionId || null,
+        };
+      } catch (error) {
+        return errorMessage(error);
+      }
+    }
     const slash = linking?.slash ?? null;
     setLinking(null);
-    if (!editor || !target) {
-      return;
-    }
-    insertBlock(
-      editor,
-      {
-        kind: 'link',
-        id: crypto.randomUUID(),
-        target,
-        targetId: item.id,
-        // Until it's saved, when the server says what each reader may see.
-        shown: {
-          state: 'open',
-          name: item.name,
-          description: '',
-          folderName: item.folderPath.at(-1) ?? '',
-          chartType: item.chartType,
-        },
-      },
-      slash,
-    );
+    const id = crypto.randomUUID();
+    insertBlock(editor, { kind: 'link', id, target, targetId: item.id, shown, fixedValues: [] }, slash);
+    return null;
   };
 
   const plus = inserting ?? (line && line.left >= plusRoom ? line : null);
@@ -243,7 +256,6 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
       // The editor has no look of its own: it's the page.
       styles={{
         root: { border: 0 },
-        content: { backgroundColor: 'transparent' },
         toolbar: {
           flex: '1 1 auto',
           minWidth: 0,
@@ -313,7 +325,22 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
         </Box>
       </Portal>
       <Box pos="relative" ref={page}>
-        <RichTextEditor.Content />
+        {/*
+          Tiptap's own, not RichTextEditor.Content: Mantine's styles for content reach every
+          table and div inside it, charts' included. editor.css styles the text alone.
+        */}
+        <EditorContent editor={editor} />
+        {/* Clicking below the last block writes on a line at the end, as in any editor. */}
+        <Box
+          className="glint-editor-tail"
+          data-testid="below-the-text"
+          onMouseDown={(event) => {
+            event.preventDefault();
+            if (editor) {
+              writeAtEnd(editor);
+            }
+          }}
+        />
         {plus && (
           <Menu opened={inserting !== null} onChange={(opened) => !opened && closeInsert()} position="bottom-start">
             <Menu.Target>
@@ -369,16 +396,32 @@ function LinkCardDialog({
   onClose,
 }: {
   documentId: string;
-  onChoose: (item: SearchResult) => void;
+  /** Adds the link, or says why it couldn't. */
+  onChoose: (item: SearchResult) => Promise<string | null>;
   onClose: () => void;
 }) {
   const [text, setText] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const choose = async (item: SearchResult) => {
+    setAdding(true);
+    setProblem(null);
+    const failed = await onChoose(item);
+    setAdding(false);
+    setProblem(failed);
+  };
   return (
     <Modal opened onClose={onClose} title="Link to a chart, dashboard, or document">
       <Stack>
         <Text size="sm" c="dimmed">
-          A card points readers to it for more. Each reader sees it only if they can open it.
+          A chart shows whole, as it’s saved now, with values you choose for its filters. A dashboard or document
+          shows as a card. Each reader sees it only if they can open it.
         </Text>
+        {problem && (
+          <Alert color="red" title="It couldn’t be linked">
+            {problem}
+          </Alert>
+        )}
         <TextInput
           data-autofocus
           aria-label="Find"
@@ -386,7 +429,11 @@ function LinkCardDialog({
           value={text}
           onChange={(event) => setText(event.currentTarget.value)}
         />
-        <GlintItems text={text} exclude={documentId} onChoose={onChoose} />
+        {adding ? (
+          <Loader size="sm" aria-label="Adding the link" />
+        ) : (
+          <GlintItems text={text} exclude={documentId} onChoose={choose} />
+        )}
       </Stack>
     </Modal>
   );

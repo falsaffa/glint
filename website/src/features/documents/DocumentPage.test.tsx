@@ -14,17 +14,19 @@ import {
 import { FilterKind } from '../../gen/glint/v1/filter_pb';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import { renderRoutes } from '../../test-utils';
+import { encodeChoice } from '../filters/value';
 import { DocumentPage } from './DocumentPage';
 
 const api = vi.hoisted(() => ({
   getDocument: vi.fn(),
   runDocumentChart: vi.fn(),
+  runChart: vi.fn(),
   listFolders: vi.fn(() => Promise.resolve({ folders: [] as object[] })),
   recordOpened: vi.fn(() => Promise.resolve({})),
   updateDocument: vi.fn(),
   createDocument: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ documentClient: api, folderClient: api, searchClient: api }));
+vi.mock('../../api/clients', () => ({ chartClient: api, documentClient: api, folderClient: api, searchClient: api }));
 vi.mock('../../charts/EChart', () => ({
   default: ({ label }: { label: string }) => <div role="img" aria-label={label} />,
 }));
@@ -87,10 +89,10 @@ function chart(id: string, title: string, more: Partial<DocumentChart> = {}): Do
 
 const text = (id: string, markdown: string) => ({ id, content: { case: 'text', value: { markdown } } }) as DocumentBlock;
 
-function link(id: string, kind: LinkKind, state: LinkState, target: object = {}): DocumentBlock {
+function link(id: string, kind: LinkKind, state: LinkState, target: object = {}, more: object = {}): DocumentBlock {
   return {
     id,
-    content: { case: 'link', value: { kind, targetId: `${id}-target`, target: { state, ...target } } },
+    content: { case: 'link', value: { kind, targetId: `${id}-target`, target: { state, ...target }, ...more } },
   } as DocumentBlock;
 }
 
@@ -231,31 +233,67 @@ test('a chart says what slice of the data it shows, and its caption keeps only i
   await waitFor(() => expect(ran()).toEqual(['a']));
 });
 
-test('link cards show only what the reader may see of their items', async () => {
+test('a linked chart shows whole, with its values, and other links are cards, each only as the reader may see it', async () => {
+  api.runChart.mockResolvedValue(result);
   api.getDocument.mockResolvedValue({
     document: document([
-      link('l1', LinkKind.CHART, LinkState.OPEN, {
-        name: 'Refunds by day',
-        description: 'Every refund, by the day it was made',
-        folderName: 'Finance',
-        chartType: 'series',
-      }),
-      link('l2', LinkKind.DASHBOARD, LinkState.OPEN, { name: 'Revenue' }),
+      link(
+        'l1',
+        LinkKind.CHART,
+        LinkState.OPEN,
+        {
+          name: 'Refunds by day',
+          description: 'Every refund, by the day it was made',
+          folderName: 'Finance',
+          chartType: 'pie',
+          config,
+          connectionId: 'c1',
+          filters: [
+            { id: 'region', name: 'Region', kind: FilterKind.TEXT, targets: ['main/where/region'] },
+            { id: 'gone', name: 'Removed since', kind: FilterKind.TEXT, targets: ['main/where/x'] },
+          ],
+        },
+        {
+          fixedValues: [
+            { filterId: 'region', value: { value: { case: 'text', value: { values: ['North'] } } } },
+            // The chart lost this filter after the link was saved: its value is left out.
+            { filterId: 'lost', value: { value: { case: 'text', value: { values: ['Old'] } } } },
+          ],
+        },
+      ),
+      link('l2', LinkKind.DASHBOARD, LinkState.OPEN, { name: 'Revenue', folderName: 'Sales' }),
       link('l3', LinkKind.CHART, LinkState.NO_ACCESS),
       link('l4', LinkKind.DOCUMENT, LinkState.DELETED),
     ]),
   });
   open();
-  const chartCard = await screen.findByRole('link', { name: /Refunds by day/ });
-  expect(chartCard.getAttribute('href')).toBe('/charts/l1-target');
-  expect(within(chartCard).getByText('In Finance')).toBeTruthy();
-  expect(within(chartCard).getByText('Every refund, by the day it was made')).toBeTruthy();
-  // A picture of its type, never its data, and nothing runs to show it.
-  expect(within(chartCard).getByTestId('picture-series')).toBeTruthy();
-  expect(screen.getByRole('link', { name: /Revenue/ }).getAttribute('href')).toBe('/dashboards/l2-target');
+  const linked = await screen.findByRole('figure', { name: 'Refunds by day' });
+  // It's marked as linked, so it isn't taken for one of the document's own.
+  expect(within(linked).getByText('Linked')).toBeTruthy();
+  expect(within(linked).getByText('Every refund, by the day it was made')).toBeTruthy();
+  expect(within(linked).getByText('Region: North')).toBeTruthy();
+  // Its title opens the chart with the values it's shown with.
+  const title = within(linked).getByRole('link', { name: 'Refunds by day' });
+  const region = encodeChoice({ kind: 'text', values: ['North'], negated: false });
+  expect(title.getAttribute('href')).toBe(`/charts/l1-target?${new URLSearchParams({ 'f.region': region })}`);
+  // Readers can't change the values: there's no filter bar.
+  expect(within(linked).queryByRole('button', { name: /Region/ })).toBeNull();
+
+  // It runs as it comes near, as the chart itself, with the reader's own access.
+  Observer.near(() => true);
+  expect(await within(linked).findByRole('img')).toBeTruthy();
+  type Asked = { chartId: string; filters: { filterId: string; value: { case: string; value: { values: string[] } } }[] };
+  const [asked] = api.runChart.mock.calls[0] as [Asked];
+  expect(asked.chartId).toBe('l1-target');
+  expect(asked.filters.map((f) => [f.filterId, f.value.case, f.value.value.values])).toEqual([['region', 'text', ['North']]]);
+  expect(api.runDocumentChart).not.toHaveBeenCalled();
+
+  const card = screen.getByRole('link', { name: /Revenue/ });
+  expect(card.getAttribute('href')).toBe('/dashboards/l2-target');
+  expect(within(card).getByText('In Sales')).toBeTruthy();
   expect(screen.getByText('A chart you don’t have access to').closest('a')).toBeNull();
   expect(screen.getByText('This document was deleted').closest('a')).toBeNull();
-  expect(api.runDocumentChart).not.toHaveBeenCalled();
+  expect(api.runChart).toHaveBeenCalledTimes(1);
 });
 
 test('an empty document says so, and one that can’t be opened says why', async () => {

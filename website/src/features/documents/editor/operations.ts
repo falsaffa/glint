@@ -116,3 +116,19 @@ export function emptyLineAt(editor: Editor): number | null {
   const text = $from.parent.textContent;
   return text === '' || text === '/' ? $from.before() : null;
 }
+
+/**
+ * Puts the cursor on an empty line at the end of the document, as clicking
+ * below the last block does, adding the line unless the last one is empty.
+ */
+export function writeAtEnd(editor: Editor) {
+  let tr = editor.state.tr;
+  const last = tr.doc.lastChild;
+  if (!(last?.type.name === 'paragraph' && last.content.size === 0)) {
+    tr = tr.insert(tr.doc.content.size, editor.schema.nodes.paragraph!.create());
+  }
+  tr.setSelection(TextSelection.atEnd(tr.doc));
+  editor.view.dispatch(step(tr));
+  // At once, so that what's typed straight after goes there.
+  editor.view.focus();
+}

@@ -108,7 +108,14 @@ type FixedValue struct {
 type Link struct {
 	Kind     string
 	TargetID string
+	// For a chart: the values it's shown with, as a document chart's are.
+	FixedValues []FixedValue
 }
+
+// pointsTo is what a link points to, without the values it's shown with.
+type pointsTo struct{ kind, id string }
+
+func (l Link) to() pointsTo { return pointsTo{l.Kind, l.TargetID} }
 
 type Document struct {
 	ID          string
@@ -187,7 +194,7 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id, kind, coalesce(markdown, ''), coalesce(height, 0), coalesce(split, 0), coalesce(link_kind, ''),
-			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text
+			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text, coalesce(link_fixed_values, '[]')
 		FROM document_blocks WHERE document_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Document{}, err
@@ -196,12 +203,15 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 		var (
 			b      Block
 			target *string
+			fixed  []byte
 		)
-		err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Link.Kind, &target)
+		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Link.Kind, &target, &fixed); err != nil {
+			return b, err
+		}
 		if target != nil {
 			b.Link.TargetID = *target
 		}
-		return b, err
+		return b, json.Unmarshal(fixed, &b.Link.FixedValues)
 	})
 	if err != nil {
 		return Document{}, err
@@ -435,9 +445,20 @@ func writeBody(ctx context.Context, tx pgx.Tx, documentID string, ownBlocks, own
 					docID = &target
 				}
 			}
+			// Only a chart is shown with values.
+			var fixed *string
+			if b.Link.Kind == LinkChart {
+				data, err := json.Marshal(nonNil(b.Link.FixedValues))
+				if err != nil {
+					return err
+				}
+				text := string(data)
+				fixed = &text
+			}
 			batch.Queue(`
-				INSERT INTO document_blocks (id, document_id, position, kind, link_kind, link_chart_id, link_dashboard_id, link_document_id)
-				VALUES ($1, $2, $3, 'link', $4, $5, $6, $7)`, id, documentID, i, b.Link.Kind, chartID, dashboardID, docID)
+				INSERT INTO document_blocks (id, document_id, position, kind, link_kind, link_chart_id, link_dashboard_id, link_document_id,
+					link_fixed_values)
+				VALUES ($1, $2, $3, 'link', $4, $5, $6, $7, $8::jsonb)`, id, documentID, i, b.Link.Kind, chartID, dashboardID, docID, fixed)
 		case RowBlock:
 			batch.Queue(`INSERT INTO document_blocks (id, document_id, position, kind, height, split) VALUES ($1, $2, $3, 'row', $4, $5)`,
 				id, documentID, i, b.Row.Height, b.Row.Split)

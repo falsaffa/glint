@@ -3,10 +3,10 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { documentClient, queryClient } from '../../api/clients';
+import { chartClient, documentClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { DashboardFilterValueSchema } from '../../gen/glint/v1/dashboard_pb';
-import { FilterValueSchema } from '../../gen/glint/v1/filter_pb';
+import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
+import { FilterValueSchema, type ChartFilter as ChartFilterMessage } from '../../gen/glint/v1/filter_pb';
 import {
   LinkKind,
   LinkState,
@@ -65,12 +65,35 @@ export interface LinkTarget {
   folderName: string;
   /** A chart config's type, for a chart. */
   chartType: string;
+  /** A chart's config as JSON, to draw it. Never its SQL. */
+  config: string;
+  /** A chart's filters, to name its values and to choose them. */
+  filters: ChartFilter[];
+  /** A chart's connection, or null if it was deleted, and then it can't run. */
+  connectionId: string | null;
+}
+
+/** The values a chart is shown with: a document chart's, or a linked chart's. */
+export interface Shown {
+  filters: ChartFilter[];
+  fixedValues: FixedValue[];
 }
 
 export type Block =
   | { kind: 'text'; id: string; markdown: string }
   | { kind: 'row'; id: string; height: number; split: number; figures: Figure[] }
-  | { kind: 'link'; id: string; target: LinkTargetKind; targetId: string; shown: LinkTarget };
+  | {
+      kind: 'link';
+      id: string;
+      target: LinkTargetKind;
+      targetId: string;
+      shown: LinkTarget;
+      /**
+       * For a chart: the values it's shown with, chosen while editing and
+       * kept with the link. Empty for a reader who can't open the chart.
+       */
+      fixedValues: FixedValue[];
+    };
 
 export interface Document {
   id: string;
@@ -124,6 +147,15 @@ const linkStates: Partial<Record<LinkState, LinkTarget['state']>> = {
   [LinkState.DELETED]: 'deleted',
 };
 
+export const filtersFromMessage = (list: ChartFilterMessage[]): ChartFilter[] =>
+  list.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] }));
+
+const fixedFromMessage = (list: DashboardFilterValue[]): FixedValue[] =>
+  list.flatMap((v) => {
+    const value = v.value ? choiceFromProto(v.value.value) : null;
+    return value ? [{ filterId: v.filterId, value }] : [];
+  });
+
 function chartFromMessage(c: ChartMessage): DocumentChart {
   return {
     id: c.id,
@@ -133,11 +165,8 @@ function chartFromMessage(c: ChartMessage): DocumentChart {
     connectionId: c.connectionId || null,
     sql: c.sql,
     config: c.config,
-    filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
-    fixedValues: c.fixedValues.flatMap((v) => {
-      const value = v.value ? choiceFromProto(v.value.value) : null;
-      return value ? [{ filterId: v.filterId, value }] : [];
-    }),
+    filters: filtersFromMessage(c.filters),
+    fixedValues: fixedFromMessage(c.fixedValues),
     canQuery: c.canQuery,
   };
 }
@@ -161,7 +190,7 @@ function blockFromMessage(b: DocumentBlock): Block[] {
       ];
     }
     case 'link': {
-      const { kind, targetId, target } = b.content.value;
+      const { kind, targetId, target, fixedValues } = b.content.value;
       const shown = linkKinds[kind];
       if (!shown) {
         return [];
@@ -178,7 +207,11 @@ function blockFromMessage(b: DocumentBlock): Block[] {
             description: target?.description ?? '',
             folderName: target?.folderName ?? '',
             chartType: target?.chartType ?? '',
+            config: target?.config ?? '',
+            filters: filtersFromMessage(target?.filters ?? []),
+            connectionId: target?.connectionId || null,
           },
+          fixedValues: fixedFromMessage(fixedValues),
         },
       ];
     }
@@ -209,12 +242,25 @@ export function fromMessage(d: DocumentMessage): Document {
 export const chartsOf = (d: Document): DocumentChart[] =>
   d.blocks.flatMap((b) => (b.kind === 'row' ? b.figures.map((f) => f.chart) : []));
 
+export type LinkBlock = Extract<Block, { kind: 'link' }>;
+
+/** Every link to a chart that the reader can open, in reading order: each is shown whole. */
+export const linkedChartsOf = (d: Document): LinkBlock[] =>
+  d.blocks.flatMap((b) => (b.kind === 'link' && isLinkedChart(b) ? [b] : []));
+
+/** Whether a link is to a chart the reader can open, which shows whole rather than as a card. */
+export const isLinkedChart = (b: LinkBlock) => b.target === 'chart' && b.shown.state === 'open';
+
+/** The values among these that the chart's filters still take. A chart can lose a filter after its link was saved. */
+export const valuesStillUsed = ({ filters, fixedValues }: Shown): FixedValue[] =>
+  fixedValues.filter((v) => filters.some((f) => f.id === v.filterId));
+
 /**
  * A chart's fixed values in words, as "Dec 8 – Dec 14, 2026 · Region: North",
  * so that a reader knows what slice of the data they're looking at. A date
  * needs no name: it reads as one.
  */
-export function fixedInWords({ filters, fixedValues }: DocumentChart): string {
+export function fixedInWords({ filters, fixedValues }: Shown): string {
   return fixedValues
     .flatMap(({ filterId, value }) => {
       const filter = filters.find((f) => f.id === filterId);
@@ -247,6 +293,14 @@ const linkKindsToProto: Record<LinkTargetKind, LinkKind> = {
   document: LinkKind.DOCUMENT,
 };
 
+const fixedToInput = (list: FixedValue[]) =>
+  list.map((v) =>
+    create(DashboardFilterValueSchema, {
+      filterId: v.filterId,
+      value: create(FilterValueSchema, { value: choiceToProto(v.value) }),
+    }),
+  );
+
 function chartToInput(c: DocumentChart) {
   return {
     id: c.id,
@@ -257,12 +311,7 @@ function chartToInput(c: DocumentChart) {
     sql: c.sql,
     config: c.config,
     filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
-    fixedValues: c.fixedValues.map((v) =>
-      create(DashboardFilterValueSchema, {
-        filterId: v.filterId,
-        value: create(FilterValueSchema, { value: choiceToProto(v.value) }),
-      }),
-    ),
+    fixedValues: fixedToInput(c.fixedValues),
   };
 }
 
@@ -285,7 +334,10 @@ function blockToInput(b: Block) {
     case 'link':
       return {
         id: b.id,
-        content: { case: 'link' as const, value: { kind: linkKindsToProto[b.target], targetId: b.targetId } },
+        content: {
+          case: 'link' as const,
+          value: { kind: linkKindsToProto[b.target], targetId: b.targetId, fixedValues: fixedToInput(b.fixedValues) },
+        },
       };
   }
 }
@@ -416,6 +468,44 @@ export const runUnsavedChart = createAsyncThunk<void, string, { state: { documen
   },
 );
 
+/**
+ * Runs a linked chart, the saved one as it is now, through the chart itself
+ * with the reader's own access, and the values chosen for it here. Its run is
+ * kept by the link's id, since a document can link to one chart twice.
+ */
+export const runLinkedChart = createAsyncThunk<void, string, { state: { document: DocumentState } }>(
+  'document/runLinkedChart',
+  async (blockId, { dispatch, getState, signal }) => {
+    const linkNow = () => {
+      const { draft, saved } = getState().document;
+      return (draft ?? saved)?.blocks.find((b): b is LinkBlock => b.id === blockId && b.kind === 'link');
+    };
+    const documentId = getState().document.id;
+    const link = linkNow();
+    if (!documentId || !link || !isLinkedChart(link)) {
+      return;
+    }
+    const chartId = blockId;
+    const values = valuesStillUsed({ filters: link.shown.filters, fixedValues: link.fixedValues });
+    dispatch(chartRunStarted({ documentId, chartId }));
+    let run: ChartRun;
+    try {
+      const filters = values.map((v) => ({ filterId: v.filterId, value: choiceToProto(v.value) }));
+      const { outcome } = await chartClient.runChart({ chartId: link.targetId, filters }, { signal });
+      run = toRun(outcome);
+    } catch (error) {
+      run = { kind: 'failure', message: errorMessage(error) };
+    }
+    // Values chosen while it ran have a run of their own coming.
+    const now = linkNow();
+    const valuesNow = now && valuesStillUsed({ filters: now.shown.filters, fixedValues: now.fixedValues });
+    const same = JSON.stringify(valuesNow) === JSON.stringify(values);
+    if (!signal.aborted && same) {
+      dispatch(chartRunFinished({ documentId, chartId, run }));
+    }
+  },
+);
+
 type ForChart = { documentId: string; chartId: string };
 
 const documentSlice = createSlice({
@@ -461,6 +551,12 @@ const documentSlice = createSlice({
         state.runs[payload.chartId] = payload.run;
       }
     },
+    /** A chart's values changed, so its run is out of date, and it runs again when asked. */
+    chartRunDropped(state, { payload }: PayloadAction<ForChart>) {
+      if (state.id === payload.documentId) {
+        delete state.runs[payload.chartId];
+      }
+    },
     /** The page closed, so runs that hadn't finished never will. */
     chartRunsCancelled(state) {
       for (const [id, run] of Object.entries(state.runs)) {
@@ -502,16 +598,18 @@ const documentSlice = createSlice({
         if (state.id !== payload.id) {
           return;
         }
-        // Charts keep their order, so new ones' results move to the ids the server gave them.
-        const before = chartsOf(meta.arg.draft);
-        chartsOf(payload).forEach((saved, i) => {
-          const id = before[i]?.id;
-          const run = id && state.runs[id];
-          if (id && run && saved.id !== id) {
-            state.runs[saved.id] = run;
-            delete state.runs[id];
-          }
-        });
+        // Charts and links keep their order, so new ones' results move to the ids the server gave them.
+        const moveRuns = (before: { id: string }[], after: { id: string }[]) =>
+          after.forEach((saved, i) => {
+            const id = before[i]?.id;
+            const run = id && state.runs[id];
+            if (id && run && saved.id !== id) {
+              state.runs[saved.id] = run;
+              delete state.runs[id];
+            }
+          });
+        moveRuns(chartsOf(meta.arg.draft), chartsOf(payload));
+        moveRuns(linkedChartsOf(meta.arg.draft), linkedChartsOf(payload));
         state.saved = payload;
         state.draft = null;
       });
@@ -522,6 +620,7 @@ export const {
   chartQueued,
   chartRunStarted,
   chartRunFinished,
+  chartRunDropped,
   chartRunsCancelled,
   documentDescribed,
   documentNamed,

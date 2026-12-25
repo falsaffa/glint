@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { use, type ReactNode } from 'react';
 
-import type { Block } from '../documentSlice';
+import { isLinkedChart, type Block, type LinkBlock } from '../documentSlice';
 import { FigureRow, PageContext } from '../FigureRow';
 import { LinkCard } from '../LinkCard';
 import { blockName } from './nodes';
@@ -51,7 +51,10 @@ function BlockFrame({ node, editor, getPos, children }: Pick<NodeViewProps, 'nod
     }
   };
   return (
-    <NodeViewWrapper className="glint-block-frame" data-kind={block.kind}>
+    <NodeViewWrapper
+      className="glint-block-frame"
+      data-kind={block.kind === 'link' && isLinkedChart(block) ? 'linked-chart' : block.kind}
+    >
       {/* Its tools float over it, as text's do on a dashboard, so the block keeps its size and place. */}
       <Paper withBorder className="glint-block-tools glint-card" p={2} contentEditable={false}>
         <Menu position="bottom-start" returnFocus={false}>
@@ -100,10 +103,15 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
   );
 }
 
-export function LinkView({ node, editor, getPos }: NodeViewProps) {
+export function LinkView({ node, editor, getPos, updateAttributes }: NodeViewProps) {
+  const block = node.attrs.block as LinkBlock;
   return (
     <BlockFrame node={node} editor={editor} getPos={getPos}>
-      <LinkCard block={node.attrs.block as Extract<Block, { kind: 'link' }>} editing />
+      <LinkCard
+        block={block}
+        editing
+        onValues={(fixedValues) => updateAttributes({ block: { ...block, fixedValues } })}
+      />
     </BlockFrame>
   );
 }

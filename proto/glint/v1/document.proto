@@ -172,8 +172,10 @@ message DocumentChart {
   bool can_query = 10;
 }
 
-// LinkCard points to a saved chart, a dashboard, or another document. It's a
-// pointer, not part of the document: nothing is run to show it.
+// LinkCard points to a saved chart, a dashboard, or another document. A
+// dashboard or document shows as a card. A chart is shown whole, run as it's
+// saved now, to each reader who can open it: unlike a document chart, it
+// changes when its owner changes it, and it's gone when it's deleted.
 message LinkCard {
   LinkKind kind = 1;
   // The item's id. Empty when it was deleted.
@@ -181,6 +183,11 @@ message LinkCard {
   // What the caller may see of the item. Filled in by the server, and
   // ignored when saving.
   LinkTarget target = 3;
+  // For a chart: values for its filters, each named by its filter_id, that
+  // it's always shown with here, as a document chart's fixed values are.
+  // Readers can't change them. Empty for a caller who can't open the chart,
+  // and then kept as they are when the caller saves.
+  repeated DashboardFilterValue fixed_values = 4;
 }
 
 enum LinkKind {
@@ -198,8 +205,16 @@ message LinkTarget {
   string description = 3;
   // Empty when the item was shared with the caller on its own.
   string folder_name = 4;
-  // A chart's type, such as "line", for its picture.
+  // A chart's type, such as "line".
   string chart_type = 5;
+  // A chart's config as JSON, in any version from 1 to the latest, to draw
+  // it with. Its SQL is never sent: RunChart runs it.
+  string config = 6 [(chart_config) = true];
+  // A chart's filters, to name its fixed values and to choose them.
+  repeated ChartFilter filters = 7;
+  // A chart's database connection, for its time zone. Empty if it was
+  // deleted, and then the chart can't run.
+  string connection_id = 8;
 }
 
 enum LinkState {

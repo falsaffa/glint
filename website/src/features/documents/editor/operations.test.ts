@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { Block } from '../documentSlice';
 import { textExtensions } from './extensions';
 import { LinkNode, linkNode, RowNode } from './nodes';
-import { duplicateBlock, emptyLineAt, insertBlock, moveBlock, removeBlock, selectedBlock } from './operations';
+import { duplicateBlock, emptyLineAt, insertBlock, moveBlock, removeBlock, selectedBlock, writeAtEnd } from './operations';
 
 let editor: Editor;
 afterEach(() => editor.destroy());
@@ -14,7 +14,17 @@ const card = (id: string): Block => ({
   id,
   target: 'chart',
   targetId: `chart-${id}`,
-  shown: { state: 'open', name: `Card ${id}`, description: '', folderName: '', chartType: '' },
+  shown: {
+    state: 'open',
+    name: `Card ${id}`,
+    description: '',
+    folderName: '',
+    chartType: '',
+    config: '',
+    filters: [],
+    connectionId: null,
+  },
+  fixedValues: [],
 });
 
 const line = (text?: string): JSONContent =>
@@ -93,4 +103,25 @@ test('a duplicate goes below its block with an id of its own, and removing takes
   removeBlock(editor, copy);
   removeBlock(editor, startOf(1));
   expect(outline().filter(Boolean)).toEqual(['One']);
+});
+
+test('writing at the end goes on an empty last line, adding one only if there is none', () => {
+  const cursorIsLast = () =>
+    expect(editor.state.selection.$from.pos).toBe(editor.state.doc.content.size - 1);
+
+  editorWith(line('Words'));
+  editor.commands.setTextSelection(1);
+  writeAtEnd(editor);
+  expect(outline()).toEqual(['Words', '']);
+  cursorIsLast();
+
+  writeAtEnd(editor);
+  expect(outline()).toEqual(['Words', '']);
+  cursorIsLast();
+  editor.destroy();
+
+  editorWith(line('Words'), block(card('a')));
+  writeAtEnd(editor);
+  expect(outline()).toEqual(['Words', '[a]', '']);
+  cursorIsLast();
 });
