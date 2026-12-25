@@ -8,6 +8,7 @@ Read before starting work:
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
   - Name new specs by the time they were made, in UTC, never with the next serial number: `20261223153000-saved-views.md`, made with `make spec`. Several branches can then add specs at once without clashing. `001` to `013` keep their names, and `make lint` enforces the rest.
   - Refer to a spec by its title, linked to its file. Don't put a number in its heading.
+- `docs/releases/`: what's different in each version, and the pending notes for the next. See its README before writing one
 - `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Read it before changing the UI
 
 ## Commands
@@ -25,13 +26,15 @@ Read before starting work:
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
 | `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
-| `make check` | Run `make lint`, `make test`, `make e2e`, and `make screenshots` |
+| `make check` | Check that the branch has a release note, then run `make lint`, `make test`, `make e2e`, and `make screenshots` |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
 | `make analysis-accuracy` | Measure how often Analyze's range holds the next value, on made-up charts |
 | `make answers` | Measure how much context helps Claude answer right, on a made-up company. It holds 100 conversations with Claude, so ask before running it. `ANSWERS_RUNS=1 ANSWERS_ONLY=customers,sales` runs fewer |
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
+| `make release-note name=saved-views` | Add a pending release note named by the current time |
+| `make release version=0.1.0` | Combine the pending release notes into `docs/releases/0.1.0.md`. Only when asked |
 | `make image` | Build the Docker image |
 
 ## Layout
@@ -77,6 +80,7 @@ Read before starting work:
 - Never store or log rows from a customer's database.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
+- Every branch adds a release note, made with `make release-note`, or updates the pending one it continues. It says what's different for the people who use or run Glint, and is written for the public: no customers, people, or internal addresses. Changes they wouldn't notice are `internal`. See `docs/releases/README.md`.
 - Each build step gets its own branch. `make check` must pass before it's done. Everything runs locally: there's no CI, so don't add any without being asked.
 
 ## End-to-end tests
