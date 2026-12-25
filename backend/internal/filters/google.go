@@ -43,8 +43,7 @@ func findGoogle(sql string, tables Tables) Result {
 	}
 	f := &googleFinder{sql: sql, tables: tables}
 	f.query(root.Child("Query"), googleScope{key: "main", place: "main query"})
-	slices.SortFunc(f.targets, func(a, b Target) int { return cmp.Compare(a.Conditions[0].Start, b.Conditions[0].Start) })
-	return Result{Targets: f.targets}
+	return Result{Targets: inOrder(f.targets)}
 }
 
 var googleComments = regexp.MustCompile(`(?s)/\*.*?\*/|(--|#)[^\n]*`)
@@ -162,6 +161,7 @@ func (f *googleFinder) selects(sel, orderBy *node, sc googleScope) {
 	if having := sel.Child("Having"); having != nil {
 		f.clause(sc, "having", sc.place+", in HAVING", having)
 	}
+	f.grains(sel, orderBy, sc)
 
 	// Subqueries elsewhere, such as WHERE id IN (SELECT …), numbered in order.
 	var found []*node

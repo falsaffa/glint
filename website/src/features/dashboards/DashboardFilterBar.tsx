@@ -16,7 +16,7 @@ import { useCallback, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { ClearHalf } from '../filters/ClearHalf';
 import { textOptions } from '../filters/options';
-import { describeChoice, kindNames, type FilterChoice } from '../filters/value';
+import { describeChoice, filterNames, kindNames, type FilterChoice } from '../filters/value';
 import { ListOpenContext, useListOpen, ValuePicker } from '../filters/ValuePicker';
 import {
   currentValue,
@@ -254,7 +254,7 @@ function Settings({
   return (
     <Stack gap="sm" miw={340} maw={460}>
       <Text fw={600} size="sm">
-        {kindNames[filter.kind]} filter
+        {filterNames[filter.kind]}
       </Text>
       <TextInput
         size="xs"
@@ -275,8 +275,8 @@ function Settings({
       </Group>
       {choices.length === 0 ? (
         <Text size="xs" c="dimmed">
-          No chart on the dashboard has a {kindNames[filter.kind].toLowerCase()} filter. Add one in a chart’s editor,
-          under Filters.
+          No chart on the dashboard has a {filterNames[filter.kind].toLowerCase()}. Add one in a chart’s editor, under
+          Filters.
         </Text>
       ) : (
         <Stack gap={6} mah={200} style={{ overflowY: 'auto' }}>

@@ -117,6 +117,7 @@ func (f *finder) selectStmt(stmt *pg.SelectStmt, sc scope) {
 
 	f.clause(sc, "where", sc.place, stmt.WhereClause)
 	f.clause(sc, "having", sc.place+", in HAVING", stmt.HavingClause)
+	f.grains(stmt, sc)
 
 	// Subqueries elsewhere, such as WHERE id IN (SELECT …), numbered in order.
 	var links []*pg.SubLink

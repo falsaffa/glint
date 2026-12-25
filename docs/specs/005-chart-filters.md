@@ -243,6 +243,8 @@ Chart Filters store names and targets. Changed values live in the page's address
 - **Linking filters** across the charts on a document, so one date picker changes them all
 - Permissions on who can change a filter's value
 
+Since built: the unit that a chart groups time by, such as the month in `date_trunc('month', created_at)`, is found and changed in the same way. See [Time grain](20261225152618-time-grain.md).
+
 ## Acceptance Criteria
 
 - [x] The server finds time conditions in the main query, CTEs, subqueries, `UNION` parts, `JOIN … ON`, and `HAVING`, and says where each one is.
