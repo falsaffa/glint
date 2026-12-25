@@ -1,17 +1,16 @@
-import { AccordionChevron, Anchor, Badge, Box, Button, Group, Paper, Popover, Text, Tooltip } from '@mantine/core';
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Anchor, Badge, Box, Group, Paper, Text, Tooltip } from '@mantine/core';
+import { use, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { LinkIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { ChartBody, openConfig } from '../dashboards/DashboardBox';
-import { ClearHalf } from '../filters/ClearHalf';
 import { savedTextOptions } from '../filters/options';
-import { describeChoice, encodeChoice, type FilterChoice } from '../filters/value';
-import { ListOpenContext, useListOpen, ValuePicker } from '../filters/ValuePicker';
+import { encodeChoice } from '../filters/value';
 import type { ChartFilter } from '../query/querySlice';
 import { chartRunDropped, fixedInWords, valuesStillUsed, type FixedValue, type LinkBlock } from './documentSlice';
 import { PageContext } from './FigureRow';
+import { ValueChips } from './ValueChips';
 
 /** How tall a linked chart's box is: a row's own height, to start. */
 export const linkedHeight = 360;
@@ -48,6 +47,8 @@ export function LinkedChart({
   const config = useMemo(() => openConfig(shown.config), [shown.config]);
   const values = valuesStillUsed({ filters: shown.filters, fixedValues: block.fixedValues });
   const words = fixedInWords({ filters: shown.filters, fixedValues: values });
+  // A text filter offers the values the saved chart's columns hold.
+  const loadOptions = useCallback((filter: ChartFilter) => savedTextOptions(targetId, filter.targets), [targetId]);
   const box = useRef<HTMLElement>(null);
   const { connectionId } = shown;
 
@@ -127,7 +128,14 @@ export function LinkedChart({
           </Text>
         )}
         {onValues ? (
-          <ValueChips chartId={targetId} filters={shown.filters} values={values} onChange={onValues} />
+          <ValueChips
+            label="Values for the linked chart’s filters"
+            filters={shown.filters}
+            values={values}
+            unset="As saved"
+            loadOptions={loadOptions}
+            onChange={onValues}
+          />
         ) : (
           words && (
             <Text size="xs" c="dimmed" truncate="end" title={words}>
@@ -150,109 +158,5 @@ export function LinkedChart({
         </Box>
       </Paper>
     </Box>
-  );
-}
-
-/** The linked chart's filters, while editing: the values chosen are kept with the link. */
-function ValueChips({
-  chartId,
-  filters,
-  values,
-  onChange,
-}: {
-  chartId: string;
-  filters: ChartFilter[];
-  values: FixedValue[];
-  onChange: (values: FixedValue[]) => void;
-}) {
-  if (filters.length === 0) {
-    return null;
-  }
-  const choose = (filterId: string, value: FilterChoice | null) =>
-    onChange([...values.filter((v) => v.filterId !== filterId), ...(value ? [{ filterId, value }] : [])]);
-  return (
-    <Group gap="xs" mt={4} role="group" aria-label="Values for the linked chart’s filters">
-      {filters.map((filter) => (
-        <ValueChip
-          key={filter.id}
-          chartId={chartId}
-          filter={filter}
-          value={values.find((v) => v.filterId === filter.id)?.value ?? null}
-          onChange={(value) => choose(filter.id, value)}
-        />
-      ))}
-    </Group>
-  );
-}
-
-function ValueChip({
-  chartId,
-  filter,
-  value,
-  onChange,
-}: {
-  chartId: string;
-  filter: ChartFilter;
-  value: FilterChoice | null;
-  onChange: (value: FilterChoice | null) => void;
-}) {
-  const [opened, setOpened] = useState(false);
-  const { closeOnEscape, onListOpen } = useListOpen();
-  const loadOptions = useCallback(() => savedTextOptions(chartId, filter.targets), [chartId, filter.targets]);
-  const name = filter.name.trim() || 'Untitled filter';
-  const text = value ? describeChoice(value) : 'As saved';
-  const own = filter.kind === 'date' ? 'period' : 'value';
-
-  const choose = (next: FilterChoice | null) => {
-    setOpened(false);
-    onChange(next);
-  };
-
-  return (
-    <Button.Group>
-      <Popover
-        opened={opened}
-        onChange={setOpened}
-        position="bottom-start"
-        shadow="md"
-        trapFocus
-        closeOnEscape={closeOnEscape}
-      >
-        <Popover.Target>
-          <Button
-            size="xs"
-            variant={value ? 'light' : 'default'}
-            rightSection={<AccordionChevron size={12} />}
-            onClick={() => setOpened((o) => !o)}
-            aria-label={`${name}: ${text}`}
-            maw={360}
-          >
-            <Text span size="xs" fw={600} mr={4}>
-              {name}:
-            </Text>
-            <Text span size="xs" truncate="end" fs={value ? undefined : 'italic'}>
-              {text}
-            </Text>
-          </Button>
-        </Popover.Target>
-        <Popover.Dropdown>
-          <ListOpenContext.Provider value={onListOpen}>
-            <ValuePicker
-              kind={filter.kind}
-              value={value}
-              loadOptions={filter.kind === 'text' ? loadOptions : undefined}
-              onChange={choose}
-            />
-          </ListOpenContext.Provider>
-        </Popover.Dropdown>
-      </Popover>
-      {value && (
-        <ClearHalf
-          tooltip={`Use the chart’s own ${own}`}
-          label={`Use the chart’s own ${own} for ${name}`}
-          onClear={() => choose(null)}
-        />
-      )}
-    </Button.Group>
   );
 }

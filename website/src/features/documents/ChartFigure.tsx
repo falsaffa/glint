@@ -1,11 +1,14 @@
 import { Anchor, Box, Paper, Text, Tooltip } from '@mantine/core';
-import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { ChartBody, openConfig } from '../dashboards/DashboardBox';
-import { chartRunDropped, fixedInWords, type DocumentChart } from './documentSlice';
+import { textOptions } from '../filters/options';
+import type { ChartFilter } from '../query/querySlice';
+import { chartRunDropped, fixedInWords, type DocumentChart, type FixedValue } from './documentSlice';
 import { asOneParagraph } from './editor/caption';
+import { ValueChips } from './ValueChips';
 
 const Markdown = lazy(() => import('../../components/Markdown'));
 
@@ -22,6 +25,8 @@ interface Props {
   caption?: ReactNode;
   /** Where its title goes, to open it in the chart editor, if it does. */
   to?: string;
+  /** While editing: the values chosen for its filters. Reading, they show in words and can't change. */
+  onValues?: (values: FixedValue[]) => void;
 }
 
 /**
@@ -29,12 +34,17 @@ interface Props {
  * chart, and its caption. Readers can't change the values: they're part of
  * what the document says.
  */
-export function ChartFigure({ chart, height, onNear, caption, to }: Props) {
+export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Props) {
   const run = useAppSelector((s) => s.document.runs[chart.id]);
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   const fixed = fixedInWords(chart);
   const box = useRef<HTMLElement>(null);
-  const { id, connectionId } = chart;
+  const { id, connectionId, sql } = chart;
+  // A text filter offers the values its columns hold, read with the chart's SQL.
+  const loadOptions = useCallback(
+    (filter: ChartFilter) => textOptions(filter.targets.map((target) => ({ connectionId, sql, target }))),
+    [connectionId, sql],
+  );
   const dispatch = useAppDispatch();
   const documentId = useAppSelector((s) => s.document.id);
 
@@ -102,10 +112,22 @@ export function ChartFigure({ chart, height, onNear, caption, to }: Props) {
             </Text>
           </Tooltip>
         )}
-        {fixed && (
-          <Text size="xs" c="dimmed" truncate="end" title={fixed}>
-            {fixed}
-          </Text>
+        {onValues ? (
+          <ValueChips
+            label="Values for the chart’s filters"
+            filters={chart.filters}
+            values={chart.fixedValues}
+            unset="As written"
+            loadOptions={loadOptions}
+            onChange={onValues}
+            offerFixed
+          />
+        ) : (
+          fixed && (
+            <Text size="xs" c="dimmed" truncate="end" title={fixed}>
+              {fixed}
+            </Text>
+          )
         )}
         {/* The chart takes the rest of the box. */}
         <Box pos="relative" flex={1} mt="xs" mih={0}>

@@ -3,7 +3,7 @@ import { createContext, useRef, useState, type KeyboardEvent, type PointerEvent,
 
 import { ChartFigure } from './ChartFigure';
 import { holdStill } from './holdStill';
-import { rowHeights, splits, type Block } from './documentSlice';
+import { rowHeights, splits, type Block, type FixedValue } from './documentSlice';
 import { heightFrom, nextHeight, nextSplit, splitFrom } from './rows';
 
 /** Lines of text stay short enough to read comfortably. */
@@ -29,6 +29,8 @@ export interface RowEditing {
   tools: (index: number) => ReactNode;
   /** A figure's caption, written in place. */
   caption: (index: number) => ReactNode;
+  /** The values chosen for a chart's filters, by its place in the row. */
+  onValues: (index: number, values: FixedValue[]) => void;
 }
 
 /** The gap between two figures, where the line between them is dragged. */
@@ -138,6 +140,7 @@ export function FigureRow({
             onNear={onNear}
             caption={edit?.caption(index)}
             to={opens?.(figure.chart.id)}
+            onValues={edit && ((values) => edit.onValues(index, values))}
           />
         </Box>
       ))}

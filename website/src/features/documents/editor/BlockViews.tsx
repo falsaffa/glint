@@ -298,6 +298,9 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
       );
     },
     tools: (index) => <FigureTools editor={editor} at={at} row={row} index={index} />,
+    // Each value chosen is a step of its own, which Undo takes back.
+    onValues: (index, fixedValues) =>
+      withPos((pos) => changeChart(editor, pos, row.figures[index]!.chart.id, { fixedValues }, { typing: false })),
   };
 
   return (

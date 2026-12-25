@@ -984,6 +984,8 @@ test('a new chart’s date filter starts at the document’s period, moves with 
   await expect(page.getByRole('alert', { name: 'Values that go' })).toContainText(
     'doesn’t have the filter for Feb 1 – Feb 28, 2026 any more',
   );
+  // Once the run without it is done, the only Cancel is the editor's own, not the one that stops a run.
+  await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   // Kept, a relative date says so in the document.
@@ -994,7 +996,20 @@ test('a new chart’s date filter starts at the document’s period, moves with 
   const done = page.getByRole('button', { name: 'Done' });
   await expect(done).not.toHaveAttribute('aria-disabled', 'true');
   await done.click();
-  await expect(figure.getByText('This year, up to today')).toBeVisible();
+
+  // While editing, the chart's filters are chosen on it, and it runs again with what's chosen.
+  const values = figure.getByRole('group', { name: 'Values for the chart’s filters' });
+  await expect(values.getByRole('button', { name: 'Ordered: This year' })).toBeVisible();
+  await expect(values.getByRole('button', { name: `Use Jan 1 – Dec 31, ${year} for Ordered instead` })).toBeVisible();
+  await values.getByRole('button', { name: 'Ordered: This year' }).click();
+  await page.getByLabel('From', { exact: true }).fill('2026-03-01');
+  await page.getByLabel('To', { exact: true }).fill('2026-03-31');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(values.getByRole('button', { name: 'Ordered: Mar 1 – Mar 31, 2026' })).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'West' })).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'East' })).toHaveCount(0);
+  await page.locator('.glint-editor-bar').getByRole('button', { name: 'Undo' }).click();
+  await expect(values.getByRole('button', { name: 'Ordered: This year' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);

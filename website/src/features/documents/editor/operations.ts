@@ -200,8 +200,17 @@ export function changeRow(
   }
 }
 
-/** Changes one chart in the row at pos, such as its caption as it's typed. */
-export function changeChart(editor: Editor, pos: number, chartId: string, change: Partial<DocumentChart>) {
+/**
+ * Changes one chart in the row at pos, such as its caption as it's typed,
+ * which groups with the typing around it unless typing is false.
+ */
+export function changeChart(
+  editor: Editor,
+  pos: number,
+  chartId: string,
+  change: Partial<DocumentChart>,
+  { typing = true }: { typing?: boolean } = {},
+) {
   changeRow(
     editor,
     pos,
@@ -209,7 +218,7 @@ export function changeChart(editor: Editor, pos: number, chartId: string, change
       ...row,
       figures: row.figures.map((f) => (f.chart.id === chartId ? { ...f, chart: { ...f.chart, ...change } } : f)),
     }),
-    { typing: true },
+    { typing },
   );
 }
 
