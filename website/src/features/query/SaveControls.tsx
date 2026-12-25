@@ -14,12 +14,14 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { AddToDocumentDialog } from '../documents/AddToDocumentDialog';
+import { chartFromEditor } from '../documents/fromEditor';
 import { FolderPicker } from '../folders/FolderPicker';
 import { myFolderOf } from '../folders/tree';
 import { useFolders } from '../folders/useFolders';
@@ -27,7 +29,7 @@ import { hasChanges } from './changes';
 import { changesDiscarded, chartSaved } from './querySlice';
 import { readyToSave, savedFrom } from './saving';
 
-type Dialog = 'new' | 'copy' | 'discard' | 'conflict' | { error: string } | null;
+type Dialog = 'new' | 'copy' | 'discard' | 'conflict' | 'document' | { error: string } | null;
 
 /** Says, at the top of the page, that the chart was saved. */
 function notifySaved(name: string) {
@@ -75,23 +77,47 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
   }
 
   const reason = blocked ?? (saved && nameless ? 'Give the chart a name first.' : null);
+  /** Add to a document…, which takes the chart as it is in the editor, saved or not. */
+  const toDocument = (
+    <Tooltip label={blocked} disabled={!blocked} position="left">
+      <Menu.Item disabled={blocked !== null} onClick={() => setDialog('document')}>
+        Add to a document…
+      </Menu.Item>
+    </Tooltip>
+  );
+  const more = (items: ReactNode, variant?: 'default') => (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <Button px={8} variant={variant} aria-label="More ways to save" disabled={busy}>
+          ▾
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>{items}</Menu.Dropdown>
+    </Menu>
+  );
   let controls;
   if (!saved) {
     controls = (
-      <Tooltip label={reason} disabled={!reason}>
-        {/* Disabled buttons don't show tooltips, so the wrapper does. */}
-        <span>
-          <Button disabled={reason !== null} onClick={() => setDialog('new')}>
-            Save
-          </Button>
-        </span>
-      </Tooltip>
+      <Button.Group>
+        <Tooltip label={reason} disabled={!reason}>
+          {/* Disabled buttons don't show tooltips, so the wrapper does. */}
+          <span>
+            <Button disabled={reason !== null} onClick={() => setDialog('new')}>
+              Save
+            </Button>
+          </span>
+        </Tooltip>
+        {more(toDocument)}
+      </Button.Group>
     );
   } else if (!changed) {
     controls = (
-      <Button variant="default" disabled>
-        Saved
-      </Button>
+      <Button.Group>
+        <Button variant="default" disabled>
+          Saved
+        </Button>
+        {more(toDocument, 'default')}
+      </Button.Group>
     );
   } else {
     controls = (
@@ -111,19 +137,16 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
             Save
           </Button>
         </Tooltip>
-        <Menu position="bottom-end">
-          <Menu.Target>
-            <Button px={8} aria-label="More ways to save" disabled={busy}>
-              ▾
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
+        {more(
+          <>
             <Menu.Item onClick={() => setDialog('discard')}>Discard changes</Menu.Item>
             <Menu.Item disabled={blocked !== null} onClick={() => setDialog('copy')}>
               Save as…
             </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+            <Menu.Divider />
+            {toDocument}
+          </>,
+        )}
       </Button.Group>
     );
   }
@@ -132,6 +155,7 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
   return (
     <>
       {controls}
+      {dialog === 'document' && <AddToDocumentDialog chart={() => chartFromEditor(store.getState())} onClose={close} />}
       {(dialog === 'new' || dialog === 'copy') && (
         <SaveDialog copy={dialog === 'copy'} connectionId={connectionId} onClose={close} />
       )}

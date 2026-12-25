@@ -1,0 +1,121 @@
+import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { DashboardChartSchema } from '../../gen/glint/v1/dashboard_pb';
+import { DocumentSchema, type DocumentBlock } from '../../gen/glint/v1/document_pb';
+import { FolderAccess } from '../../gen/glint/v1/folder_pb';
+import type { ChartFilter } from '../query/querySlice';
+import {
+  addChartToDocument,
+  cantCopy,
+  cantEdit,
+  copyOfDashboardChart,
+  newChart,
+  pendingChart,
+  newRow,
+  valuesThatFit,
+  withoutPending,
+  type Block,
+  type FixedValue,
+} from './documentSlice';
+
+const api = vi.hoisted(() => ({ getDocument: vi.fn(), updateDocument: vi.fn() }));
+vi.mock('../../api/clients', () => ({ chartClient: api, documentClient: api, queryClient: api }));
+
+beforeEach(() => {
+  api.getDocument.mockReset();
+  api.updateDocument.mockReset();
+});
+
+const fields = {
+  title: 'Orders',
+  description: '',
+  connectionId: 'c1',
+  sql: 'SELECT 1',
+  config: '{"version":1,"type":"table"}',
+  filters: [] as ChartFilter[],
+};
+
+const text = (id: string, markdown: string) => ({ id, content: { case: 'text', value: { markdown } } }) as DocumentBlock;
+
+function stored(version: bigint, blocks: DocumentBlock[], access = FolderAccess.EDITOR) {
+  return {
+    document: create(DocumentSchema, { id: 'd1', folderId: 'f', name: 'Refunds', version, access, blocks }),
+  };
+}
+
+test('a value fits while its filter is there and of its kind; Any fits every kind', () => {
+  const filters: ChartFilter[] = [
+    { id: 'region', name: 'Region', kind: 'text', targets: ['t'] },
+    { id: 'day', name: 'Day', kind: 'date', targets: ['d'] },
+  ];
+  const values: FixedValue[] = [
+    { filterId: 'region', value: { kind: 'text', values: ['North'], negated: false } },
+    { filterId: 'day', value: { kind: 'text', values: ['Monday'], negated: false } },
+    { filterId: 'gone', value: { kind: 'any' } },
+    { filterId: 'day', value: { kind: 'any' } },
+  ];
+  expect(valuesThatFit(values, filters).map((v) => `${v.filterId}:${v.value.kind}`)).toEqual([
+    'region:text',
+    'day:any',
+  ]);
+});
+
+test('a chart still being made isn’t part of the document, nor a row left empty without it', () => {
+  const made = newChart(fields);
+  const blocks: Block[] = [
+    { kind: 'text', id: 't', markdown: 'Hi' },
+    newRow(pendingChart()),
+    { ...newRow(made), figures: [{ kind: 'chart', chart: made }, { kind: 'chart', chart: pendingChart() }] },
+  ];
+  const shown = withoutPending(blocks);
+  expect(shown.map((b) => b.kind)).toEqual(['text', 'row']);
+  expect(shown[1]!.kind === 'row' && shown[1]!.figures.map((f) => f.chart.id)).toEqual([made.id]);
+});
+
+test('a copy has an id of its own, and a chart whose database can’t be queried isn’t copied', () => {
+  const chart = create(DashboardChartSchema, { id: 'k', title: 'Sales', connectionId: 'c1', canQuery: true });
+  const copy = copyOfDashboardChart(chart);
+  expect(copy.id).not.toBe('k');
+  expect(copy.title).toBe('Sales');
+  expect(copy.caption).toBe('');
+  expect(() => copyOfDashboardChart({ ...chart, canQuery: false })).toThrow(cantCopy);
+});
+
+test('a chart is added at the end of a document, and added again to what someone else saved meanwhile', async () => {
+  const chart = newChart(
+    { ...fields, filters: [{ id: 'region', name: 'Region', kind: 'text', targets: ['t'] }] },
+    [{ filterId: 'region', value: { kind: 'text', values: ['North'], negated: false } }],
+  );
+  api.getDocument
+    .mockResolvedValueOnce(stored(3n, [text('a', 'Intro')]))
+    .mockResolvedValueOnce(stored(4n, [text('a', 'Intro'), text('b', 'Theirs')]));
+  api.updateDocument
+    .mockRejectedValueOnce(new ConnectError('changed', Code.Aborted))
+    .mockResolvedValueOnce(stored(5n, []));
+  await addChartToDocument('d1', chart);
+  expect(api.updateDocument).toHaveBeenCalledTimes(2);
+  const { version, input } = api.updateDocument.mock.calls[1]![0] as {
+    version: bigint;
+    input: { blocks: { content: { case: string; value: { figures?: { content: { value: object } }[] } } }[] };
+  };
+  expect(version).toBe(4n);
+  expect(input.blocks.map((b) => b.content.case)).toEqual(['text', 'text', 'row']);
+  expect(input.blocks[2]!.content.value.figures![0]!.content.value).toMatchObject({
+    id: chart.id,
+    title: 'Orders',
+    fixedValues: [{ filterId: 'region' }],
+  });
+});
+
+test('a chart isn’t added to a document that can only be read, nor twice after another conflict', async () => {
+  api.getDocument.mockResolvedValue(stored(3n, [], FolderAccess.VIEWER));
+  await expect(addChartToDocument('d1', newChart(fields))).rejects.toThrow(cantEdit);
+  expect(api.updateDocument).not.toHaveBeenCalled();
+
+  api.getDocument.mockResolvedValue(stored(3n, []));
+  api.updateDocument.mockRejectedValue(new ConnectError('changed', Code.Aborted));
+  await expect(addChartToDocument('d1', newChart(fields))).rejects.toThrow();
+  expect(api.updateDocument).toHaveBeenCalledTimes(2);
+});

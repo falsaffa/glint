@@ -117,24 +117,35 @@ interface FiltersState {
 
 const noFilters: FiltersState = { list: [], values: {}, found: null, finding: null, off: [], order: [] };
 
-/** A chart on a dashboard, being changed in the editor. It's saved with the dashboard, not on its own. */
-export interface DashboardChartEditing {
-  dashboardId: string;
+/** What a chart in the editor belongs to, when it isn't a saved chart of its own. */
+export interface ChartOwner {
+  kind: 'dashboard' | 'document';
+  id: string;
+}
+
+/**
+ * A chart that belongs to a dashboard or a document, being changed in the
+ * editor. It's saved with what it belongs to, not on its own.
+ */
+export interface OwnedChartEditing {
+  owner: ChartOwner;
   /** Null for a chart being added. */
   chartId: string | null;
+  /** A chart being made, with an id already, as a document's new chart has: it opens as a new one does. */
+  fresh?: boolean;
   /** What it was when the editor opened, to tell whether it has changed. */
   original: string;
   /**
-   * Opened from the dashboard as it's viewed, apart from any draft, to save as a
-   * new chart or straight to the dashboard. Otherwise it's from edit mode, and
-   * Done puts it in the draft.
+   * Opened from its dashboard or document as it's read, apart from any draft, to
+   * save as a new chart or straight to its owner. Otherwise it's from edit mode,
+   * and Done puts it in the draft.
    */
   opened: boolean;
 }
 
 interface QueryState {
-  /** Set while the editor is changing a dashboard's chart. */
-  editing: DashboardChartEditing | null;
+  /** Set while the editor is changing a dashboard's or a document's chart. */
+  editing: OwnedChartEditing | null;
   /** Empty until the chart has a name. */
   name: string;
   description: string;
@@ -436,15 +447,15 @@ const querySlice = createSlice({
       runOnOpen: true,
     }),
     /**
-     * Shows one of a dashboard's charts in the editor. Its results from the
-     * dashboard come too, so it needn't run again.
+     * Shows one of a dashboard's or a document's charts in the editor. Its
+     * results from there come too, so it needn't run again.
      */
-    dashboardChartOpened: (
+    ownedChartOpened: (
       _state,
       {
         payload,
       }: PayloadAction<{
-        dashboardId: string;
+        owner: ChartOwner;
         chartId: string | null;
         name: string;
         description: string;
@@ -453,12 +464,13 @@ const querySlice = createSlice({
         draft: ChartDraft | null;
         result: QueryResult | null;
         filters: ChartFilter[];
-        /** Values for its filters to start with, such as the dashboard's own. */
+        /** Values for its filters to start with, such as the dashboard's own, or a document chart's fixed values. */
         values?: Record<string, FilterChoice>;
         opened?: boolean;
+        fresh?: boolean;
       }>,
     ) => {
-      const { dashboardId, chartId, name, description, connectionId, sql, draft, result, filters } = payload;
+      const { owner, chartId, name, description, connectionId, sql, draft, result, filters } = payload;
       const state: QueryState = {
         ...initialState,
         name,
@@ -476,10 +488,16 @@ const querySlice = createSlice({
         },
       };
       if (result && connectionId) {
-        state.outcome = { kind: 'result', id: 'dashboard', sql, result };
+        state.outcome = { kind: 'result', id: owner.kind, sql, result };
         state.ranOn = connectionId;
       }
-      state.editing = { dashboardId, chartId, original: editorSnapshot(state), opened: payload.opened ?? false };
+      state.editing = {
+        owner,
+        chartId,
+        original: editorSnapshot(state),
+        opened: payload.opened ?? false,
+        ...(payload.fresh ? { fresh: true } : {}),
+      };
       return state;
     },
     /** Runs the query again as soon as there's a database, for a chart opened while already loaded. */
@@ -626,7 +644,7 @@ export const {
   connectionChanged,
   chartOpened,
   shownChartOpened,
-  dashboardChartOpened,
+  ownedChartOpened,
   runRequested,
   chartSaved,
   changesDiscarded,

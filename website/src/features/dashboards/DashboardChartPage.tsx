@@ -7,7 +7,7 @@ import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { Workspace } from '../query/QueryPage';
-import { connectionChanged, dashboardChartOpened, editorSnapshot, newChartStarted } from '../query/querySlice';
+import { connectionChanged, editorSnapshot, newChartStarted, ownedChartOpened } from '../query/querySlice';
 import { draftFromStored, readyToSave } from '../query/saving';
 import type { FilterChoice } from '../filters/value';
 import {
@@ -22,8 +22,8 @@ import { DashboardLeaveGuard } from './DashboardLeaveGuard';
 import { OpenedChartControls } from './OpenedChartControls';
 import type { GridBox } from './layout';
 
-/** Why Done can't take the chart back to the dashboard yet, if it can't. */
-function doneBlocked(state: RootState): string | null {
+/** Why Done can't take the chart back to its dashboard or document yet, if it can't. */
+export function doneBlocked(state: RootState, owner: 'dashboard' | 'document' = 'dashboard'): string | null {
   const { query } = state;
   if (!query.name.trim()) {
     return 'Give the chart a title first.';
@@ -40,7 +40,7 @@ function doneBlocked(state: RootState): string | null {
     outcome.sql !== query.sql ||
     query.ranOn !== query.connectionId
   ) {
-    return 'Run the query first, so the dashboard shows what it returns now.';
+    return `Run the query first, so the ${owner} shows what it returns now.`;
   }
   return null;
 }
@@ -87,14 +87,15 @@ export function DashboardChartPage() {
   const source = draft ?? saved;
   const editing = useAppSelector((s) => s.query.editing);
   const connectionId = useAppSelector((s) => s.query.connectionId);
-  const blocked = useAppSelector(doneBlocked);
+  const blocked = useAppSelector((s) => doneBlocked(s));
   const { items, error } = useConnections();
   const role = useRole();
 
   const chart = isNew ? null : (source?.charts.find((c) => c.id === chartId) ?? null);
   const run = useAppSelector((s) => (chart ? s.dashboard.runs[chart.id] : undefined));
   const open =
-    editing?.dashboardId === dashboardId &&
+    editing?.owner.kind === 'dashboard' &&
+    editing.owner.id === dashboardId &&
     editing.chartId === (isNew ? null : chartId) &&
     editing.opened === opened;
   const config = chart?.config;
@@ -141,8 +142,8 @@ export function DashboardChartPage() {
     const { dashboard } = store.getState();
     const run = chart ? dashboard.runs[chart.id] : undefined;
     dispatch(
-      dashboardChartOpened({
-        dashboardId,
+      ownedChartOpened({
+        owner: { kind: 'dashboard', id: dashboardId },
         chartId: isNew ? null : chartId,
         name: chart?.title ?? '',
         description: chart?.description ?? '',

@@ -2,7 +2,8 @@ import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
 
-import type { Block } from '../documentSlice';
+import { splits, type Block, type DocumentChart, type Figure, type RowBlock } from '../documentSlice';
+import type { Side } from '../rows';
 import { freshCopy, linkNode, rowNode } from './nodes';
 
 /*
@@ -131,4 +132,192 @@ export function writeAtEnd(editor: Editor) {
   editor.view.dispatch(step(tr));
   // At once, so that what's typed straight after goes there.
   editor.view.focus();
+}
+
+/** The row that starts at pos, if one does. */
+function rowAt(editor: Editor, pos: number) {
+  const found = blockAt(editor, pos);
+  return found && found.node.type.name === rowNode ? { ...found, row: found.node.attrs.block as RowBlock } : null;
+}
+
+const rowNodeFor = (editor: Editor, row: RowBlock) => editor.schema.nodes[rowNode]!.create({ block: row });
+
+/** Where the row with this id starts, if it's in the document. */
+export function rowPos(editor: Editor, rowId: string): number | null {
+  let at: number | null = null;
+  editor.state.doc.forEach((child, offset) => {
+    if (child.type.name === rowNode && (child.attrs.block as RowBlock).id === rowId) {
+      at = offset;
+    }
+  });
+  return at;
+}
+
+/** The row above the one at pos, if the block above is a row, with where it starts. */
+function rowAbove(editor: Editor, pos: number) {
+  const found = blockAt(editor, pos);
+  if (!found || found.index === 0) {
+    return null;
+  }
+  const above = editor.state.doc.child(found.index - 1);
+  return above.type.name === rowNode ? rowAt(editor, pos - above.nodeSize) : null;
+}
+
+/** How many charts the document holds, those being made in the chart editor left out. */
+export function chartCount(editor: Editor): number {
+  let count = 0;
+  editor.state.doc.forEach((child) => {
+    if (child.type.name === rowNode) {
+      count += (child.attrs.block as RowBlock).figures.filter((f) => !f.chart.pending).length;
+    }
+  });
+  return count;
+}
+
+/** Changes what the row at pos holds, as one step, bringing it into view, as adding or removing a block does. */
+function replaceRow(editor: Editor, pos: number, change: (row: RowBlock) => RowBlock) {
+  const found = rowAt(editor, pos);
+  if (found) {
+    editor.view.dispatch(step(editor.state.tr.setNodeMarkup(pos, undefined, { block: change(found.row) })));
+  }
+}
+
+/**
+ * Changes the row at pos, such as its split or its height, as a step of its
+ * own. The page stays where it is: the cursor may be anywhere else. Typing, as
+ * in a caption, joins the step before it, as typing text does.
+ */
+export function changeRow(
+  editor: Editor,
+  pos: number,
+  change: (row: RowBlock) => RowBlock,
+  { typing = false }: { typing?: boolean } = {},
+) {
+  const found = rowAt(editor, pos);
+  if (found) {
+    const tr = editor.state.tr.setNodeMarkup(pos, undefined, { block: change(found.row) });
+    editor.view.dispatch(typing ? tr : closeHistory(tr));
+  }
+}
+
+/** Changes one chart in the row at pos, such as its caption as it's typed. */
+export function changeChart(editor: Editor, pos: number, chartId: string, change: Partial<DocumentChart>) {
+  changeRow(
+    editor,
+    pos,
+    (row) => ({
+      ...row,
+      figures: row.figures.map((f) => (f.chart.id === chartId ? { ...f, chart: { ...f.chart, ...change } } : f)),
+    }),
+    { typing: true },
+  );
+}
+
+/** Puts a chart beside the one in the row at pos, if the row has room, half and half. */
+export function addBeside(editor: Editor, pos: number, chart: DocumentChart, side: Side = 'right') {
+  const found = rowAt(editor, pos);
+  if (!found || found.row.figures.length >= 2) {
+    return;
+  }
+  replaceRow(editor, pos, (row) => {
+    if (row.figures.length >= 2) {
+      return row;
+    }
+    const figure: Figure = { kind: 'chart', chart };
+    return { ...row, split: splits.start, figures: side === 'left' ? [figure, ...row.figures] : [...row.figures, figure] };
+  });
+}
+
+/** Takes a figure out of its row. The last one in a row takes the row with it. */
+export function removeFigure(editor: Editor, pos: number, index: number) {
+  const found = rowAt(editor, pos);
+  if (!found) {
+    return;
+  }
+  if (found.row.figures.length <= 1) {
+    removeBlock(editor, pos);
+    return;
+  }
+  replaceRow(editor, pos, (row) => ({ ...row, figures: row.figures.filter((_, i) => i !== index) }));
+}
+
+/**
+ * Gives a figure a row of its own, with the same height. The left one goes
+ * above what's left of the row, and the right one below, so they read in the
+ * same order. Returns where the figure's new row is.
+ */
+export function figureToOwnRow(editor: Editor, pos: number, index: number): number | null {
+  const found = rowAt(editor, pos);
+  if (!found || found.row.figures.length < 2) {
+    return null;
+  }
+  const { row } = found;
+  const own: RowBlock = { ...row, id: crypto.randomUUID(), split: splits.start, figures: [row.figures[index]!] };
+  const rest: RowBlock = { ...row, figures: row.figures.filter((_, i) => i !== index) };
+  const nodes = index === 0 ? [rowNodeFor(editor, own), rowNodeFor(editor, rest)] : [rowNodeFor(editor, rest), rowNodeFor(editor, own)];
+  const tr = editor.state.tr.replaceWith(pos, pos + found.node.nodeSize, nodes);
+  const at = index === 0 ? pos : pos + nodes[0]!.nodeSize;
+  tr.setSelection(NodeSelection.create(tr.doc, at));
+  editor.view.dispatch(step(tr));
+  return at;
+}
+
+/** Where the row at pos can send a figure up to: the row above, if it's there and holds one figure. */
+export function canGoBesideAbove(editor: Editor, pos: number): boolean {
+  const above = rowAbove(editor, pos);
+  return above !== null && above.row.figures.length === 1;
+}
+
+/** Moves a figure into the row above, beside the one there, on its right. */
+export function figureBesideAbove(editor: Editor, pos: number, index: number) {
+  const above = rowAbove(editor, pos);
+  if (above && above.row.figures.length === 1) {
+    const abovePos = pos - above.node.nodeSize;
+    moveFigure(editor, { pos, index }, { pos: abovePos, side: 'right' });
+  }
+}
+
+/**
+ * Moves a figure to a side of another row, beside its figure, or to the other
+ * side of its own, all as one step. A row it leaves empty goes.
+ */
+export function moveFigure(editor: Editor, from: { pos: number; index: number }, to: { pos: number; side: Side }) {
+  const source = rowAt(editor, from.pos);
+  const target = rowAt(editor, to.pos);
+  const figure = source?.row.figures[from.index];
+  if (!source || !target || !figure) {
+    return;
+  }
+  let tr = editor.state.tr;
+  if (from.pos === to.pos) {
+    const { row } = source;
+    const now: Side = from.index === 0 ? 'left' : 'right';
+    if (row.figures.length < 2 || now === to.side) {
+      return;
+    }
+    // Each keeps its width, on the other side.
+    tr = tr.setNodeMarkup(from.pos, undefined, { block: { ...row, split: 12 - row.split, figures: [...row.figures].reverse() } });
+  } else {
+    if (target.row.figures.length >= 2) {
+      return;
+    }
+    const joined: RowBlock = {
+      ...target.row,
+      split: splits.start,
+      figures: to.side === 'left' ? [figure, ...target.row.figures] : [...target.row.figures, figure],
+    };
+    const left = source.row.figures.filter((_, i) => i !== from.index);
+    const changeSource = (t: Transaction) =>
+      left.length === 0
+        ? t.delete(from.pos, from.pos + source.node.nodeSize)
+        : t.setNodeMarkup(from.pos, undefined, { block: { ...source.row, figures: left } });
+    // The later one first, so that the earlier one is still where it was.
+    tr =
+      from.pos > to.pos
+        ? changeSource(tr).setNodeMarkup(to.pos, undefined, { block: joined })
+        : changeSource(tr.setNodeMarkup(to.pos, undefined, { block: joined }));
+    const at = from.pos < to.pos && left.length === 0 ? to.pos - source.node.nodeSize : to.pos;
+    tr.setSelection(NodeSelection.create(tr.doc, at));
+  }
+  editor.view.dispatch(step(tr));
 }

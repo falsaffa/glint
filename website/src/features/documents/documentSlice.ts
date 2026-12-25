@@ -5,7 +5,11 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 
 import { chartClient, documentClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
+import {
+  DashboardFilterValueSchema,
+  type DashboardChart,
+  type DashboardFilterValue,
+} from '../../gen/glint/v1/dashboard_pb';
 import { FilterValueSchema, type ChartFilter as ChartFilterMessage } from '../../gen/glint/v1/filter_pb';
 import {
   LinkKind,
@@ -23,8 +27,8 @@ import {
   kindToProto,
   type FilterChoice,
 } from '../filters/value';
-import { accessFromProto, type Access } from '../folders/foldersSlice';
-import type { ChartFilter } from '../query/querySlice';
+import { accessFromProto, atLeast, type Access } from '../folders/foldersSlice';
+import type { ChartFilter, QueryResult } from '../query/querySlice';
 
 /** A value for one of a chart's own filters, kept in the document. */
 export interface FixedValue {
@@ -49,9 +53,74 @@ export interface DocumentChart {
   fixedValues: FixedValue[];
   /** False when the user can't query its database, so its SQL can't change. */
   canQuery?: boolean;
+  /**
+   * A new chart still being made in the chart editor. Until Done it isn't part
+   * of the document: it's neither shown nor saved, and Cancel leaves it out.
+   */
+  pending?: boolean;
 }
 
 export type Figure = { kind: 'chart'; chart: DocumentChart };
+
+export type RowBlock = Extract<Block, { kind: 'row' }>;
+
+/** The most charts a document holds. */
+export const maxCharts = 50;
+/** A row's heights, in pixels: from 200 to 800 in steps of 40, starting at 360. */
+export const rowHeights = { min: 200, max: 800, step: 40, start: 360 } as const;
+/** The left figure's share of a row, in twelfths: a quarter to three quarters, half and half to start. */
+export const splits = { min: 3, max: 9, start: 6 } as const;
+
+/** What a chart is, apart from where it is in the document: what's copied in, or comes back from the editor. */
+export type ChartFields = Pick<DocumentChart, 'title' | 'description' | 'connectionId' | 'sql' | 'config' | 'filters'> & {
+  canQuery?: boolean;
+};
+
+/** A chart of the document's own, with an id of its own, so that a copy never shares one. */
+export const newChart = (fields: ChartFields, fixedValues: FixedValue[] = []): DocumentChart => ({
+  id: crypto.randomUUID(),
+  caption: '',
+  fixedValues,
+  ...fields,
+});
+
+/** A new chart for the chart editor to make. */
+export const pendingChart = (): DocumentChart => ({
+  ...newChart({ title: '', description: '', connectionId: null, sql: '', config: '', filters: [] }),
+  pending: true,
+});
+
+/** A row of its own for a chart, taking its whole width. */
+export const newRow = (chart: DocumentChart): RowBlock => ({
+  kind: 'row',
+  id: crypto.randomUUID(),
+  height: rowHeights.start,
+  split: splits.start,
+  figures: [{ kind: 'chart', chart }],
+});
+
+/** The blocks as they read: charts still being made in the editor aren't there yet, nor a row left empty without them. */
+export function withoutPending(blocks: Block[]): Block[] {
+  return blocks.flatMap((b) => {
+    if (b.kind !== 'row' || !b.figures.some((f) => f.chart.pending)) {
+      return [b];
+    }
+    const figures = b.figures.filter((f) => !f.chart.pending);
+    return figures.length ? [{ ...b, figures }] : [];
+  });
+}
+
+/** Every chart in the document, those still being made too, as the chart editor finds them. */
+export const allChartsOf = (d: Document): DocumentChart[] =>
+  d.blocks.flatMap((b) => (b.kind === 'row' ? b.figures.map((f) => f.chart) : []));
+
+/** The values that still fit the chart's filters: one whose filter is gone, or is of another kind now, doesn't. */
+export function valuesThatFit(values: FixedValue[], filters: ChartFilter[]): FixedValue[] {
+  return values.filter(({ filterId, value }) => {
+    const filter = filters.find((f) => f.id === filterId);
+    return filter !== undefined && (value.kind === 'any' || value.kind === filter.kind);
+  });
+}
 
 export type LinkTargetKind = 'chart' | 'dashboard' | 'document';
 
@@ -238,9 +307,8 @@ export function fromMessage(d: DocumentMessage): Document {
   };
 }
 
-/** Every chart in a document, in reading order. */
-export const chartsOf = (d: Document): DocumentChart[] =>
-  d.blocks.flatMap((b) => (b.kind === 'row' ? b.figures.map((f) => f.chart) : []));
+/** Every chart in a document, in reading order. One still being made in the chart editor isn't part of it yet. */
+export const chartsOf = (d: Document): DocumentChart[] => allChartsOf(d).filter((c) => !c.pending);
 
 export type LinkBlock = Extract<Block, { kind: 'link' }>;
 
@@ -343,15 +411,14 @@ function blockToInput(b: Block) {
 }
 
 /** What saving sends: everything people write, without what the server works out, such as a link card's item. */
+/** The blocks as they're saved. Text with nothing in it isn't kept, nor a chart the editor didn't finish. */
+const blocksToInput = (blocks: Block[]) =>
+  withoutPending(blocks)
+    .filter((b) => b.kind !== 'text' || b.markdown.trim())
+    .map(blockToInput);
+
 export function toInput({ name, description, period, tags, blocks }: Document) {
-  return {
-    name,
-    description,
-    period: period ?? undefined,
-    tags,
-    // Text with nothing in it isn't kept.
-    blocks: blocks.filter((b) => b.kind !== 'text' || b.markdown.trim()).map(blockToInput),
-  };
+  return { name, description, period: period ?? undefined, tags, blocks: blocksToInput(blocks) };
 }
 
 /** What saving would send, as text to compare. Each change makes a new document, so it's worked out once for each. */
@@ -374,6 +441,105 @@ export function hasDocumentChanges({ saved, draft }: DocumentState): boolean {
 export function isSavedAsIs({ saved }: DocumentState, chart: DocumentChart): boolean {
   const was = saved && chartsOf(saved).find((c) => c.id === chart.id);
   return !!was && JSON.stringify(chartToInput(was)) === JSON.stringify(chartToInput(chart));
+}
+
+/** Said when a chart's database can't be queried by the person copying it, so it can't be the document's. */
+export const cantCopy = 'You can’t query this chart’s database, so it can’t be copied. Ask an admin for Can query on it.';
+
+/**
+ * A copy of a saved chart, for the document: its database, SQL, config,
+ * title, description, and filters as they are now. From then on the two are
+ * apart. Throws what to say if it can't be copied.
+ */
+export async function copyOfSavedChart(chartId: string): Promise<DocumentChart> {
+  let chart;
+  try {
+    ({ chart } = await chartClient.getChart({ id: chartId }));
+  } catch (error) {
+    throw new Error(errorMessage(error), { cause: error });
+  }
+  if (!chart || (chart.connectionId && !chart.canQuery)) {
+    throw new Error(cantCopy);
+  }
+  return newChart({
+    title: chart.name,
+    description: chart.description,
+    connectionId: chart.connectionId || null,
+    sql: chart.sql,
+    config: chart.config,
+    filters: filtersFromMessage(chart.filters),
+    canQuery: chart.canQuery,
+  });
+}
+
+/** A copy of one of a dashboard's charts, for the document, as copyOfSavedChart makes one of a saved chart. */
+export function copyOfDashboardChart(chart: DashboardChart): DocumentChart {
+  if (chart.connectionId && !chart.canQuery) {
+    throw new Error(cantCopy);
+  }
+  return newChart({
+    title: chart.title,
+    description: chart.description,
+    connectionId: chart.connectionId || null,
+    sql: chart.sql,
+    config: chart.config,
+    filters: filtersFromMessage(chart.filters),
+    canQuery: chart.canQuery,
+  });
+}
+
+/** Said when the document chosen to add a chart to can be read, but not changed. */
+export const cantEdit = 'You can open this document but not edit it. Choose another, or ask its owner for Editor.';
+
+/**
+ * Adds a chart at the end of a saved document, in a row of its own, and saves
+ * it. If someone saved the document meanwhile, it's read again and added to
+ * that, once, so that nothing of theirs is lost. Throws what to say if it
+ * can't be added.
+ */
+export async function addChartToDocument(documentId: string, chart: DocumentChart): Promise<Document> {
+  for (let attempt = 0; ; attempt++) {
+    let document: Document;
+    try {
+      const { document: found } = await documentClient.getDocument({ id: documentId });
+      document = fromMessage(found!);
+    } catch (error) {
+      throw new Error(errorMessage(error), { cause: error });
+    }
+    if (!atLeast(document.access, 'editor')) {
+      throw new Error(cantEdit);
+    }
+    if (chartsOf(document).length >= maxCharts) {
+      throw new Error(`This document already holds ${maxCharts} charts, which is as many as a document can.`);
+    }
+    const changed = { ...document, blocks: [...document.blocks, newRow(chart)] };
+    try {
+      const { document: saved } = await documentClient.updateDocument({
+        id: documentId,
+        version: BigInt(document.version),
+        input: toInput(changed),
+      });
+      return fromMessage(saved!);
+    } catch (error) {
+      if (attempt === 0 && ConnectError.from(error).code === Code.Aborted) {
+        continue;
+      }
+      throw new Error(errorMessage(error), { cause: error });
+    }
+  }
+}
+
+/** Makes a new document that holds the chart, in a row of its own. */
+export async function newDocumentWithChart(folderId: string, name: string, chart: DocumentChart): Promise<Document> {
+  try {
+    const { document } = await documentClient.createDocument({
+      folderId,
+      input: { name, blocks: blocksToInput([newRow(chart)]) },
+    });
+    return fromMessage(document!);
+  } catch (error) {
+    throw new Error(errorMessage(error), { cause: error });
+  }
 }
 
 export type SaveFailure = { conflict: boolean; message: string };
@@ -529,6 +695,30 @@ const documentSlice = createSlice({
         state.draft.description = payload;
       }
     },
+    /**
+     * Takes a chart back from the chart editor on Done, new or changed, with
+     * the values chosen there, and the results it ran with if they're the
+     * chart's as the document shows it.
+     */
+    documentChartChanged(
+      state,
+      {
+        payload,
+      }: PayloadAction<{ chartId: string; fields: ChartFields; fixedValues: FixedValue[]; result: QueryResult | null }>,
+    ) {
+      const chart = state.draft && allChartsOf(state.draft).find((c) => c.id === payload.chartId);
+      if (!chart) {
+        return;
+      }
+      Object.assign(chart, payload.fields);
+      chart.fixedValues = valuesThatFit(payload.fixedValues, payload.fields.filters);
+      delete chart.pending;
+      if (payload.result) {
+        state.runs[chart.id] = { kind: 'result', result: payload.result };
+      } else {
+        delete state.runs[chart.id];
+      }
+    },
     /** The body, as the editor has it now. */
     documentWritten(state, { payload }: PayloadAction<Block[]>) {
       if (state.draft) {
@@ -622,6 +812,7 @@ export const {
   chartRunFinished,
   chartRunDropped,
   chartRunsCancelled,
+  documentChartChanged,
   documentDescribed,
   documentNamed,
   documentWritten,

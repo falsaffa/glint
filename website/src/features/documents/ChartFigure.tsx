@@ -1,9 +1,10 @@
 import { Box, Paper, Text, Tooltip } from '@mantine/core';
-import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import { useAppSelector } from '../../store';
 import { ChartBody, openConfig } from '../dashboards/DashboardBox';
 import { fixedInWords, type DocumentChart } from './documentSlice';
+import { asOneParagraph } from './editor/caption';
 
 const Markdown = lazy(() => import('../../components/Markdown'));
 
@@ -16,6 +17,8 @@ interface Props {
   height: number;
   /** Called once, when the chart first comes near the screen. */
   onNear: (chartId: string) => void;
+  /** In place of the caption as it reads, such as the editor for it. */
+  caption?: ReactNode;
 }
 
 /**
@@ -23,7 +26,7 @@ interface Props {
  * chart, and its caption. Readers can't change the values: they're part of
  * what the document says.
  */
-export function ChartFigure({ chart, height, onNear }: Props) {
+export function ChartFigure({ chart, height, onNear, caption }: Props) {
   const run = useAppSelector((s) => s.document.runs[chart.id]);
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   const fixed = fixedInWords(chart);
@@ -50,7 +53,15 @@ export function ChartFigure({ chart, height, onNear }: Props) {
   }, [id, connectionId, onNear]);
 
   return (
-    <Box component="figure" ref={box} m={0} aria-label={chart.title} data-chart-id={chart.id}>
+    <Box
+      component="figure"
+      ref={box}
+      m={0}
+      // An empty caption being written floats under the chart itself, whatever is beside it.
+      pos="relative"
+      aria-label={chart.title}
+      data-chart-id={chart.id}
+    >
       <Paper
         withBorder
         p="sm"
@@ -88,13 +99,13 @@ export function ChartFigure({ chart, height, onNear }: Props) {
           </Box>
         </Box>
       </Paper>
-      {chart.caption && (
+      {caption ?? (chart.caption && (
         <Text component="figcaption" size="sm" c="dimmed" mt="xs">
           <Suspense fallback={chart.caption}>
-            <Markdown text={chart.caption} inline />
+            <Markdown text={asOneParagraph(chart.caption)} inline />
           </Suspense>
         </Text>
-      )}
+      ))}
     </Box>
   );
 }

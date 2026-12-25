@@ -36,6 +36,7 @@ import {
   runUnsavedChart,
   saveDocument,
   toInput,
+  withoutPending,
   type Block,
   type Document,
 } from './documentSlice';
@@ -107,6 +108,18 @@ export function DocumentPage() {
   useEffect(() => {
     const now = { queue: new RunQueue(runningAtOnce), runs: new Set<{ abort: () => void }>() };
     visit.current = now;
+    const stop = () => {
+      now.queue.clear();
+      now.runs.forEach((run) => run.abort());
+      visit.current = null;
+      dispatch(chartRunsCancelled());
+    };
+    // Back from the chart editor, the document is still being written, and its draft stays.
+    // Charts whose runs were cancelled on the way run again as they come near.
+    const { draft, saved } = store.getState().document;
+    if (saved && draft?.id === documentId) {
+      return stop;
+    }
     const opening = dispatch(openDocument(documentId));
     void opening.then((action) => {
       // A new document opens ready to write.
@@ -116,10 +129,7 @@ export function DocumentPage() {
     });
     return () => {
       opening.abort();
-      now.queue.clear();
-      now.runs.forEach((run) => run.abort());
-      visit.current = null;
-      dispatch(chartRunsCancelled());
+      stop();
     };
     // Whether to edit is read once, as the document opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,10 +250,10 @@ export function DocumentPage() {
         )}
         {draft ? (
           // Until the editor has loaded, the document shows as it reads, so nothing moves.
-          <Suspense fallback={<Body blocks={draft.blocks} narrow={narrow} onNear={near} />}>
+          <Suspense fallback={<Body blocks={withoutPending(draft.blocks)} narrow={narrow} onNear={near} />}>
             <DocumentEditor
               documentId={documentId}
-              blocks={draft.blocks}
+              blocks={withoutPending(draft.blocks)}
               onWritten={(blocks: Block[]) => dispatch(documentWritten(blocks))}
               actions={actions}
             />

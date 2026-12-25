@@ -90,7 +90,7 @@ export function runRequest(state: RootState): {
  */
 function savedDashboardChart({ query, dashboard }: RootState): { dashboardId: string; chartId: string } | null {
   const { editing } = query;
-  if (!editing?.chartId || dashboard.saved?.id !== editing.dashboardId) {
+  if (!editing?.chartId || editing.owner.kind !== 'dashboard' || dashboard.saved?.id !== editing.owner.id) {
     return null;
   }
   const chart = dashboard.saved.charts.find((c) => c.id === editing.chartId);
@@ -100,7 +100,7 @@ function savedDashboardChart({ query, dashboard }: RootState): { dashboardId: st
     query.sql === chart.sql &&
     query.connectionId === chart.connectionId &&
     canonicalJson(query.filters.list) === canonicalJson(chart.filters);
-  return same ? { dashboardId: editing.dashboardId, chartId: editing.chartId } : null;
+  return same ? { dashboardId: editing.owner.id, chartId: editing.chartId } : null;
 }
 
 /** Whether each of a filter's targets is in the SQL, when that's known. */

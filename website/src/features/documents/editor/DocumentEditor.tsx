@@ -7,20 +7,40 @@ import { Editor, Extension } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
 import type { SearchResult } from '../../../gen/glint/v1/search_pb';
 import { chartClient } from '../../../api/clients';
 import { errorMessage } from '../../../api/errors';
-import { filtersFromMessage, type Block, type LinkTarget } from '../documentSlice';
+import { CopyChartDialog, type CopyFrom } from '../CopyChartDialog';
+import {
+  filtersFromMessage,
+  maxCharts,
+  newRow,
+  pendingChart,
+  type Block,
+  type DocumentChart,
+  type LinkTarget,
+} from '../documentSlice';
 import { rowWidth } from '../FigureRow';
 import { fromContent, markdownIO, toContent } from './blocks';
 import { LinkView, RowView } from './BlockViews';
+import { ChartActionsContext, type ChartActions } from './chartActions';
 import { textExtensions } from './extensions';
 import { GlintItems, targetKinds } from './GlintItems';
 import { LinkControl } from './LinkControl';
 import { LinkNode, RowNode } from './nodes';
-import { emptyLineAt, insertBlock, moveBlock, selectedBlock, writeAtEnd } from './operations';
+import {
+  addBeside,
+  chartCount,
+  emptyLineAt,
+  insertBlock,
+  moveBlock,
+  rowPos,
+  selectedBlock,
+  writeAtEnd,
+} from './operations';
 
 const labels: Partial<RichTextEditorLabels> = {
   h1ControlLabel: 'Heading',
@@ -162,7 +182,12 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   const [inserting, setInserting] = useState<(Line & { slash: number | null }) | null>(null);
   /** Choosing what a new link card goes to, and the slash to take out when it's added. */
   const [linking, setLinking] = useState<{ slash: number | null } | null>(null);
+  /** Choosing a chart to copy in, beside the one in a row or at the cursor, and the slash to take out. */
+  const [copying, setCopying] = useState<{ from: CopyFrom; besideRow: string | null; slash: number | null } | null>(
+    null,
+  );
   const page = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   const editor = useEditor({
     extensions,
@@ -184,6 +209,37 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
       onWritten(before.current);
     },
   });
+
+  /** Puts a chart beside the one in a row, or where the cursor is, in a row of its own. */
+  const putChart = (chart: DocumentChart, besideRow: string | null, slash: number | null) => {
+    if (!editor) {
+      return;
+    }
+    const pos = besideRow === null ? null : rowPos(editor, besideRow);
+    if (pos !== null) {
+      addBeside(editor, pos, chart);
+    } else {
+      insertBlock(editor, newRow(chart), slash);
+    }
+  };
+
+  const charts = useMemo<ChartActions>(
+    () => ({
+      documentId,
+      // The draft has it at once, as the editor writes each change, so the chart editor finds it there.
+      newChart: (besideRow, slash: number | null = null) => {
+        const chart = pendingChart();
+        putChart(chart, besideRow, slash);
+        void navigate(`/documents/${documentId}/charts/${chart.id}`);
+      },
+      editChart: (chartId) => void navigate(`/documents/${documentId}/charts/${chartId}`),
+      copyChart: (from, besideRow, slash: number | null = null) => setCopying({ from, besideRow, slash }),
+      hasRoom: () => !!editor && chartCount(editor) < maxCharts,
+    }),
+    // putChart reads only the editor, which is the same for the editor's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [documentId, editor, navigate],
+  );
 
   const line = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? lineAt(e) : null) });
   const inTable = useEditorState({ editor, selector: ({ editor: e }) => e?.isActive('table') ?? false });
@@ -246,6 +302,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   const plus = inserting ?? (line && line.left >= plusRoom ? line : null);
 
   return (
+    <ChartActionsContext value={charts}>
     <RichTextEditor
       editor={editor}
       labels={labels}
@@ -314,7 +371,11 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown>
-                  <InsertItems onLinkCard={() => setLinking({ slash: null })} />
+                  <InsertItems
+                    charts={charts}
+                    slash={null}
+                    onLinkCard={() => setLinking({ slash: null })}
+                  />
                 </Menu.Dropdown>
               </Menu>
             </RichTextEditor.Toolbar>
@@ -361,6 +422,9 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             </Menu.Target>
             <Menu.Dropdown>
               <InsertItems
+                charts={charts}
+                slash={inserting?.slash ?? null}
+                onChosen={() => setInserting(null)}
                 onLinkCard={() => {
                   setLinking({ slash: inserting?.slash ?? null });
                   setInserting(null);
@@ -370,6 +434,19 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
           </Menu>
         )}
       </Box>
+      {copying && (
+        <CopyChartDialog
+          from={copying.from}
+          onCopy={(chart) => {
+            setCopying(null);
+            putChart(chart, copying.besideRow, copying.slash);
+          }}
+          onClose={() => {
+            setCopying(null);
+            editor?.commands.focus();
+          }}
+        />
+      )}
       {linking && (
         <LinkCardDialog
           documentId={documentId}
@@ -381,12 +458,52 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
         />
       )}
     </RichTextEditor>
+    </ChartActionsContext>
   );
 }
 
-/** What the Insert menu puts in a document. Charts and images come with their own steps. */
-function InsertItems({ onLinkCard }: { onLinkCard: () => void }) {
-  return <Menu.Item onClick={onLinkCard}>Link to a chart, dashboard, or document…</Menu.Item>;
+/**
+ * What the Insert menu puts in a document: a chart of its own, new or copied,
+ * or a link to something kept elsewhere. Each says which it makes. Images come
+ * with their own step.
+ */
+function InsertItems({
+  charts: actions,
+  slash,
+  onChosen,
+  onLinkCard,
+}: {
+  charts: ChartActions;
+  /** The slash typed to open the menu, to take out with what's put in. */
+  slash: number | null;
+  /** Called first, when an item is chosen. */
+  onChosen?: () => void;
+  onLinkCard: () => void;
+}) {
+  const room = actions.hasRoom();
+  const pick = (act: () => void) => () => {
+    onChosen?.();
+    act();
+  };
+  return (
+    <>
+      <Menu.Label>Chart, the document’s own copy</Menu.Label>
+      {room ? (
+        <>
+          <Menu.Item onClick={pick(() => actions.newChart(null, slash))}>New chart</Menu.Item>
+          <Menu.Item onClick={pick(() => actions.copyChart('chart', null, slash))}>Copy a saved chart…</Menu.Item>
+          <Menu.Item onClick={pick(() => actions.copyChart('dashboard', null, slash))}>
+            Copy a chart from a dashboard…
+          </Menu.Item>
+        </>
+      ) : (
+        <Menu.Item disabled>A document holds at most {maxCharts} charts</Menu.Item>
+      )}
+      <Menu.Divider />
+      <Menu.Label>Link, shown as it is elsewhere</Menu.Label>
+      <Menu.Item onClick={onLinkCard}>Link to a chart, dashboard, or document…</Menu.Item>
+    </>
+  );
 }
 
 /** Chooses what a link card points to. */

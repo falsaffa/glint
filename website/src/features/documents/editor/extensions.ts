@@ -1,8 +1,10 @@
 import { mergeAttributes, type AnyExtension } from '@tiptap/core';
+import { Document } from '@tiptap/extension-document';
 import { Heading } from '@tiptap/extension-heading';
 import { Link } from '@tiptap/extension-link';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { renderTableToMarkdown, Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { marked } from 'marked';
 import StarterKit from '@tiptap/starter-kit';
@@ -44,6 +46,39 @@ function escapeLess(manager: unknown) {
     );
 }
 
+/** Links as the Markdown component has them: web and email addresses, and Glint's own pages. */
+const linkExtension = Link.extend({
+  // An address written on its own stays on its own, rather than becoming [address](address).
+  renderMarkdown(node, h, context) {
+    const href = String(node.attrs?.href ?? '');
+    const text = h.renderChildren(node);
+    // A mark is written around its text, which comes separately.
+    const marked: unknown = context?.meta?.markText;
+    const shown = typeof marked === 'string' ? marked : text;
+    if (shown === href || `mailto:${shown}` === href) {
+      return text;
+    }
+    const title = String(node.attrs?.title ?? '').replace(/["\\]/g, '\\$&');
+    return title ? `[${text}](${href} "${title}")` : `[${text}](${href})`;
+  },
+}).configure({
+  openOnClick: false,
+  autolink: true,
+  linkOnPaste: true,
+  protocols: ['http', 'https', 'mailto'],
+  // Only web and email addresses, and Glint's own pages, are links: as in the Markdown component.
+  isAllowedUri: (url) => /^(https?:|mailto:|\/)/i.test(url),
+  HTMLAttributes: { rel: 'noopener noreferrer', target: null },
+});
+
+/** Markdown in and out, with HTML read as the text it was typed as, and only what could start HTML escaped. */
+const markdownExtension = Markdown.extend({
+  onBeforeCreate(event) {
+    this.parent?.(event);
+    escapeLess(this.editor.markdown);
+  },
+}).configure({ markedOptions: { tokenizer: new NoHTML() } });
+
 /**
  * Only what Markdown can hold: no underline, colors, fonts, or alignment. Text
  * written in the editor then reads back as Markdown exactly, for search and AI
@@ -74,29 +109,7 @@ export const textExtensions: AnyExtension[] = [
       ];
     },
   }),
-  Link.extend({
-    // An address written on its own stays on its own, rather than becoming [address](address).
-    renderMarkdown(node, h, context) {
-      const href = String(node.attrs?.href ?? '');
-      const text = h.renderChildren(node);
-      // A mark is written around its text, which comes separately.
-      const marked: unknown = context?.meta?.markText;
-      const shown = typeof marked === 'string' ? marked : text;
-      if (shown === href || `mailto:${shown}` === href) {
-        return text;
-      }
-      const title = String(node.attrs?.title ?? '').replace(/["\\]/g, '\\$&');
-      return title ? `[${text}](${href} "${title}")` : `[${text}](${href})`;
-    },
-  }).configure({
-    openOnClick: false,
-    autolink: true,
-    linkOnPaste: true,
-    protocols: ['http', 'https', 'mailto'],
-    // Only web and email addresses, and Glint's own pages, are links: as in the Markdown component.
-    isAllowedUri: (url) => /^(https?:|mailto:|\/)/i.test(url),
-    HTMLAttributes: { rel: 'noopener noreferrer', target: null },
-  }),
+  linkExtension,
   TaskList,
   TaskItem.configure({ nested: true }),
   Table.extend({
@@ -106,10 +119,38 @@ export const textExtensions: AnyExtension[] = [
   TableRow,
   TableHeader,
   TableCell,
-  Markdown.extend({
-    onBeforeCreate(event) {
-      this.parent?.(event);
-      escapeLess(this.editor.markdown);
-    },
-  }).configure({ markedOptions: { tokenizer: new NoHTML() } }),
+  markdownExtension,
+];
+
+/** The most characters a caption holds. */
+export const maxCaption = 1000;
+
+/**
+ * A caption: one paragraph, with only bold, italic, code, and links, which is
+ * all the Markdown component shows of one.
+ */
+export const captionExtensions: AnyExtension[] = [
+  StarterKit.configure({
+    document: false,
+    heading: false,
+    blockquote: false,
+    bulletList: false,
+    orderedList: false,
+    listItem: false,
+    listKeymap: false,
+    codeBlock: false,
+    horizontalRule: false,
+    hardBreak: false,
+    strike: false,
+    underline: false,
+    link: false,
+    dropcursor: false,
+    gapcursor: false,
+    trailingNode: false,
+  }),
+  Document.extend({ content: 'paragraph' }),
+  linkExtension,
+  markdownExtension,
+  CharacterCount.configure({ limit: maxCaption }),
+  Placeholder.configure({ placeholder: 'Add a caption' }),
 ];

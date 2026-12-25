@@ -312,7 +312,7 @@ export function Workspace({
   // A new chart opens on its database, to choose it and find tables to query. An
   // existing one, saved, on a dashboard, or from an AI app, opens on how it's drawn, unless its
   // database was deleted and another must be chosen.
-  const existing = saved !== null || shown !== null || (editing !== null && editing.chartId !== null);
+  const existing = saved !== null || shown !== null || (editing !== null && editing.chartId !== null && !editing.fresh);
   const [tab, setTab] = useState<LeftTab>(existing && connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -612,9 +612,12 @@ export function Workspace({
       {above}
       <Group gap="md" wrap="nowrap">
         <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
-          {/* A dashboard's chart lives in the dashboard; a saved chart, in its folder. A new chart is in neither yet. */}
+          {/* A dashboard's or document's chart lives there; a saved chart, in its folder. A new chart is in neither yet. */}
           {editing ? (
-            <BackLink to={`/dashboards/${editing.dashboardId}`} label="Back to the dashboard" />
+            <BackLink
+              to={`/${editing.owner.kind}s/${editing.owner.id}`}
+              label={`Back to the ${editing.owner.kind}`}
+            />
           ) : (
             saved && <BackToFolder folderId={saved.folderId} />
           )}

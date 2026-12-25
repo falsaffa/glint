@@ -1,13 +1,26 @@
-import { ActionIcon, Menu, Paper } from '@mantine/core';
+import { ActionIcon, Group, Menu, Paper } from '@mantine/core';
 import type { Editor } from '@tiptap/core';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { use, type ReactNode } from 'react';
 
-import { isLinkedChart, type Block, type LinkBlock } from '../documentSlice';
-import { FigureRow, PageContext } from '../FigureRow';
+import { isLinkedChart, type Block, type LinkBlock, type RowBlock } from '../documentSlice';
+import { FigureRow, PageContext, type RowEditing } from '../FigureRow';
 import { LinkCard } from '../LinkCard';
+import { CaptionEditor } from './CaptionEditor';
+import { ChartActionsContext } from './chartActions';
+import { dragFigure } from './figureDrag';
 import { blockName } from './nodes';
-import { duplicateBlock, moveBlock, removeBlock } from './operations';
+import {
+  canGoBesideAbove,
+  changeChart,
+  changeRow,
+  duplicateBlock,
+  figureBesideAbove,
+  figureToOwnRow,
+  moveBlock,
+  removeBlock,
+  removeFigure,
+} from './operations';
 
 /** Gives the keyboard back to a block's handle, once the block is drawn in its new place. */
 function focusHandle(editor: Editor, pos: number) {
@@ -94,11 +107,125 @@ function BlockFrame({ node, editor, getPos, children }: Pick<NodeViewProps, 'nod
   );
 }
 
+/**
+ * A figure's menu. It's drawn as it opens, so that what it offers fits the
+ * document as it is then, such as whether the row above has room.
+ */
+function FigureMenuItems({
+  editor,
+  at,
+  row,
+  index,
+}: {
+  editor: Editor;
+  at: () => number | null;
+  row: RowBlock;
+  index: number;
+}) {
+  const actions = use(ChartActionsContext);
+  const chart = row.figures[index]!.chart;
+  const pos = at();
+  const shown = row.figures.filter((f) => !f.chart.pending).length;
+  const withPos = (act: (p: number) => void) => () => {
+    const p = at();
+    if (p !== null) {
+      act(p);
+    }
+  };
+  return (
+    <>
+      <Menu.Item onClick={() => actions.editChart(chart.id)}>Edit chart</Menu.Item>
+      {shown < 2 && actions.hasRoom() && (
+        <Menu.Sub>
+          <Menu.Sub.Target>
+            <Menu.Sub.Item>Add beside</Menu.Sub.Item>
+          </Menu.Sub.Target>
+          <Menu.Sub.Dropdown>
+            <Menu.Item onClick={() => actions.newChart(row.id)}>New chart</Menu.Item>
+            <Menu.Item onClick={() => actions.copyChart('chart', row.id)}>Copy a saved chart…</Menu.Item>
+            <Menu.Item onClick={() => actions.copyChart('dashboard', row.id)}>Copy a chart from a dashboard…</Menu.Item>
+          </Menu.Sub.Dropdown>
+        </Menu.Sub>
+      )}
+      {shown === 2 && <Menu.Item onClick={withPos((p) => figureToOwnRow(editor, p, index))}>Move to its own row</Menu.Item>}
+      {pos !== null && canGoBesideAbove(editor, pos) && (
+        <Menu.Item onClick={withPos((p) => figureBesideAbove(editor, p, index))}>Move beside the one above</Menu.Item>
+      )}
+      <Menu.Divider />
+      <Menu.Item color="red" onClick={withPos((p) => removeFigure(editor, p, index))}>
+        Remove chart
+      </Menu.Item>
+    </>
+  );
+}
+
 export function RowView({ node, editor, getPos }: NodeViewProps) {
   const page = use(PageContext);
+  const actions = use(ChartActionsContext);
+  const row = node.attrs.block as RowBlock;
+  const at = () => {
+    const pos = getPos();
+    return typeof pos === 'number' ? pos : null;
+  };
+  const withPos = (act: (pos: number) => void) => () => {
+    const pos = at();
+    if (pos !== null) {
+      act(pos);
+    }
+  };
+  const edit: RowEditing = {
+    onSplit: (split) => withPos((pos) => changeRow(editor, pos, (r) => ({ ...r, split })))(),
+    onHeight: (height) => withPos((pos) => changeRow(editor, pos, (r) => ({ ...r, height })))(),
+    caption: (index) => {
+      const chart = row.figures[index]!.chart;
+      return (
+        <CaptionEditor
+          documentId={actions.documentId}
+          caption={chart.caption}
+          onChange={(caption) => withPos((pos) => changeChart(editor, pos, chart.id, { caption }))()}
+        />
+      );
+    },
+    tools: (index) => {
+      const title = row.figures[index]!.chart.title || 'Untitled chart';
+      return (
+        <Paper withBorder className="glint-figure-tools glint-card" p={2} contentEditable={false}>
+          <Group gap={0} wrap="nowrap">
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="sm"
+              aria-label={`Drag ${title} beside another chart`}
+              title="Drag onto the side of a chart in a row with room"
+              style={{ cursor: 'grab', touchAction: 'none' }}
+              onPointerDown={(event) => {
+                if (event.button === 0) {
+                  event.preventDefault();
+                  dragFigure(editor, row.id, index, event.nativeEvent);
+                }
+              }}
+            >
+              ⋮⋮
+            </ActionIcon>
+            <Menu position="bottom-start">
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`Chart: ${title}`}>
+                  ⋯
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <FigureMenuItems editor={editor} at={at} row={row} index={index} />
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+        </Paper>
+      );
+    },
+  };
+
   return (
     <BlockFrame node={node} editor={editor} getPos={getPos}>
-      <FigureRow block={node.attrs.block as Extract<Block, { kind: 'row' }>} {...page} />
+      <FigureRow block={row} {...page} edit={edit} />
     </BlockFrame>
   );
 }

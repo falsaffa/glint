@@ -272,3 +272,144 @@
   min-height: max(160px, 40vh);
   cursor: text;
 }
+
+/* A figure's own tools, on its top edge at the left, clear of the row's at the right. */
+.glint-figure-tools {
+  position: absolute;
+  z-index: 2;
+  top: -14px;
+  left: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--glint-lift-duration) var(--glint-lift-ease);
+}
+.glint-figure:where(:hover, :focus-within, :has([aria-expanded='true'])) > .glint-figure-tools,
+.ProseMirror-selectednode .glint-figure > .glint-figure-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+.glint-figure[data-dragging] {
+  opacity: 0.5;
+}
+/* Where a dragged figure would land: the side of the row it would take. */
+[data-row-id][data-landing]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--mantine-primary-color-filled);
+  pointer-events: none;
+}
+[data-row-id][data-landing='left']::after {
+  left: -10px;
+}
+[data-row-id][data-landing='right']::after {
+  right: -10px;
+}
+
+/* The line between two figures, and the bottom edge of the charts, which drag to change the split and the height. */
+.glint-row-split {
+  cursor: col-resize;
+  touch-action: none;
+  position: relative;
+  outline: none;
+}
+.glint-row-height {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: 12px;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+.glint-row-split::after,
+.glint-row-height::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: var(--mantine-primary-color-filled);
+  opacity: 0;
+  transition: opacity var(--glint-lift-duration) var(--glint-lift-ease);
+}
+.glint-row-split::after {
+  inset-block: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+}
+.glint-row-height::after {
+  inset-inline: 0;
+  top: 4px;
+  height: 4px;
+}
+.glint-row-split:where(:hover, :focus-visible, :active)::after,
+.glint-row-height:where(:hover, :focus-visible, :active)::after {
+  opacity: 1;
+}
+
+/* A caption, written as it reads: smaller, dimmed text under its figure. */
+.glint-caption {
+  position: relative;
+  margin-top: var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
+  color: var(--mantine-color-dimmed);
+}
+.glint-caption .glint-caption-text {
+  outline: none;
+}
+.glint-caption .glint-caption-text p {
+  margin: 0;
+}
+.glint-caption .glint-caption-text p.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  user-select: none;
+  color: var(--mantine-color-placeholder);
+}
+/* Empty, it takes no room, and shows over the figure's bottom edge only when the figure is pointed at or selected. */
+.glint-caption[data-empty='true']:not([data-focused='true']) {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 100%;
+  margin-top: 0;
+  padding-top: var(--mantine-spacing-xs);
+  opacity: 0;
+  pointer-events: none;
+}
+.glint-figure:where(:hover, :focus-within) .glint-caption[data-empty='true'],
+.ProseMirror-selectednode .glint-caption[data-empty='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Its buttons float above it while it's written. */
+.glint-caption-tools {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: none;
+}
+.glint-caption[data-focused='true'] .glint-caption-tools,
+.glint-caption:has([aria-expanded='true']) .glint-caption-tools {
+  display: block;
+}
+@media (hover: none) {
+  .glint-figure-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glint-figure-tools,
+  .glint-row-split::after,
+  .glint-row-height::after {
+    transition: none;
+  }
+}

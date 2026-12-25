@@ -1,11 +1,14 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { Alert, Button, CheckIcon, Group, List, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { AddToDocumentDialog } from '../documents/AddToDocumentDialog';
+import { cantCopy } from '../documents/documentSlice';
+import { chartFromEditor } from '../documents/fromEditor';
 import { kindToProto } from '../filters/value';
 import { atLeast } from '../folders/foldersSlice';
 import { newChartStarted } from '../query/querySlice';
@@ -14,7 +17,7 @@ import { readyToSave } from '../query/saving';
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
 import { dashboardChartSaved, fromMessage, type Dashboard } from './dashboardSlice';
 
-type Dialog = 'new' | 'unlink' | 'gone' | { error: string } | null;
+type Dialog = 'new' | 'unlink' | 'gone' | 'document' | { error: string } | null;
 
 /** The dashboard filters that would no longer change the chart, by name, with its filters as they are in the editor. */
 export function linksLost({ query }: RootState, dashboard: Dashboard, chartId: string): string[] {
@@ -107,18 +110,39 @@ export function OpenedChartControls({ dashboard, chartId, connectionId, blocked,
   };
 
   const close = () => setDialog(null);
-  const saveNew = (
-    <Tooltip label={newBlocked} disabled={!newBlocked}>
-      {/* Looks disabled but still takes the pointer, so the tooltip says why. */}
-      <Button
-        variant={canEdit ? 'default' : 'filled'}
-        data-disabled={newBlocked !== null || undefined}
-        aria-disabled={newBlocked !== null}
-        onClick={() => newBlocked === null && setDialog('new')}
-      >
-        Save as a new chart…
-      </Button>
+  // A document's chart is its own copy, which needs its database to be queried.
+  const documentBlocked = blocked ?? (locked ? cantCopy : null);
+  const toDocument = (
+    <Tooltip label={documentBlocked} disabled={!documentBlocked} position="left">
+      <Menu.Item disabled={documentBlocked !== null} onClick={() => setDialog('document')}>
+        Add to a document…
+      </Menu.Item>
     </Tooltip>
+  );
+  const more = (items: ReactNode) => (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <Button px={8} aria-label="More ways to save" disabled={busy}>
+          ▾
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>{items}</Menu.Dropdown>
+    </Menu>
+  );
+  const saveNew = (
+    <Button.Group>
+      <Tooltip label={newBlocked} disabled={!newBlocked}>
+        {/* Looks disabled but still takes the pointer, so the tooltip says why. */}
+        <Button
+          data-disabled={newBlocked !== null || undefined}
+          aria-disabled={newBlocked !== null}
+          onClick={() => newBlocked === null && setDialog('new')}
+        >
+          Save as a new chart…
+        </Button>
+      </Tooltip>
+      {more(toDocument)}
+    </Button.Group>
   );
   return (
     <>
@@ -134,24 +158,21 @@ export function OpenedChartControls({ dashboard, chartId, connectionId, blocked,
               Save to the dashboard
             </Button>
           </Tooltip>
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <Button px={8} aria-label="More ways to save" disabled={busy}>
-                ▾
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
+          {more(
+            <>
               <Tooltip label={newBlocked} disabled={!newBlocked} position="left">
                 <Menu.Item disabled={newBlocked !== null} onClick={() => setDialog('new')}>
                   Save as a new chart…
                 </Menu.Item>
               </Tooltip>
-            </Menu.Dropdown>
-          </Menu>
+              {toDocument}
+            </>,
+          )}
         </Button.Group>
       ) : (
         saveNew
       )}
+      {dialog === 'document' && <AddToDocumentDialog chart={() => chartFromEditor(store.getState())} onClose={close} />}
       {dialog === 'new' && (
         <SaveDialog copy={false} title="Save as a new chart" connectionId={connectionId} onClose={close} />
       )}

@@ -338,8 +338,13 @@ test('rows and link cards are put in, moved, copied, and taken out with the keyb
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/');
-  await expect(page.getByRole('menuitem', { name: 'Link to a chart, dashboard, or document…' })).toBeVisible();
-  await page.keyboard.press('ArrowDown');
+  const linkItem = page.getByRole('menuitem', { name: 'Link to a chart, dashboard, or document…' });
+  await expect(linkItem).toBeVisible();
+  // Past the three ways to put in a chart of the document's own.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('ArrowDown');
+  }
+  await expect(linkItem).toBeFocused();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Link to a chart, dashboard, or document' });
   await dialog.getByRole('textbox', { name: 'Find' }).fill(name);
@@ -558,4 +563,226 @@ test('saving asks before overwriting someone else’s changes, leaving asks befo
   await expect(page.getByRole('heading', { name: 'Mine, rewritten (copy)', level: 2 })).toBeVisible();
   await expect(page.getByText('Hello.')).toBeVisible();
   expect(page.url()).not.toContain(document.id);
+});
+
+/** The document's rows as the server has them, each by its charts' titles. */
+async function rowsOf(request: APIRequestContext, id: string) {
+  const { blocks } = await blocksOf(request, id);
+  return blocks.flatMap((b) => (b.row ? [b.row.figures.map((f) => f.chart.title).join(' + ')] : []));
+}
+
+/** Chooses from the toolbar's Insert menu, which puts it where the cursor is. */
+async function insert(page: Page, item: string) {
+  await chooseFromMenu(page.locator('.glint-editor-bar').getByRole('button', { name: 'Insert' }), item);
+}
+
+test('charts are made in a document, or copied from a saved chart or a dashboard’s, and each copy stands apart from its original', async ({
+  page,
+  data,
+  request,
+}) => {
+  const saved = await data.chart('Monthly sales', samples.line);
+  const dashboard = await data.dashboard(`Sales ${madeUpWord()}`, { 'By region': samples.bars });
+  const document = await makeDocument(request, data, 'Copies', { blocks: [text('Intro')] });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  await page.getByTestId('below-the-text').click();
+
+  // A saved chart's copy says that it won't follow the original.
+  await insert(page, 'Copy a saved chart…');
+  const fromSaved = page.getByRole('dialog', { name: 'Copy a saved chart' });
+  await expect(fromSaved.getByText(/It won’t change when the original does/)).toBeVisible();
+  await fromSaved.getByText(data.folder.name).click();
+  await fromSaved.getByRole('button', { name: /Monthly sales/ }).click();
+  await expect(fromSaved).toBeHidden();
+  await expectDrawn(page.getByRole('figure', { name: 'Monthly sales' }).getByRole('img'), lineColor);
+
+  // A dashboard's chart is chosen from the dashboard.
+  await insert(page, 'Copy a chart from a dashboard…');
+  const fromDashboard = page.getByRole('dialog', { name: 'Copy a chart from a dashboard' });
+  await fromDashboard.getByText(data.folder.name).click();
+  await fromDashboard.getByRole('button', { name: new RegExp(dashboard.name) }).click();
+  await fromDashboard.getByRole('button', { name: /By region/ }).click();
+  await expect(fromDashboard).toBeHidden();
+  await expectDrawn(page.getByRole('figure', { name: 'By region' }).getByRole('img'), barColor);
+
+  // A new chart is made in the chart editor, and Cancel leaves nothing behind.
+  await insert(page, 'New chart');
+  await expect(page).toHaveURL(new RegExp(`/documents/${document.id}/charts/[0-9a-f-]+$`));
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(`/documents/${document.id}`);
+  await expect(page.getByRole('figure')).toHaveCount(2);
+  await page.getByTestId('below-the-text').click();
+  await insert(page, 'New chart');
+  await page.getByRole('textbox', { name: 'SQL' }).fill(samples.bars.sql);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Chart name' }).fill('Orders');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page).toHaveURL(`/documents/${document.id}`);
+  // Still editing, with the draft as it was.
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toBeVisible();
+  await expect(page.getByRole('figure')).toHaveCount(3);
+  // It shows what the editor ran, drawn as the editor suggested, in Glint's first color.
+  await expectDrawn(page.getByRole('figure', { name: 'Orders' }).getByRole('img'), '#7a45e0');
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  expect(await rowsOf(request, document.id)).toEqual(['Monthly sales', 'By region', 'Orders']);
+
+  // The originals change and go; the copies don't.
+  await call(request, 'ChartService/RenameChart', { id: saved.id, name: 'Renamed' });
+  await call(request, 'DashboardService/DeleteDashboard', { id: dashboard.id });
+  await page.reload();
+  await expectDrawn(page.getByRole('figure', { name: 'Monthly sales' }).getByRole('img'), lineColor);
+  await expectDrawn(page.getByRole('figure', { name: 'By region' }).getByRole('img'), barColor);
+});
+
+test('two charts share a row, its split and height change by dragging or with the keys, and captions are written under them', async ({
+  page,
+  data,
+  request,
+}) => {
+  const document = await makeDocument(request, data, 'Rows', {
+    blocks: [row(chart(data, 'By month', samples.line)), row(chart(data, 'By region', samples.bars)), text('After')],
+  });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  const byMonth = page.getByRole('figure', { name: 'By month' });
+  const byRegion = page.getByRole('figure', { name: 'By region' });
+  await expectDrawn(byRegion.getByRole('img'), barColor);
+
+  // A figure's menu puts it beside the one above.
+  await byRegion.hover();
+  await chooseFromMenu(page.getByRole('button', { name: 'Chart: By region' }), 'Move beside the one above');
+  await expect.poll(async () => (await byRegion.boundingBox())!.y).toBeLessThan((await byMonth.boundingBox())!.y + 2);
+
+  // The line between them moves in twelfths, with the keys and by dragging, from a quarter to three quarters.
+  const split = page.getByRole('separator', { name: 'Width of the charts' });
+  await expect(split).toHaveAttribute('aria-valuenow', '6');
+  await split.focus();
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(split).toHaveAttribute('aria-valuenow', '9');
+  await expect
+    .poll(async () => (await byMonth.boundingBox())!.width / (await byRegion.boundingBox())!.width)
+    .toBeGreaterThan(2.5);
+  const rowBox = (await page.locator('[data-row-id]').first().boundingBox())!;
+  const line = (await split.boundingBox())!;
+  // By its middle, clear of the toolbar over the top of the window.
+  const middle = line.y + line.height / 2;
+  await page.mouse.move(line.x + line.width / 2, middle);
+  await page.mouse.down();
+  await page.mouse.move(rowBox.x + rowBox.width / 3, middle, { steps: 5 });
+  await page.mouse.up();
+  await expect(split).toHaveAttribute('aria-valuenow', '4');
+
+  // So does the bottom edge, in steps of 40px.
+  const edge = page.getByRole('separator', { name: 'Height of the charts' });
+  await expect(edge).toHaveAttribute('aria-valuenow', '360');
+  await edge.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(edge).toHaveAttribute('aria-valuenow', '400');
+  const bottom = (await edge.boundingBox())!;
+  await page.mouse.move(bottom.x + 200, bottom.y + bottom.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bottom.x + 200, bottom.y + bottom.height / 2 - 85, { steps: 5 });
+  await page.mouse.up();
+  await expect(edge).toHaveAttribute('aria-valuenow', '320');
+  await expect.poll(async () => Math.round((await byMonth.boundingBox())!.height)).toBe(320);
+
+  // A caption is written under its chart, with only what a caption holds.
+  await byMonth.hover();
+  const caption = byMonth.getByRole('textbox', { name: 'Caption' });
+  await caption.click();
+  await page.keyboard.type('Most came from **Leeds**.');
+  await expect(caption.locator('strong')).toHaveText('Leeds');
+  await page.keyboard.press('Enter');
+  await expect(caption.locator('p')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
+  // A figure goes to its own row from its menu, and back beside the other by dragging it there.
+  await byRegion.hover();
+  await chooseFromMenu(page.getByRole('button', { name: 'Chart: By region' }), 'Move to its own row');
+  await expect.poll(async () => (await byRegion.boundingBox())!.y).toBeGreaterThan((await byMonth.boundingBox())!.y + 300);
+  await byRegion.hover();
+  const grip = (await page.getByRole('button', { name: 'Drag By region beside another chart' }).boundingBox())!;
+  const target = (await byMonth.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 8 });
+  await expect(page.locator('[data-landing="left"]')).toHaveCount(1);
+  await page.mouse.up();
+  await expect.poll(async () => (await byRegion.boundingBox())!.x).toBeLessThan((await byMonth.boundingBox())!.x);
+  await expect(page.locator('[data-row-id]')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const { blocks } = await blocksOf(request, document.id);
+  const rows = blocks.flatMap((b) => (b.row ? [b.row] : [])) as unknown as {
+    height: number;
+    split: number;
+    figures: { chart: { title: string; caption: string } }[];
+  }[];
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.figures.map((f) => f.chart.title)).toEqual(['By region', 'By month']);
+  expect(rows[0]!.height).toBe(320);
+  expect(rows[0]!.split).toBe(6);
+  expect(rows[0]!.figures[1]!.chart.caption).toBe('Most came from **Leeds**.');
+  await expect(byMonth.locator('figcaption strong')).toHaveText('Leeds');
+  await expect(byRegion.locator('figcaption')).toHaveCount(0);
+});
+
+test('a chart on the Query page, or a dashboard’s opened chart, is added to a document with the values its filters have there', async ({
+  page,
+  data,
+  request,
+}) => {
+  const { targets } = await call<{ targets: { target: string }[] }>(request, 'FilterService/FindFilters', {
+    connectionId: data.connectionId,
+    sql: regionsSQL,
+  });
+  const filterId = randomUUID();
+  const { chart: saved } = await call<{ chart: { id: string } }>(request, 'ChartService/CreateChart', {
+    folderId: data.folder.id,
+    input: {
+      name: 'Orders by region',
+      connectionId: data.connectionId,
+      sql: regionsSQL,
+      config: JSON.stringify(samples.table.config),
+      filters: [{ id: filterId, name: 'Region', kind: 'FILTER_KIND_TEXT', targets: [targets[0]!.target] }],
+    },
+  });
+  const document = await makeDocument(request, data, `Regions ${madeUpWord()}`, { blocks: [text('Intro')] });
+
+  await page.goto(`/charts/${saved.id}?f.${filterId}=${encodeURIComponent('in:["North"]')}`);
+  await expect(page.getByRole('cell', { name: 'North' }).first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'West' })).toHaveCount(0);
+  await chooseFromMenu(page.getByRole('button', { name: 'More ways to save' }), 'Add to a document…');
+  const dialog = page.getByRole('dialog', { name: 'Add to a document' });
+  await dialog.getByText(data.folder.name).click();
+  await dialog.getByRole('button', { name: new RegExp(document.name) }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: `Open ${document.name}` }).click();
+  await expect(page).toHaveURL(`/documents/${document.id}`);
+  const added = page.getByRole('figure', { name: 'Orders by region' });
+  await expect(added.getByText('Region: North')).toBeVisible();
+  await expect(added.getByRole('cell', { name: 'North' })).toHaveCount(2);
+  await expect(added.getByRole('cell', { name: 'West' })).toHaveCount(0);
+
+  // An opened dashboard chart goes into a new document.
+  const dashboard = await data.dashboard(`Sales ${madeUpWord()}`, { 'By region': samples.bars });
+  await page.goto(`/dashboards/${dashboard.id}`);
+  await page.getByRole('region', { name: 'By region' }).getByRole('link', { name: 'By region' }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/ }), barColor);
+  await chooseFromMenu(page.getByRole('button', { name: 'More ways to save' }), 'Add to a document…');
+  await page.getByRole('dialog', { name: 'Add to a document' }).getByRole('button', { name: 'New document…' }).click();
+  const naming = page.getByRole('dialog', { name: 'Add to a new document' });
+  const name = `From the dashboard ${madeUpWord()}`;
+  await naming.getByRole('textbox', { name: 'Name' }).fill(name);
+  await naming.getByRole('button', { name: 'Create document' }).click();
+  await expect(naming).toBeHidden();
+  await page.getByRole('button', { name: `Open ${name}` }).click();
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+  await expectDrawn(page.getByRole('figure', { name: 'By region' }).getByRole('img'), barColor);
 });
