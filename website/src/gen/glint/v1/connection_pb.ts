@@ -223,6 +223,11 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
   password: string;
 
   /**
+   * Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
+   * where SSL_MODE_PREFER goes without if the server doesn't offer it.
+   * SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
+   * one that works with a server that asks for the password itself, not a hash.
+   *
    * @generated from field: glint.v1.SslMode ssl_mode = 7;
    */
   sslMode: SslMode;
@@ -608,6 +613,10 @@ export const ConnectionKindSchema: GenEnum<ConnectionKind> = /*@__PURE__*/
   enumDesc(file_glint_v1_connection, 0);
 
 /**
+ * SslMode is how Glint uses SSL with a Postgres server. In every mode but
+ * VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
+ * server that asks for the password itself.
+ *
  * @generated from enum glint.v1.SslMode
  */
 export enum SslMode {
@@ -617,21 +626,29 @@ export enum SslMode {
   UNSPECIFIED = 0,
 
   /**
+   * Never uses SSL.
+   *
    * @generated from enum value: SSL_MODE_DISABLE = 1;
    */
   DISABLE = 1,
 
   /**
+   * Uses SSL if the server offers it, and goes without if not.
+   *
    * @generated from enum value: SSL_MODE_PREFER = 2;
    */
   PREFER = 2,
 
   /**
+   * Always uses SSL. What the website starts a new connection with.
+   *
    * @generated from enum value: SSL_MODE_REQUIRE = 3;
    */
   REQUIRE = 3,
 
   /**
+   * Always uses SSL, and checks the server's certificate.
+   *
    * @generated from enum value: SSL_MODE_VERIFY_FULL = 4;
    */
   VERIFY_FULL = 4,

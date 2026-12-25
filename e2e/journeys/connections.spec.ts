@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
 
+import type { Page } from '@playwright/test';
+
 import { call } from '../support/api.ts';
 import { bigQuery, bigQueryURL, sampleDatabase } from '../support/settings.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
+
+// The sample database has no SSL, and a new connection starts by needing it.
+async function withoutSSL(page: Page) {
+  await page.getByRole('combobox', { name: 'SSL' }).click();
+  await page.getByRole('option', { name: 'Disable: never use SSL' }).click();
+}
 
 test('an admin adds a connection and sees its tables', async ({ page }) => {
   const name = `Shop ${madeUpWord()}`;
@@ -14,6 +22,7 @@ test('an admin adds a connection and sees its tables', async ({ page }) => {
   await page.getByLabel('Database', { exact: true }).fill(sampleDatabase.database);
   await page.getByLabel('Username').fill(sampleDatabase.username);
   await page.getByRole('textbox', { name: 'Password' }).fill(sampleDatabase.password);
+  await withoutSSL(page);
   await page.getByRole('button', { name: 'Test connection' }).click();
   await expect(page.getByText('Glint can connect')).toBeVisible();
   await page.getByRole('button', { name: 'Add connection' }).click();
@@ -38,6 +47,7 @@ test('an admin sets how many queries run at once, and a dashboard’s charts tak
   await page.getByLabel('Database', { exact: true }).fill(sampleDatabase.database);
   await page.getByLabel('Username').fill(sampleDatabase.username);
   await page.getByRole('textbox', { name: 'Password' }).fill(sampleDatabase.password);
+  await withoutSSL(page);
   const atOnce = page.getByRole('textbox', { name: 'Queries at once' });
   await expect(atOnce).toHaveValue('8');
   await atOnce.fill('1');
@@ -85,6 +95,26 @@ test('an admin sets how many queries run at once, and a dashboard’s charts tak
   expect(Math.max(...(await counts()))).toBeGreaterThan(1);
 });
 
+test('a new connection always uses SSL, and a server without it is explained', async ({ page, problems }) => {
+  const name = `Shop ${madeUpWord()}`;
+  await page.goto('/settings/connections/new');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Host').fill(sampleDatabase.host);
+  await page.getByLabel('Port').fill(String(sampleDatabase.port));
+  await page.getByLabel('Database', { exact: true }).fill(sampleDatabase.database);
+  await page.getByLabel('Username').fill(sampleDatabase.username);
+  await page.getByRole('textbox', { name: 'Password' }).fill(sampleDatabase.password);
+  await expect(page.getByRole('combobox', { name: 'SSL' })).toHaveValue('Require: always use SSL');
+  await page.getByRole('button', { name: 'Add connection' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: "That didn't work" })).toContainText("the server doesn't support SSL");
+  problems.expect(/error response: 4\d\d .*CreateConnection$/);
+
+  // Going without is a choice, never what happens when SSL fails.
+  await page.goto('/settings/connections');
+  await expect(page.getByRole('row').filter({ hasText: 'Sample shop' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: name })).toHaveCount(0);
+});
+
 test('a wrong password is explained, and nothing is added', async ({ page, problems }) => {
   const name = `Shop ${madeUpWord()}`;
   await page.goto('/settings/connections/new');
@@ -94,6 +124,7 @@ test('a wrong password is explained, and nothing is added', async ({ page, probl
   await page.getByLabel('Database', { exact: true }).fill(sampleDatabase.database);
   await page.getByLabel('Username').fill(sampleDatabase.username);
   await page.getByRole('textbox', { name: 'Password' }).fill('wrong');
+  await withoutSSL(page);
   await page.getByRole('button', { name: 'Add connection' }).click();
   await expect(page.getByRole('alert').filter({ hasText: "That didn't work" })).toContainText(/password/i);
   problems.expect(/error response: 4\d\d .*CreateConnection$/);

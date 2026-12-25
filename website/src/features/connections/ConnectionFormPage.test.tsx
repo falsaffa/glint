@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SslMode, SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { ConnectionFormPage } from './ConnectionFormPage';
 import { readServiceAccountKey } from './serviceAccountKey';
@@ -153,6 +153,47 @@ test('sets how many queries run at once on Postgres, from 1 to 100', async () =>
   click('Add connection');
   await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
   expect(api.createConnection.mock.calls[0]![0].input.queriesAtOnce).toBe(4);
+});
+
+test('a new Postgres connection always uses SSL, unless another mode is chosen', async () => {
+  addPostgres();
+  const ssl = screen.getByRole<HTMLInputElement>('combobox', { name: 'SSL' });
+  expect(ssl.value).toBe('Require: always use SSL');
+  fireEvent.click(ssl);
+  const modes = within(screen.getByRole('listbox', { name: 'SSL', hidden: true })).getAllByRole('option', { hidden: true });
+  expect(modes.map((mode) => mode.textContent)).toEqual([
+    'Require: always use SSL',
+    "Verify: require SSL and check the server's certificate",
+    'Prefer: use SSL if the server supports it',
+    'Disable: never use SSL',
+  ]);
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0].input.sslMode).toBe(SslMode.REQUIRE);
+});
+
+test('editing a connection keeps the SSL mode it has', async () => {
+  const shop = {
+    id: 'c2',
+    name: 'Shop',
+    kind: ConnectionKind.POSTGRES,
+    host: 'db.example.com',
+    port: 5432,
+    database: 'shop',
+    username: 'glint_reader',
+    sslMode: SslMode.PREFER,
+    queriesAtOnce: 8,
+    timeZone: 'UTC',
+    syncState: SyncState.SUCCEEDED,
+    syncError: '',
+  };
+  api.listConnections.mockResolvedValue({ connections: [shop] });
+  renderRoutes([{ path: '/connections/:connectionId', element: <ConnectionFormPage /> }], '/connections/c2');
+  const ssl = await screen.findByRole<HTMLInputElement>('combobox', { name: 'SSL' });
+  expect(ssl.value).toBe('Prefer: use SSL if the server supports it');
+  click('Save changes');
+  await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+  expect(api.updateConnection.mock.calls[0]![0].input.sslMode).toBe(SslMode.PREFER);
 });
 
 test.each([

@@ -74,13 +74,20 @@ func (ConnectionKind) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_connection_proto_rawDescGZIP(), []int{0}
 }
 
+// SslMode is how Glint uses SSL with a Postgres server. In every mode but
+// VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
+// server that asks for the password itself.
 type SslMode int32
 
 const (
 	SslMode_SSL_MODE_UNSPECIFIED SslMode = 0
-	SslMode_SSL_MODE_DISABLE     SslMode = 1
-	SslMode_SSL_MODE_PREFER      SslMode = 2
-	SslMode_SSL_MODE_REQUIRE     SslMode = 3
+	// Never uses SSL.
+	SslMode_SSL_MODE_DISABLE SslMode = 1
+	// Uses SSL if the server offers it, and goes without if not.
+	SslMode_SSL_MODE_PREFER SslMode = 2
+	// Always uses SSL. What the website starts a new connection with.
+	SslMode_SSL_MODE_REQUIRE SslMode = 3
+	// Always uses SSL, and checks the server's certificate.
 	SslMode_SSL_MODE_VERIFY_FULL SslMode = 4
 )
 
@@ -478,8 +485,12 @@ type ConnectionInput struct {
 	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// When editing, leave empty to keep the stored password. That isn't allowed
 	// if the host, port, or SSL mode changes.
-	Password string  `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
-	SslMode  SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
+	Password string `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
+	// Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
+	// where SSL_MODE_PREFER goes without if the server doesn't offer it.
+	// SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
+	// one that works with a server that asks for the password itself, not a hash.
+	SslMode SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
 	// An IANA time zone. Empty means UTC.
 	TimeZone string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// Can't be changed when editing.
