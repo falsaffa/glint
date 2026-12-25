@@ -58,7 +58,8 @@ type AppServiceClient interface {
 	// Authorize allows or refuses an AI app's request, and returns where to send
 	// the browser back to the app.
 	Authorize(context.Context, *connect.Request[v1.AuthorizeRequest]) (*connect.Response[v1.AuthorizeResponse], error)
-	// ListConnectedApps returns the AI apps the caller has allowed.
+	// ListConnectedApps returns the caller's connections that still work. An app
+	// that was allowed twice, such as on two computers, has two.
 	ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error)
 	// DisconnectApp ends an AI app's access as the caller at once.
 	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.DisconnectAppResponse], error)
@@ -152,7 +153,8 @@ type AppServiceHandler interface {
 	// Authorize allows or refuses an AI app's request, and returns where to send
 	// the browser back to the app.
 	Authorize(context.Context, *connect.Request[v1.AuthorizeRequest]) (*connect.Response[v1.AuthorizeResponse], error)
-	// ListConnectedApps returns the AI apps the caller has allowed.
+	// ListConnectedApps returns the caller's connections that still work. An app
+	// that was allowed twice, such as on two computers, has two.
 	ListConnectedApps(context.Context, *connect.Request[v1.ListConnectedAppsRequest]) (*connect.Response[v1.ListConnectedAppsResponse], error)
 	// DisconnectApp ends an AI app's access as the caller at once.
 	DisconnectApp(context.Context, *connect.Request[v1.DisconnectAppRequest]) (*connect.Response[v1.DisconnectAppResponse], error)

@@ -1,11 +1,12 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { renderRoutes } from '../../test-utils';
 import { reachableFromCloud } from './appSetup';
 import { UserMenu } from './UserMenu';
 
-const api = vi.hoisted(() => ({ getAppSetup: vi.fn() }));
+const api = vi.hoisted(() => ({ getAppSetup: vi.fn(), listConnectedApps: vi.fn(), disconnectApp: vi.fn() }));
 vi.mock('../../api/clients', () => ({ appClient: api, sessionClient: api }));
 
 beforeEach(() => {
@@ -14,6 +15,8 @@ beforeEach(() => {
     clientId: 'glint-mcp',
     enabled: true,
   });
+  api.listConnectedApps.mockReset().mockResolvedValue({ apps: [] });
+  api.disconnectApp.mockReset().mockResolvedValue({});
 });
 
 async function open() {
@@ -31,15 +34,43 @@ async function open() {
   await screen.findByRole('dialog', { name: 'Connect AI apps (MCP)' });
 }
 
-test('the commands ask only for reading until making changes is chosen', async () => {
+test('the commands ask for what’s ticked, which is to read and remember at first', async () => {
   await open();
-  expect(await screen.findByText(/"scopes":"read"/)).toBeTruthy();
-  expect(screen.getByText(/untick it/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('radio', { name: 'Read and make changes' }));
+  expect(await screen.findByText(/"scopes":"read remember"/)).toBeTruthy();
+  expect(screen.getByText(/Leave “Remember what you tell it” ticked. If it lists “Make changes”, untick it/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Remember what you tell it' }));
+  expect(screen.getByText(/"scopes":"read"/)).toBeTruthy();
+  expect(screen.getByText(/If it lists “Remember what you tell it” or “Make changes”, untick it/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Make changes' }));
   expect(screen.getByText(/^claude mcp add-json/).textContent).toBe(
     `claude mcp add-json glint '{"type":"http","url":"http://localhost:1230/mcp","oauth":{"clientId":"glint-mcp","scopes":"read change"}}'\nclaude mcp login glint`,
   );
   expect(screen.getByText(/Leave “Make changes” ticked/)).toBeTruthy();
+});
+
+test('lists the connected apps with what each can’t do, and disconnects one', async () => {
+  const local = { id: 'g1', name: 'Claude Code', clientId: 'glint-mcp', canChange: false, canRemember: false, connectedAt: timestampFromMs(0) };
+  const claude = { ...local, id: 'g2', name: 'Claude', clientId: 'https://claude.ai/oauth/x', canChange: true, canRemember: true };
+  api.listConnectedApps.mockResolvedValue({ apps: [local, claude] });
+  await open();
+  expect(await screen.findByRole('heading', { name: 'Connected apps 2' })).toBeTruthy();
+  const [first, second] = within(screen.getByRole('table', { name: 'Connected apps' })).getAllByRole('row');
+  expect(first!.textContent).toContain('Claude Code On a computer');
+  expect(within(first!).getByText('Can’t remember')).toBeTruthy();
+  expect(within(first!).getByText('Can’t make changes')).toBeTruthy();
+  expect(second!.textContent).toContain('claude.ai');
+  expect(within(second!).queryByText(/^Can’t/)).toBeNull();
+  expect(screen.getByText(/disconnect it, then connect it again with the steps below/)).toBeTruthy();
+
+  api.listConnectedApps.mockResolvedValue({ apps: [claude] });
+  fireEvent.click(within(first!).getByRole('button', { name: 'Disconnect…' }));
+  const confirm = within(await screen.findByRole('dialog', { name: 'Disconnect Claude Code?' }));
+  fireEvent.click(confirm.getByRole('button', { name: 'Disconnect' }));
+  expect(await screen.findByRole('heading', { name: 'Connected apps 1' })).toBeTruthy();
+  expect(api.disconnectApp).toHaveBeenCalledWith({ id: 'g1' });
+  // Nothing is missing any more, so nothing says how to add it.
+  expect(screen.queryByText(/disconnect it, then connect it again/)).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Connect AI apps (MCP)' })).toBeTruthy();
 });
 
 test('every way to connect uses the address Glint is deployed at', async () => {

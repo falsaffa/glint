@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
 	"github.com/falsaffa/glint/backend/internal/appauth"
@@ -41,7 +43,7 @@ func Serves(path string) bool {
 }
 
 // What a token says besides its permissions.
-const userKey, appKey = "user", "app"
+const userKey, appKey, unnamedKey = "user", "app", "unnamed"
 
 // access checks tokens, which Glint gave the app after the person approved it.
 type access struct {
@@ -77,6 +79,9 @@ func (a *access) require(next http.Handler) http.Handler {
 		info := &sdkauth.TokenInfo{Scopes: token.Scopes, Expiration: token.ExpiresAt}
 		if token.User != nil {
 			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User, appKey: token.App}
+			if token.Local {
+				info.Extra[unnamedKey] = token.Connection
+			}
 		}
 		return info, nil
 	}
@@ -125,6 +130,30 @@ func whileEnabled(enabled func(context.Context) (bool, error), next http.Handler
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// learnName keeps what an app on someone's own computer calls itself. It says
+// so when it starts, or with every request in newer versions of MCP.
+func (a *access) learnName(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		var info *mcp.Implementation
+		if params, ok := req.GetParams().(*mcp.InitializeParams); ok && params != nil {
+			info = params.ClientInfo
+		} else if says, ok := req.(interface{ ClientInfo() *mcp.Implementation }); ok {
+			info = says.ClientInfo()
+		}
+		if extra := req.GetExtra(); info != nil && extra != nil && extra.TokenInfo != nil {
+			connection, _ := extra.TokenInfo.Extra[unnamedKey].(string)
+			known, _ := extra.TokenInfo.Extra[appKey].(string)
+			name := cmp.Or(info.Title, info.Name)
+			if connection != "" && name != known {
+				if err := a.apps.Name(ctx, connection, name); err != nil {
+					slog.Warn("couldn't keep an app's name", "error", err)
+				}
+			}
+		}
+		return next(ctx, method, req)
+	}
 }
 
 func allows(token *sdkauth.TokenInfo, scope string) bool {

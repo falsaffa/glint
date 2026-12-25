@@ -136,8 +136,6 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 		var grantID string
 		err := tx.QueryRow(ctx, `
 			INSERT INTO app_grants (user_id, client_id, client_name, scopes) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (user_id, client_id) DO UPDATE SET client_name = excluded.client_name,
-				scopes = ARRAY(SELECT DISTINCT unnest(app_grants.scopes || excluded.scopes) ORDER BY 1)
 			RETURNING id`, auth.CurrentUser(ctx).ID, r.client.id, r.client.name, scopes).Scan(&grantID)
 		if err != nil {
 			return err
@@ -158,8 +156,11 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 
 func (s *Service) ListConnectedApps(ctx context.Context, _ *connect.Request[glintv1.ListConnectedAppsRequest]) (*connect.Response[glintv1.ListConnectedAppsResponse], error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, client_name, client_id, scopes, created_at, last_used_at FROM app_grants
-		WHERE user_id = $1 ORDER BY created_at, id`, auth.CurrentUser(ctx).ID)
+		SELECT id, client_name, client_id, scopes, created_at, last_used_at FROM app_grants g
+		WHERE user_id = $1 AND EXISTS (
+			SELECT 1 FROM app_tokens t
+			WHERE t.grant_id = g.id AND t.kind IN ('access', 'refresh') AND t.used_at IS NULL AND t.expires_at > now())
+		ORDER BY created_at, id`, auth.CurrentUser(ctx).ID)
 	if err != nil {
 		return nil, failed("list connected apps", err)
 	}

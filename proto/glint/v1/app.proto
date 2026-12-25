@@ -26,7 +26,8 @@ service AppService {
   rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse) {
     option (mcp) = {hidden_because: "It gives AI apps access."};
   }
-  // ListConnectedApps returns the AI apps the caller has allowed.
+  // ListConnectedApps returns the caller's connections that still work. An app
+  // that was allowed twice, such as on two computers, has two.
   rpc ListConnectedApps(ListConnectedAppsRequest) returns (ListConnectedAppsResponse) {
     option (mcp) = {hidden_because: "Only people manage the AI apps they allowed."};
   }
@@ -96,6 +97,7 @@ message AuthorizeResponse {
 // An AI app that the caller allowed to act as them.
 message ConnectedApp {
   string id = 1;
+  // What the app calls itself.
   string name = 2;
   // Its client ID: a metadata document's address, or glint-mcp.
   string client_id = 3;

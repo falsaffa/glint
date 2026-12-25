@@ -2,14 +2,15 @@ import {
   ActionIcon,
   Alert,
   Box,
+  Checkbox,
   Code,
   CopyButton,
   Loader,
   Modal,
-  Radio,
   Stack,
   Tabs,
   Text,
+  Title,
   Tooltip,
 } from '@mantine/core';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -18,16 +19,17 @@ import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { CheckIcon, DuplicateIcon } from '../../components/icons';
 import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
-import { claudeCodeCommands, cursorConfig, reachableFromCloud, type Access } from './appSetup';
+import { ConnectedApps } from '../account/ConnectedApps';
+import { claudeCodeCommands, cursorConfig, permissions, reachableFromCloud, type Access } from './appSetup';
 
 /**
- * How to connect an AI app to Glint's MCP server. Glint then asks the person
- * what to allow, on its own approval page.
+ * The AI apps connected to Glint's MCP server as the user, and how to connect
+ * another. Glint then asks what to allow, on its own approval page.
  */
 export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
   const [setup, setSetup] = useState<GetAppSetupResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [access, setAccess] = useState<Access>('read');
+  const [access, setAccess] = useState<Access>({ change: false, remember: true });
 
   useEffect(() => {
     let current = true;
@@ -41,49 +43,68 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   return (
-    <Modal opened onClose={onClose} title="Connect AI apps (MCP)" size="lg">
-      <Stack>
-        <Text size="sm">
-          Apps such as Claude and Cursor can use Glint as you, to explore your data and build charts and dashboards. An
-          app can never do more than you can.
-        </Text>
-        <Radio.Group
-          label="What should the app be allowed to do?"
-          value={access}
-          onChange={(v) => setAccess(v as Access)}
-        >
-          <Stack gap="xs" mt="xs">
-            <Radio
-              value="read"
-              label="Only read"
-              description="See connections, schemas, charts, and dashboards, and run read-only queries on your databases."
+    <Modal.Stack>
+      <Modal opened onClose={onClose} title="Connect AI apps (MCP)" size="lg" stackId="connect">
+        <Stack>
+          <Text size="sm">
+            Apps such as Claude and Cursor can use Glint as you, to explore your data and build charts and dashboards. An
+            app can never do more than you can.
+          </Text>
+          <ConnectedApps inDialog />
+          <Title order={2} size="h4" mt="md">
+            Connect an app
+          </Title>
+          <Stack gap="xs" role="group" aria-label="What the app may do">
+            <Checkbox
+              checked
+              disabled
+              label="Read"
+              description="See connections, schemas, charts, and dashboards, and run read-only queries on your databases"
             />
-            <Radio
-              value="change"
-              label="Read and make changes"
-              description="Also create, edit, and delete charts, dashboards, and folders. Apps of admins can also add connections. Apps can never change or delete a connection."
+            <Checkbox
+              checked={access.remember}
+              onChange={(e) => setAccess({ ...access, remember: e.currentTarget.checked })}
+              label="Remember what you tell it"
+              description="Keep what words mean to you and how you like your answers, and suggest it for everyone. Admins can see what it keeps."
+            />
+            <Checkbox
+              checked={access.change}
+              onChange={(e) => setAccess({ ...access, change: e.currentTarget.checked })}
+              label="Make changes"
+              description="Create, edit, and delete charts, dashboards, and folders. Apps of admins can also add connections. Apps can never change or delete a connection."
             />
           </Stack>
-        </Radio.Group>
-        <Text size="sm" c="dimmed">
-          Either way, query results go to the app and the AI model behind it.
-        </Text>
-        {error && <Alert color="red">{error}</Alert>}
-        {!setup && !error && <Loader size="sm" aria-label="Loading the setup steps" />}
-        {setup && <Steps setup={setup} access={access} />}
-        <Text size="sm" c="dimmed">
-          To disconnect an app, use Connected apps on your Account page. It stops working at once.
-        </Text>
-      </Stack>
-    </Modal>
+          <Text size="sm" c="dimmed">
+            In every case, query results go to the app and the AI model behind it.
+          </Text>
+          {error && <Alert color="red">{error}</Alert>}
+          {!setup && !error && <Loader size="sm" aria-label="Loading the setup steps" />}
+          {setup && <Steps setup={setup} access={access} />}
+        </Stack>
+      </Modal>
+    </Modal.Stack>
   );
 }
 
+/** What to do on Glint's approval page, where some apps ask for everything whatever they were told. */
+function whatToTick({ change, remember }: Access) {
+  const options = [
+    { name: '“Remember what you tell it”', wanted: remember },
+    { name: '“Make changes”', wanted: change },
+  ];
+  const named = (wanted: boolean) => options.filter((o) => o.wanted === wanted).map((o) => o.name);
+  const [leave, untick] = [named(true), named(false)];
+  return [
+    'Glint opens and asks what to allow.',
+    leave.length > 0 && `Leave ${leave.join(' and ')} ticked.`,
+    untick.length > 0 && `If it lists ${untick.join(' or ')}, untick it.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function Steps({ setup, access }: { setup: GetAppSetupResponse; access: Access }) {
-  const approve =
-    access === 'change'
-      ? 'Glint opens and asks what to allow. Leave “Make changes” ticked.'
-      : 'Glint opens and asks what to allow. If it lists “Make changes”, untick it.';
+  const approve = whatToTick(access);
   return (
     <Tabs defaultValue="claude-code" keepMounted={false}>
       <Tabs.List>
@@ -142,7 +163,7 @@ function Steps({ setup, access }: { setup: GetAppSetupResponse; access: Access }
           </Step>
           <Step n={3}>
             If it asks for scopes, use:
-            <Copyable text={access === 'change' ? 'read change' : 'read'} />
+            <Copyable text={permissions(access).join(' ')} />
           </Step>
           <Step n={4}>{approve}</Step>
         </StepList>

@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Stack, Table, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Group, Modal, Stack, Table, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,7 +8,12 @@ import { errorMessage } from '../../api/errors';
 import type { ConnectedApp } from '../../gen/glint/v1/app_pb';
 
 function formatDate(t: Timestamp | undefined) {
-  return t ? timestampDate(t).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'Never';
+  return t ? timestampDate(t).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
+}
+
+/** Where the app is. Those on someone's own computer have no address. */
+function placeOf({ clientId }: ConnectedApp) {
+  return URL.canParse(clientId) ? new URL(clientId).host : 'On a computer';
 }
 
 /** What an app may do, in a few words. */
@@ -19,8 +24,19 @@ function may({ canChange, canRemember }: ConnectedApp) {
   return canChange ? 'Read and make changes' : canRemember ? 'Read and remember' : 'Read';
 }
 
-/** The AI apps someone allowed to act as them, on their Account page. */
-export function ConnectedApps() {
+/** What it wasn't allowed, which people may not know they left out. */
+const cannot = ({ canChange, canRemember }: ConnectedApp) => [
+  ...(canRemember ? [] : ['Can’t remember']),
+  ...(canChange ? [] : ['Can’t make changes']),
+];
+
+interface Props {
+  /** Among the steps to connect one, rather than on the Account page. With none, it then shows nothing. */
+  inDialog?: boolean;
+}
+
+/** The AI apps that can use Glint as the user, each with what it may do, to disconnect them. */
+export function ConnectedApps({ inDialog = false }: Props) {
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState<ConnectedApp | null>(null);
@@ -49,10 +65,19 @@ export function ConnectedApps() {
     await load();
   }
 
+  if (inDialog && apps !== null && apps.length === 0 && !problem) {
+    return null;
+  }
+  const shortOfSome = apps?.some((app) => cannot(app).length > 0);
   return (
     <>
-      <Title order={2} size="h4" mt="md">
-        Connected apps
+      <Title order={2} size="h4" mt={inDialog ? 'xs' : 'md'}>
+        Connected apps{' '}
+        {apps !== null && apps.length > 0 && (
+          <Text span inherit c="dimmed">
+            {apps.length}
+          </Text>
+        )}
       </Title>
       {problem && (
         <Alert color="red" title="Nothing changed" withCloseButton onClose={() => setProblem(null)}>
@@ -66,29 +91,27 @@ export function ConnectedApps() {
       )}
       {apps !== null && apps.length > 0 && (
         <Table verticalSpacing="sm" aria-label="Connected apps">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>App</Table.Th>
-              <Table.Th>May</Table.Th>
-              <Table.Th>Connected</Table.Th>
-              <Table.Th>Last used</Table.Th>
-              <Table.Th aria-label="Actions" />
-            </Table.Tr>
-          </Table.Thead>
           <Table.Tbody>
             {apps.map((app) => (
               <Table.Tr key={app.id}>
                 <Table.Td>
-                  <Text size="sm">{app.name}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{may(app)}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{formatDate(app.connectedAt)}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{formatDate(app.lastUsedAt)}</Text>
+                  <Text size="sm" fw={600} style={{ overflowWrap: 'anywhere' }}>
+                    {app.name}{' '}
+                    <Text span inherit fw={400} c="dimmed">
+                      {placeOf(app)}
+                    </Text>
+                  </Text>
+                  <Group gap={6} my={4}>
+                    <Text size="sm">{may(app)}</Text>
+                    {cannot(app).map((what) => (
+                      <Badge key={what} color="gray" variant="light" size="sm" tt="none">
+                        {what}
+                      </Badge>
+                    ))}
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    Connected {formatDate(app.connectedAt)} · {app.lastUsedAt ? `Last used ${formatDate(app.lastUsedAt)}` : 'Never used'}
+                  </Text>
                 </Table.Td>
                 <Table.Td>
                   <Group justify="flex-end">
@@ -102,7 +125,18 @@ export function ConnectedApps() {
           </Table.Tbody>
         </Table>
       )}
-      <Modal opened={disconnecting !== null} onClose={() => setDisconnecting(null)} title={`Disconnect ${disconnecting?.name}?`}>
+      {shortOfSome && (
+        <Text size="sm" c="dimmed">
+          An app gets a permission only when it connects. To give one more, disconnect it, then connect it again{' '}
+          {inDialog ? 'with the steps below' : 'with the steps under Connect AI apps in the account menu'}.
+        </Text>
+      )}
+      <Modal
+        opened={disconnecting !== null}
+        onClose={() => setDisconnecting(null)}
+        title={`Disconnect ${disconnecting?.name}?`}
+        stackId="disconnect"
+      >
         <Stack>
           <Text size="sm">It stops working at once. To use it again, connect it again from the app.</Text>
           <Group justify="flex-end">

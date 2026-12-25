@@ -90,7 +90,9 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 	for _, change := range []bool{false, true} {
 		for _, remember := range []bool{false, true} {
 			has := map[string]bool{scopeRead: true, scopeChange: change, scopeRemember: remember}
-			servers[[2]bool{change, remember}] = build(tools, charts, chartView, has)
+			s := build(tools, charts, chartView, has)
+			s.AddReceivingMiddleware(access.learnName)
+			servers[[2]bool{change, remember}] = s
 		}
 	}
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {

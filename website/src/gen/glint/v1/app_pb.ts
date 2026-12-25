@@ -246,6 +246,8 @@ export type ConnectedApp = Message<"glint.v1.ConnectedApp"> & {
   id: string;
 
   /**
+   * What the app calls itself.
+   *
    * @generated from field: string name = 2;
    */
   name: string;
@@ -393,7 +395,8 @@ export const AppService: GenService<{
     output: typeof AuthorizeResponseSchema;
   },
   /**
-   * ListConnectedApps returns the AI apps the caller has allowed.
+   * ListConnectedApps returns the caller's connections that still work. An app
+   * that was allowed twice, such as on two computers, has two.
    *
    * @generated from rpc glint.v1.AppService.ListConnectedApps
    */
