@@ -347,6 +347,10 @@ test('rows and link cards are put in, moved, copied, and taken out with the keyb
   await expect(linkItem).toBeFocused();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Link to a chart, dashboard, or document' });
+  // The keyboard stays in the dialog once the menu has closed, rather than going back to the text.
+  await expect(dialog.getByRole('textbox', { name: 'Find' })).toBeFocused();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(dialog.getByRole('textbox', { name: 'Find' })).toBeFocused();
   await dialog.getByRole('textbox', { name: 'Find' }).fill(name);
   await dialog.getByRole('button', { name: new RegExp(name) }).press('Enter');
   const card = page.getByText(name, { exact: true });
@@ -355,24 +359,22 @@ test('rows and link cards are put in, moved, copied, and taken out with the keyb
   await expect(page.getByRole('textbox', { name: 'Document text' })).not.toContainText('/');
 
   // The row's handle moves it with the arrow keys.
-  const handle = page.getByRole('button', { name: 'Move By month' });
+  const handle = page.getByRole('button', { name: 'Move By month', exact: true });
   await handle.focus();
   await page.keyboard.press('ArrowDown');
   const last = page.getByText('Last', { exact: true });
   await expect
     .poll(async () => (await page.getByRole('figure', { name: 'By month' }).boundingBox())!.y)
     .toBeGreaterThan((await last.boundingBox())!.y);
-  await expect(page.getByRole('button', { name: 'Move By month' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Move By month', exact: true })).toBeFocused();
 
-  // Its menu copies it, and takes the copy out again.
-  await page.keyboard.press('Enter');
-  await page.getByRole('menuitem', { name: 'Duplicate' }).press('Enter');
+  // Its tools copy it, and take the copy out again.
+  await page.getByRole('button', { name: 'Duplicate By month' }).press('Enter');
   const figures = page.getByRole('figure', { name: 'By month' });
   await expect(figures).toHaveCount(2);
   // The copy isn't saved yet, so it runs with its own SQL.
   await expectDrawn(figures.nth(1).getByRole('img'), lineColor);
-  await page.getByRole('button', { name: 'Move By month' }).nth(1).press('Enter');
-  await page.getByRole('menuitem', { name: 'Remove' }).press('Enter');
+  await page.getByRole('button', { name: 'Remove By month' }).nth(1).press('Enter');
   await expect(figures).toHaveCount(1);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(figures).toHaveCount(2);
@@ -651,9 +653,23 @@ test('two charts share a row, its split and height change by dragging or with th
   const byRegion = page.getByRole('figure', { name: 'By region' });
   await expectDrawn(byRegion.getByRole('img'), barColor);
 
-  // A figure's menu puts it beside the one above.
+  // A chart's tools are on its top right: Edit, Add beside, Duplicate, Remove, and the one handle that moves it.
   await byRegion.hover();
-  await chooseFromMenu(page.getByRole('button', { name: 'Chart: By region' }), 'Move beside the one above');
+  const tools = page.locator('.glint-figure', { has: byRegion }).locator('.glint-figure-tools').getByRole('button');
+  await expect
+    .poll(() => tools.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label'))))
+    .toEqual([
+    'Edit By region',
+    'Add beside By region',
+    'Duplicate By region',
+    'Remove By region',
+    'Move By region',
+    ]);
+  const toolsBox = (await page.locator('.glint-figure', { has: byRegion }).locator('.glint-figure-tools').boundingBox())!;
+  const regionBox = (await byRegion.boundingBox())!;
+  expect(toolsBox.x + toolsBox.width).toBeGreaterThan(regionBox.x + regionBox.width - 20);
+  // The handle's menu holds the ways to move it, such as beside the one above.
+  await chooseFromMenu(page.getByRole('button', { name: 'Move By region', exact: true }), 'Move beside the one above');
   await expect.poll(async () => (await byRegion.boundingBox())!.y).toBeLessThan((await byMonth.boundingBox())!.y + 2);
 
   // The line between them moves in twelfths, with the keys and by dragging, from a quarter to three quarters.
@@ -703,32 +719,58 @@ test('two charts share a row, its split and height change by dragging or with th
 
   // A figure goes to its own row from its menu, and back beside the other by dragging it there.
   await byRegion.hover();
-  await chooseFromMenu(page.getByRole('button', { name: 'Chart: By region' }), 'Move to its own row');
+  await chooseFromMenu(page.getByRole('button', { name: 'Move By region', exact: true }), 'Move to its own row');
   await expect.poll(async () => (await byRegion.boundingBox())!.y).toBeGreaterThan((await byMonth.boundingBox())!.y + 300);
-  await byRegion.hover();
-  const grip = (await page.getByRole('button', { name: 'Drag By region beside another chart' }).boundingBox())!;
-  const target = (await byMonth.boundingBox())!;
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 8 });
-  await expect(page.locator('[data-landing="left"]')).toHaveCount(1);
-  await page.mouse.up();
+  /** Drags a chart by its handle to a point, and says what would happen there before letting go. */
+  const drag = async (figure: Locator, title: string, where: () => Promise<{ x: number; y: number }>, shows: Locator) => {
+    // With the handle clear of the toolbar over the top of the window.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await figure.hover();
+    const to = await where();
+    const handle = (await page.getByRole('button', { name: `Move ${title}`, exact: true }).boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(shows).toHaveCount(1);
+    await page.mouse.up();
+  };
+  await drag(
+    byRegion,
+    'By region',
+    async () => {
+      const target = (await byMonth.boundingBox())!;
+      return { x: target.x + 40, y: target.y + target.height / 2 };
+    },
+    page.locator('[data-landing="left"]'),
+  );
   await expect.poll(async () => (await byRegion.boundingBox())!.x).toBeLessThan((await byMonth.boundingBox())!.x);
   await expect(page.locator('[data-row-id]')).toHaveCount(1);
+
+  // Dragged below the text, a chart takes a row of its own there.
+  const after = page.getByText('After', { exact: true });
+  await drag(
+    byMonth,
+    'By month',
+    async () => {
+      const box = (await after.boundingBox())!;
+      return { x: box.x + 100, y: box.y + box.height + 8 };
+    },
+    page.locator('.glint-drop-line'),
+  );
+  await expect.poll(async () => (await byMonth.boundingBox())!.y).toBeGreaterThan((await after.boundingBox())!.y);
+  await expect(page.locator('[data-row-id]')).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
   const { blocks } = await blocksOf(request, document.id);
+  expect(blocks.map((b) => (b.row ? 'row' : b.text!.markdown))).toEqual(['row', 'After', 'row']);
   const rows = blocks.flatMap((b) => (b.row ? [b.row] : [])) as unknown as {
     height: number;
-    split: number;
     figures: { chart: { title: string; caption: string } }[];
   }[];
-  expect(rows).toHaveLength(1);
-  expect(rows[0]!.figures.map((f) => f.chart.title)).toEqual(['By region', 'By month']);
-  expect(rows[0]!.height).toBe(320);
-  expect(rows[0]!.split).toBe(6);
-  expect(rows[0]!.figures[1]!.chart.caption).toBe('Most came from **Leeds**.');
+  expect(rows.map((r) => r.figures.map((f) => f.chart.title))).toEqual([['By region'], ['By month']]);
+  expect(rows.map((r) => r.height)).toEqual([320, 320]);
+  expect(rows[1]!.figures[0]!.chart.caption).toBe('Most came from **Leeds**.');
   await expect(byMonth.locator('figcaption strong')).toHaveText('Leeds');
   await expect(byRegion.locator('figcaption')).toHaveCount(0);
 });

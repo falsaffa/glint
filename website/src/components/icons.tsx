@@ -56,6 +56,16 @@ export function PlusMinusIcon(props: IconProps) {
   );
 }
 
+/** A box with a plus beside it, for putting something beside another. */
+export function AddBesideIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="5" width="10" height="14" rx="2" />
+      <path d="M18 9v6M15 12h6" />
+    </Icon>
+  );
+}
+
 export function FolderIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -227,7 +227,11 @@ export function DocumentPage() {
 
   return (
     <PageContext value={{ narrow, onNear: near }}>
-      <Stack align="center" gap="lg">
+      {/*
+        Room below the end, so that the last of it can be scrolled up to the middle of the window.
+        While editing, the space below the text gives the same room, and writes at the end when clicked.
+      */}
+      <Stack align="center" gap="lg" pb={draft ? undefined : '50vh'}>
         <Header
           document={shown}
           narrow={narrow}

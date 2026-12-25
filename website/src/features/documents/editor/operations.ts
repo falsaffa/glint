@@ -321,3 +321,69 @@ export function moveFigure(editor: Editor, from: { pos: number; index: number },
   }
   editor.view.dispatch(step(tr));
 }
+
+/** Where the block at index starts, or the end of the document for one past the last. */
+function startOfBlock(editor: Editor, index: number): number {
+  const { doc } = editor.state;
+  let pos = 0;
+  for (let i = 0; i < Math.min(index, doc.childCount); i++) {
+    pos += doc.child(i).nodeSize;
+  }
+  return pos;
+}
+
+/**
+ * Moves a figure to a row of its own before the block at index, as one step.
+ * Alone in its row, the row moves with it. Returns where its row is now.
+ */
+export function figureToRowAt(editor: Editor, from: { pos: number; index: number }, index: number): number | null {
+  const source = rowAt(editor, from.pos);
+  const figure = source?.row.figures[from.index];
+  if (!source || !figure) {
+    return null;
+  }
+  const alone = source.row.figures.length === 1;
+  const node = alone
+    ? source.node
+    : rowNodeFor(editor, { ...source.row, id: crypto.randomUUID(), split: splits.start, figures: [figure] });
+  const to = startOfBlock(editor, index);
+  const changeSource = (t: Transaction) =>
+    alone
+      ? t.delete(from.pos, from.pos + source.node.nodeSize)
+      : t.setNodeMarkup(from.pos, undefined, {
+          block: { ...source.row, figures: source.row.figures.filter((_, i) => i !== from.index) },
+        });
+  let tr = editor.state.tr;
+  let at: number;
+  if (to > from.pos) {
+    // After it: put it in first, so that where the figure was is still where it was.
+    tr = changeSource(tr.insert(to, node));
+    at = alone ? to - source.node.nodeSize : to;
+  } else {
+    tr = changeSource(tr).insert(to, node);
+    at = to;
+  }
+  tr.setSelection(NodeSelection.create(tr.doc, at));
+  editor.view.dispatch(step(tr));
+  return at;
+}
+
+/** Puts a copy of one chart, with an id of its own, in a row of its own just below its row. */
+export function duplicateFigure(editor: Editor, pos: number, index: number): number | null {
+  const found = rowAt(editor, pos);
+  const figure = found?.row.figures[index];
+  if (!found || !figure) {
+    return null;
+  }
+  const copy: RowBlock = {
+    ...found.row,
+    id: crypto.randomUUID(),
+    split: splits.start,
+    figures: [{ ...figure, chart: { ...figure.chart, id: crypto.randomUUID() } }],
+  };
+  const to = pos + found.node.nodeSize;
+  const tr = editor.state.tr.insert(to, rowNodeFor(editor, copy));
+  tr.setSelection(NodeSelection.create(tr.doc, to));
+  editor.view.dispatch(step(tr));
+  return to;
+}

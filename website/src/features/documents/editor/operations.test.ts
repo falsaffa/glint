@@ -11,9 +11,11 @@ import {
   changeRow,
   chartCount,
   duplicateBlock,
+  duplicateFigure,
   emptyLineAt,
   figureBesideAbove,
   figureToOwnRow,
+  figureToRowAt,
   insertBlock,
   moveBlock,
   moveFigure,
@@ -262,4 +264,31 @@ test('a caption typed in goes back in one undo, and each change to the split in 
   changeRow(editor, 0, (r) => ({ ...r, split: 7 }));
   editor.commands.undo();
   expect(rowOf(0).split).toBe(5);
+});
+
+test('a figure dragged between blocks takes a row of its own there, and its row goes with it if it was alone', () => {
+  editorWith(rowContent(row('r', 'a', 'b')), line('Text'), rowContent(row('s', 'c')));
+  // Out of a row of two, to the end.
+  figureToRowAt(editor, { pos: startOf(0), index: 0 }, 3);
+  expect(rows()).toEqual(['b', 'Text', 'c', 'a']);
+  expect(rowOf(3).height).toBe(440);
+  editor.commands.undo();
+  expect(rows()).toEqual(['a+b', 'Text', 'c']);
+  // Alone, up to the top: the row itself moves.
+  figureToRowAt(editor, { pos: startOf(2), index: 0 }, 0);
+  expect(rows()).toEqual(['c', 'a+b', 'Text']);
+  expect(rowOf(0).id).toBe('s');
+  // Alone, down past the text.
+  figureToRowAt(editor, { pos: startOf(0), index: 0 }, 3);
+  expect(rows()).toEqual(['a+b', 'Text', 'c']);
+  expect(rowOf(2).id).toBe('s');
+});
+
+test('duplicating a chart puts its copy, with an id of its own, in a row of its own below', () => {
+  editorWith(rowContent(row('r', 'a', 'b')), line('Text'));
+  duplicateFigure(editor, 0, 1);
+  expect(rows()).toHaveLength(3);
+  expect(rowOf(1).figures.map((f) => f.chart.title)).toEqual(['Chart b']);
+  expect(rowOf(1).figures[0]!.chart.id).not.toBe('b');
+  expect(rowOf(1).id).not.toBe('r');
 });

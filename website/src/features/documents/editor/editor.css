@@ -269,16 +269,17 @@
 
 /* Below the last block, down the rest of the window: clicking there writes on a line at the end. */
 .glint-editor-tail {
-  min-height: max(160px, 40vh);
+  /* As the page has when reading: room to scroll the end of the document up to the middle of the window. */
+  min-height: max(160px, 50vh);
   cursor: text;
 }
 
-/* A figure's own tools, on its top edge at the left, clear of the row's at the right. */
+/* A chart's own tools, on its top edge at the right, as a block's are. */
 .glint-figure-tools {
   position: absolute;
   z-index: 2;
   top: -14px;
-  left: 6px;
+  right: 6px;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--glint-lift-duration) var(--glint-lift-ease);
@@ -306,6 +307,19 @@
 }
 [data-row-id][data-landing='right']::after {
   right: -10px;
+}
+
+/* Where a dragged chart would go between two blocks. */
+.glint-drop-line {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  width: min(1040px, 100%);
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--mantine-primary-color-filled);
+  pointer-events: none;
 }
 
 /* The line between two figures, and the bottom edge of the charts, which drag to change the split and the height. */

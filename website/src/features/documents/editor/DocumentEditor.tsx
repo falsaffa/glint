@@ -233,7 +233,10 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
         void navigate(`/documents/${documentId}/charts/${chart.id}`);
       },
       editChart: (chartId) => void navigate(`/documents/${documentId}/charts/${chartId}`),
-      copyChart: (from, besideRow, slash: number | null = null) => setCopying({ from, besideRow, slash }),
+      copyChart: (from, besideRow, slash: number | null = null) => {
+        openingDialog();
+        setCopying({ from, besideRow, slash });
+      },
       hasRoom: () => !!editor && chartCount(editor) < maxCharts,
     }),
     // putChart reads only the editor, which is the same for the editor's life.
@@ -256,9 +259,21 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
     return () => where?.removeEventListener(slashTyped, open);
   }, [editor]);
 
+  /**
+   * Set while a dialog opens from the Insert menu, such as to choose what to
+   * link to. The menu closing then leaves the keyboard to the dialog, rather
+   * than handing it back to the text, which would take what's typed next.
+   */
+  const toDialog = useRef(false);
+  const openingDialog = () => {
+    toDialog.current = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => (toDialog.current = false)));
+  };
   const closeInsert = () => {
     setInserting(null);
-    editor?.commands.focus();
+    if (!toDialog.current) {
+      editor?.commands.focus();
+    }
   };
 
   /** Adds a link to what was chosen, or says why it couldn't. A chart is read first, to show it whole. */
@@ -374,7 +389,10 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                   <InsertItems
                     charts={charts}
                     slash={null}
-                    onLinkCard={() => setLinking({ slash: null })}
+                    onLinkCard={() => {
+                      openingDialog();
+                      setLinking({ slash: null });
+                    }}
                   />
                 </Menu.Dropdown>
               </Menu>
@@ -426,6 +444,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                 slash={inserting?.slash ?? null}
                 onChosen={() => setInserting(null)}
                 onLinkCard={() => {
+                  openingDialog();
                   setLinking({ slash: inserting?.slash ?? null });
                   setInserting(null);
                 }}

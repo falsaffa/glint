@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { heightFrom, landing, nextHeight, nextSplit, splitFrom, type RowBox } from './rows';
+import { heightFrom, landing, nextHeight, nextSplit, splitFrom, type BlockBox } from './rows';
 
 describe('splitFrom', () => {
   test('the split is the nearest twelfth to the pointer', () => {
@@ -42,31 +42,53 @@ test('the arrow keys move a step, and no further than the ends', () => {
 });
 
 describe('landing', () => {
-  const rows: RowBox[] = [
-    { id: 'one', figures: 1, left: 0, right: 1000, top: 0, bottom: 400 },
-    { id: 'two', figures: 2, left: 0, right: 1000, top: 500, bottom: 900 },
-    { id: 'three', figures: 1, left: 0, right: 1000, top: 1000, bottom: 1400 },
+  // A row with one chart, a line of text, a row with two, and another with one.
+  const blocks: BlockBox[] = [
+    { top: 0, bottom: 400, left: 0, right: 1000, row: { id: 'one', figures: 1 } },
+    { top: 420, bottom: 440, left: 160, right: 840 },
+    { top: 460, bottom: 860, left: 0, right: 1000, row: { id: 'two', figures: 2 } },
+    { top: 880, bottom: 1280, left: 0, right: 1000, row: { id: 'three', figures: 1 } },
   ];
 
-  test('a figure lands beside the one in a row with room, on the nearer side', () => {
-    expect(landing(rows, { rowId: 'two', index: 1 }, { x: 100, y: 200 })).toEqual({ rowId: 'one', side: 'left' });
-    expect(landing(rows, { rowId: 'two', index: 0 }, { x: 900, y: 1200 })).toEqual({ rowId: 'three', side: 'right' });
-    expect(landing(rows, { rowId: 'one', index: 0 }, { x: 600, y: 1001 })).toEqual({ rowId: 'three', side: 'right' });
+  test('near a side of a row with room, a figure lands beside the one there', () => {
+    expect(landing(blocks, { rowId: 'two', index: 1 }, { x: 100, y: 200 })).toEqual({
+      kind: 'beside',
+      rowId: 'one',
+      side: 'left',
+    });
+    expect(landing(blocks, { rowId: 'one', index: 0 }, { x: 900, y: 1000 })).toEqual({
+      kind: 'beside',
+      rowId: 'three',
+      side: 'right',
+    });
   });
 
-  test('a row with two figures has no room', () => {
-    expect(landing(rows, { rowId: 'one', index: 0 }, { x: 100, y: 700 })).toBeNull();
+  test('in its own row, a figure swaps with the one beside it', () => {
+    expect(landing(blocks, { rowId: 'two', index: 0 }, { x: 900, y: 700 })).toEqual({
+      kind: 'beside',
+      rowId: 'two',
+      side: 'right',
+    });
+    expect(landing(blocks, { rowId: 'two', index: 1 }, { x: 100, y: 700 })).toEqual({
+      kind: 'beside',
+      rowId: 'two',
+      side: 'left',
+    });
   });
 
-  test('in its own row, a figure swaps with the one beside it, and nothing else', () => {
-    expect(landing(rows, { rowId: 'two', index: 0 }, { x: 900, y: 700 })).toEqual({ rowId: 'two', side: 'right' });
-    expect(landing(rows, { rowId: 'two', index: 1 }, { x: 100, y: 700 })).toEqual({ rowId: 'two', side: 'left' });
-    expect(landing(rows, { rowId: 'two', index: 0 }, { x: 100, y: 700 })).toBeNull();
-    expect(landing(rows, { rowId: 'one', index: 0 }, { x: 900, y: 200 })).toBeNull();
+  test('elsewhere, it lands between the blocks it is nearest, in a row of its own', () => {
+    // Over the middle of a row, or of a full one, it's above or below the row.
+    expect(landing(blocks, { rowId: 'one', index: 0 }, { x: 500, y: 1200 })).toEqual({ kind: 'between', index: 4 });
+    expect(landing(blocks, { rowId: 'three', index: 0 }, { x: 100, y: 500 })).toEqual({ kind: 'between', index: 2 });
+    expect(landing(blocks, { rowId: 'three', index: 0 }, { x: 500, y: 100 })).toEqual({ kind: 'between', index: 0 });
+    // Out of its row of two, just below it.
+    expect(landing(blocks, { rowId: 'two', index: 0 }, { x: 500, y: 870 })).toEqual({ kind: 'between', index: 3 });
   });
 
-  test('anywhere but a row, it stays where it was', () => {
-    expect(landing(rows, { rowId: 'one', index: 0 }, { x: 500, y: 450 })).toBeNull();
-    expect(landing(rows, { rowId: 'one', index: 0 }, { x: 1100, y: 1200 })).toBeNull();
+  test('a figure alone in its row stays, let go over it or just above or below it', () => {
+    expect(landing(blocks, { rowId: 'one', index: 0 }, { x: 900, y: 200 })).toBeNull();
+    expect(landing(blocks, { rowId: 'one', index: 0 }, { x: 500, y: 300 })).toBeNull();
+    expect(landing(blocks, { rowId: 'three', index: 0 }, { x: 500, y: 870 })).toBeNull();
+    expect(landing(blocks, { rowId: 'two', index: 0 }, { x: 100, y: 700 })).toEqual({ kind: 'between', index: 3 });
   });
 });
