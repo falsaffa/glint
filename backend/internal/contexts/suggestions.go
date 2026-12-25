@@ -50,6 +50,8 @@ type Suggestion struct {
 	EntryID string
 	// Version is what it was made from. 0 for a new entry.
 	Version int64
+	// FromID is the suggester's own entry that it came from, or empty.
+	FromID string
 	// Content is empty for a removal, except for its type and name.
 	Content
 	Reason      string
@@ -65,7 +67,7 @@ type Suggestion struct {
 
 const readSuggestions = `
 	SELECT s.id::text, s.kind, coalesce(s.entry_id::text, ''), coalesce(s.version, 0), s.content,
-		coalesce(e.type, ''), coalesce(e.name, ''), s.reason, s.app,
+		coalesce(e.type, ''), coalesce(e.name, ''), s.reason, s.app, coalesce(s.from_entry_id::text, ''),
 		coalesce(s.suggested_by::text, ''), coalesce(u.name, ''), s.suggested_at, s.status, s.answer, coalesce(d.name, ''), s.decided_at
 	FROM context_suggestions s
 	LEFT JOIN context_entries e ON e.id = s.entry_id
@@ -78,7 +80,7 @@ func scanSuggestion(row pgx.CollectableRow) (Suggestion, error) {
 		content []byte
 		current Content
 	)
-	if err := row.Scan(&s.ID, &s.Kind, &s.EntryID, &s.Version, &content, &current.Type, &current.Name, &s.Reason, &s.App,
+	if err := row.Scan(&s.ID, &s.Kind, &s.EntryID, &s.Version, &content, &current.Type, &current.Name, &s.Reason, &s.App, &s.FromID,
 		&s.SuggesterID, &s.SuggestedBy, &s.SuggestedAt, &s.Status, &s.Answer, &s.DecidedBy, &s.DecidedAt); err != nil {
 		return s, err
 	}
@@ -140,7 +142,7 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 	err = s.locked(ctx, func(tx pgx.Tx) error {
 		var content *string
 		if sug.Kind != Remove {
-			if err := checkNames(ctx, tx, sug.EntryID, sug.Content); err != nil {
+			if err := checkNames(ctx, tx, "", sug.EntryID, sug.Content); err != nil {
 				return err
 			}
 			text, err := json.Marshal(sug.Content)
@@ -151,7 +153,7 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 			*content = string(text)
 		}
 		if sug.EntryID != "" {
-			if err := lockVersion(ctx, tx, sug.EntryID, sug.Version); err != nil {
+			if err := lockVersion(ctx, tx, "", sug.EntryID, sug.Version); err != nil {
 				return err
 			}
 		}
@@ -177,9 +179,9 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 			return err
 		}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO context_suggestions (kind, entry_id, version, content, reason, app, suggested_by)
-			VALUES ($1, nullif($2, '')::uuid, nullif($3, 0), $4::jsonb, $5, $6, $7) RETURNING id::text`,
-			sug.Kind, sug.EntryID, sug.Version, content, sug.Reason, sug.App, by.ID).Scan(&id); err != nil {
+			INSERT INTO context_suggestions (kind, entry_id, version, content, reason, app, suggested_by, from_entry_id)
+			VALUES ($1, nullif($2, '')::uuid, nullif($3, 0), $4::jsonb, $5, $6, $7, nullif($8, '')::uuid) RETURNING id::text`,
+			sug.Kind, sug.EntryID, sug.Version, content, sug.Reason, sug.App, by.ID, sug.FromID).Scan(&id); err != nil {
 			return err
 		}
 		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "removing"}[sug.Kind]
@@ -216,7 +218,7 @@ func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version
 			entryID = sug.EntryID
 			title, target.ID = "approved your change to "+content.Name, entryID
 		case Remove:
-			if err := lockVersion(ctx, tx, sug.EntryID, version); err != nil {
+			if err := lockVersion(ctx, tx, "", sug.EntryID, version); err != nil {
 				return err
 			}
 			title = "removed " + sug.Name + ", as you suggested"
@@ -232,11 +234,17 @@ func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version
 				return err
 			}
 		}
-		detail := ""
+		var details []string
 		if edited {
-			detail = "With some changes."
+			details = append(details, "With some changes.")
 		}
-		return notify.One(ctx, tx, by, sug.SuggesterID, notify.Event{Title: by.Name + " " + title, Detail: detail, Target: target})
+		if sug.FromID != "" {
+			if _, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id = $2`, sug.FromID, sug.SuggesterID); err != nil {
+				return err
+			}
+			details = append(details, ownRemoved)
+		}
+		return notify.One(ctx, tx, by, sug.SuggesterID, notify.Event{Title: by.Name + " " + title, Detail: strings.Join(details, " "), Target: target})
 	})
 	return entryID, err
 }
@@ -310,7 +318,7 @@ func (s *Store) ChartsOn(ctx context.Context, connectionID string, each func(cha
 			FROM dashboard_charts c JOIN dashboards d ON d.id = c.dashboard_id WHERE c.connection_id = $1
 		UNION ALL
 		SELECT 'context', e.id::text, e.name, '', '', c.sql
-			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1
+			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1 AND e.owner_id IS NULL
 		ORDER BY 1, 4, 3, 2`, connectionID)
 	if err != nil {
 		return err

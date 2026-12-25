@@ -15,17 +15,16 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/context.proto.
  */
 export const file_glint_v1_context: GenFile = /*@__PURE__*/
-  fileDesc("ChZnbGludC92MS9jb250ZXh0LnByb3RvEghnbGludC52MSJJCg5Db250ZXh0U2VnbWVudBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEg0KBXRhYmxlGAIgASgJEhEKCWNvbmRpdGlvbhgDIAEoCSKBAQoMQ29udGV4dENoYXJ0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEhQKBmNvbmZpZxgDIAEoCUIEiLUYARImCgdmaWx0ZXJzGAQgAygLMhUuZ2xpbnQudjEuQ2hhcnRGaWx0ZXISDwoHYWRkc191cBgFIAEoCCI0CgxDb250ZXh0VGFibGUSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRINCgV0YWJsZRgCIAEoCSKPAgoMQ29udGV4dElucHV0EiMKBHR5cGUYASABKA4yFS5nbGludC52MS5Db250ZXh0VHlwZRIMCgRuYW1lGAIgASgJEhMKC290aGVyX25hbWVzGAMgAygJEg8KB21lYW5pbmcYBCABKAkSEgoKZXZlcnl3aGVyZRgFIAEoCBIWCg5jb25uZWN0aW9uX2lkcxgGIAMoCRIqCghzZWdtZW50cxgHIAMoCzIYLmdsaW50LnYxLkNvbnRleHRTZWdtZW50EiYKBmNoYXJ0cxgIIAMoCzIWLmdsaW50LnYxLkNvbnRleHRDaGFydBImCgZ0YWJsZXMYCSADKAsyFi5nbGludC52MS5Db250ZXh0VGFibGUi3gEKDENvbnRleHRFbnRyeRIKCgJpZBgBIAEoCRIlCgVlbnRyeRgCIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIXCg9uZWVkc19hdHRlbnRpb24YAyADKAkSDwoHdmVyc2lvbhgEIAEoAxISCgp1cGRhdGVkX2J5GAUgASgJEi4KCnVwZGF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC21vcmVfaGlkZGVuGAcgASgIEhgKEGNoYW5nZV9zdWdnZXN0ZWQYCCABKAgi8AEKDkNvbnRleHRTdW1tYXJ5EgoKAmlkGAEgASgJEiMKBHR5cGUYAiABKA4yFS5nbGludC52MS5Db250ZXh0VHlwZRIMCgRuYW1lGAMgASgJEhMKC290aGVyX25hbWVzGAQgAygJEg8KB21lYW5pbmcYBSABKAkSEgoKZXZlcnl3aGVyZRgGIAEoCBIWCg5jb25uZWN0aW9uX2lkcxgHIAMoCRIaChJzcWxfY29ubmVjdGlvbl9pZHMYCCADKAkSFwoPbmVlZHNfYXR0ZW50aW9uGAkgAygJEhgKEGNoYW5nZV9zdWdnZXN0ZWQYCiABKAgirwEKD0NvbnRleHRPdmVydmlldxIqCgtkZWZpbml0aW9ucxgBIAMoCzIVLmdsaW50LnYxLkNvbnRleHROYW1lEhgKEG1vcmVfZGVmaW5pdGlvbnMYAiABKAUSJwoFbm90ZXMYAyADKAsyGC5nbGludC52MS5Db250ZXh0U3VtbWFyeRItCgtwcmVmZXJlbmNlcxgEIAMoCzIYLmdsaW50LnYxLkNvbnRleHRTdW1tYXJ5InkKC0NvbnRleHROYW1lEgoKAmlkGAEgASgJEiMKBHR5cGUYAiABKA4yFS5nbGludC52MS5Db250ZXh0VHlwZRIMCgRuYW1lGAMgASgJEhMKC290aGVyX25hbWVzGAQgAygJEhYKDmNvbm5lY3Rpb25faWRzGAUgAygJIqEBCg9Db250ZXh0Rm9yVGFibGUSCgoCaWQYASABKAkSIwoEdHlwZRgCIAEoDjIVLmdsaW50LnYxLkNvbnRleHRUeXBlEgwKBG5hbWUYAyABKAkSDwoHbWVhbmluZxgEIAEoCRIOCgZ0YWJsZXMYBSADKAkSEQoJY29uZGl0aW9uGAYgASgJEhsKE2NvbmRpdGlvbl9ub3RfZm91bmQYByABKAgiOgoSRmluZENvbnRleHRSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSDQoFd29yZHMYAiADKAkibgoTRmluZENvbnRleHRSZXNwb25zZRIlCgVmb3VuZBgBIAMoCzIWLmdsaW50LnYxLkZvdW5kQ29udGV4dBIwCgtjb25uZWN0aW9ucxgCIAMoCzIbLmdsaW50LnYxLkNvbnRleHRDb25uZWN0aW9uIi0KEUNvbnRleHRDb25uZWN0aW9uEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiXAoMRm91bmRDb250ZXh0EgwKBHdvcmQYASABKAkSKQoHZW50cmllcxgCIAMoCzIYLmdsaW50LnYxLkNvbnRleHRTdW1tYXJ5EhMKC25vdF9kZWZpbmVkGAMgASgIIiAKEUdldENvbnRleHRSZXF1ZXN0EgsKA2lkcxgBIAMoCSJvChJHZXRDb250ZXh0UmVzcG9uc2USJwoHZW50cmllcxgBIAMoCzIWLmdsaW50LnYxLkNvbnRleHRFbnRyeRIwCgtjb25uZWN0aW9ucxgCIAMoCzIbLmdsaW50LnYxLkNvbnRleHRDb25uZWN0aW9uIhQKEkxpc3RDb250ZXh0UmVxdWVzdCJyChNMaXN0Q29udGV4dFJlc3BvbnNlEikKB2VudHJpZXMYASADKAsyGC5nbGludC52MS5Db250ZXh0U3VtbWFyeRIwCgtjb25uZWN0aW9ucxgCIAMoCzIbLmdsaW50LnYxLkNvbnRleHRDb25uZWN0aW9uIk0KFENyZWF0ZUNvbnRleHRSZXF1ZXN0EiUKBWlucHV0GAEgASgLMhYuZ2xpbnQudjEuQ29udGV4dElucHV0Eg4KBnJlYXNvbhgCIAEoCSI+ChVDcmVhdGVDb250ZXh0UmVzcG9uc2USJQoFZW50cnkYASABKAsyFi5nbGludC52MS5Db250ZXh0RW50cnkiagoUVXBkYXRlQ29udGV4dFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxIlCgVpbnB1dBgDIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIOCgZyZWFzb24YBCABKAkiPgoVVXBkYXRlQ29udGV4dFJlc3BvbnNlEiUKBWVudHJ5GAEgASgLMhYuZ2xpbnQudjEuQ29udGV4dEVudHJ5IiIKFERlbGV0ZUNvbnRleHRSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUNvbnRleHRSZXNwb25zZSIoChpMaXN0Q29udGV4dFZlcnNpb25zUmVxdWVzdBIKCgJpZBgBIAEoCSK7AQoOQ29udGV4dFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoAxIlCgVlbnRyeRgCIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIOCgZyZWFzb24YAyABKAkSEAoIc2F2ZWRfYnkYBCABKAkSLAoIc2F2ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN1Z2dlc3RlZF9ieRgGIAEoCRILCgNhcHAYByABKAkiSQobTGlzdENvbnRleHRWZXJzaW9uc1Jlc3BvbnNlEioKCHZlcnNpb25zGAEgAygLMhguZ2xpbnQudjEuQ29udGV4dFZlcnNpb24iQAoTQ291bnRTZWdtZW50UmVxdWVzdBIpCgdzZWdtZW50GAEgASgLMhguZ2xpbnQudjEuQ29udGV4dFNlZ21lbnQiNwoUQ291bnRTZWdtZW50UmVzcG9uc2USEAoIbWF0Y2hpbmcYASABKAMSDQoFdG90YWwYAiABKAMqrQEKC0NvbnRleHRUeXBlEhwKGENPTlRFWFRfVFlQRV9VTlNQRUNJRklFRBAAEhkKFUNPTlRFWFRfVFlQRV9HTE9TU0FSWRABEhgKFENPTlRFWFRfVFlQRV9TRUdNRU5UEAISFwoTQ09OVEVYVF9UWVBFX01FVFJJQxADEhUKEUNPTlRFWFRfVFlQRV9OT1RFEAQSGwoXQ09OVEVYVF9UWVBFX1BSRUZFUkVOQ0UQBTKmCQoOQ29udGV4dFNlcnZpY2USUgoLRmluZENvbnRleHQSHC5nbGludC52MS5GaW5kQ29udGV4dFJlcXVlc3QaHS5nbGludC52MS5GaW5kQ29udGV4dFJlc3BvbnNlIgaKtRgCCAESTwoKR2V0Q29udGV4dBIbLmdsaW50LnYxLkdldENvbnRleHRSZXF1ZXN0GhwuZ2xpbnQudjEuR2V0Q29udGV4dFJlc3BvbnNlIgaKtRgCCAESsAEKC0xpc3RDb250ZXh0EhwuZ2xpbnQudjEuTGlzdENvbnRleHRSZXF1ZXN0Gh0uZ2xpbnQudjEuTGlzdENvbnRleHRSZXNwb25zZSJkirUYYBJeSXQncyBmb3IgdGhlIHdlYnNpdGUncyBwYWdlLiBBSSBhcHBzIGdldCB0aGUgbmFtZXMgd2l0aCBMaXN0Q29ubmVjdGlvbnMsIGFuZCBsb29rIHVwIHRoZSByZXN0LhKnAQoNQ3JlYXRlQ29udGV4dBIeLmdsaW50LnYxLkNyZWF0ZUNvbnRleHRSZXF1ZXN0Gh8uZ2xpbnQudjEuQ3JlYXRlQ29udGV4dFJlc3BvbnNlIlWKtRhREk9FdmVyeSBBSSBhcHAgcmVhZHMgdGhlIG9yZ2FuaXphdGlvbidzIGNvbnRleHQsIHNvIG9ubHkgYSBwZXJzb24gY2FuIGFwcHJvdmUgaXQuEqcBCg1VcGRhdGVDb250ZXh0Eh4uZ2xpbnQudjEuVXBkYXRlQ29udGV4dFJlcXVlc3QaHy5nbGludC52MS5VcGRhdGVDb250ZXh0UmVzcG9uc2UiVYq1GFEST0V2ZXJ5IEFJIGFwcCByZWFkcyB0aGUgb3JnYW5pemF0aW9uJ3MgY29udGV4dCwgc28gb25seSBhIHBlcnNvbiBjYW4gYXBwcm92ZSBpdC4SpwEKDURlbGV0ZUNvbnRleHQSHi5nbGludC52MS5EZWxldGVDb250ZXh0UmVxdWVzdBofLmdsaW50LnYxLkRlbGV0ZUNvbnRleHRSZXNwb25zZSJVirUYURJPRXZlcnkgQUkgYXBwIHJlYWRzIHRoZSBvcmdhbml6YXRpb24ncyBjb250ZXh0LCBzbyBvbmx5IGEgcGVyc29uIGNhbiBhcHByb3ZlIGl0LhKSAQoTTGlzdENvbnRleHRWZXJzaW9ucxIkLmdsaW50LnYxLkxpc3RDb250ZXh0VmVyc2lvbnNSZXF1ZXN0GiUuZ2xpbnQudjEuTGlzdENvbnRleHRWZXJzaW9uc1Jlc3BvbnNlIi6KtRgqEihJdCdzIGZvciBwZW9wbGUgd2hvIHJldmlldyB3aGF0IGNoYW5nZWQuEqgBCgxDb3VudFNlZ21lbnQSHS5nbGludC52MS5Db3VudFNlZ21lbnRSZXF1ZXN0Gh4uZ2xpbnQudjEuQ291bnRTZWdtZW50UmVzcG9uc2UiWYq1GFUSU0l0J3MgZm9yIHRyeWluZyBhIGNvbmRpdGlvbiBvbiB0aGUgd2Vic2l0ZS4gQUkgYXBwcyBjYW4gcnVuIHRoZSBzYW1lIHdpdGggUnVuUXVlcnkuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_filter, file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("ChZnbGludC92MS9jb250ZXh0LnByb3RvEghnbGludC52MSJJCg5Db250ZXh0U2VnbWVudBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEg0KBXRhYmxlGAIgASgJEhEKCWNvbmRpdGlvbhgDIAEoCSKBAQoMQ29udGV4dENoYXJ0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEhQKBmNvbmZpZxgDIAEoCUIEiLUYARImCgdmaWx0ZXJzGAQgAygLMhUuZ2xpbnQudjEuQ2hhcnRGaWx0ZXISDwoHYWRkc191cBgFIAEoCCI0CgxDb250ZXh0VGFibGUSFQoNY29ubmVjdGlvbl9pZBgBIAEoCRINCgV0YWJsZRgCIAEoCSKPAgoMQ29udGV4dElucHV0EiMKBHR5cGUYASABKA4yFS5nbGludC52MS5Db250ZXh0VHlwZRIMCgRuYW1lGAIgASgJEhMKC290aGVyX25hbWVzGAMgAygJEg8KB21lYW5pbmcYBCABKAkSEgoKZXZlcnl3aGVyZRgFIAEoCBIWCg5jb25uZWN0aW9uX2lkcxgGIAMoCRIqCghzZWdtZW50cxgHIAMoCzIYLmdsaW50LnYxLkNvbnRleHRTZWdtZW50EiYKBmNoYXJ0cxgIIAMoCzIWLmdsaW50LnYxLkNvbnRleHRDaGFydBImCgZ0YWJsZXMYCSADKAsyFi5nbGludC52MS5Db250ZXh0VGFibGUiugIKDENvbnRleHRFbnRyeRIKCgJpZBgBIAEoCRIlCgVlbnRyeRgCIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIXCg9uZWVkc19hdHRlbnRpb24YAyADKAkSDwoHdmVyc2lvbhgEIAEoAxISCgp1cGRhdGVkX2J5GAUgASgJEi4KCnVwZGF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC21vcmVfaGlkZGVuGAcgASgIEhgKEGNoYW5nZV9zdWdnZXN0ZWQYCCABKAgSJwoGc3RhdHVzGAkgASgOMhcuZ2xpbnQudjEuQ29udGV4dFN0YXR1cxINCgVvd25lchgKIAEoCRIMCgRtaW5lGAsgASgIEhQKDG92ZXJydWxlZF9ieRgMIAEoCSLMAgoOQ29udGV4dFN1bW1hcnkSCgoCaWQYASABKAkSIwoEdHlwZRgCIAEoDjIVLmdsaW50LnYxLkNvbnRleHRUeXBlEgwKBG5hbWUYAyABKAkSEwoLb3RoZXJfbmFtZXMYBCADKAkSDwoHbWVhbmluZxgFIAEoCRISCgpldmVyeXdoZXJlGAYgASgIEhYKDmNvbm5lY3Rpb25faWRzGAcgAygJEhoKEnNxbF9jb25uZWN0aW9uX2lkcxgIIAMoCRIXCg9uZWVkc19hdHRlbnRpb24YCSADKAkSGAoQY2hhbmdlX3N1Z2dlc3RlZBgKIAEoCBInCgZzdGF0dXMYCyABKA4yFy5nbGludC52MS5Db250ZXh0U3RhdHVzEg0KBW93bmVyGAwgASgJEgwKBG1pbmUYDSABKAgSFAoMb3ZlcnJ1bGVkX2J5GA4gASgJIq8BCg9Db250ZXh0T3ZlcnZpZXcSKgoLZGVmaW5pdGlvbnMYASADKAsyFS5nbGludC52MS5Db250ZXh0TmFtZRIYChBtb3JlX2RlZmluaXRpb25zGAIgASgFEicKBW5vdGVzGAMgAygLMhguZ2xpbnQudjEuQ29udGV4dFN1bW1hcnkSLQoLcHJlZmVyZW5jZXMYBCADKAsyGC5nbGludC52MS5Db250ZXh0U3VtbWFyeSKiAQoLQ29udGV4dE5hbWUSCgoCaWQYASABKAkSIwoEdHlwZRgCIAEoDjIVLmdsaW50LnYxLkNvbnRleHRUeXBlEgwKBG5hbWUYAyABKAkSEwoLb3RoZXJfbmFtZXMYBCADKAkSFgoOY29ubmVjdGlvbl9pZHMYBSADKAkSJwoGc3RhdHVzGAYgASgOMhcuZ2xpbnQudjEuQ29udGV4dFN0YXR1cyLKAQoPQ29udGV4dEZvclRhYmxlEgoKAmlkGAEgASgJEiMKBHR5cGUYAiABKA4yFS5nbGludC52MS5Db250ZXh0VHlwZRIMCgRuYW1lGAMgASgJEg8KB21lYW5pbmcYBCABKAkSDgoGdGFibGVzGAUgAygJEhEKCWNvbmRpdGlvbhgGIAEoCRIbChNjb25kaXRpb25fbm90X2ZvdW5kGAcgASgIEicKBnN0YXR1cxgIIAEoDjIXLmdsaW50LnYxLkNvbnRleHRTdGF0dXMiOgoSRmluZENvbnRleHRSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSDQoFd29yZHMYAiADKAkibgoTRmluZENvbnRleHRSZXNwb25zZRIlCgVmb3VuZBgBIAMoCzIWLmdsaW50LnYxLkZvdW5kQ29udGV4dBIwCgtjb25uZWN0aW9ucxgCIAMoCzIbLmdsaW50LnYxLkNvbnRleHRDb25uZWN0aW9uIi0KEUNvbnRleHRDb25uZWN0aW9uEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiXAoMRm91bmRDb250ZXh0EgwKBHdvcmQYASABKAkSKQoHZW50cmllcxgCIAMoCzIYLmdsaW50LnYxLkNvbnRleHRTdW1tYXJ5EhMKC25vdF9kZWZpbmVkGAMgASgIIiAKEUdldENvbnRleHRSZXF1ZXN0EgsKA2lkcxgBIAMoCSJvChJHZXRDb250ZXh0UmVzcG9uc2USJwoHZW50cmllcxgBIAMoCzIWLmdsaW50LnYxLkNvbnRleHRFbnRyeRIwCgtjb25uZWN0aW9ucxgCIAMoCzIbLmdsaW50LnYxLkNvbnRleHRDb25uZWN0aW9uIicKEkxpc3RDb250ZXh0UmVxdWVzdBIRCglldmVyeW9uZXMYASABKAgicgoTTGlzdENvbnRleHRSZXNwb25zZRIpCgdlbnRyaWVzGAEgAygLMhguZ2xpbnQudjEuQ29udGV4dFN1bW1hcnkSMAoLY29ubmVjdGlvbnMYAiADKAsyGy5nbGludC52MS5Db250ZXh0Q29ubmVjdGlvbiJeChRDcmVhdGVDb250ZXh0UmVxdWVzdBIlCgVpbnB1dBgBIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIOCgZyZWFzb24YAiABKAkSDwoHZnJvbV9pZBgDIAEoCSI+ChVDcmVhdGVDb250ZXh0UmVzcG9uc2USJQoFZW50cnkYASABKAsyFi5nbGludC52MS5Db250ZXh0RW50cnkiagoUVXBkYXRlQ29udGV4dFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxIlCgVpbnB1dBgDIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIOCgZyZWFzb24YBCABKAkiPgoVVXBkYXRlQ29udGV4dFJlc3BvbnNlEiUKBWVudHJ5GAEgASgLMhYuZ2xpbnQudjEuQ29udGV4dEVudHJ5IiIKFERlbGV0ZUNvbnRleHRSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUNvbnRleHRSZXNwb25zZSJ7ChJTYXZlQ29udGV4dFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxIlCgVpbnB1dBgDIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIRCgljb25maXJtZWQYBCABKAgSDgoGcmVhc29uGAUgASgJIkkKE1NhdmVDb250ZXh0UmVzcG9uc2USJQoFZW50cnkYASABKAsyFi5nbGludC52MS5Db250ZXh0RW50cnkSCwoDdXJsGAIgASgJIiIKFEZvcmdldENvbnRleHRSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFUZvcmdldENvbnRleHRSZXNwb25zZSIoChpMaXN0Q29udGV4dFZlcnNpb25zUmVxdWVzdBIKCgJpZBgBIAEoCSK7AQoOQ29udGV4dFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoAxIlCgVlbnRyeRgCIAEoCzIWLmdsaW50LnYxLkNvbnRleHRJbnB1dBIOCgZyZWFzb24YAyABKAkSEAoIc2F2ZWRfYnkYBCABKAkSLAoIc2F2ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHN1Z2dlc3RlZF9ieRgGIAEoCRILCgNhcHAYByABKAkiSQobTGlzdENvbnRleHRWZXJzaW9uc1Jlc3BvbnNlEioKCHZlcnNpb25zGAEgAygLMhguZ2xpbnQudjEuQ29udGV4dFZlcnNpb24iQAoTQ291bnRTZWdtZW50UmVxdWVzdBIpCgdzZWdtZW50GAEgASgLMhguZ2xpbnQudjEuQ29udGV4dFNlZ21lbnQiNwoUQ291bnRTZWdtZW50UmVzcG9uc2USEAoIbWF0Y2hpbmcYASABKAMSDQoFdG90YWwYAiABKAMqrQEKC0NvbnRleHRUeXBlEhwKGENPTlRFWFRfVFlQRV9VTlNQRUNJRklFRBAAEhkKFUNPTlRFWFRfVFlQRV9HTE9TU0FSWRABEhgKFENPTlRFWFRfVFlQRV9TRUdNRU5UEAISFwoTQ09OVEVYVF9UWVBFX01FVFJJQxADEhUKEUNPTlRFWFRfVFlQRV9OT1RFEAQSGwoXQ09OVEVYVF9UWVBFX1BSRUZFUkVOQ0UQBSqHAQoNQ29udGV4dFN0YXR1cxIeChpDT05URVhUX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0NPTlRFWFRfU1RBVFVTX0lORkVSUkVEEAESHAoYQ09OVEVYVF9TVEFUVVNfQ09ORklSTUVEEAISGwoXQ09OVEVYVF9TVEFUVVNfQVBQUk9WRUQQAzLYCgoOQ29udGV4dFNlcnZpY2USUgoLRmluZENvbnRleHQSHC5nbGludC52MS5GaW5kQ29udGV4dFJlcXVlc3QaHS5nbGludC52MS5GaW5kQ29udGV4dFJlc3BvbnNlIgaKtRgCCAESTwoKR2V0Q29udGV4dBIbLmdsaW50LnYxLkdldENvbnRleHRSZXF1ZXN0GhwuZ2xpbnQudjEuR2V0Q29udGV4dFJlc3BvbnNlIgaKtRgCCAESsAEKC0xpc3RDb250ZXh0EhwuZ2xpbnQudjEuTGlzdENvbnRleHRSZXF1ZXN0Gh0uZ2xpbnQudjEuTGlzdENvbnRleHRSZXNwb25zZSJkirUYYBJeSXQncyBmb3IgdGhlIHdlYnNpdGUncyBwYWdlLiBBSSBhcHBzIGdldCB0aGUgbmFtZXMgd2l0aCBMaXN0Q29ubmVjdGlvbnMsIGFuZCBsb29rIHVwIHRoZSByZXN0LhKnAQoNQ3JlYXRlQ29udGV4dBIeLmdsaW50LnYxLkNyZWF0ZUNvbnRleHRSZXF1ZXN0Gh8uZ2xpbnQudjEuQ3JlYXRlQ29udGV4dFJlc3BvbnNlIlWKtRhREk9FdmVyeSBBSSBhcHAgcmVhZHMgdGhlIG9yZ2FuaXphdGlvbidzIGNvbnRleHQsIHNvIG9ubHkgYSBwZXJzb24gY2FuIGFwcHJvdmUgaXQuEqcBCg1VcGRhdGVDb250ZXh0Eh4uZ2xpbnQudjEuVXBkYXRlQ29udGV4dFJlcXVlc3QaHy5nbGludC52MS5VcGRhdGVDb250ZXh0UmVzcG9uc2UiVYq1GFEST0V2ZXJ5IEFJIGFwcCByZWFkcyB0aGUgb3JnYW5pemF0aW9uJ3MgY29udGV4dCwgc28gb25seSBhIHBlcnNvbiBjYW4gYXBwcm92ZSBpdC4SpwEKDURlbGV0ZUNvbnRleHQSHi5nbGludC52MS5EZWxldGVDb250ZXh0UmVxdWVzdBofLmdsaW50LnYxLkRlbGV0ZUNvbnRleHRSZXNwb25zZSJVirUYURJPRXZlcnkgQUkgYXBwIHJlYWRzIHRoZSBvcmdhbml6YXRpb24ncyBjb250ZXh0LCBzbyBvbmx5IGEgcGVyc29uIGNhbiBhcHByb3ZlIGl0LhJUCgtTYXZlQ29udGV4dBIcLmdsaW50LnYxLlNhdmVDb250ZXh0UmVxdWVzdBodLmdsaW50LnYxLlNhdmVDb250ZXh0UmVzcG9uc2UiCIq1GAQgAQgDEloKDUZvcmdldENvbnRleHQSHi5nbGludC52MS5Gb3JnZXRDb250ZXh0UmVxdWVzdBofLmdsaW50LnYxLkZvcmdldENvbnRleHRSZXNwb25zZSIIirUYBCABCAMSkgEKE0xpc3RDb250ZXh0VmVyc2lvbnMSJC5nbGludC52MS5MaXN0Q29udGV4dFZlcnNpb25zUmVxdWVzdBolLmdsaW50LnYxLkxpc3RDb250ZXh0VmVyc2lvbnNSZXNwb25zZSIuirUYKhIoSXQncyBmb3IgcGVvcGxlIHdobyByZXZpZXcgd2hhdCBjaGFuZ2VkLhKoAQoMQ291bnRTZWdtZW50Eh0uZ2xpbnQudjEuQ291bnRTZWdtZW50UmVxdWVzdBoeLmdsaW50LnYxLkNvdW50U2VnbWVudFJlc3BvbnNlIlmKtRhVElNJdCdzIGZvciB0cnlpbmcgYSBjb25kaXRpb24gb24gdGhlIHdlYnNpdGUuIEFJIGFwcHMgY2FuIHJ1biB0aGUgc2FtZSB3aXRoIFJ1blF1ZXJ5LkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_filter, file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
- * ContextSegment is a segment's SQL for one connection.
+ * ContextSegment is a segment's SQL for one connection. Its connection_id is
+ * empty if that was deleted.
  *
  * @generated from message glint.v1.ContextSegment
  */
 export type ContextSegment = Message<"glint.v1.ContextSegment"> & {
   /**
-   * Empty if its connection was deleted.
-   *
    * @generated from field: string connection_id = 1;
    */
   connectionId: string;
@@ -53,14 +52,13 @@ export const ContextSegmentSchema: GenMessage<ContextSegment> = /*@__PURE__*/
   messageDesc(file_glint_v1_context, 0);
 
 /**
- * ContextChart is a metric's chart for one connection.
+ * ContextChart is a metric's chart for one connection. Its connection_id is
+ * empty if that was deleted.
  *
  * @generated from message glint.v1.ContextChart
  */
 export type ContextChart = Message<"glint.v1.ContextChart"> & {
   /**
-   * Empty if its connection was deleted.
-   *
    * @generated from field: string connection_id = 1;
    */
   connectionId: string;
@@ -81,8 +79,8 @@ export type ContextChart = Message<"glint.v1.ContextChart"> & {
   filters: ChartFilter[];
 
   /**
-   * Whether the chart's periods can be added up into longer ones, as sales can
-   * and active customers can't.
+   * Whether its periods add up into longer ones, as sales do and active
+   * customers don't.
    *
    * @generated from field: bool adds_up = 5;
    */
@@ -147,8 +145,8 @@ export type ContextInput = Message<"glint.v1.ContextInput"> & {
   meaning: string;
 
   /**
-   * Whether it's true of the whole business, on every connection, those added
-   * later too. Otherwise it applies only on connection_ids.
+   * Whether it's true of the whole business, on every connection. Otherwise it
+   * applies only on connection_ids.
    *
    * @generated from field: bool everywhere = 5;
    */
@@ -242,6 +240,33 @@ export type ContextEntry = Message<"glint.v1.ContextEntry"> & {
    * @generated from field: bool change_suggested = 8;
    */
   changeSuggested: boolean;
+
+  /**
+   * @generated from field: glint.v1.ContextStatus status = 9;
+   */
+  status: ContextStatus;
+
+  /**
+   * For a person's own, their name.
+   *
+   * @generated from field: string owner = 10;
+   */
+  owner: string;
+
+  /**
+   * Whether it's the caller's own.
+   *
+   * @generated from field: bool mine = 11;
+   */
+  mine: boolean;
+
+  /**
+   * For a person's own, the organization's entry by the same name, which is used
+   * instead of it wherever both apply.
+   *
+   * @generated from field: string overruled_by = 12;
+   */
+  overruledBy: string;
 };
 
 /**
@@ -314,6 +339,33 @@ export type ContextSummary = Message<"glint.v1.ContextSummary"> & {
    * @generated from field: bool change_suggested = 10;
    */
   changeSuggested: boolean;
+
+  /**
+   * @generated from field: glint.v1.ContextStatus status = 11;
+   */
+  status: ContextStatus;
+
+  /**
+   * For a person's own, their name.
+   *
+   * @generated from field: string owner = 12;
+   */
+  owner: string;
+
+  /**
+   * Whether it's the caller's own.
+   *
+   * @generated from field: bool mine = 13;
+   */
+  mine: boolean;
+
+  /**
+   * For a person's own, the ID of the organization's entry by the same name,
+   * which is used instead of it wherever both apply.
+   *
+   * @generated from field: string overruled_by = 14;
+   */
+  overruledBy: string;
 };
 
 /**
@@ -351,7 +403,8 @@ export type ContextOverview = Message<"glint.v1.ContextOverview"> & {
   notes: ContextSummary[];
 
   /**
-   * How people here like their answers, unless the user says otherwise.
+   * How to answer: the user's own preferences first, which win over the
+   * organization's.
    *
    * @generated from field: repeated glint.v1.ContextSummary preferences = 4;
    */
@@ -395,6 +448,11 @@ export type ContextName = Message<"glint.v1.ContextName"> & {
    * @generated from field: repeated string connection_ids = 5;
    */
   connectionIds: string[];
+
+  /**
+   * @generated from field: glint.v1.ContextStatus status = 6;
+   */
+  status: ContextStatus;
 };
 
 /**
@@ -405,7 +463,7 @@ export const ContextNameSchema: GenMessage<ContextName> = /*@__PURE__*/
   messageDesc(file_glint_v1_context, 7);
 
 /**
- * ContextForTable is approved context about a table.
+ * ContextForTable is context about a table.
  *
  * @generated from message glint.v1.ContextForTable
  */
@@ -451,6 +509,11 @@ export type ContextForTable = Message<"glint.v1.ContextForTable"> & {
    * @generated from field: bool condition_not_found = 7;
    */
   conditionNotFound: boolean;
+
+  /**
+   * @generated from field: glint.v1.ContextStatus status = 8;
+   */
+  status: ContextStatus;
 };
 
 /**
@@ -618,6 +681,12 @@ export const GetContextResponseSchema: GenMessage<GetContextResponse> = /*@__PUR
  * @generated from message glint.v1.ListContextRequest
  */
 export type ListContextRequest = Message<"glint.v1.ListContextRequest"> & {
+  /**
+   * Also those of everyone else's own. For admins.
+   *
+   * @generated from field: bool everyones = 1;
+   */
+  everyones: boolean;
 };
 
 /**
@@ -668,6 +737,13 @@ export type CreateContextRequest = Message<"glint.v1.CreateContextRequest"> & {
    * @generated from field: string reason = 2;
    */
   reason: string;
+
+  /**
+   * Someone's own entry that this is from. It's removed, and they're told.
+   *
+   * @generated from field: string from_id = 3;
+   */
+  fromId: string;
 };
 
 /**
@@ -778,6 +854,108 @@ export const DeleteContextResponseSchema: GenMessage<DeleteContextResponse> = /*
   messageDesc(file_glint_v1_context, 22);
 
 /**
+ * @generated from message glint.v1.SaveContextRequest
+ */
+export type SaveContextRequest = Message<"glint.v1.SaveContextRequest"> & {
+  /**
+   * The entry to change. Leave it out to add one.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The version of it that you read.
+   *
+   * @generated from field: int64 version = 2;
+   */
+  version: bigint;
+
+  /**
+   * All that the entry should say, not only what changes.
+   *
+   * @generated from field: glint.v1.ContextInput input = 3;
+   */
+  input?: ContextInput | undefined;
+
+  /**
+   * Whether the user said this or agreed to it. Otherwise it's kept as something
+   * you worked out, until they confirm it.
+   *
+   * @generated from field: bool confirmed = 4;
+   */
+  confirmed: boolean;
+
+  /**
+   * Why, for the history, such as what the user said. Optional.
+   *
+   * @generated from field: string reason = 5;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message glint.v1.SaveContextRequest.
+ * Use `create(SaveContextRequestSchema)` to create a new message.
+ */
+export const SaveContextRequestSchema: GenMessage<SaveContextRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_context, 23);
+
+/**
+ * @generated from message glint.v1.SaveContextResponse
+ */
+export type SaveContextResponse = Message<"glint.v1.SaveContextResponse"> & {
+  /**
+   * @generated from field: glint.v1.ContextEntry entry = 1;
+   */
+  entry?: ContextEntry | undefined;
+
+  /**
+   * Where the user can see and change it.
+   *
+   * @generated from field: string url = 2;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message glint.v1.SaveContextResponse.
+ * Use `create(SaveContextResponseSchema)` to create a new message.
+ */
+export const SaveContextResponseSchema: GenMessage<SaveContextResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_context, 24);
+
+/**
+ * @generated from message glint.v1.ForgetContextRequest
+ */
+export type ForgetContextRequest = Message<"glint.v1.ForgetContextRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message glint.v1.ForgetContextRequest.
+ * Use `create(ForgetContextRequestSchema)` to create a new message.
+ */
+export const ForgetContextRequestSchema: GenMessage<ForgetContextRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_context, 25);
+
+/**
+ * @generated from message glint.v1.ForgetContextResponse
+ */
+export type ForgetContextResponse = Message<"glint.v1.ForgetContextResponse"> & {
+};
+
+/**
+ * Describes the message glint.v1.ForgetContextResponse.
+ * Use `create(ForgetContextResponseSchema)` to create a new message.
+ */
+export const ForgetContextResponseSchema: GenMessage<ForgetContextResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_context, 26);
+
+/**
  * @generated from message glint.v1.ListContextVersionsRequest
  */
 export type ListContextVersionsRequest = Message<"glint.v1.ListContextVersionsRequest"> & {
@@ -792,7 +970,7 @@ export type ListContextVersionsRequest = Message<"glint.v1.ListContextVersionsRe
  * Use `create(ListContextVersionsRequestSchema)` to create a new message.
  */
 export const ListContextVersionsRequestSchema: GenMessage<ListContextVersionsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_context, 23);
+  messageDesc(file_glint_v1_context, 27);
 
 /**
  * @generated from message glint.v1.ContextVersion
@@ -847,7 +1025,7 @@ export type ContextVersion = Message<"glint.v1.ContextVersion"> & {
  * Use `create(ContextVersionSchema)` to create a new message.
  */
 export const ContextVersionSchema: GenMessage<ContextVersion> = /*@__PURE__*/
-  messageDesc(file_glint_v1_context, 24);
+  messageDesc(file_glint_v1_context, 28);
 
 /**
  * @generated from message glint.v1.ListContextVersionsResponse
@@ -864,7 +1042,7 @@ export type ListContextVersionsResponse = Message<"glint.v1.ListContextVersionsR
  * Use `create(ListContextVersionsResponseSchema)` to create a new message.
  */
 export const ListContextVersionsResponseSchema: GenMessage<ListContextVersionsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_context, 25);
+  messageDesc(file_glint_v1_context, 29);
 
 /**
  * @generated from message glint.v1.CountSegmentRequest
@@ -881,7 +1059,7 @@ export type CountSegmentRequest = Message<"glint.v1.CountSegmentRequest"> & {
  * Use `create(CountSegmentRequestSchema)` to create a new message.
  */
 export const CountSegmentRequestSchema: GenMessage<CountSegmentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_context, 26);
+  messageDesc(file_glint_v1_context, 30);
 
 /**
  * @generated from message glint.v1.CountSegmentResponse
@@ -903,7 +1081,7 @@ export type CountSegmentResponse = Message<"glint.v1.CountSegmentResponse"> & {
  * Use `create(CountSegmentResponseSchema)` to create a new message.
  */
 export const CountSegmentResponseSchema: GenMessage<CountSegmentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_context, 27);
+  messageDesc(file_glint_v1_context, 31);
 
 /**
  * @generated from enum glint.v1.ContextType
@@ -957,6 +1135,45 @@ export const ContextTypeSchema: GenEnum<ContextType> = /*@__PURE__*/
   enumDesc(file_glint_v1_context, 0);
 
 /**
+ * ContextStatus is how sure an entry is.
+ *
+ * @generated from enum glint.v1.ContextStatus
+ */
+export enum ContextStatus {
+  /**
+   * @generated from enum value: CONTEXT_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The user's own, worked out by an AI app. Nobody has confirmed it.
+   *
+   * @generated from enum value: CONTEXT_STATUS_INFERRED = 1;
+   */
+  INFERRED = 1,
+
+  /**
+   * The user's own, which they said, wrote, or agreed to.
+   *
+   * @generated from enum value: CONTEXT_STATUS_CONFIRMED = 2;
+   */
+  CONFIRMED = 2,
+
+  /**
+   * The organization's, for everyone.
+   *
+   * @generated from enum value: CONTEXT_STATUS_APPROVED = 3;
+   */
+  APPROVED = 3,
+}
+
+/**
+ * Describes the enum glint.v1.ContextStatus.
+ */
+export const ContextStatusSchema: GenEnum<ContextStatus> = /*@__PURE__*/
+  enumDesc(file_glint_v1_context, 1);
+
+/**
  * ContextService keeps what the business's words mean, so that everyone who
  * queries data gets the same answers.
  *
@@ -965,7 +1182,7 @@ export const ContextTypeSchema: GenEnum<ContextType> = /*@__PURE__*/
 export const ContextService: GenService<{
   /**
    * FindContext looks up business words, such as "customer" or "ARR", in the
-   * organization's own definitions. Use it before writing SQL, for every word in
+   * organization's own definitions, and the user's. Use it before writing SQL, for every word in
    * the question that the business could have its own meaning for. Then open what
    * it finds with GetContext, for its SQL. For a word without a definition, say
    * what you assumed.
@@ -991,7 +1208,7 @@ export const ContextService: GenService<{
     output: typeof GetContextResponseSchema;
   },
   /**
-   * ListContext returns every entry of the organization's.
+   * ListContext returns every entry of the organization's, and the caller's own.
    *
    * @generated from rpc glint.v1.ContextService.ListContext
    */
@@ -1030,6 +1247,30 @@ export const ContextService: GenService<{
     methodKind: "unary";
     input: typeof DeleteContextRequestSchema;
     output: typeof DeleteContextResponseSchema;
+  },
+  /**
+   * SaveContext adds or changes an entry of the user's own, which only they and
+   * their AI apps use. Use it when the user explains what something means,
+   * corrects you, or says how they like their answers, and tell them in one
+   * line what you saved. For the organization's entries, use SuggestContext.
+   * Save definitions, never data: no names, emails, or rows from a database.
+   *
+   * @generated from rpc glint.v1.ContextService.SaveContext
+   */
+  saveContext: {
+    methodKind: "unary";
+    input: typeof SaveContextRequestSchema;
+    output: typeof SaveContextResponseSchema;
+  },
+  /**
+   * ForgetContext deletes an entry of the user's own, and its history.
+   *
+   * @generated from rpc glint.v1.ContextService.ForgetContext
+   */
+  forgetContext: {
+    methodKind: "unary";
+    input: typeof ForgetContextRequestSchema;
+    output: typeof ForgetContextResponseSchema;
   },
   /**
    * ListContextVersions returns an entry's history, the latest first.

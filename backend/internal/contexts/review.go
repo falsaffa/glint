@@ -69,17 +69,35 @@ func (s *Service) SuggestContext(ctx context.Context, req *connect.Request[glint
 		if old, err = s.get(ctx, in.Id); err != nil {
 			return nil, fail(action, err)
 		}
+		if old.OwnerID != "" {
+			return nil, invalid("This is a person's own entry, not the organization's. To suggest it for everyone, send it as from_id, with what the organization's should say.")
+		}
 		if old.Version != in.Version {
-			return nil, auth.Tell(connect.CodeAborted, fmt.Sprintf(
-				"“%s” is at version %d now, and this is about version %d. Read it again, in case it says this already.", old.Name, old.Version, in.Version))
+			return nil, errVersion(old, in.Version)
 		}
 		sug.Kind, sug.EntryID, sug.Version = Change, old.ID, old.Version
+	}
+	saved := old.Content
+	if in.FromId != "" {
+		from, err := s.ownEntry(ctx, in.FromId)
+		switch {
+		case err != nil:
+			return nil, fail(action, err)
+		case in.Remove:
+			return nil, invalid("Suggesting to remove an entry takes nothing of your own.")
+		case from.Status == Inferred:
+			return nil, auth.Tell(connect.CodeFailedPrecondition, fmt.Sprintf("Nobody has confirmed “%s” yet. Confirm it before suggesting it for everyone.", from.Name))
+		}
+		sug.FromID = from.ID
+		if in.Id == "" {
+			saved = from.Content
+		}
 	}
 	name := old.Name
 	if in.Remove {
 		sug.Kind = Remove
 	} else {
-		if sug.Content, err = s.check(ctx, v, in.Input, old.Content); err != nil {
+		if sug.Content, err = s.check(ctx, v, in.Input, saved); err != nil {
 			return nil, fail(action, err)
 		}
 		if in.Id == "" {

@@ -1122,6 +1122,11 @@ func TestAppsThatMayRemember(t *testing.T) {
 	for scope, may := range map[string]bool{"read": false, "read change": false, "read remember": true} {
 		ai := m.connectAI(t, scope)
 		names := toolNames(t, ai)
+		for _, name := range []string{"save_context", "forget_context"} {
+			if slices.Contains(names, name) != may {
+				t.Errorf("with %q, an app has %v", scope, names)
+			}
+		}
 		if slices.Contains(names, "suggest_context") != may || slices.Contains(names, "create_chart") != (scope == "read change") {
 			t.Errorf("with %q, an app has %v", scope, names)
 		}
@@ -1146,5 +1151,18 @@ func TestAppsThatMayRemember(t *testing.T) {
 	}
 	if found, _ := use(t, ai, "find_context", map[string]any{"words": []string{"churn"}}); !strings.Contains(found, `"not_defined":true`) {
 		t.Errorf("a suggestion is used already: %s", found)
+	}
+
+	// What the user said is there in their next conversation, with an app that only reads.
+	saved := ask(t, ai, "save_context", map[string]any{
+		"input":     map[string]any{"type": "CONTEXT_TYPE_PREFERENCE", "name": "Charts", "meaning": "Bars, not lines.", "everywhere": true},
+		"confirmed": true,
+	})
+	if text, _ := use(t, m.connectAI(t, "read"), "list_connections", nil); !strings.Contains(text, "Bars, not lines.") || !strings.Contains(text, `"CONTEXT_STATUS_CONFIRMED"`) {
+		t.Errorf("got %s", text)
+	}
+	ask(t, ai, "forget_context", map[string]any{"id": saved["entry"].(map[string]any)["id"]})
+	if text, _ := use(t, ai, "list_connections", nil); strings.Contains(text, "Bars") {
+		t.Errorf("it's still there: %s", text)
 	}
 }

@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 
 import {
+  ContextStatus,
   ContextType,
   type ContextChart,
   type ContextConnection,
@@ -13,6 +14,28 @@ export type EntryType = Exclude<ContextType, ContextType.UNSPECIFIED>;
 
 /** Where an admin starts a metric from a copy of a saved chart. */
 export const newMetricPath = (chartId: string) => `/context/new?chart=${chartId}`;
+
+/** Where someone adds an entry of their own, which only their AI apps use. */
+export const newOwnPath = '/context/new?for=me';
+
+/** Where a person's own entry becomes the organization's, or a suggestion for it. */
+export const shareOwnPath = (id: string) => `/context/new?from=${id}`;
+
+/** Whether an entry is one person's own, rather than the organization's. */
+export const isOwn = ({ status }: Pick<ContextSummary, 'status'>) =>
+  status === ContextStatus.INFERRED || status === ContextStatus.CONFIRMED;
+
+/** The view of the Context page that has an entry. */
+export const listPath = (entry: Pick<ContextSummary, 'status' | 'mine'>) =>
+  !isOwn(entry) ? '/context' : entry.mine ? '/context?show=mine' : '/context?show=everyones';
+
+/** How sure an entry is. */
+export const statusLabels: Record<ContextStatus, string> = {
+  [ContextStatus.UNSPECIFIED]: '',
+  [ContextStatus.INFERRED]: 'Inferred',
+  [ContextStatus.CONFIRMED]: 'Confirmed',
+  [ContextStatus.APPROVED]: 'Approved',
+};
 
 /** What each type of entry is called, and what it's for, in the order they're shown. */
 export const entryTypes: Record<EntryType, { label: string; plural: string; about: string; example: string }> = {

@@ -102,7 +102,7 @@ export function AuthorizePage() {
             checked={remember}
             onChange={(e) => setRemember(e.currentTarget.checked)}
             label="Remember what you tell it"
-            description="Suggest what your business’s words mean, which admins approve"
+            description="Keep what words mean to you and how you like your answers, and suggest it for everyone. Admins can see what it keeps."
           />
         )}
         {app.asksToChange && (

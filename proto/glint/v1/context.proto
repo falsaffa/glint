@@ -12,7 +12,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // queries data gets the same answers.
 service ContextService {
   // FindContext looks up business words, such as "customer" or "ARR", in the
-  // organization's own definitions. Use it before writing SQL, for every word in
+  // organization's own definitions, and the user's. Use it before writing SQL, for every word in
   // the question that the business could have its own meaning for. Then open what
   // it finds with GetContext, for its SQL. For a word without a definition, say
   // what you assumed.
@@ -26,7 +26,7 @@ service ContextService {
   rpc GetContext(GetContextRequest) returns (GetContextResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListContext returns every entry of the organization's.
+  // ListContext returns every entry of the organization's, and the caller's own.
   rpc ListContext(ListContextRequest) returns (ListContextResponse) {
     option (mcp) = {hidden_because: "It's for the website's page. AI apps get the names with ListConnections, and look up the rest."};
   }
@@ -42,6 +42,24 @@ service ContextService {
   // admins.
   rpc DeleteContext(DeleteContextRequest) returns (DeleteContextResponse) {
     option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+  }
+  // SaveContext adds or changes an entry of the user's own, which only they and
+  // their AI apps use. Use it when the user explains what something means,
+  // corrects you, or says how they like their answers, and tell them in one
+  // line what you saved. For the organization's entries, use SuggestContext.
+  // Save definitions, never data: no names, emails, or rows from a database.
+  rpc SaveContext(SaveContextRequest) returns (SaveContextResponse) {
+    option (mcp) = {
+      effect: MCP_EFFECT_CHANGES
+      permission: MCP_PERMISSION_REMEMBER
+    };
+  }
+  // ForgetContext deletes an entry of the user's own, and its history.
+  rpc ForgetContext(ForgetContextRequest) returns (ForgetContextResponse) {
+    option (mcp) = {
+      effect: MCP_EFFECT_CHANGES
+      permission: MCP_PERMISSION_REMEMBER
+    };
   }
   // ListContextVersions returns an entry's history, the latest first.
   rpc ListContextVersions(ListContextVersionsRequest) returns (ListContextVersionsResponse) {
@@ -68,9 +86,20 @@ enum ContextType {
   CONTEXT_TYPE_PREFERENCE = 5;
 }
 
-// ContextSegment is a segment's SQL for one connection.
+// ContextStatus is how sure an entry is.
+enum ContextStatus {
+  CONTEXT_STATUS_UNSPECIFIED = 0;
+  // The user's own, worked out by an AI app. Nobody has confirmed it.
+  CONTEXT_STATUS_INFERRED = 1;
+  // The user's own, which they said, wrote, or agreed to.
+  CONTEXT_STATUS_CONFIRMED = 2;
+  // The organization's, for everyone.
+  CONTEXT_STATUS_APPROVED = 3;
+}
+
+// ContextSegment is a segment's SQL for one connection. Its connection_id is
+// empty if that was deleted.
 message ContextSegment {
-  // Empty if its connection was deleted.
   string connection_id = 1;
   // The table it's a condition on, such as "public.companies".
   string table = 2;
@@ -78,15 +107,15 @@ message ContextSegment {
   string condition = 3;
 }
 
-// ContextChart is a metric's chart for one connection.
+// ContextChart is a metric's chart for one connection. Its connection_id is
+// empty if that was deleted.
 message ContextChart {
-  // Empty if its connection was deleted.
   string connection_id = 1;
   string sql = 2;
   string config = 3 [(chart_config) = true];
   repeated ChartFilter filters = 4;
-  // Whether the chart's periods can be added up into longer ones, as sales can
-  // and active customers can't.
+  // Whether its periods add up into longer ones, as sales do and active
+  // customers don't.
   bool adds_up = 5;
 }
 
@@ -102,8 +131,8 @@ message ContextInput {
   string name = 2;
   repeated string other_names = 3;
   string meaning = 4;
-  // Whether it's true of the whole business, on every connection, those added
-  // later too. Otherwise it applies only on connection_ids.
+  // Whether it's true of the whole business, on every connection. Otherwise it
+  // applies only on connection_ids.
   bool everywhere = 5;
   repeated string connection_ids = 6;
   // For a segment, at most one for each connection.
@@ -129,6 +158,14 @@ message ContextEntry {
   bool more_hidden = 7;
   // Whether someone suggested a change to it, which no admin has decided on.
   bool change_suggested = 8;
+  ContextStatus status = 9;
+  // For a person's own, their name.
+  string owner = 10;
+  // Whether it's the caller's own.
+  bool mine = 11;
+  // For a person's own, the organization's entry by the same name, which is used
+  // instead of it wherever both apply.
+  string overruled_by = 12;
 }
 
 // ContextSummary is an entry without its SQL.
@@ -147,6 +184,14 @@ message ContextSummary {
   repeated string needs_attention = 9;
   // Whether someone suggested a change to it, which no admin has decided on.
   bool change_suggested = 10;
+  ContextStatus status = 11;
+  // For a person's own, their name.
+  string owner = 12;
+  // Whether it's the caller's own.
+  bool mine = 13;
+  // For a person's own, the ID of the organization's entry by the same name,
+  // which is used instead of it wherever both apply.
+  string overruled_by = 14;
 }
 
 // ContextOverview is what to know about the organization before querying.
@@ -157,7 +202,8 @@ message ContextOverview {
   int32 more_definitions = 2;
   // What to keep in mind. Notes about particular tables come with GetSchema.
   repeated ContextSummary notes = 3;
-  // How people here like their answers, unless the user says otherwise.
+  // How to answer: the user's own preferences first, which win over the
+  // organization's.
   repeated ContextSummary preferences = 4;
 }
 
@@ -168,9 +214,10 @@ message ContextName {
   repeated string other_names = 4;
   // The connections it applies on, unless it applies everywhere.
   repeated string connection_ids = 5;
+  ContextStatus status = 6;
 }
 
-// ContextForTable is approved context about a table.
+// ContextForTable is context about a table.
 message ContextForTable {
   string id = 1;
   ContextType type = 2;
@@ -183,6 +230,7 @@ message ContextForTable {
   // Whether Glint looked for a segment's condition in the SQL and didn't find
   // it. The question may not need it, or it may be written in another way.
   bool condition_not_found = 7;
+  ContextStatus status = 8;
 }
 
 message FindContextRequest {
@@ -228,7 +276,10 @@ message GetContextResponse {
   repeated ContextConnection connections = 2;
 }
 
-message ListContextRequest {}
+message ListContextRequest {
+  // Also those of everyone else's own. For admins.
+  bool everyones = 1;
+}
 
 message ListContextResponse {
   // By name.
@@ -241,6 +292,8 @@ message CreateContextRequest {
   ContextInput input = 1;
   // Why, for the history. Optional.
   string reason = 2;
+  // Someone's own entry that this is from. It's removed, and they're told.
+  string from_id = 3;
 }
 
 message CreateContextResponse {
@@ -265,6 +318,32 @@ message DeleteContextRequest {
 }
 
 message DeleteContextResponse {}
+
+message SaveContextRequest {
+  // The entry to change. Leave it out to add one.
+  string id = 1;
+  // The version of it that you read.
+  int64 version = 2;
+  // All that the entry should say, not only what changes.
+  ContextInput input = 3;
+  // Whether the user said this or agreed to it. Otherwise it's kept as something
+  // you worked out, until they confirm it.
+  bool confirmed = 4;
+  // Why, for the history, such as what the user said. Optional.
+  string reason = 5;
+}
+
+message SaveContextResponse {
+  ContextEntry entry = 1;
+  // Where the user can see and change it.
+  string url = 2;
+}
+
+message ForgetContextRequest {
+  string id = 1;
+}
+
+message ForgetContextResponse {}
 
 message ListContextVersionsRequest {
   string id = 1;

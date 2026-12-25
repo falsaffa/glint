@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { ContextInputSchema, ContextType } from '../../gen/glint/v1/context_pb';
+import { ContextInputSchema, ContextStatus, ContextType } from '../../gen/glint/v1/context_pb';
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { FilterKind, RelativeKind, TimeUnit } from '../../gen/glint/v1/filter_pb';
 import { SuggestionKind, SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
@@ -36,6 +36,8 @@ const api = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   suggestContext: vi.fn(),
   listSuggestions: vi.fn(),
+  saveContext: vi.fn(),
+  forgetContext: vi.fn(),
   getSuggestion: vi.fn(),
   listAffectedCharts: vi.fn(),
   approveSuggestion: vi.fn(),
@@ -571,4 +573,97 @@ test('the history says what each version changed', () => {
   );
   expect(change({ segments: customer.segments.slice(0, 1) })).toBe('Changed the conditions');
   expect(change({})).toBe('Saved it without a change you can see');
+});
+
+const churn = create(ContextInputSchema, { type: ContextType.GLOSSARY, name: 'Churn', meaning: 'A customer who left.', everywhere: true });
+/** Ben's own, as Ben or an admin gets it. */
+const own = (more: object = {}, input = churn) => ({
+  entries: [{ id: 'p1', entry: input, needsAttention: [], version: 2n, status: ContextStatus.CONFIRMED, owner: 'Ben', mine: true, overruledBy: '', ...more }],
+  connections: names,
+});
+const summaries = [summary('e2', { type: ContextType.GLOSSARY, name: 'ARR', meaning: 'Annual recurring revenue.', everywhere: true })];
+const ownSummary = { ...summaries[0]!, id: 'p1', name: 'Churn', status: ContextStatus.INFERRED, owner: 'Ben', mine: true, overruledBy: '' };
+
+test('Mine has the user’s own entries, apart from the organization’s, and adds more', async () => {
+  api.listContext.mockResolvedValue({ entries: [...summaries, ownSummary], connections: names });
+  api.saveContext.mockResolvedValue({ entry: { id: 'p2' } });
+  api.getContext.mockResolvedValue({ entries: [], connections: [] });
+  const { router } = await render('/context', Role.EDITOR);
+  await screen.findByRole('table', { name: 'Context' });
+  expect(screen.queryByRole('link', { name: 'Churn' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'Everyone’s' })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Mine 1' }));
+  expect(await screen.findByRole('link', { name: 'Churn' })).toBeTruthy();
+  expect(screen.getByText('Inferred')).toBeTruthy();
+  expect(screen.getByText(/Admins can see them/)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'ARR' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('link', { name: 'New entry' }));
+  expect(await screen.findByRole('heading', { name: 'New entry of your own' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Lead' } });
+  fireEvent.change(screen.getByLabelText('Meaning'), { target: { value: 'Someone who asked for a price.' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Everywhere' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/p2'));
+  expect(api.saveContext.mock.calls[0]![0]).toMatchObject({ confirmed: true, input: { name: 'Lead', everywhere: true } });
+  expect(api.suggestContext).not.toHaveBeenCalled();
+});
+
+test('its owner confirms what an app worked out, and then suggests it for everyone', async () => {
+  api.getContext.mockResolvedValueOnce(own({ status: ContextStatus.INFERRED })).mockResolvedValue(own());
+  api.saveContext.mockResolvedValue({});
+  api.suggestContext.mockResolvedValue({ id: 's1' });
+  api.getSuggestion.mockResolvedValue(suggested({ mine: true }));
+  const { router } = await render('/context/p1', Role.EDITOR);
+  expect(await screen.findByText('Is this right?')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Suggest for everyone' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Suggest for everyone' }));
+  expect(api.saveContext).toHaveBeenCalledWith({ id: 'p1', version: 2n, input: churn, confirmed: true });
+
+  expect(await screen.findByRole('heading', { name: 'Suggest Churn for everyone' })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Why'), { target: { value: 'We all say it' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest it' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/suggestions/s1'));
+  expect(api.suggestContext.mock.calls[0]![0]).toMatchObject({ fromId: 'p1', reason: 'We all say it', input: { name: 'Churn' } });
+});
+
+test('its owner deletes an entry, and sees when the organization’s is used instead', async () => {
+  api.getContext.mockResolvedValue(own({ overruledBy: 'e1' }));
+  api.forgetContext.mockResolvedValue({});
+  const { router } = await render('/context/p1', Role.EDITOR);
+  expect((await screen.findByRole('link', { name: 'See the organization’s' })).getAttribute('href')).toBe('/context/e1');
+  expect(screen.queryByRole('link', { name: 'Suggest for everyone' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete entry' }));
+  await waitFor(() => expect(router.state.location.search).toBe('?show=mine'));
+  expect(api.forgetContext).toHaveBeenCalledWith({ id: 'p1' });
+  expect(api.deleteContext).not.toHaveBeenCalled();
+});
+
+test('admins see everyone’s, and can add one for all but not change it', async () => {
+  api.listContext.mockImplementation(({ everyones }: { everyones?: boolean }) =>
+    Promise.resolve({
+      entries: everyones ? [...summaries, { ...ownSummary, mine: false }, { ...ownSummary, id: 'p2', owner: 'Cy', mine: false }] : summaries,
+      connections: names,
+    }),
+  );
+  api.getContext.mockResolvedValue(own({ mine: false }));
+  api.createContext.mockResolvedValue({ entry: { id: 'e9' } });
+  const { router } = await render('/context');
+  fireEvent.click(await screen.findByRole('radio', { name: 'Everyone’s' }));
+  expect(await screen.findAllByRole('link', { name: 'Churn' })).toHaveLength(2);
+  expect(screen.getByText('Cy')).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('link', { name: 'Churn' })[0]!);
+  expect(await screen.findByText(/Ben’s own/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Add for everyone' }));
+  expect(await screen.findByRole('heading', { name: 'Add Churn for everyone' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Add for everyone' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/e9'));
+  expect(api.createContext.mock.calls[0]![0]).toMatchObject({ fromId: 'p1', input: { name: 'Churn' } });
+
+  await waitFor(() => router.navigate('/context/p1/edit'));
+  expect(await screen.findByText(/only they can change/)).toBeTruthy();
 });

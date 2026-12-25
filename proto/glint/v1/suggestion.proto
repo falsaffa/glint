@@ -103,7 +103,7 @@ message Suggestion {
 message SuggestContextRequest {
   // The entry to change or remove. Leave it out to add a new one.
   string id = 1;
-  // The version of it that you read, from GetContext.
+  // The version of it that you read.
   int64 version = 2;
   // All that the entry should say, not only what changes.
   ContextInput input = 3;
@@ -112,6 +112,9 @@ message SuggestContextRequest {
   // Why, for the admins who decide, such as what the user said, and the charts
   // it came from.
   string reason = 5;
+  // The user's own entry that this is from, which is removed once it's approved.
+  // They have to confirm it first.
+  string from_id = 6;
 }
 
 message SuggestContextResponse {

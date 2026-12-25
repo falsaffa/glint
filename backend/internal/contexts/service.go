@@ -46,8 +46,9 @@ var _ connections.Context = (*Service)(nil)
 // viewer is what the user may see. Everyone sees the words, and where they
 // apply. SQL and tables are for whoever can query the connection.
 type viewer struct {
-	all bool
-	ids map[string]bool
+	userID string
+	all    bool
+	ids    map[string]bool
 	// names are every connection's.
 	names map[string]string
 }
@@ -58,8 +59,19 @@ func (s *Service) viewer(ctx context.Context) (viewer, error) {
 		return viewer{}, err
 	}
 	names, err := s.Store.ConnectionNames(ctx)
-	return viewer{all: all, ids: ids, names: names}, err
+	return viewer{userID: auth.CurrentUser(ctx).ID, all: all, ids: ids, names: names}, err
 }
+
+// reader is the user, who gets the organization's entries and their own. Admins
+// can also open everyone else's on the website. An AI app never gets those,
+// so nothing that isn't approved changes someone else's answers.
+func reader(ctx context.Context) Reader {
+	user := auth.CurrentUser(ctx)
+	return Reader{UserID: user.ID, Everyones: user.Role == auth.RoleAdmin && !auth.FromApp(ctx)}
+}
+
+// own is the user, who gets the organization's entries and their own.
+func own(ctx context.Context) Reader { return Reader{UserID: auth.CurrentUser(ctx).ID} }
 
 func (v viewer) canQuery(connectionID string) bool { return v.all || v.ids[connectionID] }
 
@@ -98,11 +110,25 @@ func (v viewer) content(c Content) (out *glintv1.ContextInput, hidden bool) {
 	return out, hidden
 }
 
+var statuses = map[Status]glintv1.ContextStatus{
+	Inferred: glintv1.ContextStatus_CONTEXT_STATUS_INFERRED, Confirmed: glintv1.ContextStatus_CONTEXT_STATUS_CONFIRMED,
+	Approved: glintv1.ContextStatus_CONTEXT_STATUS_APPROVED,
+}
+
+// overruledBy is the ID of the organization's entry that's used instead, if any.
+func (e Entry) overruledBy() string {
+	if len(e.overrulers) == 0 {
+		return ""
+	}
+	return e.overrulers[0].ID
+}
+
 func (v viewer) entry(e Entry) *glintv1.ContextEntry {
 	content, hidden := v.content(e.Content)
 	return &glintv1.ContextEntry{
 		Id: e.ID, Entry: content, NeedsAttention: v.needsAttention(e), Version: e.Version,
 		UpdatedBy: e.UpdatedBy, UpdatedAt: timestamppb.New(e.UpdatedAt), MoreHidden: hidden, ChangeSuggested: e.Suggested,
+		Status: statuses[e.Status], Owner: e.Owner, Mine: e.OwnerID == v.userID, OverruledBy: e.overruledBy(),
 	}
 }
 
@@ -110,7 +136,7 @@ func (v viewer) summary(e Entry) *glintv1.ContextSummary {
 	out := &glintv1.ContextSummary{
 		Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, OtherNames: e.OtherNames, Meaning: e.Meaning,
 		Everywhere: e.Everywhere, ConnectionIds: e.Connections, NeedsAttention: v.needsAttention(e),
-		ChangeSuggested: e.Suggested,
+		ChangeSuggested: e.Suggested, Status: statuses[e.Status], Owner: e.Owner, Mine: e.OwnerID == v.userID, OverruledBy: e.overruledBy(),
 	}
 	for _, seg := range e.Segments {
 		if seg.ConnectionID != "" {
@@ -168,7 +194,9 @@ func (v viewer) connections(list []Entry) []*glintv1.ContextConnection {
 			}
 		}
 	}
-	slices.SortStableFunc(out, func(a, b *glintv1.ContextConnection) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(out, func(a, b *glintv1.ContextConnection) int {
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
 	return out
 }
 
@@ -187,7 +215,7 @@ func (s *Service) FindContext(ctx context.Context, req *connect.Request[glintv1.
 	if id := req.Msg.ConnectionId; id != "" && v.names[id] == "" {
 		return nil, fail(action, ErrNoConnection)
 	}
-	all, err := s.Store.List(ctx)
+	all, err := s.Store.List(ctx, own(ctx))
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -197,7 +225,7 @@ func (s *Service) FindContext(ctx context.Context, req *connect.Request[glintv1.
 	)
 	for _, e := range all {
 		// Apps get every preference with the connections.
-		if e.Type != Preference && (req.Msg.ConnectionId == "" || e.appliesOn(req.Msg.ConnectionId)) {
+		if e.Type != Preference && (req.Msg.ConnectionId == "" || e.appliesOn(req.Msg.ConnectionId)) && !e.overruledOn(req.Msg.ConnectionId) {
 			list = append(list, e)
 			named = append(named, search.Named{Names: e.names(), Description: e.Meaning})
 		}
@@ -236,7 +264,7 @@ func (s *Service) GetContext(ctx context.Context, req *connect.Request[glintv1.G
 		return nil, fail(action, err)
 	}
 	ids := slices.DeleteFunc(slices.Clone(req.Msg.Ids), func(id string) bool { return uuid.Validate(id) != nil })
-	list, err := s.Store.Get(ctx, ids...)
+	list, err := s.Store.Get(ctx, reader(ctx), ids...)
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -247,13 +275,20 @@ func (s *Service) GetContext(ctx context.Context, req *connect.Request[glintv1.G
 	return connect.NewResponse(res), nil
 }
 
-func (s *Service) ListContext(ctx context.Context, _ *connect.Request[glintv1.ListContextRequest]) (*connect.Response[glintv1.ListContextResponse], error) {
+func (s *Service) ListContext(ctx context.Context, req *connect.Request[glintv1.ListContextRequest]) (*connect.Response[glintv1.ListContextResponse], error) {
 	const action = "list context"
+	by := own(ctx)
+	if req.Msg.Everyones {
+		if err := auth.RequireAdmin(ctx); err != nil {
+			return nil, err
+		}
+		by = reader(ctx)
+	}
 	v, err := s.viewer(ctx)
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	list, err := s.Store.List(ctx)
+	list, err := s.Store.List(ctx, by)
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -268,11 +303,23 @@ func (s *Service) CreateContext(ctx context.Context, req *connect.Request[glintv
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	entry, err := s.save(ctx, req.Msg.Input, Content{}, req.Msg.Reason, func(by saving, c Content) (string, error) {
-		return s.Store.Create(ctx, by, c)
+	const action = "create context"
+	// From someone's own entry, whose SQL runs already.
+	var from Entry
+	if req.Msg.FromId != "" {
+		var err error
+		if from, err = s.get(ctx, req.Msg.FromId); err != nil {
+			return nil, fail(action, err)
+		}
+		if from.OwnerID == "" {
+			return nil, invalid("This is the organization's already.")
+		}
+	}
+	entry, err := s.save(ctx, req.Msg.Input, from.Content, req.Msg.Reason, func(by saving, c Content) (string, error) {
+		return s.Store.Create(ctx, by, c, from.ID)
 	})
 	if err != nil {
-		return nil, fail("create context", err)
+		return nil, fail(action, err)
 	}
 	return connect.NewResponse(&glintv1.CreateContextResponse{Entry: entry}), nil
 }
@@ -286,6 +333,9 @@ func (s *Service) UpdateContext(ctx context.Context, req *connect.Request[glintv
 	if err != nil {
 		return nil, fail(action, err)
 	}
+	if old.OwnerID != "" {
+		return nil, errNotTheirs
+	}
 	// Before its SQL runs. The store checks again.
 	if old.Version != req.Msg.Version {
 		return nil, fail(action, ErrConflict)
@@ -297,6 +347,96 @@ func (s *Service) UpdateContext(ctx context.Context, req *connect.Request[glintv
 		return nil, fail(action, err)
 	}
 	return connect.NewResponse(&glintv1.UpdateContextResponse{Entry: entry}), nil
+}
+
+// errNotTheirs is for someone's own entry, which admins can see.
+var errNotTheirs = auth.Tell(connect.CodePermissionDenied, "This is someone's own entry, which only they can change.")
+
+// SaveContext adds or changes an entry of the user's own.
+func (s *Service) SaveContext(ctx context.Context, req *connect.Request[glintv1.SaveContextRequest]) (*connect.Response[glintv1.SaveContextResponse], error) {
+	const action = "save context"
+	user := auth.CurrentUser(ctx)
+	status := Confirmed
+	if auth.FromApp(ctx) && !req.Msg.Confirmed {
+		status = Inferred
+	}
+	var old Entry
+	if req.Msg.Id != "" {
+		var err error
+		if old, err = s.ownEntry(ctx, req.Msg.Id); err != nil {
+			return nil, fail(action, err)
+		}
+		if old.Version != req.Msg.Version {
+			return nil, errVersion(old, req.Msg.Version)
+		}
+		if status == Inferred && old.Status == Confirmed {
+			return nil, auth.Tell(connect.CodeFailedPrecondition, "The user confirmed this entry, so ask them before changing it. If they agree, save it as confirmed.")
+		}
+	}
+	entry, err := s.save(ctx, req.Msg.Input, old.Content, req.Msg.Reason, func(by saving, c Content) (string, error) {
+		by.owner, by.status, by.app = user.ID, status, auth.AppName(ctx)
+		switch {
+		case old.ID == "":
+			return s.Store.Create(ctx, by, c, "")
+		case !c.same(old.Content):
+			return old.ID, s.Store.Update(ctx, by, old.ID, old.Version, c)
+		case status == Confirmed && old.Status != Confirmed:
+			return old.ID, s.Store.Confirm(ctx, user.ID, old.ID, old.Version)
+		}
+		return old.ID, nil
+	})
+	if err != nil {
+		return nil, fail(action, takenFor(ctx, err))
+	}
+	return connect.NewResponse(&glintv1.SaveContextResponse{Entry: entry, Url: s.BaseURL.JoinPath("context", entry.Id).String()}), nil
+}
+
+func (s *Service) ForgetContext(ctx context.Context, req *connect.Request[glintv1.ForgetContextRequest]) (*connect.Response[glintv1.ForgetContextResponse], error) {
+	old, err := s.ownEntry(ctx, req.Msg.Id)
+	if err == nil {
+		err = s.Store.Forget(ctx, old.OwnerID, old.ID)
+	}
+	if err != nil {
+		return nil, fail("forget context", err)
+	}
+	return connect.NewResponse(&glintv1.ForgetContextResponse{}), nil
+}
+
+// ownEntry is one that the user can change without asking an admin.
+func (s *Service) ownEntry(ctx context.Context, id string) (Entry, error) {
+	e, err := s.get(ctx, id)
+	switch {
+	case err != nil:
+		return e, err
+	case e.OwnerID == "":
+		return e, auth.Tell(connect.CodePermissionDenied, fmt.Sprintf("“%s” is the organization's, for everyone. Suggest a change to it instead.", e.Name))
+	case e.OwnerID != auth.CurrentUser(ctx).ID:
+		return e, errNotTheirs
+	}
+	return e, nil
+}
+
+// errVersion is for a change to an entry that has changed since it was read.
+func errVersion(e Entry, version int64) error {
+	return auth.Tell(connect.CodeAborted, fmt.Sprintf(
+		"“%s” is at version %d now, and this is about version %d. Read it again, in case it says this already.", e.Name, e.Version, version))
+}
+
+// takenFor says what to do about a name that's taken, for someone who saves
+// their own entry, and for AI apps, which can open the one that has it.
+func takenFor(ctx context.Context, err error) error {
+	var taken *TakenError
+	if !errors.As(err, &taken) {
+		return err
+	}
+	message := fmt.Sprintf("The organization defines “%s” already, where this would apply too. If it should say something else, suggest a change to it.", taken.Name)
+	if taken.Own {
+		message = fmt.Sprintf("You have an entry for “%s” already, where this would apply too. Change that one instead.", taken.Name)
+	}
+	if auth.FromApp(ctx) {
+		message += fmt.Sprintf(" Its id is %s. Open it with get_context first.", taken.ID)
+	}
+	return auth.Tell(connect.CodeAlreadyExists, message)
 }
 
 // save checks an entry, stores it with write, and returns it as it's saved.
@@ -313,7 +453,7 @@ func (s *Service) save(ctx context.Context, in *glintv1.ContextInput, old Conten
 	if err != nil {
 		return nil, err
 	}
-	id, err := write(saving{userID: auth.CurrentUser(ctx).ID, reason: reason}, c)
+	id, err := write(saving{userID: auth.CurrentUser(ctx).ID, actor: actor(ctx), reason: reason}, c)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +468,7 @@ func (s *Service) get(ctx context.Context, id string) (Entry, error) {
 	if uuid.Validate(id) != nil {
 		return Entry{}, ErrNotFound
 	}
-	list, err := s.Store.Get(ctx, id)
+	list, err := s.Store.Get(ctx, reader(ctx), id)
 	if err == nil && len(list) == 0 {
 		err = ErrNotFound
 	}
@@ -342,8 +482,10 @@ func (s *Service) DeleteContext(ctx context.Context, req *connect.Request[glintv
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	if uuid.Validate(req.Msg.Id) != nil {
-		return nil, fail("delete context", ErrNotFound)
+	if e, err := s.get(ctx, req.Msg.Id); err != nil {
+		return nil, fail("delete context", err)
+	} else if e.OwnerID != "" {
+		return nil, errNotTheirs
 	}
 	if err := s.Store.Delete(ctx, actor(ctx), req.Msg.Id); err != nil {
 		return nil, fail("delete context", err)
@@ -353,8 +495,8 @@ func (s *Service) DeleteContext(ctx context.Context, req *connect.Request[glintv
 
 func (s *Service) ListContextVersions(ctx context.Context, req *connect.Request[glintv1.ListContextVersionsRequest]) (*connect.Response[glintv1.ListContextVersionsResponse], error) {
 	const action = "list context versions"
-	if uuid.Validate(req.Msg.Id) != nil {
-		return nil, fail(action, ErrNotFound)
+	if _, err := s.get(ctx, req.Msg.Id); err != nil {
+		return nil, fail(action, err)
 	}
 	v, err := s.viewer(ctx)
 	if err != nil {
@@ -413,18 +555,28 @@ func (s *Service) Overview(ctx context.Context) (*glintv1.ContextOverview, error
 	if err != nil {
 		return nil, err
 	}
-	list, err := s.Store.List(ctx)
+	list, err := s.Store.List(ctx, own(ctx))
 	if err != nil {
 		return nil, err
 	}
 	out := &glintv1.ContextOverview{}
+	// Their own preferences come first, and win over the organization's.
+	var theirs []Content
 	for _, e := range list {
-		if !e.Everywhere && !slices.ContainsFunc(e.Connections, v.canQuery) {
+		if e.Type == Preference && e.OwnerID != "" {
+			theirs = append(theirs, e.Content)
+			out.Preferences = append(out.Preferences, v.summary(e))
+		}
+	}
+	for _, e := range list {
+		if !e.Everywhere && !slices.ContainsFunc(e.Connections, v.canQuery) || e.overruledOn("") {
 			continue
 		}
 		switch {
 		case e.Type == Preference:
-			out.Preferences = append(out.Preferences, v.summary(e))
+			if e.OwnerID == "" && !slices.ContainsFunc(theirs, func(c Content) bool { return c.sharesName(e.Content) && c.covers(e.Content) }) {
+				out.Preferences = append(out.Preferences, v.summary(e))
+			}
 		case e.Type == Note:
 			if len(e.Tables) == 0 {
 				out.Notes = append(out.Notes, v.summary(e))
@@ -433,7 +585,7 @@ func (s *Service) Overview(ctx context.Context) (*glintv1.ContextOverview, error
 			out.MoreDefinitions++
 		default:
 			out.Definitions = append(out.Definitions, &glintv1.ContextName{
-				Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, OtherNames: e.OtherNames, ConnectionIds: e.Connections,
+				Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, OtherNames: e.OtherNames, ConnectionIds: e.Connections, Status: statuses[e.Status],
 			})
 		}
 	}
@@ -443,7 +595,7 @@ func (s *Service) Overview(ctx context.Context) (*glintv1.ContextOverview, error
 // ForTables is what an AI app gets with a schema: the segments and notes about
 // its tables. The caller has checked that the user can query the connection.
 func (s *Service) ForTables(ctx context.Context, connectionID string, tables []filters.Table) ([]*glintv1.ContextForTable, error) {
-	list, err := s.Store.About(ctx, connectionID)
+	list, err := s.Store.About(ctx, own(ctx), connectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +605,7 @@ func (s *Service) ForTables(ctx context.Context, connectionID string, tables []f
 // ForSQL is what an AI app gets with a query's result. The caller has checked
 // that the user can query the connection.
 func (s *Service) ForSQL(ctx context.Context, connectionID, sql string) ([]*glintv1.ContextForTable, error) {
-	list, err := s.Store.About(ctx, connectionID)
+	list, err := s.Store.About(ctx, own(ctx), connectionID)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -486,10 +638,10 @@ func about(list []Entry, connectionID string, tables []filters.Table, types ...T
 	var out []*glintv1.ContextForTable
 	for _, typ := range types {
 		for _, e := range list {
-			if e.Type != typ {
+			if e.Type != typ || e.overruledOn(connectionID) {
 				continue
 			}
-			found := &glintv1.ContextForTable{Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, Meaning: e.Meaning}
+			found := &glintv1.ContextForTable{Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, Meaning: e.Meaning, Status: statuses[e.Status]}
 			read := false
 			for _, t := range e.Tables {
 				if t.ConnectionID == connectionID {
@@ -552,6 +704,8 @@ func fail(action string, err error) error {
 		return auth.Tell(connect.CodeFailedPrecondition, "You have 100 suggestions waiting, which is the most Glint keeps. Ask an admin to look at them first.")
 	case errors.Is(err, ErrNoConnection), errors.Is(err, connections.ErrNotFound):
 		return auth.Tell(connect.CodeFailedPrecondition, "This database connection doesn't exist any more. Choose another.")
+	case errors.Is(err, ErrOwnFull):
+		return auth.Tell(connect.CodeFailedPrecondition, "You have 200 entries of your own, which is the most Glint keeps. Delete some that aren't needed.")
 	case errors.Is(err, ErrFull):
 		return auth.Tell(connect.CodeFailedPrecondition, "There are 1,000 entries, which is the most Glint keeps. Delete some that aren't needed.")
 	case errors.Is(err, ErrUnstorable):

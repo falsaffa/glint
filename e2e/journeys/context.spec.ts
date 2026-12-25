@@ -295,6 +295,46 @@ test('an Editor suggests an entry, and is told that it was declined and why', as
   await someone.close();
 });
 
+test('an AI app keeps what someone says for their next conversation, until everyone gets it', async ({ page, request, browser }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const someone = await editor(browser, request);
+  const word = madeUpWord();
+  const app = await connectAIApp(someone.request, { remember: true });
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: word, meaning: 'A customer who left for 30 days.', everywhere: true };
+  const saved = await app.callTool('save_context', { input });
+  expect(saved.isError, saved.content[0]!.text).toBeFalsy();
+
+  // The next conversation has it, even in an app that only reads.
+  const next = await connectAIApp(someone.request);
+  const whatItKnows = async (ai: typeof app) => (await ai.callTool('find_context', { words: [word] })).content[0]!.text;
+  expect(await whatItKnows(next)).toContain('"CONTEXT_STATUS_INFERRED"');
+  // An admin's own app doesn't, though the admin can read it on the website.
+  expect(JSON.parse(await whatItKnows(await connectAIApp(request)))).toMatchObject({ found: [{ word, not_defined: true }] });
+  await page.goto('/context?show=everyones');
+  await page.getByRole('textbox', { name: 'Search context' }).fill(word);
+  await page.getByRole('link', { name: word }).click();
+  await expect(page.getByText(`${someone.name}’s own`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+
+  await someone.page.goto('/context');
+  await someone.page.getByText(/^Mine/).click();
+  await someone.page.getByRole('link', { name: word }).click();
+  await someone.page.getByRole('button', { name: 'Confirm' }).click();
+  await someone.page.getByRole('link', { name: 'Suggest for everyone' }).click();
+  await someone.page.getByRole('textbox', { name: 'Why' }).fill('We all say it.');
+  await someone.page.getByRole('button', { name: 'Suggest it' }).click();
+  await expect(someone.page.getByText('Waiting for an admin')).toBeVisible();
+  await page.goto(someone.page.url());
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+
+  // It's everyone's now, and no longer their own.
+  expect(await whatItKnows(await connectAIApp(request))).toContain('"CONTEXT_STATUS_APPROVED"');
+  await someone.page.goto('/context?show=mine');
+  await expect(someone.page.getByText('Nothing of your own yet')).toBeVisible();
+  await someone.close();
+});
+
 test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 1, name: 'Context', exact: true });
   const place = () =>

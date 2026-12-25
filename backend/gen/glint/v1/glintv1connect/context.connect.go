@@ -51,6 +51,12 @@ const (
 	// ContextServiceDeleteContextProcedure is the fully-qualified name of the ContextService's
 	// DeleteContext RPC.
 	ContextServiceDeleteContextProcedure = "/glint.v1.ContextService/DeleteContext"
+	// ContextServiceSaveContextProcedure is the fully-qualified name of the ContextService's
+	// SaveContext RPC.
+	ContextServiceSaveContextProcedure = "/glint.v1.ContextService/SaveContext"
+	// ContextServiceForgetContextProcedure is the fully-qualified name of the ContextService's
+	// ForgetContext RPC.
+	ContextServiceForgetContextProcedure = "/glint.v1.ContextService/ForgetContext"
 	// ContextServiceListContextVersionsProcedure is the fully-qualified name of the ContextService's
 	// ListContextVersions RPC.
 	ContextServiceListContextVersionsProcedure = "/glint.v1.ContextService/ListContextVersions"
@@ -62,7 +68,7 @@ const (
 // ContextServiceClient is a client for the glint.v1.ContextService service.
 type ContextServiceClient interface {
 	// FindContext looks up business words, such as "customer" or "ARR", in the
-	// organization's own definitions. Use it before writing SQL, for every word in
+	// organization's own definitions, and the user's. Use it before writing SQL, for every word in
 	// the question that the business could have its own meaning for. Then open what
 	// it finds with GetContext, for its SQL. For a word without a definition, say
 	// what you assumed.
@@ -72,7 +78,7 @@ type ContextServiceClient interface {
 	// it is, or run the metric with RunMetric. An entry can have none for a
 	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
-	// ListContext returns every entry of the organization's.
+	// ListContext returns every entry of the organization's, and the caller's own.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
 	// CreateContext adds an entry to the organization's. For admins.
 	CreateContext(context.Context, *connect.Request[v1.CreateContextRequest]) (*connect.Response[v1.CreateContextResponse], error)
@@ -81,6 +87,14 @@ type ContextServiceClient interface {
 	// DeleteContext deletes an entry of the organization's, and its history. For
 	// admins.
 	DeleteContext(context.Context, *connect.Request[v1.DeleteContextRequest]) (*connect.Response[v1.DeleteContextResponse], error)
+	// SaveContext adds or changes an entry of the user's own, which only they and
+	// their AI apps use. Use it when the user explains what something means,
+	// corrects you, or says how they like their answers, and tell them in one
+	// line what you saved. For the organization's entries, use SuggestContext.
+	// Save definitions, never data: no names, emails, or rows from a database.
+	SaveContext(context.Context, *connect.Request[v1.SaveContextRequest]) (*connect.Response[v1.SaveContextResponse], error)
+	// ForgetContext deletes an entry of the user's own, and its history.
+	ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error)
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
@@ -135,6 +149,18 @@ func NewContextServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(contextServiceMethods.ByName("DeleteContext")),
 			connect.WithClientOptions(opts...),
 		),
+		saveContext: connect.NewClient[v1.SaveContextRequest, v1.SaveContextResponse](
+			httpClient,
+			baseURL+ContextServiceSaveContextProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("SaveContext")),
+			connect.WithClientOptions(opts...),
+		),
+		forgetContext: connect.NewClient[v1.ForgetContextRequest, v1.ForgetContextResponse](
+			httpClient,
+			baseURL+ContextServiceForgetContextProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("ForgetContext")),
+			connect.WithClientOptions(opts...),
+		),
 		listContextVersions: connect.NewClient[v1.ListContextVersionsRequest, v1.ListContextVersionsResponse](
 			httpClient,
 			baseURL+ContextServiceListContextVersionsProcedure,
@@ -158,6 +184,8 @@ type contextServiceClient struct {
 	createContext       *connect.Client[v1.CreateContextRequest, v1.CreateContextResponse]
 	updateContext       *connect.Client[v1.UpdateContextRequest, v1.UpdateContextResponse]
 	deleteContext       *connect.Client[v1.DeleteContextRequest, v1.DeleteContextResponse]
+	saveContext         *connect.Client[v1.SaveContextRequest, v1.SaveContextResponse]
+	forgetContext       *connect.Client[v1.ForgetContextRequest, v1.ForgetContextResponse]
 	listContextVersions *connect.Client[v1.ListContextVersionsRequest, v1.ListContextVersionsResponse]
 	countSegment        *connect.Client[v1.CountSegmentRequest, v1.CountSegmentResponse]
 }
@@ -192,6 +220,16 @@ func (c *contextServiceClient) DeleteContext(ctx context.Context, req *connect.R
 	return c.deleteContext.CallUnary(ctx, req)
 }
 
+// SaveContext calls glint.v1.ContextService.SaveContext.
+func (c *contextServiceClient) SaveContext(ctx context.Context, req *connect.Request[v1.SaveContextRequest]) (*connect.Response[v1.SaveContextResponse], error) {
+	return c.saveContext.CallUnary(ctx, req)
+}
+
+// ForgetContext calls glint.v1.ContextService.ForgetContext.
+func (c *contextServiceClient) ForgetContext(ctx context.Context, req *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error) {
+	return c.forgetContext.CallUnary(ctx, req)
+}
+
 // ListContextVersions calls glint.v1.ContextService.ListContextVersions.
 func (c *contextServiceClient) ListContextVersions(ctx context.Context, req *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error) {
 	return c.listContextVersions.CallUnary(ctx, req)
@@ -205,7 +243,7 @@ func (c *contextServiceClient) CountSegment(ctx context.Context, req *connect.Re
 // ContextServiceHandler is an implementation of the glint.v1.ContextService service.
 type ContextServiceHandler interface {
 	// FindContext looks up business words, such as "customer" or "ARR", in the
-	// organization's own definitions. Use it before writing SQL, for every word in
+	// organization's own definitions, and the user's. Use it before writing SQL, for every word in
 	// the question that the business could have its own meaning for. Then open what
 	// it finds with GetContext, for its SQL. For a word without a definition, say
 	// what you assumed.
@@ -215,7 +253,7 @@ type ContextServiceHandler interface {
 	// it is, or run the metric with RunMetric. An entry can have none for a
 	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
-	// ListContext returns every entry of the organization's.
+	// ListContext returns every entry of the organization's, and the caller's own.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
 	// CreateContext adds an entry to the organization's. For admins.
 	CreateContext(context.Context, *connect.Request[v1.CreateContextRequest]) (*connect.Response[v1.CreateContextResponse], error)
@@ -224,6 +262,14 @@ type ContextServiceHandler interface {
 	// DeleteContext deletes an entry of the organization's, and its history. For
 	// admins.
 	DeleteContext(context.Context, *connect.Request[v1.DeleteContextRequest]) (*connect.Response[v1.DeleteContextResponse], error)
+	// SaveContext adds or changes an entry of the user's own, which only they and
+	// their AI apps use. Use it when the user explains what something means,
+	// corrects you, or says how they like their answers, and tell them in one
+	// line what you saved. For the organization's entries, use SuggestContext.
+	// Save definitions, never data: no names, emails, or rows from a database.
+	SaveContext(context.Context, *connect.Request[v1.SaveContextRequest]) (*connect.Response[v1.SaveContextResponse], error)
+	// ForgetContext deletes an entry of the user's own, and its history.
+	ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error)
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
@@ -274,6 +320,18 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 		connect.WithSchema(contextServiceMethods.ByName("DeleteContext")),
 		connect.WithHandlerOptions(opts...),
 	)
+	contextServiceSaveContextHandler := connect.NewUnaryHandler(
+		ContextServiceSaveContextProcedure,
+		svc.SaveContext,
+		connect.WithSchema(contextServiceMethods.ByName("SaveContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contextServiceForgetContextHandler := connect.NewUnaryHandler(
+		ContextServiceForgetContextProcedure,
+		svc.ForgetContext,
+		connect.WithSchema(contextServiceMethods.ByName("ForgetContext")),
+		connect.WithHandlerOptions(opts...),
+	)
 	contextServiceListContextVersionsHandler := connect.NewUnaryHandler(
 		ContextServiceListContextVersionsProcedure,
 		svc.ListContextVersions,
@@ -300,6 +358,10 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 			contextServiceUpdateContextHandler.ServeHTTP(w, r)
 		case ContextServiceDeleteContextProcedure:
 			contextServiceDeleteContextHandler.ServeHTTP(w, r)
+		case ContextServiceSaveContextProcedure:
+			contextServiceSaveContextHandler.ServeHTTP(w, r)
+		case ContextServiceForgetContextProcedure:
+			contextServiceForgetContextHandler.ServeHTTP(w, r)
 		case ContextServiceListContextVersionsProcedure:
 			contextServiceListContextVersionsHandler.ServeHTTP(w, r)
 		case ContextServiceCountSegmentProcedure:
@@ -335,6 +397,14 @@ func (UnimplementedContextServiceHandler) UpdateContext(context.Context, *connec
 
 func (UnimplementedContextServiceHandler) DeleteContext(context.Context, *connect.Request[v1.DeleteContextRequest]) (*connect.Response[v1.DeleteContextResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.DeleteContext is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) SaveContext(context.Context, *connect.Request[v1.SaveContextRequest]) (*connect.Response[v1.SaveContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.SaveContext is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.ForgetContext is not implemented"))
 }
 
 func (UnimplementedContextServiceHandler) ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error) {

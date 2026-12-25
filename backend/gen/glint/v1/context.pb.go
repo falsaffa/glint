@@ -85,11 +85,67 @@ func (ContextType) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_context_proto_rawDescGZIP(), []int{0}
 }
 
-// ContextSegment is a segment's SQL for one connection.
+// ContextStatus is how sure an entry is.
+type ContextStatus int32
+
+const (
+	ContextStatus_CONTEXT_STATUS_UNSPECIFIED ContextStatus = 0
+	// The user's own, worked out by an AI app. Nobody has confirmed it.
+	ContextStatus_CONTEXT_STATUS_INFERRED ContextStatus = 1
+	// The user's own, which they said, wrote, or agreed to.
+	ContextStatus_CONTEXT_STATUS_CONFIRMED ContextStatus = 2
+	// The organization's, for everyone.
+	ContextStatus_CONTEXT_STATUS_APPROVED ContextStatus = 3
+)
+
+// Enum value maps for ContextStatus.
+var (
+	ContextStatus_name = map[int32]string{
+		0: "CONTEXT_STATUS_UNSPECIFIED",
+		1: "CONTEXT_STATUS_INFERRED",
+		2: "CONTEXT_STATUS_CONFIRMED",
+		3: "CONTEXT_STATUS_APPROVED",
+	}
+	ContextStatus_value = map[string]int32{
+		"CONTEXT_STATUS_UNSPECIFIED": 0,
+		"CONTEXT_STATUS_INFERRED":    1,
+		"CONTEXT_STATUS_CONFIRMED":   2,
+		"CONTEXT_STATUS_APPROVED":    3,
+	}
+)
+
+func (x ContextStatus) Enum() *ContextStatus {
+	p := new(ContextStatus)
+	*p = x
+	return p
+}
+
+func (x ContextStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContextStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_context_proto_enumTypes[1].Descriptor()
+}
+
+func (ContextStatus) Type() protoreflect.EnumType {
+	return &file_glint_v1_context_proto_enumTypes[1]
+}
+
+func (x ContextStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContextStatus.Descriptor instead.
+func (ContextStatus) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{1}
+}
+
+// ContextSegment is a segment's SQL for one connection. Its connection_id is
+// empty if that was deleted.
 type ContextSegment struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty if its connection was deleted.
-	ConnectionId string `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
 	// The table it's a condition on, such as "public.companies".
 	Table string `protobuf:"bytes,2,opt,name=table,proto3" json:"table,omitempty"`
 	// What goes after WHERE.
@@ -149,16 +205,16 @@ func (x *ContextSegment) GetCondition() string {
 	return ""
 }
 
-// ContextChart is a metric's chart for one connection.
+// ContextChart is a metric's chart for one connection. Its connection_id is
+// empty if that was deleted.
 type ContextChart struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty if its connection was deleted.
-	ConnectionId string         `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql          string         `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
-	Config       string         `protobuf:"bytes,3,opt,name=config,proto3" json:"config,omitempty"`
-	Filters      []*ChartFilter `protobuf:"bytes,4,rep,name=filters,proto3" json:"filters,omitempty"`
-	// Whether the chart's periods can be added up into longer ones, as sales can
-	// and active customers can't.
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	Sql          string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Config       string                 `protobuf:"bytes,3,opt,name=config,proto3" json:"config,omitempty"`
+	Filters      []*ChartFilter         `protobuf:"bytes,4,rep,name=filters,proto3" json:"filters,omitempty"`
+	// Whether its periods add up into longer ones, as sales do and active
+	// customers don't.
 	AddsUp        bool `protobuf:"varint,5,opt,name=adds_up,json=addsUp,proto3" json:"adds_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -289,8 +345,8 @@ type ContextInput struct {
 	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	OtherNames []string               `protobuf:"bytes,3,rep,name=other_names,json=otherNames,proto3" json:"other_names,omitempty"`
 	Meaning    string                 `protobuf:"bytes,4,opt,name=meaning,proto3" json:"meaning,omitempty"`
-	// Whether it's true of the whole business, on every connection, those added
-	// later too. Otherwise it applies only on connection_ids.
+	// Whether it's true of the whole business, on every connection. Otherwise it
+	// applies only on connection_ids.
 	Everywhere    bool     `protobuf:"varint,5,opt,name=everywhere,proto3" json:"everywhere,omitempty"`
 	ConnectionIds []string `protobuf:"bytes,6,rep,name=connection_ids,json=connectionIds,proto3" json:"connection_ids,omitempty"`
 	// For a segment, at most one for each connection.
@@ -411,9 +467,17 @@ type ContextEntry struct {
 	// which are left out.
 	MoreHidden bool `protobuf:"varint,7,opt,name=more_hidden,json=moreHidden,proto3" json:"more_hidden,omitempty"`
 	// Whether someone suggested a change to it, which no admin has decided on.
-	ChangeSuggested bool `protobuf:"varint,8,opt,name=change_suggested,json=changeSuggested,proto3" json:"change_suggested,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	ChangeSuggested bool          `protobuf:"varint,8,opt,name=change_suggested,json=changeSuggested,proto3" json:"change_suggested,omitempty"`
+	Status          ContextStatus `protobuf:"varint,9,opt,name=status,proto3,enum=glint.v1.ContextStatus" json:"status,omitempty"`
+	// For a person's own, their name.
+	Owner string `protobuf:"bytes,10,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Whether it's the caller's own.
+	Mine bool `protobuf:"varint,11,opt,name=mine,proto3" json:"mine,omitempty"`
+	// For a person's own, the organization's entry by the same name, which is used
+	// instead of it wherever both apply.
+	OverruledBy   string `protobuf:"bytes,12,opt,name=overruled_by,json=overruledBy,proto3" json:"overruled_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ContextEntry) Reset() {
@@ -502,6 +566,34 @@ func (x *ContextEntry) GetChangeSuggested() bool {
 	return false
 }
 
+func (x *ContextEntry) GetStatus() ContextStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ContextStatus_CONTEXT_STATUS_UNSPECIFIED
+}
+
+func (x *ContextEntry) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *ContextEntry) GetMine() bool {
+	if x != nil {
+		return x.Mine
+	}
+	return false
+}
+
+func (x *ContextEntry) GetOverruledBy() string {
+	if x != nil {
+		return x.OverruledBy
+	}
+	return ""
+}
+
 // ContextSummary is an entry without its SQL.
 type ContextSummary struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -518,9 +610,17 @@ type ContextSummary struct {
 	// What's wrong with it, such as a table that's gone.
 	NeedsAttention []string `protobuf:"bytes,9,rep,name=needs_attention,json=needsAttention,proto3" json:"needs_attention,omitempty"`
 	// Whether someone suggested a change to it, which no admin has decided on.
-	ChangeSuggested bool `protobuf:"varint,10,opt,name=change_suggested,json=changeSuggested,proto3" json:"change_suggested,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	ChangeSuggested bool          `protobuf:"varint,10,opt,name=change_suggested,json=changeSuggested,proto3" json:"change_suggested,omitempty"`
+	Status          ContextStatus `protobuf:"varint,11,opt,name=status,proto3,enum=glint.v1.ContextStatus" json:"status,omitempty"`
+	// For a person's own, their name.
+	Owner string `protobuf:"bytes,12,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Whether it's the caller's own.
+	Mine bool `protobuf:"varint,13,opt,name=mine,proto3" json:"mine,omitempty"`
+	// For a person's own, the ID of the organization's entry by the same name,
+	// which is used instead of it wherever both apply.
+	OverruledBy   string `protobuf:"bytes,14,opt,name=overruled_by,json=overruledBy,proto3" json:"overruled_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ContextSummary) Reset() {
@@ -623,6 +723,34 @@ func (x *ContextSummary) GetChangeSuggested() bool {
 	return false
 }
 
+func (x *ContextSummary) GetStatus() ContextStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ContextStatus_CONTEXT_STATUS_UNSPECIFIED
+}
+
+func (x *ContextSummary) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *ContextSummary) GetMine() bool {
+	if x != nil {
+		return x.Mine
+	}
+	return false
+}
+
+func (x *ContextSummary) GetOverruledBy() string {
+	if x != nil {
+		return x.OverruledBy
+	}
+	return ""
+}
+
 // ContextOverview is what to know about the organization before querying.
 type ContextOverview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -632,7 +760,8 @@ type ContextOverview struct {
 	MoreDefinitions int32 `protobuf:"varint,2,opt,name=more_definitions,json=moreDefinitions,proto3" json:"more_definitions,omitempty"`
 	// What to keep in mind. Notes about particular tables come with GetSchema.
 	Notes []*ContextSummary `protobuf:"bytes,3,rep,name=notes,proto3" json:"notes,omitempty"`
-	// How people here like their answers, unless the user says otherwise.
+	// How to answer: the user's own preferences first, which win over the
+	// organization's.
 	Preferences   []*ContextSummary `protobuf:"bytes,4,rep,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -703,7 +832,8 @@ type ContextName struct {
 	Name       string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	OtherNames []string               `protobuf:"bytes,4,rep,name=other_names,json=otherNames,proto3" json:"other_names,omitempty"`
 	// The connections it applies on, unless it applies everywhere.
-	ConnectionIds []string `protobuf:"bytes,5,rep,name=connection_ids,json=connectionIds,proto3" json:"connection_ids,omitempty"`
+	ConnectionIds []string      `protobuf:"bytes,5,rep,name=connection_ids,json=connectionIds,proto3" json:"connection_ids,omitempty"`
+	Status        ContextStatus `protobuf:"varint,6,opt,name=status,proto3,enum=glint.v1.ContextStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -773,7 +903,14 @@ func (x *ContextName) GetConnectionIds() []string {
 	return nil
 }
 
-// ContextForTable is approved context about a table.
+func (x *ContextName) GetStatus() ContextStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ContextStatus_CONTEXT_STATUS_UNSPECIFIED
+}
+
+// ContextForTable is context about a table.
 type ContextForTable struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -786,7 +923,8 @@ type ContextForTable struct {
 	Condition string `protobuf:"bytes,6,opt,name=condition,proto3" json:"condition,omitempty"`
 	// Whether Glint looked for a segment's condition in the SQL and didn't find
 	// it. The question may not need it, or it may be written in another way.
-	ConditionNotFound bool `protobuf:"varint,7,opt,name=condition_not_found,json=conditionNotFound,proto3" json:"condition_not_found,omitempty"`
+	ConditionNotFound bool          `protobuf:"varint,7,opt,name=condition_not_found,json=conditionNotFound,proto3" json:"condition_not_found,omitempty"`
+	Status            ContextStatus `protobuf:"varint,8,opt,name=status,proto3,enum=glint.v1.ContextStatus" json:"status,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -868,6 +1006,13 @@ func (x *ContextForTable) GetConditionNotFound() bool {
 		return x.ConditionNotFound
 	}
 	return false
+}
+
+func (x *ContextForTable) GetStatus() ContextStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ContextStatus_CONTEXT_STATUS_UNSPECIFIED
 }
 
 type FindContextRequest struct {
@@ -1196,7 +1341,9 @@ func (x *GetContextResponse) GetConnections() []*ContextConnection {
 }
 
 type ListContextRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Also those of everyone else's own. For admins.
+	Everyones     bool `protobuf:"varint,1,opt,name=everyones,proto3" json:"everyones,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1229,6 +1376,13 @@ func (x *ListContextRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListContextRequest.ProtoReflect.Descriptor instead.
 func (*ListContextRequest) Descriptor() ([]byte, []int) {
 	return file_glint_v1_context_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListContextRequest) GetEveryones() bool {
+	if x != nil {
+		return x.Everyones
+	}
+	return false
 }
 
 type ListContextResponse struct {
@@ -1289,7 +1443,9 @@ type CreateContextRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Input *ContextInput          `protobuf:"bytes,1,opt,name=input,proto3" json:"input,omitempty"`
 	// Why, for the history. Optional.
-	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Someone's own entry that this is from. It's removed, and they're told.
+	FromId        string `protobuf:"bytes,3,opt,name=from_id,json=fromId,proto3" json:"from_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1334,6 +1490,13 @@ func (x *CreateContextRequest) GetInput() *ContextInput {
 func (x *CreateContextRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *CreateContextRequest) GetFromId() string {
+	if x != nil {
+		return x.FromId
 	}
 	return ""
 }
@@ -1576,6 +1739,221 @@ func (*DeleteContextResponse) Descriptor() ([]byte, []int) {
 	return file_glint_v1_context_proto_rawDescGZIP(), []int{22}
 }
 
+type SaveContextRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The entry to change. Leave it out to add one.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The version of it that you read.
+	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	// All that the entry should say, not only what changes.
+	Input *ContextInput `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
+	// Whether the user said this or agreed to it. Otherwise it's kept as something
+	// you worked out, until they confirm it.
+	Confirmed bool `protobuf:"varint,4,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
+	// Why, for the history, such as what the user said. Optional.
+	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveContextRequest) Reset() {
+	*x = SaveContextRequest{}
+	mi := &file_glint_v1_context_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveContextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveContextRequest) ProtoMessage() {}
+
+func (x *SaveContextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveContextRequest.ProtoReflect.Descriptor instead.
+func (*SaveContextRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SaveContextRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SaveContextRequest) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *SaveContextRequest) GetInput() *ContextInput {
+	if x != nil {
+		return x.Input
+	}
+	return nil
+}
+
+func (x *SaveContextRequest) GetConfirmed() bool {
+	if x != nil {
+		return x.Confirmed
+	}
+	return false
+}
+
+func (x *SaveContextRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type SaveContextResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Entry *ContextEntry          `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	// Where the user can see and change it.
+	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveContextResponse) Reset() {
+	*x = SaveContextResponse{}
+	mi := &file_glint_v1_context_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveContextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveContextResponse) ProtoMessage() {}
+
+func (x *SaveContextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveContextResponse.ProtoReflect.Descriptor instead.
+func (*SaveContextResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SaveContextResponse) GetEntry() *ContextEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+func (x *SaveContextResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type ForgetContextRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForgetContextRequest) Reset() {
+	*x = ForgetContextRequest{}
+	mi := &file_glint_v1_context_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForgetContextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForgetContextRequest) ProtoMessage() {}
+
+func (x *ForgetContextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForgetContextRequest.ProtoReflect.Descriptor instead.
+func (*ForgetContextRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ForgetContextRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ForgetContextResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForgetContextResponse) Reset() {
+	*x = ForgetContextResponse{}
+	mi := &file_glint_v1_context_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForgetContextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForgetContextResponse) ProtoMessage() {}
+
+func (x *ForgetContextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForgetContextResponse.ProtoReflect.Descriptor instead.
+func (*ForgetContextResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{26}
+}
+
 type ListContextVersionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1585,7 +1963,7 @@ type ListContextVersionsRequest struct {
 
 func (x *ListContextVersionsRequest) Reset() {
 	*x = ListContextVersionsRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[23]
+	mi := &file_glint_v1_context_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1597,7 +1975,7 @@ func (x *ListContextVersionsRequest) String() string {
 func (*ListContextVersionsRequest) ProtoMessage() {}
 
 func (x *ListContextVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[23]
+	mi := &file_glint_v1_context_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1610,7 +1988,7 @@ func (x *ListContextVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContextVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListContextVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{23}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListContextVersionsRequest) GetId() string {
@@ -1639,7 +2017,7 @@ type ContextVersion struct {
 
 func (x *ContextVersion) Reset() {
 	*x = ContextVersion{}
-	mi := &file_glint_v1_context_proto_msgTypes[24]
+	mi := &file_glint_v1_context_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1651,7 +2029,7 @@ func (x *ContextVersion) String() string {
 func (*ContextVersion) ProtoMessage() {}
 
 func (x *ContextVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[24]
+	mi := &file_glint_v1_context_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1664,7 +2042,7 @@ func (x *ContextVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextVersion.ProtoReflect.Descriptor instead.
 func (*ContextVersion) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{24}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ContextVersion) GetVersion() int64 {
@@ -1725,7 +2103,7 @@ type ListContextVersionsResponse struct {
 
 func (x *ListContextVersionsResponse) Reset() {
 	*x = ListContextVersionsResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[25]
+	mi := &file_glint_v1_context_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1737,7 +2115,7 @@ func (x *ListContextVersionsResponse) String() string {
 func (*ListContextVersionsResponse) ProtoMessage() {}
 
 func (x *ListContextVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[25]
+	mi := &file_glint_v1_context_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1750,7 +2128,7 @@ func (x *ListContextVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContextVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListContextVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{25}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListContextVersionsResponse) GetVersions() []*ContextVersion {
@@ -1769,7 +2147,7 @@ type CountSegmentRequest struct {
 
 func (x *CountSegmentRequest) Reset() {
 	*x = CountSegmentRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[26]
+	mi := &file_glint_v1_context_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1781,7 +2159,7 @@ func (x *CountSegmentRequest) String() string {
 func (*CountSegmentRequest) ProtoMessage() {}
 
 func (x *CountSegmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[26]
+	mi := &file_glint_v1_context_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1794,7 +2172,7 @@ func (x *CountSegmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountSegmentRequest.ProtoReflect.Descriptor instead.
 func (*CountSegmentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{26}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CountSegmentRequest) GetSegment() *ContextSegment {
@@ -1814,7 +2192,7 @@ type CountSegmentResponse struct {
 
 func (x *CountSegmentResponse) Reset() {
 	*x = CountSegmentResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[27]
+	mi := &file_glint_v1_context_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1826,7 +2204,7 @@ func (x *CountSegmentResponse) String() string {
 func (*CountSegmentResponse) ProtoMessage() {}
 
 func (x *CountSegmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[27]
+	mi := &file_glint_v1_context_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1839,7 +2217,7 @@ func (x *CountSegmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountSegmentResponse.ProtoReflect.Descriptor instead.
 func (*CountSegmentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{27}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CountSegmentResponse) GetMatching() int64 {
@@ -1886,7 +2264,7 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x0econnection_ids\x18\x06 \x03(\tR\rconnectionIds\x124\n" +
 	"\bsegments\x18\a \x03(\v2\x18.glint.v1.ContextSegmentR\bsegments\x12.\n" +
 	"\x06charts\x18\b \x03(\v2\x16.glint.v1.ContextChartR\x06charts\x12.\n" +
-	"\x06tables\x18\t \x03(\v2\x16.glint.v1.ContextTableR\x06tables\"\xb5\x02\n" +
+	"\x06tables\x18\t \x03(\v2\x16.glint.v1.ContextTableR\x06tables\"\xb3\x03\n" +
 	"\fContextEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
 	"\x05entry\x18\x02 \x01(\v2\x16.glint.v1.ContextInputR\x05entry\x12'\n" +
@@ -1898,7 +2276,12 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vmore_hidden\x18\a \x01(\bR\n" +
 	"moreHidden\x12)\n" +
-	"\x10change_suggested\x18\b \x01(\bR\x0fchangeSuggested\"\xe3\x02\n" +
+	"\x10change_suggested\x18\b \x01(\bR\x0fchangeSuggested\x12/\n" +
+	"\x06status\x18\t \x01(\x0e2\x17.glint.v1.ContextStatusR\x06status\x12\x14\n" +
+	"\x05owner\x18\n" +
+	" \x01(\tR\x05owner\x12\x12\n" +
+	"\x04mine\x18\v \x01(\bR\x04mine\x12!\n" +
+	"\foverruled_by\x18\f \x01(\tR\voverruledBy\"\xe1\x03\n" +
 	"\x0eContextSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x15.glint.v1.ContextTypeR\x04type\x12\x12\n" +
@@ -1913,19 +2296,24 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x12sql_connection_ids\x18\b \x03(\tR\x10sqlConnectionIds\x12'\n" +
 	"\x0fneeds_attention\x18\t \x03(\tR\x0eneedsAttention\x12)\n" +
 	"\x10change_suggested\x18\n" +
-	" \x01(\bR\x0fchangeSuggested\"\xe1\x01\n" +
+	" \x01(\bR\x0fchangeSuggested\x12/\n" +
+	"\x06status\x18\v \x01(\x0e2\x17.glint.v1.ContextStatusR\x06status\x12\x14\n" +
+	"\x05owner\x18\f \x01(\tR\x05owner\x12\x12\n" +
+	"\x04mine\x18\r \x01(\bR\x04mine\x12!\n" +
+	"\foverruled_by\x18\x0e \x01(\tR\voverruledBy\"\xe1\x01\n" +
 	"\x0fContextOverview\x127\n" +
 	"\vdefinitions\x18\x01 \x03(\v2\x15.glint.v1.ContextNameR\vdefinitions\x12)\n" +
 	"\x10more_definitions\x18\x02 \x01(\x05R\x0fmoreDefinitions\x12.\n" +
 	"\x05notes\x18\x03 \x03(\v2\x18.glint.v1.ContextSummaryR\x05notes\x12:\n" +
-	"\vpreferences\x18\x04 \x03(\v2\x18.glint.v1.ContextSummaryR\vpreferences\"\xa4\x01\n" +
+	"\vpreferences\x18\x04 \x03(\v2\x18.glint.v1.ContextSummaryR\vpreferences\"\xd5\x01\n" +
 	"\vContextName\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x15.glint.v1.ContextTypeR\x04type\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1f\n" +
 	"\vother_names\x18\x04 \x03(\tR\n" +
 	"otherNames\x12%\n" +
-	"\x0econnection_ids\x18\x05 \x03(\tR\rconnectionIds\"\xe0\x01\n" +
+	"\x0econnection_ids\x18\x05 \x03(\tR\rconnectionIds\x12/\n" +
+	"\x06status\x18\x06 \x01(\x0e2\x17.glint.v1.ContextStatusR\x06status\"\x91\x02\n" +
 	"\x0fContextForTable\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x15.glint.v1.ContextTypeR\x04type\x12\x12\n" +
@@ -1933,7 +2321,8 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\ameaning\x18\x04 \x01(\tR\ameaning\x12\x16\n" +
 	"\x06tables\x18\x05 \x03(\tR\x06tables\x12\x1c\n" +
 	"\tcondition\x18\x06 \x01(\tR\tcondition\x12.\n" +
-	"\x13condition_not_found\x18\a \x01(\bR\x11conditionNotFound\"O\n" +
+	"\x13condition_not_found\x18\a \x01(\bR\x11conditionNotFound\x12/\n" +
+	"\x06status\x18\b \x01(\x0e2\x17.glint.v1.ContextStatusR\x06status\"O\n" +
 	"\x12FindContextRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
 	"\x05words\x18\x02 \x03(\tR\x05words\"\x82\x01\n" +
@@ -1952,14 +2341,16 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"\x85\x01\n" +
 	"\x12GetContextResponse\x120\n" +
 	"\aentries\x18\x01 \x03(\v2\x16.glint.v1.ContextEntryR\aentries\x12=\n" +
-	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"\x14\n" +
-	"\x12ListContextRequest\"\x88\x01\n" +
+	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"2\n" +
+	"\x12ListContextRequest\x12\x1c\n" +
+	"\teveryones\x18\x01 \x01(\bR\teveryones\"\x88\x01\n" +
 	"\x13ListContextResponse\x122\n" +
 	"\aentries\x18\x01 \x03(\v2\x18.glint.v1.ContextSummaryR\aentries\x12=\n" +
-	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"\\\n" +
+	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"u\n" +
 	"\x14CreateContextRequest\x12,\n" +
 	"\x05input\x18\x01 \x01(\v2\x16.glint.v1.ContextInputR\x05input\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"E\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x17\n" +
+	"\afrom_id\x18\x03 \x01(\tR\x06fromId\"E\n" +
 	"\x15CreateContextResponse\x12,\n" +
 	"\x05entry\x18\x01 \x01(\v2\x16.glint.v1.ContextEntryR\x05entry\"\x86\x01\n" +
 	"\x14UpdateContextRequest\x12\x0e\n" +
@@ -1971,7 +2362,19 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x05entry\x18\x01 \x01(\v2\x16.glint.v1.ContextEntryR\x05entry\"&\n" +
 	"\x14DeleteContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15DeleteContextResponse\",\n" +
+	"\x15DeleteContextResponse\"\xa2\x01\n" +
+	"\x12SaveContextRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\x12,\n" +
+	"\x05input\x18\x03 \x01(\v2\x16.glint.v1.ContextInputR\x05input\x12\x1c\n" +
+	"\tconfirmed\x18\x04 \x01(\bR\tconfirmed\x12\x16\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\"U\n" +
+	"\x13SaveContextResponse\x12,\n" +
+	"\x05entry\x18\x01 \x01(\v2\x16.glint.v1.ContextEntryR\x05entry\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"&\n" +
+	"\x14ForgetContextRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
+	"\x15ForgetContextResponse\",\n" +
 	"\x1aListContextVersionsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xf7\x01\n" +
 	"\x0eContextVersion\x12\x18\n" +
@@ -1995,7 +2398,13 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x14CONTEXT_TYPE_SEGMENT\x10\x02\x12\x17\n" +
 	"\x13CONTEXT_TYPE_METRIC\x10\x03\x12\x15\n" +
 	"\x11CONTEXT_TYPE_NOTE\x10\x04\x12\x1b\n" +
-	"\x17CONTEXT_TYPE_PREFERENCE\x10\x052\xa6\t\n" +
+	"\x17CONTEXT_TYPE_PREFERENCE\x10\x05*\x87\x01\n" +
+	"\rContextStatus\x12\x1e\n" +
+	"\x1aCONTEXT_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17CONTEXT_STATUS_INFERRED\x10\x01\x12\x1c\n" +
+	"\x18CONTEXT_STATUS_CONFIRMED\x10\x02\x12\x1b\n" +
+	"\x17CONTEXT_STATUS_APPROVED\x10\x032\xd8\n" +
+	"\n" +
 	"\x0eContextService\x12R\n" +
 	"\vFindContext\x12\x1c.glint.v1.FindContextRequest\x1a\x1d.glint.v1.FindContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
@@ -2003,7 +2412,9 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\vListContext\x12\x1c.glint.v1.ListContextRequest\x1a\x1d.glint.v1.ListContextResponse\"d\x8a\xb5\x18`\x12^It's for the website's page. AI apps get the names with ListConnections, and look up the rest.\x12\xa7\x01\n" +
 	"\rCreateContext\x12\x1e.glint.v1.CreateContextRequest\x1a\x1f.glint.v1.CreateContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\xa7\x01\n" +
 	"\rUpdateContext\x12\x1e.glint.v1.UpdateContextRequest\x1a\x1f.glint.v1.UpdateContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\xa7\x01\n" +
-	"\rDeleteContext\x12\x1e.glint.v1.DeleteContextRequest\x1a\x1f.glint.v1.DeleteContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\x92\x01\n" +
+	"\rDeleteContext\x12\x1e.glint.v1.DeleteContextRequest\x1a\x1f.glint.v1.DeleteContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12T\n" +
+	"\vSaveContext\x12\x1c.glint.v1.SaveContextRequest\x1a\x1d.glint.v1.SaveContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12Z\n" +
+	"\rForgetContext\x12\x1e.glint.v1.ForgetContextRequest\x1a\x1f.glint.v1.ForgetContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12\x92\x01\n" +
 	"\x13ListContextVersions\x12$.glint.v1.ListContextVersionsRequest\x1a%.glint.v1.ListContextVersionsResponse\".\x8a\xb5\x18*\x12(It's for people who review what changed.\x12\xa8\x01\n" +
 	"\fCountSegment\x12\x1d.glint.v1.CountSegmentRequest\x1a\x1e.glint.v1.CountSegmentResponse\"Y\x8a\xb5\x18U\x12SIt's for trying a condition on the website. AI apps can run the same with RunQuery.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
@@ -2019,91 +2430,106 @@ func file_glint_v1_context_proto_rawDescGZIP() []byte {
 	return file_glint_v1_context_proto_rawDescData
 }
 
-var file_glint_v1_context_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_glint_v1_context_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_glint_v1_context_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_glint_v1_context_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_glint_v1_context_proto_goTypes = []any{
 	(ContextType)(0),                    // 0: glint.v1.ContextType
-	(*ContextSegment)(nil),              // 1: glint.v1.ContextSegment
-	(*ContextChart)(nil),                // 2: glint.v1.ContextChart
-	(*ContextTable)(nil),                // 3: glint.v1.ContextTable
-	(*ContextInput)(nil),                // 4: glint.v1.ContextInput
-	(*ContextEntry)(nil),                // 5: glint.v1.ContextEntry
-	(*ContextSummary)(nil),              // 6: glint.v1.ContextSummary
-	(*ContextOverview)(nil),             // 7: glint.v1.ContextOverview
-	(*ContextName)(nil),                 // 8: glint.v1.ContextName
-	(*ContextForTable)(nil),             // 9: glint.v1.ContextForTable
-	(*FindContextRequest)(nil),          // 10: glint.v1.FindContextRequest
-	(*FindContextResponse)(nil),         // 11: glint.v1.FindContextResponse
-	(*ContextConnection)(nil),           // 12: glint.v1.ContextConnection
-	(*FoundContext)(nil),                // 13: glint.v1.FoundContext
-	(*GetContextRequest)(nil),           // 14: glint.v1.GetContextRequest
-	(*GetContextResponse)(nil),          // 15: glint.v1.GetContextResponse
-	(*ListContextRequest)(nil),          // 16: glint.v1.ListContextRequest
-	(*ListContextResponse)(nil),         // 17: glint.v1.ListContextResponse
-	(*CreateContextRequest)(nil),        // 18: glint.v1.CreateContextRequest
-	(*CreateContextResponse)(nil),       // 19: glint.v1.CreateContextResponse
-	(*UpdateContextRequest)(nil),        // 20: glint.v1.UpdateContextRequest
-	(*UpdateContextResponse)(nil),       // 21: glint.v1.UpdateContextResponse
-	(*DeleteContextRequest)(nil),        // 22: glint.v1.DeleteContextRequest
-	(*DeleteContextResponse)(nil),       // 23: glint.v1.DeleteContextResponse
-	(*ListContextVersionsRequest)(nil),  // 24: glint.v1.ListContextVersionsRequest
-	(*ContextVersion)(nil),              // 25: glint.v1.ContextVersion
-	(*ListContextVersionsResponse)(nil), // 26: glint.v1.ListContextVersionsResponse
-	(*CountSegmentRequest)(nil),         // 27: glint.v1.CountSegmentRequest
-	(*CountSegmentResponse)(nil),        // 28: glint.v1.CountSegmentResponse
-	(*ChartFilter)(nil),                 // 29: glint.v1.ChartFilter
-	(*timestamppb.Timestamp)(nil),       // 30: google.protobuf.Timestamp
+	(ContextStatus)(0),                  // 1: glint.v1.ContextStatus
+	(*ContextSegment)(nil),              // 2: glint.v1.ContextSegment
+	(*ContextChart)(nil),                // 3: glint.v1.ContextChart
+	(*ContextTable)(nil),                // 4: glint.v1.ContextTable
+	(*ContextInput)(nil),                // 5: glint.v1.ContextInput
+	(*ContextEntry)(nil),                // 6: glint.v1.ContextEntry
+	(*ContextSummary)(nil),              // 7: glint.v1.ContextSummary
+	(*ContextOverview)(nil),             // 8: glint.v1.ContextOverview
+	(*ContextName)(nil),                 // 9: glint.v1.ContextName
+	(*ContextForTable)(nil),             // 10: glint.v1.ContextForTable
+	(*FindContextRequest)(nil),          // 11: glint.v1.FindContextRequest
+	(*FindContextResponse)(nil),         // 12: glint.v1.FindContextResponse
+	(*ContextConnection)(nil),           // 13: glint.v1.ContextConnection
+	(*FoundContext)(nil),                // 14: glint.v1.FoundContext
+	(*GetContextRequest)(nil),           // 15: glint.v1.GetContextRequest
+	(*GetContextResponse)(nil),          // 16: glint.v1.GetContextResponse
+	(*ListContextRequest)(nil),          // 17: glint.v1.ListContextRequest
+	(*ListContextResponse)(nil),         // 18: glint.v1.ListContextResponse
+	(*CreateContextRequest)(nil),        // 19: glint.v1.CreateContextRequest
+	(*CreateContextResponse)(nil),       // 20: glint.v1.CreateContextResponse
+	(*UpdateContextRequest)(nil),        // 21: glint.v1.UpdateContextRequest
+	(*UpdateContextResponse)(nil),       // 22: glint.v1.UpdateContextResponse
+	(*DeleteContextRequest)(nil),        // 23: glint.v1.DeleteContextRequest
+	(*DeleteContextResponse)(nil),       // 24: glint.v1.DeleteContextResponse
+	(*SaveContextRequest)(nil),          // 25: glint.v1.SaveContextRequest
+	(*SaveContextResponse)(nil),         // 26: glint.v1.SaveContextResponse
+	(*ForgetContextRequest)(nil),        // 27: glint.v1.ForgetContextRequest
+	(*ForgetContextResponse)(nil),       // 28: glint.v1.ForgetContextResponse
+	(*ListContextVersionsRequest)(nil),  // 29: glint.v1.ListContextVersionsRequest
+	(*ContextVersion)(nil),              // 30: glint.v1.ContextVersion
+	(*ListContextVersionsResponse)(nil), // 31: glint.v1.ListContextVersionsResponse
+	(*CountSegmentRequest)(nil),         // 32: glint.v1.CountSegmentRequest
+	(*CountSegmentResponse)(nil),        // 33: glint.v1.CountSegmentResponse
+	(*ChartFilter)(nil),                 // 34: glint.v1.ChartFilter
+	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
 }
 var file_glint_v1_context_proto_depIdxs = []int32{
-	29, // 0: glint.v1.ContextChart.filters:type_name -> glint.v1.ChartFilter
+	34, // 0: glint.v1.ContextChart.filters:type_name -> glint.v1.ChartFilter
 	0,  // 1: glint.v1.ContextInput.type:type_name -> glint.v1.ContextType
-	1,  // 2: glint.v1.ContextInput.segments:type_name -> glint.v1.ContextSegment
-	2,  // 3: glint.v1.ContextInput.charts:type_name -> glint.v1.ContextChart
-	3,  // 4: glint.v1.ContextInput.tables:type_name -> glint.v1.ContextTable
-	4,  // 5: glint.v1.ContextEntry.entry:type_name -> glint.v1.ContextInput
-	30, // 6: glint.v1.ContextEntry.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 7: glint.v1.ContextSummary.type:type_name -> glint.v1.ContextType
-	8,  // 8: glint.v1.ContextOverview.definitions:type_name -> glint.v1.ContextName
-	6,  // 9: glint.v1.ContextOverview.notes:type_name -> glint.v1.ContextSummary
-	6,  // 10: glint.v1.ContextOverview.preferences:type_name -> glint.v1.ContextSummary
-	0,  // 11: glint.v1.ContextName.type:type_name -> glint.v1.ContextType
-	0,  // 12: glint.v1.ContextForTable.type:type_name -> glint.v1.ContextType
-	13, // 13: glint.v1.FindContextResponse.found:type_name -> glint.v1.FoundContext
-	12, // 14: glint.v1.FindContextResponse.connections:type_name -> glint.v1.ContextConnection
-	6,  // 15: glint.v1.FoundContext.entries:type_name -> glint.v1.ContextSummary
-	5,  // 16: glint.v1.GetContextResponse.entries:type_name -> glint.v1.ContextEntry
-	12, // 17: glint.v1.GetContextResponse.connections:type_name -> glint.v1.ContextConnection
-	6,  // 18: glint.v1.ListContextResponse.entries:type_name -> glint.v1.ContextSummary
-	12, // 19: glint.v1.ListContextResponse.connections:type_name -> glint.v1.ContextConnection
-	4,  // 20: glint.v1.CreateContextRequest.input:type_name -> glint.v1.ContextInput
-	5,  // 21: glint.v1.CreateContextResponse.entry:type_name -> glint.v1.ContextEntry
-	4,  // 22: glint.v1.UpdateContextRequest.input:type_name -> glint.v1.ContextInput
-	5,  // 23: glint.v1.UpdateContextResponse.entry:type_name -> glint.v1.ContextEntry
-	4,  // 24: glint.v1.ContextVersion.entry:type_name -> glint.v1.ContextInput
-	30, // 25: glint.v1.ContextVersion.saved_at:type_name -> google.protobuf.Timestamp
-	25, // 26: glint.v1.ListContextVersionsResponse.versions:type_name -> glint.v1.ContextVersion
-	1,  // 27: glint.v1.CountSegmentRequest.segment:type_name -> glint.v1.ContextSegment
-	10, // 28: glint.v1.ContextService.FindContext:input_type -> glint.v1.FindContextRequest
-	14, // 29: glint.v1.ContextService.GetContext:input_type -> glint.v1.GetContextRequest
-	16, // 30: glint.v1.ContextService.ListContext:input_type -> glint.v1.ListContextRequest
-	18, // 31: glint.v1.ContextService.CreateContext:input_type -> glint.v1.CreateContextRequest
-	20, // 32: glint.v1.ContextService.UpdateContext:input_type -> glint.v1.UpdateContextRequest
-	22, // 33: glint.v1.ContextService.DeleteContext:input_type -> glint.v1.DeleteContextRequest
-	24, // 34: glint.v1.ContextService.ListContextVersions:input_type -> glint.v1.ListContextVersionsRequest
-	27, // 35: glint.v1.ContextService.CountSegment:input_type -> glint.v1.CountSegmentRequest
-	11, // 36: glint.v1.ContextService.FindContext:output_type -> glint.v1.FindContextResponse
-	15, // 37: glint.v1.ContextService.GetContext:output_type -> glint.v1.GetContextResponse
-	17, // 38: glint.v1.ContextService.ListContext:output_type -> glint.v1.ListContextResponse
-	19, // 39: glint.v1.ContextService.CreateContext:output_type -> glint.v1.CreateContextResponse
-	21, // 40: glint.v1.ContextService.UpdateContext:output_type -> glint.v1.UpdateContextResponse
-	23, // 41: glint.v1.ContextService.DeleteContext:output_type -> glint.v1.DeleteContextResponse
-	26, // 42: glint.v1.ContextService.ListContextVersions:output_type -> glint.v1.ListContextVersionsResponse
-	28, // 43: glint.v1.ContextService.CountSegment:output_type -> glint.v1.CountSegmentResponse
-	36, // [36:44] is the sub-list for method output_type
-	28, // [28:36] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	2,  // 2: glint.v1.ContextInput.segments:type_name -> glint.v1.ContextSegment
+	3,  // 3: glint.v1.ContextInput.charts:type_name -> glint.v1.ContextChart
+	4,  // 4: glint.v1.ContextInput.tables:type_name -> glint.v1.ContextTable
+	5,  // 5: glint.v1.ContextEntry.entry:type_name -> glint.v1.ContextInput
+	35, // 6: glint.v1.ContextEntry.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 7: glint.v1.ContextEntry.status:type_name -> glint.v1.ContextStatus
+	0,  // 8: glint.v1.ContextSummary.type:type_name -> glint.v1.ContextType
+	1,  // 9: glint.v1.ContextSummary.status:type_name -> glint.v1.ContextStatus
+	9,  // 10: glint.v1.ContextOverview.definitions:type_name -> glint.v1.ContextName
+	7,  // 11: glint.v1.ContextOverview.notes:type_name -> glint.v1.ContextSummary
+	7,  // 12: glint.v1.ContextOverview.preferences:type_name -> glint.v1.ContextSummary
+	0,  // 13: glint.v1.ContextName.type:type_name -> glint.v1.ContextType
+	1,  // 14: glint.v1.ContextName.status:type_name -> glint.v1.ContextStatus
+	0,  // 15: glint.v1.ContextForTable.type:type_name -> glint.v1.ContextType
+	1,  // 16: glint.v1.ContextForTable.status:type_name -> glint.v1.ContextStatus
+	14, // 17: glint.v1.FindContextResponse.found:type_name -> glint.v1.FoundContext
+	13, // 18: glint.v1.FindContextResponse.connections:type_name -> glint.v1.ContextConnection
+	7,  // 19: glint.v1.FoundContext.entries:type_name -> glint.v1.ContextSummary
+	6,  // 20: glint.v1.GetContextResponse.entries:type_name -> glint.v1.ContextEntry
+	13, // 21: glint.v1.GetContextResponse.connections:type_name -> glint.v1.ContextConnection
+	7,  // 22: glint.v1.ListContextResponse.entries:type_name -> glint.v1.ContextSummary
+	13, // 23: glint.v1.ListContextResponse.connections:type_name -> glint.v1.ContextConnection
+	5,  // 24: glint.v1.CreateContextRequest.input:type_name -> glint.v1.ContextInput
+	6,  // 25: glint.v1.CreateContextResponse.entry:type_name -> glint.v1.ContextEntry
+	5,  // 26: glint.v1.UpdateContextRequest.input:type_name -> glint.v1.ContextInput
+	6,  // 27: glint.v1.UpdateContextResponse.entry:type_name -> glint.v1.ContextEntry
+	5,  // 28: glint.v1.SaveContextRequest.input:type_name -> glint.v1.ContextInput
+	6,  // 29: glint.v1.SaveContextResponse.entry:type_name -> glint.v1.ContextEntry
+	5,  // 30: glint.v1.ContextVersion.entry:type_name -> glint.v1.ContextInput
+	35, // 31: glint.v1.ContextVersion.saved_at:type_name -> google.protobuf.Timestamp
+	30, // 32: glint.v1.ListContextVersionsResponse.versions:type_name -> glint.v1.ContextVersion
+	2,  // 33: glint.v1.CountSegmentRequest.segment:type_name -> glint.v1.ContextSegment
+	11, // 34: glint.v1.ContextService.FindContext:input_type -> glint.v1.FindContextRequest
+	15, // 35: glint.v1.ContextService.GetContext:input_type -> glint.v1.GetContextRequest
+	17, // 36: glint.v1.ContextService.ListContext:input_type -> glint.v1.ListContextRequest
+	19, // 37: glint.v1.ContextService.CreateContext:input_type -> glint.v1.CreateContextRequest
+	21, // 38: glint.v1.ContextService.UpdateContext:input_type -> glint.v1.UpdateContextRequest
+	23, // 39: glint.v1.ContextService.DeleteContext:input_type -> glint.v1.DeleteContextRequest
+	25, // 40: glint.v1.ContextService.SaveContext:input_type -> glint.v1.SaveContextRequest
+	27, // 41: glint.v1.ContextService.ForgetContext:input_type -> glint.v1.ForgetContextRequest
+	29, // 42: glint.v1.ContextService.ListContextVersions:input_type -> glint.v1.ListContextVersionsRequest
+	32, // 43: glint.v1.ContextService.CountSegment:input_type -> glint.v1.CountSegmentRequest
+	12, // 44: glint.v1.ContextService.FindContext:output_type -> glint.v1.FindContextResponse
+	16, // 45: glint.v1.ContextService.GetContext:output_type -> glint.v1.GetContextResponse
+	18, // 46: glint.v1.ContextService.ListContext:output_type -> glint.v1.ListContextResponse
+	20, // 47: glint.v1.ContextService.CreateContext:output_type -> glint.v1.CreateContextResponse
+	22, // 48: glint.v1.ContextService.UpdateContext:output_type -> glint.v1.UpdateContextResponse
+	24, // 49: glint.v1.ContextService.DeleteContext:output_type -> glint.v1.DeleteContextResponse
+	26, // 50: glint.v1.ContextService.SaveContext:output_type -> glint.v1.SaveContextResponse
+	28, // 51: glint.v1.ContextService.ForgetContext:output_type -> glint.v1.ForgetContextResponse
+	31, // 52: glint.v1.ContextService.ListContextVersions:output_type -> glint.v1.ListContextVersionsResponse
+	33, // 53: glint.v1.ContextService.CountSegment:output_type -> glint.v1.CountSegmentResponse
+	44, // [44:54] is the sub-list for method output_type
+	34, // [34:44] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_context_proto_init() }
@@ -2118,8 +2544,8 @@ func file_glint_v1_context_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_context_proto_rawDesc), len(file_glint_v1_context_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   28,
+			NumEnums:      2,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

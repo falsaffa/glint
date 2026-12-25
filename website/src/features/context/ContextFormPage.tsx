@@ -36,7 +36,7 @@ import {
   type ChartDraft,
   type EntryDraft,
 } from './draft';
-import { entryTypes, namesOf, typeList, type ConnectionNames, type EntryType } from './entries';
+import { entryTypes, isOwn, namesOf, typeList, type ConnectionNames, type EntryType } from './entries';
 import { MetricChartEditor } from './MetricChartEditor';
 import { MetricFields } from './MetricFields';
 import { SegmentFields } from './SegmentFields';
@@ -61,19 +61,24 @@ interface Opened {
 }
 
 /**
- * Adds an entry at /context/new, or changes one at /context/{id}/edit. Only
- * admins save it: from anyone else, it's a suggestion. At
- * /context/suggestions/{id}/edit, an admin changes a suggestion and approves it.
+ * Adds an entry at /context/new, or changes one at /context/{id}/edit. For the
+ * organization's, only admins save it: from anyone else, it's a suggestion. With
+ * ?for=me, it's the user's own, and ?from={id} makes someone's own entry the
+ * organization's. At /context/suggestions/{id}/edit, an admin changes a
+ * suggestion and approves it.
  */
 export function ContextFormPage() {
   const { entryId, suggestionId } = useParams();
   // Make this a metric, in a saved chart's menu, starts from a copy of it.
-  const chartId = useSearchParams()[0].get('chart');
+  const [search] = useSearchParams();
+  const chartId = search.get('chart');
+  const fromId = search.get('from');
+  const isForMe = search.get('for') === 'me';
   const isAdmin = useRole() === 'admin';
   const { items, error: connectionsError } = useConnections();
   const [opened, setOpened] = useState<{ key: string; form: Opened } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const key = [suggestionId, entryId, chartId, isAdmin].join(' ');
+  const key = [suggestionId, entryId, chartId, fromId, isForMe, isAdmin].join(' ');
 
   useEffect(() => {
     if (suggestionId && !isAdmin) {
@@ -84,13 +89,13 @@ export function ContextFormPage() {
       ? openSuggestion(suggestionId, opening.signal)
       : entryId
         ? openEntry(entryId, isAdmin, opening.signal)
-        : openNew(chartId, isAdmin, opening.signal);
+        : openNew({ chartId, fromId, isForMe }, isAdmin, opening.signal);
     open.then(
       (form) => !opening.signal.aborted && setOpened({ key, form }),
       (problem: unknown) => !opening.signal.aborted && setError(problem instanceof Missing ? problem.message : errorMessage(problem)),
     );
     return () => opening.abort();
-  }, [suggestionId, entryId, chartId, isAdmin, key]);
+  }, [suggestionId, entryId, chartId, fromId, isForMe, isAdmin, key]);
 
   if (suggestionId && !isAdmin) {
     return <Navigate to={suggestionPath(suggestionId)} replace />;
@@ -112,9 +117,20 @@ export function ContextFormPage() {
 /** Something the form needs that's gone, with a message for the user. */
 class Missing extends Error {}
 
+const changeReason = { label: 'Why it’s changing', description: 'Optional. It’s kept in the history.', required: false };
 const suggestedReason = { label: 'Why', description: 'An admin reads it, and decides.', required: true };
 
-async function openNew(chartId: string | null, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+/** What a new entry starts from, and whose it is. */
+interface Start {
+  chartId: string | null;
+  fromId: string | null;
+  isForMe: boolean;
+}
+
+async function openNew({ chartId, fromId, isForMe }: Start, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+  if (fromId) {
+    return openShared(fromId, isAdmin, signal);
+  }
   let startsAs = emptyDraft();
   if (chartId) {
     const { chart } = await chartClient.getChart({ id: chartId }, { signal });
@@ -123,7 +139,16 @@ async function openNew(chartId: string | null, isAdmin: boolean, signal: AbortSi
     }
     startsAs = metricFrom(chart);
   }
-  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, back: '/context' };
+  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, back: isForMe ? '/context?show=mine' : '/context' };
+  if (isForMe) {
+    return {
+      ...common,
+      title: 'New entry of your own',
+      reason: null,
+      submit: 'Add entry',
+      save: async (input) => `/context/${(await contextClient.saveContext({ input, confirmed: true })).entry!.id}`,
+    };
+  }
   return isAdmin
     ? {
         ...common,
@@ -141,19 +166,61 @@ async function openNew(chartId: string | null, isAdmin: boolean, signal: AbortSi
       };
 }
 
-async function openEntry(id: string, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+/** An entry in the form, which Cancel goes back to. */
+async function find(id: string, signal: AbortSignal) {
   const { entries, connections } = await contextClient.getContext({ ids: [id] }, { signal });
   const [found] = entries;
   if (!found) {
     throw new Missing('This entry doesn’t exist any more. Someone may have deleted it.');
   }
-  const { entry, version, moreHidden } = found;
-  const common = { startsAs: draftFrom(entry!), names: namesOf(connections), moreHidden, back: `/context/${id}` };
+  const { moreHidden } = found;
+  return { found, common: { startsAs: draftFrom(found.entry!), names: namesOf(connections), moreHidden, back: `/context/${id}` } };
+}
+
+/** Makes someone's own entry the organization's, or suggests that. */
+async function openShared(fromId: string, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+  const { found, common } = await find(fromId, signal);
+  const { name } = found.entry!;
+  return isAdmin
+    ? {
+        ...common,
+        title: `Add ${name} for everyone`,
+        reason: null,
+        submit: 'Add for everyone',
+        save: async (input) => `/context/${(await contextClient.createContext({ input, fromId })).entry!.id}`,
+      }
+    : {
+        ...common,
+        title: `Suggest ${name} for everyone`,
+        reason: suggestedReason,
+        submit: 'Suggest it',
+        save: async (input, reason) => suggestionPath((await suggestionClient.suggestContext({ input, reason, fromId })).id),
+      };
+}
+
+async function openEntry(id: string, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+  const { found, common } = await find(id, signal);
+  const { entry, version, mine } = found;
+  if (isOwn(found)) {
+    if (!mine) {
+      throw new Missing('This is someone’s own entry, which only they can change.');
+    }
+    return {
+      ...common,
+      title: `Edit ${entry!.name}`,
+      reason: changeReason,
+      submit: 'Save changes',
+      save: async (input, reason) => {
+        await contextClient.saveContext({ id, version, input, reason, confirmed: true });
+        return `/context/${id}`;
+      },
+    };
+  }
   return isAdmin
     ? {
         ...common,
         title: `Edit ${entry!.name}`,
-        reason: { label: 'Why it’s changing', description: 'Optional. It’s kept in the history.', required: false },
+        reason: changeReason,
         submit: 'Save changes',
         save: async (input, reason) => {
           await contextClient.updateContext({ id, version, input, reason });

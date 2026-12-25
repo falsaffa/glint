@@ -36,6 +36,9 @@ type source struct {
 	// everyone is set for a kind that isn't in folders, and that everyone who
 	// signs in can see. Its access_in is null.
 	everyone bool
+	// owned is set for a kind of which some are one person's own, which only they
+	// find. Its query has one more column, owner_id, which is null for the rest.
+	owned bool
 }
 
 // sources has everything people can make and open. Something new goes here, and
@@ -75,8 +78,9 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_CONTEXT,
 		tables: []string{"context_entries"},
 		query: `SELECT id, name, meaning AS description, NULL::uuid AS access_in, NULL::uuid AS folder_id, created_by, updated_at,
-			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts FROM context_entries`,
+			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, owner_id FROM context_entries`,
 		everyone: true,
+		owned:    true,
 	},
 }
 

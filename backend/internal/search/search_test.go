@@ -236,6 +236,16 @@ func TestContextIsFoundByItsWords(t *testing.T) {
 	f.want(f.ada, &glintv1.SearchRequest{Query: "companies"})
 }
 
+func TestAnOwnEntryIsFoundOnlyByItsOwner(t *testing.T) {
+	f := newFixture(t)
+	f.context("Customer", "A company that pays us now.", f.ada, "Client")
+	f.exec(`INSERT INTO context_entries (type, name, meaning, everywhere, created_by, owner_id, status)
+		VALUES ('glossary', 'Customer of mine', 'Whoever I sold to.', true, $1, $1, 'confirmed')`, id(f.ben))
+	f.want(f.ben, &glintv1.SearchRequest{Query: "customer"}, "Customer", "Customer of mine")
+	f.want(f.ada, &glintv1.SearchRequest{Query: "customer"}, "Customer")
+	f.want(f.ada, &glintv1.SearchRequest{Query: "whoever I sold"})
+}
+
 func TestResults(t *testing.T) {
 	f := newFixture(t)
 	reports := f.folder(f.finance, "Reports", f.ada)

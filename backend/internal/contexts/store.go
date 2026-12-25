@@ -24,8 +24,9 @@ import (
 	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
-// maxEntries is the most entries the organization can have.
-const maxEntries = 1000
+// maxEntries is the most entries the organization can have, and maxOwned the
+// most that one person can have of their own.
+const maxEntries, maxOwned = 1000, 200
 
 var (
 	ErrNotFound = errors.New("no such entry")
@@ -34,6 +35,7 @@ var (
 	// ErrNoConnection means it names a connection that doesn't exist.
 	ErrNoConnection = errors.New("no such connection")
 	ErrFull         = errors.New("too many entries")
+	ErrOwnFull      = errors.New("too many of someone's own entries")
 	// ErrUnstorable means the text holds a character Postgres can't store, such as a null.
 	ErrUnstorable = errors.New("text can't be stored")
 )
@@ -42,6 +44,8 @@ var (
 type TakenError struct {
 	// Name is the one that's taken. By and ID are of the entry that has it.
 	Name, By, ID string
+	// Own is whether that's the person's own entry, not the organization's.
+	Own bool
 }
 
 func (e *TakenError) Error() string { return fmt.Sprintf("the name %q is taken", e.Name) }
@@ -60,6 +64,22 @@ const (
 // defines says whether the type gives words a meaning, so that no two entries
 // can share a name.
 func (t Type) defines() bool { return t == Glossary || t == SegmentOf || t == Metric }
+
+// like says whether two entries of these types would be about the same thing,
+// if they shared a name.
+func (t Type) like(o Type) bool { return t == o || t.defines() && o.defines() }
+
+// Status is how sure an entry is.
+type Status string
+
+const (
+	// Inferred means an AI app worked it out, and nobody has confirmed it.
+	Inferred Status = "inferred"
+	// Confirmed means its owner said it, wrote it, or agreed to it.
+	Confirmed Status = "confirmed"
+	// Approved is every entry of the organization's.
+	Approved Status = "approved"
+)
 
 // Table is a table of a connection.
 type Table struct {
@@ -125,17 +145,46 @@ func (c Content) meets(o Content) bool {
 	return slices.ContainsFunc(c.Connections, func(id string) bool { return slices.Contains(o.Connections, id) })
 }
 
-// Entry is something in the organization's context.
+// covers says whether this applies on every connection that another does.
+func (c Content) covers(o Content) bool {
+	return c.Everywhere || !o.Everywhere && !slices.ContainsFunc(o.Connections, func(id string) bool { return !slices.Contains(c.Connections, id) })
+}
+
+// sharesName says whether both go by one name.
+func (c Content) sharesName(o Content) bool {
+	return slices.ContainsFunc(c.names(), func(a string) bool {
+		return slices.ContainsFunc(o.names(), func(b string) bool { return sameName(a) == sameName(b) })
+	})
+}
+
+// Entry is something in the organization's context, or in one person's own.
 type Entry struct {
 	ID string
+	// OwnerID is empty for the organization's. Owner is their name.
+	OwnerID, Owner string
+	Status         Status
 	Content
-	Version   int64
-	UpdatedBy string // a name, or empty if they're gone
-	UpdatedAt time.Time
+	// overrulers are the organization's entries by one of its names, which are
+	// used instead of it where they apply. Only a person's own has any.
+	overrulers []Entry
+	Version    int64
+	UpdatedBy  string // a name, or empty if they're gone
+	UpdatedAt  time.Time
 	// Gone are its tables that the last schema sync didn't find.
 	Gone []Table
 	// Suggested is whether a suggestion about it waits for an admin.
 	Suggested bool
+}
+
+// overruledOn says whether the organization's entry is used instead on a
+// connection. Without one, it says whether that's so wherever this applies.
+func (e Entry) overruledOn(connectionID string) bool {
+	return slices.ContainsFunc(e.overrulers, func(o Entry) bool {
+		if connectionID == "" {
+			return o.covers(e.Content)
+		}
+		return o.appliesOn(connectionID)
+	})
 }
 
 // Version is an entry as it was saved.
@@ -153,8 +202,21 @@ type Version struct {
 // saving is who saves a version of an entry, and why.
 type saving struct {
 	userID, reason string
+	// actor is the same person, as whoever is told about it reads.
+	actor notify.Actor
 	// suggestedBy is the ID of whoever's suggestion it was, or empty.
 	suggestedBy, app string
+	// owner and status are for someone's own entry. The organization's have none.
+	owner  string
+	status Status
+}
+
+// Reader is whoever entries are read for. They get the organization's, and
+// their own.
+type Reader struct {
+	UserID string
+	// Everyones also gets everyone else's own, for an admin on the website.
+	Everyones bool
 }
 
 // Store keeps the organization's context in the Glint database. It checks no
@@ -165,12 +227,12 @@ type Store struct {
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 
-// List returns every entry, by name.
-func (s *Store) List(ctx context.Context) ([]Entry, error) { return s.read(ctx, nil) }
+// List returns every entry that someone can read, by name.
+func (s *Store) List(ctx context.Context, by Reader) ([]Entry, error) { return s.read(ctx, by, nil) }
 
-// Get returns the entries with these IDs that exist, in that order.
-func (s *Store) Get(ctx context.Context, ids ...string) ([]Entry, error) {
-	list, err := s.read(ctx, ids)
+// Get returns the entries with these IDs that someone can read, in that order.
+func (s *Store) Get(ctx context.Context, by Reader, ids ...string) ([]Entry, error) {
+	list, err := s.read(ctx, by, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +246,7 @@ func (s *Store) Get(ctx context.Context, ids ...string) ([]Entry, error) {
 }
 
 // About returns the entries about any table of a connection, by name.
-func (s *Store) About(ctx context.Context, connectionID string) ([]Entry, error) {
+func (s *Store) About(ctx context.Context, by Reader, connectionID string) ([]Entry, error) {
 	rows, err := s.pool.Query(ctx, `SELECT DISTINCT entry_id::text FROM context_tables WHERE connection_id = $1`, connectionID)
 	if err != nil {
 		return nil, err
@@ -193,39 +255,55 @@ func (s *Store) About(ctx context.Context, connectionID string) ([]Entry, error)
 	if err != nil || len(ids) == 0 {
 		return nil, err
 	}
-	return s.read(ctx, ids)
+	return s.read(ctx, by, ids)
 }
 
-func (s *Store) read(ctx context.Context, ids []string) (list []Entry, err error) {
+func (s *Store) read(ctx context.Context, by Reader, ids []string) (list []Entry, err error) {
 	// One snapshot, in case an entry is saved between the queries.
 	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err = pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
-		list, err = load(ctx, tx, ids)
+		list, err = load(ctx, tx, by, ids)
 		return err
 	})
 	return list, err
 }
 
 // load reads entries by name: those with these IDs, or all if ids is nil.
-func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) {
+func load(ctx context.Context, q access.Querier, by Reader, ids []string) ([]Entry, error) {
 	rows, err := q.Query(ctx, `
 		SELECT e.id::text, e.type, e.name, e.other_names, e.meaning, e.everywhere, e.version, coalesce(u.name, ''), e.updated_at,
 			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id ORDER BY 1),
-			EXISTS (SELECT 1 FROM context_suggestions s WHERE s.entry_id = e.id AND s.status = 'open')
+			EXISTS (SELECT 1 FROM context_suggestions s WHERE s.entry_id = e.id AND s.status = 'open'),
+			coalesce(o.id::text, ''), coalesce(o.name, ''), e.status
 		FROM context_entries e
 		LEFT JOIN users u ON u.id = e.updated_by
-		WHERE $1::uuid[] IS NULL OR e.id = ANY($1::uuid[])
-		ORDER BY lower(e.name), e.id`, ids)
+		LEFT JOIN users o ON o.id = e.owner_id
+		WHERE ($1::uuid[] IS NULL OR e.id = ANY($1::uuid[])) AND (e.owner_id IS NULL OR e.owner_id::text = $2 OR $3)
+		ORDER BY lower(e.name), e.owner_id IS NOT NULL, lower(o.name), e.id`, ids, by.UserID, by.Everyones)
 	if err != nil {
 		return nil, err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
 		var e Entry
-		err := row.Scan(&e.ID, &e.Type, &e.Name, &e.OtherNames, &e.Meaning, &e.Everywhere, &e.Version, &e.UpdatedBy, &e.UpdatedAt, &e.Connections, &e.Suggested)
+		err := row.Scan(&e.ID, &e.Type, &e.Name, &e.OtherNames, &e.Meaning, &e.Everywhere, &e.Version, &e.UpdatedBy, &e.UpdatedAt, &e.Connections, &e.Suggested,
+			&e.OwnerID, &e.Owner, &e.Status)
 		return e, err
 	})
 	if err != nil {
 		return nil, err
+	}
+	if slices.ContainsFunc(list, func(e Entry) bool { return e.OwnerID != "" }) {
+		organizations, err := named(ctx, q, "")
+		if err != nil {
+			return nil, err
+		}
+		for i := range list {
+			for _, o := range organizations {
+				if e := &list[i]; e.OwnerID != "" && e.Type != Preference && e.Type.like(o.Type) && e.meets(o.Content) && e.sharesName(o.Content) {
+					e.overrulers = append(e.overrulers, o)
+				}
+			}
+		}
 	}
 	index := make(map[string]*Entry, len(list))
 	for i := range list {
@@ -290,30 +368,59 @@ func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) 
 	return list, err
 }
 
-// Create adds an entry, and returns its ID.
-func (s *Store) Create(ctx context.Context, by saving, c Content) (id string, err error) {
+// Create adds an entry, and returns its ID. from is someone's own entry that it
+// came from, which goes, or empty.
+func (s *Store) Create(ctx context.Context, by saving, c Content, from string) (id string, err error) {
 	err = s.locked(ctx, func(tx pgx.Tx) error {
-		id, err = create(ctx, tx, by, c)
-		return err
+		if id, err = create(ctx, tx, by, c); err != nil || from == "" {
+			return err
+		}
+		var ownerID, name string
+		err := tx.QueryRow(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id IS NOT NULL RETURNING owner_id::text, name`, from).Scan(&ownerID, &name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		return notify.One(ctx, tx, by.actor, ownerID, notify.Event{
+			Title:  fmt.Sprintf("%s added your %s for everyone", by.actor.Name, name),
+			Detail: ownRemoved,
+			Target: notify.Target{Kind: notify.Context, ID: id},
+		})
 	})
 	return id, err
 }
 
+// ownRemoved says what became of someone's own entry.
+const ownRemoved = "It's the organization's now, so your own was removed."
+
+// savedAs is the status that an entry gets.
+func (by saving) savedAs() Status {
+	if by.owner == "" {
+		return Approved
+	}
+	return by.status
+}
+
 func create(ctx context.Context, tx pgx.Tx, by saving, c Content) (id string, err error) {
-	if err := checkNames(ctx, tx, "", c); err != nil {
+	if err := checkNames(ctx, tx, by.owner, "", c); err != nil {
 		return "", err
 	}
 	var count int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries`).Scan(&count); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries WHERE coalesce(owner_id::text, '') = $1`, by.owner).Scan(&count); err != nil {
 		return "", err
 	}
-	if count >= maxEntries {
+	switch {
+	case by.owner == "" && count >= maxEntries:
 		return "", ErrFull
+	case by.owner != "" && count >= maxOwned:
+		return "", ErrOwnFull
 	}
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by, updated_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id::text`,
-		c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID).Scan(&id); err != nil {
+		INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by, updated_by, owner_id, status)
+		VALUES ($1, $2, $3, $4, $5, $6, $6, nullif($7, '')::uuid, $8) RETURNING id::text`,
+		c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID, by.owner, by.savedAs()).Scan(&id); err != nil {
 		return "", err
 	}
 	return id, write(ctx, tx, by, id, 1, c)
@@ -325,16 +432,16 @@ func (s *Store) Update(ctx context.Context, by saving, id string, version int64,
 }
 
 func update(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, c Content) error {
-	if err := lockVersion(ctx, tx, id, version); err != nil {
+	if err := lockVersion(ctx, tx, by.owner, id, version); err != nil {
 		return err
 	}
-	if err := checkNames(ctx, tx, id, c); err != nil {
+	if err := checkNames(ctx, tx, by.owner, id, c); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE context_entries
-		SET type = $2, name = $3, other_names = $4, meaning = $5, everywhere = $6, version = version + 1, updated_by = $7, updated_at = now()
-		WHERE id = $1`, id, c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID); err != nil {
+		SET type = $2, name = $3, other_names = $4, meaning = $5, everywhere = $6, version = version + 1, updated_by = $7, updated_at = now(), status = $8
+		WHERE id = $1`, id, c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID, by.savedAs()); err != nil {
 		return err
 	}
 	for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables"} {
@@ -345,11 +452,32 @@ func update(ctx context.Context, tx pgx.Tx, by saving, id string, version int64,
 	return write(ctx, tx, by, id, version+1, c)
 }
 
+// Confirm marks someone's own entry as confirmed, as it is.
+func (s *Store) Confirm(ctx context.Context, owner, id string, version int64) error {
+	return s.locked(ctx, func(tx pgx.Tx) error {
+		if err := lockVersion(ctx, tx, owner, id, version); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE context_entries SET status = 'confirmed' WHERE id = $1`, id)
+		return err
+	})
+}
+
+// Forget deletes someone's own entry and its history.
+func (s *Store) Forget(ctx context.Context, owner, id string) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id = $2`, id, owner)
+	if err == nil && tag.RowsAffected() == 0 {
+		err = ErrNotFound
+	}
+	return err
+}
+
 // lockVersion keeps an entry as it is until the transaction ends. It refuses if
-// this isn't the latest version.
-func lockVersion(ctx context.Context, tx pgx.Tx, id string, version int64) error {
+// this isn't the latest version. owner is whose it has to be, or empty for the
+// organization's.
+func lockVersion(ctx context.Context, tx pgx.Tx, owner, id string, version int64) error {
 	var current int64
-	err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 FOR UPDATE`, id).Scan(&current)
+	err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 AND coalesce(owner_id::text, '') = $2 FOR UPDATE`, id, owner).Scan(&current)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return ErrNotFound
@@ -408,34 +536,35 @@ func write(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, 
 }
 
 // checkNames refuses names that another definition has where both apply, so
-// that a word means one thing in each place.
-func checkNames(ctx context.Context, tx pgx.Tx, id string, c Content) error {
-	if !c.Type.defines() {
+// that a word means one thing in each place. Someone's own entry also can't
+// take a name of the organization's, unless it had that name first.
+func checkNames(ctx context.Context, tx pgx.Tx, owner, id string, c Content) error {
+	if owner == "" && !c.Type.defines() {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `
-		SELECT e.id::text, e.type, e.name, e.other_names, e.everywhere,
-			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id)
-		FROM context_entries e ORDER BY lower(e.name), e.id`)
+	others, err := named(ctx, tx, owner)
 	if err != nil {
 		return err
 	}
-	var (
-		o     Entry
-		taken = map[string]TakenError{}
-	)
-	if _, err := pgx.ForEachRow(rows, []any{&o.ID, &o.Type, &o.Name, &o.OtherNames, &o.Everywhere, &o.Connections}, func() error {
-		if o.ID != id && o.Type.defines() && c.meets(o.Content) {
-			for _, name := range o.names() {
-				taken[sameName(name)] = TakenError{By: o.Name, ID: o.ID}
-			}
+	var had []string
+	taken := map[string]TakenError{}
+	for _, o := range others {
+		if o.ID == id {
+			had = o.names()
+			continue
 		}
-		return nil
-	}); err != nil {
-		return err
+		// Several of the organization's notes can share a name.
+		if !c.Type.like(o.Type) || o.OwnerID == "" && !o.Type.defines() || !c.meets(o.Content) {
+			continue
+		}
+		for _, name := range o.names() {
+			taken[sameName(name)] = TakenError{By: o.Name, ID: o.ID, Own: o.OwnerID != ""}
+		}
 	}
 	for _, name := range c.names() {
-		if by, ok := taken[sameName(name)]; ok {
+		by, ok := taken[sameName(name)]
+		kept := owner != "" && !by.Own && slices.ContainsFunc(had, func(h string) bool { return sameName(h) == sameName(name) })
+		if ok && !kept {
 			by.Name = name
 			return &by
 		}
@@ -443,12 +572,30 @@ func checkNames(ctx context.Context, tx pgx.Tx, id string, c Content) error {
 	return nil
 }
 
+// named reads the names of the organization's entries and where they apply, and
+// those of someone's own, if owner isn't empty.
+func named(ctx context.Context, q access.Querier, owner string) ([]Entry, error) {
+	rows, err := q.Query(ctx, `
+		SELECT e.id::text, coalesce(e.owner_id::text, ''), e.type, e.name, e.other_names, e.everywhere,
+			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id)
+		FROM context_entries e WHERE e.owner_id IS NULL OR e.owner_id::text = $1
+		ORDER BY e.owner_id IS NOT NULL, lower(e.name), e.id`, owner)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
+		var e Entry
+		err := row.Scan(&e.ID, &e.OwnerID, &e.Type, &e.Name, &e.OtherNames, &e.Everywhere, &e.Connections)
+		return e, err
+	})
+}
+
 // sameName is equal for names that differ only in capitals and spacing.
 func sameName(name string) string {
 	return strings.ToLower(strings.Join(strings.Fields(norm.NFKC.String(name)), " "))
 }
 
-// Delete removes an entry, its history, and the suggestions about it, whose
+// Delete removes an entry of the organization's, its history, and the suggestions about it, whose
 // owners are told.
 func (s *Store) Delete(ctx context.Context, by notify.Actor, id string) error {
 	return s.locked(ctx, func(tx pgx.Tx) error { return remove(ctx, tx, by, id, "") })
@@ -467,7 +614,7 @@ func remove(ctx context.Context, tx pgx.Tx, by notify.Actor, id, except string) 
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1`, id)
+	tag, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id IS NULL`, id)
 	if err != nil {
 		return err
 	}

@@ -22,11 +22,24 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
-import { ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
+import { ContextStatus, ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
 import { CountRows } from './CountRows';
-import { changesFrom, entryTypes, nameOf, namesOf, placeOf, writtenDate, type ConnectionNames, type EntryType } from './entries';
+import {
+  changesFrom,
+  entryTypes,
+  isOwn,
+  listPath,
+  nameOf,
+  namesOf,
+  placeOf,
+  shareOwnPath,
+  statusLabels,
+  writtenDate,
+  type ConnectionNames,
+  type EntryType,
+} from './entries';
 import { FilteredMetricChart, writeConnectionToAddress } from './FilteredMetricChart';
 import { suggestionPath, whatItDoes, whose } from './suggestions';
 
@@ -37,13 +50,15 @@ interface Opened {
   versions: ContextVersion[];
 }
 
-/** One entry of the organization's context, at /context/{id}, with its SQL for those who can query its connections. */
+/** One entry, the organization's or someone's own, at /context/{id}, with its SQL for those who can query its connections. */
 export function ContextEntryPage() {
   const { entryId = '' } = useParams();
   const isAdmin = useRole() === 'admin';
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** Goes up to open it again, after it's confirmed. */
+  const [round, setRound] = useState(0);
   // For the charts' time zones.
 
   useEffect(() => {
@@ -66,7 +81,7 @@ export function ContextEntryPage() {
       }
     })();
     return () => opening.abort();
-  }, [entryId]);
+  }, [entryId, round]);
 
   if (error?.id === entryId) {
     return (
@@ -85,11 +100,15 @@ export function ContextEntryPage() {
   }
   const { entry, names, versions } = opened;
   const content = entry.entry!;
+  const personal = isOwn(entry);
+  /** Whether the user changes it, rather than suggests a change. */
+  const canChange = personal ? entry.mine : isAdmin;
   return (
     <Stack maw={820} mx="auto" gap="lg">
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Group gap="xs" wrap="nowrap" align="flex-start" miw={0}>
-          <BackLink to="/context" label="Back to Context" />
+      {/* In a narrow window, the buttons go below. */}
+      <Group justify="space-between" align="flex-start">
+        <Group gap="xs" wrap="nowrap" align="flex-start" miw={0} flex="1 1 320px">
+          <BackLink to={listPath(entry)} label="Back to Context" />
           <div>
             <Group gap="xs">
               <Title order={2} style={{ overflowWrap: 'anywhere' }}>
@@ -98,6 +117,11 @@ export function ContextEntryPage() {
               <Badge variant="light" tt="none">
                 {entryTypes[content.type as EntryType]?.label}
               </Badge>
+              {personal && (
+                <Badge variant="outline" color="gray" tt="none">
+                  {statusLabels[entry.status]}
+                </Badge>
+              )}
               {entry.changeSuggested && (
                 <Badge variant="outline" tt="none">
                   Change suggested
@@ -105,20 +129,41 @@ export function ContextEntryPage() {
               )}
             </Group>
             <Text size="sm" c="dimmed">
+              {personal && `${entry.mine ? 'Your own' : `${entry.owner}’s own`} · `}
               {content.everywhere ? 'Applies everywhere' : `Applies on ${placeOf(content, names)}`}
               {content.otherNames.length > 0 && ` · Also: ${content.otherNames.join(', ')}`}
             </Text>
           </div>
         </Group>
-        <Group gap="xs" wrap="nowrap">
-          <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
-            {isAdmin ? 'Delete' : 'Suggest removing'}
-          </Button>
-          <Button component={Link} to={`/context/${entry.id}/edit`} variant="default">
-            {isAdmin ? 'Edit' : 'Suggest a change'}
-          </Button>
+        <Group gap="xs" justify="flex-end">
+          {(canChange || !personal) && (
+            <>
+              <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
+                {canChange ? 'Delete' : 'Suggest removing'}
+              </Button>
+              <Button component={Link} to={`/context/${entry.id}/edit`} variant="default">
+                {canChange ? 'Edit' : 'Suggest a change'}
+              </Button>
+            </>
+          )}
+          {personal && !entry.overruledBy && (isAdmin || entry.status === ContextStatus.CONFIRMED) && (
+            <Button component={Link} to={shareOwnPath(entry.id)} variant="default">
+              {isAdmin ? 'Add for everyone' : 'Suggest for everyone'}
+            </Button>
+          )}
         </Group>
       </Group>
+      {canChange && entry.status === ContextStatus.INFERRED && (
+        <Confirm entry={entry} onConfirmed={() => setRound(round + 1)} />
+      )}
+      {entry.overruledBy && (
+        <Alert color="gray" title="The organization’s is used">
+          The organization has an entry by the same name, which AI apps use instead wherever it applies.{' '}
+          <Anchor component={Link} to={`/context/${entry.overruledBy}`} size="sm">
+            See the organization’s
+          </Anchor>
+        </Alert>
+      )}
       {entry.needsAttention.length > 0 && (
         <Alert color="yellow" title="Needs attention">
           <List size="sm">
@@ -147,9 +192,9 @@ export function ContextEntryPage() {
           It has more, for databases that you can’t query.
         </Text>
       )}
-      <History versions={versions} />
-      {deleting && isAdmin && <DeleteDialog entry={entry} onClose={() => setDeleting(false)} />}
-      {deleting && !isAdmin && <SuggestRemovingDialog entry={entry} onClose={() => setDeleting(false)} />}
+      <History versions={versions} personal={personal} />
+      {deleting && canChange && <DeleteDialog entry={entry} onClose={() => setDeleting(false)} />}
+      {deleting && !canChange && <SuggestRemovingDialog entry={entry} onClose={() => setDeleting(false)} />}
     </Stack>
   );
 }
@@ -215,7 +260,7 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
   );
 }
 
-function History({ versions }: { versions: ContextVersion[] }) {
+function History({ versions, personal }: { versions: ContextVersion[]; personal: boolean }) {
   return (
     <Stack gap="sm">
       <Title order={4}>History</Title>
@@ -231,7 +276,9 @@ function History({ versions }: { versions: ContextVersion[] }) {
                 </Text>
               )}
               <Text size="xs" c="dimmed">
-                {suggestedBy || app
+                {personal
+                  ? whose({ suggestedBy: savedBy, app })
+                  : suggestedBy || app
                   ? `Suggested by ${whose({ suggestedBy, app })} · approved by ${savedBy || 'someone who left'}`
                   : savedBy || 'Someone who left'}{' '}
                 · {writtenDate(savedAt)}
@@ -241,6 +288,37 @@ function History({ versions }: { versions: ContextVersion[] }) {
         })}
       </Timeline>
     </Stack>
+  );
+}
+
+/** Asks whether what an AI app worked out is right. */
+function Confirm({ entry, onConfirmed }: { entry: ContextEntry; onConfirmed: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await contextClient.saveContext({ id: entry.id, version: entry.version, input: entry.entry, confirmed: true });
+      onConfirmed();
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setBusy(false);
+    }
+  };
+  return (
+    <Alert title="Is this right?">
+      <Stack gap="sm" align="flex-start">
+        <Text size="sm">An AI app worked this out from what you said. Confirm it, edit it, or delete it.</Text>
+        {failure && (
+          <Text size="sm" c="red">
+            {failure}
+          </Text>
+        )}
+        <Button size="xs" loading={busy} onClick={() => void confirm()}>
+          Confirm
+        </Button>
+      </Stack>
+    </Alert>
   );
 }
 
@@ -324,8 +402,8 @@ function DeleteDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => 
   const remove = async () => {
     setBusy(true);
     try {
-      await contextClient.deleteContext({ id: entry.id });
-      await navigate('/context');
+      await (isOwn(entry) ? contextClient.forgetContext({ id: entry.id }) : contextClient.deleteContext({ id: entry.id }));
+      await navigate(listPath(entry));
     } catch (error) {
       setFailure(errorMessage(error));
       setBusy(false);
@@ -335,7 +413,9 @@ function DeleteDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => 
     <Modal opened onClose={onClose} title={`Delete ${entry.entry!.name}?`}>
       <Stack>
         <Text size="sm">
-          Its history goes too, and AI apps stop using it. Charts that already follow it don’t change.
+          {isOwn(entry)
+            ? 'Its history goes too, and your AI apps stop using it.'
+            : 'Its history goes too, and AI apps stop using it. Charts that already follow it don’t change.'}
         </Text>
         {failure && <Alert color="red">{failure}</Alert>}
         <Group justify="flex-end">

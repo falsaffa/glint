@@ -6,14 +6,31 @@ import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Glow } from '../../components/Glow';
 import { SearchIcon } from '../../components/icons';
-import { ContextType, type ContextSummary } from '../../gen/glint/v1/context_pb';
+import { ContextStatus, ContextType, type ContextSummary } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
-import { entryTypes, hasWords, isWanted, listed, nameOf, namesOf, placeOf, typeList, type ConnectionNames, type EntryType } from './entries';
+import {
+  entryTypes,
+  hasWords,
+  isOwn,
+  isWanted,
+  listed,
+  nameOf,
+  namesOf,
+  newOwnPath,
+  placeOf,
+  typeList,
+  type ConnectionNames,
+  type EntryType,
+} from './entries';
 import { GuideDialog } from './GuideDialog';
 import { SuggestionList } from './SuggestionList';
 
-/** What the organization's words mean, at /context, for everyone. Admins add and change it, and others suggest. */
+/**
+ * What the organization's words mean, at /context, for everyone. Admins add and
+ * change it, and others suggest. Mine has what only the user's AI apps use, and
+ * admins can see everyone's.
+ */
 export function ContextPage() {
   const isAdmin = useRole() === 'admin';
   const [entries, setEntries] = useState<ContextSummary[] | null>(null);
@@ -38,20 +55,26 @@ export function ContextPage() {
     return () => loading.abort();
   }, []);
 
-  const empty = entries?.length === 0;
+  const organizations = entries?.filter((entry) => !isOwn(entry)) ?? [];
+  const mine = entries?.filter((entry) => isOwn(entry) && entry.mine) ?? [];
+  const empty = entries !== null && organizations.length === 0;
   // With nothing else to see, what waits for an admin comes first.
   const view = search.get('show') ?? (empty && suggestions.length > 0 ? 'suggestions' : 'organization');
   const suggesting = view === 'suggestions';
+  /** In place of the search, on what would be an empty list of the organization's. */
+  const starting = empty && view === 'organization';
   const views = [
     { value: 'organization', label: 'Organization' },
+    { value: 'mine', label: counted('Mine', mine.length) },
+    ...(isAdmin ? [{ value: 'everyones', label: 'Everyone’s' }] : []),
     ...(isAdmin || suggestions.length > 0 || suggesting
       ? [{ value: 'suggestions', label: counted(isAdmin ? 'To review' : 'Your suggestions', suggestions.length) }]
       : []),
   ];
 
   const add = (
-    <Button component={Link} to="/context/new" size="lg" radius="xl" flex="none">
-      {isAdmin ? 'New entry' : 'Suggest an entry'}
+    <Button component={Link} to={view === 'mine' ? newOwnPath : '/context/new'} size="lg" radius="xl" flex="none">
+      {isAdmin || view === 'mine' ? 'New entry' : 'Suggest an entry'}
     </Button>
   );
   const setUp = isAdmin && (
@@ -83,7 +106,7 @@ export function ContextPage() {
             <Skeleton h={220} radius="md" />
           </Stack>
         )}
-        {empty && (
+        {starting && (
           <Glow radius="var(--mantine-radius-lg)" style={{ width: '100%', maxWidth: 620, margin: '24px auto' }}>
             <Paper radius="lg" p="xl">
               <Stack align="center" ta="center">
@@ -98,7 +121,7 @@ export function ContextPage() {
             </Paper>
           </Glow>
         )}
-        {entries && !empty && (
+        {entries && !starting && (
           <Group justify="center" gap="lg" py="lg">
             <Glow style={{ flex: '1 1 260px', maxWidth: 620 }}>
               <TextInput
@@ -115,28 +138,27 @@ export function ContextPage() {
             {add}
           </Group>
         )}
-        {entries && (!empty || suggestions.length > 0) && (
+        {entries && (
           <>
-            {views.length > 1 && (
-              <Group justify="space-between" gap="sm">
-                <SegmentedControl
-                  aria-label="Show"
-                  data={views}
-                  value={view}
-                  onChange={(show) => setSearch(show === 'organization' && !empty ? {} : { show }, { replace: true })}
-                />
-                {!empty && setUp}
-              </Group>
-            )}
-            {suggesting ? (
+            <Group justify="space-between" gap="sm">
+              <SegmentedControl
+                aria-label="Show"
+                data={views}
+                value={view}
+                onChange={(show) => setSearch(show === 'organization' && !(empty && suggestions.length > 0) ? {} : { show }, { replace: true })}
+              />
+              {(suggesting || (view === 'organization' && !empty)) && setUp}
+            </Group>
+            {suggesting && (
               <SuggestionList
                 label={isAdmin ? 'To review' : 'Your suggestions'}
                 own={!isAdmin}
                 suggestions={suggestions.filter(({ name, reason }) => hasWords([name, reason], text))}
               />
-            ) : (
-              !empty && <EntryList entries={entries} names={names} text={text} />
             )}
+            {view === 'organization' && !empty && <EntryList entries={organizations} names={names} text={text} />}
+            {view === 'mine' && <Mine entries={mine} names={names} text={text} />}
+            {view === 'everyones' && isAdmin && <Everyones text={text} />}
           </>
         )}
       </Stack>
@@ -147,8 +169,73 @@ export function ContextPage() {
 
 const counted = (label: string, count: number) => (count > 0 ? `${label} ${count}` : label);
 
+/** The user's own entries, and what becomes of them. */
+function Mine({ entries, names, text }: { entries: ContextSummary[]; names: ConnectionNames; text: string }) {
+  return (
+    <>
+      <Text size="sm" c="dimmed">
+        Only your own AI apps use these. Admins can see them, but not change them.
+      </Text>
+      {entries.length === 0 ? (
+        <Paper withBorder radius="md" p="xl">
+          <Stack align="center" gap={4} ta="center">
+            <Text fw={500}>Nothing of your own yet</Text>
+            <Text size="sm" c="dimmed" maw={480}>
+              When you tell an AI app what something means, or how you like your answers, it can keep that here for your
+              next conversation. For that, allow it to remember when you connect it.
+            </Text>
+          </Stack>
+        </Paper>
+      ) : (
+        <EntryList entries={entries} names={names} text={text} />
+      )}
+    </>
+  );
+}
+
+/** Everyone's own entries, for admins. The same word from several people is a word to define for all. */
+function Everyones({ text }: { text: string }) {
+  const [loaded, setLoaded] = useState<{ entries: ContextSummary[]; names: ConnectionNames } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const loading = new AbortController();
+    contextClient.listContext({ everyones: true }, { signal: loading.signal }).then(
+      ({ entries, connections }) => setLoaded({ entries: entries.filter(isOwn), names: namesOf(connections) }),
+      (problem: unknown) => !loading.signal.aborted && setError(errorMessage(problem)),
+    );
+    return () => loading.abort();
+  }, []);
+  if (error) {
+    return (
+      <Alert color="red" title="Everyone’s entries didn’t load">
+        {error}
+      </Alert>
+    );
+  }
+  if (!loaded) {
+    return <Skeleton h={160} radius="md" role="status" aria-label="Loading everyone’s entries" />;
+  }
+  return (
+    <>
+      <Text size="sm" c="dimmed">
+        What people keep for themselves, by name. If several define one word, consider adding it for everyone.
+      </Text>
+      {loaded.entries.length === 0 ? (
+        <Text size="sm">Nobody has any yet.</Text>
+      ) : (
+        <EntryList entries={loaded.entries} names={loaded.names} text={text} showOwner />
+      )}
+    </>
+  );
+}
+
 /** The entries, narrowed by what's typed above, and by type and place. */
-function EntryList({ entries, names, text }: { entries: ContextSummary[]; names: ConnectionNames; text: string }) {
+function EntryList({ entries, names, text, showOwner = false }: {
+  entries: ContextSummary[];
+  names: ConnectionNames;
+  text: string;
+  showOwner?: boolean;
+}) {
   const [types, setTypes] = useState<EntryType[]>([]);
   const [place, setPlace] = useState<string | null>(null);
   const wanted = useMemo(() => entries.filter((entry) => isWanted(entry, { text, types, place })), [entries, text, types, place]);
@@ -194,7 +281,7 @@ function EntryList({ entries, names, text }: { entries: ContextSummary[]; names:
             </Table.Thead>
             <Table.Tbody>
               {wanted.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} names={names} />
+                <EntryRow key={entry.id} entry={entry} names={names} showOwner={showOwner} />
               ))}
             </Table.Tbody>
           </Table>
@@ -205,7 +292,7 @@ function EntryList({ entries, names, text }: { entries: ContextSummary[]; names:
 }
 
 /** One entry. It opens when clicked anywhere, as a row in Browse does. */
-function EntryRow({ entry, names }: { entry: ContextSummary; names: ConnectionNames }) {
+function EntryRow({ entry, names, showOwner }: { entry: ContextSummary; names: ConnectionNames; showOwner: boolean }) {
   const navigate = useNavigate();
   const to = `/context/${entry.id}`;
   const open = (event: MouseEvent) => {
@@ -236,10 +323,25 @@ function EntryRow({ entry, names }: { entry: ContextSummary; names: ConnectionNa
               Change suggested
             </Badge>
           )}
+          {entry.status === ContextStatus.INFERRED && (
+            <Badge color="gray" variant="light" size="sm" tt="none">
+              Inferred
+            </Badge>
+          )}
+          {entry.overruledBy && (
+            <Badge color="gray" variant="outline" size="sm" tt="none">
+              The organization’s is used
+            </Badge>
+          )}
         </Group>
         <Text size="sm" lineClamp={2} style={{ overflowWrap: 'anywhere' }}>
           {entry.meaning}
         </Text>
+        {showOwner && (
+          <Text size="xs" c="dimmed">
+            {entry.owner}
+          </Text>
+        )}
         {/* In a narrow window, in place of their columns. */}
         <Text size="xs" c="dimmed" hiddenFrom="sm">
           {entryTypes[entry.type as EntryType]?.label} · {placeOf(entry, names)}

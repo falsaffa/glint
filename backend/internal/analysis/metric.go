@@ -14,8 +14,8 @@ type MetricRequest struct {
 	Length string `json:"length,omitempty"`
 	// From is in the dates asked for, and To isn't. They're times on the clock
 	// of the data's time zone, and empty if open or not known.
-	From      string  `json:"from,omitempty"`
-	To        string  `json:"to,omitempty"`
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
 	// Now is the time now on the same clock, such as "2026-12-23T14:05".
 	Now       string  `json:"now,omitempty"`
 	Yours     []Yours `json:"yours,omitempty"`

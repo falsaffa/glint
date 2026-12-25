@@ -292,7 +292,7 @@ type SuggestContextRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The entry to change or remove. Leave it out to add a new one.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The version of it that you read, from GetContext.
+	// The version of it that you read.
 	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	// All that the entry should say, not only what changes.
 	Input *ContextInput `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
@@ -300,7 +300,10 @@ type SuggestContextRequest struct {
 	Remove bool `protobuf:"varint,4,opt,name=remove,proto3" json:"remove,omitempty"`
 	// Why, for the admins who decide, such as what the user said, and the charts
 	// it came from.
-	Reason        string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The user's own entry that this is from, which is removed once it's approved.
+	// They have to confirm it first.
+	FromId        string `protobuf:"bytes,6,opt,name=from_id,json=fromId,proto3" json:"from_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -366,6 +369,13 @@ func (x *SuggestContextRequest) GetRemove() bool {
 func (x *SuggestContextRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *SuggestContextRequest) GetFromId() string {
+	if x != nil {
+		return x.FromId
 	}
 	return ""
 }
@@ -1239,13 +1249,14 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\n" +
 	"decided_by\x18\r \x01(\tR\tdecidedBy\x129\n" +
 	"\n" +
-	"decided_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\"\x9f\x01\n" +
+	"decided_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\"\xb8\x01\n" +
 	"\x15SuggestContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12,\n" +
 	"\x05input\x18\x03 \x01(\v2\x16.glint.v1.ContextInputR\x05input\x12\x16\n" +
 	"\x06remove\x18\x04 \x01(\bR\x06remove\x12\x16\n" +
-	"\x06reason\x18\x05 \x01(\tR\x06reason\"V\n" +
+	"\x06reason\x18\x05 \x01(\tR\x06reason\x12\x17\n" +
+	"\afrom_id\x18\x06 \x01(\tR\x06fromId\"V\n" +
 	"\x16SuggestContextResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1a\n" +
