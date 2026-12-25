@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
@@ -129,8 +129,9 @@ test('a document is made from New, and found in Browse, bookmarks, and Recently 
   const dialog = page.getByRole('dialog', { name: 'New document' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
   await dialog.getByRole('button', { name: 'Create document' }).click();
-  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
-  await expect(page.getByText('This document is empty.')).toBeVisible();
+  // It opens ready to write, with nothing in it yet.
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(name);
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toBeFocused();
 
   const bookmark = page.getByRole('button', { name: `Bookmark ${name}` });
   await bookmark.click();
@@ -201,4 +202,259 @@ test('a document shared on its own opens from Shared with me, and its charts run
   await expect(viewerPage.getByRole('link', { name: 'Back to Shared with me' })).toBeVisible();
   // The Viewer role never receives SQL.
   expect(replies.join('\n')).not.toContain(secret);
+});
+
+/** A document's blocks as the server has them. */
+async function blocksOf(request: APIRequestContext, id: string) {
+  const { document } = await call<{
+    document: { version: string; blocks: { id: string; text?: { markdown: string }; row?: Row; link?: object }[] };
+  }>(request, 'DocumentService/GetDocument', { id });
+  return document;
+}
+type Row = { figures: { chart: { id: string; title: string } }[] };
+
+/** Starts writing the open document, once the editor has loaded. */
+async function edit(page: Page) {
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toBeVisible();
+}
+
+/** Where each of these is on the page. */
+const placesOf = (locators: Locator[]) => Promise.all(locators.map(async (l) => (await l.boundingBox())!));
+
+test('a document is written where it reads, nothing moving, and keeps what was written as Markdown', async ({
+  page,
+  data,
+  request,
+}) => {
+  const table = '| Day | Refunds |\n| --- | ------- |\n| 14  | 40      |';
+  const document = await makeDocument(request, data, 'Refunds in December', {
+    description: 'Why they rose.',
+    blocks: [
+      text(`# What happened\n\nRefunds rose on **December 14**.\n\n- [x] Checked the orders\n\n> It was the sale.\n\n${table}`),
+      row(chart(data, 'By month', samples.line)),
+    ],
+  });
+  await page.goto(`/documents/${document.id}`);
+  await expectDrawn(page.getByRole('figure', { name: 'By month' }).getByRole('img'), lineColor);
+  const watched = [
+    page.getByText('What happened', { exact: true }),
+    page.getByText('Refunds rose on'),
+    page.locator('li', { hasText: 'Checked the orders' }),
+    page.getByText('It was the sale.'),
+    page.getByRole('cell', { name: '40' }),
+    page.getByRole('figure', { name: 'By month' }),
+    page.getByText('Why they rose.'),
+  ];
+  const reading = await placesOf(watched);
+  const title = (await page.getByRole('heading', { name: 'Refunds in December' }).boundingBox())!;
+
+  await edit(page);
+  const body = page.getByRole('textbox', { name: 'Document text' });
+  // Editing looks like reading: the same type, sizes, and spacing, with nothing moving.
+  const editing = await placesOf([...watched.slice(0, 6), page.getByRole('textbox', { name: 'Description' })]);
+  editing.forEach((box, i) => {
+    expect(Math.abs(box.x - reading[i]!.x), `left of ${i}`).toBeLessThan(1);
+    expect(Math.abs(box.y - reading[i]!.y), `top of ${i}`).toBeLessThan(1);
+    expect(Math.abs(box.height - reading[i]!.height), `height of ${i}`).toBeLessThan(1);
+  });
+  const titleBox = (await page.getByRole('textbox', { name: 'Title' }).boundingBox())!;
+  expect(Math.abs(titleBox.x - title.x)).toBeLessThan(1);
+  expect(Math.abs(titleBox.y - title.y)).toBeLessThan(1);
+  expect(Math.abs(titleBox.height - title.height)).toBeLessThan(1);
+
+  // Markdown works for those who type it, and the toolbar for those who don't.
+  await page.getByText('Refunds rose on').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('## Why');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('The sale ran **all day**');
+  await page.getByText('The sale ran').dblclick({ position: { x: 40, y: 8 } });
+  await page.getByRole('button', { name: 'Italic' }).click();
+  await expect(body.locator('em')).toHaveText('sale');
+  await expect(body.locator('h4', { hasText: 'Why' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(body).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Why', level: 4 })).toBeVisible();
+  const saved = await blocksOf(request, document.id);
+  expect(saved.blocks[0]!.text!.markdown).toBe(
+    `# What happened\n\nRefunds rose on **December 14**.\n\n## Why\n\nThe *sale* ran **all day**\n\n- [x] Checked the orders\n\n> It was the sale.\n\n${table}`,
+  );
+  expect(saved.blocks[1]!.row!.figures[0]!.chart.title).toBe('By month');
+});
+
+/** Pastes into what has the keyboard, as copying from another app does. */
+async function paste(page: Page, data: Record<string, string>) {
+  await page.evaluate((data) => {
+    const transfer = new DataTransfer();
+    for (const [type, value] of Object.entries(data)) {
+      transfer.setData(type, value);
+    }
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+  }, data);
+}
+
+test('pasted Markdown keeps what Markdown holds, and pasted HTML only that', async ({ page, data, request }) => {
+  const document = await makeDocument(request, data, 'Pasted', { blocks: [text('Start')] });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  await page.getByText('Start', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await paste(page, { 'text/plain': '## From a chat\n\n- **One**\n- [Two](https://example.com)' });
+  // Out of the list.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  // From another app, colors and fonts go, and what Markdown holds stays.
+  await paste(page, {
+    'text/plain': 'Red and big',
+    'text/html': '<p><span style="color: red; font-size: 40px">Red</span> and <u>big</u> <em>words</em></p>',
+  });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const saved = await blocksOf(request, document.id);
+  expect(saved.blocks[0]!.text!.markdown).toBe(
+    'Start\n\n## From a chat\n\n- **One**\n- [Two](https://example.com)\n\nRed and big *words*',
+  );
+});
+
+test('rows and link cards are put in, moved, copied, and taken out with the keyboard alone, and undone until Save', async ({
+  page,
+  data,
+  request,
+}) => {
+  const name = `Sales in ${madeUpWord()}`;
+  const linked = await data.chart(name, samples.bars);
+  const document = await makeDocument(request, data, 'Blocks', {
+    blocks: [text('First'), row(chart(data, 'By month', samples.line)), text('Last')],
+  });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+
+  // A slash on an empty line opens the Insert menu there.
+  await page.getByText('Last', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/');
+  await expect(page.getByRole('menuitem', { name: 'Link to a chart, dashboard, or document…' })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Link to a chart, dashboard, or document' });
+  await dialog.getByRole('textbox', { name: 'Find' }).fill(name);
+  await dialog.getByRole('button', { name: new RegExp(name) }).press('Enter');
+  const card = page.getByText(name, { exact: true });
+  await expect(card).toBeVisible();
+  // The slash went with it.
+  await expect(page.getByRole('textbox', { name: 'Document text' })).not.toContainText('/');
+
+  // The row's handle moves it with the arrow keys.
+  const handle = page.getByRole('button', { name: 'Move By month' });
+  await handle.focus();
+  await page.keyboard.press('ArrowDown');
+  const last = page.getByText('Last', { exact: true });
+  await expect
+    .poll(async () => (await page.getByRole('figure', { name: 'By month' }).boundingBox())!.y)
+    .toBeGreaterThan((await last.boundingBox())!.y);
+  await expect(page.getByRole('button', { name: 'Move By month' })).toBeFocused();
+
+  // Its menu copies it, and takes the copy out again.
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Duplicate' }).press('Enter');
+  const figures = page.getByRole('figure', { name: 'By month' });
+  await expect(figures).toHaveCount(2);
+  // The copy isn't saved yet, so it runs with its own SQL.
+  await expectDrawn(figures.nth(1).getByRole('img'), lineColor);
+  await page.getByRole('button', { name: 'Move By month' }).nth(1).press('Enter');
+  await page.getByRole('menuitem', { name: 'Remove' }).press('Enter');
+  await expect(figures).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(figures).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const saved = await blocksOf(request, document.id);
+  expect(saved.blocks.map((b) => b.text?.markdown ?? (b.row ? 'row' : 'link'))).toEqual([
+    // With the row moved down, the text above it is one run.
+    'First\n\nLast',
+    'row',
+    'row',
+    'link',
+  ]);
+  const [one, two] = [saved.blocks[1]!.row!, saved.blocks[2]!.row!].map((r) => r.figures[0]!.chart.id);
+  expect(one).not.toEqual(two);
+  await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', `/charts/${linked.id}`);
+  await expectDrawn(page.getByRole('figure', { name: 'By month' }).nth(1).getByRole('img'), lineColor);
+});
+
+test('a link in text goes to a Glint item chosen by name, or to an address', async ({ page, data, request }) => {
+  const name = `Sales in ${madeUpWord()}`;
+  const linked = await data.chart(name, samples.bars);
+  const document = await makeDocument(request, data, 'Links', { blocks: [text('See the chart.')] });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+
+  await page.getByText('See the chart.').dblclick({ position: { x: 70, y: 8 } });
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Address, or what to find in Glint' }).fill(name);
+  await page.getByRole('button', { name: new RegExp(name) }).click();
+
+  await page.getByText('See the').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' More at ');
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Address, or what to find in Glint' }).fill('https://example.com/notes');
+  await page.keyboard.press('Enter');
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'chart' })).toHaveAttribute('href', `/charts/${linked.id}`);
+  await expect(page.getByRole('link', { name: 'https://example.com/notes' })).toBeVisible();
+  const saved = await blocksOf(request, document.id);
+  expect(saved.blocks[0]!.text!.markdown).toBe(`See the [chart](/charts/${linked.id}). More at https://example.com/notes`);
+});
+
+test('saving asks before overwriting someone else’s changes, leaving asks before dropping them, and Save as copies', async ({
+  page,
+  data,
+  request,
+  problems,
+}) => {
+  const document = await makeDocument(request, data, 'Mine', { blocks: [text('Hello.')] });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  await page.getByRole('textbox', { name: 'Title' }).fill('Mine, rewritten');
+
+  // Someone else saves first.
+  const { version } = await blocksOf(request, document.id);
+  await call(request, 'DocumentService/UpdateDocument', {
+    id: document.id,
+    version,
+    input: { name: 'Theirs', blocks: [text('Hello.')] },
+  });
+  await page.getByRole('button', { name: 'Save' }).click();
+  const conflict = page.getByRole('dialog', { name: 'Someone else saved this document' });
+  await expect(conflict).toBeVisible();
+  problems.expect(/error response: 409 .*UpdateDocument$/);
+  await conflict.getByRole('button', { name: 'Save anyway' }).click();
+  await expect(page.getByRole('heading', { name: 'Mine, rewritten', level: 2 })).toBeVisible();
+
+  // Leaving with unsaved changes asks first.
+  await edit(page);
+  await page.getByRole('textbox', { name: 'Description' }).fill('Not kept');
+  await page.getByRole('link', { name: `Back to ${data.folder.name}` }).click();
+  const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+  await leave.getByRole('button', { name: 'Stay' }).click();
+  await expect(page.getByRole('textbox', { name: 'Description' })).toHaveValue('Not kept');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.getByText('Not kept')).toHaveCount(0);
+
+  // Save as copies it whole, under a new name.
+  await chooseFromMenu(page.getByRole('button', { name: 'More for this document' }), 'Save as…');
+  await page.getByRole('dialog', { name: 'Save as a new document' }).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Mine, rewritten (copy)', level: 2 })).toBeVisible();
+  await expect(page.getByText('Hello.')).toBeVisible();
+  expect(page.url()).not.toContain(document.id);
 });

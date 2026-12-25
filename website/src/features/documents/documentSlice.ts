@@ -1,8 +1,12 @@
+import { create } from '@bufbuild/protobuf';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { documentClient } from '../../api/clients';
+import { documentClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { DashboardFilterValueSchema } from '../../gen/glint/v1/dashboard_pb';
+import { FilterValueSchema } from '../../gen/glint/v1/filter_pb';
 import {
   LinkKind,
   LinkState,
@@ -11,7 +15,14 @@ import {
   type DocumentChart as ChartMessage,
 } from '../../gen/glint/v1/document_pb';
 import { toRun, type ChartRun } from '../dashboards/dashboardSlice';
-import { choiceFromProto, describeChoice, kindFromProto, type FilterChoice } from '../filters/value';
+import {
+  choiceFromProto,
+  choiceToProto,
+  describeChoice,
+  kindFromProto,
+  kindToProto,
+  type FilterChoice,
+} from '../filters/value';
 import { accessFromProto, type Access } from '../folders/foldersSlice';
 import type { ChartFilter } from '../query/querySlice';
 
@@ -89,12 +100,14 @@ export interface DocumentState {
   /** The latest request to open it. Answers to older ones don't count. */
   opening: string | null;
   saved: Document | null;
+  /** The document as it's being edited, or null when it's only read. */
+  draft: Document | null;
   error: string | null;
   /** Each chart's run, by its id. Kept only while the document is open. */
   runs: Record<string, ChartRun>;
 }
 
-const initialState: DocumentState = { id: null, opening: null, saved: null, error: null, runs: {} };
+const initialState: DocumentState = { id: null, opening: null, saved: null, draft: null, error: null, runs: {} };
 
 /** How many charts' queries run at once, so a long document doesn't flood the database. */
 export const runningAtOnce = 4;
@@ -228,6 +241,113 @@ export function periodInWords({ start, end }: { start: string; end: string }): s
   return `${first} – ${dayFormat.format(to)}`;
 }
 
+const linkKindsToProto: Record<LinkTargetKind, LinkKind> = {
+  chart: LinkKind.CHART,
+  dashboard: LinkKind.DASHBOARD,
+  document: LinkKind.DOCUMENT,
+};
+
+function chartToInput(c: DocumentChart) {
+  return {
+    id: c.id,
+    title: c.title,
+    description: c.description,
+    caption: c.caption,
+    connectionId: c.connectionId ?? '',
+    sql: c.sql,
+    config: c.config,
+    filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
+    fixedValues: c.fixedValues.map((v) =>
+      create(DashboardFilterValueSchema, {
+        filterId: v.filterId,
+        value: create(FilterValueSchema, { value: choiceToProto(v.value) }),
+      }),
+    ),
+  };
+}
+
+function blockToInput(b: Block) {
+  switch (b.kind) {
+    case 'text':
+      return { id: b.id, content: { case: 'text' as const, value: { markdown: b.markdown } } };
+    case 'row':
+      return {
+        id: b.id,
+        content: {
+          case: 'row' as const,
+          value: {
+            height: b.height,
+            split: b.split,
+            figures: b.figures.map((f) => ({ content: { case: 'chart' as const, value: chartToInput(f.chart) } })),
+          },
+        },
+      };
+    case 'link':
+      return {
+        id: b.id,
+        content: { case: 'link' as const, value: { kind: linkKindsToProto[b.target], targetId: b.targetId } },
+      };
+  }
+}
+
+/** What saving sends: everything people write, without what the server works out, such as a link card's item. */
+export function toInput({ name, description, period, tags, blocks }: Document) {
+  return {
+    name,
+    description,
+    period: period ?? undefined,
+    tags,
+    // Text with nothing in it isn't kept.
+    blocks: blocks.filter((b) => b.kind !== 'text' || b.markdown.trim()).map(blockToInput),
+  };
+}
+
+/** What saving would send, as text to compare. Each change makes a new document, so it's worked out once for each. */
+const written = new WeakMap<Document, string>();
+function asWritten(document: Document): string {
+  let text = written.get(document);
+  if (text === undefined) {
+    text = JSON.stringify(toInput(document));
+    written.set(document, text);
+  }
+  return text;
+}
+
+/** Whether the draft differs from what's saved. */
+export function hasDocumentChanges({ saved, draft }: DocumentState): boolean {
+  return draft !== null && saved !== null && draft !== saved && asWritten(draft) !== asWritten(saved);
+}
+
+/** Whether a chart is in the saved document exactly as it is in the draft, so the server can run it. */
+export function isSavedAsIs({ saved }: DocumentState, chart: DocumentChart): boolean {
+  const was = saved && chartsOf(saved).find((c) => c.id === chart.id);
+  return !!was && JSON.stringify(chartToInput(was)) === JSON.stringify(chartToInput(chart));
+}
+
+export type SaveFailure = { conflict: boolean; message: string };
+
+/**
+ * Saves the draft over the document, if no one else has saved it since it was
+ * opened, or with overwrite, whatever they saved.
+ */
+export const saveDocument = createAsyncThunk<
+  Document,
+  { draft: Document; overwrite?: boolean },
+  { rejectValue: SaveFailure }
+>('document/save', async ({ draft, overwrite = false }, { rejectWithValue }) => {
+  try {
+    const { document } = await documentClient.updateDocument({
+      id: draft.id,
+      version: BigInt(draft.version),
+      input: toInput(draft),
+      overwrite,
+    });
+    return fromMessage(document!);
+  } catch (error) {
+    return rejectWithValue({ conflict: ConnectError.from(error).code === Code.Aborted, message: errorMessage(error) });
+  }
+});
+
 export const openDocument = createAsyncThunk<Document, string, { rejectValue: string }>(
   'document/open',
   async (id, { rejectWithValue, signal }) => {
@@ -263,12 +383,68 @@ export const runDocumentChart = createAsyncThunk<
   }
 });
 
+/**
+ * Runs a chart that's only in the draft, such as a copy, with its SQL as
+ * written and its fixed values. The server can't read it from the document yet.
+ */
+export const runUnsavedChart = createAsyncThunk<void, string, { state: { document: DocumentState } }>(
+  'document/runUnsavedChart',
+  async (chartId, { dispatch, getState, signal }) => {
+    const { id: documentId, draft } = getState().document;
+    const chart = draft && chartsOf(draft).find((c) => c.id === chartId);
+    if (!documentId || !chart?.connectionId) {
+      return;
+    }
+    dispatch(chartRunStarted({ documentId, chartId }));
+    let run: ChartRun;
+    try {
+      const filters = chart.fixedValues.flatMap(({ filterId, value }) => {
+        const filter = chart.filters.find((f) => f.id === filterId);
+        return filter ? [{ targets: filter.targets, name: filter.name, value: choiceToProto(value) }] : [];
+      });
+      const { outcome } = await queryClient.runQuery(
+        { connectionId: chart.connectionId, sql: chart.sql, filters },
+        { signal },
+      );
+      run = toRun(outcome);
+    } catch (error) {
+      run = { kind: 'failure', message: errorMessage(error) };
+    }
+    if (!signal.aborted) {
+      dispatch(chartRunFinished({ documentId, chartId, run }));
+    }
+  },
+);
+
 type ForChart = { documentId: string; chartId: string };
 
 const documentSlice = createSlice({
   name: 'document',
   initialState,
   reducers: {
+    editStarted(state) {
+      state.draft = state.saved;
+    },
+    /** Drops every change since Edit. */
+    editCancelled(state) {
+      state.draft = null;
+    },
+    documentNamed(state, { payload }: PayloadAction<string>) {
+      if (state.draft) {
+        state.draft.name = payload;
+      }
+    },
+    documentDescribed(state, { payload }: PayloadAction<string>) {
+      if (state.draft) {
+        state.draft.description = payload;
+      }
+    },
+    /** The body, as the editor has it now. */
+    documentWritten(state, { payload }: PayloadAction<Block[]>) {
+      if (state.draft) {
+        state.draft.blocks = payload;
+      }
+    },
     /** The chart came near the screen, and waits for its turn to run. */
     chartQueued(state, { payload }: PayloadAction<ForChart>) {
       if (state.id === payload.documentId && !state.runs[payload.chartId]) {
@@ -301,6 +477,7 @@ const documentSlice = createSlice({
         if (state.id !== meta.arg) {
           state.saved = null;
         }
+        state.draft = null;
         state.id = meta.arg;
         state.opening = meta.requestId;
         state.error = null;
@@ -320,9 +497,36 @@ const documentSlice = createSlice({
             state.error = payload ?? 'This document couldn’t be opened.';
           }
         }
+      })
+      .addCase(saveDocument.fulfilled, (state, { payload, meta }) => {
+        if (state.id !== payload.id) {
+          return;
+        }
+        // Charts keep their order, so new ones' results move to the ids the server gave them.
+        const before = chartsOf(meta.arg.draft);
+        chartsOf(payload).forEach((saved, i) => {
+          const id = before[i]?.id;
+          const run = id && state.runs[id];
+          if (id && run && saved.id !== id) {
+            state.runs[saved.id] = run;
+            delete state.runs[id];
+          }
+        });
+        state.saved = payload;
+        state.draft = null;
       });
   },
 });
 
-export const { chartQueued, chartRunStarted, chartRunFinished, chartRunsCancelled } = documentSlice.actions;
+export const {
+  chartQueued,
+  chartRunStarted,
+  chartRunFinished,
+  chartRunsCancelled,
+  documentDescribed,
+  documentNamed,
+  documentWritten,
+  editCancelled,
+  editStarted,
+} = documentSlice.actions;
 export const documentReducer = documentSlice.reducer;

@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import {
@@ -20,6 +21,8 @@ const api = vi.hoisted(() => ({
   runDocumentChart: vi.fn(),
   listFolders: vi.fn(() => Promise.resolve({ folders: [] as object[] })),
   recordOpened: vi.fn(() => Promise.resolve({})),
+  updateDocument: vi.fn(),
+  createDocument: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({ documentClient: api, folderClient: api, searchClient: api }));
 vi.mock('../../charts/EChart', () => ({
@@ -91,7 +94,7 @@ function link(id: string, kind: LinkKind, state: LinkState, target: object = {})
   } as DocumentBlock;
 }
 
-function document(blocks: DocumentBlock[]) {
+function document(blocks: DocumentBlock[], more: object = {}) {
   return create(DocumentSchema, {
     id: 'd1',
     folderId: 'f',
@@ -106,6 +109,7 @@ function document(blocks: DocumentBlock[]) {
     access: FolderAccess.EDITOR,
     folderAccess: FolderAccess.EDITOR,
     blocks,
+    ...more,
   });
 }
 
@@ -114,6 +118,8 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', Observer);
   api.getDocument.mockReset();
   api.runDocumentChart.mockReset().mockResolvedValue(result);
+  api.updateDocument.mockReset();
+  api.createDocument.mockReset();
 });
 
 afterEach(() => {
@@ -260,4 +266,89 @@ test('an empty document says so, and one that can’t be opened says why', async
   api.getDocument.mockRejectedValueOnce(new Error('This document doesn’t exist any more.'));
   await act(() => router.navigate('/documents/d2'));
   expect(await screen.findByText('This document can’t be opened')).toBeTruthy();
+});
+
+/** Opens the document, and starts writing it. */
+async function edit(blocks: DocumentBlock[]) {
+  api.getDocument.mockResolvedValue({ document: document(blocks) });
+  const rendered = open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  await screen.findByRole('textbox', { name: 'Document text' });
+  return rendered;
+}
+
+test('Edit writes the document in place, and Save sends it whole', async () => {
+  const blocks = [text('t1', 'Refunds rose **sharply**.'), chart('a', 'By city')];
+  await edit(blocks);
+  const save = screen.getByRole('button', { name: 'Save' });
+  // Nothing has changed yet.
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Why refunds doubled' } });
+  api.updateDocument.mockResolvedValue({ document: document(blocks, { name: 'Why refunds doubled', version: 4n }) });
+  fireEvent.click(save);
+  await screen.findByRole('heading', { name: 'Why refunds doubled' });
+  const [request] = api.updateDocument.mock.calls[0]!;
+  expect(request).toMatchObject({ id: 'd1', version: 3n, overwrite: false, input: { name: 'Why refunds doubled' } });
+  // The body goes as it was: its text as written, and the chart with its id, so it stays the same chart.
+  expect(request.input.blocks).toMatchObject([
+    { id: 't1', content: { case: 'text', value: { markdown: 'Refunds rose **sharply**.' } } },
+    { id: 'row-a', content: { case: 'row', value: { figures: [{ content: { value: { id: 'a', title: 'By city' } } }] } } },
+  ]);
+  expect(screen.queryByRole('textbox', { name: 'Document text' })).toBeNull();
+});
+
+test('Cancel drops the changes, asking first if there are any', async () => {
+  await edit([text('t1', 'Some text.')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByRole('heading', { name: 'Why refunds rose' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), { target: { value: 'Another' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+  expect(await screen.findByRole('heading', { name: 'Why refunds rose' })).toBeTruthy();
+  expect(api.updateDocument).not.toHaveBeenCalled();
+});
+
+test('saving over someone else’s changes asks first, and Save anyway overwrites them', async () => {
+  await edit([text('t1', 'Some text.')]);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Mine' } });
+  api.updateDocument.mockRejectedValueOnce(new ConnectError('Someone else saved it.', Code.Aborted));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Someone else saved this document' });
+
+  api.updateDocument.mockResolvedValueOnce({ document: document([text('t1', 'Some text.')], { name: 'Mine', version: 5n }) });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save anyway' }));
+  await screen.findByRole('heading', { name: 'Mine' });
+  expect(api.updateDocument.mock.calls[1]![0]).toMatchObject({ overwrite: true });
+});
+
+test('a reader who can’t edit is told why', async () => {
+  api.getDocument.mockResolvedValue({ document: document([], { access: FolderAccess.VIEWER }) });
+  open();
+  const button = await screen.findByRole('button', { name: 'Edit' });
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(button);
+  expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
+});
+
+test('Save as copies the document whole, under a new name', async () => {
+  api.listFolders.mockResolvedValue({
+    folders: [{ id: 'f', name: 'Finance', parentId: '', access: FolderAccess.EDITOR }],
+  });
+  const blocks = [text('t1', 'Some text.'), chart('a', 'By city')];
+  api.getDocument.mockResolvedValue({ document: document(blocks) });
+  api.createDocument.mockResolvedValue({ document: document(blocks, { id: 'd2', name: 'Why refunds rose (copy)' }) });
+  const { router } = open();
+  fireEvent.click(await screen.findByRole('button', { name: 'More for this document' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Save as a new document' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/documents/d2'));
+  expect(api.createDocument.mock.calls[0]![0]).toMatchObject({
+    folderId: 'f',
+    input: { name: 'Why refunds rose (copy)', blocks: [{ id: 't1' }, { id: 'row-a' }] },
+  });
 });

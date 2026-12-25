@@ -1,0 +1,248 @@
+/*
+ * A document being written looks as it reads: each kind of text here matches
+ * how the Markdown component draws it, through Mantine, with text.css spacing
+ * both. See docs/specs/20261225120216-documents.md.
+ *
+ * Resets are in :where(), with no weight, so text.css's spacing still applies.
+ * Rules for what Mantine's editor styles itself, such as code blocks and
+ * tables, are as specific as its own, and come after them.
+ */
+
+/* The toolbar takes the header's place, so nothing on the page moves. */
+.glint-editor-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--app-shell-header-height, 60px);
+  z-index: calc(var(--app-shell-header-z-index, 100) + 1);
+  background-color: var(--mantine-color-body);
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+
+.glint-document-editor .glint-document-text {
+  padding: 0;
+  outline: none;
+}
+
+/* Text keeps to the column, and rows and link cards take their own widths, as when reading. */
+.glint-document-text > * {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.glint-document-text > .glint-block {
+  max-width: none;
+}
+.glint-document-text > .glint-block,
+.glint-document-text > .glint-block + * {
+  margin-top: var(--mantine-spacing-lg);
+}
+.glint-document-text > .glint-block:first-child {
+  margin-top: 0;
+}
+
+:where(.glint-document-text) :where(p, h3, h4, h5, h6, ul, ol, blockquote, pre, hr, table) {
+  margin: 0;
+}
+
+:where(.glint-document-text) p {
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
+}
+
+/* As Title, one step down: # is Heading 2's size, ## Heading 3's, and the rest Heading 4's. */
+:where(.glint-document-text) :where(h3, h4, h5, h6) {
+  font-family: var(--mantine-font-family-headings);
+  letter-spacing: -0.011em;
+  text-wrap: var(--mantine-heading-text-wrap);
+  font-size: var(--mantine-h4-font-size);
+  line-height: var(--mantine-h4-line-height);
+  font-weight: var(--mantine-h4-font-weight);
+}
+:where(.glint-document-text) [data-level='1'] {
+  font-size: var(--mantine-h2-font-size);
+  line-height: var(--mantine-h2-line-height);
+  font-weight: var(--mantine-h2-font-weight);
+}
+:where(.glint-document-text) [data-level='2'] {
+  font-size: var(--mantine-h3-font-size);
+  line-height: var(--mantine-h3-line-height);
+  font-weight: var(--mantine-h3-font-weight);
+}
+
+/* As List. */
+:where(.glint-document-text) :where(ul, ol) {
+  font-size: var(--mantine-font-size-md);
+  line-height: var(--mantine-line-height-md);
+  list-style-position: outside;
+  padding: 0;
+  padding-inline-start: var(--mantine-spacing-lg);
+}
+:where(.glint-document-text) li {
+  white-space: normal;
+}
+
+/* A checklist's box takes the place of the bullet, as when reading. */
+:where(.glint-document-text) ul[data-type='taskList'],
+:where(.glint-document-text) li[data-checked] {
+  list-style: none;
+}
+:where(.glint-document-text) li[data-checked] {
+  position: relative;
+}
+:where(.glint-document-text) li[data-checked] > label {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--mantine-spacing-lg));
+  top: 0.3em;
+  display: flex;
+}
+:where(.glint-document-text) li[data-checked] > label > input {
+  margin: 0;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--mantine-primary-color-filled);
+}
+
+/* As Blockquote, in gray. */
+:where(.glint-document-text) blockquote {
+  border-inline-start: 3px solid var(--mantine-color-gray-filled);
+  border-start-end-radius: var(--mantine-radius-default);
+  border-end-end-radius: var(--mantine-radius-default);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+:where([data-mantine-color-scheme='light']) :where(.glint-document-text) blockquote {
+  background-color: color-mix(in srgb, var(--mantine-color-gray-6) 7%, transparent);
+}
+:where([data-mantine-color-scheme='dark']) :where(.glint-document-text) blockquote {
+  background-color: color-mix(in srgb, var(--mantine-color-gray-8) 6%, transparent);
+}
+
+/* As Code, inline and as a block. */
+.glint-document-editor .glint-document-text code,
+.glint-document-editor .glint-document-text pre {
+  font-family: var(--mantine-font-family-monospace);
+  line-height: var(--mantine-line-height);
+  border-radius: var(--mantine-radius-sm);
+  color: inherit;
+}
+.glint-document-editor .glint-document-text code {
+  padding: 2px calc(var(--mantine-spacing-xs) / 2);
+  font-size: 0.875em;
+}
+.glint-document-editor .glint-document-text pre {
+  padding: var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-sm);
+  overflow: auto;
+}
+.glint-document-editor .glint-document-text pre code {
+  padding: 0;
+  font-size: inherit;
+  border-radius: 0;
+}
+:where([data-mantine-color-scheme='light']) .glint-document-editor .glint-document-text :is(code, pre) {
+  background-color: var(--mantine-color-gray-0);
+}
+:where([data-mantine-color-scheme='dark']) .glint-document-editor .glint-document-text :is(code, pre) {
+  background-color: var(--mantine-color-dark-6);
+}
+
+/* As Divider. */
+:where(.glint-document-text) hr {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--mantine-color-gray-3);
+}
+:where([data-mantine-color-scheme='dark']) :where(.glint-document-text) hr {
+  border-top-color: var(--mantine-color-dark-4);
+}
+
+/* As Table: as wide as its columns, with lines between rows. */
+.glint-document-editor .glint-document-text .tableWrapper {
+  margin-bottom: 0;
+  overflow-x: auto;
+}
+.glint-document-editor .glint-document-text table {
+  width: auto;
+  table-layout: auto;
+  overflow: visible;
+  line-height: var(--mantine-line-height);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.glint-document-editor .glint-document-text :is(th, td) {
+  padding: calc(0.4375rem * var(--mantine-scale)) var(--mantine-spacing-xs);
+  border: 0;
+  text-align: start;
+}
+.glint-document-editor .glint-document-text tr {
+  border-bottom: 1px solid var(--rte-table-border-color);
+}
+.glint-document-editor .glint-document-text tr:last-child {
+  border-bottom: 0;
+}
+.glint-document-editor .glint-document-text :is(th, td) p {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* As Anchor. */
+:where(.glint-document-text) a {
+  color: var(--mantine-color-anchor);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  :where(.glint-document-text) a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* A hint on the line being written, taking no room. */
+.glint-document-editor .glint-document-text p.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  user-select: none;
+  color: var(--mantine-color-placeholder);
+}
+
+/* A row or a link card, with its tools floating over its corner, as text's do on a dashboard. */
+.glint-block-frame {
+  position: relative;
+  margin-inline: auto;
+}
+.glint-block-frame[data-kind='row'] {
+  max-width: 1040px;
+}
+.glint-block-frame[data-kind='link'] {
+  max-width: 680px;
+}
+.glint-block-tools {
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  right: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--glint-lift-duration) var(--glint-lift-ease);
+}
+.glint-block-frame:where(:hover, :focus-within, :has([aria-expanded='true'])) > .glint-block-tools,
+.ProseMirror-selectednode > .glint-block-frame > .glint-block-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Selected, as with the keyboard, it's outlined, without taking any room. */
+.ProseMirror-selectednode > .glint-block-frame {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 4px;
+  border-radius: var(--mantine-radius-sm);
+}
+@media (hover: none) {
+  .glint-block-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glint-block-tools {
+    transition: none;
+  }
+}

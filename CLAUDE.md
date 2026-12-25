@@ -53,7 +53,7 @@ Read before starting work:
 ## Rules
 
 - Database models and queries are hand-written with pgx. No ORM or model generator.
-- UI uses Mantine components only, except CodeMirror for code editors and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
+- UI uses Mantine components only, except CodeMirror for code editors, Mantine's Tiptap editor for documents, and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
 - Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. After changing the config, run `make generate` and add the setting to the form in `website/src/charts/form/`; a test fails if a setting has no field.
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
 - Everything Glint says about a chart's numbers, such as a trend or an expected range, is worked out in `analysis/`, never again in Go or TypeScript. It gives no opinion: values are different, increasing, or decreasing, never good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the false alarms within the limits in `docs/specs/20261223142220-analyze-charts.md`.

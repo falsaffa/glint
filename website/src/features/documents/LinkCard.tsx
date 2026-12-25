@@ -27,7 +27,14 @@ const pictured: PictureType[] = [
  * isn't mistaken for part of the document. A reader who can't open the item
  * isn't told its name.
  */
-export function LinkCard({ block }: { block: Extract<Block, { kind: 'link' }> }) {
+export function LinkCard({
+  block,
+  editing = false,
+}: {
+  block: Extract<Block, { kind: 'link' }>;
+  /** While the document is written, a card is part of the page to move, not a link to follow. */
+  editing?: boolean;
+}) {
   const { target, targetId, shown } = block;
   if (shown.state !== 'open') {
     const words =
@@ -43,6 +50,33 @@ export function LinkCard({ block }: { block: Extract<Block, { kind: 'link' }> })
       </Paper>
     );
   }
+  const inside = (
+    <Group gap="sm" wrap="nowrap" align="flex-start">
+      <Picture kind={target} chartType={shown.chartType} />
+      <Stack gap={2} miw={0}>
+        <Text fw={500} truncate="end">
+          {shown.name}
+        </Text>
+        {shown.folderName && (
+          <Text size="xs" c="dimmed" truncate="end">
+            In {shown.folderName}
+          </Text>
+        )}
+        {shown.description && (
+          <Text size="sm" c="dimmed" lineClamp={2}>
+            {shown.description}
+          </Text>
+        )}
+      </Stack>
+    </Group>
+  );
+  if (editing) {
+    return (
+      <Paper withBorder p="sm">
+        {inside}
+      </Paper>
+    );
+  }
   return (
     <Paper
       component={Link}
@@ -54,24 +88,7 @@ export function LinkCard({ block }: { block: Extract<Block, { kind: 'link' }> })
       c="inherit"
       td="none"
     >
-      <Group gap="sm" wrap="nowrap" align="flex-start">
-        <Picture kind={target} chartType={shown.chartType} />
-        <Stack gap={2} miw={0}>
-          <Text fw={500} truncate="end">
-            {shown.name}
-          </Text>
-          {shown.folderName && (
-            <Text size="xs" c="dimmed" truncate="end">
-              In {shown.folderName}
-            </Text>
-          )}
-          {shown.description && (
-            <Text size="sm" c="dimmed" lineClamp={2}>
-              {shown.description}
-            </Text>
-          )}
-        </Stack>
-      </Group>
+      {inside}
     </Paper>
   );
 }
