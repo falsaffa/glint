@@ -24,7 +24,7 @@ func (s *SessionService) GetCurrentUser(ctx context.Context, _ *connect.Request[
 }
 
 func (s *SessionService) SignOut(ctx context.Context, req *connect.Request[glintv1.SignOutRequest]) (*connect.Response[glintv1.SignOutResponse], error) {
-	c, err := (&http.Request{Header: req.Header()}).Cookie(sessionCookie)
+	c, err := (&http.Request{Header: req.Header()}).Cookie(s.Auth.cookieName(sessionCookie))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to continue"))
 	}
@@ -33,6 +33,6 @@ func (s *SessionService) SignOut(ctx context.Context, req *connect.Request[glint
 		return nil, connect.NewError(connect.CodeInternal, errors.New("couldn't sign you out"))
 	}
 	res := connect.NewResponse(&glintv1.SignOutResponse{})
-	res.Header().Add("Set-Cookie", s.Auth.cookie(sessionCookie, "", "/", -1).String())
+	res.Header().Add("Set-Cookie", s.Auth.cookie(sessionCookie, "", -1).String())
 	return res, nil
 }

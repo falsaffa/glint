@@ -40,6 +40,17 @@ func contentSecurityPolicy(web fs.FS) string {
 	}, "; ")
 }
 
+// HTTPSOnly tells browsers to reach this address only over HTTPS for the next
+// year, so nobody on the network can answer in Glint's place over plain HTTP.
+// It's for a Glint whose address is HTTPS: browsers ignore it anywhere else.
+// It doesn't speak for other subdomains, which aren't Glint's.
+func HTTPSOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // withSecurityHeaders protects everything the website's address serves.
 func withSecurityHeaders(next http.Handler, web fs.FS) http.Handler {
 	policy := contentSecurityPolicy(web)

@@ -9,7 +9,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // AccountService is how the caller signs in: their passkeys, and their
 // identities at the sign-in provider. Adding either goes through the browser,
-// at /auth/passkey/register and /auth/{provider}/login?add.
+// at /auth/passkey/register and /auth/oidc/{provider}/link.
 service AccountService {
   // ListWaysIn returns the caller's passkeys and linked identities.
   rpc ListWaysIn(ListWaysInRequest) returns (ListWaysInResponse) {

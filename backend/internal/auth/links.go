@@ -292,11 +292,20 @@ func (a *Auth) describeLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"purpose": l.Purpose, "name": l.Name, "email": l.Email})
 }
 
-// linkIdentity finishes linking a provider's identity to whoever is signed in,
-// and goes back to their Account page.
-func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider, id Identity) {
+// errNotTheirs means someone began linking an identity, and someone else's
+// browser came back with it.
+var errNotTheirs = errors.New("linking was begun by someone else")
+
+// linkIdentity finishes linking a provider's identity to whoever began it, by
+// their ID, and goes back to their Account page. They must still be signed in:
+// a callback that reaches anyone else's browser links nothing, or whoever sent
+// it there could sign in as them afterwards.
+func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider, id Identity, startedBy string) {
 	target := a.baseURL.JoinPath("account")
 	user, err := a.sessionUser(r)
+	if err == nil && (startedBy == "" || user.ID != startedBy) {
+		err = errNotTheirs
+	}
 	if err == nil {
 		err = pgx.BeginFunc(r.Context(), a.store.pool, func(tx pgx.Tx) error {
 			if err := addIdentity(r.Context(), tx, user.ID, id); err != nil {
@@ -308,6 +317,9 @@ func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider,
 	switch {
 	case errors.Is(err, ErrNoSession):
 		target.RawQuery = "link_error=signed_out"
+	case errors.Is(err, errNotTheirs):
+		slog.Warn("linking an identity refused", "provider", p.Name, "reason", "it was begun by someone else")
+		target.RawQuery = "link_error=another_account"
 	case errors.Is(err, ErrIdentityTaken):
 		target.RawQuery = "link_error=identity_taken"
 	case err != nil:
@@ -321,7 +333,7 @@ func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider,
 
 // sessionUser returns who is signed in, or ErrNoSession.
 func (a *Auth) sessionUser(r *http.Request) (User, error) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(a.cookieName(sessionCookie))
 	if err != nil {
 		return User{}, ErrNoSession
 	}

@@ -230,7 +230,7 @@ export const UnlinkIdentityResponseSchema: GenMessage<UnlinkIdentityResponse> = 
 /**
  * AccountService is how the caller signs in: their passkeys, and their
  * identities at the sign-in provider. Adding either goes through the browser,
- * at /auth/passkey/register and /auth/{provider}/login?add.
+ * at /auth/passkey/register and /auth/oidc/{provider}/link.
  *
  * @generated from service glint.v1.AccountService
  */

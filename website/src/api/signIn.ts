@@ -32,7 +32,33 @@ export function signInUrl(provider: SignInProvider, link?: { setup: string } | {
   return `${url}?${new URLSearchParams(link as Record<string, string>)}`;
 }
 
-/** Links the provider's account to whoever is signed in. */
-export function linkProviderUrl(provider: SignInProvider) {
-  return `/auth/oidc/${provider.name}/login?add`;
+/** Why linking a provider's account couldn't start. The page explains it with linkMessage. */
+export class LinkError extends Error {
+  constructor(readonly reason: string) {
+    super(`link: ${reason}`);
+  }
+}
+
+export function linkMessage(failure: unknown, provider: SignInProvider): string {
+  switch (failure instanceof LinkError ? failure.reason : 'failed') {
+    case 'signed_out':
+      return "You're signed out. Sign in again, then link it.";
+    case 'unavailable':
+      return `Glint couldn't reach ${provider.label}. Try again in a moment.`;
+  }
+  return 'Something went wrong while linking it. Try again.';
+}
+
+/**
+ * Starts linking the provider's account to whoever is signed in, and returns
+ * the provider's address to go to. Only a page of Glint's own can start it, so
+ * no other site can link an account for someone.
+ */
+export async function startLinkingProvider(provider: SignInProvider): Promise<string> {
+  const response = await fetch(`/auth/oidc/${provider.name}/link`, { method: 'POST' });
+  const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!response.ok || !body.url) {
+    throw new LinkError(body.error ?? 'failed');
+  }
+  return body.url;
 }

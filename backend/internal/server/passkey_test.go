@@ -544,13 +544,8 @@ func TestPeopleManageTheirWaysIn(t *testing.T) {
 	}
 
 	// Linking the provider adds it as a way in.
-	res, err := client.Get(a.url + "/auth/oidc/acme/login?add")
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if res.Request.URL.Path != "/account" || res.Request.URL.Query().Get("linked") != "1" {
-		t.Fatalf("ended at %s", res.Request.URL)
+	if ended := a.link(t, client, "acme"); ended.Path != "/account" || ended.Query().Get("linked") != "1" {
+		t.Fatalf("ended at %s", ended)
 	}
 	ways, err = account.ListWaysIn(t.Context(), connect.NewRequest(&glintv1.ListWaysInRequest{}))
 	if err != nil || len(ways.Msg.Passkeys) != 1 || len(ways.Msg.Identities) != 1 || ways.Msg.Identities[0].Email != "tess@example.com" {
