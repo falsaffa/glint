@@ -44,6 +44,10 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenSql: t.WrittenSQL,
 			Kind: KindToProto[t.Kind], Written: TimeRangeToProto(t.Written), WrittenText: TextValuesToProto(t.WrittenText),
 			WrittenNumber: NumberRangeToProto(t.WrittenNumber), WrittenBoolean: BoolValueToProto(t.WrittenBool),
+			WrittenGrain: GrainToProto(t.WrittenGrain),
+		}
+		for _, u := range t.Units {
+			out.GrainUnits = append(out.GrainUnits, grainsToProto[u])
 		}
 		for _, c := range t.Conditions {
 			out.Ranges = append(out.Ranges, &glintv1.TextRange{Start: chars(c.Start), End: chars(c.End)})
@@ -156,6 +160,7 @@ func charOffsets(s string) func(int) int32 {
 var KindToProto = map[filters.Kind]glintv1.FilterKind{
 	filters.Date: glintv1.FilterKind_FILTER_KIND_DATE, filters.Text: glintv1.FilterKind_FILTER_KIND_TEXT,
 	filters.Number: glintv1.FilterKind_FILTER_KIND_NUMBER, filters.Boolean: glintv1.FilterKind_FILTER_KIND_BOOLEAN,
+	filters.Grain: glintv1.FilterKind_FILTER_KIND_TIME_GRAIN,
 }
 
 // KindFromProto reads a filter kind from the API. Unspecified is a date, as
@@ -201,6 +206,23 @@ func BoolValueToProto(v *filters.BoolValue) *glintv1.BoolValue {
 		return nil
 	}
 	return &glintv1.BoolValue{Value: v.Value, OrEmpty: v.OrEmpty}
+}
+
+// GrainToProto writes a time grain's unit for the API. One Glint has no word
+// for stays nil.
+func GrainToProto(u filters.Unit) *glintv1.TimeGrain {
+	unit, ok := grainsToProto[u]
+	if !ok {
+		return nil
+	}
+	return &glintv1.TimeGrain{Unit: unit}
+}
+
+var grainsToProto = map[filters.Unit]glintv1.GrainUnit{
+	filters.Second: glintv1.GrainUnit_GRAIN_UNIT_SECOND, filters.Minute: glintv1.GrainUnit_GRAIN_UNIT_MINUTE,
+	filters.Hour: glintv1.GrainUnit_GRAIN_UNIT_HOUR, filters.Day: glintv1.GrainUnit_GRAIN_UNIT_DAY,
+	filters.Week: glintv1.GrainUnit_GRAIN_UNIT_WEEK, filters.Month: glintv1.GrainUnit_GRAIN_UNIT_MONTH,
+	filters.Quarter: glintv1.GrainUnit_GRAIN_UNIT_QUARTER, filters.Year: glintv1.GrainUnit_GRAIN_UNIT_YEAR,
 }
 
 var unitsToProto = map[filters.Unit]glintv1.TimeUnit{
@@ -422,6 +444,15 @@ func ValueFromProto(v *glintv1.FilterValue) (filters.Value, error) {
 		value.Number = &filters.NumberRange{From: bound(x.Number.GetFrom()), To: bound(x.Number.GetTo())}
 	case *glintv1.FilterValue_Boolean:
 		value.Bool = &filters.BoolValue{Value: x.Boolean.GetValue(), OrEmpty: x.Boolean.GetOrEmpty()}
+	case *glintv1.FilterValue_Grain:
+		for unit, p := range grainsToProto {
+			if p == x.Grain.GetUnit() {
+				value.Grain = unit
+			}
+		}
+		if value.Grain == "" {
+			return filters.Value{}, &filters.Error{Message: "A time grain needs a unit of time, from second to year."}
+		}
 	case *glintv1.FilterValue_Any:
 		value.Any = true
 	default:

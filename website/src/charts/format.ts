@@ -40,7 +40,7 @@ export function formatTime(time: number, pattern: string): string {
 export function timePatternFor(times: number[]): string {
   const day = 24 * 60 * 60 * 1000;
   if (times.some((time) => time % day !== 0)) {
-    return 'MMM D, YYYY HH:mm';
+    return times.some((time) => time % 60_000 !== 0) ? 'MMM D, YYYY HH:mm:ss' : 'MMM D, YYYY HH:mm';
   }
   return times.length > 1 && times.every((time) => new Date(time).getUTCDate() === 1) ? 'MMM YYYY' : 'MMM D, YYYY';
 }

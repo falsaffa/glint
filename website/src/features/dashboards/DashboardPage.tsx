@@ -23,7 +23,7 @@ import { BackToFolder } from '../../components/BackLink';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { ShareButton } from '../folders/ShareButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
-import { kindNames, type Kind } from '../filters/value';
+import { filterNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { atLeast } from '../folders/foldersSlice';
 import { myFolderOf } from '../folders/tree';
@@ -346,9 +346,9 @@ export function DashboardPage() {
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                {(['date', 'text', 'number', 'boolean'] as const).map((kind) => (
+                {(['date', 'text', 'number', 'boolean', 'grain'] as const).map((kind) => (
                   <Menu.Item key={kind} onClick={() => addFilter(kind)}>
-                    {kindNames[kind]} filter
+                    {filterNames[kind]}
                   </Menu.Item>
                 ))}
               </Menu.Dropdown>

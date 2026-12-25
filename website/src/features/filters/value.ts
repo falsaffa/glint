@@ -6,20 +6,55 @@ import {
   FilterKind,
   NumberRangeSchema,
   TextValuesSchema,
+  TimeGrainSchema,
   type FilterTarget,
   type FilterValue,
 } from '../../gen/glint/v1/filter_pb';
-import { decodeTime, describeTime, encodeTime, fromProto, toProto, type TimeValue } from './time';
+import {
+  decodeTime,
+  describeTime,
+  encodeTime,
+  fromProto,
+  grainFromProto,
+  grainNames,
+  grains,
+  grainToProto,
+  toProto,
+  type Grain,
+  type TimeValue,
+} from './time';
 
-/** What a filter's conditions hold, which says what values it takes. */
-export type Kind = 'date' | 'text' | 'number' | 'boolean';
+/**
+ * What a filter's conditions hold, which says what values it takes. A grain
+ * isn't a condition: it's the unit that the SQL groups time by, as in
+ * date_trunc('month', created_at), found and changed as a filter is.
+ */
+export type Kind = 'date' | 'text' | 'number' | 'boolean' | 'grain';
 
 export const kindNames: Record<Kind, string> = {
   date: 'Date',
   text: 'Text',
   number: 'Number',
   boolean: 'True/false',
+  grain: 'Time grain',
 };
+
+/** What a filter of each kind is called. A time grain isn't called a filter. */
+export const filterNames: Record<Kind, string> = {
+  date: 'Date filter',
+  text: 'Text filter',
+  number: 'Number filter',
+  boolean: 'True/false filter',
+  grain: 'Time grain',
+};
+
+/** The units that every one of a filter's time grains can be given. */
+export function commonGrains(targets: { grains: Grain[] }[]): Grain[] {
+  return grains.filter((grain) => targets.every((target) => target.grains.includes(grain)));
+}
+
+/** What a time grain is named until someone names it. */
+export const grainName = 'Group by';
 
 /** One end of a number range: a number as written, such as 9.99. */
 export interface NumberBound {
@@ -36,6 +71,7 @@ export type FilterChoice =
   | { kind: 'text'; values: string[]; negated: boolean }
   | { kind: 'number'; from: NumberBound | null; to: NumberBound | null }
   | { kind: 'boolean'; value: boolean; orEmpty?: boolean }
+  | { kind: 'grain'; unit: Grain }
   | { kind: 'any' };
 
 const kindsByProto: Record<number, Kind> = {
@@ -44,6 +80,7 @@ const kindsByProto: Record<number, Kind> = {
   [FilterKind.TEXT]: 'text',
   [FilterKind.NUMBER]: 'number',
   [FilterKind.BOOLEAN]: 'boolean',
+  [FilterKind.TIME_GRAIN]: 'grain',
 };
 
 export function kindFromProto(kind: FilterKind): Kind {
@@ -51,12 +88,18 @@ export function kindFromProto(kind: FilterKind): Kind {
 }
 
 export function kindToProto(kind: Kind): FilterKind {
-  return { date: FilterKind.DATE, text: FilterKind.TEXT, number: FilterKind.NUMBER, boolean: FilterKind.BOOLEAN }[kind];
+  return {
+    date: FilterKind.DATE,
+    text: FilterKind.TEXT,
+    number: FilterKind.NUMBER,
+    boolean: FilterKind.BOOLEAN,
+    grain: FilterKind.TIME_GRAIN,
+  }[kind];
 }
 
-/** Whether a value can be a filter's of this kind. */
+/** Whether a value can be a filter's of this kind. Time is always grouped by something, so a grain has no any. */
 export function fits(choice: FilterChoice, kind: Kind): boolean {
-  return choice.kind === kind || (choice.kind === 'any' && kind !== 'date');
+  return choice.kind === kind || (choice.kind === 'any' && kind !== 'date' && kind !== 'grain');
 }
 
 /** The value for the API, as FilterValue and ChartFilterValue both hold it. */
@@ -73,6 +116,8 @@ export function choiceToProto(choice: FilterChoice): FilterValue['value'] {
       };
     case 'boolean':
       return { case: 'boolean', value: create(BoolValueSchema, { value: choice.value }) };
+    case 'grain':
+      return { case: 'grain', value: create(TimeGrainSchema, { unit: grainToProto(choice.unit) }) };
     case 'any':
       return { case: 'any', value: create(AnyValueSchema) };
   }
@@ -93,6 +138,10 @@ export function choiceFromProto(value: FilterValue['value']): FilterChoice | nul
     }
     case 'boolean':
       return { kind: 'boolean', value: value.value.value };
+    case 'grain': {
+      const unit = grainFromProto(value.value.unit);
+      return unit ? { kind: 'grain', unit } : null;
+    }
     case 'any':
       return { kind: 'any' };
     default:
@@ -120,6 +169,10 @@ export function writtenChoice(target: FilterTarget): FilterChoice | null {
       const b = target.writtenBoolean;
       return b ? { kind: 'boolean', value: b.value, orEmpty: b.orEmpty } : null;
     }
+    case 'grain': {
+      const unit = grainFromProto(target.writtenGrain?.unit);
+      return unit ? { kind: 'grain', unit } : null;
+    }
   }
 }
 
@@ -137,6 +190,8 @@ export function describeChoice(choice: FilterChoice): string {
       return 'Any';
     case 'boolean':
       return (choice.value ? 'True' : 'False') + (choice.orEmpty ? ' or empty' : '');
+    case 'grain':
+      return grainNames[choice.unit];
     case 'text': {
       const shown = choice.values.slice(0, 3).join(', ');
       const more = choice.values.length > 3 ? ` +${choice.values.length - 3}` : '';
@@ -164,8 +219,8 @@ export const numberPattern = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
 /**
  * Writes a value for the page's address. Periods are as encodeTime writes
- * them; the rest are any, true, false, in:["a","b"], not-in:["a"], and
- * n:[5,10] with ( or ) for an end that isn't included.
+ * them; the rest are any, true, false, by-month, in:["a","b"], not-in:["a"],
+ * and n:[5,10] with ( or ) for an end that isn't included.
  */
 export function encodeChoice(choice: FilterChoice): string {
   switch (choice.kind) {
@@ -175,6 +230,8 @@ export function encodeChoice(choice: FilterChoice): string {
       return 'any';
     case 'boolean':
       return String(choice.value);
+    case 'grain':
+      return `by-${choice.unit}`;
     case 'text':
       return `${choice.negated ? 'not-in' : 'in'}:${JSON.stringify(choice.values)}`;
     case 'number': {
@@ -191,6 +248,10 @@ export function decodeChoice(text: string): FilterChoice | null {
   }
   if (text === 'true' || text === 'false') {
     return { kind: 'boolean', value: text === 'true' };
+  }
+  if (text.startsWith('by-')) {
+    const unit = grains.find((g) => g === text.slice(3));
+    return unit ? { kind: 'grain', unit } : null;
   }
   const list = /^(in|not-in):(.*)$/s.exec(text);
   if (list) {

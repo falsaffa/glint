@@ -1,6 +1,7 @@
 // Package filters finds the conditions in a query's SQL that a Chart Filter
-// can change, such as created_at >= '2026-01-01' or status = 'paid'. It only reads SQL, with
-// the database's own parser, and never connects to a database.
+// can change, such as created_at >= '2026-01-01' or status = 'paid', and its
+// time grains, such as the month in date_trunc('month', created_at). It only
+// reads SQL, with the database's own parser, and never connects to a database.
 package filters
 
 import (
@@ -30,6 +31,8 @@ const (
 	Text    Kind = "text"
 	Number  Kind = "number"
 	Boolean Kind = "boolean"
+	// Grain isn't a condition: it's the unit that a SELECT groups time by.
+	Grain Kind = "grain"
 )
 
 // TextValues is a list of values, or every value but them when Negated.
@@ -60,6 +63,10 @@ type BoolValue struct {
 type Unit string
 
 const (
+	// Second, Minute, and Hour are only for time grains, not for periods.
+	Second  Unit = "second"
+	Minute  Unit = "minute"
+	Hour    Unit = "hour"
 	Day     Unit = "day"
 	Week    Unit = "week"
 	Month   Unit = "month"
@@ -102,8 +109,9 @@ type Range struct {
 // Span is a part of the SQL, in bytes.
 type Span struct{ Start, End int }
 
-// Target is the time conditions on one column in one WHERE, JOIN … ON, or
-// HAVING. A Chart Filter changes targets.
+// Target is the conditions of one kind on one column in one WHERE, JOIN … ON,
+// or HAVING. A Chart Filter changes targets. A time grain is a target too:
+// every date_trunc of one column in one SELECT.
 type Target struct {
 	// Key stays the same while the conditions stay in the same place on the
 	// same column, even if the SQL around them or their values change.
@@ -123,11 +131,19 @@ type Target struct {
 	WrittenText   *TextValues
 	WrittenNumber *NumberRange
 	WrittenBool   *BoolValue
+	// WrittenGrain is the unit a time grain has now, or "" for one Glint has no
+	// word for, such as hour.
+	WrittenGrain Unit
+	// Units are those a time grain can be given, finest first. Nil for a condition.
+	Units []Unit
 	// Source is the synced table column the conditions are on, when the
 	// column side is just that column. It's nil otherwise, as for lower(name).
 	Source *Source
-	// WrittenSQL is the conditions as written, joined by AND.
+	// WrittenSQL is the conditions as written, joined by AND. For a time grain,
+	// it's the first date_trunc as written.
 	WrittenSQL string
+	// Conditions are where the conditions are. For a time grain, they're where
+	// its units are.
 	Conditions []Span
 	// typ and sure are the column side's type, as in condition.
 	typ  source.Type
@@ -158,7 +174,7 @@ type Tables map[Table]map[string]string
 // Warm loads the parser, which takes a moment the first time.
 func Warm() { _, _ = pgquery.Parse("SELECT 1") }
 
-// Find lists the time conditions in sql that a filter can change.
+// Find lists the conditions in sql that a filter can change, and its time grains.
 func Find(dialect Dialect, sql string, tables Tables) Result {
 	if dialect == BigQuery {
 		return findGoogle(sql, tables)
@@ -169,8 +185,27 @@ func Find(dialect Dialect, sql string, tables Tables) Result {
 	}
 	f := &finder{query: q, tables: tables}
 	f.selectStmt(q.stmt, scope{key: "main", place: "main query"})
-	slices.SortFunc(f.targets, func(a, b Target) int { return cmp.Compare(a.Conditions[0].Start, b.Conditions[0].Start) })
-	return Result{Targets: f.targets}
+	return Result{Targets: inOrder(f.targets)}
+}
+
+// inOrder sorts targets as they are in the SQL: the conditions, and then the
+// time grains, so that a query's conditions keep their places in the list
+// whatever it groups by.
+func inOrder(targets []Target) []Target {
+	slices.SortStableFunc(targets, func(a, b Target) int {
+		if grain := cmp.Compare(btoi(a.Kind == Grain), btoi(b.Kind == Grain)); grain != 0 {
+			return grain
+		}
+		return cmp.Compare(a.Conditions[0].Start, b.Conditions[0].Start)
+	})
+	return targets
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // query is Postgres's SQL that filters can work with: one SELECT, parsed and scanned.

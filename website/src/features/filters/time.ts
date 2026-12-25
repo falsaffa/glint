@@ -1,9 +1,12 @@
 import { create } from '@bufbuild/protobuf';
 
-import { RelativeKind, TimeRangeSchema, TimeUnit, type TimeRange } from '../../gen/glint/v1/filter_pb';
+import { GrainUnit, RelativeKind, TimeRangeSchema, TimeUnit, type TimeRange } from '../../gen/glint/v1/filter_pb';
 
 export type Unit = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export const units: Unit[] = ['day', 'week', 'month', 'quarter', 'year'];
+/** A unit that time can be grouped by. Periods have none finer than a day. */
+export type Grain = 'second' | 'minute' | 'hour' | Unit;
+export const grains: Grain[] = ['second', 'minute', 'hour', ...units];
 export type RelativeKindName = 'last' | 'this' | 'previous';
 
 /** One end of a period: a date such as 2026-01-01, or a time such as 2026-01-01T09:00:00. */
@@ -38,6 +41,37 @@ const protoKinds = Object.fromEntries(Object.entries(kindsByProto).map(([k, v]) 
   RelativeKindName,
   RelativeKind
 >;
+
+const protoGrains: Record<Grain, GrainUnit> = {
+  second: GrainUnit.SECOND,
+  minute: GrainUnit.MINUTE,
+  hour: GrainUnit.HOUR,
+  day: GrainUnit.DAY,
+  week: GrainUnit.WEEK,
+  month: GrainUnit.MONTH,
+  quarter: GrainUnit.QUARTER,
+  year: GrainUnit.YEAR,
+};
+
+/** Reads a time grain's unit from the API. Null for none that Glint knows. */
+export function grainFromProto(unit: GrainUnit | undefined): Grain | null {
+  return grains.find((grain) => protoGrains[grain] === unit) ?? null;
+}
+
+export function grainToProto(grain: Grain): GrainUnit {
+  return protoGrains[grain];
+}
+
+export const grainNames: Record<Grain, string> = {
+  second: 'Second',
+  minute: 'Minute',
+  hour: 'Hour',
+  day: 'Day',
+  week: 'Week',
+  month: 'Month',
+  quarter: 'Quarter',
+  year: 'Year',
+};
 
 export function fromProto(range: TimeRange | undefined): TimeValue | null {
   switch (range?.range.case) {

@@ -30,7 +30,7 @@ import {
 } from '../query/querySlice';
 import { missingTargets } from './request';
 import { columnLabel } from './time';
-import { describeChoice, kindNames } from './value';
+import { describeChoice, grainName, kindNames } from './value';
 
 export type Highlight = { from: number; to: number }[] | null;
 
@@ -97,7 +97,8 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
         {(empty || (current && !found.unreadable && targets.length === 0)) && (
           <Text size="sm" c="dimmed">
             {empty ? 'There’s no SQL yet. Give it a condition' : 'Glint didn’t find any conditions to filter. Add one to the SQL'}
-            , such as <Code>WHERE created_at &gt;= &apos;2026-01-01&apos;</Code>, and it shows here.
+            , such as <Code>WHERE created_at &gt;= &apos;2026-01-01&apos;</Code>, and it shows here. So does a time
+            grain, such as <Code>date_trunc(&apos;month&apos;, created_at)</Code>.
           </Text>
         )}
       </Stack>
@@ -150,6 +151,11 @@ function About({ looking }: { looking: boolean }) {
             Glint finds conditions in a <Code>WHERE</Code>, <Code>JOIN … ON</Code>, or <Code>HAVING</Code> that compare
             a column with a date, text, a number, or true/false. For another filter, add its condition to the SQL.
           </List.Item>
+          <List.Item>
+            Glint also finds the SQL’s time grain: the unit it groups time by, as in{' '}
+            <Code>date_trunc(&apos;month&apos;, created_at)</Code>. It isn’t a condition, but it works the same way,
+            and lets people see the chart by another unit, from second to year.
+          </List.Item>
           <List.Item>Switch one on, and it shows above the chart, starting with the value in the SQL.</List.Item>
           <List.Item>On a dashboard, one dashboard filter can change the filters of several charts.</List.Item>
         </List>
@@ -175,6 +181,7 @@ function FilterCard({ target, targets, filter, on, change, onHighlight }: Filter
   const missing = useAppSelector((state) => missingTargets(state, filter?.targets ?? []), shallowEqual);
   const point = () =>
     onHighlight(targets.filter((t) => t === target || filter?.targets.includes(t.target)).flatMap((t) => t.ranges));
+  const grain = target.kind === 'grain';
   // A filter's conditions are all of one kind.
   const others = targets.filter((t) => t !== target && t.kind === target.kind);
   const chosen = others.filter((t) => filter?.targets.includes(t.target)).map((t) => t.target);
@@ -184,7 +191,7 @@ function FilterCard({ target, targets, filter, on, change, onHighlight }: Filter
       withBorder
       padding="sm"
       role="group"
-      aria-label={`${target.column} in the ${target.place}`}
+      aria-label={`${grain ? 'Time grain of ' : ''}${target.column} in the ${target.place}`}
       onMouseEnter={point}
       onMouseLeave={() => onHighlight(null)}
       onFocus={point}
@@ -201,7 +208,9 @@ function FilterCard({ target, targets, filter, on, change, onHighlight }: Filter
             </Badge>
           </Group>
           {target.written ? (
-            <Text size="sm">{describeChoice(target.written)}</Text>
+            <Text size="sm">
+              {grain ? `By ${describeChoice(target.written).toLowerCase()}` : describeChoice(target.written)}
+            </Text>
           ) : (
             <Text size="xs" ff="monospace">
               {target.writtenSql}
@@ -212,14 +221,14 @@ function FilterCard({ target, targets, filter, on, change, onHighlight }: Filter
           </Text>
         </Stack>
         <Switch
-          aria-label={`Filter by ${target.column} in the ${target.place}`}
+          aria-label={`${grain ? 'Change the time grain of' : 'Filter by'} ${target.column} in the ${target.place}`}
           checked={on}
           onChange={() =>
             change(() =>
               dispatch(
                 on && filter
                   ? filterSwitchedOff(filter.id)
-                  : filterSwitchedOn(target.target, columnLabel(target.columnName), target.kind),
+                  : filterSwitchedOn(target.target, grain ? grainName : columnLabel(target.columnName), target.kind),
               ),
             )
           }
@@ -232,7 +241,7 @@ function FilterCard({ target, targets, filter, on, change, onHighlight }: Filter
             <MultiSelect
               size="xs"
               label="Also changes"
-              description="Other conditions that take the same value"
+              description={grain ? 'Other time grains that take the same unit' : 'Other conditions that take the same value'}
               placeholder={chosen.length === 0 ? 'Nothing else' : undefined}
               data={others.map((t) => ({ value: t.target, label: `${t.column} · ${t.place}` }))}
               value={chosen}
