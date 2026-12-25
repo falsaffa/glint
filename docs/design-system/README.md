@@ -20,7 +20,8 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 | [Color](color.md) | Trying | One violet of Glint's own for what Glint does. Everything else is gray, and other colors each have one meaning. |
 | [Navigation](navigation.md) | Trying | The header in three parts: the name, the pages in a rounded track, and the user's own things apart on the right. |
 | [Notifications](notifications.md) | Trying | A bell beside your avatar. What's unread is tinted, with a dot, and fades to read once you've had it in view for a moment. |
-| [Backdrop](backdrop.md) | Trying | The home page alone has an abstract background: a sea of violet dots that rolls slowly under the greeting, and light that follows the time of day. |
+| [Backdrop](backdrop.md) | Trying | The home page has an abstract background: a sea of violet dots that rolls slowly under the greeting, and light that follows the time of day. |
+| [Glow](glow.md) | Trying | A colored light that drifts around the one thing to do on the Context page. |
 | [Type](type.md) | Trying | Inter, served with Glint, with semibold, slightly tight headings and figures that line up. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.

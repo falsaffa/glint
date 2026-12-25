@@ -208,3 +208,18 @@ test('a saved chart becomes a metric, and an AI app answers with it and compares
   const { view } = await showInConversation(page, html, shown);
   await expectDrawn(view.getByRole('img', { name: /bar chart of total by month/i }), barColor);
 });
+
+test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {
+  const heading = page.getByRole('heading', { level: 1, name: 'Context', exact: true });
+  const place = () =>
+    page.locator('.glint-glow-light').evaluate((light) => getComputedStyle(light, '::before').translate);
+  await page.goto('/context');
+  await expect(heading).toBeVisible();
+  const first = await place();
+  await expect.poll(place).not.toBe(first);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(heading).toBeVisible();
+  expect(await place()).toBe('none');
+});
