@@ -71,6 +71,23 @@ func Closest(phrase string, list []Named) []Found {
 	return out
 }
 
+// GroupSame groups words and phrases that are the same apart from capitals,
+// accents, typos, and plurals. For each, it returns the index of the first one
+// that it's the same as, which may be its own.
+func GroupSame(phrases []string) []int {
+	out, parts := make([]int, len(phrases)), make([][]word, len(phrases))
+	for i, phrase := range phrases {
+		parts[i], out[i] = split(phrase), i
+		for j := range i {
+			if out[j] == j && len(parts[j]) > 0 && allIn(parts[i], parts[j]) && allIn(parts[j], parts[i]) {
+				out[i] = j
+				break
+			}
+		}
+	}
+	return out
+}
+
 // allIn says whether each of words is the same as one of others.
 func allIn(words, others []word) bool {
 	return !slices.ContainsFunc(words, func(w word) bool {

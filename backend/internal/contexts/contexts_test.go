@@ -496,8 +496,8 @@ func TestContextComesWithWhatAppsAskFor(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", sql, got, want)
 		}
 	}
-	// The website gets none of it.
-	if got := run(f.ben, f.production, "SELECT count(*) FROM companies"); got != nil {
+	// People who write SQL on the website get the same.
+	if got := run(f.ben, f.production, "SELECT count(*) FROM companies"); !slices.Equal(got, []string{"Customer, not found"}) {
 		t.Errorf("got %q", got)
 	}
 	if got := run(auth.WithApp(f.ada, "Claude"), f.warehouse, "SELECT count(*) FROM companies"); got != nil {

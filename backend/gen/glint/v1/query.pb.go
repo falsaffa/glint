@@ -90,7 +90,7 @@ type RunQueryResponse struct {
 	//	*RunQueryResponse_Result
 	//	*RunQueryResponse_Error
 	Outcome isRunQueryResponse_Outcome `protobuf_oneof:"outcome"`
-	// For AI apps, the organization's context for the tables that the SQL reads.
+	// Context for the tables that the SQL reads.
 	Context       []*ContextForTable `protobuf:"bytes,3,rep,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -30,7 +30,7 @@ message RunQueryResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
-  // For AI apps, the organization's context for the tables that the SQL reads.
+  // Context for the tables that the SQL reads.
   repeated ContextForTable context = 3;
 }
 

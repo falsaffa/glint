@@ -18,6 +18,10 @@ export const newMetricPath = (chartId: string) => `/context/new?chart=${chartId}
 /** Where someone adds an entry of their own, which only their AI apps use. */
 export const newOwnPath = '/context/new?for=me';
 
+/** Where an admin defines a word that AI apps looked up, for a connection if it was one's. */
+export const defineWordPath = (word: string, connectionId: string) =>
+  `/context/new?${new URLSearchParams({ word, ...(connectionId && { connection: connectionId }) })}`;
+
 /** Where a person's own entry becomes the organization's, or a suggestion for it. */
 export const shareOwnPath = (id: string) => `/context/new?from=${id}`;
 

@@ -60,6 +60,12 @@ const (
 	// ContextServiceListContextVersionsProcedure is the fully-qualified name of the ContextService's
 	// ListContextVersions RPC.
 	ContextServiceListContextVersionsProcedure = "/glint.v1.ContextService/ListContextVersions"
+	// ContextServiceListMissingContextProcedure is the fully-qualified name of the ContextService's
+	// ListMissingContext RPC.
+	ContextServiceListMissingContextProcedure = "/glint.v1.ContextService/ListMissingContext"
+	// ContextServiceDismissMissingWordProcedure is the fully-qualified name of the ContextService's
+	// DismissMissingWord RPC.
+	ContextServiceDismissMissingWordProcedure = "/glint.v1.ContextService/DismissMissingWord"
 	// ContextServiceCountSegmentProcedure is the fully-qualified name of the ContextService's
 	// CountSegment RPC.
 	ContextServiceCountSegmentProcedure = "/glint.v1.ContextService/CountSegment"
@@ -97,6 +103,13 @@ type ContextServiceClient interface {
 	ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error)
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
+	// ListMissingContext returns the words that AI apps looked up and the
+	// organization hasn't defined, those that most people looked up first. For
+	// admins.
+	ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error)
+	// DismissMissingWord says that a word needs no definition, so that it isn't
+	// listed again. For admins.
+	DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
 	// the table's.
 	CountSegment(context.Context, *connect.Request[v1.CountSegmentRequest]) (*connect.Response[v1.CountSegmentResponse], error)
@@ -167,6 +180,18 @@ func NewContextServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(contextServiceMethods.ByName("ListContextVersions")),
 			connect.WithClientOptions(opts...),
 		),
+		listMissingContext: connect.NewClient[v1.ListMissingContextRequest, v1.ListMissingContextResponse](
+			httpClient,
+			baseURL+ContextServiceListMissingContextProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("ListMissingContext")),
+			connect.WithClientOptions(opts...),
+		),
+		dismissMissingWord: connect.NewClient[v1.DismissMissingWordRequest, v1.DismissMissingWordResponse](
+			httpClient,
+			baseURL+ContextServiceDismissMissingWordProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("DismissMissingWord")),
+			connect.WithClientOptions(opts...),
+		),
 		countSegment: connect.NewClient[v1.CountSegmentRequest, v1.CountSegmentResponse](
 			httpClient,
 			baseURL+ContextServiceCountSegmentProcedure,
@@ -187,6 +212,8 @@ type contextServiceClient struct {
 	saveContext         *connect.Client[v1.SaveContextRequest, v1.SaveContextResponse]
 	forgetContext       *connect.Client[v1.ForgetContextRequest, v1.ForgetContextResponse]
 	listContextVersions *connect.Client[v1.ListContextVersionsRequest, v1.ListContextVersionsResponse]
+	listMissingContext  *connect.Client[v1.ListMissingContextRequest, v1.ListMissingContextResponse]
+	dismissMissingWord  *connect.Client[v1.DismissMissingWordRequest, v1.DismissMissingWordResponse]
 	countSegment        *connect.Client[v1.CountSegmentRequest, v1.CountSegmentResponse]
 }
 
@@ -235,6 +262,16 @@ func (c *contextServiceClient) ListContextVersions(ctx context.Context, req *con
 	return c.listContextVersions.CallUnary(ctx, req)
 }
 
+// ListMissingContext calls glint.v1.ContextService.ListMissingContext.
+func (c *contextServiceClient) ListMissingContext(ctx context.Context, req *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error) {
+	return c.listMissingContext.CallUnary(ctx, req)
+}
+
+// DismissMissingWord calls glint.v1.ContextService.DismissMissingWord.
+func (c *contextServiceClient) DismissMissingWord(ctx context.Context, req *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error) {
+	return c.dismissMissingWord.CallUnary(ctx, req)
+}
+
 // CountSegment calls glint.v1.ContextService.CountSegment.
 func (c *contextServiceClient) CountSegment(ctx context.Context, req *connect.Request[v1.CountSegmentRequest]) (*connect.Response[v1.CountSegmentResponse], error) {
 	return c.countSegment.CallUnary(ctx, req)
@@ -272,6 +309,13 @@ type ContextServiceHandler interface {
 	ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error)
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
+	// ListMissingContext returns the words that AI apps looked up and the
+	// organization hasn't defined, those that most people looked up first. For
+	// admins.
+	ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error)
+	// DismissMissingWord says that a word needs no definition, so that it isn't
+	// listed again. For admins.
+	DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
 	// the table's.
 	CountSegment(context.Context, *connect.Request[v1.CountSegmentRequest]) (*connect.Response[v1.CountSegmentResponse], error)
@@ -338,6 +382,18 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 		connect.WithSchema(contextServiceMethods.ByName("ListContextVersions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	contextServiceListMissingContextHandler := connect.NewUnaryHandler(
+		ContextServiceListMissingContextProcedure,
+		svc.ListMissingContext,
+		connect.WithSchema(contextServiceMethods.ByName("ListMissingContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contextServiceDismissMissingWordHandler := connect.NewUnaryHandler(
+		ContextServiceDismissMissingWordProcedure,
+		svc.DismissMissingWord,
+		connect.WithSchema(contextServiceMethods.ByName("DismissMissingWord")),
+		connect.WithHandlerOptions(opts...),
+	)
 	contextServiceCountSegmentHandler := connect.NewUnaryHandler(
 		ContextServiceCountSegmentProcedure,
 		svc.CountSegment,
@@ -364,6 +420,10 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 			contextServiceForgetContextHandler.ServeHTTP(w, r)
 		case ContextServiceListContextVersionsProcedure:
 			contextServiceListContextVersionsHandler.ServeHTTP(w, r)
+		case ContextServiceListMissingContextProcedure:
+			contextServiceListMissingContextHandler.ServeHTTP(w, r)
+		case ContextServiceDismissMissingWordProcedure:
+			contextServiceDismissMissingWordHandler.ServeHTTP(w, r)
 		case ContextServiceCountSegmentProcedure:
 			contextServiceCountSegmentHandler.ServeHTTP(w, r)
 		default:
@@ -409,6 +469,14 @@ func (UnimplementedContextServiceHandler) ForgetContext(context.Context, *connec
 
 func (UnimplementedContextServiceHandler) ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.ListContextVersions is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.ListMissingContext is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.DismissMissingWord is not implemented"))
 }
 
 func (UnimplementedContextServiceHandler) CountSegment(context.Context, *connect.Request[v1.CountSegmentRequest]) (*connect.Response[v1.CountSegmentResponse], error) {

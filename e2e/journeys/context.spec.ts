@@ -335,6 +335,66 @@ test('an AI app keeps what someone says for their next conversation, until every
   await someone.close();
 });
 
+test('an admin sees a word that AI apps looked up and didn’t find, and defines it', async ({ page, request, data }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request);
+  const words = { defined: madeUpWord(), renamed: madeUpWord(), unneeded: madeUpWord() };
+  const lookUp = () => app.callTool('find_context', { connection_id: data.connectionId, words: Object.values(words) });
+  await lookUp();
+  expect((await lookUp()).isError).toBeFalsy();
+
+  await page.goto('/context');
+  await page.getByText(/^Missing \d+$/).click();
+  const row = (word: string) => page.getByRole('table', { name: 'Missing' }).getByRole('row', { name: word });
+  await expect(row(words.defined)).toContainText('Looked up 2 times by 1 person');
+  await row(words.unneeded).getByRole('button', { name: 'not needed' }).click();
+  await expect(row(words.unneeded)).toHaveCount(0);
+
+  await row(words.defined).getByRole('link', { name: 'Define' }).click();
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(words.defined);
+  await page.getByText('Segment', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order from the South.');
+  await page.getByRole('radio', { name: 'Only on some connections' }).check();
+  await page.getByRole('button', { name: 'Add a condition' }).click();
+  const condition = page.getByRole('group', { name: 'Condition' });
+  await condition.getByRole('combobox', { name: 'Table' }).click();
+  await page.getByRole('option', { name: 'public.orders' }).click();
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("region = 'South'");
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: words.defined })).toBeVisible();
+
+  // The other word means the same. On a phone, the view that's open is the one in sight.
+  const window = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/context?show=missing');
+  await expect(page.getByText(/^Missing \d+$/)).toBeInViewport({ ratio: 0.9 });
+  await page.setViewportSize(window);
+  await expect(row(words.renamed)).toBeVisible();
+  await expect(row(words.defined)).toHaveCount(0);
+  await row(words.renamed).getByRole('button', { name: 'same as' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Definition' }).fill(words.defined);
+  await page.getByRole('option', { name: words.defined }).click();
+  await dialog.getByRole('button', { name: 'Add the name' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row(words.renamed)).toHaveCount(0);
+  const { found } = JSON.parse((await lookUp()).content[0]!.text) as { found: { entries?: { id: string; name: string }[] }[] };
+  expect(found.map(({ entries = [] }) => entries.map(({ name }) => name))).toEqual([[words.defined], [words.defined], []]);
+
+  // Someone who writes SQL is told what's defined about its tables too.
+  const { id } = found[0]!.entries![0]!;
+  await page.goto(`/query/${data.connectionId}`);
+  const run = async (sql: string) => {
+    await page.getByRole('textbox', { name: 'SQL' }).fill(sql);
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+  };
+  const hint = page.getByRole('note', { name: 'Context for these tables' });
+  // Other tests define things about this table too, and only the first few are named.
+  await run('SELECT count(*) FROM orders');
+  await expect(hint).toContainText(/^Glint didn’t find the conditions? for .+ in this SQL/);
+  await call(request, 'ContextService/DeleteContext', { id, version: '2' });
+});
+
 test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 1, name: 'Context', exact: true });
   const place = () =>

@@ -231,25 +231,33 @@ func (s *Service) FindContext(ctx context.Context, req *connect.Request[glintv1.
 		}
 	}
 	res := &glintv1.FindContextResponse{}
-	var returned []Entry
+	var (
+		returned []Entry
+		missing  []string
+	)
 	for _, word := range req.Msg.Words {
 		word = strings.TrimSpace(word)
 		if word == "" || utf8.RuneCountInString(word) > maxNameLength {
 			return nil, invalid("Look up business words, such as “customer”, each on its own.")
 		}
-		out := &glintv1.FoundContext{Word: word, NotDefined: true}
+		out, isApproved := &glintv1.FoundContext{Word: word, NotDefined: true}, false
 		for i, f := range search.Closest(word, named) {
 			e := list[f.Index]
 			if f.Close == search.IsName && e.Type.defines() {
 				out.NotDefined = false
+				isApproved = isApproved || e.OwnerID == ""
 			}
 			if i < maxFound {
 				out.Entries = append(out.Entries, v.summary(e))
 				returned = append(returned, e)
 			}
 		}
+		if !isApproved {
+			missing = append(missing, word)
+		}
 		res.Found = append(res.Found, out)
 	}
+	s.noteMissing(ctx, req.Msg.ConnectionId, missing)
 	res.Connections = v.connections(returned)
 	return connect.NewResponse(res), nil
 }
@@ -602,7 +610,7 @@ func (s *Service) ForTables(ctx context.Context, connectionID string, tables []f
 	return about(list, connectionID, tables, SegmentOf, Note), nil
 }
 
-// ForSQL is what an AI app gets with a query's result. The caller has checked
+// ForSQL is what comes with a query's result. The caller has checked
 // that the user can query the connection.
 func (s *Service) ForSQL(ctx context.Context, connectionID, sql string) ([]*glintv1.ContextForTable, error) {
 	list, err := s.Store.About(ctx, own(ctx), connectionID)

@@ -69,7 +69,7 @@ export type RunQueryResponse = Message<"glint.v1.RunQueryResponse"> & {
   } | { case: undefined; value?: undefined };
 
   /**
-   * For AI apps, the organization's context for the tables that the SQL reads.
+   * Context for the tables that the SQL reads.
    *
    * @generated from field: repeated glint.v1.ContextForTable context = 3;
    */

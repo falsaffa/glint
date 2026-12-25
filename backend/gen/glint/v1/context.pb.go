@@ -2138,6 +2138,265 @@ func (x *ListContextVersionsResponse) GetVersions() []*ContextVersion {
 	return nil
 }
 
+type ListMissingContextRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMissingContextRequest) Reset() {
+	*x = ListMissingContextRequest{}
+	mi := &file_glint_v1_context_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMissingContextRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMissingContextRequest) ProtoMessage() {}
+
+func (x *ListMissingContextRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMissingContextRequest.ProtoReflect.Descriptor instead.
+func (*ListMissingContextRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{30}
+}
+
+// MissingWord is a word that was looked up at least twice in the last 90 days,
+// without a definition for what was going to be queried.
+type MissingWord struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As it was looked up most.
+	Word string `protobuf:"bytes,1,opt,name=word,proto3" json:"word,omitempty"`
+	// Empty if the apps didn't say what they were going to query.
+	ConnectionId string                 `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	People       int32                  `protobuf:"varint,3,opt,name=people,proto3" json:"people,omitempty"`
+	Times        int64                  `protobuf:"varint,4,opt,name=times,proto3" json:"times,omitempty"`
+	LastAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_at,json=lastAt,proto3" json:"last_at,omitempty"`
+	// People's own entries that define it.
+	Own           []*ContextSummary `protobuf:"bytes,6,rep,name=own,proto3" json:"own,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MissingWord) Reset() {
+	*x = MissingWord{}
+	mi := &file_glint_v1_context_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MissingWord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MissingWord) ProtoMessage() {}
+
+func (x *MissingWord) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MissingWord.ProtoReflect.Descriptor instead.
+func (*MissingWord) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *MissingWord) GetWord() string {
+	if x != nil {
+		return x.Word
+	}
+	return ""
+}
+
+func (x *MissingWord) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *MissingWord) GetPeople() int32 {
+	if x != nil {
+		return x.People
+	}
+	return 0
+}
+
+func (x *MissingWord) GetTimes() int64 {
+	if x != nil {
+		return x.Times
+	}
+	return 0
+}
+
+func (x *MissingWord) GetLastAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastAt
+	}
+	return nil
+}
+
+func (x *MissingWord) GetOwn() []*ContextSummary {
+	if x != nil {
+		return x.Own
+	}
+	return nil
+}
+
+type ListMissingContextResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 100.
+	Words []*MissingWord `protobuf:"bytes,1,rep,name=words,proto3" json:"words,omitempty"`
+	// The names of the connections above.
+	Connections   []*ContextConnection `protobuf:"bytes,2,rep,name=connections,proto3" json:"connections,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMissingContextResponse) Reset() {
+	*x = ListMissingContextResponse{}
+	mi := &file_glint_v1_context_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMissingContextResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMissingContextResponse) ProtoMessage() {}
+
+func (x *ListMissingContextResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMissingContextResponse.ProtoReflect.Descriptor instead.
+func (*ListMissingContextResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ListMissingContextResponse) GetWords() []*MissingWord {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
+func (x *ListMissingContextResponse) GetConnections() []*ContextConnection {
+	if x != nil {
+		return x.Connections
+	}
+	return nil
+}
+
+type DismissMissingWordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Word          string                 `protobuf:"bytes,1,opt,name=word,proto3" json:"word,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DismissMissingWordRequest) Reset() {
+	*x = DismissMissingWordRequest{}
+	mi := &file_glint_v1_context_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DismissMissingWordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DismissMissingWordRequest) ProtoMessage() {}
+
+func (x *DismissMissingWordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DismissMissingWordRequest.ProtoReflect.Descriptor instead.
+func (*DismissMissingWordRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *DismissMissingWordRequest) GetWord() string {
+	if x != nil {
+		return x.Word
+	}
+	return ""
+}
+
+type DismissMissingWordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DismissMissingWordResponse) Reset() {
+	*x = DismissMissingWordResponse{}
+	mi := &file_glint_v1_context_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DismissMissingWordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DismissMissingWordResponse) ProtoMessage() {}
+
+func (x *DismissMissingWordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DismissMissingWordResponse.ProtoReflect.Descriptor instead.
+func (*DismissMissingWordResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{34}
+}
+
 type CountSegmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Segment       *ContextSegment        `protobuf:"bytes,1,opt,name=segment,proto3" json:"segment,omitempty"`
@@ -2147,7 +2406,7 @@ type CountSegmentRequest struct {
 
 func (x *CountSegmentRequest) Reset() {
 	*x = CountSegmentRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[30]
+	mi := &file_glint_v1_context_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2159,7 +2418,7 @@ func (x *CountSegmentRequest) String() string {
 func (*CountSegmentRequest) ProtoMessage() {}
 
 func (x *CountSegmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[30]
+	mi := &file_glint_v1_context_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2172,7 +2431,7 @@ func (x *CountSegmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountSegmentRequest.ProtoReflect.Descriptor instead.
 func (*CountSegmentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{30}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CountSegmentRequest) GetSegment() *ContextSegment {
@@ -2192,7 +2451,7 @@ type CountSegmentResponse struct {
 
 func (x *CountSegmentResponse) Reset() {
 	*x = CountSegmentResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[31]
+	mi := &file_glint_v1_context_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2204,7 +2463,7 @@ func (x *CountSegmentResponse) String() string {
 func (*CountSegmentResponse) ProtoMessage() {}
 
 func (x *CountSegmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[31]
+	mi := &file_glint_v1_context_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2217,7 +2476,7 @@ func (x *CountSegmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountSegmentResponse.ProtoReflect.Descriptor instead.
 func (*CountSegmentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{31}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CountSegmentResponse) GetMatching() int64 {
@@ -2386,7 +2645,21 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\fsuggested_by\x18\x06 \x01(\tR\vsuggestedBy\x12\x10\n" +
 	"\x03app\x18\a \x01(\tR\x03app\"S\n" +
 	"\x1bListContextVersionsResponse\x124\n" +
-	"\bversions\x18\x01 \x03(\v2\x18.glint.v1.ContextVersionR\bversions\"I\n" +
+	"\bversions\x18\x01 \x03(\v2\x18.glint.v1.ContextVersionR\bversions\"\x1b\n" +
+	"\x19ListMissingContextRequest\"\xd5\x01\n" +
+	"\vMissingWord\x12\x12\n" +
+	"\x04word\x18\x01 \x01(\tR\x04word\x12#\n" +
+	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x16\n" +
+	"\x06people\x18\x03 \x01(\x05R\x06people\x12\x14\n" +
+	"\x05times\x18\x04 \x01(\x03R\x05times\x123\n" +
+	"\alast_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06lastAt\x12*\n" +
+	"\x03own\x18\x06 \x03(\v2\x18.glint.v1.ContextSummaryR\x03own\"\x88\x01\n" +
+	"\x1aListMissingContextResponse\x12+\n" +
+	"\x05words\x18\x01 \x03(\v2\x15.glint.v1.MissingWordR\x05words\x12=\n" +
+	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"/\n" +
+	"\x19DismissMissingWordRequest\x12\x12\n" +
+	"\x04word\x18\x01 \x01(\tR\x04word\"\x1c\n" +
+	"\x1aDismissMissingWordResponse\"I\n" +
 	"\x13CountSegmentRequest\x122\n" +
 	"\asegment\x18\x01 \x01(\v2\x18.glint.v1.ContextSegmentR\asegment\"H\n" +
 	"\x14CountSegmentResponse\x12\x1a\n" +
@@ -2403,8 +2676,7 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x1aCONTEXT_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17CONTEXT_STATUS_INFERRED\x10\x01\x12\x1c\n" +
 	"\x18CONTEXT_STATUS_CONFIRMED\x10\x02\x12\x1b\n" +
-	"\x17CONTEXT_STATUS_APPROVED\x10\x032\xd8\n" +
-	"\n" +
+	"\x17CONTEXT_STATUS_APPROVED\x10\x032\xa0\r\n" +
 	"\x0eContextService\x12R\n" +
 	"\vFindContext\x12\x1c.glint.v1.FindContextRequest\x1a\x1d.glint.v1.FindContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
@@ -2415,7 +2687,9 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\rDeleteContext\x12\x1e.glint.v1.DeleteContextRequest\x1a\x1f.glint.v1.DeleteContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12T\n" +
 	"\vSaveContext\x12\x1c.glint.v1.SaveContextRequest\x1a\x1d.glint.v1.SaveContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12Z\n" +
 	"\rForgetContext\x12\x1e.glint.v1.ForgetContextRequest\x1a\x1f.glint.v1.ForgetContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12\x92\x01\n" +
-	"\x13ListContextVersions\x12$.glint.v1.ListContextVersionsRequest\x1a%.glint.v1.ListContextVersionsResponse\".\x8a\xb5\x18*\x12(It's for people who review what changed.\x12\xa8\x01\n" +
+	"\x13ListContextVersions\x12$.glint.v1.ListContextVersionsRequest\x1a%.glint.v1.ListContextVersionsResponse\".\x8a\xb5\x18*\x12(It's for people who review what changed.\x12\xa1\x01\n" +
+	"\x12ListMissingContext\x12#.glint.v1.ListMissingContextRequest\x1a$.glint.v1.ListMissingContextResponse\"@\x8a\xb5\x18<\x12:It's for admins, who decide what to define on the website.\x12\xa1\x01\n" +
+	"\x12DismissMissingWord\x12#.glint.v1.DismissMissingWordRequest\x1a$.glint.v1.DismissMissingWordResponse\"@\x8a\xb5\x18<\x12:It's for admins, who decide what to define on the website.\x12\xa8\x01\n" +
 	"\fCountSegment\x12\x1d.glint.v1.CountSegmentRequest\x1a\x1e.glint.v1.CountSegmentResponse\"Y\x8a\xb5\x18U\x12SIt's for trying a condition on the website. AI apps can run the same with RunQuery.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
@@ -2431,7 +2705,7 @@ func file_glint_v1_context_proto_rawDescGZIP() []byte {
 }
 
 var file_glint_v1_context_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_glint_v1_context_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_glint_v1_context_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_glint_v1_context_proto_goTypes = []any{
 	(ContextType)(0),                    // 0: glint.v1.ContextType
 	(ContextStatus)(0),                  // 1: glint.v1.ContextStatus
@@ -2465,19 +2739,24 @@ var file_glint_v1_context_proto_goTypes = []any{
 	(*ListContextVersionsRequest)(nil),  // 29: glint.v1.ListContextVersionsRequest
 	(*ContextVersion)(nil),              // 30: glint.v1.ContextVersion
 	(*ListContextVersionsResponse)(nil), // 31: glint.v1.ListContextVersionsResponse
-	(*CountSegmentRequest)(nil),         // 32: glint.v1.CountSegmentRequest
-	(*CountSegmentResponse)(nil),        // 33: glint.v1.CountSegmentResponse
-	(*ChartFilter)(nil),                 // 34: glint.v1.ChartFilter
-	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
+	(*ListMissingContextRequest)(nil),   // 32: glint.v1.ListMissingContextRequest
+	(*MissingWord)(nil),                 // 33: glint.v1.MissingWord
+	(*ListMissingContextResponse)(nil),  // 34: glint.v1.ListMissingContextResponse
+	(*DismissMissingWordRequest)(nil),   // 35: glint.v1.DismissMissingWordRequest
+	(*DismissMissingWordResponse)(nil),  // 36: glint.v1.DismissMissingWordResponse
+	(*CountSegmentRequest)(nil),         // 37: glint.v1.CountSegmentRequest
+	(*CountSegmentResponse)(nil),        // 38: glint.v1.CountSegmentResponse
+	(*ChartFilter)(nil),                 // 39: glint.v1.ChartFilter
+	(*timestamppb.Timestamp)(nil),       // 40: google.protobuf.Timestamp
 }
 var file_glint_v1_context_proto_depIdxs = []int32{
-	34, // 0: glint.v1.ContextChart.filters:type_name -> glint.v1.ChartFilter
+	39, // 0: glint.v1.ContextChart.filters:type_name -> glint.v1.ChartFilter
 	0,  // 1: glint.v1.ContextInput.type:type_name -> glint.v1.ContextType
 	2,  // 2: glint.v1.ContextInput.segments:type_name -> glint.v1.ContextSegment
 	3,  // 3: glint.v1.ContextInput.charts:type_name -> glint.v1.ContextChart
 	4,  // 4: glint.v1.ContextInput.tables:type_name -> glint.v1.ContextTable
 	5,  // 5: glint.v1.ContextEntry.entry:type_name -> glint.v1.ContextInput
-	35, // 6: glint.v1.ContextEntry.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 6: glint.v1.ContextEntry.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 7: glint.v1.ContextEntry.status:type_name -> glint.v1.ContextStatus
 	0,  // 8: glint.v1.ContextSummary.type:type_name -> glint.v1.ContextType
 	1,  // 9: glint.v1.ContextSummary.status:type_name -> glint.v1.ContextStatus
@@ -2502,34 +2781,42 @@ var file_glint_v1_context_proto_depIdxs = []int32{
 	5,  // 28: glint.v1.SaveContextRequest.input:type_name -> glint.v1.ContextInput
 	6,  // 29: glint.v1.SaveContextResponse.entry:type_name -> glint.v1.ContextEntry
 	5,  // 30: glint.v1.ContextVersion.entry:type_name -> glint.v1.ContextInput
-	35, // 31: glint.v1.ContextVersion.saved_at:type_name -> google.protobuf.Timestamp
+	40, // 31: glint.v1.ContextVersion.saved_at:type_name -> google.protobuf.Timestamp
 	30, // 32: glint.v1.ListContextVersionsResponse.versions:type_name -> glint.v1.ContextVersion
-	2,  // 33: glint.v1.CountSegmentRequest.segment:type_name -> glint.v1.ContextSegment
-	11, // 34: glint.v1.ContextService.FindContext:input_type -> glint.v1.FindContextRequest
-	15, // 35: glint.v1.ContextService.GetContext:input_type -> glint.v1.GetContextRequest
-	17, // 36: glint.v1.ContextService.ListContext:input_type -> glint.v1.ListContextRequest
-	19, // 37: glint.v1.ContextService.CreateContext:input_type -> glint.v1.CreateContextRequest
-	21, // 38: glint.v1.ContextService.UpdateContext:input_type -> glint.v1.UpdateContextRequest
-	23, // 39: glint.v1.ContextService.DeleteContext:input_type -> glint.v1.DeleteContextRequest
-	25, // 40: glint.v1.ContextService.SaveContext:input_type -> glint.v1.SaveContextRequest
-	27, // 41: glint.v1.ContextService.ForgetContext:input_type -> glint.v1.ForgetContextRequest
-	29, // 42: glint.v1.ContextService.ListContextVersions:input_type -> glint.v1.ListContextVersionsRequest
-	32, // 43: glint.v1.ContextService.CountSegment:input_type -> glint.v1.CountSegmentRequest
-	12, // 44: glint.v1.ContextService.FindContext:output_type -> glint.v1.FindContextResponse
-	16, // 45: glint.v1.ContextService.GetContext:output_type -> glint.v1.GetContextResponse
-	18, // 46: glint.v1.ContextService.ListContext:output_type -> glint.v1.ListContextResponse
-	20, // 47: glint.v1.ContextService.CreateContext:output_type -> glint.v1.CreateContextResponse
-	22, // 48: glint.v1.ContextService.UpdateContext:output_type -> glint.v1.UpdateContextResponse
-	24, // 49: glint.v1.ContextService.DeleteContext:output_type -> glint.v1.DeleteContextResponse
-	26, // 50: glint.v1.ContextService.SaveContext:output_type -> glint.v1.SaveContextResponse
-	28, // 51: glint.v1.ContextService.ForgetContext:output_type -> glint.v1.ForgetContextResponse
-	31, // 52: glint.v1.ContextService.ListContextVersions:output_type -> glint.v1.ListContextVersionsResponse
-	33, // 53: glint.v1.ContextService.CountSegment:output_type -> glint.v1.CountSegmentResponse
-	44, // [44:54] is the sub-list for method output_type
-	34, // [34:44] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	40, // 33: glint.v1.MissingWord.last_at:type_name -> google.protobuf.Timestamp
+	7,  // 34: glint.v1.MissingWord.own:type_name -> glint.v1.ContextSummary
+	33, // 35: glint.v1.ListMissingContextResponse.words:type_name -> glint.v1.MissingWord
+	13, // 36: glint.v1.ListMissingContextResponse.connections:type_name -> glint.v1.ContextConnection
+	2,  // 37: glint.v1.CountSegmentRequest.segment:type_name -> glint.v1.ContextSegment
+	11, // 38: glint.v1.ContextService.FindContext:input_type -> glint.v1.FindContextRequest
+	15, // 39: glint.v1.ContextService.GetContext:input_type -> glint.v1.GetContextRequest
+	17, // 40: glint.v1.ContextService.ListContext:input_type -> glint.v1.ListContextRequest
+	19, // 41: glint.v1.ContextService.CreateContext:input_type -> glint.v1.CreateContextRequest
+	21, // 42: glint.v1.ContextService.UpdateContext:input_type -> glint.v1.UpdateContextRequest
+	23, // 43: glint.v1.ContextService.DeleteContext:input_type -> glint.v1.DeleteContextRequest
+	25, // 44: glint.v1.ContextService.SaveContext:input_type -> glint.v1.SaveContextRequest
+	27, // 45: glint.v1.ContextService.ForgetContext:input_type -> glint.v1.ForgetContextRequest
+	29, // 46: glint.v1.ContextService.ListContextVersions:input_type -> glint.v1.ListContextVersionsRequest
+	32, // 47: glint.v1.ContextService.ListMissingContext:input_type -> glint.v1.ListMissingContextRequest
+	35, // 48: glint.v1.ContextService.DismissMissingWord:input_type -> glint.v1.DismissMissingWordRequest
+	37, // 49: glint.v1.ContextService.CountSegment:input_type -> glint.v1.CountSegmentRequest
+	12, // 50: glint.v1.ContextService.FindContext:output_type -> glint.v1.FindContextResponse
+	16, // 51: glint.v1.ContextService.GetContext:output_type -> glint.v1.GetContextResponse
+	18, // 52: glint.v1.ContextService.ListContext:output_type -> glint.v1.ListContextResponse
+	20, // 53: glint.v1.ContextService.CreateContext:output_type -> glint.v1.CreateContextResponse
+	22, // 54: glint.v1.ContextService.UpdateContext:output_type -> glint.v1.UpdateContextResponse
+	24, // 55: glint.v1.ContextService.DeleteContext:output_type -> glint.v1.DeleteContextResponse
+	26, // 56: glint.v1.ContextService.SaveContext:output_type -> glint.v1.SaveContextResponse
+	28, // 57: glint.v1.ContextService.ForgetContext:output_type -> glint.v1.ForgetContextResponse
+	31, // 58: glint.v1.ContextService.ListContextVersions:output_type -> glint.v1.ListContextVersionsResponse
+	34, // 59: glint.v1.ContextService.ListMissingContext:output_type -> glint.v1.ListMissingContextResponse
+	36, // 60: glint.v1.ContextService.DismissMissingWord:output_type -> glint.v1.DismissMissingWordResponse
+	38, // 61: glint.v1.ContextService.CountSegment:output_type -> glint.v1.CountSegmentResponse
+	50, // [50:62] is the sub-list for method output_type
+	38, // [38:50] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_context_proto_init() }
@@ -2545,7 +2832,7 @@ func file_glint_v1_context_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_context_proto_rawDesc), len(file_glint_v1_context_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   32,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

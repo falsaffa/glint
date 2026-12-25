@@ -29,6 +29,15 @@ export interface QueryFailure {
   at: { line: number; column: number } | null;
 }
 
+/** Something the organization, or the user, has defined about a table that the SQL reads. */
+export interface TableContext {
+  id: string;
+  name: string;
+  meaning: string;
+  /** Whether it's a condition that Glint looked for in the SQL and didn't find. */
+  notFound: boolean;
+}
+
 type Outcome =
   | {
       kind: 'result';
@@ -37,6 +46,8 @@ type Outcome =
       /** The SQL that produced it, which may have changed since. */
       sql: string;
       result: QueryResult;
+      /** Only for SQL from the editor, not for a saved chart run as it is. */
+      context: TableContext[];
     }
   | { kind: 'failure'; failure: QueryFailure }
   | { kind: 'cancelled' };
@@ -265,6 +276,17 @@ export const runQuery = createAsyncThunk(
     }
     try {
       const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
+      let context: TableContext[] = [];
+      const runFromEditor = async () => {
+        const answer = await queryClient.runQuery(request, { signal });
+        context = (answer.context ?? []).map(({ id, name, meaning, conditionNotFound }) => ({
+          id,
+          name,
+          meaning,
+          notFound: conditionNotFound,
+        }));
+        return answer;
+      };
       const { outcome } = chart
         ? await chartClient.runChart({ chartId: chart.id, filters: chart.filters }, { signal })
         : dashboardChart
@@ -276,7 +298,7 @@ export const runQuery = createAsyncThunk(
               },
               { signal },
             )
-          : await queryClient.runQuery(request, { signal });
+          : await runFromEditor();
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
@@ -289,6 +311,7 @@ export const runQuery = createAsyncThunk(
             truncated,
             durationMs: Number(durationMs),
           },
+          context,
         };
       }
       if (outcome.case === 'error') {
@@ -498,7 +521,7 @@ const querySlice = createSlice({
         },
       };
       if (result && connectionId) {
-        state.outcome = { kind: 'result', id: 'dashboard', sql, result };
+        state.outcome = { kind: 'result', id: 'dashboard', sql, result, context: [] };
         state.ranOn = connectionId;
       }
       state.editing = { dashboardId, chartId, original: editorSnapshot(state), opened: payload.opened ?? false };

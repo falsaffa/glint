@@ -65,6 +65,17 @@ service ContextService {
   rpc ListContextVersions(ListContextVersionsRequest) returns (ListContextVersionsResponse) {
     option (mcp) = {hidden_because: "It's for people who review what changed."};
   }
+  // ListMissingContext returns the words that AI apps looked up and the
+  // organization hasn't defined, those that most people looked up first. For
+  // admins.
+  rpc ListMissingContext(ListMissingContextRequest) returns (ListMissingContextResponse) {
+    option (mcp) = {hidden_because: "It's for admins, who decide what to define on the website."};
+  }
+  // DismissMissingWord says that a word needs no definition, so that it isn't
+  // listed again. For admins.
+  rpc DismissMissingWord(DismissMissingWordRequest) returns (DismissMissingWordResponse) {
+    option (mcp) = {hidden_because: "It's for admins, who decide what to define on the website."};
+  }
   // CountSegment counts the rows that a segment's condition matches, and all of
   // the table's.
   rpc CountSegment(CountSegmentRequest) returns (CountSegmentResponse) {
@@ -366,6 +377,35 @@ message ContextVersion {
 message ListContextVersionsResponse {
   repeated ContextVersion versions = 1;
 }
+
+message ListMissingContextRequest {}
+
+// MissingWord is a word that was looked up at least twice in the last 90 days,
+// without a definition for what was going to be queried.
+message MissingWord {
+  // As it was looked up most.
+  string word = 1;
+  // Empty if the apps didn't say what they were going to query.
+  string connection_id = 2;
+  int32 people = 3;
+  int64 times = 4;
+  google.protobuf.Timestamp last_at = 5;
+  // People's own entries that define it.
+  repeated ContextSummary own = 6;
+}
+
+message ListMissingContextResponse {
+  // At most 100.
+  repeated MissingWord words = 1;
+  // The names of the connections above.
+  repeated ContextConnection connections = 2;
+}
+
+message DismissMissingWordRequest {
+  string word = 1;
+}
+
+message DismissMissingWordResponse {}
 
 message CountSegmentRequest {
   ContextSegment segment = 1;

@@ -44,6 +44,8 @@ const api = vi.hoisted(() => ({
   declineSuggestion: vi.fn(),
   withdrawSuggestion: vi.fn(),
   getContextGuide: vi.fn(),
+  listMissingContext: vi.fn(),
+  dismissMissingWord: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({
   connectionClient: api,
@@ -135,6 +137,7 @@ beforeEach(() => {
   api.getSchema.mockResolvedValue({ tables: [{ schema: 'public', name: 'companies' }, { schema: 'public', name: 'orders' }] });
   api.findFilters.mockResolvedValue({ targets: [], unreadable: '' });
   api.listFolders.mockResolvedValue({ folders: [] });
+  api.listMissingContext.mockResolvedValue({ words: [], connections: [] });
   api.listContextVersions.mockResolvedValue({ versions: [] });
   api.listSuggestions.mockResolvedValue({ suggestions: [] });
   api.listAffectedCharts.mockResolvedValue({ charts: [], hidden: 0 });
@@ -639,6 +642,74 @@ test('its owner deletes an entry, and sees when the organization’s is used ins
   await waitFor(() => expect(router.state.location.search).toBe('?show=mine'));
   expect(api.forgetContext).toHaveBeenCalledWith({ id: 'p1' });
   expect(api.deleteContext).not.toHaveBeenCalled();
+});
+
+const missingWords = {
+  words: [
+    { word: 'churn', connectionId: 'c2', people: 4, times: 14n, own: [{ ...ownSummary, mine: false }, { ...ownSummary, id: 'p2', owner: 'Cy', mine: false }] },
+    { word: 'client', connectionId: '', people: 1, times: 2n, own: [] },
+  ],
+  connections: [{ id: 'c2', name: 'Warehouse' }],
+};
+
+test('admins see the words that nobody has defined, and define one', async () => {
+  api.listContext.mockResolvedValue({ entries: summaries, connections: names });
+  api.listMissingContext.mockResolvedValue(missingWords);
+  api.createContext.mockResolvedValue({ entry: { id: 'e9' } });
+  api.getContext.mockResolvedValue({ entries: [], connections: [] });
+  const { router } = await render('/context');
+  fireEvent.click(await screen.findByRole('radio', { name: 'Missing 2' }));
+  const [churn, client] = within(await screen.findByRole('table', { name: 'Missing' })).getAllByRole('row');
+  expect(churn!.textContent).toContain('Warehouse · Looked up 14 times by 4 people');
+  expect(within(churn!).getByRole('link', { name: 'Cy' }).getAttribute('href')).toBe('/context/p2');
+  expect(client!.textContent).toContain('Looked up 2 times by 1 person');
+
+  fireEvent.click(screen.getByRole('link', { name: 'Define churn' }));
+  expect(((await screen.findByLabelText('Name')) as HTMLInputElement).value).toBe('churn');
+  fireEvent.change(screen.getByLabelText('Meaning'), { target: { value: 'A customer who left.' } });
+  // Where it applies is still theirs to say, with the connection ready.
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  expect(await screen.findByText(/Choose where it applies/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Only on some connections' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/e9'));
+  expect(api.createContext.mock.calls[0]![0]).toMatchObject({ input: { name: 'churn', everywhere: false, connectionIds: ['c2'] } });
+});
+
+test('a missing word becomes another name of an entry, or isn’t needed', async () => {
+  api.listContext.mockResolvedValue({ entries: [summary('e1', { ...customer, status: ContextStatus.APPROVED })], connections: names });
+  api.listMissingContext.mockResolvedValueOnce(missingWords).mockResolvedValueOnce({ ...missingWords, words: missingWords.words.slice(0, 1) });
+  api.getContext.mockResolvedValue(opened(customer));
+  api.updateContext.mockResolvedValue({});
+  api.dismissMissingWord.mockResolvedValue({});
+  await render('/context?show=missing');
+  fireEvent.click(await screen.findByRole('button', { name: 'client is the same as…' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'What is “client” the same as?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Add the name' }));
+  expect(await dialog.findByText('Choose what it’s the same as.')).toBeTruthy();
+  fireEvent.click(dialog.getByRole('combobox', { name: 'Definition' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Customer (Segment)' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Add the name' }));
+  await waitFor(() => expect(screen.queryByText('client')).toBeNull());
+  // The rest of the entry goes along, its SQL too.
+  expect(api.updateContext.mock.calls[0]![0]).toMatchObject({
+    id: 'e1',
+    version: 3n,
+    input: { name: 'Customer', otherNames: ['client', 'client'], segments: customer.segments },
+  });
+
+  api.listMissingContext.mockResolvedValue({ words: [], connections: [] });
+  fireEvent.click(screen.getByRole('button', { name: 'churn is not needed' }));
+  expect(await screen.findByText('Nothing is missing.')).toBeTruthy();
+  expect(api.dismissMissingWord).toHaveBeenCalledWith({ word: 'churn' });
+});
+
+test('only admins see what’s missing', async () => {
+  api.listContext.mockResolvedValue({ entries: summaries, connections: names });
+  await render('/context?show=missing', Role.EDITOR);
+  await screen.findByRole('radio', { name: 'Organization' });
+  expect(screen.queryByRole('radio', { name: /Missing/ })).toBeNull();
+  expect(api.listMissingContext).not.toHaveBeenCalled();
 });
 
 test('admins see everyone’s, and can add one for all but not change it', async () => {

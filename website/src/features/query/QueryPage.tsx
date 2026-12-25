@@ -43,6 +43,7 @@ import { useRecordOpened } from '../search/useRecordOpened';
 import { ChartDescription, ChartHeading } from './ChartHeading';
 import type { EditableSql } from './ChartPanels';
 import { ConnectionPanel } from './ConnectionPanel';
+import { ContextHint } from './ContextHint';
 import { LeaveGuard } from './LeaveGuard';
 import {
   chartOpened,
@@ -598,6 +599,7 @@ export function Workspace({
                 />
               )}
             </Box>
+            {!otherDatabase && <ContextHint />}
           </Stack>
         </Splitter.Pane>
       </Splitter>

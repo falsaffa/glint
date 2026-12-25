@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func TestGroupSame(t *testing.T) {
+	phrases := []string{"churn", "Churns", "customer", "paying customer", "custmers", "order", "border", "?!", "?!"}
+	if got, want := GroupSame(phrases), []int{0, 0, 2, 3, 2, 5, 6, 7, 8}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestClosest(t *testing.T) {
 	list := []Named{
 		{Names: []string{"Customer", "client", "account"}, Description: "A company that pays us now."},

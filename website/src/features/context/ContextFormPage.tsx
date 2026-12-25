@@ -64,7 +64,8 @@ interface Opened {
  * Adds an entry at /context/new, or changes one at /context/{id}/edit. For the
  * organization's, only admins save it: from anyone else, it's a suggestion. With
  * ?for=me, it's the user's own, and ?from={id} makes someone's own entry the
- * organization's. At /context/suggestions/{id}/edit, an admin changes a
+ * organization's. ?word= and ?connection= start with a word that was looked up
+ * and not found. At /context/suggestions/{id}/edit, an admin changes a
  * suggestion and approves it.
  */
 export function ContextFormPage() {
@@ -74,11 +75,13 @@ export function ContextFormPage() {
   const chartId = search.get('chart');
   const fromId = search.get('from');
   const isForMe = search.get('for') === 'me';
+  const word = search.get('word');
+  const connectionId = search.get('connection');
   const isAdmin = useRole() === 'admin';
   const { items, error: connectionsError } = useConnections();
   const [opened, setOpened] = useState<{ key: string; form: Opened } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const key = [suggestionId, entryId, chartId, fromId, isForMe, isAdmin].join(' ');
+  const key = [suggestionId, entryId, chartId, fromId, isForMe, word, connectionId, isAdmin].join(' ');
 
   useEffect(() => {
     if (suggestionId && !isAdmin) {
@@ -89,13 +92,13 @@ export function ContextFormPage() {
       ? openSuggestion(suggestionId, opening.signal)
       : entryId
         ? openEntry(entryId, isAdmin, opening.signal)
-        : openNew({ chartId, fromId, isForMe }, isAdmin, opening.signal);
+        : openNew({ chartId, fromId, isForMe, word, connectionId }, isAdmin, opening.signal);
     open.then(
       (form) => !opening.signal.aborted && setOpened({ key, form }),
       (problem: unknown) => !opening.signal.aborted && setError(problem instanceof Missing ? problem.message : errorMessage(problem)),
     );
     return () => opening.abort();
-  }, [suggestionId, entryId, chartId, fromId, isForMe, isAdmin, key]);
+  }, [suggestionId, entryId, chartId, fromId, isForMe, word, connectionId, isAdmin, key]);
 
   if (suggestionId && !isAdmin) {
     return <Navigate to={suggestionPath(suggestionId)} replace />;
@@ -125,9 +128,12 @@ interface Start {
   chartId: string | null;
   fromId: string | null;
   isForMe: boolean;
+  /** A word that was looked up and not found, and where. */
+  word: string | null;
+  connectionId: string | null;
 }
 
-async function openNew({ chartId, fromId, isForMe }: Start, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+async function openNew({ chartId, fromId, isForMe, word, connectionId }: Start, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
   if (fromId) {
     return openShared(fromId, isAdmin, signal);
   }
@@ -139,7 +145,11 @@ async function openNew({ chartId, fromId, isForMe }: Start, isAdmin: boolean, si
     }
     startsAs = metricFrom(chart);
   }
-  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, back: isForMe ? '/context?show=mine' : '/context' };
+  if (word) {
+    // Whether it applies only there is still theirs to say.
+    startsAs = { ...startsAs, name: word, connectionIds: connectionId ? [connectionId] : [] };
+  }
+  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, back: isForMe ? '/context?show=mine' : word ? '/context?show=missing' : '/context' };
   if (isForMe) {
     return {
       ...common,

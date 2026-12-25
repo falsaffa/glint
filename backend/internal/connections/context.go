@@ -11,15 +11,14 @@ import (
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
-	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 )
 
 // Context is what the organization's words mean, which AI apps get along with
-// schemas and results. contexts.Service is one. Each answer has only what the
-// user may see.
+// connections and schemas, and everyone with a query's result. contexts.Service
+// is one. Each answer has only what the user may see.
 type Context interface {
 	// Overview is what to know before querying anything.
 	Overview(ctx context.Context) (*glintv1.ContextOverview, error)
@@ -30,10 +29,10 @@ type Context interface {
 	ForSQL(ctx context.Context, connectionID, sql string) ([]*glintv1.ContextForTable, error)
 }
 
-// ContextForSQL is what an AI app gets with a query's result. The website gets
-// nothing. The query has already run, so a problem here is only logged.
+// ContextForSQL is what comes with a query's result. The query has already run,
+// so a problem here is only logged.
 func ContextForSQL(ctx context.Context, c Context, connectionID, sql string) []*glintv1.ContextForTable {
-	if c == nil || !auth.FromApp(ctx) {
+	if c == nil {
 		return nil
 	}
 	out, err := c.ForSQL(ctx, connectionID, sql)

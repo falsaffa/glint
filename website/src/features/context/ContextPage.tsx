@@ -1,12 +1,12 @@
-import { Alert, Badge, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { Alert, Badge, Box, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Glow } from '../../components/Glow';
 import { SearchIcon } from '../../components/icons';
-import { ContextStatus, ContextType, type ContextSummary } from '../../gen/glint/v1/context_pb';
+import { ContextStatus, ContextType, type ContextSummary, type MissingWord } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
 import {
@@ -24,17 +24,21 @@ import {
   type EntryType,
 } from './entries';
 import { GuideDialog } from './GuideDialog';
+import { MissingList } from './MissingList';
 import { SuggestionList } from './SuggestionList';
 
 /**
  * What the organization's words mean, at /context, for everyone. Admins add and
  * change it, and others suggest. Mine has what only the user's AI apps use, and
- * admins can see everyone's.
+ * admins can see everyone's, and what AI apps looked up that nobody has defined.
  */
 export function ContextPage() {
   const isAdmin = useRole() === 'admin';
   const [entries, setEntries] = useState<ContextSummary[] | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [missing, setMissing] = useState<MissingWord[]>([]);
+  /** Goes up to load everything again, after a word was dealt with. */
+  const [load, setLoad] = useState(0);
   const [names, setNames] = useState<ConnectionNames>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -44,16 +48,21 @@ export function ContextPage() {
   useEffect(() => {
     const loading = new AbortController();
     const { signal } = loading;
-    Promise.all([contextClient.listContext({}, { signal }), suggestionClient.listSuggestions({}, { signal })]).then(
-      ([{ entries, connections }, { suggestions }]) => {
+    Promise.all([
+      contextClient.listContext({}, { signal }),
+      suggestionClient.listSuggestions({}, { signal }),
+      isAdmin ? contextClient.listMissingContext({}, { signal }) : null,
+    ]).then(
+      ([{ entries, connections }, { suggestions }, missing]) => {
         setEntries(entries);
-        setNames(namesOf(connections));
+        setNames(namesOf([...connections, ...(missing?.connections ?? [])]));
         setSuggestions(suggestions);
+        setMissing(missing?.words ?? []);
       },
       (problem: unknown) => !signal.aborted && setError(errorMessage(problem)),
     );
     return () => loading.abort();
-  }, []);
+  }, [isAdmin, load]);
 
   const organizations = entries?.filter((entry) => !isOwn(entry)) ?? [];
   const mine = entries?.filter((entry) => isOwn(entry) && entry.mine) ?? [];
@@ -70,7 +79,21 @@ export function ContextPage() {
     ...(isAdmin || suggestions.length > 0 || suggesting
       ? [{ value: 'suggestions', label: counted(isAdmin ? 'To review' : 'Your suggestions', suggestions.length) }]
       : []),
+    ...(isAdmin ? [{ value: 'missing', label: counted('Missing', missing.length) }] : []),
   ];
+
+  // On a phone, the chosen one can be past the edge.
+  const tabs = useRef<HTMLDivElement>(null);
+  const loaded = entries !== null;
+  useEffect(() => {
+    const box = tabs.current;
+    const chosen = box?.querySelector<HTMLElement>('label[data-active]');
+    if (box && chosen) {
+      const { left, right } = chosen.getBoundingClientRect();
+      const edges = box.getBoundingClientRect();
+      box.scrollLeft += Math.max(0, right - edges.right) + Math.min(0, left - edges.left);
+    }
+  }, [view, loaded]);
 
   const add = (
     <Button component={Link} to={view === 'mine' ? newOwnPath : '/context/new'} size="lg" radius="xl" flex="none">
@@ -141,12 +164,15 @@ export function ContextPage() {
         {entries && (
           <>
             <Group justify="space-between" gap="sm">
-              <SegmentedControl
-                aria-label="Show"
-                data={views}
-                value={view}
-                onChange={(show) => setSearch(show === 'organization' && !(empty && suggestions.length > 0) ? {} : { show }, { replace: true })}
-              />
+              {/* A phone is too narrow for all of an admin's. */}
+              <Box ref={tabs} maw="100%" style={{ overflowX: 'auto' }}>
+                <SegmentedControl
+                  aria-label="Show"
+                  data={views}
+                  value={view}
+                  onChange={(show) => setSearch(show === 'organization' && !(empty && suggestions.length > 0) ? {} : { show }, { replace: true })}
+                />
+              </Box>
               {(suggesting || (view === 'organization' && !empty)) && setUp}
             </Group>
             {suggesting && (
@@ -159,6 +185,14 @@ export function ContextPage() {
             {view === 'organization' && !empty && <EntryList entries={organizations} names={names} text={text} />}
             {view === 'mine' && <Mine entries={mine} names={names} text={text} />}
             {view === 'everyones' && isAdmin && <Everyones text={text} />}
+            {view === 'missing' && isAdmin && (
+              <MissingList
+                words={missing.filter(({ word }) => hasWords([word], text))}
+                definitions={organizations}
+                names={names}
+                onDone={() => setLoad((n) => n + 1)}
+              />
+            )}
           </>
         )}
       </Stack>
