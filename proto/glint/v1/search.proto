@@ -10,9 +10,9 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // SearchService finds what people made in Glint, wherever it is. It only ever
 // returns what the user can see.
 service SearchService {
-  // Search finds folders, charts, and dashboards by name, description, or
-  // folder, and dashboards by the titles of their charts and by their text
-  // too. It allows for typos. The best matches come first. Without a query, it
+  // Search finds folders, charts, dashboards, and documents by name,
+  // description, or folder, and dashboards and documents by the titles of
+  // their charts and by their text too. It allows for typos. The best matches come first. Without a query, it
   // returns what changed most recently.
   rpc Search(SearchRequest) returns (SearchResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
@@ -40,11 +40,12 @@ enum SearchKind {
   SEARCH_KIND_CHART = 1;
   SEARCH_KIND_DASHBOARD = 2;
   SEARCH_KIND_FOLDER = 3;
+  SEARCH_KIND_DOCUMENT = 4;
 }
 
 message SearchResult {
   SearchKind kind = 1;
-  // The chart's, dashboard's, or folder's ID.
+  // The chart's, dashboard's, document's, or folder's ID.
   string id = 2;
   string name = 3;
   // A chart config's type, such as "series". Empty for anything else.
@@ -56,16 +57,17 @@ message SearchResult {
   google.protobuf.Timestamp updated_at = 7;
   // The part of the description that matched, if the name didn't.
   string description_match = 8;
-  // The title of the chart on a dashboard that matched best, if the
-  // dashboard's name didn't.
+  // The title of the chart on a dashboard or in a document that matched
+  // best, if its name didn't.
   string chart_match = 9;
-  // How many more of the dashboard's charts matched.
+  // How many more of its charts matched.
   int32 more_chart_matches = 10;
   // The pieces of text that matched, as they're written in the name,
   // description_match, chart_match, or text_match.
   repeated string matched_text = 11;
-  // The part of a dashboard's text that matched, without its Markdown marks,
-  // or of a chart's highlight's label or note, if the name didn't.
+  // The part of a dashboard's or document's text that matched, or of a
+  // document chart's caption, without Markdown marks, or of a chart's
+  // highlight's label or note, if the name didn't.
   string text_match = 12;
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/search"
@@ -65,7 +66,7 @@ func methods[T any]() []string {
 	return out
 }
 
-// Every method on folders, charts, and dashboards is refused to a user with no
+// Every method on folders, charts, dashboards, and documents is refused to a user with no
 // access to what it names. Adding a method fails this test until it's listed.
 func TestEveryMethodChecksAccess(t *testing.T) {
 	ctx := t.Context()
@@ -102,6 +103,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	address, _ := url.Parse("https://glint.example")
 	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
 	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
+	doc := &documents.Service{Store: documents.NewStore(pool), Targets: runner{t, &granted}}
 	all := &content.Service{Folders: f.Store, Charts: c.Store}
 	find := &search.Service{Store: search.NewStore(pool)}
 
@@ -133,6 +135,17 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	dashboard := madeDashboard.Msg.Dashboard
+	documentInput := &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{
+		{Content: &glintv1.DocumentBlock_Text{Text: &glintv1.DocumentText{Markdown: "They rose on **December 14**."}}},
+		{Content: &glintv1.DocumentBlock_Row{Row: &glintv1.FigureRow{Height: 360, Split: 6, Figures: []*glintv1.Figure{{
+			Content: &glintv1.Figure_Chart{Chart: &glintv1.DocumentChart{Title: "Refunds", Sql: "SELECT 1", Config: dashboardInput.Charts[0].Config}},
+		}}}}},
+	}}
+	madeDocument, err := doc.CreateDocument(ada, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: finance, Input: documentInput}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := madeDocument.Msg.Document
 
 	// Somewhere Ben could otherwise put things, to tell a refusal from a bad request.
 	list, err := f.ListFolders(ben, connect.NewRequest(&glintv1.ListFoldersRequest{}))
@@ -352,6 +365,40 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 			return err
 		},
 
+		// Documents.
+		"GetDocument": func() error {
+			_, err := doc.GetDocument(ben, connect.NewRequest(&glintv1.GetDocumentRequest{Id: document.Id}))
+			return err
+		},
+		"CreateDocument": func() error {
+			_, err := doc.CreateDocument(ben, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: finance, Input: documentInput}))
+			return err
+		},
+		"UpdateDocument": func() error {
+			_, err := doc.UpdateDocument(ben, connect.NewRequest(&glintv1.UpdateDocumentRequest{Id: document.Id, Version: document.Version, Input: documentInput, Overwrite: true}))
+			return err
+		},
+		"RenameDocument": func() error {
+			_, err := doc.RenameDocument(ben, connect.NewRequest(&glintv1.RenameDocumentRequest{Id: document.Id, Name: "Mine"}))
+			return err
+		},
+		"MoveDocument": func() error {
+			_, err := doc.MoveDocument(ben, connect.NewRequest(&glintv1.MoveDocumentRequest{Id: document.Id, FolderId: mine}))
+			return err
+		},
+		"DeleteDocument": func() error {
+			_, err := doc.DeleteDocument(ben, connect.NewRequest(&glintv1.DeleteDocumentRequest{Id: document.Id}))
+			return err
+		},
+		"GetDocumentGrants": func() error {
+			_, err := doc.GetDocumentGrants(ben, connect.NewRequest(&glintv1.GetDocumentGrantsRequest{DocumentId: document.Id}))
+			return err
+		},
+		"SetDocumentGrants": func() error {
+			_, err := doc.SetDocumentGrants(ben, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: document.Id, Grants: bensChartGrant}))
+			return err
+		},
+
 		// Content, for the Admin role whatever folders grant.
 		"ListContentFolders": func() error {
 			_, err := all.ListContentFolders(ben, connect.NewRequest(&glintv1.ListContentFoldersRequest{}))
@@ -375,6 +422,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	names = append(names, methods[glintv1connect.FolderServiceHandler]()...)
 	names = append(names, methods[glintv1connect.ChartServiceHandler]()...)
 	names = append(names, methods[glintv1connect.DashboardServiceHandler]()...)
+	names = append(names, methods[glintv1connect.DocumentServiceHandler]()...)
 	names = append(names, methods[glintv1connect.ContentServiceHandler]()...)
 	names = append(names, methods[glintv1connect.SearchServiceHandler]()...)
 	for _, name := range names {

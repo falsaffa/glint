@@ -111,24 +111,41 @@ func (s *Service) ListCharts(ctx context.Context, req *connect.Request[glintv1.L
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("list charts", folders.ErrNotFound)
 	}
-	list, dashboards, err := s.Store.List(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId)
+	contents, err := s.Store.List(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId)
 	if err != nil {
 		return nil, fail("list charts", err)
 	}
 	res := &glintv1.ListChartsResponse{}
-	for _, c := range list {
-		res.Charts = append(res.Charts, &glintv1.ChartSummary{
+	res.Charts, res.Dashboards, res.Documents = ContentsToProto(contents)
+	return connect.NewResponse(res), nil
+}
+
+// ContentsToProto writes what's in a folder for the API.
+func ContentsToProto(c Contents) ([]*glintv1.ChartSummary, []*glintv1.DashboardSummary, []*glintv1.DocumentSummary) {
+	var (
+		list       []*glintv1.ChartSummary
+		dashboards []*glintv1.DashboardSummary
+		documents  []*glintv1.DocumentSummary
+	)
+	for _, c := range c.Charts {
+		list = append(list, &glintv1.ChartSummary{
 			Id: c.ID, FolderId: c.FolderID, Name: c.Name, Description: c.Description, Type: c.Type,
 			UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
 		})
 	}
-	for _, d := range dashboards {
-		res.Dashboards = append(res.Dashboards, &glintv1.DashboardSummary{
+	for _, d := range c.Dashboards {
+		dashboards = append(dashboards, &glintv1.DashboardSummary{
 			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount, TextCount: d.TextCount,
 			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 		})
 	}
-	return connect.NewResponse(res), nil
+	for _, d := range c.Documents {
+		documents = append(documents, &glintv1.DocumentSummary{
+			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount,
+			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
+		})
+	}
+	return list, dashboards, documents
 }
 
 func (s *Service) CreateChart(ctx context.Context, req *connect.Request[glintv1.CreateChartRequest]) (*connect.Response[glintv1.CreateChartResponse], error) {

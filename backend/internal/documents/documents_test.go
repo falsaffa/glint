@@ -1,0 +1,526 @@
+package documents_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/documents"
+	"github.com/falsaffa/glint/backend/internal/filters"
+	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/search"
+	"github.com/falsaffa/glint/backend/internal/testdb"
+	"github.com/falsaffa/glint/backend/migrations"
+)
+
+type fixture struct {
+	*documents.Service
+	charts  *charts.Service
+	folders *folders.Service
+	search  *search.Service
+	pool    *pgxpool.Pool
+}
+
+// finder finds the conditions in SQL, as the real one does without a schema.
+type finder struct{}
+
+func (finder) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
+	return filters.Find(filters.Postgres, sql, nil), nil
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	ctx := t.Context()
+	pool, err := database.Open(ctx, testdb.New(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
+		t.Fatal(err)
+	}
+	return &fixture{
+		Service: &documents.Service{Store: documents.NewStore(pool), Targets: finder{}},
+		charts:  &charts.Service{Store: charts.NewStore(pool)},
+		folders: &folders.Service{Store: folders.NewStore(pool)},
+		search:  &search.Service{Store: search.NewStore(pool)},
+		pool:    pool,
+	}
+}
+
+func (f *fixture) as(t *testing.T, subject string, role auth.Role) context.Context {
+	t.Helper()
+	store := auth.NewStore(f.pool)
+	id := auth.Identity{Issuer: "test", Subject: subject, Email: subject + "@example.com", Name: subject}
+	if _, err := store.AddUser(t.Context(), id, role); err != nil {
+		t.Fatal(err)
+	}
+	token, err := store.SignIn(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := store.UserByToken(t.Context(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return auth.WithUser(t.Context(), user)
+}
+
+func (f *fixture) myFolder(t *testing.T, ctx context.Context) string {
+	t.Helper()
+	res, err := f.folders.ListFolders(ctx, connect.NewRequest(&glintv1.ListFoldersRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range res.Msg.Folders {
+		if folder.MyFolder {
+			return folder.Id
+		}
+	}
+	t.Fatal("no My Folder")
+	return ""
+}
+
+// connection adds a connection row directly, that everyone can query.
+func (f *fixture) connection(t *testing.T, name string) string {
+	t.Helper()
+	var id string
+	err := f.pool.QueryRow(t.Context(), `
+		INSERT INTO connections (id, name, host, port, database_name, username, secret_encrypted, ssl_mode)
+		VALUES (gen_random_uuid(), $1, 'db', 5432, 'shop', 'reader', '\x00', 'disable') RETURNING id`, name).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(t.Context(), `
+		INSERT INTO connection_grants (connection_id, group_id) SELECT $1, id FROM groups WHERE everyone`, id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+const (
+	config     = `{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}`
+	refundsSQL = "SELECT city, sum(total) AS total FROM refunds WHERE refunded_at >= '2026-12-01' AND status = 'paid' GROUP BY city"
+	dateFilter = "6f1f3c1e-5f6b-4f7e-9a59-0d7b0a1d2c3e"
+	textFilter = "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f"
+)
+
+func text(markdown string) *glintv1.DocumentBlock {
+	return &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Text{Text: &glintv1.DocumentText{Markdown: markdown}}}
+}
+
+func chart(title, connectionID string) *glintv1.DocumentChart {
+	return &glintv1.DocumentChart{
+		Title: title, ConnectionId: connectionID, Sql: refundsSQL, Config: config,
+		Filters: []*glintv1.ChartFilter{
+			{Id: dateFilter, Name: "Refunded at", Targets: []string{"main/where/refunded_at"}},
+			{Id: textFilter, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
+		},
+	}
+}
+
+func row(list ...*glintv1.DocumentChart) *glintv1.DocumentBlock {
+	r := &glintv1.FigureRow{Height: 360, Split: 6}
+	for _, c := range list {
+		r.Figures = append(r.Figures, &glintv1.Figure{Content: &glintv1.Figure_Chart{Chart: c}})
+	}
+	return &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Row{Row: r}}
+}
+
+func link(kind glintv1.LinkKind, id string) *glintv1.DocumentBlock {
+	return &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Link{Link: &glintv1.LinkCard{Kind: kind, TargetId: id}}}
+}
+
+func dec14() *glintv1.FilterValue {
+	return &glintv1.FilterValue{Value: &glintv1.FilterValue_Time{Time: &glintv1.TimeRange{Range: &glintv1.TimeRange_Absolute{
+		Absolute: &glintv1.AbsoluteRange{From: &glintv1.TimeBound{Value: "2026-12-14", Inclusive: true}, To: &glintv1.TimeBound{Value: "2026-12-15"}},
+	}}}}
+}
+
+func paid() *glintv1.FilterValue {
+	return &glintv1.FilterValue{Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"paid"}}}}
+}
+
+func (f *fixture) create(t *testing.T, ctx context.Context, folderID string, in *glintv1.DocumentInput) *glintv1.Document {
+	t.Helper()
+	res, err := f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: folderID, Input: in}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Msg.Document
+}
+
+func (f *fixture) get(ctx context.Context, id string) (*glintv1.Document, error) {
+	res, err := f.GetDocument(ctx, connect.NewRequest(&glintv1.GetDocumentRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.Document, nil
+}
+
+func (f *fixture) update(ctx context.Context, d *glintv1.Document, in *glintv1.DocumentInput) (*glintv1.Document, error) {
+	res, err := f.UpdateDocument(ctx, connect.NewRequest(&glintv1.UpdateDocumentRequest{Id: d.Id, Version: d.Version, Input: in}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.Document, nil
+}
+
+func code(err error) connect.Code {
+	var e *connect.Error
+	if errors.As(err, &e) {
+		return e.Code()
+	}
+	return connect.CodeUnknown
+}
+
+func TestDocumentsAreSavedWithTheirBlocks(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(t, "ada", auth.RoleAdmin)
+	shop := f.connection(t, "Shop")
+	refunds := chart("Refunds by city", shop)
+	refunds.Caption = " Most came from **Leeds**. "
+	refunds.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: dateFilter, Value: dec14()}, {FilterId: textFilter, Value: paid()}}
+	d := f.create(t, ctx, f.myFolder(t, ctx), &glintv1.DocumentInput{
+		Name: " Why refunds rose ", Description: "On December 14",
+		Period: &glintv1.DocumentPeriod{Start: "2026-12-14"},
+		Tags:   []string{"refunds", " Holiday  sale ", "Refunds"},
+		Blocks: []*glintv1.DocumentBlock{text("# What happened"), row(refunds, chart("Orders", shop)), text("They fell back after a day.")},
+	})
+	if d.Name != "Why refunds rose" || d.Version != 1 || d.CreatedBy != "ada" || len(d.Blocks) != 3 {
+		t.Fatalf("created %+v", d)
+	}
+	if d.Period.Start != "2026-12-14" || d.Period.End != "2026-12-14" {
+		t.Errorf("a period of one day is %v", d.Period)
+	}
+	if strings.Join(d.Tags, ",") != "refunds,Holiday sale" {
+		t.Errorf("tags are %q: they're tidied, and kept as first written", d.Tags)
+	}
+	figures := d.Blocks[1].GetRow().Figures
+	saved := figures[0].GetChart()
+	if len(figures) != 2 || saved.Id == "" || saved.Caption != "Most came from **Leeds**." || figures[1].GetChart().Title != "Orders" {
+		t.Fatalf("row %+v", d.Blocks[1])
+	}
+	if len(saved.FixedValues) != 2 || saved.FixedValues[0].Value.GetTime().GetAbsolute().From.Value != "2026-12-14" ||
+		saved.FixedValues[1].Value.GetText().Values[0] != "paid" {
+		t.Errorf("fixed values %v", saved.FixedValues)
+	}
+	if !saved.CanQuery || saved.Sql != refundsSQL {
+		t.Errorf("Ada can query, and sees SQL: %+v", saved)
+	}
+
+	// Update replaces the body. What it keeps keeps its ids, and new things get theirs.
+	kept := d.Blocks[1]
+	kept.GetRow().Figures = kept.GetRow().Figures[:1]
+	kept.GetRow().Height = 480
+	updated, err := f.update(ctx, d, &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{kept, text("New text")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Version != 2 || len(updated.Blocks) != 2 || updated.Period != nil || len(updated.Tags) != 0 {
+		t.Fatalf("updated %+v", updated)
+	}
+	if updated.Blocks[0].Id != kept.Id || updated.Blocks[0].GetRow().Height != 480 || updated.Blocks[0].GetRow().Figures[0].GetChart().Id != saved.Id {
+		t.Errorf("kept blocks keep their ids: %+v", updated.Blocks[0])
+	}
+	if updated.Blocks[1].Id == "" || updated.Blocks[1].GetText().Markdown != "New text" {
+		t.Errorf("new text %+v", updated.Blocks[1])
+	}
+
+	// A copy into another document never shares a block or chart.
+	copied := f.create(t, ctx, f.myFolder(t, ctx), &glintv1.DocumentInput{Name: "Copy", Blocks: updated.Blocks})
+	if copied.Blocks[0].Id == kept.Id || copied.Blocks[0].GetRow().Figures[0].GetChart().Id == saved.Id {
+		t.Errorf("a copy shares ids: %+v", copied.Blocks[0])
+	}
+
+	// An old version is refused, unless the person agreed to overwrite it.
+	if _, err := f.update(ctx, d, &glintv1.DocumentInput{Name: "Old"}); code(err) != connect.CodeAborted {
+		t.Errorf("saving over a newer version gave %v", err)
+	}
+	if _, err := f.UpdateDocument(ctx, connect.NewRequest(&glintv1.UpdateDocumentRequest{Id: d.Id, Version: 1, Overwrite: true, Input: &glintv1.DocumentInput{Name: "Old"}})); err != nil {
+		t.Errorf("overwriting gave %v", err)
+	}
+}
+
+func TestWhatADocumentCanHold(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(t, "ada", auth.RoleAdmin)
+	shop := f.connection(t, "Shop")
+	mine := f.myFolder(t, ctx)
+	save := func(blocks ...*glintv1.DocumentBlock) error {
+		_, err := f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: mine, Input: &glintv1.DocumentInput{Name: "Notes", Blocks: blocks}}))
+		return err
+	}
+	tooTall := row(chart("Refunds", shop))
+	tooTall.GetRow().Height = 820
+	offStep := row(chart("Refunds", shop))
+	offStep.GetRow().Height = 380
+	badSplit := row(chart("Refunds", shop), chart("Orders", shop))
+	badSplit.GetRow().Split = 10
+	twoParagraphs := chart("Refunds", shop)
+	twoParagraphs.Caption = "One.\n\nTwo."
+	unknownFilter := chart("Refunds", shop)
+	unknownFilter.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: "1b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Value: paid()}}
+	wrongKind := chart("Refunds", shop)
+	wrongKind.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: dateFilter, Value: paid()}}
+	twice := chart("Refunds", shop)
+	twice.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: textFilter, Value: paid()}, {FilterId: textFilter, Value: paid()}}
+	notInSQL := chart("Refunds", shop)
+	notInSQL.Sql = "SELECT city, total FROM refunds"
+	for name, blocks := range map[string][]*glintv1.DocumentBlock{
+		"empty text":                {text("  \n ")},
+		"an empty row":              {row()},
+		"three charts in a row":     {row(chart("A", shop), chart("B", shop), chart("C", shop))},
+		"a row too tall":            {tooTall},
+		"a height off its steps":    {offStep},
+		"a split past nine":         {badSplit},
+		"a caption of two pieces":   {row(twoParagraphs)},
+		"a value for no filter":     {row(unknownFilter)},
+		"a value of the wrong kind": {row(wrongKind)},
+		"two values for a filter":   {row(twice)},
+		"a filter not in its SQL":   {row(notInSQL)},
+		"text over 20,000":          {text(strings.Repeat("a", 20_001))},
+		"a card of no kind":         {link(glintv1.LinkKind_LINK_KIND_UNSPECIFIED, "")},
+	} {
+		if err := save(blocks...); err == nil {
+			t.Errorf("%s was saved", name)
+		}
+	}
+	many := make([]*glintv1.DocumentBlock, 26)
+	for i := range many {
+		many[i] = row(chart("A", shop), chart("B", shop))
+	}
+	if err := save(many...); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "at most 50 charts") {
+		t.Errorf("52 charts gave %v", err)
+	}
+	if err := save(many[:25]...); err != nil {
+		t.Errorf("50 charts gave %v", err)
+	}
+	var tags []string
+	for i := range 21 {
+		tags = append(tags, strings.Repeat("t", i+1))
+	}
+	_, err := f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: mine, Input: &glintv1.DocumentInput{Name: "Notes", Tags: tags}}))
+	if code(err) != connect.CodeInvalidArgument {
+		t.Errorf("21 tags gave %v", err)
+	}
+	_, err = f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: mine, Input: &glintv1.DocumentInput{
+		Name: "Notes", Period: &glintv1.DocumentPeriod{Start: "2026-12-14", End: "2026-12-13"},
+	}}))
+	if code(err) != connect.CodeInvalidArgument {
+		t.Errorf("a period that ends before it starts gave %v", err)
+	}
+}
+
+func TestLinkCardsShowOnlyWhatTheReaderCanOpen(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	ben := f.as(t, "ben", auth.RoleEditor)
+	adaFolder := f.myFolder(t, ada)
+	made, err := f.charts.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: adaFolder, Input: &glintv1.ChartInput{
+		Name: "Secret revenue", Description: "Only for Ada", Sql: "SELECT 1", Config: config,
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := made.Msg.Chart.Id
+	other := f.create(t, ada, adaFolder, &glintv1.DocumentInput{Name: "Last year's sale"})
+
+	// Ben can't put a card to Ada's chart in his own document: he can't open it.
+	benFolder := f.myFolder(t, ben)
+	_, err = f.CreateDocument(ben, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: benFolder, Input: &glintv1.DocumentInput{
+		Name: "Notes", Blocks: []*glintv1.DocumentBlock{link(glintv1.LinkKind_LINK_KIND_CHART, secret)},
+	}}))
+	if code(err) != connect.CodePermissionDenied {
+		t.Errorf("a card to a chart Ben can't open gave %v", err)
+	}
+
+	// Ada can, and shares the document with Ben.
+	d := f.create(t, ada, adaFolder, &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{
+		link(glintv1.LinkKind_LINK_KIND_CHART, secret), link(glintv1.LinkKind_LINK_KIND_DOCUMENT, other.Id),
+	}})
+	card := d.Blocks[0].GetLink()
+	if card.Target.State != glintv1.LinkState_LINK_STATE_OPEN || card.Target.Name != "Secret revenue" || card.Target.ChartType != "pie" || card.Target.FolderName == "" {
+		t.Errorf("Ada sees %+v", card.Target)
+	}
+	_, err = f.SetDocumentGrants(ada, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: d.Id, Grants: []*glintv1.FolderGrant{{
+		Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}},
+		Level:     glintv1.FolderAccess_FOLDER_ACCESS_EDITOR,
+	}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := f.get(ben, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target := seen.Blocks[0].GetLink().Target; target.State != glintv1.LinkState_LINK_STATE_NO_ACCESS || target.Name != "" || target.Description != "" || target.ChartType != "" {
+		t.Errorf("Ben, who can't open the chart, sees %+v", target)
+	}
+	if seen.FolderId != "" || seen.FolderAccess != glintv1.FolderAccess_FOLDER_ACCESS_UNSPECIFIED || seen.Access != glintv1.FolderAccess_FOLDER_ACCESS_EDITOR {
+		t.Errorf("Ben, shared the document on its own, sees folder %q, %v, %v", seen.FolderId, seen.FolderAccess, seen.Access)
+	}
+
+	// Ben can still save the document with the card he can't open: it was there already.
+	in := &glintv1.DocumentInput{Name: seen.Name, Blocks: append(seen.Blocks, text("Ben's notes"))}
+	saved, err := f.update(ben, seen, in)
+	if err != nil {
+		t.Fatalf("Ben saving the card that was there gave %v", err)
+	}
+
+	// Deleting what a card points to keeps the card, which says so.
+	if _, err := f.DeleteDocument(ada, connect.NewRequest(&glintv1.DeleteDocumentRequest{Id: other.Id})); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.get(ada, saved.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := after.Blocks[1].GetLink()
+	if gone.Kind != glintv1.LinkKind_LINK_KIND_DOCUMENT || gone.TargetId != "" || gone.Target.State != glintv1.LinkState_LINK_STATE_DELETED {
+		t.Errorf("a card to a deleted document is %+v", gone)
+	}
+	// It can be saved as it is, but a new card to nothing can't.
+	if _, err := f.update(ada, after, &glintv1.DocumentInput{Name: after.Name, Blocks: after.Blocks}); err != nil {
+		t.Errorf("saving a card to a deleted item gave %v", err)
+	}
+	_, err = f.CreateDocument(ada, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: adaFolder, Input: &glintv1.DocumentInput{
+		Name: "Notes", Blocks: []*glintv1.DocumentBlock{link(glintv1.LinkKind_LINK_KIND_CHART, "")},
+	}}))
+	if code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a new card to nothing gave %v", err)
+	}
+}
+
+func TestWhoCanDoWhatWithADocument(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	ben := f.as(t, "ben", auth.RoleEditor)
+	vi := f.as(t, "vi", auth.RoleViewer)
+	shop := f.connection(t, "Shop")
+	adaFolder := f.myFolder(t, ada)
+	d := f.create(t, ada, adaFolder, &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{row(chart("Refunds", shop))}})
+
+	if _, err := f.get(ben, d.Id); code(err) != connect.CodeNotFound {
+		t.Errorf("before sharing, Ben got %v", err)
+	}
+	_, err := f.SetDocumentGrants(ada, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: d.Id, Grants: []*glintv1.FolderGrant{
+		{Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}}, Level: glintv1.FolderAccess_FOLDER_ACCESS_VIEWER},
+		{Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(vi).ID}}, Level: glintv1.FolderAccess_FOLDER_ACCESS_VIEWER},
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := f.get(vi, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := seen.Blocks[0].GetRow().Figures[0].GetChart(); c.Sql != "" || c.Title != "Refunds" {
+		t.Errorf("the Viewer role sees %+v", c)
+	}
+	if _, err := f.update(ben, seen, &glintv1.DocumentInput{Name: "Mine now"}); code(err) != connect.CodePermissionDenied {
+		t.Errorf("Ben, a Viewer of the document, saving it gave %v", err)
+	}
+	if _, err := f.DeleteDocument(ben, connect.NewRequest(&glintv1.DeleteDocumentRequest{Id: d.Id})); code(err) != connect.CodePermissionDenied {
+		t.Errorf("Ben deleting it gave %v", err)
+	}
+
+	// Writing SQL needs Can query; keeping SQL as it was doesn't.
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connection_grants WHERE connection_id = $1`, shop); err != nil {
+		t.Fatal(err)
+	}
+	benFolder := f.myFolder(t, ben)
+	_, err = f.CreateDocument(ben, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: benFolder, Input: &glintv1.DocumentInput{
+		Name: "Notes", Blocks: []*glintv1.DocumentBlock{row(chart("Refunds", shop))},
+	}}))
+	if code(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "can't query") {
+		t.Errorf("new SQL without Can query gave %v", err)
+	}
+	full, err := f.get(ada, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full.Blocks[0].GetRow().Figures[0].GetChart().Caption = "Most from Leeds."
+	if _, err := f.update(ada, full, &glintv1.DocumentInput{Name: full.Name, Blocks: full.Blocks}); err != nil {
+		t.Errorf("keeping its SQL as it was gave %v", err)
+	}
+}
+
+func TestDocumentsElsewhereInGlint(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(t, "ada", auth.RoleAdmin)
+	shop := f.connection(t, "Shop")
+	res, err := f.folders.CreateFolder(ctx, connect.NewRequest(&glintv1.CreateFolderRequest{Name: "Finance"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finance := res.Msg.Folder.Id
+	refunds := chart("Refunds", shop)
+	refunds.Caption = "Most came from Leeds, after the storm."
+	d := f.create(t, ctx, finance, &glintv1.DocumentInput{
+		Name: "Holiday review", Description: "How December went",
+		Blocks: []*glintv1.DocumentBlock{text("Refunds rose after the **flood** in York."), row(refunds, chart("Orders", shop))},
+	})
+
+	// Folder contents list it, with how many charts it holds.
+	list, err := f.charts.ListCharts(ctx, connect.NewRequest(&glintv1.ListChartsRequest{FolderId: finance}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Msg.Documents) != 1 || list.Msg.Documents[0].Name != "Holiday review" || list.Msg.Documents[0].ChartCount != 2 {
+		t.Errorf("Finance holds %v", list.Msg.Documents)
+	}
+
+	// Search finds it by its text, a caption, and a chart's title.
+	for query, want := range map[string]func(*glintv1.SearchResult) bool{
+		"flood":  func(r *glintv1.SearchResult) bool { return r.TextMatch != "" && !strings.Contains(r.TextMatch, "**") },
+		"storm":  func(r *glintv1.SearchResult) bool { return strings.Contains(r.TextMatch, "storm") },
+		"orders": func(r *glintv1.SearchResult) bool { return r.ChartMatch == "Orders" },
+	} {
+		found, err := f.search.Search(ctx, connect.NewRequest(&glintv1.SearchRequest{Query: query}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found.Msg.Results) != 1 || found.Msg.Results[0].Kind != glintv1.SearchKind_SEARCH_KIND_DOCUMENT || !want(found.Msg.Results[0]) {
+			t.Errorf("searching %q found %v", query, found.Msg.Results)
+		}
+	}
+
+	// A folder with a document in it can't be deleted.
+	if _, err := f.folders.DeleteFolder(ctx, connect.NewRequest(&glintv1.DeleteFolderRequest{Id: finance})); err == nil {
+		t.Error("a folder with a document was deleted")
+	}
+
+	// Deleting the connection counts the document's charts, and keeps them.
+	count, err := f.charts.Store.Count(t.Context(), shop)
+	if err != nil || count != 2 {
+		t.Errorf("the connection is used by %d, %v", count, err)
+	}
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connections WHERE id = $1`, shop); err != nil {
+		t.Fatal(err)
+	}
+	after, err := f.get(ctx, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := after.Blocks[1].GetRow().Figures[0].GetChart(); c.ConnectionId != "" || c.Sql != refundsSQL {
+		t.Errorf("after its connection went, the chart is %+v", c)
+	}
+
+	// Deleting the document deletes its charts.
+	if _, err := f.DeleteDocument(ctx, connect.NewRequest(&glintv1.DeleteDocumentRequest{Id: d.Id})); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM document_charts`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("%d charts left, %v", left, err)
+	}
+}

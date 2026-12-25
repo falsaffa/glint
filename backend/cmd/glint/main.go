@@ -31,6 +31,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
@@ -190,6 +191,7 @@ func run(ctx context.Context) error {
 		Folders:           &folders.Service{Store: folderStore},
 		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL},
 		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: cfg.BaseURL},
+		Documents:         &documents.Service{Store: documents.NewStore(pool), Targets: conns},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),

@@ -88,13 +88,22 @@ func (c comments) describe(method protoreflect.MethodDescriptor, all []protorefl
 type schema = map[string]any
 
 // inputSchema describes a message as JSON Schema. It writes nested messages in
-// place, since some AI apps can't follow references. No request nests a
-// message in itself.
+// place, since some AI apps can't follow references, except a filter's value,
+// which filterValueTool describes. No request nests a message in itself.
 func (c comments) inputSchema(message protoreflect.MessageDescriptor) schema {
+	return c.describeMessage(message, true)
+}
+
+// messageSchema describes a message in full, filter values included.
+func (c comments) messageSchema(message protoreflect.MessageDescriptor) schema {
+	return c.describeMessage(message, false)
+}
+
+func (c comments) describeMessage(message protoreflect.MessageDescriptor, pointToFilterValues bool) schema {
 	properties := schema{}
 	for i := range message.Fields().Len() {
 		field := message.Fields().Get(i)
-		value := c.valueSchema(field)
+		value := c.valueSchema(field, pointToFilterValues)
 		if field.IsList() {
 			value = schema{"type": "array", "items": value}
 		}
@@ -104,6 +113,9 @@ func (c comments) inputSchema(message protoreflect.MessageDescriptor) schema {
 		}
 		if isChartConfig(field) {
 			text = "The chart config, as get_chart_config_schema describes it."
+		}
+		if pointToFilterValues && isFilterValue(field) {
+			text = strings.TrimSpace(text + " A filter value, as " + filterValueTool + " describes it.")
 		}
 		if oneof := field.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
 			text = strings.TrimSpace(text + " Set only one of " + names(oneof.Fields()) + ".")
@@ -116,13 +128,13 @@ func (c comments) inputSchema(message protoreflect.MessageDescriptor) schema {
 	return schema{"type": "object", "properties": properties, "additionalProperties": false}
 }
 
-func (c comments) valueSchema(field protoreflect.FieldDescriptor) schema {
-	if isChartConfig(field) {
+func (c comments) valueSchema(field protoreflect.FieldDescriptor, pointToFilterValues bool) schema {
+	if isChartConfig(field) || (pointToFilterValues && isFilterValue(field)) {
 		return schema{"type": "object"}
 	}
 	switch field.Kind() {
 	case protoreflect.MessageKind:
-		return c.inputSchema(field.Message())
+		return c.describeMessage(field.Message(), pointToFilterValues)
 	case protoreflect.EnumKind:
 		var values []string
 		for i := range field.Enum().Values().Len() {

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { chartIconOf } from '../../components/chartIcons';
-import { DashboardIcon, FolderIcon } from '../../components/icons';
+import { DashboardIcon, DocumentIcon, FolderIcon } from '../../components/icons';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 
 export type Kind = Exclude<SearchKind, SearchKind.UNSPECIFIED>;
@@ -27,4 +27,10 @@ export const kinds: Record<Kind, KindLook> = {
     iconOf: () => DashboardIcon,
   },
   [SearchKind.FOLDER]: { label: 'Folder', plural: 'Folders', path: '/browse', iconOf: () => FolderIcon },
+  [SearchKind.DOCUMENT]: {
+    label: 'Document',
+    plural: 'Documents',
+    path: '/documents',
+    iconOf: () => DocumentIcon,
+  },
 };

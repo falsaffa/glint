@@ -24,7 +24,7 @@ func TestEveryMethodIsAToolOrSaysWhyNot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := map[string]bool{"get_chart_config_schema": true}
+	names := map[string]bool{"get_chart_config_schema": true, filterValueTool: true}
 	for _, method := range apiMethods() {
 		access, _ := proto.GetExtension(method.Options(), glintv1.E_Mcp).(*glintv1.McpAccess)
 		if access.GetHiddenBecause() == "" && access.GetEffect() == glintv1.McpEffect_MCP_EFFECT_UNSPECIFIED {
@@ -98,6 +98,17 @@ func TestToolDescriptions(t *testing.T) {
 			"set_folder_grants", "set_connection_grants", "set_content_grants", "update_user", "update_ai_settings", "create_invitation_link":
 			t.Errorf("%s should be hidden", tool.definition.Name)
 		}
+	}
+	docs, err := loadComments()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, extra := range []*mcp.Tool{newFilterValues(docs).definition()} {
+		text, err := toJSON(extra)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total += len(text)
 	}
 	// AI apps read every tool before the conversation starts, so the whole
 	// list has to stay small.
@@ -237,5 +248,40 @@ func TestToolsWithAViewReturnAChart(t *testing.T) {
 	}
 	if count == 0 {
 		t.Error("no method shows a chart")
+	}
+}
+
+// A filter's value is described once, by get_filter_value_schema, and the
+// tools that take one point there.
+func TestFilterValuesAreDescribedOnce(t *testing.T) {
+	tools, err := makeTools(http.NotFoundHandler())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools {
+		if tool.definition.Name != "run_dashboard_chart" {
+			continue
+		}
+		text, err := toJSON(tool.definition)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(text, "as get_filter_value_schema describes it") || strings.Contains(text, "TimeBound") {
+			t.Errorf("run_dashboard_chart describes filter values as %s", text)
+		}
+	}
+	docs, err := loadComments()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := newFilterValues(docs).call(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := result.Content[0].(*mcp.TextContent).Text
+	for _, want := range []string{`"time"`, `"absolute"`, `"relative"`, `"text"`, `"number"`, `"boolean"`, `"any"`, "TimeBound is one end of a period."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the filter value schema has no %s", want)
+		}
 	}
 }

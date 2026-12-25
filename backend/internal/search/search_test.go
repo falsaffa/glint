@@ -23,6 +23,7 @@ const (
 	chartKind     = glintv1.SearchKind_SEARCH_KIND_CHART
 	dashboardKind = glintv1.SearchKind_SEARCH_KIND_DASHBOARD
 	folderKind    = glintv1.SearchKind_SEARCH_KIND_FOLDER
+	documentKind  = glintv1.SearchKind_SEARCH_KIND_DOCUMENT
 )
 
 type fixture struct {
@@ -107,6 +108,15 @@ func (f *fixture) dashboard(folder, name string, by context.Context, charts ...s
 	return d
 }
 
+func (f *fixture) document(folder, name string, by context.Context, texts ...string) string {
+	f.t.Helper()
+	d := f.insert(`INSERT INTO documents (folder_id, name, created_by) VALUES ($1, $2, $3) RETURNING id::text`, folder, name, id(by))
+	for i, markdown := range texts {
+		f.exec(`INSERT INTO document_blocks (id, document_id, position, kind, markdown) VALUES (gen_random_uuid(), $1, $2, 'text', $3)`, d, i, markdown)
+	}
+	return d
+}
+
 func (f *fixture) search(ctx context.Context, req *glintv1.SearchRequest) *glintv1.SearchResponse {
 	f.t.Helper()
 	res, err := f.service.Search(ctx, connect.NewRequest(req))
@@ -179,6 +189,7 @@ func TestEveryKindIsFound(t *testing.T) {
 		chartKind:     func(name string) string { return f.chart(f.finance, name, "", f.ada) },
 		dashboardKind: func(name string) string { return f.dashboard(f.finance, name, f.ada) },
 		folderKind:    func(name string) string { return f.folder(f.finance, name, f.ada) },
+		documentKind:  func(name string) string { return f.document(f.finance, name, f.ada) },
 	}
 	for number, name := range glintv1.SearchKind_name {
 		kind := glintv1.SearchKind(number)

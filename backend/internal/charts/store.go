@@ -93,6 +93,25 @@ type DashboardSummary struct {
 	UpdatedAt   time.Time
 }
 
+// DocumentSummary is what a folder shows about a document.
+type DocumentSummary struct {
+	ID          string
+	FolderID    string
+	Name        string
+	Description string
+	ChartCount  int32
+	UpdatedBy   string
+	UpdatedAt   time.Time
+}
+
+// Contents is what's directly inside a folder, besides other folders, each
+// kind by name.
+type Contents struct {
+	Charts     []Summary
+	Dashboards []DashboardSummary
+	Documents  []DocumentSummary
+}
+
 // Input is what a chart holds, as the user saves it.
 type Input struct {
 	Name         string
@@ -212,55 +231,53 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 	return chart, err
 }
 
-// List returns the charts and the dashboards directly inside a folder, by name.
-func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, []DashboardSummary, error) {
-	var (
-		list       []Summary
-		dashboards []DashboardSummary
-	)
+// List returns the charts, dashboards, and documents directly inside a folder, by name.
+func (s *Store) List(ctx context.Context, userID, folderID string) (Contents, error) {
+	var out Contents
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare); err != nil {
 			return err
 		}
 		var err error
-		list, dashboards, err = listIn(ctx, tx, folderID)
+		out, err = listIn(ctx, tx, folderID)
 		return err
 	})
-	return list, dashboards, err
+	return out, err
 }
 
 // ListAsAdmin is List for an admin in Settings › Content, on any folder.
-func (s *Store) ListAsAdmin(ctx context.Context, folderID string) ([]Summary, []DashboardSummary, error) {
+func (s *Store) ListAsAdmin(ctx context.Context, folderID string) (Contents, error) {
 	if err := auth.RequireAdmin(ctx); err != nil {
-		return nil, nil, err
+		return Contents{}, err
 	}
 	var exists bool
 	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM folders WHERE id = $1)`, folderID).Scan(&exists); err != nil {
-		return nil, nil, err
+		return Contents{}, err
 	}
 	if !exists {
-		return nil, nil, folders.ErrNotFound
+		return Contents{}, folders.ErrNotFound
 	}
 	return listIn(ctx, s.pool, folderID)
 }
 
-// listIn returns the charts and dashboards in a folder, without checking access.
-func listIn(ctx context.Context, q folders.Querier, folderID string) ([]Summary, []DashboardSummary, error) {
+// listIn returns what's in a folder, without checking access.
+func listIn(ctx context.Context, q folders.Querier, folderID string) (Contents, error) {
+	var out Contents
 	rows, err := q.Query(ctx, `
 		SELECT c.id, c.folder_id, c.name, c.description, coalesce(c.config->>'type', ''), coalesce(u.name, ''), c.updated_at
 		FROM charts c LEFT JOIN users u ON u.id = c.updated_by
 		WHERE c.folder_id = $1
 		ORDER BY lower(c.name), c.created_at`, folderID)
 	if err != nil {
-		return nil, nil, err
+		return Contents{}, err
 	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
+	out.Charts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Summary, error) {
 		var c Summary
 		err := row.Scan(&c.ID, &c.FolderID, &c.Name, &c.Description, &c.Type, &c.UpdatedBy, &c.UpdatedAt)
 		return c, err
 	})
 	if err != nil {
-		return nil, nil, err
+		return Contents{}, err
 	}
 	rows, err = q.Query(ctx, `
 		SELECT d.id, d.folder_id, d.name, d.description,
@@ -270,14 +287,31 @@ func listIn(ctx context.Context, q folders.Querier, folderID string) ([]Summary,
 		WHERE d.folder_id = $1
 		ORDER BY lower(d.name), d.created_at`, folderID)
 	if err != nil {
-		return nil, nil, err
+		return Contents{}, err
 	}
-	dashboards, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
+	out.Dashboards, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DashboardSummary, error) {
 		var d DashboardSummary
 		err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.TextCount, &d.UpdatedBy, &d.UpdatedAt)
 		return d, err
 	})
-	return list, dashboards, err
+	if err != nil {
+		return Contents{}, err
+	}
+	rows, err = q.Query(ctx, `
+		SELECT d.id, d.folder_id, d.name, d.description,
+			(SELECT count(*) FROM document_charts dc WHERE dc.document_id = d.id)::int, coalesce(u.name, ''), d.updated_at
+		FROM documents d LEFT JOIN users u ON u.id = d.updated_by
+		WHERE d.folder_id = $1
+		ORDER BY lower(d.name), d.created_at`, folderID)
+	if err != nil {
+		return Contents{}, err
+	}
+	out.Documents, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DocumentSummary, error) {
+		var d DocumentSummary
+		err := row.Scan(&d.ID, &d.FolderID, &d.Name, &d.Description, &d.ChartCount, &d.UpdatedBy, &d.UpdatedAt)
+		return d, err
+	})
+	return out, err
 }
 
 func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Chart, error) {
@@ -396,13 +430,14 @@ func (s *Store) Share(ctx context.Context, id string, grants []access.Grant) err
 	})
 }
 
-// Count counts the charts that use a connection, in every folder and on every
-// dashboard, since deleting the connection affects them all.
+// Count counts the charts that use a connection, in every folder, on every
+// dashboard, and in every document, since deleting the connection affects them all.
 func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 	var n int64
 	err := s.pool.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM charts WHERE connection_id = $1)
-			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
+			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)
+			+ (SELECT count(*) FROM document_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
 	return n, err
 }
 

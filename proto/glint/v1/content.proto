@@ -6,6 +6,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 import "glint/v1/chart.proto";
 import "glint/v1/dashboard.proto";
+import "glint/v1/document.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 
@@ -60,6 +61,7 @@ message ListContentItemsRequest {
 message ListContentItemsResponse {
   repeated ChartSummary charts = 1;
   repeated DashboardSummary dashboards = 2;
+  repeated DocumentSummary documents = 3;
 }
 
 message GetContentGrantsRequest {

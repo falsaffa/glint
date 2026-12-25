@@ -5,6 +5,7 @@ package glint.v1;
 import "glint/v1/analysis.proto";
 import "glint/v1/chart_colors.proto";
 import "glint/v1/dashboard.proto";
+import "glint/v1/document.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
@@ -195,6 +196,7 @@ message ListChartsRequest {
 message ListChartsResponse {
   repeated ChartSummary charts = 1;
   repeated DashboardSummary dashboards = 2;
+  repeated DocumentSummary documents = 3;
 }
 
 message CreateChartRequest {

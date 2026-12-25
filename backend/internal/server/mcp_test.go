@@ -31,6 +31,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -94,6 +95,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: site},
+		Documents:   &documents.Service{Store: documents.NewStore(pool), Targets: conns},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
 	}
@@ -395,6 +397,39 @@ func TestAIAppBuildsAChart(t *testing.T) {
 	}
 	if schema := ask(t, ai, "get_chart_config_schema", map[string]any{"type": "pie"}); schema["properties"] == nil {
 		t.Errorf("got %v", schema)
+	}
+
+	// Write up what it found in a document, with the chart kept to the North.
+	if schema := ask(t, ai, "get_filter_value_schema", nil); schema["properties"].(map[string]any)["text"] == nil {
+		t.Errorf("got filter value schema %v", schema)
+	}
+	region := "7c1a3b52-0f4e-4d8a-9b6c-2e5f1a7d3c90"
+	document := ask(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Why the North sold more", "tags": []string{"regions"},
+		"blocks": []any{
+			map[string]any{"text": map[string]any{"markdown": "The North **doubled**."}},
+			map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{
+				"title": "Orders", "caption": "Only the North.", "connection_id": m.connectionID,
+				"sql":          "SELECT region, total FROM orders WHERE region = 'South'",
+				"config":       input["config"],
+				"filters":      []any{map[string]any{"id": region, "name": "Region", "kind": "FILTER_KIND_TEXT", "targets": []string{"main/where/region"}}},
+				"fixed_values": []any{map[string]any{"filter_id": region, "value": map[string]any{"text": map[string]any{"values": []string{"North"}}}}},
+			}}}}},
+		},
+	}})["document"].(map[string]any)
+	read := ask(t, ai, "get_document", map[string]any{"id": document["id"]})["document"].(map[string]any)
+	blocks := read["blocks"].([]any)
+	saved := blocks[1].(map[string]any)["row"].(map[string]any)["figures"].([]any)[0].(map[string]any)["chart"].(map[string]any)
+	fixed := saved["fixed_values"].([]any)[0].(map[string]any)["value"].(map[string]any)["text"].(map[string]any)["values"].([]any)
+	if len(blocks) != 2 || saved["config"].(map[string]any)["type"] != "pie" || saved["caption"] != "Only the North." || fixed[0] != "North" {
+		t.Errorf("read back %v", read)
+	}
+	if text, failed := use(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Broken", "blocks": []any{map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{
+			"title": "Orders", "sql": sql, "config": map[string]any{"type": "pie"},
+		}}}}}},
+	}}); !failed {
+		t.Errorf("a document with a broken chart config was saved: %s", text)
 	}
 }
 

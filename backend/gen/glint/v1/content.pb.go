@@ -246,6 +246,7 @@ type ListContentItemsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Charts        []*ChartSummary        `protobuf:"bytes,1,rep,name=charts,proto3" json:"charts,omitempty"`
 	Dashboards    []*DashboardSummary    `protobuf:"bytes,2,rep,name=dashboards,proto3" json:"dashboards,omitempty"`
+	Documents     []*DocumentSummary     `protobuf:"bytes,3,rep,name=documents,proto3" json:"documents,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -290,6 +291,13 @@ func (x *ListContentItemsResponse) GetCharts() []*ChartSummary {
 func (x *ListContentItemsResponse) GetDashboards() []*DashboardSummary {
 	if x != nil {
 		return x.Dashboards
+	}
+	return nil
+}
+
+func (x *ListContentItemsResponse) GetDocuments() []*DocumentSummary {
+	if x != nil {
+		return x.Documents
 	}
 	return nil
 }
@@ -500,7 +508,7 @@ var File_glint_v1_content_proto protoreflect.FileDescriptor
 
 const file_glint_v1_content_proto_rawDesc = "" +
 	"\n" +
-	"\x16glint/v1/content.proto\x12\bglint.v1\x1a\x14glint/v1/chart.proto\x1a\x18glint/v1/dashboard.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\"\xdd\x01\n" +
+	"\x16glint/v1/content.proto\x12\bglint.v1\x1a\x14glint/v1/chart.proto\x1a\x18glint/v1/dashboard.proto\x1a\x17glint/v1/document.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\"\xdd\x01\n" +
 	"\rContentFolder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -515,12 +523,13 @@ const file_glint_v1_content_proto_rawDesc = "" +
 	"\x1aListContentFoldersResponse\x121\n" +
 	"\afolders\x18\x01 \x03(\v2\x17.glint.v1.ContentFolderR\afolders\"6\n" +
 	"\x17ListContentItemsRequest\x12\x1b\n" +
-	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\"\x86\x01\n" +
+	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\"\xbf\x01\n" +
 	"\x18ListContentItemsResponse\x12.\n" +
 	"\x06charts\x18\x01 \x03(\v2\x16.glint.v1.ChartSummaryR\x06charts\x12:\n" +
 	"\n" +
 	"dashboards\x18\x02 \x03(\v2\x1a.glint.v1.DashboardSummaryR\n" +
-	"dashboards\"6\n" +
+	"dashboards\x127\n" +
+	"\tdocuments\x18\x03 \x03(\v2\x19.glint.v1.DocumentSummaryR\tdocuments\"6\n" +
 	"\x17GetContentGrantsRequest\x12\x1b\n" +
 	"\tfolder_id\x18\x01 \x01(\tR\bfolderId\"\xc9\x01\n" +
 	"\x18GetContentGrantsResponse\x12-\n" +
@@ -564,32 +573,34 @@ var file_glint_v1_content_proto_goTypes = []any{
 	(FolderAccess)(0),                  // 9: glint.v1.FolderAccess
 	(*ChartSummary)(nil),               // 10: glint.v1.ChartSummary
 	(*DashboardSummary)(nil),           // 11: glint.v1.DashboardSummary
-	(*FolderGrant)(nil),                // 12: glint.v1.FolderGrant
-	(*InheritedGrant)(nil),             // 13: glint.v1.InheritedGrant
-	(*Principal)(nil),                  // 14: glint.v1.Principal
+	(*DocumentSummary)(nil),            // 12: glint.v1.DocumentSummary
+	(*FolderGrant)(nil),                // 13: glint.v1.FolderGrant
+	(*InheritedGrant)(nil),             // 14: glint.v1.InheritedGrant
+	(*Principal)(nil),                  // 15: glint.v1.Principal
 }
 var file_glint_v1_content_proto_depIdxs = []int32{
 	9,  // 0: glint.v1.ContentFolder.access:type_name -> glint.v1.FolderAccess
 	0,  // 1: glint.v1.ListContentFoldersResponse.folders:type_name -> glint.v1.ContentFolder
 	10, // 2: glint.v1.ListContentItemsResponse.charts:type_name -> glint.v1.ChartSummary
 	11, // 3: glint.v1.ListContentItemsResponse.dashboards:type_name -> glint.v1.DashboardSummary
-	12, // 4: glint.v1.GetContentGrantsResponse.grants:type_name -> glint.v1.FolderGrant
-	13, // 5: glint.v1.GetContentGrantsResponse.inherited:type_name -> glint.v1.InheritedGrant
-	14, // 6: glint.v1.GetContentGrantsResponse.owner:type_name -> glint.v1.Principal
-	12, // 7: glint.v1.SetContentGrantsRequest.grants:type_name -> glint.v1.FolderGrant
-	1,  // 8: glint.v1.ContentService.ListContentFolders:input_type -> glint.v1.ListContentFoldersRequest
-	3,  // 9: glint.v1.ContentService.ListContentItems:input_type -> glint.v1.ListContentItemsRequest
-	5,  // 10: glint.v1.ContentService.GetContentGrants:input_type -> glint.v1.GetContentGrantsRequest
-	7,  // 11: glint.v1.ContentService.SetContentGrants:input_type -> glint.v1.SetContentGrantsRequest
-	2,  // 12: glint.v1.ContentService.ListContentFolders:output_type -> glint.v1.ListContentFoldersResponse
-	4,  // 13: glint.v1.ContentService.ListContentItems:output_type -> glint.v1.ListContentItemsResponse
-	6,  // 14: glint.v1.ContentService.GetContentGrants:output_type -> glint.v1.GetContentGrantsResponse
-	8,  // 15: glint.v1.ContentService.SetContentGrants:output_type -> glint.v1.SetContentGrantsResponse
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	12, // 4: glint.v1.ListContentItemsResponse.documents:type_name -> glint.v1.DocumentSummary
+	13, // 5: glint.v1.GetContentGrantsResponse.grants:type_name -> glint.v1.FolderGrant
+	14, // 6: glint.v1.GetContentGrantsResponse.inherited:type_name -> glint.v1.InheritedGrant
+	15, // 7: glint.v1.GetContentGrantsResponse.owner:type_name -> glint.v1.Principal
+	13, // 8: glint.v1.SetContentGrantsRequest.grants:type_name -> glint.v1.FolderGrant
+	1,  // 9: glint.v1.ContentService.ListContentFolders:input_type -> glint.v1.ListContentFoldersRequest
+	3,  // 10: glint.v1.ContentService.ListContentItems:input_type -> glint.v1.ListContentItemsRequest
+	5,  // 11: glint.v1.ContentService.GetContentGrants:input_type -> glint.v1.GetContentGrantsRequest
+	7,  // 12: glint.v1.ContentService.SetContentGrants:input_type -> glint.v1.SetContentGrantsRequest
+	2,  // 13: glint.v1.ContentService.ListContentFolders:output_type -> glint.v1.ListContentFoldersResponse
+	4,  // 14: glint.v1.ContentService.ListContentItems:output_type -> glint.v1.ListContentItemsResponse
+	6,  // 15: glint.v1.ContentService.GetContentGrants:output_type -> glint.v1.GetContentGrantsResponse
+	8,  // 16: glint.v1.ContentService.SetContentGrants:output_type -> glint.v1.SetContentGrantsResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_content_proto_init() }
@@ -599,6 +610,7 @@ func file_glint_v1_content_proto_init() {
 	}
 	file_glint_v1_chart_proto_init()
 	file_glint_v1_dashboard_proto_init()
+	file_glint_v1_document_proto_init()
 	file_glint_v1_folder_proto_init()
 	file_glint_v1_mcp_proto_init()
 	type x struct{}

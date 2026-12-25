@@ -62,6 +62,23 @@ var sources = []source{
 		shared: access.Dashboard,
 	},
 	{
+		kind:   glintv1.SearchKind_SEARCH_KIND_DOCUMENT,
+		tables: []string{"documents", "document_blocks", "document_charts"},
+		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at, '' AS chart_type,
+			ARRAY(SELECT c.title FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
+				WHERE c.document_id = documents.id ORDER BY b.position, c.slot) AS contents,
+			-- Its text, and its charts' captions, from top to bottom.
+			ARRAY(SELECT t FROM (
+				SELECT b.position, 0 AS slot, b.markdown AS t FROM document_blocks b WHERE b.document_id = documents.id AND b.kind = 'text'
+				UNION ALL
+				SELECT b.position, c.slot, c.caption FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
+					WHERE c.document_id = documents.id AND c.caption <> ''
+			) parts ORDER BY position, slot) AS texts
+			FROM documents`,
+		recent: "document_id",
+		shared: access.Document,
+	},
+	{
 		kind:   glintv1.SearchKind_SEARCH_KIND_FOLDER,
 		tables: []string{"folders"},
 		query: `SELECT id, name, '' AS description, id AS access_in, parent_id AS folder_id, created_by, updated_at,
@@ -75,6 +92,7 @@ var notSearched = map[string]string{
 	"bookmarks":           "each user's own list of things search already finds",
 	"chart_grants":        "who may see what, which is managed by sharing",
 	"dashboard_grants":    "who may see what, which is managed by sharing",
+	"document_grants":     "who may see what, which is managed by sharing",
 	"connection_grants":   "who may query what, which is managed in Settings",
 	"connections":         "set up in Settings, by admins only",
 	"folder_grants":       "who may see what, which is managed by sharing",

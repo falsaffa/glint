@@ -18,6 +18,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
+	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
@@ -33,6 +34,7 @@ type Services struct {
 	Folders     *folders.Service
 	Charts      *charts.Service
 	Dashboards  *dashboards.Service
+	Documents   *documents.Service
 	// Apps authorizes AI apps, for the MCP server.
 	Apps     *appauth.Server
 	Settings *settings.Service
@@ -65,6 +67,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
+	rpc.Handle(glintv1connect.NewDocumentServiceHandler(services.Documents, limit))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
 	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))

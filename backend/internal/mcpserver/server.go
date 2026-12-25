@@ -38,7 +38,7 @@ const instructions = `Glint is an analytics tool: it runs read-only SQL on the o
 - Try SQL with run_query before saving it in a chart. Aggregate in SQL instead of reading many rows.
 - For any question about trends, averages, patterns, or whether something is different, use analyze_chart on a saved bar or line chart, rather than judging rows yourself. It says how sure it is, and leaves what's good or bad to you and the user.
 - When the user asks for a chart, or an answer is clearer as one, show Glint's own with show_new_chart, or show_chart and show_dashboard_chart for ones that exist. Never draw a chart yourself in text, Markdown, Mermaid, code, or an image. In an app that can't show Glint's charts, such as one in a terminal, give the user the url in the result, which opens the chart in Glint.
-- Before writing a chart's config, call get_chart_config_schema for the type of chart you want.
+- Before writing a chart's config, call get_chart_config_schema for the type of chart you want. Before giving a filter a value, call get_filter_value_schema.
 - update_chart and update_dashboard replace everything, so get the current one first, and send back all you want to keep, with its version.
 - You act as the user, and can do only what they can. Their role and the access that folders and connections give them decide; list_folders has their access to each folder.
 - Who can see a chart or dashboard depends on its folder. Before moving anything, call preview_move and tell the user who would gain or lose access.
@@ -69,7 +69,12 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 	if err != nil {
 		return nil, err
 	}
-	reader, changer := build(tools, charts, chartView, false), build(tools, charts, chartView, true)
+	docs, err := loadComments()
+	if err != nil {
+		return nil, err
+	}
+	values := newFilterValues(docs)
+	reader, changer := build(tools, charts, values, chartView, false), build(tools, charts, values, chartView, true)
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		if canChange(sdkauth.TokenInfoFromContext(r.Context())) {
 			return changer
@@ -94,7 +99,7 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 
 // build makes the server for apps that can or can't make changes. The others'
 // tools aren't merely unlisted: the server doesn't have them.
-func build(tools []*tool, charts *chartConfigs, chartView string, changes bool) *mcp.Server {
+func build(tools []*tool, charts *chartConfigs, values *filterValues, chartView string, changes bool) *mcp.Server {
 	capabilities := &mcp.ServerCapabilities{}
 	if chartView != "" {
 		capabilities.AddExtension(viewsExtension, map[string]any{})
@@ -118,6 +123,7 @@ func build(tools []*tool, charts *chartConfigs, chartView string, changes bool) 
 		}
 	}
 	s.AddTool(charts.definition(), charts.call)
+	s.AddTool(values.definition(), values.call)
 	return s
 }
 

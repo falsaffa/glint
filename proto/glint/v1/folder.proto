@@ -195,12 +195,14 @@ message ItemSharing {
 }
 
 message PreviewMoveRequest {
-  // The folder being moved, or empty when moving a chart or a dashboard.
+  // The folder being moved, or empty when moving a chart, dashboard, or document.
   string folder_id = 1;
   // The chart being moved, if it is one. Its own grants stay with it.
   string chart_id = 4;
   // The dashboard being moved, if it is one. Its own grants stay with it.
   string dashboard_id = 5;
+  // The document being moved, if it is one. Its own grants stay with it.
+  string document_id = 6;
   // Where it is now: the folder it's in, or empty for the top level.
   string from_folder_id = 2;
   // Where it would go, or empty for the top level.
