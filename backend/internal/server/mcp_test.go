@@ -27,6 +27,8 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
 	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -85,7 +87,8 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
 		t.Fatal(err)
 	}
-	conns, connectionID := newShop(t, pool)
+	log := audittest.Writer(t, pool)
+	conns, connectionID := newShop(t, pool, log)
 
 	siteListener, site := listen(t)
 	mcpListener, mcpURL := listen(t)
@@ -99,12 +102,12 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	services := server.Services{
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site},
-		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: site},
+		Charts:      &charts.Service{Store: charts.NewStore(pool, log), Runner: conns, BaseURL: site},
+		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool, log), Runner: conns, BaseURL: site},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
-		Content:     &content.Service{Folders: folders.NewStore(pool), Charts: charts.NewStore(pool)},
-		AuditLog:    &auditlog.Service{Store: auditlog.NewStore(pool)},
+		Content:     &content.Service{Folders: folders.NewStore(pool), Charts: charts.NewStore(pool, log)},
+		AuditLog:    &auditlog.Service{Store: auditlog.NewStore(pool, log)},
 	}
 	if err := services.Settings.Store.SetMCPEnabled(ctx, true); err != nil {
 		t.Fatal(err)
@@ -122,7 +125,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 		t.Cleanup(func() { srv.Close() })
 	}
 	m := &mcpApp{
-		app: &app{url: site.String(), pool: pool, provider: provider, auth: a, providers: providers}, mcpURL: mcpURL.String(),
+		app: &app{url: site.String(), pool: pool, provider: provider, auth: a, providers: providers, log: log}, mcpURL: mcpURL.String(),
 		person: browser(t), connectionID: connectionID, conns: conns,
 	}
 	c, err := conns.Store.Get(ctx, connectionID)
@@ -138,7 +141,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 const chartView = "<!doctype html><title>Glint chart</title>"
 
 // newShop connects a customer's database with two orders in it.
-func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
+func newShop(t *testing.T, pool *pgxpool.Pool, log *audit.Writer) (*connections.Service, string) {
 	t.Helper()
 	ctx := auth.WithUser(t.Context(), auth.User{Role: auth.RoleAdmin})
 	address := testdb.NewSource(t)
@@ -160,7 +163,7 @@ func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := connections.NewStore(pool, box)
+	store := connections.NewStore(pool, box, log)
 	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
 	if err != nil {
 		t.Fatal(err)

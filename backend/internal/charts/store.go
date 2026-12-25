@@ -117,10 +117,12 @@ func filtersJSON(filters []Filter) string {
 // through its folder and its own grants, with access.Item.
 type Store struct {
 	pool *pgxpool.Pool
+	log  *audit.Writer
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+// NewStore keeps charts in pool, and notes what people open in log.
+func NewStore(pool *pgxpool.Pool, log *audit.Writer) *Store {
+	return &Store{pool: pool, log: log}
 }
 
 const selectChart = `
@@ -208,11 +210,12 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Chart, error) {
 			return err
 		}
 		var err error
-		if chart, err = read(ctx, tx, id); err != nil {
-			return err
-		}
-		return audit.RecordHourly(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, Target: chart.target()})
+		chart, err = read(ctx, tx, id)
+		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, chart.target(), "")
+	}
 	return chart, err
 }
 
@@ -221,17 +224,20 @@ func (s *Store) List(ctx context.Context, userID, folderID string) ([]Summary, [
 	var (
 		list       []Summary
 		dashboards []DashboardSummary
+		opened     audit.Target
 	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		folder, err := folders.CanAccess(ctx, tx, folderID, access.Viewer, folders.LockShare)
 		if err != nil {
 			return err
 		}
-		if list, dashboards, err = listIn(ctx, tx, folderID); err != nil {
-			return err
-		}
-		return audit.RecordHourly(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, Target: folder.Target()})
+		opened = folder.Target()
+		list, dashboards, err = listIn(ctx, tx, folderID)
+		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, opened, "")
+	}
 	return list, dashboards, err
 }
 
@@ -243,21 +249,20 @@ func (s *Store) ListAsAdmin(ctx context.Context, folderID string) ([]Summary, []
 	var (
 		list       []Summary
 		dashboards []DashboardSummary
+		opened     = audit.Target{Kind: audit.Folder, ID: folderID}
 	)
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// It's an error if there's no such folder.
-		name, err := folders.Label(ctx, tx, folderID)
-		if err != nil {
+		var err error
+		if opened.Name, err = folders.Label(ctx, tx, folderID); err != nil {
 			return err
 		}
-		if list, dashboards, err = listIn(ctx, tx, folderID); err != nil {
-			return err
-		}
-		return audit.RecordHourly(ctx, tx, audit.Event{
-			Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED,
-			Target: audit.Target{Kind: audit.Folder, ID: folderID, Name: name}, Detail: "In Settings › Content",
-		})
+		list, dashboards, err = listIn(ctx, tx, folderID)
+		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, opened, "In Settings › Content")
+	}
 	return list, dashboards, err
 }
 

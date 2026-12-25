@@ -2,8 +2,10 @@
 // Settings › Audit log, which package auditlog serves. See
 // docs/specs/20261225123243-audit-log.md.
 //
-// Whatever changes something, or opens content, calls Record in the
-// transaction that does it, so neither is saved without the other.
+// Whatever changes something calls Record in the transaction that does it, so
+// neither is saved without the other. Opening content and running queries
+// happen far more often and must stay fast, so they only leave a note with a
+// Writer, which saves it a moment later.
 package audit
 
 import (
@@ -12,6 +14,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -145,6 +148,9 @@ type Event struct {
 	// Detail says more in a few words, such as "With a passkey".
 	Detail  string
 	Changes []Change
+	// ago is how long before this transaction it happened. The database works
+	// out when that was, so entries are in order by its clock alone.
+	ago time.Duration
 }
 
 // Changed lists what differs, and leaves out what doesn't.
@@ -159,9 +165,12 @@ type Execer interface {
 
 // columns are what values fills in.
 const columns = `kind, action, actor_kind, actor_id, actor_name, actor_email, app, target_kind, target_id, target_name,
-	about, detail, changes, ip, browser`
+	about, detail, changes, ip, browser, created_at`
 
-const placeholders = `$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12, $13::jsonb, $14, $15`
+// agoAt is where values has how long ago it was.
+const agoAt = 15
+
+const placeholders = `$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12, $13::jsonb, $14, $15, now() - $16::bigint * interval '1 microsecond'`
 
 func values(ctx context.Context, e Event) ([]any, error) {
 	kind, ok := kinds[e.Action]
@@ -186,7 +195,7 @@ func values(ctx context.Context, e Event) ([]any, error) {
 	o := originOf(ctx)
 	return []any{
 		KindName(kind), ActionName(e.Action), string(o.Actor.Kind), o.Actor.ID, o.Actor.Name, o.Actor.Email, o.App,
-		string(e.Target.Kind), e.Target.ID, e.Target.Name, about, e.Detail, string(data), o.IP, o.Browser,
+		string(e.Target.Kind), e.Target.ID, e.Target.Name, about, e.Detail, string(data), o.IP, o.Browser, e.ago.Microseconds(),
 	}, nil
 }
 
@@ -210,7 +219,8 @@ const recently = `EXISTS (
 		AND target_kind = $3 AND actor_id = $4 AND actor_email = $5 AND app = $6 AND ip = $7)`
 
 // RecordHourly is Record for what happens over and over, such as opening a
-// dashboard. The same again within an hour isn't recorded.
+// dashboard, which a Writer calls it for. The same again within an hour isn't
+// recorded.
 func RecordHourly(ctx context.Context, tx pgx.Tx, e Event) error {
 	o := originOf(ctx)
 	args := []any{ActionName(e.Action), e.Target.ID, string(e.Target.Kind), o.Actor.ID, o.Actor.Email, o.App, o.IP}

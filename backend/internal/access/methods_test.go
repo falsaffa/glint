@@ -97,8 +97,8 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	f := &folders.Service{Store: folders.NewStore(pool)}
 	granted := false
 	address, _ := url.Parse("https://glint.example")
-	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
-	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
+	c := &charts.Service{Store: charts.NewStore(pool, nil), Runner: runner{t, &granted}, BaseURL: address}
+	d := &dashboards.Service{Store: dashboards.NewStore(pool, nil), Runner: runner{t, &granted}, BaseURL: address}
 	all := &content.Service{Folders: f.Store, Charts: c.Store}
 	find := &search.Service{Store: search.NewStore(pool)}
 

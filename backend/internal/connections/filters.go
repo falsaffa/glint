@@ -61,7 +61,8 @@ const MaxFilterValues = 500
 // services, which call ListValues with the SQL they saved.
 func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
-		return nil, fail("list filter values", s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Sql, nil))
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Sql, nil)
+		return nil, fail("list filter values", err)
 	}
 	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Target)
 	if err != nil {
@@ -102,12 +103,9 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 		query, wait = bigQueryValuesSQL(*target.Source, MaxFilterValues+1), 15*time.Second
 	}
 	limits := source.Limits{Duration: wait, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
-	running, err := s.startQuery(ctx, conn, audit.Query{
+	running := s.startQuery(ctx, conn, audit.Query{
 		Action: glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, SQL: query, Detail: target.Source.Table.Name + "." + target.Source.Column,
 	})
-	if err != nil {
-		return nil, fail("list filter values", err)
-	}
 	result, err := conn.Source.Query(ctx, query, nil, limits)
 	endQuery(ctx, running, result, err)
 	var queryErr *source.QueryError

@@ -56,8 +56,9 @@ func (s *Store) recordRefused(ctx context.Context, connectionID, sql string) err
 	if err != nil {
 		return err
 	}
-	return audit.RefuseQuery(ctx, s.pool, audit.Query{
+	s.log.Refuse(ctx, audit.Query{
 		Action:     glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN,
 		Connection: audit.Target{Kind: audit.Connection, ID: connectionID, Name: name}, SQL: sql,
 	})
+	return nil
 }

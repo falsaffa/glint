@@ -96,10 +96,12 @@ type Input struct {
 // dashboard through its folder and its own grants, with access.Item.
 type Store struct {
 	pool *pgxpool.Pool
+	log  *audit.Writer
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+// NewStore keeps dashboards in pool, and notes what people open in log.
+func NewStore(pool *pgxpool.Pool, log *audit.Writer) *Store {
+	return &Store{pool: pool, log: log}
 }
 
 func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
@@ -227,11 +229,12 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Dashboard, error) {
 			return err
 		}
 		var err error
-		if d, err = read(ctx, tx, id); err != nil {
-			return err
-		}
-		return audit.RecordHourly(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, Target: d.target()})
+		d, err = read(ctx, tx, id)
+		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, d.target(), "")
+	}
 	return d, err
 }
 
@@ -257,11 +260,11 @@ func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) 
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrChartNotFound
 		}
-		if err != nil {
-			return err
-		}
-		return audit.RecordHourly(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, Target: what})
+		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, what, "")
+	}
 	return c, filters, what, err
 }
 

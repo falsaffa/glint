@@ -16,6 +16,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
 	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
@@ -27,6 +28,7 @@ type fixture struct {
 	*auditlog.Service
 	pool *pgxpool.Pool
 	auth *auth.Store
+	log  *audit.Writer
 	// ada and bob are Admins, and ben is an Editor.
 	ada, bob, ben context.Context
 }
@@ -41,7 +43,8 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := database.Migrate(t.Context(), pool, migrations.FS); err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{Service: &auditlog.Service{Store: auditlog.NewStore(pool)}, pool: pool, auth: auth.NewStore(pool)}
+	log := audittest.Writer(t, pool)
+	f := &fixture{Service: &auditlog.Service{Store: auditlog.NewStore(pool, log)}, pool: pool, auth: auth.NewStore(pool), log: log}
 	f.ada, f.bob, f.ben = f.add(t, "Ada", auth.RoleAdmin), f.add(t, "Bob", auth.RoleAdmin), f.add(t, "Ben", auth.RoleEditor)
 	return f
 }
@@ -65,14 +68,11 @@ func (f *fixture) record(t *testing.T, ctx context.Context, e audit.Event) {
 
 func (f *fixture) query(t *testing.T, ctx context.Context, sql string) {
 	t.Helper()
-	running, err := audit.StartQuery(ctx, f.pool, audit.Query{
+	f.log.Start(ctx, audit.Query{
 		Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, Connection: audit.Target{Kind: audit.Connection, ID: "c", Name: "Shop"}, SQL: sql,
 		Filters: []*glintv1.FilterValue{{Name: "Region", Targets: []string{"x"}, Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"North"}}}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	running.End(ctx, audit.Worked, "", 3)
+	}).End(audit.Worked, "", 3)
+	audittest.Flush(t, f.log)
 }
 
 func (f *fixture) exec(t *testing.T, sql string, args ...any) {
@@ -130,16 +130,16 @@ func TestFindingEntries(t *testing.T) {
 		in   *glintv1.ListAuditEventsRequest
 		want []string
 	}{
-		"everything":        {&glintv1.ListAuditEventsRequest{}, []string{"Ben Shop", "Ben Payroll", "Ada Secret", "Ada News", "Ada Payroll"}},
+		"everything":        {&glintv1.ListAuditEventsRequest{}, []string{"Ben Shop", "Ben Payroll", "Ada News", "Ada Payroll", "Ada Secret"}},
 		"what Ben did":      {&glintv1.ListAuditEventsRequest{UserId: ben.ID}, []string{"Ben Shop", "Ben Payroll"}},
 		"and to him":        {&glintv1.ListAuditEventsRequest{UserId: ben.ID, IncludeAbout: true}, []string{"Ben Shop", "Ben Payroll", "Ada News", "Ada Payroll"}},
-		"sharing":           {&glintv1.ListAuditEventsRequest{Kind: glintv1.AuditKind_AUDIT_KIND_SHARING}, []string{"Ada Secret", "Ada News", "Ada Payroll"}},
+		"sharing":           {&glintv1.ListAuditEventsRequest{Kind: glintv1.AuditKind_AUDIT_KIND_SHARING}, []string{"Ada News", "Ada Payroll", "Ada Secret"}},
 		"dates":             {&glintv1.ListAuditEventsRequest{To: timestamppb.New(time.Now().Add(-24 * time.Hour))}, []string{"Ada Secret"}},
 		"since":             {&glintv1.ListAuditEventsRequest{From: timestamppb.New(time.Now().Add(-time.Hour)), Kind: glintv1.AuditKind_AUDIT_KIND_SHARING}, []string{"Ada News", "Ada Payroll"}},
 		"a name":            {&glintv1.ListAuditEventsRequest{Search: "payROLL"}, []string{"Ben Payroll", "Ada Payroll"}},
 		"SQL":               {&glintv1.ListAuditEventsRequest{Search: "from salaries_"}, []string{"Ben Shop"}},
 		"text, not a match": {&glintv1.ListAuditEventsRequest{Search: "100%  FROM"}, nil},
-		"a change":          {&glintv1.ListAuditEventsRequest{Search: "viewer"}, []string{"Ada Secret", "Ada News", "Ada Payroll"}},
+		"a change":          {&glintv1.ListAuditEventsRequest{Search: "viewer"}, []string{"Ada News", "Ada Payroll", "Ada Secret"}},
 	} {
 		if res, got := f.list(t, test.in); !slices.Equal(got, test.want) || res.More {
 			t.Errorf("%s: got %q, want %q", name, got, test.want)
@@ -165,6 +165,8 @@ func TestPages(t *testing.T) {
 	for i := range auditlog.PageSize + 5 {
 		f.record(t, f.ben, opened(fmt.Sprint(i)))
 	}
+	// Some at the very same time, across the end of the page.
+	f.exec(t, `UPDATE audit_events SET created_at = (SELECT created_at FROM audit_events WHERE target_name = '3') WHERE target_name::int BETWEEN 3 AND 6`)
 	first, _ := f.list(t, &glintv1.ListAuditEventsRequest{})
 	if len(first.Events) != auditlog.PageSize || !first.More {
 		t.Fatalf("got %d, more %v", len(first.Events), first.More)
@@ -172,6 +174,40 @@ func TestPages(t *testing.T) {
 	next, names := f.list(t, &glintv1.ListAuditEventsRequest{Before: first.Events[auditlog.PageSize-1].Id})
 	if len(names) != 5 || names[0] != "Ben 4" || next.More {
 		t.Errorf("got %q, more %v", names, next.More)
+	}
+}
+
+// Queries are saved after they run, so changes made since can be in the
+// database first. They're still listed when they happened.
+func TestEntriesAreInTheOrderTheyHappened(t *testing.T) {
+	f := newFixture(t)
+	f.exec(t, `UPDATE settings SET audit_queries = true`)
+	f.log.Opened(f.ben, audit.Target{Kind: audit.Dashboard, ID: "d", Name: "Sales"}, "")
+	running := f.log.Start(f.ben, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, Connection: audit.Target{Kind: audit.Connection, ID: "c", Name: "Shop"}, SQL: "SELECT 1"})
+	time.Sleep(10 * time.Millisecond)
+	f.record(t, f.ada, shared("Payroll"))
+	running.End(audit.Worked, "", 1)
+	if _, got := f.list(t, &glintv1.ListAuditEventsRequest{}); !slices.Equal(got, []string{"Ada Payroll", "Ben Shop", "Ben Sales"}) {
+		t.Errorf("got %q", got)
+	}
+}
+
+// What happened before the options changed follows the options as they were.
+func TestChangingOptionsWaitsForWhatHappenedBefore(t *testing.T) {
+	f := newFixture(t)
+	run := func(name string) {
+		f.log.Start(f.ben, audit.Query{
+			Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, Connection: audit.Target{Kind: audit.Connection, ID: name, Name: name}, SQL: "SELECT 1",
+		}).End(audit.Worked, "", 1)
+	}
+	run("Before")
+	f.set(t, f.ada, true, true, 30)
+	run("While on")
+	f.set(t, f.ada, false, true, 30)
+	run("After")
+	f.log.Opened(f.ben, audit.Target{Kind: audit.Dashboard, ID: "d", Name: "After"}, "")
+	if _, got := f.list(t, &glintv1.ListAuditEventsRequest{}); !slices.Equal(got, []string{"Ada Audit log", "Ben While on", "Ada Audit log"}) {
+		t.Errorf("got %q", got)
 	}
 }
 
@@ -236,7 +272,8 @@ func TestCleaningWhileRecording(t *testing.T) {
 	for range 4 {
 		wg.Go(func() {
 			for range 25 {
-				if _, err := audit.StartQuery(f.ben, f.pool, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: "SELECT 1"}); err != nil {
+				f.log.Start(f.ben, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: "SELECT 1"})
+				if err := f.log.Flush(t.Context()); err != nil {
 					t.Error(err)
 				}
 				if _, err := f.pool.Exec(t.Context(), `UPDATE audit_events SET created_at = now() - interval '1 year'`); err != nil {
@@ -253,6 +290,11 @@ func TestCleaningWhileRecording(t *testing.T) {
 		}
 	})
 	wg.Wait()
+	f.exec(t, `UPDATE audit_events SET created_at = now()`)
+	f.log.Start(f.ben, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: "SELECT 1"})
+	if res, _ := f.list(t, &glintv1.ListAuditEventsRequest{}); len(res.Events) == 0 || res.Events[0].Query == nil {
+		t.Errorf("got %v", res.Events)
+	}
 }
 
 func TestOtherAdminsAreToldOfLessBeingKept(t *testing.T) {
@@ -280,11 +322,7 @@ func TestOtherAdminsAreToldOfLessBeingKept(t *testing.T) {
 
 func TestOpeningIsRecordedOnceAnHour(t *testing.T) {
 	f := newFixture(t)
-	open := func(ctx context.Context) {
-		if err := pgx.BeginFunc(ctx, f.pool, func(tx pgx.Tx) error { return audit.RecordHourly(ctx, tx, opened("Shop")) }); err != nil {
-			t.Error(err)
-		}
-	}
+	open := func(ctx context.Context) { f.log.Opened(ctx, opened("Shop").Target, "") }
 	// A dashboard's charts all load at once.
 	var wg sync.WaitGroup
 	for range 20 {
@@ -305,6 +343,8 @@ func TestOpeningIsRecordedOnceAnHour(t *testing.T) {
 	open(audit.WithOrigin(f.ben, from))
 	from.App = "Claude"
 	open(audit.WithOrigin(f.ben, from))
+	count(4)
+	open(f.ben)
 	count(4)
 	f.exec(t, `UPDATE audit_events SET created_at = now() - interval '61 minutes'`)
 	open(f.ben)

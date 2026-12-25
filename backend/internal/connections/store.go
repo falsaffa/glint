@@ -65,12 +65,15 @@ const (
 type Store struct {
 	pool *pgxpool.Pool
 	box  *secret.Box
+	log  *audit.Writer
 	// BigQueryTestURL stands in for Google in tests. Empty means Google.
 	BigQueryTestURL string
 }
 
-func NewStore(pool *pgxpool.Pool, box *secret.Box) *Store {
-	return &Store{pool: pool, box: box}
+// NewStore keeps connections in pool, with their passwords encrypted by box, and
+// notes the queries people run in log.
+func NewStore(pool *pgxpool.Pool, box *secret.Box, log *audit.Writer) *Store {
+	return &Store{pool: pool, box: box, log: log}
 }
 
 const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode,
@@ -118,12 +121,17 @@ func (s *Store) Get(ctx context.Context, id string) (Connection, error) {
 	return s.scan(s.pool.QueryRow(ctx, `SELECT `+connectionColumns+` FROM connections WHERE id = $1`, id))
 }
 
-func (s *Store) List(ctx context.Context) ([]Connection, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+connectionColumns+` FROM connections ORDER BY lower(name)`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Connection, error) { return s.scan(row) })
+// List returns every connection, and whether the queries people run on them are
+// recorded, to tell them so. It asks both in one trip.
+func (s *Store) List(ctx context.Context) (list []Connection, recorded bool, err error) {
+	batch := &pgx.Batch{}
+	batch.Queue(`SELECT ` + connectionColumns + ` FROM connections ORDER BY lower(name)`).Query(func(rows pgx.Rows) error {
+		list, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Connection, error) { return s.scan(row) })
+		return err
+	})
+	batch.Queue(`SELECT audit_enabled AND audit_queries FROM settings`).QueryRow(func(row pgx.Row) error { return row.Scan(&recorded) })
+	err = s.pool.SendBatch(ctx, batch).Close()
+	return list, recorded, err
 }
 
 // row is how a source is stored. Its details that don't apply are null.

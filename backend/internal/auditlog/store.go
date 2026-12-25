@@ -45,10 +45,22 @@ type Settings struct {
 // Store reads the log from the Glint database.
 type Store struct {
 	pool *pgxpool.Pool
+	log  *audit.Writer
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+// NewStore reads the log from pool, once log has saved what it's holding.
+func NewStore(pool *pgxpool.Pool, log *audit.Writer) *Store {
+	return &Store{pool: pool, log: log}
+}
+
+// catchUp saves the openings and queries that are waiting to be, so the log is
+// up to date. It doesn't wait long, since the log can be read without them.
+func (s *Store) catchUp(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := s.log.Flush(ctx); err != nil {
+		slog.Warn("the audit log is missing the latest openings and queries, which aren't saved yet", "error", err)
+	}
 }
 
 // Query is what an entry says about a query.
@@ -121,13 +133,15 @@ type Filter struct {
 
 // List returns a page of entries, newest first, and whether there are more.
 func (s *Store) List(ctx context.Context, f Filter) (list []Event, more bool, err error) {
+	s.catchUp(ctx)
 	where, args := []string{fresh}, []any{}
 	add := func(condition string, value any) {
 		args = append(args, value)
 		where = append(where, strings.ReplaceAll(condition, "?", "$"+strconv.Itoa(len(args))))
 	}
 	if f.Before > 0 {
-		add(`e.id < ?`, f.Before)
+		// By time, since openings and queries are saved a moment after they happen.
+		add(`(e.created_at, e.id) < ((SELECT created_at FROM audit_events WHERE id = ?), ?)`, f.Before)
 	}
 	switch {
 	case f.UserID != "" && f.About:
@@ -152,7 +166,7 @@ func (s *Store) List(ctx context.Context, f Filter) (list []Event, more bool, er
 			"%"+strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search)+"%")
 	}
 	rows, err := s.pool.Query(ctx, `SELECT `+eventColumns+eventFrom+` WHERE `+strings.Join(where, " AND ")+
-		fmt.Sprintf(` ORDER BY e.id DESC LIMIT %d`, PageSize+1), args...)
+		fmt.Sprintf(` ORDER BY e.created_at DESC, e.id DESC LIMIT %d`, PageSize+1), args...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -239,6 +253,8 @@ func inDays(n int) string { return strconv.Itoa(n) + " days" }
 // recorded or kept than before, or queries are. Turning the log off is its
 // last entry, and turning it on its first.
 func (s *Store) SetSettings(ctx context.Context, by notify.Actor, next Settings) error {
+	// What happened before this follows the options as they were.
+	s.catchUp(ctx)
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var was Settings
 		if err := tx.QueryRow(ctx, readSettings+` FOR UPDATE`).Scan(&was.Enabled, &was.Queries, &was.Days); err != nil {

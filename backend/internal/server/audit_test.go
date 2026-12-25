@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -16,6 +17,7 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
 	"github.com/falsaffa/glint/backend/internal/server"
 )
 
@@ -33,11 +35,12 @@ func (a *app) follow(seen map[string]bool) *follower { return &follower{a: a, se
 // to what, the detail in brackets, and what changed.
 func (f *follower) more(t *testing.T) []string {
 	t.Helper()
+	audittest.Flush(t, f.a.log)
 	rows, err := f.a.pool.Query(t.Context(), `
 		SELECT e.id, e.action, e.actor_kind, e.actor_name, e.app, e.target_kind, e.target_name, e.detail, e.changes, e.ip,
 			coalesce(q.outcome, ''), coalesce(q.for_name, ''), coalesce(s.sql, '')
 		FROM audit_events e LEFT JOIN audit_queries q ON q.event_id = e.id LEFT JOIN audit_sql s ON s.hash = q.sql_hash
-		WHERE e.id > $1 ORDER BY e.id`, f.last)
+		WHERE e.id > $1 ORDER BY e.created_at, e.id`, f.last)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,10 +48,12 @@ func (f *follower) more(t *testing.T) []string {
 		var (
 			action, who, name, app, kind, target, detail, ip, outcome, forName, sql string
 			changes                                                                 []audit.Change
+			id                                                                      int64
 		)
-		if err := row.Scan(&f.last, &action, &who, &name, &app, &kind, &target, &detail, &changes, &ip, &outcome, &forName, &sql); err != nil {
+		if err := row.Scan(&id, &action, &who, &name, &app, &kind, &target, &detail, &changes, &ip, &outcome, &forName, &sql); err != nil {
 			return "", err
 		}
+		f.last = max(f.last, id)
 		f.seen[action] = true
 		if ip == "" {
 			t.Errorf("%s has no address", action)
@@ -513,13 +518,79 @@ func TestAChangeNeedsItsEntry(t *testing.T) {
 	if n := m.count(t, "folders"); n != before {
 		t.Errorf("there are %d folders, want %d", n, before)
 	}
-	// Queries aren't recorded yet, so they still run. Then they don't.
-	queries := glintv1connect.NewQueryServiceClient(m.person, m.url)
-	run := &glintv1.RunQueryRequest{ConnectionId: m.connectionID, Sql: "SELECT 1"}
-	must(t, queries.RunQuery, run)
+}
+
+// Opening things and running queries never wait for the audit log, even while
+// nothing can be saved in it. What they did is saved once it can.
+func TestTheAuditLogHoldsNothingUp(t *testing.T) {
+	m := newMCPApp(t)
+	folder := must(t, glintv1connect.NewFolderServiceClient(m.person, m.url).CreateFolder, &glintv1.CreateFolderRequest{Name: "Money"}).Folder.Id
+	const table = `{"version":1,"type":"table"}`
+	charts := glintv1connect.NewChartServiceClient(m.person, m.url)
+	chart := must(t, charts.CreateChart, &glintv1.CreateChartRequest{
+		FolderId: folder, Input: &glintv1.ChartInput{Name: "Orders", ConnectionId: m.connectionID, Sql: "SELECT 1", Config: table},
+	}).Chart
+	dashboards := glintv1connect.NewDashboardServiceClient(m.person, m.url)
+	d := must(t, dashboards.CreateDashboard, &glintv1.CreateDashboardRequest{FolderId: folder, Input: &glintv1.DashboardInput{Name: "Shop", Charts: []*glintv1.DashboardChart{
+		{Title: "One", ConnectionId: m.connectionID, Sql: "SELECT 2", Config: table, Place: &glintv1.GridPlace{Width: 16, Height: 8}},
+	}}}).Dashboard
 	m.exec(t, `UPDATE settings SET audit_queries = true`)
-	if _, err := queries.RunQuery(t.Context(), connect.NewRequest(run)); connect.CodeOf(err) != connect.CodeUnavailable || !strings.Contains(err.Error(), "didn't run") {
-		t.Errorf("got %v", err)
+	m.exec(t, `DELETE FROM audit_events`)
+	log := m.follow(map[string]bool{})
+
+	busy, err := m.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Rollback(context.Background())
+	if _, err := busy.Exec(t.Context(), `LOCK TABLE audit_events, audit_queries, audit_sql IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	for name, call := range map[string]func() error{
+		"opening a folder": func() error {
+			_, err := charts.ListCharts(ctx, connect.NewRequest(&glintv1.ListChartsRequest{FolderId: folder}))
+			return err
+		},
+		"opening a chart": func() error {
+			_, err := charts.GetChart(ctx, connect.NewRequest(&glintv1.GetChartRequest{Id: chart.Id}))
+			return err
+		},
+		"running a chart": func() error {
+			_, err := charts.RunChart(ctx, connect.NewRequest(&glintv1.RunChartRequest{ChartId: chart.Id}))
+			return err
+		},
+		"opening a dashboard": func() error {
+			_, err := dashboards.GetDashboard(ctx, connect.NewRequest(&glintv1.GetDashboardRequest{Id: d.Id}))
+			return err
+		},
+		"running its chart": func() error {
+			_, err := dashboards.RunDashboardChart(ctx, connect.NewRequest(&glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[0].Id}))
+			return err
+		},
+		"running a query": func() error {
+			_, err := glintv1connect.NewQueryServiceClient(m.person, m.url).RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: m.connectionID, Sql: "SELECT 3"}))
+			return err
+		},
+	} {
+		if err := call(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if err := busy.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	got := log.more(t)
+	slices.Sort(got)
+	for i := range got {
+		_, got[i], _ = strings.Cut(got[i], ": ")
+	}
+	if want := []string{
+		"content_opened chart Orders", "content_opened dashboard Shop", "content_opened folder Money",
+		"query_run connection Shop [One] worked for Shop: SELECT 2", "query_run connection Shop worked for Orders: SELECT 1", "query_run connection Shop worked: SELECT 3",
+	}; !slices.Equal(got, want) {
+		t.Errorf("recorded:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
 }
 

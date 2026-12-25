@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strconv"
 
 	"connectrpc.com/connect"
@@ -71,47 +70,35 @@ func canQuery(list []access.Principal) []access.Grant {
 	return out
 }
 
-// startQuery records a query that's about to run on conn, if an admin turned
-// that on. If it can't, the query mustn't run, and the error says so.
-func (s *Service) startQuery(ctx context.Context, conn Connection, q audit.Query) (*audit.Running, error) {
+// startQuery notes a query that's about to run on conn, for the audit log. It
+// doesn't wait for anything.
+func (s *Service) startQuery(ctx context.Context, conn Connection, q audit.Query) *audit.Running {
 	q.Connection = target(conn.ID, conn.Name)
-	running, err := audit.StartQuery(ctx, s.Store.pool, q)
-	if err != nil && ctx.Err() == nil {
-		slog.Error("couldn't record a query, so it didn't run", "connection", conn.ID, "error", err)
-		return nil, tell(connect.CodeUnavailable, "Glint couldn't record this query in the audit log, so it didn't run. Try again.")
-	}
-	return running, err
+	return s.Store.log.Start(ctx, q)
 }
 
-// endQuery records how a query ended.
+// endQuery notes how a query ended.
 func endQuery(ctx context.Context, running *audit.Running, result *source.Result, err error) {
 	var queryErr *source.QueryError
 	switch {
 	case err == nil:
-		running.End(ctx, audit.Worked, "", len(result.Rows))
+		running.End(audit.Worked, "", len(result.Rows))
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
-		running.End(ctx, audit.Cancelled, "", 0)
+		running.End(audit.Cancelled, "", 0)
 	case errors.As(err, &queryErr):
-		running.End(ctx, audit.Failed, queryErr.Code, 0)
+		running.End(audit.Failed, queryErr.Code, 0)
 	default:
-		running.End(ctx, audit.Failed, "", 0)
+		running.End(audit.Failed, "", 0)
 	}
 }
 
-// refused records a query that someone isn't allowed to run, when err is that
-// they aren't. It returns the error to answer with.
-func (s *Service) refused(ctx context.Context, err error, action audit.Action, connectionID, sql string, values []*glintv1.FilterValue) error {
+// refused notes a query that someone isn't allowed to run, when err is that
+// they aren't.
+func (s *Service) refused(ctx context.Context, err error, action audit.Action, connectionID, sql string, values []*glintv1.FilterValue) {
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
-		return err
+		return
 	}
-	conn, notFound := s.get(ctx, connectionID)
-	if notFound != nil {
-		return err
+	if conn, notFound := s.get(ctx, connectionID); notFound == nil {
+		s.Store.log.Refuse(ctx, audit.Query{Action: action, Connection: target(conn.ID, conn.Name), SQL: sql, Filters: values})
 	}
-	if failed := audit.RefuseQuery(ctx, s.Store.pool, audit.Query{
-		Action: action, Connection: target(conn.ID, conn.Name), SQL: sql, Filters: values,
-	}); failed != nil {
-		return failed
-	}
-	return err
 }

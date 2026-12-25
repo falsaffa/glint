@@ -24,7 +24,7 @@ func TestEveryMethodIsAccountedFor(t *testing.T) {
 				delete(left, name)
 				m, ok := methods[name]
 				if !ok {
-					t.Errorf("%s: does it change something, or open content? Then record it with audit.Record, in the same transaction, and add it to methods in methods.go. If not, add it there with why. See docs/specs/20261225123243-audit-log.md.", name)
+					t.Errorf("%s: does it change something? Then record it with audit.Record, in the same transaction. Does it open content? Then note it with an audit.Writer. Either way, add it to methods in methods.go. If not, add it there with why. See docs/specs/20261225123243-audit-log.md.", name)
 				} else if (len(m.adds) == 0) == (m.not == "") {
 					t.Errorf("%s needs either what it records, or why it records nothing", name)
 				}

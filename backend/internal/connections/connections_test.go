@@ -20,6 +20,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/database"
@@ -83,6 +85,8 @@ func TestOnlyAdminsManageConnections(t *testing.T) {
 type fixture struct {
 	*connections.Service
 	glint *pgxpool.Pool
+	// log saves the queries that are run.
+	log *audit.Writer
 	// source is a direct line to the customer's database, for setting it up.
 	source *pgx.Conn
 	input  *glintv1.ConnectionInput
@@ -114,7 +118,8 @@ func newFixtureOn(t *testing.T, sourceURL string) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := connections.NewStore(pool, box)
+	log := audittest.Writer(t, pool)
+	store := connections.NewStore(pool, box, log)
 	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +140,7 @@ func newFixtureOn(t *testing.T, sourceURL string) *fixture {
 			Store: store, Syncer: syncer,
 			Limits: source.Limits{Duration: 2 * time.Second, Rows: 100, Bytes: 100_000},
 		},
-		glint: pool, source: conn, input: inputFor(t, sourceURL),
+		glint: pool, log: log, source: conn, input: inputFor(t, sourceURL),
 	}
 }
 
@@ -609,6 +614,7 @@ func TestCancelledQueriesAreRecorded(t *testing.T) {
 	}
 	read := func() (outcome, sql string, took *int64) {
 		t.Helper()
+		audittest.Flush(t, f.log)
 		if err := f.glint.QueryRow(t.Context(), `SELECT outcome, sql, duration_ms
 			FROM audit_queries JOIN audit_sql ON hash = sql_hash`).Scan(&outcome, &sql, &took); err != nil {
 			t.Fatal(err)

@@ -328,16 +328,12 @@ func (s *Service) GetConnection(ctx context.Context, req *connect.Request[glintv
 }
 
 func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv1.ListConnectionsRequest]) (*connect.Response[glintv1.ListConnectionsResponse], error) {
-	list, err := s.Store.List(ctx)
+	list, recorded, err := s.Store.List(ctx)
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
 	// Only those the user can query, so the database picker offers nothing else.
 	ids, all, err := s.Store.Queryable(ctx)
-	if err != nil {
-		return nil, fail("list connections", err)
-	}
-	recorded, err := audit.RecordsQueries(ctx, s.Store.pool)
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
@@ -419,7 +415,8 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
-		return nil, fail("run query", s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters))
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
+		return nil, fail("run query", err)
 	}
 	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
 	switch {
@@ -442,10 +439,7 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 	if strings.TrimSpace(sql) == "" {
 		return nil, nil, invalid("Enter a query.")
 	}
-	running, err := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql, Filters: values})
-	if err != nil {
-		return nil, nil, fail("run query", err)
-	}
+	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql, Filters: values})
 	// A filter that can't be applied is explained like a query error, so the
 	// query never runs without it.
 	sql, params, err := s.applyFilters(ctx, conn, sql, values)

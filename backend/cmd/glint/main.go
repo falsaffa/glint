@@ -155,7 +155,21 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	store := connections.NewStore(pool, box)
+	// It saves what people open and run in the audit log. It goes on until the
+	// servers have stopped, so nothing they did last is lost.
+	auditWriter, err := audit.NewWriter(pool)
+	if err != nil {
+		return err
+	}
+	writerCtx, stopWriter := context.WithCancel(context.WithoutCancel(ctx))
+	var writing sync.WaitGroup
+	writing.Go(func() { auditWriter.Run(writerCtx) })
+	defer func() {
+		stopWriter()
+		writing.Wait()
+	}()
+
+	store := connections.NewStore(pool, box, auditWriter)
 	if cfg.BigQueryTestURL != "" {
 		slog.Warn("GLINT_BIGQUERY_TEST_URL is set, so BigQuery connections use a stand-in instead of Google")
 		store.BigQueryTestURL = cfg.BigQueryTestURL
@@ -188,14 +202,14 @@ func run(ctx context.Context) error {
 	if cfg.Email == nil {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
-	auditLog := auditlog.NewStore(pool)
+	auditLog := auditlog.NewStore(pool, auditWriter)
 	background.Go(func() { auditLog.KeepClean(syncCtx) })
-	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
+	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool, auditWriter)
 	services := server.Services{
 		Connections:       conns,
 		Folders:           &folders.Service{Store: folderStore},
 		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL},
-		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: cfg.BaseURL},
+		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
