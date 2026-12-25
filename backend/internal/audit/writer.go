@@ -39,6 +39,8 @@ type Writer struct {
 	pool *pgxpool.Pool
 	// wake says that there are notes, and hurry not to wait for more.
 	wake, hurry chan struct{}
+	// clock is only for the goroutine that saves.
+	clock clock
 
 	mu      sync.Mutex
 	waiting []note
@@ -252,15 +254,18 @@ func (w *Writer) save(ctx context.Context, notes []note) error {
 
 	ids := map[*Running]int64{}
 	err := pgx.BeginFunc(ctx, w.pool, func(tx pgx.Tx) error {
-		// The database's now() was a moment before this, never after, so nothing
-		// noted before a change is saved as later than it.
-		now := time.Now()
+		heard := time.Now()
 		// The lock keeps an admin from turning the log off until this is saved,
 		// so that turning it off is its last entry.
-		var enabled, queries bool
-		if err := tx.QueryRow(ctx, `SELECT audit_enabled, audit_queries FROM settings FOR SHARE`).Scan(&enabled, &queries); err != nil {
+		var (
+			enabled, queries bool
+			// now is when this transaction began, as for every now() in it.
+			now time.Time
+		)
+		if err := tx.QueryRow(ctx, `SELECT audit_enabled, audit_queries, now() FROM settings FOR SHARE`).Scan(&enabled, &queries, &now); err != nil {
 			return err
 		}
+		w.clock.hear(now, heard)
 		if !enabled {
 			opened = nil
 		}
@@ -268,7 +273,7 @@ func (w *Writer) save(ctx context.Context, notes []note) error {
 			starts = nil
 		}
 		for _, o := range opened {
-			o.event.ago = now.Sub(o.at)
+			o.event.ago = now.Sub(w.clock.database(o.at))
 			if err := RecordHourly(WithOrigin(ctx, o.origin), tx, o.event); err != nil {
 				return err
 			}
@@ -279,7 +284,7 @@ func (w *Writer) save(ctx context.Context, notes []note) error {
 			if !ended {
 				how.outcome = started
 			}
-			r.args[agoAt] = now.Sub(r.since).Microseconds()
+			r.args[agoAt] = now.Sub(w.clock.database(r.since)).Microseconds()
 			batch.Queue(insertQuery, append(r.args[:len(r.args):len(r.args)], string(how.outcome), how.code, how.rows, how.took)...).
 				QueryRow(func(row pgx.Row) error {
 					var id int64

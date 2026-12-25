@@ -106,7 +106,7 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 	running := s.startQuery(ctx, conn, audit.Query{
 		Action: glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, SQL: query, Detail: target.Source.Table.Name + "." + target.Source.Column,
 	})
-	result, err := conn.Source.Query(ctx, query, nil, limits)
+	result, err := s.Store.query(ctx, conn, running, query, nil, limits)
 	endQuery(ctx, running, result, err)
 	var queryErr *source.QueryError
 	if errors.As(err, &queryErr) {

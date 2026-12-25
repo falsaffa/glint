@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
+
+import { call } from '../support/api.ts';
 import { bigQuery, bigQueryURL, sampleDatabase } from '../support/settings.ts';
-import { expect, madeUpWord, test } from '../support/test.ts';
+import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
 test('an admin adds a connection and sees its tables', async ({ page }) => {
   const name = `Shop ${madeUpWord()}`;
@@ -24,6 +27,62 @@ test('an admin adds a connection and sees its tables', async ({ page }) => {
   const schema = page.getByRole('tree');
   await expect(schema.getByText('orders', { exact: true })).toBeVisible();
   await expect(schema.getByText('ordered_at')).toBeVisible();
+});
+
+test('an admin sets how many queries run at once, and a dashboard’s charts take turns', async ({ page, request, data }) => {
+  const name = `Shop ${madeUpWord()}`;
+  await page.goto('/settings/connections/new');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Host').fill(sampleDatabase.host);
+  await page.getByLabel('Port').fill(String(sampleDatabase.port));
+  await page.getByLabel('Database', { exact: true }).fill(sampleDatabase.database);
+  await page.getByLabel('Username').fill(sampleDatabase.username);
+  await page.getByRole('textbox', { name: 'Password' }).fill(sampleDatabase.password);
+  const atOnce = page.getByRole('textbox', { name: 'Queries at once' });
+  await expect(atOnce).toHaveValue('8');
+  await atOnce.fill('1');
+  await page.getByRole('button', { name: 'Add connection' }).click();
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText('Synced', { exact: true })).toBeVisible();
+
+  // Each chart takes a second, and then counts how many of them are running.
+  const word = madeUpWord();
+  const sql = `SELECT (SELECT count(*) FROM pg_stat_activity WHERE state = 'active' AND query LIKE '%${word}%') AS running FROM pg_sleep(1)`;
+  const { connections } = await call<{ connections: { id: string; name: string }[] }>(request, 'ConnectionService/ListConnections');
+  const titles = ['One', 'Two', 'Three', 'Four'];
+  const { dashboard } = await call<{ dashboard: { id: string } }>(request, 'DashboardService/CreateDashboard', {
+    folderId: data.folder.id,
+    input: {
+      name: 'Turns',
+      charts: titles.map((title, i) => ({
+        id: randomUUID(),
+        title,
+        connectionId: connections.find((c) => c.name === name)!.id,
+        sql,
+        config: JSON.stringify(samples.table.config),
+        place: { column: (i % 2) * 16, row: Math.floor(i / 2) * 8, width: 16, height: 8 },
+      })),
+    },
+  });
+  const counts = async () => {
+    const cells = titles.map((title) => page.getByRole('region', { name: title }).getByRole('cell', { name: /^\d+$/ }));
+    for (const cell of cells) {
+      await expect(cell).toBeVisible();
+    }
+    return Promise.all(cells.map(async (cell) => Number(await cell.textContent())));
+  };
+  await page.goto(`/dashboards/${dashboard.id}`);
+  expect(await counts()).toEqual([1, 1, 1, 1]);
+
+  // With more allowed, they run together.
+  await page.goto('/settings/connections');
+  await row.getByRole('link', { name: 'Edit' }).click();
+  await expect(atOnce).toHaveValue('1');
+  await atOnce.fill('4');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(row.getByText('Synced', { exact: true })).toBeVisible();
+  await page.goto(`/dashboards/${dashboard.id}`);
+  expect(Math.max(...(await counts()))).toBeGreaterThan(1);
 });
 
 test('a wrong password is explained, and nothing is added', async ({ page, problems }) => {

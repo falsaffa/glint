@@ -132,3 +132,43 @@ test.each([
   const read = readServiceAccountKey(text);
   expect(read.ok ? '' : read.problem).toMatch(problem);
 });
+
+function addPostgres() {
+  renderRoutes([{ path: '*', element: <ConnectionFormPage /> }], '/connections/new');
+  type('Name', 'Shop');
+  type('Host', 'db.example.com');
+  type('Database', 'shop');
+  type('Username', 'glint_reader');
+}
+
+test('sets how many queries run at once on Postgres, from 1 to 100', async () => {
+  addPostgres();
+  const atOnce = screen.getByRole<HTMLInputElement>('textbox', { name: 'Queries at once' });
+  expect(atOnce.value).toBe('8');
+  type('Queries at once', '');
+  click('Add connection');
+  expect(screen.getByText('Enter a number from 1 to 100')).toBeTruthy();
+  expect(api.createConnection).not.toHaveBeenCalled();
+  type('Queries at once', '4');
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0].input.queriesAtOnce).toBe(4);
+});
+
+test.each([
+  [5, false, 'This database lets glint_reader open 5 connections, and Glint may run 8 queries at once. Lower it to 5 or less.'],
+  [1, false, 'This database lets glint_reader open 1 connection, and Glint may run 8 queries at once. Lower it to 1.'],
+  [5, true, /Lower it to 5 or less. This user can change data./],
+  [8, true, "This user can change data. Glint won't, but a read-only user is safer."],
+])('when Postgres allows %i connections, and writing is %s, testing says so', async (mostConnections, canWrite, warning) => {
+  api.testConnection.mockResolvedValue({ canWrite, seesNothing: false, mostConnections });
+  addPostgres();
+  click('Test connection');
+  expect(await screen.findByText(warning)).toBeTruthy();
+});
+
+test('says that BigQuery has no limit on queries at once', () => {
+  addBigQuery();
+  expect(screen.queryByRole('textbox', { name: 'Queries at once' })).toBeNull();
+  expect(screen.getByText(/Not limited for BigQuery/)).toBeTruthy();
+});

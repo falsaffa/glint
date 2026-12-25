@@ -66,6 +66,8 @@ type Store struct {
 	pool *pgxpool.Pool
 	box  *secret.Box
 	log  *audit.Writer
+	// turns limits how many queries run at once on each database.
+	turns turns
 	// BigQueryTestURL stands in for Google in tests. Empty means Google.
 	BigQueryTestURL string
 }
@@ -77,7 +79,7 @@ func NewStore(pool *pgxpool.Pool, box *secret.Box, log *audit.Writer) *Store {
 }
 
 const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode,
-	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes`
+	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes, max_queries`
 
 func (s *Store) scan(row pgx.Row) (Connection, error) {
 	var (
@@ -88,9 +90,10 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 		host, database, username, sslMode, project, serviceAccount *string
 		port                                                       *uint16
 		maxBytes                                                   *int64
+		maxQueries                                                 *int
 	)
 	err := row.Scan(&c.ID, &c.Name, &host, &port, &database, &username, &sealed, &sslMode,
-		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes)
+		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes, &maxQueries)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
@@ -103,7 +106,7 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 	}
 	switch kind {
 	case KindPostgres:
-		c.Source = postgres.Config{Host: *host, Port: *port, Database: *database, Username: *username, Password: opened, SSLMode: *sslMode}
+		c.Source = postgres.Config{Host: *host, Port: *port, Database: *database, Username: *username, Password: opened, SSLMode: *sslMode, MaxQueries: *maxQueries}
 	case KindBigQuery:
 		cfg := bigquery.Config{Project: *project, Key: opened, TestURL: s.BigQueryTestURL}
 		if maxBytes != nil {
@@ -141,6 +144,7 @@ type row struct {
 	host, database, username, sslMode, project, serviceAccount *string
 	port                                                       *uint16
 	maxBytes                                                   *int64
+	maxQueries                                                 *int
 }
 
 func toRow(src source.Database) (row, error) {
@@ -149,6 +153,7 @@ func toRow(src source.Database) (row, error) {
 		return row{
 			kind: KindPostgres, secret: cfg.Password,
 			host: &cfg.Host, port: &cfg.Port, database: &cfg.Database, username: &cfg.Username, sslMode: &cfg.SSLMode,
+			maxQueries: &cfg.MaxQueries,
 		}, nil
 	case bigquery.Config:
 		key, err := bigquery.ParseKey(cfg.Key)
@@ -173,10 +178,10 @@ func (s *Store) Create(ctx context.Context, id string, d Details, src source.Dat
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 		INSERT INTO connections (id, name, time_zone, kind, secret_encrypted, host, port, database_name, username, ssl_mode,
-			project, service_account, max_query_bytes)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+			project, service_account, max_query_bytes, max_queries)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
 			id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
-			r.project, r.serviceAccount, r.maxBytes)
+			r.project, r.serviceAccount, r.maxBytes, r.maxQueries)
 		if err != nil {
 			return err
 		}
@@ -208,11 +213,11 @@ func (s *Store) Update(ctx context.Context, id string, d Details, src source.Dat
 		tag, err := tx.Exec(ctx, `
 		UPDATE connections
 		SET name = $2, time_zone = $3, secret_encrypted = $5, host = $6, port = $7, database_name = $8, username = $9,
-			ssl_mode = $10, project = $11, service_account = $12, max_query_bytes = $13,
+			ssl_mode = $10, project = $11, service_account = $12, max_query_bytes = $13, max_queries = $14,
 			sync_state = 'pending', sync_error = '', updated_at = now()
 		WHERE id = $1 AND kind = $4`,
 			id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
-			r.project, r.serviceAccount, r.maxBytes)
+			r.project, r.serviceAccount, r.maxBytes, r.maxQueries)
 		if err != nil {
 			return err
 		}

@@ -449,7 +449,7 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 		"Ada: connection_changed connection Store | Name: Shop > Store | Time zone: UTC > America/New_York", "Ada: connection_deleted connection Store")
 	settings.Password = m.password
 	must(t, connectionAPI.CreateConnection, &glintv1.CreateConnectionRequest{Input: settings})
-	log.want(t, fmt.Sprintf("Ada: connection_created connection Store | Host:  > %s | Port:  > %d | Database:  > %s | Username:  > %s | SSL mode:  > disable | Time zone:  > America/New_York",
+	log.want(t, fmt.Sprintf("Ada: connection_created connection Store | Host:  > %s | Port:  > %d | Database:  > %s | Username:  > %s | SSL mode:  > disable | Queries at once:  > 8 | Time zone:  > America/New_York",
 		c.Host, c.Port, c.Database, c.Username))
 }
 

@@ -55,6 +55,8 @@ type Query struct {
 type Running struct {
 	writer *Writer
 	since  time.Time
+	// waited is how much of the time since then it wasn't running.
+	waited time.Duration
 	// args are for insertQuery, all but how long ago it began and how it ended.
 	args []any
 	// id is its entry's, once that's saved. Only the Writer's own goroutine uses it.
@@ -136,13 +138,21 @@ func newRunning(ctx context.Context, q Query) (*Running, error) {
 	)}, nil
 }
 
+// Waited says how long the query waited before it ran, which isn't part of its
+// duration.
+func (r *Running) Waited(d time.Duration) {
+	if r != nil {
+		r.waited = d
+	}
+}
+
 // End notes how the query ended. code is the database's own for an error,
 // whose message is never kept, since it can quote the data.
 func (r *Running) End(outcome Outcome, code string, rows int) {
 	if r == nil {
 		return
 	}
-	took := time.Since(r.since).Milliseconds()
+	took := (time.Since(r.since) - r.waited).Milliseconds()
 	how := ending{outcome: outcome, code: code, took: &took}
 	if outcome == Worked {
 		how.rows = &rows
