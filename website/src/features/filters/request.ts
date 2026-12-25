@@ -4,6 +4,7 @@ import { ChartFilterValueSchema, type ChartFilterValue } from '../../gen/glint/v
 import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import type { RootState } from '../../store';
+import { chartsOf } from '../documents/documentSlice';
 import { canonicalJson } from '../query/changes';
 import { choiceToProto } from './value';
 
@@ -62,18 +63,24 @@ export function runRequest(state: RootState): {
   refuse?: string;
   chart?: { id: string; filters: ChartFilterValue[] };
   dashboardChart?: { dashboardId: string; chartId: string; filters: DashboardFilterValue[] };
+  documentChart?: { documentId: string; chartId: string; filters: DashboardFilterValue[] };
 } {
   const request = filterRequest(state);
   const { saved, filters } = state.query;
-  const onDashboard = savedDashboardChart(state);
-  if (!request.refuse && onDashboard) {
-    const values = Object.entries(filters.values).map(([filterId, value]) =>
+  const ownValues = () =>
+    Object.entries(filters.values).map(([filterId, value]) =>
       create(DashboardFilterValueSchema, {
         filterId,
         value: create(FilterValueSchema, { value: choiceToProto(value) }),
       }),
     );
-    return { filters: [], dashboardChart: { ...onDashboard, filters: values } };
+  const onDashboard = savedDashboardChart(state);
+  if (!request.refuse && onDashboard) {
+    return { filters: [], dashboardChart: { ...onDashboard, filters: ownValues() } };
+  }
+  const inDocument = savedDocumentChart(state);
+  if (!request.refuse && inDocument) {
+    return { filters: [], documentChart: { ...inDocument, filters: ownValues() } };
   }
   if (!saved || request.refuse || !runsAsSaved(state)) {
     return request;
@@ -101,6 +108,26 @@ function savedDashboardChart({ query, dashboard }: RootState): { dashboardId: st
     query.connectionId === chart.connectionId &&
     canonicalJson(query.filters.list) === canonicalJson(chart.filters);
   return same ? { dashboardId: editing.owner.id, chartId: editing.chartId } : null;
+}
+
+/**
+ * The saved document chart in the editor, if it would run just as the
+ * document has it, so it runs through the document. Someone with the document
+ * shared with them may not be able to query its database.
+ */
+function savedDocumentChart({ query, document }: RootState): { documentId: string; chartId: string } | null {
+  const { editing } = query;
+  if (!editing?.chartId || editing.owner.kind !== 'document' || document.saved?.id !== editing.owner.id) {
+    return null;
+  }
+  const chart = chartsOf(document.saved).find((c) => c.id === editing.chartId);
+  const same =
+    chart !== undefined &&
+    chart.sql !== '' &&
+    query.sql === chart.sql &&
+    query.connectionId === chart.connectionId &&
+    canonicalJson(query.filters.list) === canonicalJson(chart.filters);
+  return same ? { documentId: editing.owner.id, chartId: editing.chartId } : null;
 }
 
 /** Whether each of a filter's targets is in the SQL, when that's known. */

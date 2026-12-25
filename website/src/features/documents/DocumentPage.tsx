@@ -1,6 +1,6 @@
 import { ActionIcon, Alert, Box, Button, Card, Group, Loader, Menu, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { documentClient } from '../../api/clients';
@@ -19,17 +19,21 @@ import { useRole } from '../session/useRole';
 import {
   chartQueued,
   chartRunsCancelled,
+  chartRunDropped,
   chartsOf,
   documentDescribed,
   documentNamed,
+  documentPeriodChanged,
   documentWritten,
   editCancelled,
   editStarted,
   hasDocumentChanges,
   isLinkedChart,
+  isPeriod,
   isSavedAsIs,
   openDocument,
   periodInWords,
+  periodValue,
   runDocumentChart,
   runLinkedChart,
   runningAtOnce,
@@ -39,7 +43,10 @@ import {
   withoutPending,
   type Block,
   type Document,
+  type Period,
 } from './documentSlice';
+import { DetailsPanel } from './DetailsPanel';
+import type { EditorHandle } from './editor/DocumentEditor';
 import { FigureRow, PageContext, rowWidth, textWidth } from './FigureRow';
 import { LinkCard } from './LinkCard';
 import { RunQueue } from './runQueue';
@@ -57,7 +64,20 @@ const backRoom = 8;
 
 const changedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-type Dialog = 'discard' | 'conflict' | 'copy' | null;
+type Dialog =
+  | 'discard'
+  | 'conflict'
+  | 'copy'
+  | 'details'
+  /** The period changed, and these charts' dates were the old one. */
+  | { kind: 'move'; from: Period; to: Period; charts: string[] }
+  | null;
+
+/** The charts whose date filter's value is just these days. */
+const chartsAt = (d: Document, period: Period) =>
+  chartsOf(d)
+    .filter((c) => c.fixedValues.some((v) => isPeriod(v.value, period)))
+    .map((c) => c.id);
 
 /** The title as it reads, as Title of order 2, so that it stays put when written in place. */
 const titleType = {
@@ -102,6 +122,7 @@ export function DocumentPage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const editor = useRef<EditorHandle>(null);
 
   // Each visit, such as from Browse, opens the document afresh, and runs its charts again.
   const openInEdit = (location.state as { edit?: boolean } | null)?.edit === true;
@@ -134,6 +155,13 @@ export function DocumentPage() {
     // Whether to edit is read once, as the document opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId, location.key, dispatch]);
+
+  // Reading, a chart's title opens it, to look further. The Viewer role never sees SQL, so has no editor.
+  const role = useRole();
+  const opens = useMemo(
+    () => (role === 'viewer' ? undefined : (chartId: string) => `/documents/${documentId}/charts/${chartId}`),
+    [role, documentId],
+  );
 
   /**
    * Runs a chart that came near the screen, once a turn is free, unless it has
@@ -214,6 +242,32 @@ export function DocumentPage() {
   const close = () => setDialog(null);
   const shown = draft ?? saved;
 
+  /** A new period, from Details. Charts whose dates were the old period may move with it. */
+  const changePeriod = (next: Period | null) => {
+    const before = store.getState().document.draft?.period ?? null;
+    dispatch(documentPeriodChanged(next));
+    const charts = before && next && draft ? chartsAt(draft, before) : [];
+    if (before && next && charts.length > 0) {
+      setDialog({ kind: 'move', from: before, to: next, charts });
+    }
+  };
+  /** Moves the charts at the old period to the new one, in the editor, so that it undoes there. */
+  const moveCharts = (from: Period, to: Period) => {
+    const changed =
+      editor.current?.changeCharts((chart) =>
+        chart.fixedValues.some((v) => isPeriod(v.value, from))
+          ? {
+              ...chart,
+              fixedValues: chart.fixedValues.map((v) => (isPeriod(v.value, from) ? { ...v, value: periodValue(to) } : v)),
+            }
+          : null,
+      ) ?? [];
+    for (const chartId of changed) {
+      dispatch(chartRunDropped({ documentId, chartId }));
+    }
+    close();
+  };
+
   const actions = draft && (
     <>
       <Button variant="default" onClick={cancel} disabled={saving}>
@@ -239,6 +293,7 @@ export function DocumentPage() {
           canEdit={canEdit}
           onEdit={() => dispatch(editStarted())}
           onCopy={() => setDialog('copy')}
+          onDetails={() => setDialog('details')}
         />
         {saveError && (
           <Alert
@@ -260,6 +315,7 @@ export function DocumentPage() {
               blocks={withoutPending(draft.blocks)}
               onWritten={(blocks: Block[]) => dispatch(documentWritten(blocks))}
               actions={actions}
+              handle={editor}
             />
           </Suspense>
         ) : saved.blocks.length === 0 ? (
@@ -270,7 +326,7 @@ export function DocumentPage() {
           </Card>
         ) : (
           // A new visit draws its charts anew, so each one asks to run again as it comes near.
-          <Body key={location.key} blocks={saved.blocks} narrow={narrow} onNear={near} />
+          <Body key={location.key} blocks={saved.blocks} narrow={narrow} onNear={near} opens={opens} />
         )}
 
         <LeaveGuard
@@ -322,6 +378,28 @@ export function DocumentPage() {
           </Modal>
         )}
         {dialog === 'copy' && <SaveAsDialog document={shown} onClose={close} />}
+        {dialog === 'details' && draft && (
+          <DetailsPanel period={draft.period} onPeriod={changePeriod} onClose={() => setDialog((d) => (d === 'details' ? null : d))} />
+        )}
+        {dialog !== null && typeof dialog === 'object' && (
+          <Modal opened onClose={close} title={`Change ${chartCount(dialog.charts.length)} to the new period too?`}>
+            <Stack>
+              <Text size="sm">
+                {dialog.charts.length === 1 ? 'Its dates are' : 'Their dates are'} the old period,{' '}
+                {periodInWords(dialog.from)}. Changed, {dialog.charts.length === 1 ? 'it shows' : 'they show'} the new
+                one, {periodInWords(dialog.to)}.
+              </Text>
+              <Group justify="flex-end">
+                <Button variant="default" onClick={close}>
+                  Keep their dates
+                </Button>
+                <Button onClick={() => moveCharts(dialog.from, dialog.to)}>
+                  Change {chartCount(dialog.charts.length)}
+                </Button>
+              </Group>
+            </Stack>
+          </Modal>
+        )}
       </Stack>
     </PageContext>
   );
@@ -334,10 +412,11 @@ interface HeaderProps {
   canEdit: boolean;
   onEdit: () => void;
   onCopy: () => void;
+  onDetails: () => void;
 }
 
 /** The title, the lede, who made it, when it changed, and the days it's about. Editing writes them in place. */
-function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy }: HeaderProps) {
+function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy, onDetails }: HeaderProps) {
   const dispatch = useAppDispatch();
   const role = useRole();
   const byline = [
@@ -375,6 +454,18 @@ function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy }: Heade
         <Group gap="xs" wrap="nowrap">
           <BookmarkButton target={{ kind: 'document', id: d.id, name: d.name }} />
           <ShareButton item={{ kind: 'document', id: d.id, name: d.name }} />
+          {editing && (
+            <Menu position="bottom-end">
+              <Menu.Target>
+                <ActionIcon variant="subtle" color="gray" size="lg" aria-label="More for this document">
+                  ⋯
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={onDetails}>Details</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          )}
           {!editing && (
             <>
               <Tooltip label="You can only read this document." disabled={canEdit}>
@@ -434,12 +525,14 @@ function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy }: Heade
   );
 }
 
+const chartCount = (n: number) => (n === 1 ? '1 chart' : `${n} charts`);
+
 /** The blocks as they read. */
-function Body({ blocks, narrow, onNear }: { blocks: Block[]; narrow: boolean; onNear: (chartId: string) => void }) {
+function Body({ blocks, ...rest }: { blocks: Block[] } & Omit<BlockProps, 'block'>) {
   return (
     <Stack align="center" gap="lg" w="100%">
       {blocks.map((block) => (
-        <BlockView key={block.id} block={block} narrow={narrow} onNear={onNear} />
+        <BlockView key={block.id} block={block} {...rest} />
       ))}
     </Stack>
   );
@@ -449,9 +542,11 @@ interface BlockProps {
   block: Block;
   narrow: boolean;
   onNear: (chartId: string) => void;
+  /** Where a chart's title goes, to open it in the chart editor, if it does. */
+  opens?: (chartId: string) => string;
 }
 
-function BlockView({ block, narrow, onNear }: BlockProps) {
+function BlockView({ block, narrow, onNear, opens }: BlockProps) {
   if (block.kind === 'text') {
     return (
       <Box w="100%" maw={textWidth}>
@@ -468,7 +563,7 @@ function BlockView({ block, narrow, onNear }: BlockProps) {
       </Box>
     );
   }
-  return <FigureRow block={block} narrow={narrow} onNear={onNear} />;
+  return <FigureRow block={block} narrow={narrow} onNear={onNear} opens={opens} />;
 }
 
 /**

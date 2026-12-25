@@ -19,6 +19,7 @@ import {
   type DocumentChart as ChartMessage,
 } from '../../gen/glint/v1/document_pb';
 import { toRun, type ChartRun } from '../dashboards/dashboardSlice';
+import { dayAfter, dayBefore } from '../filters/time';
 import {
   choiceFromProto,
   choiceToProto,
@@ -122,6 +123,41 @@ export function valuesThatFit(values: FixedValue[], filters: ChartFilter[]): Fix
   });
 }
 
+/** The days a document is about, as YYYY-MM-DD, both included. */
+export type Period = { start: string; end: string };
+
+/** A document's period as a date filter's value: from its first day through its last, whole days. */
+export function periodValue({ start, end }: Period): FilterChoice {
+  return {
+    kind: 'date',
+    time: { kind: 'absolute', from: { value: start, inclusive: true }, to: { value: dayAfter(end), inclusive: false } },
+  };
+}
+
+/** Whether a value is just these days, however the end is written. */
+export function isPeriod(value: FilterChoice, { start, end }: Period): boolean {
+  if (value.kind !== 'date' || value.time.kind !== 'absolute') {
+    return false;
+  }
+  const { from, to } = value.time;
+  const last = to && (to.inclusive ? to.value : dayBefore(to.value));
+  return from?.value === start && from.inclusive && last === end;
+}
+
+/**
+ * The values a chart starts with in a document. If the document has a period
+ * and the chart has one date filter with no value yet, the filter starts at
+ * the period, as a document is usually about those days.
+ */
+export function startingAtPeriod(filters: ChartFilter[], values: FixedValue[], period: Period | null): FixedValue[] {
+  const dates = filters.filter((f) => f.kind === 'date');
+  const date = dates.length === 1 ? dates[0]! : null;
+  if (!period || !date || values.some((v) => v.filterId === date.id)) {
+    return values;
+  }
+  return [...values, { filterId: date.id, value: periodValue(period) }];
+}
+
 export type LinkTargetKind = 'chart' | 'dashboard' | 'document';
 
 /** A link card's item, as the reader may see it. */
@@ -169,8 +205,8 @@ export interface Document {
   folderId: string;
   name: string;
   description: string;
-  /** The days it's about, as YYYY-MM-DD, or null. */
-  period: { start: string; end: string } | null;
+  /** The days it's about, or null. */
+  period: Period | null;
   tags: string[];
   version: number;
   createdBy: string;
@@ -323,6 +359,9 @@ export const isLinkedChart = (b: LinkBlock) => b.target === 'chart' && b.shown.s
 export const valuesStillUsed = ({ filters, fixedValues }: Shown): FixedValue[] =>
   fixedValues.filter((v) => filters.some((f) => f.id === v.filterId));
 
+/** How a relative period moves: up to today, or counted from it. */
+const movingAs = { last: 'up to today', this: 'up to today', previous: 'counted from today' } as const;
+
 /**
  * A chart's fixed values in words, as "Dec 8 – Dec 14, 2026 · Region: North",
  * so that a reader knows what slice of the data they're looking at. A date
@@ -336,7 +375,11 @@ export function fixedInWords({ filters, fixedValues }: Shown): string {
         return [];
       }
       const words = describeChoice(value);
-      return [value.kind === 'date' ? words : `${filter.name}: ${words}`];
+      if (value.kind !== 'date') {
+        return [`${filter.name}: ${words}`];
+      }
+      // A relative period moves as time passes, which a reader should know.
+      return [value.time.kind === 'relative' ? `${words}, ${movingAs[value.time.relative]}` : words];
     })
     .join(' · ');
 }
@@ -512,7 +555,9 @@ export async function addChartToDocument(documentId: string, chart: DocumentChar
     if (chartsOf(document).length >= maxCharts) {
       throw new Error(`This document already holds ${maxCharts} charts, which is as many as a document can.`);
     }
-    const changed = { ...document, blocks: [...document.blocks, newRow(chart)] };
+    // Its one date filter starts at the document's period, if it has no value of its own.
+    const atPeriod = { ...chart, fixedValues: startingAtPeriod(chart.filters, chart.fixedValues, document.period) };
+    const changed = { ...document, blocks: [...document.blocks, newRow(atPeriod)] };
     try {
       const { document: saved } = await documentClient.updateDocument({
         id: documentId,
@@ -539,6 +584,66 @@ export async function newDocumentWithChart(folderId: string, name: string, chart
     return fromMessage(document!);
   } catch (error) {
     throw new Error(errorMessage(error), { cause: error });
+  }
+}
+
+/**
+ * Saves a chart opened from a saved document back into it, with the values
+ * chosen for its filters, keeping its caption and place. If someone saved the
+ * document meanwhile, it's read again and saved into that, once. Null if the
+ * chart isn't in the document any more. Throws what to say if it can't be saved.
+ */
+export async function saveChartToDocument(
+  documentId: string,
+  chartId: string,
+  made: { fields: ChartFields; fixedValues: FixedValue[] },
+): Promise<Document | null> {
+  for (let attempt = 0; ; attempt++) {
+    let document: Document;
+    try {
+      const { document: found } = await documentClient.getDocument({ id: documentId });
+      document = fromMessage(found!);
+    } catch (error) {
+      throw new Error(errorMessage(error), { cause: error });
+    }
+    if (!atLeast(document.access, 'editor')) {
+      throw new Error(cantEdit);
+    }
+    if (!chartsOf(document).some((c) => c.id === chartId)) {
+      return null;
+    }
+    const blocks = document.blocks.map((b) =>
+      b.kind !== 'row'
+        ? b
+        : {
+            ...b,
+            figures: b.figures.map((f) =>
+              f.chart.id !== chartId
+                ? f
+                : {
+                    ...f,
+                    chart: {
+                      ...f.chart,
+                      ...made.fields,
+                      fixedValues: valuesThatFit(made.fixedValues, made.fields.filters),
+                    },
+                  },
+            ),
+          },
+    );
+    try {
+      const { document: saved } = await documentClient.updateDocument({
+        id: documentId,
+        version: BigInt(document.version),
+        input: toInput({ ...document, blocks }),
+      });
+      return fromMessage(saved!);
+    } catch (error) {
+      if (attempt === 0 && ConnectError.from(error).code === Code.Aborted) {
+        continue;
+      }
+      throw new Error(errorMessage(error), { cause: error });
+    }
   }
 }
 
@@ -695,6 +800,18 @@ const documentSlice = createSlice({
         state.draft.description = payload;
       }
     },
+    documentPeriodChanged(state, { payload }: PayloadAction<Period | null>) {
+      if (state.draft) {
+        state.draft.period = payload;
+      }
+    },
+    /** One of its charts was saved into it from the chart editor, so the document is as saved now, and the chart runs again. */
+    documentChartSaved(state, { payload }: PayloadAction<{ document: Document; chartId: string }>) {
+      if (state.id === payload.document.id) {
+        state.saved = payload.document;
+        delete state.runs[payload.chartId];
+      }
+    },
     /**
      * Takes a chart back from the chart editor on Done, new or changed, with
      * the values chosen there, and the results it ran with if they're the
@@ -813,7 +930,9 @@ export const {
   chartRunDropped,
   chartRunsCancelled,
   documentChartChanged,
+  documentChartSaved,
   documentDescribed,
+  documentPeriodChanged,
   documentNamed,
   documentWritten,
   editCancelled,

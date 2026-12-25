@@ -7,18 +7,20 @@ import { Editor, Extension } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { SearchResult } from '../../../gen/glint/v1/search_pb';
 import { chartClient } from '../../../api/clients';
 import { errorMessage } from '../../../api/errors';
+import { useAppStore } from '../../../store';
 import { CopyChartDialog, type CopyFrom } from '../CopyChartDialog';
 import {
   filtersFromMessage,
   maxCharts,
   newRow,
   pendingChart,
+  startingAtPeriod,
   type Block,
   type DocumentChart,
   type LinkTarget,
@@ -33,6 +35,7 @@ import { LinkControl } from './LinkControl';
 import { LinkNode, RowNode } from './nodes';
 import {
   addBeside,
+  changeEveryChart,
   chartCount,
   emptyLineAt,
   insertBlock,
@@ -167,6 +170,13 @@ interface Props {
   onWritten: (blocks: Block[]) => void;
   /** At the end of the toolbar, such as Cancel and Save. */
   actions: ReactNode;
+  /** What the page can change in the body from outside it, such as charts' dates for a new period. */
+  handle?: Ref<EditorHandle>;
+}
+
+export interface EditorHandle {
+  /** Changes each chart that change gives something new for, as one step. The ids of those changed. */
+  changeCharts: (change: (chart: DocumentChart) => DocumentChart | null) => string[];
 }
 
 /**
@@ -175,7 +185,7 @@ interface Props {
  * rows and link cards are blocks of the page between it. The toolbar takes the
  * header's place at the top of the window, so nothing on the page moves.
  */
-export default function DocumentEditor({ documentId, blocks, onWritten, actions }: Props) {
+export default function DocumentEditor({ documentId, blocks, onWritten, actions, handle }: Props) {
   const before = useRef(blocks);
   const [content] = useState(() => startingContent(blocks));
   /** The Insert menu, open at a line, and where the slash that opened it is, if one did. */
@@ -188,6 +198,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   );
   const page = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const store = useAppStore();
 
   const editor = useEditor({
     extensions,
@@ -210,11 +221,21 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
     },
   });
 
-  /** Puts a chart beside the one in a row, or where the cursor is, in a row of its own. */
-  const putChart = (chart: DocumentChart, besideRow: string | null, slash: number | null) => {
+  useImperativeHandle(handle, () => ({ changeCharts: (change) => (editor ? changeEveryChart(editor, change) : []) }), [
+    editor,
+  ]);
+
+  /**
+   * Puts a chart beside the one in a row, or where the cursor is, in a row of
+   * its own. A copy's one date filter starts at the document's period, if it
+   * has no value of its own.
+   */
+  const putChart = (added: DocumentChart, besideRow: string | null, slash: number | null) => {
     if (!editor) {
       return;
     }
+    const period = store.getState().document.draft?.period ?? null;
+    const chart = { ...added, fixedValues: startingAtPeriod(added.filters, added.fixedValues, period) };
     const pos = besideRow === null ? null : rowPos(editor, besideRow);
     if (pos !== null) {
       addBeside(editor, pos, chart);

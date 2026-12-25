@@ -65,8 +65,8 @@ service DocumentService {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // RunDocumentChart runs one of a saved document's charts, with the SQL the
-  // server has and the chart's fixed values, and returns its rows. Abandoning
-  // the call cancels it.
+  // server has and the chart's fixed values, or with other values for its
+  // filters, and returns its rows. Abandoning the call cancels it.
   rpc RunDocumentChart(RunDocumentChartRequest) returns (RunDocumentChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -324,6 +324,13 @@ message SetDocumentGrantsResponse {}
 message RunDocumentChartRequest {
   string document_id = 1;
   string chart_id = 2;
+  // Values for the chart's own filters, each named by its filter_id, to run
+  // it with instead of its fixed values, as when a reader opens it to look at
+  // other days. When any are given, the fixed values are left out.
+  repeated DashboardFilterValue chart_filters = 3;
+  // Leaves the fixed values out even when chart_filters is empty, so the
+  // chart runs with no values for its filters.
+  bool no_fixed_values = 4;
 }
 
 message RunDocumentChartResponse {

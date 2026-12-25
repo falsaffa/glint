@@ -707,3 +707,59 @@ func TestDocumentChartsRunWithTheirFixedValues(t *testing.T) {
 		t.Errorf("%d charts ran that shouldn't have", len(f.runner.ran)-before)
 	}
 }
+
+func TestOpenedDocumentChartsRunWithTheValuesChosen(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	shop := f.connection(t, "Shop")
+	refunds := chart("Refunds by city", shop)
+	refunds.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: textFilter, Value: paid()}}
+	d := f.create(t, ada, f.myFolder(t, ada), &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{row(refunds)}})
+	chartID := d.Blocks[0].GetRow().Figures[0].GetChart().Id
+	run := func(values ...*glintv1.DashboardFilterValue) *glintv1.RunDocumentChartResponse {
+		t.Helper()
+		res, err := f.RunDocumentChart(ada, connect.NewRequest(&glintv1.RunDocumentChartRequest{DocumentId: d.Id, ChartId: chartID, ChartFilters: values}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+
+	// The values chosen replace the fixed ones: the status a reader cleared isn't kept.
+	if res := run(&glintv1.DashboardFilterValue{FilterId: dateFilter, Value: dec14()}); res.GetResult() == nil {
+		t.Fatalf("running it gave %v", res)
+	}
+	last := f.runner.ran[len(f.runner.ran)-1]
+	if last.sql != refundsSQL || len(last.values) != 1 || last.values[0].Name != "Refunded at" ||
+		strings.Join(last.values[0].Targets, ",") != "main/where/refunded_at" || last.values[0].GetTime() == nil {
+		t.Errorf("ran %q with %v", last.sql, last.values)
+	}
+
+	// With every value cleared, none are kept, the fixed ones included.
+	res, err := f.RunDocumentChart(ada, connect.NewRequest(&glintv1.RunDocumentChartRequest{DocumentId: d.Id, ChartId: chartID, NoFixedValues: true}))
+	if err != nil || res.Msg.GetResult() == nil {
+		t.Fatalf("running it with no values gave %v, %v", res, err)
+	}
+	if last := f.runner.ran[len(f.runner.ran)-1]; len(last.values) != 0 {
+		t.Errorf("with no values it ran with %v", last.values)
+	}
+
+	before := len(f.runner.ran)
+	for _, c := range []struct {
+		why    string
+		values []*glintv1.DashboardFilterValue
+		says   string
+	}{
+		{"a filter it doesn't have", []*glintv1.DashboardFilterValue{{FilterId: "f0000000-0000-4000-8000-000000000000", Value: paid()}}, "doesn't have one of the filters"},
+		{"a filter twice", []*glintv1.DashboardFilterValue{{FilterId: textFilter, Value: paid()}, {FilterId: textFilter, Value: paid()}}, "doesn't have one of the filters"},
+		{"no value", []*glintv1.DashboardFilterValue{{FilterId: textFilter}}, "Choose a value for the filter “Status”"},
+		{"text for a date", []*glintv1.DashboardFilterValue{{FilterId: dateFilter, Value: paid()}}, "“Refunded at” has another kind of value"},
+	} {
+		if message := run(c.values...).GetError().GetMessage(); !strings.Contains(message, c.says) {
+			t.Errorf("%s gave %q", c.why, message)
+		}
+	}
+	if len(f.runner.ran) != before {
+		t.Errorf("%d charts ran with values they can't take", len(f.runner.ran)-before)
+	}
+}

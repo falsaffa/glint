@@ -5,6 +5,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
+import { clickSwitch } from '../support/switches.ts';
 import { admin, viewer } from '../support/settings.ts';
 import { barColor, expect, lineColor, madeUpWord, samples, test, type Data } from '../support/test.ts';
 
@@ -827,4 +828,179 @@ test('a chart on the Query page, or a dashboard’s opened chart, is added to a 
   await page.getByRole('button', { name: `Open ${name}` }).click();
   await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
   await expectDrawn(page.getByRole('figure', { name: 'By region' }).getByRole('img'), barColor);
+});
+
+const ordersSQL = `SELECT region, amount FROM orders WHERE ordered_at >= '2025-01-01' ORDER BY id`;
+const january = { time: { absolute: { from: { value: '2026-01-01', inclusive: true }, to: { value: '2026-02-01' } } } };
+
+/** A date filter on when orders were made, for ordersSQL. */
+async function orderedFilter(request: APIRequestContext, data: Data) {
+  const { targets } = await call<{ targets: { target: string; kind: string }[] }>(request, 'FilterService/FindFilters', {
+    connectionId: data.connectionId,
+    sql: ordersSQL,
+  });
+  const date = targets.find((t) => t.kind === 'FILTER_KIND_DATE')!;
+  return { id: randomUUID(), name: 'Ordered', kind: 'FILTER_KIND_DATE', targets: [date.target] };
+}
+
+/** The chart editor's chip for a filter. */
+const chip = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'Chart filters' }).getByRole('button', { name: new RegExp(`^${name}: `) });
+
+/** Chooses days in the chart editor's filter, between two dates. */
+async function chooseDays(page: Page, name: string, from: string, to: string) {
+  await chip(page, name).click();
+  await page.getByLabel('From', { exact: true }).fill(from);
+  await page.getByLabel('To', { exact: true }).fill(to);
+  await page.getByRole('button', { name: 'Apply' }).click();
+}
+
+test('a reader opens a document’s chart to look at other days, and an editor saves the days chosen back into it', async ({
+  page,
+  data,
+  request,
+}) => {
+  const ordered = await orderedFilter(request, data);
+  const document = await makeDocument(request, data, `January ${madeUpWord()}`, {
+    blocks: [
+      text('Intro'),
+      row(
+        chart(data, 'Orders', { sql: ordersSQL, config: samples.table.config }, {
+          filters: [ordered],
+          fixedValues: [{ filterId: ordered.id, value: january }],
+          caption: 'January’s orders.',
+        }),
+      ),
+    ],
+  });
+  await page.goto(`/documents/${document.id}`);
+  const figure = page.getByRole('figure', { name: 'Orders' });
+  await expect(figure.getByText('Jan 1 – Jan 31, 2026')).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'North' })).toHaveCount(1);
+  await expect(figure.getByRole('cell', { name: 'East' })).toHaveCount(0);
+
+  // Its title opens it with the document's values, which change only what this reader sees.
+  await figure.getByRole('link', { name: 'Orders' }).click();
+  await expect(page).toHaveURL(new RegExp(`/documents/${document.id}/charts/[0-9a-f-]+$`));
+  await expect(page.getByText(/^From the document: January/)).toBeVisible();
+  await expect(chip(page, 'Ordered')).toHaveAccessibleName('Ordered: Jan 1 – Jan 31, 2026');
+  await expect(page.getByRole('cell', { name: 'South' })).toBeVisible();
+
+  // It runs through the document, with the days chosen in place of the document's.
+  const ran = page.waitForRequest((r) => r.url().endsWith('/glint.v1.DocumentService/RunDocumentChart'));
+  await chooseDays(page, 'Ordered', '2026-02-01', '2026-02-28');
+  const asked = (await ran).postDataJSON() as { chartFilters: { filterId: string }[]; noFixedValues: boolean };
+  expect(asked.chartFilters.map((v) => v.filterId)).toEqual([ordered.id]);
+  expect(asked.noFixedValues).toBe(true);
+  await expect(page.getByRole('cell', { name: 'East' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'South' })).toHaveCount(0);
+
+  // An editor saves them back into the document, where the chart keeps its place and caption.
+  await page.getByRole('button', { name: 'Save to the document' }).click();
+  await expect(page).toHaveURL(`/documents/${document.id}`);
+  await expect(figure.getByText('Feb 1 – Feb 28, 2026')).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'East' })).toBeVisible();
+  await expect(figure.getByText('January’s orders.')).toBeVisible();
+  expect(await rowsOf(request, document.id)).toEqual(['Orders']);
+
+  // Saved as a new chart instead, the document stays as it was.
+  await figure.getByRole('link', { name: 'Orders' }).click();
+  await chooseDays(page, 'Ordered', '2026-03-01', '2026-03-31');
+  await expect(page.getByRole('cell', { name: 'West' })).toBeVisible();
+  await chooseFromMenu(page.getByRole('button', { name: 'More ways to save' }), 'Save as a new chart…');
+  const saving = page.getByRole('dialog', { name: 'Save as a new chart' });
+  await saving.getByRole('textbox', { name: 'Name' }).fill('March’s orders');
+  await saving.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.waitForURL((url) => url.pathname.startsWith('/charts/'));
+  await page.goto(`/documents/${document.id}`);
+  await expect(figure.getByText('Feb 1 – Feb 28, 2026')).toBeVisible();
+});
+
+test('a new chart’s date filter starts at the document’s period, moves with it, and a relative date says that it moves', async ({
+  page,
+  data,
+  request,
+}) => {
+  const ordered = await orderedFilter(request, data);
+  await call(request, 'ChartService/CreateChart', {
+    folderId: data.folder.id,
+    input: {
+      name: 'Orders by day',
+      connectionId: data.connectionId,
+      sql: ordersSQL,
+      config: JSON.stringify(samples.table.config),
+      filters: [ordered],
+    },
+  });
+  const document = await makeDocument(request, data, `Period ${madeUpWord()}`, {
+    period: { start: '2026-01-01', end: '2026-01-31' },
+    blocks: [text('Intro')],
+  });
+  await page.goto(`/documents/${document.id}`);
+  await expect(page.getByText(/About Jan 1 – Jan 31, 2026/)).toBeVisible();
+  await edit(page);
+  await page.getByTestId('below-the-text').click();
+
+  // A copy's one date filter starts at the period.
+  await insert(page, 'Copy a saved chart…');
+  const copying = page.getByRole('dialog', { name: 'Copy a saved chart' });
+  await copying.getByText(data.folder.name).click();
+  await copying.getByRole('button', { name: /Orders by day/ }).click();
+  const figure = page.getByRole('figure', { name: 'Orders by day' });
+  await expect(figure.getByText('Jan 1 – Jan 31, 2026')).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'South' })).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'East' })).toHaveCount(0);
+
+  // A new period offers to move the charts that were at the old one.
+  await chooseFromMenu(page.getByRole('button', { name: 'More for this document' }), 'Details');
+  const details = page.getByRole('dialog', { name: 'Details' });
+  await expect(details.getByLabel('From', { exact: true })).toHaveValue('2026-01-01');
+  await details.getByLabel('From', { exact: true }).fill('2026-02-01');
+  await details.getByLabel('To', { exact: true }).fill('2026-02-28');
+  await details.getByRole('button', { name: 'Done' }).click();
+  const moving = page.getByRole('dialog', { name: 'Change 1 chart to the new period too?' });
+  await expect(moving.getByText(/the old period, Jan 1 – Jan 31, 2026/)).toBeVisible();
+  await moving.getByRole('button', { name: 'Change 1 chart' }).click();
+  await expect(figure.getByText('Feb 1 – Feb 28, 2026')).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'East' })).toBeVisible();
+  await expect(figure.getByRole('cell', { name: 'South' })).toHaveCount(0);
+  await expect(page.getByText(/About Feb 1 – Feb 28, 2026/)).toBeVisible();
+
+  // A relative date says that it moves, and offers the days it covers now.
+  await page.getByRole('button', { name: 'Edit Orders by day' }).click();
+  await expect(chip(page, 'Ordered')).toHaveAccessibleName('Ordered: Feb 1 – Feb 28, 2026');
+  await chip(page, 'Ordered').click();
+  await page.getByRole('group', { name: 'Common periods' }).getByRole('button', { name: 'This year' }).click();
+  const year = new Date().getFullYear();
+  const offer = page.getByRole('alert', { name: 'Ordered moves' });
+  await expect(offer).toContainText('Ordered: This year moves as time passes');
+  await offer.getByRole('button', { name: `Use Jan 1 – Dec 31, ${year} instead` }).click();
+  await expect(chip(page, 'Ordered')).toHaveAccessibleName(`Ordered: Jan 1 – Dec 31, ${year}`);
+  await expect(offer).toHaveCount(0);
+
+  // Taking the filter away says that Done takes its value out of the document.
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await clickSwitch(page, 'Filter by ordered_at in the main query');
+  await expect(page.getByRole('alert', { name: 'Values that go' })).toContainText(
+    'doesn’t have the filter for Feb 1 – Feb 28, 2026 any more',
+  );
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Kept, a relative date says so in the document.
+  await page.getByRole('button', { name: 'Edit Orders by day' }).click();
+  await chip(page, 'Ordered').click();
+  await page.getByRole('group', { name: 'Common periods' }).getByRole('button', { name: 'This year' }).click();
+  await expect(page.getByRole('alert', { name: 'Ordered moves' })).toBeVisible();
+  const done = page.getByRole('button', { name: 'Done' });
+  await expect(done).not.toHaveAttribute('aria-disabled', 'true');
+  await done.click();
+  await expect(figure.getByText('This year, up to today')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const { period } = await call<{ document: { period: object } }>(request, 'DocumentService/GetDocument', {
+    id: document.id,
+  }).then((r) => r.document);
+  expect(period).toEqual({ start: '2026-02-01', end: '2026-02-28' });
+  await expect(figure.getByText('This year, up to today')).toBeVisible();
 });

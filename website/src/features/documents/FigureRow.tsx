@@ -48,7 +48,13 @@ export function FigureRow({
   narrow,
   onNear,
   edit,
-}: { block: Extract<Block, { kind: 'row' }>; edit?: RowEditing } & Page) {
+  opens,
+}: {
+  block: Extract<Block, { kind: 'row' }>;
+  edit?: RowEditing;
+  /** Where a chart's title goes, to open it in the chart editor, if it does. */
+  opens?: (chartId: string) => string;
+} & Page) {
   const figures = block.figures.map((figure, index) => ({ figure, index })).filter((f) => !f.figure.chart.pending);
   /** The split or height being dragged, before it's let go. */
   const [live, setLive] = useState<{ split?: number; height?: number } | null>(null);
@@ -126,7 +132,13 @@ export function FigureRow({
           style={{ flex: two ? `${i === 0 ? split : 12 - split} 1 0` : '1 1 100%', order: i * 2 }}
         >
           {edit?.tools(index)}
-          <ChartFigure chart={figure.chart} height={height} onNear={onNear} caption={edit?.caption(index)} />
+          <ChartFigure
+            chart={figure.chart}
+            height={height}
+            onNear={onNear}
+            caption={edit?.caption(index)}
+            to={opens?.(figure.chart.id)}
+          />
         </Box>
       ))}
       {edit && two && (

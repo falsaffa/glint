@@ -8,6 +8,7 @@ import {
   addBeside,
   canGoBesideAbove,
   changeChart,
+  changeEveryChart,
   changeRow,
   chartCount,
   duplicateBlock,
@@ -291,4 +292,15 @@ test('duplicating a chart puts its copy, with an id of its own, in a row of its 
   expect(rowOf(1).figures.map((f) => f.chart.title)).toEqual(['Chart b']);
   expect(rowOf(1).figures[0]!.chart.id).not.toBe('b');
   expect(rowOf(1).id).not.toBe('r');
+});
+
+test('charts across rows change together, in one undo, and only those given something new', () => {
+  editorWith(rowContent(row('r', 'a', 'b')), line('Text'), rowContent(row('s', 'c')));
+  const titles = () => [0, 2].flatMap((n) => rowOf(n).figures.map((f) => f.chart.title));
+  const changed = changeEveryChart(editor, (c) => (c.id === 'b' ? null : { ...c, title: `${c.title}, moved` }));
+  expect(changed).toEqual(['a', 'c']);
+  expect(titles()).toEqual(['Chart a, moved', 'Chart b', 'Chart c, moved']);
+  expect(changeEveryChart(editor, () => null)).toEqual([]);
+  editor.commands.undo();
+  expect(titles()).toEqual(['Chart a', 'Chart b', 'Chart c']);
 });

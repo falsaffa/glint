@@ -1878,9 +1878,16 @@ func (*SetDocumentGrantsResponse) Descriptor() ([]byte, []int) {
 }
 
 type RunDocumentChartRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DocumentId    string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	ChartId       string                 `protobuf:"bytes,2,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DocumentId string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	ChartId    string                 `protobuf:"bytes,2,opt,name=chart_id,json=chartId,proto3" json:"chart_id,omitempty"`
+	// Values for the chart's own filters, each named by its filter_id, to run
+	// it with instead of its fixed values, as when a reader opens it to look at
+	// other days. When any are given, the fixed values are left out.
+	ChartFilters []*DashboardFilterValue `protobuf:"bytes,3,rep,name=chart_filters,json=chartFilters,proto3" json:"chart_filters,omitempty"`
+	// Leaves the fixed values out even when chart_filters is empty, so the
+	// chart runs with no values for its filters.
+	NoFixedValues bool `protobuf:"varint,4,opt,name=no_fixed_values,json=noFixedValues,proto3" json:"no_fixed_values,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1927,6 +1934,20 @@ func (x *RunDocumentChartRequest) GetChartId() string {
 		return x.ChartId
 	}
 	return ""
+}
+
+func (x *RunDocumentChartRequest) GetChartFilters() []*DashboardFilterValue {
+	if x != nil {
+		return x.ChartFilters
+	}
+	return nil
+}
+
+func (x *RunDocumentChartRequest) GetNoFixedValues() bool {
+	if x != nil {
+		return x.NoFixedValues
+	}
+	return false
 }
 
 type RunDocumentChartResponse struct {
@@ -2139,11 +2160,13 @@ const file_glint_v1_document_proto_rawDesc = "" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12-\n" +
 	"\x06grants\x18\x02 \x03(\v2\x15.glint.v1.FolderGrantR\x06grants\"\x1b\n" +
-	"\x19SetDocumentGrantsResponse\"U\n" +
+	"\x19SetDocumentGrantsResponse\"\xc2\x01\n" +
 	"\x17RunDocumentChartRequest\x12\x1f\n" +
 	"\vdocument_id\x18\x01 \x01(\tR\n" +
 	"documentId\x12\x19\n" +
-	"\bchart_id\x18\x02 \x01(\tR\achartId\"\x84\x01\n" +
+	"\bchart_id\x18\x02 \x01(\tR\achartId\x12C\n" +
+	"\rchart_filters\x18\x03 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\fchartFilters\x12&\n" +
+	"\x0fno_fixed_values\x18\x04 \x01(\bR\rnoFixedValues\"\x84\x01\n" +
 	"\x18RunDocumentChartResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
@@ -2255,31 +2278,32 @@ var file_glint_v1_document_proto_depIdxs = []int32{
 	2,  // 27: glint.v1.MoveDocumentResponse.document:type_name -> glint.v1.Document
 	35, // 28: glint.v1.GetDocumentGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
 	36, // 29: glint.v1.SetDocumentGrantsRequest.grants:type_name -> glint.v1.FolderGrant
-	37, // 30: glint.v1.RunDocumentChartResponse.result:type_name -> glint.v1.QueryResult
-	38, // 31: glint.v1.RunDocumentChartResponse.error:type_name -> glint.v1.QueryError
-	13, // 32: glint.v1.DocumentService.GetDocument:input_type -> glint.v1.GetDocumentRequest
-	15, // 33: glint.v1.DocumentService.CreateDocument:input_type -> glint.v1.CreateDocumentRequest
-	17, // 34: glint.v1.DocumentService.UpdateDocument:input_type -> glint.v1.UpdateDocumentRequest
-	19, // 35: glint.v1.DocumentService.RenameDocument:input_type -> glint.v1.RenameDocumentRequest
-	21, // 36: glint.v1.DocumentService.MoveDocument:input_type -> glint.v1.MoveDocumentRequest
-	25, // 37: glint.v1.DocumentService.GetDocumentGrants:input_type -> glint.v1.GetDocumentGrantsRequest
-	27, // 38: glint.v1.DocumentService.SetDocumentGrants:input_type -> glint.v1.SetDocumentGrantsRequest
-	23, // 39: glint.v1.DocumentService.DeleteDocument:input_type -> glint.v1.DeleteDocumentRequest
-	29, // 40: glint.v1.DocumentService.RunDocumentChart:input_type -> glint.v1.RunDocumentChartRequest
-	14, // 41: glint.v1.DocumentService.GetDocument:output_type -> glint.v1.GetDocumentResponse
-	16, // 42: glint.v1.DocumentService.CreateDocument:output_type -> glint.v1.CreateDocumentResponse
-	18, // 43: glint.v1.DocumentService.UpdateDocument:output_type -> glint.v1.UpdateDocumentResponse
-	20, // 44: glint.v1.DocumentService.RenameDocument:output_type -> glint.v1.RenameDocumentResponse
-	22, // 45: glint.v1.DocumentService.MoveDocument:output_type -> glint.v1.MoveDocumentResponse
-	26, // 46: glint.v1.DocumentService.GetDocumentGrants:output_type -> glint.v1.GetDocumentGrantsResponse
-	28, // 47: glint.v1.DocumentService.SetDocumentGrants:output_type -> glint.v1.SetDocumentGrantsResponse
-	24, // 48: glint.v1.DocumentService.DeleteDocument:output_type -> glint.v1.DeleteDocumentResponse
-	30, // 49: glint.v1.DocumentService.RunDocumentChart:output_type -> glint.v1.RunDocumentChartResponse
-	41, // [41:50] is the sub-list for method output_type
-	32, // [32:41] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	34, // 30: glint.v1.RunDocumentChartRequest.chart_filters:type_name -> glint.v1.DashboardFilterValue
+	37, // 31: glint.v1.RunDocumentChartResponse.result:type_name -> glint.v1.QueryResult
+	38, // 32: glint.v1.RunDocumentChartResponse.error:type_name -> glint.v1.QueryError
+	13, // 33: glint.v1.DocumentService.GetDocument:input_type -> glint.v1.GetDocumentRequest
+	15, // 34: glint.v1.DocumentService.CreateDocument:input_type -> glint.v1.CreateDocumentRequest
+	17, // 35: glint.v1.DocumentService.UpdateDocument:input_type -> glint.v1.UpdateDocumentRequest
+	19, // 36: glint.v1.DocumentService.RenameDocument:input_type -> glint.v1.RenameDocumentRequest
+	21, // 37: glint.v1.DocumentService.MoveDocument:input_type -> glint.v1.MoveDocumentRequest
+	25, // 38: glint.v1.DocumentService.GetDocumentGrants:input_type -> glint.v1.GetDocumentGrantsRequest
+	27, // 39: glint.v1.DocumentService.SetDocumentGrants:input_type -> glint.v1.SetDocumentGrantsRequest
+	23, // 40: glint.v1.DocumentService.DeleteDocument:input_type -> glint.v1.DeleteDocumentRequest
+	29, // 41: glint.v1.DocumentService.RunDocumentChart:input_type -> glint.v1.RunDocumentChartRequest
+	14, // 42: glint.v1.DocumentService.GetDocument:output_type -> glint.v1.GetDocumentResponse
+	16, // 43: glint.v1.DocumentService.CreateDocument:output_type -> glint.v1.CreateDocumentResponse
+	18, // 44: glint.v1.DocumentService.UpdateDocument:output_type -> glint.v1.UpdateDocumentResponse
+	20, // 45: glint.v1.DocumentService.RenameDocument:output_type -> glint.v1.RenameDocumentResponse
+	22, // 46: glint.v1.DocumentService.MoveDocument:output_type -> glint.v1.MoveDocumentResponse
+	26, // 47: glint.v1.DocumentService.GetDocumentGrants:output_type -> glint.v1.GetDocumentGrantsResponse
+	28, // 48: glint.v1.DocumentService.SetDocumentGrants:output_type -> glint.v1.SetDocumentGrantsResponse
+	24, // 49: glint.v1.DocumentService.DeleteDocument:output_type -> glint.v1.DeleteDocumentResponse
+	30, // 50: glint.v1.DocumentService.RunDocumentChart:output_type -> glint.v1.RunDocumentChartResponse
+	42, // [42:51] is the sub-list for method output_type
+	33, // [33:42] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_document_proto_init() }

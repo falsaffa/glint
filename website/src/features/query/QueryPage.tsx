@@ -20,7 +20,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { chartClient } from '../../api/clients';
@@ -287,6 +287,8 @@ interface WorkspaceProps {
   dashboardControls?: ReactNode;
   /** Shown above the chart's title, such as which dashboard the chart belongs to. */
   above?: ReactNode;
+  /** Shown under the filter bar, such as an offer to change a value. onChange runs the chart again. */
+  underFilters?: ComponentType<{ onChange: () => void }>;
   /**
    * The user can't query the chart's database, so its SQL and database can't
    * change. The rest can, and it runs as saved, which needs no Can query.
@@ -301,6 +303,7 @@ export function Workspace({
   onConnectionChange,
   dashboardControls,
   above,
+  underFilters: UnderFilters,
   locked = false,
 }: WorkspaceProps) {
   const dispatch = useAppDispatch();
@@ -584,6 +587,7 @@ export function Workspace({
                 <FilterBar onChange={rerun} />
               </Box>
             </Group>
+            {UnderFilters && <UnderFilters onChange={rerun} />}
             <Box flex={1} mih={0} style={{ overflow: 'auto' }}>
               {/* Until the effect above drops them. */}
               {!otherDatabase && (

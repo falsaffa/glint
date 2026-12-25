@@ -1,9 +1,10 @@
-import { Box, Paper, Text, Tooltip } from '@mantine/core';
+import { Anchor, Box, Paper, Text, Tooltip } from '@mantine/core';
 import { lazy, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import { useAppSelector } from '../../store';
+import { useAppDispatch, useAppSelector } from '../../store';
 import { ChartBody, openConfig } from '../dashboards/DashboardBox';
-import { fixedInWords, type DocumentChart } from './documentSlice';
+import { chartRunDropped, fixedInWords, type DocumentChart } from './documentSlice';
 import { asOneParagraph } from './editor/caption';
 
 const Markdown = lazy(() => import('../../components/Markdown'));
@@ -19,6 +20,8 @@ interface Props {
   onNear: (chartId: string) => void;
   /** In place of the caption as it reads, such as the editor for it. */
   caption?: ReactNode;
+  /** Where its title goes, to open it in the chart editor, if it does. */
+  to?: string;
 }
 
 /**
@@ -26,12 +29,14 @@ interface Props {
  * chart, and its caption. Readers can't change the values: they're part of
  * what the document says.
  */
-export function ChartFigure({ chart, height, onNear, caption }: Props) {
+export function ChartFigure({ chart, height, onNear, caption, to }: Props) {
   const run = useAppSelector((s) => s.document.runs[chart.id]);
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   const fixed = fixedInWords(chart);
   const box = useRef<HTMLElement>(null);
   const { id, connectionId } = chart;
+  const dispatch = useAppDispatch();
+  const documentId = useAppSelector((s) => s.document.id);
 
   useEffect(() => {
     const element = box.current;
@@ -52,6 +57,18 @@ export function ChartFigure({ chart, height, onNear, caption }: Props) {
     return () => observer.disconnect();
   }, [id, connectionId, onNear]);
 
+  // New values while it's shown, such as the document's new period, make the run out of date: it runs again with them.
+  const valuesKey = JSON.stringify(chart.fixedValues);
+  const ranWith = useRef(valuesKey);
+  useEffect(() => {
+    if (ranWith.current === valuesKey || !documentId || !connectionId) {
+      return;
+    }
+    ranWith.current = valuesKey;
+    dispatch(chartRunDropped({ documentId, chartId: id }));
+    onNear(id);
+  }, [valuesKey, documentId, connectionId, id, dispatch, onNear]);
+
   return (
     <Box
       component="figure"
@@ -69,7 +86,14 @@ export function ChartFigure({ chart, height, onNear, caption }: Props) {
         style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       >
         <Text fw={600} size="sm" truncate="end" title={chart.title}>
-          {chart.title}
+          {to ? (
+            // A title first, in the text's color, and a link on hover, as on a dashboard.
+            <Anchor component={Link} to={to} c="inherit" underline="hover" inherit>
+              {chart.title}
+            </Anchor>
+          ) : (
+            chart.title
+          )}
         </Text>
         {chart.description && (
           <Tooltip label={chart.description} multiline maw={360} openDelay={300} withinPortal>

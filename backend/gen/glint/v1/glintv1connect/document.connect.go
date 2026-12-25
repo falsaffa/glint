@@ -95,8 +95,8 @@ type DocumentServiceClient interface {
 	// document's folder: being shared the document isn't enough.
 	DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error)
 	// RunDocumentChart runs one of a saved document's charts, with the SQL the
-	// server has and the chart's fixed values, and returns its rows. Abandoning
-	// the call cancels it.
+	// server has and the chart's fixed values, or with other values for its
+	// filters, and returns its rows. Abandoning the call cancels it.
 	RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error)
 }
 
@@ -259,8 +259,8 @@ type DocumentServiceHandler interface {
 	// document's folder: being shared the document isn't enough.
 	DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error)
 	// RunDocumentChart runs one of a saved document's charts, with the SQL the
-	// server has and the chart's fixed values, and returns its rows. Abandoning
-	// the call cancels it.
+	// server has and the chart's fixed values, or with other values for its
+	// filters, and returns its rows. Abandoning the call cancels it.
 	RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error)
 }
 

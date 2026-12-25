@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { chartClient, dashboardClient, filterClient, queryClient } from '../../api/clients';
+import { chartClient, dashboardClient, documentClient, filterClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { AnalyzeSettings } from '../../charts/analyze/analysis';
 import type { DistributionChartConfig } from '../../charts/config';
@@ -260,6 +260,8 @@ interface RunArgs {
   chart?: { id: string; filters: ChartFilterValue[] };
   /** Runs a saved dashboard chart with no changes through the dashboard, with values for its filters by id. */
   dashboardChart?: { dashboardId: string; chartId: string; filters: DashboardFilterValue[] };
+  /** Runs a saved document chart with no changes through the document, with values for its filters by id, or none. */
+  documentChart?: { documentId: string; chartId: string; filters: DashboardFilterValue[] };
   /** Why the query can't run, such as a filter that's no longer in the SQL. */
   refuse?: string;
 }
@@ -267,7 +269,10 @@ interface RunArgs {
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
-  async ({ connectionId, sql, filters, chart, dashboardChart, refuse }: RunArgs, { signal, requestId }): Promise<Outcome> => {
+  async (
+    { connectionId, sql, filters, chart, dashboardChart, documentChart, refuse }: RunArgs,
+    { signal, requestId },
+  ): Promise<Outcome> => {
     if (refuse) {
       return failure(refuse);
     }
@@ -284,7 +289,18 @@ export const runQuery = createAsyncThunk(
               },
               { signal },
             )
-          : await queryClient.runQuery(request, { signal });
+          : documentChart
+            ? await documentClient.runDocumentChart(
+                {
+                  documentId: documentChart.documentId,
+                  chartId: documentChart.chartId,
+                  chartFilters: documentChart.filters,
+                  // The values in the editor are all there are: one cleared isn't the document's again.
+                  noFixedValues: true,
+                },
+                { signal },
+              )
+            : await queryClient.runQuery(request, { signal });
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
