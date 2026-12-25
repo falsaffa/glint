@@ -32,6 +32,8 @@ type Service struct {
 	Store  *Store
 	Syncer *Syncer
 	Limits source.Limits
+	// Kept has the results that are kept to be used again. Nil keeps none.
+	Kept *Kept
 	// Now is the time relative filters are worked out from, and which decides
 	// which dates aren't over. Nil means the clock.
 	Now func() time.Time
@@ -465,41 +467,51 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 // complaints, and filters that can't be applied, come back as a QueryError.
 // Other errors are ready to return from the API.
 func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	result, _, queryErr, err := s.RunKept(ctx, connectionID, sql, values, Keep{})
+	return result, queryErr, err
+}
+
+// RunKept is Run for a result that may be kept, and used again. ranAt is when
+// the result's query ran. Whoever calls it checks that the person may see the
+// result, since a kept one is given without asking the database.
+func (s *Service) RunKept(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue, keep Keep) (result *glintv1.QueryResult, ranAt time.Time, queryErr *glintv1.QueryError, err error) {
 	conn, err := s.get(ctx, connectionID)
 	if err != nil {
-		return nil, nil, fail("run query", err)
+		return nil, time.Time{}, nil, fail("run query", err)
 	}
 	if strings.TrimSpace(sql) == "" {
-		return nil, nil, invalid("Enter a query.")
+		return nil, time.Time{}, nil, invalid("Enter a query.")
 	}
 	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql, Filters: values})
+	a := s.Kept.get(ctx, question{keep: keep, conn: conn, sql: sql, values: values}, s.now, func(ctx context.Context) answer {
+		return s.ask(ctx, conn, sql, values)
+	})
+	if a.shared {
+		running.KeptFrom(a.ranAt)
+	} else {
+		running.Waited(a.waited)
+	}
+	endQuery(ctx, running, len(a.result.GetRows()), a.err)
+	if a.err != nil {
+		queryErr, err = explain(a.err, values)
+		return nil, time.Time{}, queryErr, err
+	}
+	return a.result, a.ranAt, nil, nil
+}
+
+// ask asks the database.
+func (s *Service) ask(ctx context.Context, conn Connection, sql string, values []*glintv1.FilterValue) answer {
 	// A filter that can't be applied is explained like a query error, so the
 	// query never runs without it.
 	sql, params, err := s.applyFilters(ctx, conn, sql, values)
-	var result *source.Result
-	if err == nil {
-		result, err = s.Store.query(ctx, conn, running, sql, params, s.Limits)
-	}
-	endQuery(ctx, running, result, err)
-	var (
-		queryErr  *source.QueryError
-		filterErr *filters.Error
-	)
-	if errors.As(err, &filterErr) {
-		queryErr = &source.QueryError{Message: filterErr.Message}
-	}
-	if queryErr != nil || errors.As(err, &queryErr) {
-		if name, ok := rejectedFilter(queryErr, values); ok {
-			queryErr.Message = fmt.Sprintf("The filter “%s” has a value its column can't hold: %s", name, queryErr.Message)
-		}
-		return nil, &glintv1.QueryError{
-			Message: queryErr.Message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position,
-		}, nil
-	}
 	if err != nil {
-		return nil, nil, fail("run query", err)
+		return answer{err: err}
 	}
-
+	asked := s.now()
+	result, waited, err := s.Store.query(ctx, conn, sql, params, s.Limits)
+	if err != nil {
+		return answer{err: err, waited: waited}
+	}
 	out := &glintv1.QueryResult{Truncated: result.Truncated, DurationMs: result.Duration.Milliseconds()}
 	for _, c := range result.Columns {
 		out.Columns = append(out.Columns, &glintv1.ResultColumn{Name: c.Name, Type: c.Type})
@@ -511,7 +523,27 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 		}
 		out.Rows = append(out.Rows, &glintv1.ResultRow{Values: values})
 	}
-	return out, nil, nil
+	return answer{result: out, ranAt: asked.Add(waited), waited: waited}
+}
+
+// explain turns why a query didn't work into a QueryError, if it's the
+// database's or a filter's, or else into an error to return from the API. It
+// leaves err as it is, since several people may have it.
+func explain(err error, values []*glintv1.FilterValue) (*glintv1.QueryError, error) {
+	var (
+		queryErr  *source.QueryError
+		filterErr *filters.Error
+	)
+	if errors.As(err, &filterErr) {
+		queryErr = &source.QueryError{Message: filterErr.Message}
+	} else if !errors.As(err, &queryErr) {
+		return nil, fail("run query", err)
+	}
+	message := queryErr.Message
+	if name, ok := rejectedFilter(queryErr, values); ok {
+		message = fmt.Sprintf("The filter “%s” has a value its column can't hold: %s", name, message)
+	}
+	return &glintv1.QueryError{Message: message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position}, nil
 }
 
 // rejectedFilter finds the text filter whose value Postgres refused, as it

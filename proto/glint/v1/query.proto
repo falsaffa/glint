@@ -9,7 +9,7 @@ import "glint/v1/mcp.proto";
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // QueryService runs SQL on a customer database on the user's behalf. Results
-// are passed through and never stored.
+// are passed through and never kept.
 service QueryService {
   // RunQuery runs one read-only statement. Abandoning the call cancels it.
   rpc RunQuery(RunQueryRequest) returns (RunQueryResponse) {

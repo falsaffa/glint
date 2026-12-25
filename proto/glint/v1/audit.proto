@@ -190,7 +190,7 @@ enum AuditOutcome {
   AUDIT_OUTCOME_REFUSED = 5;
 }
 
-// A query that someone ran. Its results are never kept.
+// A query that someone ran. The log never has its results.
 message AuditQuery {
   AuditOutcome outcome = 1;
   // The database's own code for what went wrong, such as 42P01.
@@ -203,6 +203,9 @@ message AuditQuery {
   // The rest is only in GetAuditEvent.
   string sql = 6;
   repeated FilterValue filters = 7;
+  // When the database was asked, if this person got a result that was already
+  // kept or on its way for someone else. Unset when it was asked for them.
+  google.protobuf.Timestamp kept_from = 8;
 }
 
 // An entry in the log.

@@ -1,3 +1,4 @@
+import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { Alert, Anchor, Code, Loader, Stack, Text } from '@mantine/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -5,6 +6,7 @@ import { Link } from 'react-router';
 import { auditClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { AuditOutcome, type AuditEvent, type AuditQuery, type GetAuditEventResponse } from '../../gen/glint/v1/audit_pb';
+import { moment } from '../dashboards/keeping';
 import { choiceFromProto, describeChoice } from '../filters/value';
 import { browserName } from './browser';
 import { timeOf } from './lines';
@@ -14,11 +16,12 @@ const took = (ms: bigint | undefined) =>
   ms === undefined ? '' : ms < 1000n ? `${ms} ms` : `${(Number(ms) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s`;
 
 /** Says how a query ended. */
-function ending({ outcome, errorCode, rows, durationMs }: AuditQuery): string {
+function ending({ outcome, errorCode, rows, durationMs, keptFrom }: AuditQuery): string {
   const time = took(durationMs);
+  const kept = keptFrom && timestampMs(keptFrom);
   switch (outcome) {
     case AuditOutcome.WORKED:
-      return `${(rows ?? 0).toLocaleString()} ${rows === 1 ? 'row' : 'rows'}${time && ` in ${time}`}`;
+      return `${(rows ?? 0).toLocaleString()} ${rows === 1 ? 'row' : 'rows'}${kept ? `, already read from the database at ${moment(kept, Date.now())}` : time && ` in ${time}`}`;
     case AuditOutcome.FAILED:
       return `Failed${time && ` after ${time}`}${errorCode && `, with the database’s error code ${errorCode}`}`;
     case AuditOutcome.CANCELLED:

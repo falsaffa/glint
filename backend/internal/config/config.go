@@ -49,6 +49,8 @@ type Config struct {
 	EncryptionKey string
 	// QueryLimits apply to every query on a customer's database.
 	QueryLimits source.Limits
+	// CacheBytes is the most memory that kept results take. Zero keeps none.
+	CacheBytes int
 	// BigQueryTestURL stands in for Google in the browser tests. It must be on
 	// this computer, since service account keys' tokens are asked for there.
 	BigQueryTestURL string
@@ -127,6 +129,11 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.QueryLimits.Bytes, err = strconv.Atoi(or("GLINT_QUERY_MAX_BYTES", "10485760"))
 	if err != nil || cfg.QueryLimits.Bytes < 1024 {
 		return Config{}, errors.New("GLINT_QUERY_MAX_BYTES must be a number of at least 1024")
+	}
+
+	cfg.CacheBytes, err = strconv.Atoi(or("GLINT_CACHE_MAX_BYTES", "268435456"))
+	if err != nil || cfg.CacheBytes < 0 {
+		return Config{}, errors.New("GLINT_CACHE_MAX_BYTES must be a number of bytes, or 0 to keep no results")
 	}
 
 	if cfg.BigQueryTestURL = getenv("GLINT_BIGQUERY_TEST_URL"); cfg.BigQueryTestURL != "" {

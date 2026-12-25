@@ -69,7 +69,9 @@ type Query struct {
 	ErrorCode string
 	Rows      *int32
 	Duration  *int64
-	For       audit.Target
+	// KeptFrom is when the database was asked, if not for this query.
+	KeptFrom *time.Time
+	For      audit.Target
 	// Only Event has these.
 	SQL     string
 	Filters []json.RawMessage
@@ -90,7 +92,7 @@ type Event struct {
 
 const eventColumns = `e.id, e.created_at, e.kind, e.action, e.actor_kind, e.actor_id, e.actor_name, e.actor_email, e.app,
 	e.target_kind, e.target_id, e.target_name, e.detail, e.changes, e.ip, e.browser,
-	q.outcome, q.error_code, q.rows, q.duration_ms, q.for_kind, q.for_id, q.for_name`
+	q.outcome, q.error_code, q.rows, q.duration_ms, q.kept_from, q.for_kind, q.for_id, q.for_name`
 
 const eventFrom = ` FROM audit_events e
 	LEFT JOIN audit_queries q ON q.event_id = e.id
@@ -108,7 +110,7 @@ func scanEvent(row pgx.Row, more ...any) (Event, error) {
 	err := row.Scan(append([]any{
 		&e.ID, &e.At, &e.Kind, &e.Action, &e.Actor.Kind, &e.Actor.ID, &e.Actor.Name, &e.Actor.Email, &e.App,
 		&e.Target.Kind, &e.Target.ID, &e.Target.Name, &e.Detail, &e.Changes, &e.IP, &e.Browser,
-		&outcome, &errorCode, &q.Rows, &q.Duration, &forKind, &forID, &forName}, more...)...)
+		&outcome, &errorCode, &q.Rows, &q.Duration, &q.KeptFrom, &forKind, &forID, &forName}, more...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Event{}, ErrNotFound
 	}

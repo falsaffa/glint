@@ -706,7 +706,7 @@ func (x *AuditChange) GetAfter() string {
 	return ""
 }
 
-// A query that someone ran. Its results are never kept.
+// A query that someone ran. The log never has its results.
 type AuditQuery struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Outcome AuditOutcome           `protobuf:"varint,1,opt,name=outcome,proto3,enum=glint.v1.AuditOutcome" json:"outcome,omitempty"`
@@ -718,8 +718,11 @@ type AuditQuery struct {
 	// that isn't in one.
 	For *AuditTarget `protobuf:"bytes,5,opt,name=for,proto3" json:"for,omitempty"`
 	// The rest is only in GetAuditEvent.
-	Sql           string         `protobuf:"bytes,6,opt,name=sql,proto3" json:"sql,omitempty"`
-	Filters       []*FilterValue `protobuf:"bytes,7,rep,name=filters,proto3" json:"filters,omitempty"`
+	Sql     string         `protobuf:"bytes,6,opt,name=sql,proto3" json:"sql,omitempty"`
+	Filters []*FilterValue `protobuf:"bytes,7,rep,name=filters,proto3" json:"filters,omitempty"`
+	// When the database was asked, if this person got a result that was already
+	// kept or on its way for someone else. Unset when it was asked for them.
+	KeptFrom      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=kept_from,json=keptFrom,proto3" json:"kept_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -799,6 +802,13 @@ func (x *AuditQuery) GetSql() string {
 func (x *AuditQuery) GetFilters() []*FilterValue {
 	if x != nil {
 		return x.Filters
+	}
+	return nil
+}
+
+func (x *AuditQuery) GetKeptFrom() *timestamppb.Timestamp {
+	if x != nil {
+		return x.KeptFrom
 	}
 	return nil
 }
@@ -1536,7 +1546,7 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\vAuditChange\x12\x12\n" +
 	"\x04what\x18\x01 \x01(\tR\x04what\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x03 \x01(\tR\x05after\"\xa1\x02\n" +
+	"\x05after\x18\x03 \x01(\tR\x05after\"\xda\x02\n" +
 	"\n" +
 	"AuditQuery\x120\n" +
 	"\aoutcome\x18\x01 \x01(\x0e2\x16.glint.v1.AuditOutcomeR\aoutcome\x12\x1d\n" +
@@ -1547,7 +1557,8 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"durationMs\x88\x01\x01\x12'\n" +
 	"\x03for\x18\x05 \x01(\v2\x15.glint.v1.AuditTargetR\x03for\x12\x10\n" +
 	"\x03sql\x18\x06 \x01(\tR\x03sql\x12/\n" +
-	"\afilters\x18\a \x03(\v2\x15.glint.v1.FilterValueR\afiltersB\a\n" +
+	"\afilters\x18\a \x03(\v2\x15.glint.v1.FilterValueR\afilters\x127\n" +
+	"\tkept_from\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bkeptFromB\a\n" +
 	"\x05_rowsB\x0e\n" +
 	"\f_duration_ms\"\xac\x03\n" +
 	"\n" +
@@ -1745,36 +1756,37 @@ var file_glint_v1_audit_proto_depIdxs = []int32{
 	4,  // 2: glint.v1.AuditQuery.outcome:type_name -> glint.v1.AuditOutcome
 	6,  // 3: glint.v1.AuditQuery.for:type_name -> glint.v1.AuditTarget
 	21, // 4: glint.v1.AuditQuery.filters:type_name -> glint.v1.FilterValue
-	22, // 5: glint.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
-	0,  // 6: glint.v1.AuditEvent.kind:type_name -> glint.v1.AuditKind
-	1,  // 7: glint.v1.AuditEvent.action:type_name -> glint.v1.AuditAction
-	5,  // 8: glint.v1.AuditEvent.actor:type_name -> glint.v1.AuditActor
-	6,  // 9: glint.v1.AuditEvent.target:type_name -> glint.v1.AuditTarget
-	7,  // 10: glint.v1.AuditEvent.changes:type_name -> glint.v1.AuditChange
-	8,  // 11: glint.v1.AuditEvent.query:type_name -> glint.v1.AuditQuery
-	0,  // 12: glint.v1.ListAuditEventsRequest.kind:type_name -> glint.v1.AuditKind
-	22, // 13: glint.v1.ListAuditEventsRequest.from:type_name -> google.protobuf.Timestamp
-	22, // 14: glint.v1.ListAuditEventsRequest.to:type_name -> google.protobuf.Timestamp
-	9,  // 15: glint.v1.ListAuditEventsResponse.events:type_name -> glint.v1.AuditEvent
-	9,  // 16: glint.v1.GetAuditEventResponse.event:type_name -> glint.v1.AuditEvent
-	14, // 17: glint.v1.GetAuditSettingsResponse.settings:type_name -> glint.v1.AuditSettings
-	14, // 18: glint.v1.UpdateAuditSettingsRequest.settings:type_name -> glint.v1.AuditSettings
-	14, // 19: glint.v1.UpdateAuditSettingsResponse.settings:type_name -> glint.v1.AuditSettings
-	10, // 20: glint.v1.AuditService.ListAuditEvents:input_type -> glint.v1.ListAuditEventsRequest
-	12, // 21: glint.v1.AuditService.GetAuditEvent:input_type -> glint.v1.GetAuditEventRequest
-	15, // 22: glint.v1.AuditService.GetAuditSettings:input_type -> glint.v1.GetAuditSettingsRequest
-	17, // 23: glint.v1.AuditService.UpdateAuditSettings:input_type -> glint.v1.UpdateAuditSettingsRequest
-	19, // 24: glint.v1.AuditService.CountOldAuditEvents:input_type -> glint.v1.CountOldAuditEventsRequest
-	11, // 25: glint.v1.AuditService.ListAuditEvents:output_type -> glint.v1.ListAuditEventsResponse
-	13, // 26: glint.v1.AuditService.GetAuditEvent:output_type -> glint.v1.GetAuditEventResponse
-	16, // 27: glint.v1.AuditService.GetAuditSettings:output_type -> glint.v1.GetAuditSettingsResponse
-	18, // 28: glint.v1.AuditService.UpdateAuditSettings:output_type -> glint.v1.UpdateAuditSettingsResponse
-	20, // 29: glint.v1.AuditService.CountOldAuditEvents:output_type -> glint.v1.CountOldAuditEventsResponse
-	25, // [25:30] is the sub-list for method output_type
-	20, // [20:25] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	22, // 5: glint.v1.AuditQuery.kept_from:type_name -> google.protobuf.Timestamp
+	22, // 6: glint.v1.AuditEvent.at:type_name -> google.protobuf.Timestamp
+	0,  // 7: glint.v1.AuditEvent.kind:type_name -> glint.v1.AuditKind
+	1,  // 8: glint.v1.AuditEvent.action:type_name -> glint.v1.AuditAction
+	5,  // 9: glint.v1.AuditEvent.actor:type_name -> glint.v1.AuditActor
+	6,  // 10: glint.v1.AuditEvent.target:type_name -> glint.v1.AuditTarget
+	7,  // 11: glint.v1.AuditEvent.changes:type_name -> glint.v1.AuditChange
+	8,  // 12: glint.v1.AuditEvent.query:type_name -> glint.v1.AuditQuery
+	0,  // 13: glint.v1.ListAuditEventsRequest.kind:type_name -> glint.v1.AuditKind
+	22, // 14: glint.v1.ListAuditEventsRequest.from:type_name -> google.protobuf.Timestamp
+	22, // 15: glint.v1.ListAuditEventsRequest.to:type_name -> google.protobuf.Timestamp
+	9,  // 16: glint.v1.ListAuditEventsResponse.events:type_name -> glint.v1.AuditEvent
+	9,  // 17: glint.v1.GetAuditEventResponse.event:type_name -> glint.v1.AuditEvent
+	14, // 18: glint.v1.GetAuditSettingsResponse.settings:type_name -> glint.v1.AuditSettings
+	14, // 19: glint.v1.UpdateAuditSettingsRequest.settings:type_name -> glint.v1.AuditSettings
+	14, // 20: glint.v1.UpdateAuditSettingsResponse.settings:type_name -> glint.v1.AuditSettings
+	10, // 21: glint.v1.AuditService.ListAuditEvents:input_type -> glint.v1.ListAuditEventsRequest
+	12, // 22: glint.v1.AuditService.GetAuditEvent:input_type -> glint.v1.GetAuditEventRequest
+	15, // 23: glint.v1.AuditService.GetAuditSettings:input_type -> glint.v1.GetAuditSettingsRequest
+	17, // 24: glint.v1.AuditService.UpdateAuditSettings:input_type -> glint.v1.UpdateAuditSettingsRequest
+	19, // 25: glint.v1.AuditService.CountOldAuditEvents:input_type -> glint.v1.CountOldAuditEventsRequest
+	11, // 26: glint.v1.AuditService.ListAuditEvents:output_type -> glint.v1.ListAuditEventsResponse
+	13, // 27: glint.v1.AuditService.GetAuditEvent:output_type -> glint.v1.GetAuditEventResponse
+	16, // 28: glint.v1.AuditService.GetAuditSettings:output_type -> glint.v1.GetAuditSettingsResponse
+	18, // 29: glint.v1.AuditService.UpdateAuditSettings:output_type -> glint.v1.UpdateAuditSettingsResponse
+	20, // 30: glint.v1.AuditService.CountOldAuditEvents:output_type -> glint.v1.CountOldAuditEventsResponse
+	26, // [26:31] is the sub-list for method output_type
+	21, // [21:26] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_audit_proto_init() }

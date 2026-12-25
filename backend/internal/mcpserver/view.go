@@ -141,7 +141,7 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 	}
 	answer := map[string]any{"name": shown.Name, "url": shown.Url, "result": rows, "note": note}
 	rendered := render(message.ProtoReflect())
-	for _, about := range []string{"context", "metric"} {
+	for _, about := range []string{"context", "metric", "ran_at"} {
 		if value, ok := rendered[about]; ok {
 			answer[about] = value
 		}
