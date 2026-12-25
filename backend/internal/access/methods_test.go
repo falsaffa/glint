@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
@@ -50,6 +52,11 @@ func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*g
 		return nil, nil, errors.New("refused")
 	}
 	return &glintv1.QueryResult{}, nil, nil
+}
+
+func (r runner) RunKept(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue, _ connections.Keep) (*glintv1.QueryResult, time.Time, *glintv1.QueryError, error) {
+	result, queryErr, err := r.Run(ctx, connectionID, sql, values)
+	return result, time.Now(), queryErr, err
 }
 
 // methods lists a service interface's methods, so a new one can't be forgotten here.
@@ -314,6 +321,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"UpdateDashboardChart": func() error {
 			_, err := d.UpdateDashboardChart(ben, connect.NewRequest(&glintv1.UpdateDashboardChartRequest{DashboardId: dashboard.Id, Chart: dashboard.Charts[0]}))
+			return err
+		},
+		"UpdateDashboardSettings": func() error {
+			_, err := d.UpdateDashboardSettings(ben, connect.NewRequest(&glintv1.UpdateDashboardSettingsRequest{DashboardId: dashboard.Id, Settings: &glintv1.DashboardSettings{}}))
 			return err
 		},
 		"RenameDashboard": func() error {

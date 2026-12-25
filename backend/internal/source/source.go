@@ -67,6 +67,14 @@ type Result struct {
 	Duration  time.Duration
 }
 
+// Count is how many rows there are. A nil result has none.
+func (r *Result) Count() int {
+	if r == nil {
+		return 0
+	}
+	return len(r.Rows)
+}
+
 type ResultColumn struct {
 	Name string
 	// Type is the database's own name for it, such as int8 in Postgres.

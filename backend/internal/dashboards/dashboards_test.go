@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,6 +14,7 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -35,11 +37,15 @@ type fakeRunner struct{ runs, listed []run }
 type run struct {
 	connectionID, sql string
 	values            []*glintv1.FilterValue
+	keep              connections.Keep
 }
 
-func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
-	r.runs = append(r.runs, run{connectionID, sql, values})
-	return &glintv1.QueryResult{}, nil, nil
+// ranAt is when every query of a fakeRunner ran.
+var ranAt = time.Date(2026, 12, 25, 9, 30, 0, 0, time.UTC)
+
+func (r *fakeRunner) RunKept(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue, keep connections.Keep) (*glintv1.QueryResult, time.Time, *glintv1.QueryError, error) {
+	r.runs = append(r.runs, run{connectionID, sql, values, keep})
+	return &glintv1.QueryResult{}, ranAt, nil, nil
 }
 
 // ListValues offers two cities for any text target, and records what it was asked.

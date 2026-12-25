@@ -142,7 +142,7 @@ message NumberRange {
 
 // NumberBound is one end of a NumberRange.
 message NumberBound {
-  // A number as written, such as 9.99, so no digits are lost.
+  // As written, such as 9.99, so no digits are lost.
   string value = 1;
   bool inclusive = 2;
 }
@@ -175,10 +175,9 @@ message AbsoluteRange {
 
 // TimeBound is one end of a period.
 message TimeBound {
-  // A date such as 2026-01-01, or a time such as 2026-01-01T09:00:00, with an
-  // offset such as +02:00 or Z if it has one.
+  // Such as 2026-01-01, 2026-01-01T09:00:00, or 2026-01-01T09:00:00+02:00.
   string value = 1;
-  // Whether the period includes the bound itself.
+  // Whether the period includes it.
   bool inclusive = 2;
 }
 

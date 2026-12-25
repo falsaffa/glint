@@ -106,8 +106,9 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 	running := s.startQuery(ctx, conn, audit.Query{
 		Action: glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, SQL: query, Detail: target.Source.Table.Name + "." + target.Source.Column,
 	})
-	result, err := s.Store.query(ctx, conn, running, query, nil, limits)
-	endQuery(ctx, running, result, err)
+	result, waited, err := s.Store.query(ctx, conn, query, nil, limits)
+	running.Waited(waited)
+	endQuery(ctx, running, result.Count(), err)
 	var queryErr *source.QueryError
 	if errors.As(err, &queryErr) {
 		return nil, tell(connect.CodeFailedPrecondition, "Glint couldn't read this column's values: "+queryErr.Message)

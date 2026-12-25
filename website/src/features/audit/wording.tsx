@@ -221,7 +221,12 @@ const wording: Record<AuditAction, (e: AuditEvent) => Wording> = {
   [AuditAction.QUERY_RUN]: (e) => ({
     says: (
       <>
-        {e.query?.outcome === AuditOutcome.REFUSED ? 'tried to query' : 'ran a query on'} {target(e)}
+        {e.query?.outcome === AuditOutcome.REFUSED
+          ? 'tried to query'
+          : e.query?.keptFrom
+            ? 'saw a kept result from'
+            : 'ran a query on'}{' '}
+        {target(e)}
         {e.query?.for?.id && <> for {content(e.query.for)}</>}
       </>
     ),
@@ -247,16 +252,24 @@ export function sentence(event: AuditEvent): { says: ReactNode; note: string } {
 }
 
 /** What a line says that stands for several queries, run for one chart or dashboard. */
-export const queriesSentence = (events: AuditEvent[]) => (
-  <>
-    ran {events.length} queries for {content(events[0]?.query?.for)}
-  </>
-);
+export function queriesSentence(events: AuditEvent[]) {
+  const kept = events.filter((e) => e.query?.keptFrom).length;
+  const ran = events.length - kept;
+  const parts = [
+    ran > 0 && `ran ${ran} ${ran === 1 ? 'query' : 'queries'}`,
+    kept > 0 && `saw ${kept} kept ${kept === 1 ? 'result' : 'results'}`,
+  ].filter(Boolean);
+  return (
+    <>
+      {parts.join(' and ')} for {content(events[0]?.query?.for)}
+    </>
+  );
+}
 
 /** What one of those queries says in the list under that line: which chart it was, and where it ran. */
-export const queryWithin = ({ action, detail, target }: AuditEvent) => ({
+export const queryWithin = ({ action, detail, target, query }: AuditEvent) => ({
   says: action === AuditAction.VALUES_LISTED ? <>Values of {named(detail)}</> : detail ? named(detail) : 'Query',
-  note: `on ${target?.name}`,
+  note: `${query?.keptFrom ? 'kept, from' : 'on'} ${target?.name}`,
 });
 
 /** How a query ended, if not by working. */

@@ -1,9 +1,10 @@
-import { Alert, Loader, Radio, Stack, Text, Title } from '@mantine/core';
+import { Alert, Divider, Loader, Radio, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { TopLevelFolders } from '../../gen/glint/v1/settings_pb';
+import { DashboardsSection } from './DashboardsSection';
 
 const choices = [
   { value: TopLevelFolders.EDITORS, label: 'Editors and admins' },
@@ -13,12 +14,16 @@ const choices = [
 /** Settings › General: Glint's own settings. */
 export function GeneralTab() {
   const [topLevel, setTopLevel] = useState<TopLevelFolders | null>(null);
+  const [cacheMinutes, setCacheMinutes] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     settingsClient.getGeneral({}).then(
-      (res) => setTopLevel(res.general?.topLevelFolders ?? TopLevelFolders.EDITORS),
+      (res) => {
+        setCacheMinutes(res.general?.dashboardCacheMinutes ?? 0);
+        setTopLevel(res.general?.topLevelFolders ?? TopLevelFolders.EDITORS);
+      },
       (failure: unknown) => setError(errorMessage(failure)),
     );
   }, []);
@@ -63,6 +68,8 @@ export function GeneralTab() {
           Saving…
         </Text>
       )}
+      <Divider my="xs" />
+      <DashboardsSection minutes={cacheMinutes} topLevelFolders={topLevel} />
     </Stack>
   );
 }

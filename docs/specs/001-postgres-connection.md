@@ -78,6 +78,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 | Run time (`GLINT_QUERY_TIMEOUT`) | 30 seconds | Query is cancelled with a clear error |
 | Rows (`GLINT_QUERY_MAX_ROWS`) | 10,000 | Results are cut off and labelled as truncated |
 | Result size (`GLINT_QUERY_MAX_BYTES`) | 10 MB | Results are cut off and labelled as truncated |
+| [Dashboards' results](20261225155221-cache-dashboard-results.md) kept in memory, in all (`GLINT_CACHE_MAX_BYTES`) | 256 MB | Those used longest ago are dropped |
 
 - Only so many queries run at once on a database, 8 unless an admin changes it, and the others wait their turn. See [Limit Queries on a Database](20261225143748-limit-database-queries.md).
 - Cancelling in the UI also cancels the query in the source database.

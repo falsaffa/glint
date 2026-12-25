@@ -192,6 +192,15 @@ func (f *fixture) settle(t *testing.T, id string) *glintv1.Connection {
 	return nil
 }
 
+// update saves the connection again as f.input has it.
+func (f *fixture) update(t *testing.T, id string) {
+	t.Helper()
+	if _, err := f.UpdateConnection(admin(t), connect.NewRequest(&glintv1.UpdateConnectionRequest{Id: id, Input: f.input})); err != nil {
+		t.Fatal(err)
+	}
+	f.settle(t, id)
+}
+
 func (f *fixture) sync(t *testing.T, id string) *glintv1.Connection {
 	t.Helper()
 	if _, err := f.SyncSchema(admin(t), connect.NewRequest(&glintv1.SyncSchemaRequest{ConnectionId: id})); err != nil {

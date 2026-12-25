@@ -57,6 +57,8 @@ type Running struct {
 	since  time.Time
 	// waited is how much of the time since then it wasn't running.
 	waited time.Duration
+	// kept is when the database was asked, if it wasn't for this query.
+	kept *time.Time
 	// args are for insertQuery, all but how long ago it began and how it ended.
 	args []any
 	// id is its entry's, once that's saved. Only the Writer's own goroutine uses it.
@@ -69,6 +71,7 @@ type ending struct {
 	code    string
 	rows    *int
 	took    *int64
+	kept    *time.Time
 }
 
 const insertQuery = `
@@ -77,8 +80,8 @@ const insertQuery = `
 	), event AS (
 		INSERT INTO audit_events (` + columns + `) SELECT ` + placeholders + ` RETURNING id
 	)
-	INSERT INTO audit_queries (event_id, sql_hash, filters, for_kind, for_id, for_name, outcome, error_code, rows, duration_ms)
-	SELECT id, $17::bytea, $19::jsonb, $20, $21, $22, $23, $24, $25, $26 FROM event
+	INSERT INTO audit_queries (event_id, sql_hash, filters, for_kind, for_id, for_name, outcome, error_code, rows, duration_ms, kept_from)
+	SELECT id, $17::bytea, $19::jsonb, $20, $21, $22, $23, $24, $25, $26, $27 FROM event
 	RETURNING event_id`
 
 // Start notes a query that's about to run. It's saved a moment later, while
@@ -146,6 +149,14 @@ func (r *Running) Waited(d time.Duration) {
 	}
 }
 
+// KeptFrom says that the query didn't run for this person, who got what it
+// returned to someone else, and when it ran.
+func (r *Running) KeptFrom(at time.Time) {
+	if r != nil && !at.IsZero() {
+		r.kept = &at
+	}
+}
+
 // End notes how the query ended. code is the database's own for an error,
 // whose message is never kept, since it can quote the data.
 func (r *Running) End(outcome Outcome, code string, rows int) {
@@ -153,7 +164,7 @@ func (r *Running) End(outcome Outcome, code string, rows int) {
 		return
 	}
 	took := (time.Since(r.since) - r.waited).Milliseconds()
-	how := ending{outcome: outcome, code: code, took: &took}
+	how := ending{outcome: outcome, code: code, took: &took, kept: r.kept}
 	if outcome == Worked {
 		how.rows = &rows
 	}

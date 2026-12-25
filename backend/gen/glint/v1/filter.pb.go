@@ -985,7 +985,7 @@ func (x *NumberRange) GetTo() *NumberBound {
 // NumberBound is one end of a NumberRange.
 type NumberBound struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A number as written, such as 9.99, so no digits are lost.
+	// As written, such as 9.99, so no digits are lost.
 	Value         string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	Inclusive     bool   `protobuf:"varint,2,opt,name=inclusive,proto3" json:"inclusive,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1283,10 +1283,9 @@ func (x *AbsoluteRange) GetTo() *TimeBound {
 // TimeBound is one end of a period.
 type TimeBound struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A date such as 2026-01-01, or a time such as 2026-01-01T09:00:00, with an
-	// offset such as +02:00 or Z if it has one.
+	// Such as 2026-01-01, 2026-01-01T09:00:00, or 2026-01-01T09:00:00+02:00.
 	Value string `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
-	// Whether the period includes the bound itself.
+	// Whether the period includes it.
 	Inclusive     bool `protobuf:"varint,2,opt,name=inclusive,proto3" json:"inclusive,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

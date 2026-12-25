@@ -77,12 +77,12 @@ func (s *Service) startQuery(ctx context.Context, conn Connection, q audit.Query
 	return s.Store.log.Start(ctx, q)
 }
 
-// endQuery notes how a query ended.
-func endQuery(ctx context.Context, running *audit.Running, result *source.Result, err error) {
+// endQuery notes how a query ended, and how many rows it returned if it worked.
+func endQuery(ctx context.Context, running *audit.Running, rows int, err error) {
 	var queryErr *source.QueryError
 	switch {
 	case err == nil:
-		running.End(audit.Worked, "", len(result.Rows))
+		running.End(audit.Worked, "", rows)
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		running.End(audit.Cancelled, "", 0)
 	case errors.As(err, &queryErr):

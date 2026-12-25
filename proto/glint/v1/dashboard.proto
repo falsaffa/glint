@@ -13,7 +13,8 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // DashboardService keeps dashboards: charts of their own, and text, placed on a grid.
 // A dashboard's charts are copies, never links to saved charts. Query results
-// are never saved.
+// are kept only in the server's memory, for as long as the dashboard's settings
+// say, so that people who open it at about the same time share them.
 service DashboardService {
   // GetDashboard returns a dashboard's charts, text, layout, and filters, but no data.
   rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse) {
@@ -36,6 +37,10 @@ service DashboardService {
   // kind, are dropped. The last save wins: it takes no version. It needs Editor
   // on the dashboard, and changing the SQL or connection needs Can query.
   rpc UpdateDashboardChart(UpdateDashboardChartRequest) returns (UpdateDashboardChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // UpdateDashboardSettings replaces a dashboard's settings, and not its version.
+  rpc UpdateDashboardSettings(UpdateDashboardSettingsRequest) returns (UpdateDashboardSettingsResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
   // RenameDashboard changes only a dashboard's name.
@@ -67,7 +72,8 @@ service DashboardService {
   }
   // RunDashboardChart runs one of a saved dashboard's charts, with the SQL the
   // server has, and values for the dashboard's filters or for the chart's own.
-  // Abandoning the call cancels it.
+  // The result may be a kept one, from ran_at: tell the user if its age matters,
+  // and set refresh for the latest. Abandoning the call cancels it.
   rpc RunDashboardChart(RunDashboardChartRequest) returns (RunDashboardChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -158,6 +164,15 @@ message Dashboard {
   FolderAccess folder_access = 13;
   // In reading order.
   repeated DashboardText texts = 14;
+  DashboardSettings settings = 15;
+  // For when the settings have none. Admins choose it.
+  int32 default_cache_minutes = 16;
+}
+
+// DashboardSettings are about a dashboard, rather than on it.
+message DashboardSettings {
+  // How long results are kept, up to 1440. 0 keeps none. Unset is the default.
+  optional int32 cache_minutes = 1;
 }
 
 // DashboardFilter changes some of the dashboard's Chart Filters at once,
@@ -225,6 +240,7 @@ message GetDashboardResponse {
 message CreateDashboardRequest {
   string folder_id = 1;
   DashboardInput input = 2;
+  DashboardSettings settings = 3;
 }
 
 message CreateDashboardResponse {
@@ -252,6 +268,15 @@ message UpdateDashboardChartRequest {
 }
 
 message UpdateDashboardChartResponse {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardSettingsRequest {
+  string dashboard_id = 1;
+  DashboardSettings settings = 2;
+}
+
+message UpdateDashboardSettingsResponse {
   Dashboard dashboard = 1;
 }
 
@@ -288,6 +313,8 @@ message RunDashboardChartRequest {
   // Values for the chart's own filters instead, each named by its filter_id,
   // as the chart editor chooses them. When any are given, filters is ignored.
   repeated DashboardFilterValue chart_filters = 4;
+  // Asks the database again, whatever is kept.
+  bool refresh = 5;
 }
 
 message RunDashboardChartResponse {
@@ -295,6 +322,8 @@ message RunDashboardChartResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
+  // When the result's query ran. Unset for an error.
+  google.protobuf.Timestamp ran_at = 3;
 }
 
 message ShowDashboardChartRequest {
@@ -302,6 +331,8 @@ message ShowDashboardChartRequest {
   string chart_id = 2;
   // As in RunDashboardChart.
   repeated DashboardFilterValue filters = 3;
+  // As in RunDashboardChart.
+  bool refresh = 4;
 }
 
 message ShowDashboardChartResponse {
@@ -309,6 +340,8 @@ message ShowDashboardChartResponse {
     ShownChart chart = 1;
     QueryError error = 2;
   }
+  // When the chart's query ran. Unset for an error.
+  google.protobuf.Timestamp ran_at = 3;
 }
 
 message ListDashboardFilterValuesRequest {

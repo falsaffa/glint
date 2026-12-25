@@ -88,6 +88,9 @@ func recordChange(ctx context.Context, tx pgx.Tx, before, after Dashboard) error
 	if (len(before.Filters) > 0 || len(after.Filters) > 0) && !same(before.Filters, after.Filters) {
 		change.Parts = append(change.Parts, "filters")
 	}
+	change.Changes = append(change.Changes, audit.Changed(audit.Change{
+		What: "Keep results", Before: before.cacheLabel(), After: after.cacheLabel(),
+	})...)
 	if before.Description != after.Description {
 		change.Parts = append(change.Parts, "description")
 	}

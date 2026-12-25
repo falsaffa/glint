@@ -46,11 +46,11 @@ At `/dashboards/{id}`.
 
 - The top shows the dashboard's name and description, and an **Edit** button.
 - Each chart is a box with its title, its description below in smaller text, and the chart. A long description is cut to two lines, and shows in full on hover.
-- Each chart runs its query when the dashboard opens, every time, as saved charts do. Up to 4 run at once and the rest wait their turn, so a large dashboard doesn't flood the database. The server also [limits how many run at once](20261225143748-limit-database-queries.md) for everyone together.
+- Each chart runs its query when the dashboard opens, unless Glint still has its result from a short while ago. See [Cache dashboard results](20261225155221-cache-dashboard-results.md). Up to 4 run at once and the rest wait their turn, so a large dashboard doesn't flood the database. The server also [limits how many run at once](20261225143748-limit-database-queries.md) for everyone together.
 - Each box shows its own state: loading, the chart, the error from its query, or "This chart's database connection was deleted." One chart failing doesn't stop the others.
 - Pie charts in small boxes get a smaller pie, and their labels line up at the sides and are shortened to fit, so no label is cut off at the edge. The tooltip has the full text.
 - A chart that comes back with no rows says so in its box.
-- Nothing can be moved, resized, or changed. A **Refresh** button runs every chart again.
+- Nothing can be moved, resized, or changed. A **Refresh** button runs every chart again, whatever is kept, and beside it the dashboard says how old its results are.
 
 ## Editing
 
@@ -133,7 +133,7 @@ One new migration.
 
 ### What's stored
 
-The same as saved charts: SQL, chart configs, names, and places. Query results are never stored.
+The same as saved charts: SQL, chart configs, names, and places. Query results are never stored there, only [kept in memory for a while](20261225155221-cache-dashboard-results.md).
 
 ## Acceptance Criteria
 

@@ -45,6 +45,8 @@ type Connection struct {
 	TimeZone string
 	// ServiceAccount is a BigQuery connection's email, and isn't secret.
 	ServiceAccount string
+	// ChangedAt is when its settings were last saved.
+	ChangedAt time.Time
 }
 
 // Details are a connection's settings that aren't for connecting.
@@ -79,7 +81,7 @@ func NewStore(pool *pgxpool.Pool, box *secret.Box, log *audit.Writer) *Store {
 }
 
 const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode,
-	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes, max_queries`
+	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes, max_queries, updated_at`
 
 func (s *Store) scan(row pgx.Row) (Connection, error) {
 	var (
@@ -93,7 +95,7 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 		maxQueries                                                 *int
 	)
 	err := row.Scan(&c.ID, &c.Name, &host, &port, &database, &username, &sealed, &sslMode,
-		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes, &maxQueries)
+		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes, &maxQueries, &c.ChangedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}

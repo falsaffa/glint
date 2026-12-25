@@ -447,6 +447,46 @@ func TestGeneralSettings(t *testing.T) {
 	}
 }
 
+func TestHowLongDashboardsResultsAreKept(t *testing.T) {
+	f := newFixture(t)
+	minutes := func() int32 {
+		t.Helper()
+		res, err := f.GetGeneral(f.admin, connect.NewRequest(&glintv1.GetGeneralRequest{}))
+		if err != nil || res.Msg.General.DashboardCacheMinutes == nil {
+			t.Fatalf("got %v, %v", res, err)
+		}
+		return *res.Msg.General.DashboardCacheMinutes
+	}
+	set := func(minutes *int32) error {
+		_, err := f.UpdateGeneral(f.admin, connect.NewRequest(&glintv1.UpdateGeneralRequest{General: &glintv1.General{
+			TopLevelFolders: glintv1.TopLevelFolders_TOP_LEVEL_FOLDERS_EDITORS, DashboardCacheMinutes: minutes,
+		}}))
+		return err
+	}
+	if got := minutes(); got != 15 {
+		t.Errorf("at first: %d", got)
+	}
+	for _, good := range []int32{1440, 0, 90} {
+		if err := set(&good); err != nil || minutes() != good {
+			t.Errorf("%d: got %d, %v", good, minutes(), err)
+		}
+	}
+	// Leaving it out keeps it.
+	if err := set(nil); err != nil || minutes() != 90 {
+		t.Errorf("left out: got %d, %v", minutes(), err)
+	}
+	for _, bad := range []int32{-1, 1441} {
+		if err := set(&bad); connect.CodeOf(err) != connect.CodeInvalidArgument || minutes() != 90 {
+			t.Errorf("%d: got %d, %v", bad, minutes(), err)
+		}
+	}
+	var changes string
+	if err := f.pool.QueryRow(t.Context(), `SELECT string_agg(changes::text, ' ' ORDER BY id) FROM audit_events WHERE action = 'settings_changed'`).Scan(&changes); err != nil ||
+		strings.Count(changes, "Keep dashboards' results") != 3 || !strings.Contains(changes, "For 15 minutes") || !strings.Contains(changes, "For 24 hours") || !strings.Contains(changes, "Not at all") {
+		t.Errorf("the audit log says %s, %v", changes, err)
+	}
+}
+
 // Every method of SettingsService refuses anyone but an Admin.
 func TestSettingsAreForAdmins(t *testing.T) {
 	f := newFixture(t)

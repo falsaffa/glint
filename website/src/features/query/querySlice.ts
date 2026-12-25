@@ -295,6 +295,8 @@ export const runQuery = createAsyncThunk(
                 dashboardId: dashboardChart.dashboardId,
                 chartId: dashboardChart.chartId,
                 chartFilters: dashboardChart.filters,
+                // Run always asks the database, whatever the dashboard's kept results are.
+                refresh: true,
               },
               { signal },
             )

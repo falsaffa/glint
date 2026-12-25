@@ -100,6 +100,28 @@ func TestAQueryIsSavedBeforeItEnds(t *testing.T) {
 	want(t, pool, "Long worked 5", "Short failed", "Secret refused")
 }
 
+// Whoever gets a result that was already kept is recorded too, and from when it is.
+func TestAKeptResultSaysFromWhen(t *testing.T) {
+	pool := newDatabase(t)
+	w := audittest.Writer(t, pool)
+	at := time.Date(2026, 12, 24, 23, 50, 0, 0, time.UTC)
+	started := w.Start(t.Context(), query("Later"))
+	audittest.Flush(t, w)
+	together := w.Start(t.Context(), query("Together"))
+	for _, r := range []*audit.Running{started, together} {
+		r.KeptFrom(at)
+		r.End(audit.Worked, "", 2)
+	}
+	w.Start(t.Context(), query("Asked")).End(audit.Worked, "", 2)
+	audittest.Flush(t, w)
+	want(t, pool, "Later worked 2", "Together worked 2", "Asked worked 2")
+	var kept, asked int
+	err := pool.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE kept_from = $1), count(*) FILTER (WHERE kept_from IS NULL) FROM audit_queries`, at).Scan(&kept, &asked)
+	if err != nil || kept != 2 || asked != 1 {
+		t.Errorf("%d kept and %d asked, %v", kept, asked, err)
+	}
+}
+
 func TestNotesWaitWhileTheDatabaseIsAway(t *testing.T) {
 	pool := newDatabase(t)
 	w := audittest.Writer(t, pool)

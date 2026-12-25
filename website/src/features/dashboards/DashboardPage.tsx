@@ -37,6 +37,8 @@ import { DashboardBox } from './DashboardBox';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardGrid, type Handles } from './DashboardGrid';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
+import { DashboardSettingsDialog } from './DashboardSettingsDialog';
+import { ResultsAge } from './ResultsAge';
 import {
   chartDuplicated,
   chartRemoved,
@@ -68,9 +70,9 @@ import {
 import { stackBelow, type GridBox } from './layout';
 import { TextSection } from './TextSection';
 
-type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | null;
+type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | 'settings' | null;
 
-/** A dashboard: its charts and text on the grid, each chart run afresh every time it opens, and changed in edit mode. */
+/** A dashboard: its charts and text on the grid, each chart run when it opens, and changed in edit mode. */
 export function DashboardPage() {
   const { dashboardId = '' } = useParams();
   const location = useLocation();
@@ -93,10 +95,11 @@ export function DashboardPage() {
   // Runs of the charts linked to a filter whose value changed.
   const rerunning = useRef(new Set<{ abort: () => void }>());
 
-  const run = () => {
+  /** Runs every chart. The server may have kept their results, which refresh doesn't settle for. */
+  const run = (refresh = false) => {
     const saved = store.getState().dashboard.saved;
     running.current?.abort();
-    running.current = saved ? dispatch(runCharts(saved)) : null;
+    running.current = saved ? dispatch(runCharts({ dashboard: saved, refresh })) : null;
   };
 
   /** Runs again the charts linked to a filter whose value changed, and only those. */
@@ -286,8 +289,9 @@ export function DashboardPage() {
 
   return (
     <Stack>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Group gap="xs" align="flex-start" wrap="nowrap" flex={1} miw={0}>
+      {/* As it's viewed, the buttons go below the name when there's no room beside it. */}
+      <Group justify="space-between" align="flex-start" wrap={draft ? 'nowrap' : 'wrap'}>
+        <Group gap="xs" align="flex-start" wrap="nowrap" flex={1} miw={draft ? 0 : 'min(100%, 320px)'}>
           <BackToFolder folderId={(draft ?? saved).folderId} />
           {draft ? (
             <Stack gap="xs" flex={1} maw={640}>
@@ -367,11 +371,17 @@ export function DashboardPage() {
             </Button>
           </Group>
         ) : (
-          <Group gap="xs" wrap="nowrap">
+          <Group gap="xs">
+            <ResultsAge dashboard={saved} />
             <ShareButton item={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
-            <Button variant="default" onClick={run} disabled={saved.charts.length === 0}>
+            <Button variant="default" onClick={() => run(true)} disabled={saved.charts.length === 0}>
               Refresh
             </Button>
+            {atLeast(saved.access, 'editor') && (
+              <Button variant="default" onClick={() => setDialog('settings')}>
+                Settings
+              </Button>
+            )}
             <Tooltip label={editBlocked ?? ''} disabled={!editBlocked}>
               <Button
                 onClick={() => !editBlocked && dispatch(editStarted())}
@@ -469,6 +479,7 @@ export function DashboardPage() {
         </Modal>
       )}
       {dialog === 'copy' && draft && <SaveAsDialog draft={draft} onClose={close} />}
+      {dialog === 'settings' && <DashboardSettingsDialog dashboard={saved} onClose={close} />}
       {dialog === 'pick' && <CopyChartDialog box={pickFor} onClose={close} />}
     </Stack>
   );
@@ -600,7 +611,12 @@ function SaveAsDialog({ draft, onClose }: { draft: Dashboard; onClose: () => voi
       initialName={`${draft.name} (copy)`.slice(0, 100)}
       onClose={onClose}
       onSubmit={async (folderId, name) => {
-        const { dashboard } = await dashboardClient.createDashboard({ folderId, input: { ...toInput(draft), name } });
+        const { cacheMinutes } = draft;
+        const { dashboard } = await dashboardClient.createDashboard({
+          folderId,
+          input: { ...toInput(draft), name },
+          ...(cacheMinutes !== null && { settings: { cacheMinutes } }),
+        });
         if (dashboard) {
           // The changes are in the copy now, so leaving the original isn't losing them.
           dispatch(editCancelled());
