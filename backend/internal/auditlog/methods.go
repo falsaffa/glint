@@ -90,6 +90,7 @@ var methods = map[string]recorded{
 	"DashboardService.CreateDashboard":           adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED),
 	"DashboardService.UpdateDashboard":           adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_CHANGED, glintv1.AuditAction_AUDIT_ACTION_CONTENT_RENAMED),
 	"DashboardService.UpdateDashboardChart":      adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_CHANGED),
+	"DashboardService.UpdateDashboardSettings":   adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_CHANGED),
 	"DashboardService.RenameDashboard":           adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_RENAMED),
 	"DashboardService.MoveDashboard":             adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_MOVED),
 	"DashboardService.GetDashboardGrants":        not("it only lists who can open a dashboard"),

@@ -455,7 +455,7 @@ export const NumberRangeSchema: GenMessage<NumberRange> = /*@__PURE__*/
  */
 export type NumberBound = Message<"glint.v1.NumberBound"> & {
   /**
-   * A number as written, such as 9.99, so no digits are lost.
+   * As written, such as 9.99, so no digits are lost.
    *
    * @generated from field: string value = 1;
    */
@@ -584,15 +584,14 @@ export const AbsoluteRangeSchema: GenMessage<AbsoluteRange> = /*@__PURE__*/
  */
 export type TimeBound = Message<"glint.v1.TimeBound"> & {
   /**
-   * A date such as 2026-01-01, or a time such as 2026-01-01T09:00:00, with an
-   * offset such as +02:00 or Z if it has one.
+   * Such as 2026-01-01, 2026-01-01T09:00:00, or 2026-01-01T09:00:00+02:00.
    *
    * @generated from field: string value = 1;
    */
   value: string;
 
   /**
-   * Whether the period includes the bound itself.
+   * Whether the period includes it.
    *
    * @generated from field: bool inclusive = 2;
    */

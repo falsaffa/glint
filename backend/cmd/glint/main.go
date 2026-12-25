@@ -190,7 +190,8 @@ func run(ctx context.Context) error {
 		stopSyncer()
 		background.Wait()
 	}()
-	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
+	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits, Kept: connections.NewKept(cfg.CacheBytes)}
+	background.Go(func() { conns.Kept.KeepClean(syncCtx) })
 	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: cfg.BaseURL}
 	conns.Context = definitions
 

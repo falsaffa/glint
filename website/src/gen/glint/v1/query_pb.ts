@@ -214,7 +214,7 @@ export const QueryErrorSchema: GenMessage<QueryError> = /*@__PURE__*/
 
 /**
  * QueryService runs SQL on a customer database on the user's behalf. Results
- * are passed through and never stored.
+ * are passed through and never kept.
  *
  * @generated from service glint.v1.QueryService
  */

@@ -162,6 +162,35 @@ test('General saves who can create top-level folders', async () => {
   );
 });
 
+test('General sets how long dashboards keep results, or that they don’t', async () => {
+  api.getGeneral.mockResolvedValue({ general: { topLevelFolders: TopLevelFolders.ADMINS, dashboardCacheMinutes: 15 } });
+  await renderSettings('/settings/general');
+  const amount = (await screen.findByRole('textbox', { name: 'How long to keep results' })) as HTMLInputElement;
+  const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+  expect([amount.value, save.disabled]).toEqual(['15', true]);
+
+  fireEvent.change(amount, { target: { value: '1441' } });
+  expect(screen.getByText('Choose from 1 to 1,440')).toBeTruthy();
+  expect(save.disabled).toBe(true);
+  fireEvent.change(amount, { target: { value: '30' } });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(api.updateGeneral).toHaveBeenLastCalledWith({
+      general: { topLevelFolders: TopLevelFolders.ADMINS, dashboardCacheMinutes: 30 },
+    }),
+  );
+  await waitFor(() => expect(save.disabled).toBe(true));
+
+  fireEvent.click(screen.getByRole('switch', { name: /Keep results for a while/ }));
+  expect(screen.queryByRole('textbox', { name: 'How long to keep results' })).toBeNull();
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(api.updateGeneral).toHaveBeenLastCalledWith({
+      general: { topLevelFolders: TopLevelFolders.ADMINS, dashboardCacheMinutes: 0 },
+    }),
+  );
+});
+
 test('Users lists users and invitations, and searches them', async () => {
   await renderSettings('/settings/users');
   const users = await screen.findByRole('table', { name: 'Users' });

@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
@@ -25,16 +24,15 @@ const (
 
 var errBusy = source.NewConnectError("This database is busy with other queries. Try again in a moment.", nil)
 
-// query runs a statement on conn's database when it's its turn. running can be
-// nil. Everything that reads a customer's database goes through here or
+// query runs a statement on conn's database when it's its turn, and says how
+// long that took to come. Everything that reads a customer's database goes through here or
 // readSchema, so that Glint never runs more at once than the connection allows.
-func (s *Store) query(ctx context.Context, conn Connection, running *audit.Running, sql string, params []source.Param, limits source.Limits) (result *source.Result, err error) {
-	waited, err := s.turns.run(ctx, conn, func() (err error) {
+func (s *Store) query(ctx context.Context, conn Connection, sql string, params []source.Param, limits source.Limits) (result *source.Result, waited time.Duration, err error) {
+	waited, err = s.turns.run(ctx, conn, func() (err error) {
 		result, err = conn.Source.Query(ctx, sql, params, limits)
 		return err
 	})
-	running.Waited(waited)
-	return result, err
+	return result, waited, err
 }
 
 // readSchema reads the schema of conn's database when it's its turn, and then

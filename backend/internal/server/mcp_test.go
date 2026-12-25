@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net"
 	"net/http"
@@ -179,6 +180,7 @@ func newShop(t *testing.T, pool *pgxpool.Pool, log *audit.Writer) (*connections.
 	t.Cleanup(func() { stop(); <-done })
 	conns := &connections.Service{
 		Store: store, Syncer: syncer, Limits: source.Limits{Duration: 5 * time.Second, Rows: 1000, Bytes: 1 << 20},
+		Kept: connections.NewKept(1 << 20),
 	}
 
 	u, _ := url.Parse(address)
@@ -1010,6 +1012,53 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	chart["sql"] = "DELETE FROM orders"
 	if text, failed := use(t, ai, "show_new_chart", chart); !failed {
 		t.Errorf("got %s", text)
+	}
+}
+
+// An answer from a dashboard can be from a while ago, so it says from when.
+func TestAIAppsAreToldHowOldADashboardsNumbersAre(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change")
+	folder := ""
+	for _, f := range ask(t, ai, "list_folders", nil)["folders"].([]any) {
+		if f := f.(map[string]any); f["my_folder"] == true {
+			folder = f["id"].(string)
+		}
+	}
+	dashboard := ask(t, ai, "create_dashboard", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Sales", "charts": []any{map[string]any{
+			"title": "By region", "connection_id": m.connectionID, "sql": "SELECT region, total, random() FROM orders ORDER BY id",
+			"config": map[string]any{
+				"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"},
+			},
+			"place": map[string]any{"column": 0, "row": 0, "width": 16, "height": 8},
+		}},
+	}})["dashboard"].(map[string]any)
+	in := func(refresh bool) map[string]any {
+		return map[string]any{"dashboard_id": dashboard["id"], "chart_id": dashboard["charts"].([]any)[0].(map[string]any)["id"], "refresh": refresh}
+	}
+	read := func(tool string, refresh bool) string {
+		t.Helper()
+		got := ask(t, ai, tool, in(refresh))
+		if at, err := time.Parse(time.RFC3339, fmt.Sprint(got["ran_at"])); err != nil || time.Since(at) > time.Minute {
+			t.Errorf("%s says it ran at %v", tool, got["ran_at"])
+		}
+		return fmt.Sprint(got["result"].(map[string]any)["rows"])
+	}
+	first := read("run_dashboard_chart", false)
+	if read("run_dashboard_chart", false) != first || read("show_dashboard_chart", false) != first {
+		t.Error("what was kept wasn't used")
+	}
+	if read("run_dashboard_chart", true) == first {
+		t.Error("refreshing got what was kept")
+	}
+
+	settings := ask(t, ai, "update_dashboard_settings", map[string]any{"dashboard_id": dashboard["id"], "settings": map[string]any{"cache_minutes": 0}})
+	if got := settings["dashboard"].(map[string]any)["settings"].(map[string]any)["cache_minutes"]; fmt.Sprint(got) != "0" {
+		t.Errorf("got settings %v", got)
+	}
+	if again := read("run_dashboard_chart", false); again == read("run_dashboard_chart", false) {
+		t.Error("it's still kept")
 	}
 }
 

@@ -77,6 +77,9 @@ func toProto(e Event) (*glintv1.AuditEvent, error) {
 			Outcome:   enum[glintv1.AuditOutcome](glintv1.AuditOutcome_value, "AUDIT_OUTCOME_", q.Outcome),
 			ErrorCode: q.ErrorCode, Rows: q.Rows, DurationMs: q.Duration, For: targetToProto(q.For), Sql: q.SQL,
 		}
+		if q.KeptFrom != nil {
+			out.Query.KeptFrom = timestamppb.New(*q.KeptFrom)
+		}
 		for _, data := range q.Filters {
 			f := &glintv1.FilterValue{}
 			if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, f); err != nil {

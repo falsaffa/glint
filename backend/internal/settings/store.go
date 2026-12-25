@@ -13,6 +13,7 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
@@ -45,6 +46,9 @@ const (
 // General is Glint's own settings.
 type General struct {
 	TopLevelFolders string
+	// DashboardCacheMinutes is how long dashboards' results are kept, unless a
+	// dashboard has its own time. Zero is not at all.
+	DashboardCacheMinutes int32
 }
 
 // Account is a user, as admins see them.
@@ -91,30 +95,38 @@ func NewStore(pool *pgxpool.Pool) *Store {
 
 func (s *Store) General(ctx context.Context) (General, error) {
 	var g General
-	err := s.pool.QueryRow(ctx, `SELECT top_level_folders FROM settings`).Scan(&g.TopLevelFolders)
+	err := s.pool.QueryRow(ctx, `SELECT top_level_folders, dashboard_cache_minutes FROM settings`).Scan(&g.TopLevelFolders, &g.DashboardCacheMinutes)
 	if err != nil {
 		return General{}, fmt.Errorf("read settings: %w", err)
 	}
 	return g, nil
 }
 
-func (s *Store) SetGeneral(ctx context.Context, g General) error {
+// SetGeneral saves the general settings. Nil cacheMinutes stays as it is.
+func (s *Store) SetGeneral(ctx context.Context, topLevelFolders string, cacheMinutes *int32) (General, error) {
+	g := General{TopLevelFolders: topLevelFolders}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var before string
-		if err := tx.QueryRow(ctx, `SELECT top_level_folders FROM settings FOR UPDATE`).Scan(&before); err != nil {
+		var before General
+		if err := tx.QueryRow(ctx, `SELECT top_level_folders, dashboard_cache_minutes FROM settings FOR UPDATE`).Scan(&before.TopLevelFolders, &before.DashboardCacheMinutes); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE settings SET top_level_folders = $1`, g.TopLevelFolders); err != nil {
+		g.DashboardCacheMinutes = before.DashboardCacheMinutes
+		if cacheMinutes != nil {
+			g.DashboardCacheMinutes = *cacheMinutes
+		}
+		if _, err := tx.Exec(ctx, `UPDATE settings SET top_level_folders = $1, dashboard_cache_minutes = $2`, g.TopLevelFolders, g.DashboardCacheMinutes); err != nil {
 			return err
 		}
 		return settingsChanged(ctx, tx, "General", audit.Change{
-			What: "Who can create folders at the top level", Before: whoMakesTopLevel[before], After: whoMakesTopLevel[g.TopLevelFolders],
+			What: "Who can create folders at the top level", Before: whoMakesTopLevel[before.TopLevelFolders], After: whoMakesTopLevel[g.TopLevelFolders],
+		}, audit.Change{
+			What: "Keep dashboards' results", Before: dashboards.CacheLabel(before.DashboardCacheMinutes), After: dashboards.CacheLabel(g.DashboardCacheMinutes),
 		})
 	})
 	if err != nil {
-		return fmt.Errorf("save settings: %w", err)
+		return General{}, fmt.Errorf("save settings: %w", err)
 	}
-	return nil
+	return g, nil
 }
 
 // accountColumns reads a row of users, with the groups they're in.

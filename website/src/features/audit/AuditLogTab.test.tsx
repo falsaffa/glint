@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import {
@@ -159,6 +159,36 @@ test('the queries of a dashboard are one line, which opens to each', async () =>
   expect(queries.map((q) => q.querySelector('.glint-audit-says')!.textContent)).toEqual(
     ['Chart 0', 'Chart 1', 'Chart 2'].map((chart) => `${chart}on Warehouse`),
   );
+});
+
+test('a kept result says so, and when it was read', async () => {
+  const query = (id: string, keptFrom?: number) =>
+    event({
+      id,
+      kind: AuditKind.QUERIES,
+      action: AuditAction.QUERY_RUN,
+      target: { kind: AuditTargetKind.CONNECTION, id: 'k1', name: 'Shop' },
+      query: {
+        sql: 'SELECT 1',
+        outcome: AuditOutcome.WORKED,
+        rows: 4,
+        durationMs: 0n,
+        keptFrom: keptFrom === undefined ? undefined : timestampFromMs(keptFrom),
+        for: { kind: AuditTargetKind.DASHBOARD, id: 'b1', name: 'Sales' },
+      },
+    });
+  const at = new Date();
+  at.setHours(0, 0, 0, 0);
+  log = [query('9', at.getTime())];
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: /saw a kept result from Shop for the dashboard Sales/ }));
+  const time = at.toLocaleString(undefined, { timeStyle: 'short' });
+  expect(await screen.findByText(`4 rows, already read from the database at ${time}`)).toBeTruthy();
+  cleanup();
+
+  log = [query('9', at.getTime()), query('8', at.getTime()), query('7')];
+  await open();
+  expect(screen.getByRole('button', { name: /ran 1 query and saw 2 kept results for the dashboard Sales/ })).toBeTruthy();
 });
 
 test('filters are in the address, and come from it', async () => {

@@ -285,7 +285,7 @@ func (w *Writer) save(ctx context.Context, notes []note) error {
 				how.outcome = started
 			}
 			r.args[agoAt] = now.Sub(w.clock.database(r.since)).Microseconds()
-			batch.Queue(insertQuery, append(r.args[:len(r.args):len(r.args)], string(how.outcome), how.code, how.rows, how.took)...).
+			batch.Queue(insertQuery, append(r.args[:len(r.args):len(r.args)], string(how.outcome), how.code, how.rows, how.took, how.kept)...).
 				QueryRow(func(row pgx.Row) error {
 					var id int64
 					err := row.Scan(&id)
@@ -295,8 +295,8 @@ func (w *Writer) save(ctx context.Context, notes []note) error {
 		}
 		for _, r := range updates {
 			how := endings[r]
-			batch.Queue(`UPDATE audit_queries SET outcome = $2, error_code = $3, rows = $4, duration_ms = $5 WHERE event_id = $1`,
-				r.id, string(how.outcome), how.code, how.rows, how.took)
+			batch.Queue(`UPDATE audit_queries SET outcome = $2, error_code = $3, rows = $4, duration_ms = $5, kept_from = $6 WHERE event_id = $1`,
+				r.id, string(how.outcome), how.code, how.rows, how.took, how.kept)
 		}
 		return tx.SendBatch(ctx, batch).Close()
 	})
