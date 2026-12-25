@@ -1,0 +1,411 @@
+import { randomInt, randomUUID } from 'node:crypto';
+
+import type { APIRequestContext, Browser, Page } from '@playwright/test';
+
+import { connectAIApp, showInConversation } from '../support/aiApp.ts';
+import { call, signIn } from '../support/api.ts';
+import { expectDrawn } from '../support/chart.ts';
+import { chooseFromMenu } from '../support/menu.ts';
+import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
+
+/** The sample database's name, which the form asks for. */
+async function connectionName(page: Page, connectionId: string) {
+  const { connections } = await call<{ connections: { id: string; name: string }[] }>(
+    page.request,
+    'ConnectionService/ListConnections',
+  );
+  return connections.find(({ id }) => id === connectionId)!.name;
+}
+
+test('an admin defines a word on the Context page, and AI apps then use it', async ({ page, request, data, problems }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request);
+  const word = madeUpWord();
+  const other = madeUpWord();
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError).toBeFalsy();
+    return result.content[0]!.text;
+  };
+  const find = () => ask('find_context', { connection_id: data.connectionId, words: [other] });
+  // Nobody has said what it means, and the app is told so.
+  expect(JSON.parse(await find())).toMatchObject({ found: [{ word: other, not_defined: true }] });
+
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('link', { name: 'Context' }).click();
+  await page.getByRole('link', { name: 'New entry' }).click();
+  await page.getByText('Segment', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('combobox', { name: 'Other names' }).fill(other);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order that counts, which is one from the North.');
+  await page.getByRole('radio', { name: 'Only on some connections' }).check();
+  await page.getByRole('button', { name: 'Add a condition' }).click();
+  const condition = page.getByRole('group', { name: 'Condition' });
+  await condition.getByRole('combobox', { name: 'Connection' }).click();
+  await page.getByRole('option', { name: await connectionName(page, data.connectionId), exact: true }).click();
+  await condition.getByRole('combobox', { name: 'Table' }).click();
+  await page.getByRole('option', { name: 'public.orders' }).click();
+
+  // A condition that doesn't work can't be saved.
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("place = 'North'");
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('alert')).toContainText('column "place" does not exist');
+  problems.expect(/error response: 400 .*CreateContext$/);
+
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("region = 'North'");
+  await condition.getByRole('button', { name: 'Count rows' }).click();
+  await expect(condition.getByText('2 of 6 rows match')).toBeVisible();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: word })).toBeVisible();
+  await expect(page.getByLabel('Condition')).toHaveText("region = 'North'");
+
+  // The app finds it by its other name, with its condition.
+  const { found } = JSON.parse(await find()) as { found: { entries: { id: string; name: string }[] }[] };
+  const [entry] = found[0]!.entries;
+  expect(entry!.name).toBe(word);
+  expect(await ask('get_context', { ids: [entry!.id] })).toContain("region = 'North'");
+  // It's reminded when it leaves the condition out, and not when it's there.
+  const hintFor = async (sql: string) => {
+    const { context } = JSON.parse(await ask('run_query', { connection_id: data.connectionId, sql })) as {
+      context: { name: string; condition_not_found?: boolean }[];
+    };
+    return context.find(({ name }) => name === word)!;
+  };
+  expect(await hintFor('SELECT count(*) FROM orders')).toMatchObject({ condition_not_found: true });
+  expect(await hintFor("SELECT count(*) FROM orders AS o WHERE o.region='North'")).not.toHaveProperty('condition_not_found');
+
+  // Changing it keeps what it was.
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order from the North.');
+  await page.getByRole('textbox', { name: 'Why it’s changing' }).fill('Fewer words');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  const history = page.getByLabel('History');
+  await expect(history.getByText('Changed the meaning')).toBeVisible();
+  await expect(history.getByText('“Fewer words”')).toBeVisible();
+  await expect(history.getByText('It was: An order that counts, which is one from the North.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+});
+
+test('a metric keeps its own copy of a chart, which everyone can find by its words', async ({
+  page,
+  viewerPage,
+  request,
+  data,
+}) => {
+  const word = madeUpWord();
+  const chart = await data.chart(`${word} chart`, samples.bars);
+  await page.goto('/context/new');
+  await page.getByText('Metric', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('What orders were worth, before refunds.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  await page.getByRole('button', { name: 'Copy a saved chart' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Copy a saved chart' });
+  await dialog.getByText(data.folder.name).click();
+  await dialog.getByRole('button', { name: chart.name }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+
+  // Its chart can be changed in the chart editor, which comes back to the form.
+  await page.getByRole('button', { name: 'Edit chart' }).click();
+  await expect(page.getByRole('heading', { name: `Chart for ${word}` })).toBeVisible();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await page.getByRole('button', { name: 'Use this chart' }).click();
+  await page.getByRole('checkbox', { name: 'Its periods add up' }).check();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+  const address = page.url();
+
+  // The saved chart was only copied.
+  await call(request, 'ChartService/DeleteChart', { id: chart.id });
+  await page.reload();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+
+  // Someone who can't query the database gets its meaning, and not its SQL.
+  await viewerPage.goto('/');
+  await viewerPage.getByRole('button', { name: 'Search', exact: true }).click();
+  await viewerPage.getByRole('combobox', { name: 'Search' }).fill(word);
+  await viewerPage.getByRole('option', { name: new RegExp(word) }).click();
+  await expect(viewerPage).toHaveURL(address);
+  await expect(viewerPage.getByText('What orders were worth, before refunds.')).toBeVisible();
+  await expect(viewerPage.getByText(/databases that you can’t query/)).toBeVisible();
+  await expect(viewerPage.getByLabel('SQL')).toHaveCount(0);
+  await expect(viewerPage.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+});
+
+test('a saved chart becomes a metric, and an AI app answers with it and compares its own numbers', async ({
+  page,
+  request,
+  data,
+}) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request);
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0]!.text) as Record<string, unknown>;
+  };
+  const word = madeUpWord();
+  const sql =
+    "SELECT date_trunc('month', ordered_at) AS month, sum(amount) AS total FROM orders WHERE ordered_at >= '2026-01-01' GROUP BY 1 ORDER BY 1";
+  const { targets } = await call<{ targets: { target: string }[] }>(request, 'FilterService/FindFilters', {
+    connectionId: data.connectionId,
+    sql,
+  });
+  const { chart } = await call<{ chart: { id: string } }>(request, 'ChartService/CreateChart', {
+    folderId: data.folder.id,
+    input: {
+      name: `${word} chart`,
+      connectionId: data.connectionId,
+      sql,
+      config: JSON.stringify({ ...samples.bars.config, x: { column: 'month' } }),
+      filters: [{ id: randomUUID(), name: 'Ordered', kind: 'FILTER_KIND_DATE', targets: [targets[0]!.target] }],
+    },
+  });
+
+  await page.goto(`/browse/${data.folder.id}`);
+  await chooseFromMenu(page.getByRole('button', { name: `Actions for ${word} chart` }), 'Make this a metric');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('What orders were worth.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  await page.getByRole('checkbox', { name: 'Its periods add up' }).check();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: word })).toBeVisible();
+  // The metric has its own copy, which isn't in Browse.
+  await call(request, 'ChartService/DeleteChart', { id: chart.id });
+  await page.goto(`/browse/${data.folder.id}`);
+  await expect(page.getByText('This folder is empty')).toBeVisible();
+
+  const { found } = (await ask('find_context', { words: [word] })) as { found: { entries: { id: string }[] }[] };
+  const { id } = found[0]!.entries[0]!;
+  // February's orders are worth 390, and all of them 825.
+  const answer = await ask('run_metric', { id, compare: [{ at: '2026-02-01', value: '400' }], compare_total: '825' });
+  expect(answer).toMatchObject({
+    metric: { meaning: 'What orders were worth.', by: 'month', adds_up: true, total: '825' },
+    compared: [{ at: '2026-02-01', metric: '390', yours: '400', difference: '10', difference_percent: '2.6' }],
+    compared_total: { difference: '0' },
+  });
+  expect(answer).not.toHaveProperty('not_compared');
+
+  const period = { absolute: { from: { value: '2026-01-01', inclusive: true }, to: { value: '2026-02-12' } } };
+  const shown = await app.callTool('show_metric', { id, period });
+  const said = JSON.parse(shown.content[0]!.text) as { url: string };
+  // February has only its first days, and the app is told so.
+  expect(said).toMatchObject({ name: word, metric: { partly_counted: ['2026-02-01'], total: '390' } });
+  await page.goto(said.url);
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by month/i }), barColor);
+  await expect(page.getByRole('button', { name: /^Ordered: .*2026/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Use the chart’s own period for Ordered' }).click();
+  await expect(page).not.toHaveURL(/f\./);
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by month/i }), barColor);
+
+  // A conversation isn't one of Glint's pages.
+  await page.goto('about:blank');
+  const { text: html } = await app.viewOf('show_metric');
+  const { view } = await showInConversation(page, html, shown);
+  await expectDrawn(view.getByRole('img', { name: /bar chart of total by month/i }), barColor);
+});
+
+/** Someone who joins as an Editor, signed in in a browser of their own. */
+async function editor(browser: Browser, admin: APIRequestContext) {
+  const name = madeUpWord();
+  const person = { name, email: `${name}@example.com` };
+  const { link } = await call<{ link: string }>(admin, 'SettingsService/CreateInvitation', { ...person, role: 'ROLE_EDITOR' });
+  const context = await browser.newContext();
+  await signIn(context.request, person, link);
+  return { name, page: await context.newPage(), request: context.request, close: () => context.close() };
+}
+
+test('an AI app suggests a change, and an admin sees what it does before approving it', async ({ page, request, data }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true });
+  const word = madeUpWord();
+  // Of its own, so that no other test's charts have it.
+  const north = `region = 'North' AND id < ${randomInt(1000, 1e9)}`;
+  const segment = (condition: string) => ({ connectionId: data.connectionId, table: 'public.orders', condition });
+  const input = { type: 'CONTEXT_TYPE_SEGMENT', name: word, meaning: 'An order from the North.', everywhere: true, segments: [segment(north)] };
+  const { entry } = await call<{ entry: { id: string } }>(request, 'ContextService/CreateContext', { input });
+  const chart = await data.chart(`${word} chart`, { ...samples.bars, sql: `SELECT region, sum(amount) AS total FROM orders WHERE ${north} GROUP BY 1` });
+
+  const suggested = await app.callTool('suggest_context', {
+    id: entry.id,
+    version: 1,
+    input: {
+      type: 'CONTEXT_TYPE_SEGMENT',
+      name: word,
+      meaning: 'An order from the North or the South.',
+      everywhere: true,
+      segments: [{ connection_id: data.connectionId, table: 'public.orders', condition: "region IN ('North', 'South')" }],
+    },
+    reason: 'The South opened this year.',
+  });
+  expect(suggested.isError, suggested.content[0]!.text).toBeFalsy();
+  const { url } = JSON.parse(suggested.content[0]!.text) as { url: string };
+  // Nothing has changed, though an admin's own app suggested it.
+  await page.goto(`/context/${entry.id}`);
+  await expect(page.getByText('An order from the North.')).toBeVisible();
+  await page.goto('/context?show=suggestions');
+  await page.getByRole('link', { name: `Change ${word}` }).click();
+  await expect(page).toHaveURL(url);
+
+  const condition = page.getByRole('group', { name: /^Condition in/ });
+  await expect(condition.getByRole('group', { name: 'Now' })).toContainText('2 of 6 rows match');
+  await expect(condition.getByRole('group', { name: 'Suggested' })).toContainText("region IN ('North', 'South')");
+  await expect(condition.getByRole('group', { name: 'Suggested' })).toContainText(/[3-6] of 6 rows match/);
+  await expect(page.getByRole('group', { name: 'Charts with today’s condition' }).getByRole('link')).toHaveText([chart.name]);
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/context/${entry.id}$`));
+  await expect(page.getByText('An order from the North or the South.')).toBeVisible();
+  await expect(page.getByLabel('History')).toContainText(/Suggested by .+, through /);
+  expect((await app.callTool('get_context', { ids: [entry.id] })).content[0]!.text).toContain("region IN ('North', 'South')");
+  await call(request, 'ContextService/DeleteContext', { id: entry.id, version: '2' });
+});
+
+test('an Editor suggests an entry, and is told that it was declined and why', async ({ page, request, browser }) => {
+  const someone = await editor(browser, request);
+  const word = madeUpWord();
+  await someone.page.goto('/context');
+  await someone.page.getByRole('link', { name: 'Suggest an entry' }).click();
+  await someone.page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await someone.page.getByRole('textbox', { name: 'Meaning' }).fill('A customer who left.');
+  await someone.page.getByRole('radio', { name: 'Everywhere' }).check();
+  await someone.page.getByRole('textbox', { name: 'Why' }).fill('Sales says it all the time.');
+  await someone.page.getByRole('button', { name: 'Suggest it' }).click();
+  await expect(someone.page.getByText('Waiting for an admin')).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: word }).click();
+  await expect(page.getByLabel('Why')).toHaveText('Sales says it all the time.');
+  await page.getByRole('button', { name: 'Decline' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Decline this suggestion?' });
+  await dialog.getByRole('textbox', { name: 'Why' }).fill('We say “churned”.');
+  await dialog.getByRole('button', { name: 'Decline' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+
+  await someone.page.reload();
+  await someone.page.getByRole('button', { name: /^Notifications/ }).click();
+  await someone.page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: word }).click();
+  await expect(someone.page.getByRole('alert')).toContainText(/Declined.*We say “churned”\./);
+  await expect(someone.page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await someone.close();
+});
+
+test('an AI app keeps what someone says for their next conversation, until everyone gets it', async ({ page, request, browser }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const someone = await editor(browser, request);
+  const word = madeUpWord();
+  const app = await connectAIApp(someone.request, { remember: true });
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: word, meaning: 'A customer who left for 30 days.', everywhere: true };
+  const saved = await app.callTool('save_context', { input });
+  expect(saved.isError, saved.content[0]!.text).toBeFalsy();
+
+  // The next conversation has it, even in an app that only reads.
+  const next = await connectAIApp(someone.request);
+  const whatItKnows = async (ai: typeof app) => (await ai.callTool('find_context', { words: [word] })).content[0]!.text;
+  expect(await whatItKnows(next)).toContain('"CONTEXT_STATUS_INFERRED"');
+  // An admin's own app doesn't, though the admin can read it on the website.
+  expect(JSON.parse(await whatItKnows(await connectAIApp(request)))).toMatchObject({ found: [{ word, not_defined: true }] });
+  await page.goto('/context?show=everyones');
+  await page.getByRole('textbox', { name: 'Search context' }).fill(word);
+  await page.getByRole('link', { name: word }).click();
+  await expect(page.getByText(`${someone.name}’s own`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+
+  await someone.page.goto('/context');
+  await someone.page.getByText(/^Mine/).click();
+  await someone.page.getByRole('link', { name: word }).click();
+  await someone.page.getByRole('button', { name: 'Confirm' }).click();
+  await someone.page.getByRole('link', { name: 'Suggest for everyone' }).click();
+  await someone.page.getByRole('textbox', { name: 'Why' }).fill('We all say it.');
+  await someone.page.getByRole('button', { name: 'Suggest it' }).click();
+  await expect(someone.page.getByText('Waiting for an admin')).toBeVisible();
+  await page.goto(someone.page.url());
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+
+  // It's everyone's now, and no longer their own.
+  expect(await whatItKnows(await connectAIApp(request))).toContain('"CONTEXT_STATUS_APPROVED"');
+  await someone.page.goto('/context?show=mine');
+  await expect(someone.page.getByText('Nothing of your own yet')).toBeVisible();
+  await someone.close();
+});
+
+test('an admin sees a word that AI apps looked up and didn’t find, and defines it', async ({ page, request, data }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request);
+  const words = { defined: madeUpWord(), renamed: madeUpWord(), unneeded: madeUpWord() };
+  const lookUp = () => app.callTool('find_context', { connection_id: data.connectionId, words: Object.values(words) });
+  await lookUp();
+  expect((await lookUp()).isError).toBeFalsy();
+
+  await page.goto('/context');
+  await page.getByText(/^Missing \d+$/).click();
+  const row = (word: string) => page.getByRole('table', { name: 'Missing' }).getByRole('row', { name: word });
+  await expect(row(words.defined)).toContainText('Looked up 2 times by 1 person');
+  await row(words.unneeded).getByRole('button', { name: 'not needed' }).click();
+  await expect(row(words.unneeded)).toHaveCount(0);
+
+  await row(words.defined).getByRole('link', { name: 'Define' }).click();
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(words.defined);
+  await page.getByText('Segment', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order from the South.');
+  await page.getByRole('radio', { name: 'Only on some connections' }).check();
+  await page.getByRole('button', { name: 'Add a condition' }).click();
+  const condition = page.getByRole('group', { name: 'Condition' });
+  await condition.getByRole('combobox', { name: 'Table' }).click();
+  await page.getByRole('option', { name: 'public.orders' }).click();
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("region = 'South'");
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: words.defined })).toBeVisible();
+
+  // The other word means the same. On a phone, the view that's open is the one in sight.
+  const window = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/context?show=missing');
+  await expect(page.getByText(/^Missing \d+$/)).toBeInViewport({ ratio: 0.9 });
+  await page.setViewportSize(window);
+  await expect(row(words.renamed)).toBeVisible();
+  await expect(row(words.defined)).toHaveCount(0);
+  await row(words.renamed).getByRole('button', { name: 'same as' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Definition' }).fill(words.defined);
+  await page.getByRole('option', { name: words.defined }).click();
+  await dialog.getByRole('button', { name: 'Add the name' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row(words.renamed)).toHaveCount(0);
+  const { found } = JSON.parse((await lookUp()).content[0]!.text) as { found: { entries?: { id: string; name: string }[] }[] };
+  expect(found.map(({ entries = [] }) => entries.map(({ name }) => name))).toEqual([[words.defined], [words.defined], []]);
+
+  // Someone who writes SQL is told what's defined about its tables too.
+  const { id } = found[0]!.entries![0]!;
+  await page.goto(`/query/${data.connectionId}`);
+  const run = async (sql: string) => {
+    await page.getByRole('textbox', { name: 'SQL' }).fill(sql);
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+  };
+  const hint = page.getByRole('note', { name: 'Context for these tables' });
+  // Other tests define things about this table too, and only the first few are named.
+  await run('SELECT count(*) FROM orders');
+  await expect(hint).toContainText(/^Glint didn’t find the conditions? for .+ in this SQL/);
+  await call(request, 'ContextService/DeleteContext', { id, version: '2' });
+});
+
+test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {
+  const heading = page.getByRole('heading', { level: 1, name: 'Context', exact: true });
+  const place = () =>
+    page.locator('.glint-glow-light').evaluate((light) => getComputedStyle(light, '::before').translate);
+  await page.goto('/context');
+  await expect(heading).toBeVisible();
+  const first = await place();
+  await expect.poll(place).not.toBe(first);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(heading).toBeVisible();
+  expect(await place()).toBe('none');
+});

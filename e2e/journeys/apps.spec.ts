@@ -14,14 +14,14 @@ const mcp = `http://localhost:${mcpPort}/mcp`;
 const mcpOnWebsite = `${glintURL}/mcp`;
 
 /** Asks the MCP who it's talking to, as an AI app does first. */
-function startMCP(request: APIRequestContext, token: string, address = mcp) {
+function startMCP(request: APIRequestContext, token: string, address = mcp, name = 'e2e') {
   return request.post(address, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
     data: {
       jsonrpc: '2.0',
       id: 1,
       method: 'initialize',
-      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } },
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name, version: '1' } },
     },
   });
 }
@@ -93,20 +93,35 @@ test('an AI app is approved in Glint, works for the person, and stops when they 
   });
   expect(tokens.ok()).toBe(true);
   const { access_token: token } = (await tokens.json()) as { access_token: string };
-  expect((await startMCP(request, token)).ok()).toBe(true);
-  const onWebsite = await startMCP(request, token, mcpOnWebsite);
+  // Of its own, since other tests connect apps of this admin's too.
+  const name = `Coder ${randomBytes(4).toString('hex')}`;
+  expect((await startMCP(request, token, mcp, name)).ok()).toBe(true);
+  const onWebsite = await startMCP(request, token, mcpOnWebsite, name);
   expect(onWebsite.ok()).toBe(true);
   expect(await onWebsite.json()).toMatchObject({ result: { serverInfo: { name: 'glint' } } });
 
-  // On their Account page, they see it, and disconnect it.
+  // The menu for connecting apps has it, by the name it gave itself, with what it wasn't allowed.
+  await page.goto('/');
+  await chooseFromMenu(page.getByRole('button', { name: new RegExp(admin.name) }), 'Connect AI apps (MCP)');
+  const listed = page.getByRole('dialog').getByRole('row', { name });
+  await expect(listed).toContainText('Can’t remember');
+  await expect(listed).not.toContainText('Can’t make changes');
+  await listed.getByRole('button', { name: 'Disconnect…' }).click();
+  // Escape closes only the question.
+  await expect(page.getByRole('dialog', { name: `Disconnect ${name}?` })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: `Disconnect ${name}?` })).toHaveCount(0);
+  await expect(listed).toBeVisible();
+
+  // On their Account page, they see it too, and disconnect it.
   await page.goto('/');
   await chooseFromMenu(page.getByRole('button', { name: new RegExp(admin.name) }), 'Account');
   const apps = page.getByRole('table', { name: 'Connected apps' });
-  const row = apps.getByRole('row', { name: /Local AI app/ });
+  const row = apps.getByRole('row', { name });
   await expect(row.getByText('Read and make changes')).toBeVisible();
   await row.getByRole('button', { name: 'Disconnect…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
-  await expect(apps.getByRole('row', { name: /Local AI app/ })).toHaveCount(0);
+  await expect(row).toHaveCount(0);
 
   // At once, the app can't use Glint.
   expect((await startMCP(request, token)).status()).toBe(401);

@@ -12,7 +12,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 service SearchService {
   // Search finds folders, charts, and dashboards by name, description, or
   // folder, and dashboards by the titles of their charts and by their text
-  // too. It allows for typos. The best matches come first. Without a query, it
+  // too. It also finds context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
   // returns what changed most recently.
   rpc Search(SearchRequest) returns (SearchResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
@@ -40,11 +40,12 @@ enum SearchKind {
   SEARCH_KIND_CHART = 1;
   SEARCH_KIND_DASHBOARD = 2;
   SEARCH_KIND_FOLDER = 3;
+  SEARCH_KIND_CONTEXT = 4;
 }
 
 message SearchResult {
   SearchKind kind = 1;
-  // The chart's, dashboard's, or folder's ID.
+  // The chart's, dashboard's, folder's, or context entry's ID.
   string id = 2;
   string name = 3;
   // A chart config's type, such as "series". Empty for anything else.
@@ -57,7 +58,7 @@ message SearchResult {
   // The part of the description that matched, if the name didn't.
   string description_match = 8;
   // The title of the chart on a dashboard that matched best, if the
-  // dashboard's name didn't.
+  // dashboard's name didn't. For context, the other name that matched.
   string chart_match = 9;
   // How many more of the dashboard's charts matched.
   int32 more_chart_matches = 10;

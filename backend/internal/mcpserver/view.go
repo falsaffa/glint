@@ -140,6 +140,12 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 		note = "The query returned no rows, so there's nothing to draw. " + note
 	}
 	answer := map[string]any{"name": shown.Name, "url": shown.Url, "result": rows, "note": note}
+	rendered := render(message.ProtoReflect())
+	for _, about := range []string{"context", "metric"} {
+		if value, ok := rendered[about]; ok {
+			answer[about] = value
+		}
+	}
 	text, err := toJSON(answer)
 	if err != nil {
 		return failure("Something went wrong in Glint. Try again.")

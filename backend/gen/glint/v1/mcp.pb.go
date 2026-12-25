@@ -22,6 +22,53 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type McpPermission int32
+
+const (
+	McpPermission_MCP_PERMISSION_UNSPECIFIED McpPermission = 0
+	// Keeping what the user tells the app about their business and themselves.
+	McpPermission_MCP_PERMISSION_REMEMBER McpPermission = 1
+)
+
+// Enum value maps for McpPermission.
+var (
+	McpPermission_name = map[int32]string{
+		0: "MCP_PERMISSION_UNSPECIFIED",
+		1: "MCP_PERMISSION_REMEMBER",
+	}
+	McpPermission_value = map[string]int32{
+		"MCP_PERMISSION_UNSPECIFIED": 0,
+		"MCP_PERMISSION_REMEMBER":    1,
+	}
+)
+
+func (x McpPermission) Enum() *McpPermission {
+	p := new(McpPermission)
+	*p = x
+	return p
+}
+
+func (x McpPermission) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (McpPermission) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_mcp_proto_enumTypes[0].Descriptor()
+}
+
+func (McpPermission) Type() protoreflect.EnumType {
+	return &file_glint_v1_mcp_proto_enumTypes[0]
+}
+
+func (x McpPermission) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use McpPermission.Descriptor instead.
+func (McpPermission) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{0}
+}
+
 type McpView int32
 
 const (
@@ -53,11 +100,11 @@ func (x McpView) String() string {
 }
 
 func (McpView) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_mcp_proto_enumTypes[0].Descriptor()
+	return file_glint_v1_mcp_proto_enumTypes[1].Descriptor()
 }
 
 func (McpView) Type() protoreflect.EnumType {
-	return &file_glint_v1_mcp_proto_enumTypes[0]
+	return &file_glint_v1_mcp_proto_enumTypes[1]
 }
 
 func (x McpView) Number() protoreflect.EnumNumber {
@@ -66,7 +113,7 @@ func (x McpView) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use McpView.Descriptor instead.
 func (McpView) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{0}
+	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{1}
 }
 
 type McpEffect int32
@@ -108,11 +155,11 @@ func (x McpEffect) String() string {
 }
 
 func (McpEffect) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_mcp_proto_enumTypes[1].Descriptor()
+	return file_glint_v1_mcp_proto_enumTypes[2].Descriptor()
 }
 
 func (McpEffect) Type() protoreflect.EnumType {
-	return &file_glint_v1_mcp_proto_enumTypes[1]
+	return &file_glint_v1_mcp_proto_enumTypes[2]
 }
 
 func (x McpEffect) Number() protoreflect.EnumNumber {
@@ -121,7 +168,7 @@ func (x McpEffect) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use McpEffect.Descriptor instead.
 func (McpEffect) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{1}
+	return file_glint_v1_mcp_proto_rawDescGZIP(), []int{2}
 }
 
 type McpAccess struct {
@@ -132,7 +179,10 @@ type McpAccess struct {
 	//	*McpAccess_HiddenBecause
 	Access isMcpAccess_Access `protobuf_oneof:"access"`
 	// What AI apps that support MCP Apps show for the method's answer.
-	View          McpView `protobuf:"varint,3,opt,name=view,proto3,enum=glint.v1.McpView" json:"view,omitempty"`
+	View McpView `protobuf:"varint,3,opt,name=view,proto3,enum=glint.v1.McpView" json:"view,omitempty"`
+	// Which permission an app needs, if it isn't the one its effect says: read
+	// for what changes nothing, and change for the rest.
+	Permission    McpPermission `protobuf:"varint,4,opt,name=permission,proto3,enum=glint.v1.McpPermission" json:"permission,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -199,6 +249,13 @@ func (x *McpAccess) GetView() McpView {
 	return McpView_MCP_VIEW_UNSPECIFIED
 }
 
+func (x *McpAccess) GetPermission() McpPermission {
+	if x != nil {
+		return x.Permission
+	}
+	return McpPermission_MCP_PERMISSION_UNSPECIFIED
+}
+
 type isMcpAccess_Access interface {
 	isMcpAccess_Access()
 }
@@ -257,12 +314,18 @@ var File_glint_v1_mcp_proto protoreflect.FileDescriptor
 
 const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\n" +
-	"\x12glint/v1/mcp.proto\x12\bglint.v1\x1a google/protobuf/descriptor.proto\"\x94\x01\n" +
+	"\x12glint/v1/mcp.proto\x12\bglint.v1\x1a google/protobuf/descriptor.proto\"\xcd\x01\n" +
 	"\tMcpAccess\x12-\n" +
 	"\x06effect\x18\x01 \x01(\x0e2\x13.glint.v1.McpEffectH\x00R\x06effect\x12'\n" +
 	"\x0ehidden_because\x18\x02 \x01(\tH\x00R\rhiddenBecause\x12%\n" +
-	"\x04view\x18\x03 \x01(\x0e2\x11.glint.v1.McpViewR\x04viewB\b\n" +
-	"\x06access*7\n" +
+	"\x04view\x18\x03 \x01(\x0e2\x11.glint.v1.McpViewR\x04view\x127\n" +
+	"\n" +
+	"permission\x18\x04 \x01(\x0e2\x17.glint.v1.McpPermissionR\n" +
+	"permissionB\b\n" +
+	"\x06access*L\n" +
+	"\rMcpPermission\x12\x1e\n" +
+	"\x1aMCP_PERMISSION_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17MCP_PERMISSION_REMEMBER\x10\x01*7\n" +
 	"\aMcpView\x12\x18\n" +
 	"\x14MCP_VIEW_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eMCP_VIEW_CHART\x10\x01*j\n" +
@@ -286,26 +349,28 @@ func file_glint_v1_mcp_proto_rawDescGZIP() []byte {
 	return file_glint_v1_mcp_proto_rawDescData
 }
 
-var file_glint_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_glint_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_glint_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_glint_v1_mcp_proto_goTypes = []any{
-	(McpView)(0),                       // 0: glint.v1.McpView
-	(McpEffect)(0),                     // 1: glint.v1.McpEffect
-	(*McpAccess)(nil),                  // 2: glint.v1.McpAccess
-	(*descriptorpb.MethodOptions)(nil), // 3: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),  // 4: google.protobuf.FieldOptions
+	(McpPermission)(0),                 // 0: glint.v1.McpPermission
+	(McpView)(0),                       // 1: glint.v1.McpView
+	(McpEffect)(0),                     // 2: glint.v1.McpEffect
+	(*McpAccess)(nil),                  // 3: glint.v1.McpAccess
+	(*descriptorpb.MethodOptions)(nil), // 4: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 5: google.protobuf.FieldOptions
 }
 var file_glint_v1_mcp_proto_depIdxs = []int32{
-	1, // 0: glint.v1.McpAccess.effect:type_name -> glint.v1.McpEffect
-	0, // 1: glint.v1.McpAccess.view:type_name -> glint.v1.McpView
-	3, // 2: glint.v1.mcp:extendee -> google.protobuf.MethodOptions
-	4, // 3: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
-	2, // 4: glint.v1.mcp:type_name -> glint.v1.McpAccess
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	4, // [4:5] is the sub-list for extension type_name
-	2, // [2:4] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	2, // 0: glint.v1.McpAccess.effect:type_name -> glint.v1.McpEffect
+	1, // 1: glint.v1.McpAccess.view:type_name -> glint.v1.McpView
+	0, // 2: glint.v1.McpAccess.permission:type_name -> glint.v1.McpPermission
+	4, // 3: glint.v1.mcp:extendee -> google.protobuf.MethodOptions
+	5, // 4: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
+	3, // 5: glint.v1.mcp:type_name -> glint.v1.McpAccess
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	5, // [5:6] is the sub-list for extension type_name
+	3, // [3:5] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_mcp_proto_init() }
@@ -322,7 +387,7 @@ func file_glint_v1_mcp_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_mcp_proto_rawDesc), len(file_glint_v1_mcp_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   1,
 			NumExtensions: 2,
 			NumServices:   0,

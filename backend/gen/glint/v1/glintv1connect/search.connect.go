@@ -50,7 +50,7 @@ const (
 type SearchServiceClient interface {
 	// Search finds folders, charts, and dashboards by name, description, or
 	// folder, and dashboards by the titles of their charts and by their text
-	// too. It allows for typos. The best matches come first. Without a query, it
+	// too. It also finds context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
 	// returns what changed most recently.
 	Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error)
 	// ListCreators returns the people who created something the user can see, to
@@ -133,7 +133,7 @@ func (c *searchServiceClient) RecordOpened(ctx context.Context, req *connect.Req
 type SearchServiceHandler interface {
 	// Search finds folders, charts, and dashboards by name, description, or
 	// folder, and dashboards by the titles of their charts and by their text
-	// too. It allows for typos. The best matches come first. Without a query, it
+	// too. It also finds context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
 	// returns what changed most recently.
 	Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error)
 	// ListCreators returns the people who created something the user can see, to

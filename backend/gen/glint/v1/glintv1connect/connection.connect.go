@@ -72,8 +72,8 @@ type ConnectionServiceClient interface {
 	// GetConnection returns a connection's details, and how its last schema sync
 	// went. For admins.
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.GetConnectionResponse], error)
-	// ListConnections returns the connections the caller can query. Admins can
-	// query them all.
+	// ListConnections returns the connections the caller can query, and the names
+	// of the organization's own definitions. Admins can query them all.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
 	// UpdateConnection replaces a connection's details and starts a schema sync.
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
@@ -216,8 +216,8 @@ type ConnectionServiceHandler interface {
 	// GetConnection returns a connection's details, and how its last schema sync
 	// went. For admins.
 	GetConnection(context.Context, *connect.Request[v1.GetConnectionRequest]) (*connect.Response[v1.GetConnectionResponse], error)
-	// ListConnections returns the connections the caller can query. Admins can
-	// query them all.
+	// ListConnections returns the connections the caller can query, and the names
+	// of the organization's own definitions. Admins can query them all.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
 	// UpdateConnection replaces a connection's details and starts a schema sync.
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)

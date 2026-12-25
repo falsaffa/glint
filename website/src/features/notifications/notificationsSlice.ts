@@ -11,7 +11,7 @@ import {
 import { sessionEnded, signOut } from '../session/sessionSlice';
 
 export interface NotificationTarget {
-  kind: 'user' | 'group' | 'chart' | 'dashboard' | 'folder';
+  kind: 'user' | 'group' | 'chart' | 'dashboard' | 'folder' | 'context' | 'suggestion';
   /** Empty if it's gone, such as a group that was deleted. */
   id: string;
 }
@@ -56,6 +56,8 @@ const kinds: Partial<Record<NotificationTargetKind, NotificationTarget['kind']>>
   [NotificationTargetKind.GROUP]: 'group',
   [NotificationTargetKind.CHART]: 'chart',
   [NotificationTargetKind.DASHBOARD]: 'dashboard',
+  [NotificationTargetKind.CONTEXT]: 'context',
+  [NotificationTargetKind.SUGGESTION]: 'suggestion',
 };
 
 const fromProto = ({ id, title, detail, target, createdAt, read }: NotificationMessage): Notification => ({

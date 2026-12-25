@@ -30,6 +30,7 @@ Read before starting work:
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
 | `make analysis-accuracy` | Measure how often Analyze's range holds the next value, on made-up charts |
+| `make answers` | Measure how much context helps Claude answer right, on a made-up company. It holds 100 conversations with Claude, so ask before running it. `ANSWERS_RUNS=1 ANSWERS_ONLY=customers,sales` runs fewer |
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
 | `make release-note name=saved-views` | Add a pending release note named by the current time |
@@ -46,7 +47,7 @@ Read before starting work:
   - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`. `src/mcp/` is the page that shows a chart in an AI app, built on its own to `dist/mcp/chart.html`.
 - `analysis/`: the math behind Analyze, in Rust. `make generate` tests and compiles it in Docker to one WebAssembly file, which the server (`backend/internal/analysis`) and the website (`website/src/charts/analyze`) both run.
-- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, and `support/` starts Glint and holds the shared checks.
+- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, `answers/` measures how much context helps, and `support/` starts Glint and holds the shared checks.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
 ## Ports
@@ -75,6 +76,7 @@ Read before starting work:
 - Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - To tell people something happened, call `backend/internal/notify` in the same transaction as the change. Anything that adds a user, or changes someone's role, groups, or whether they're active, must tell the admins. See `docs/specs/20261223191022-notifications.md`.
+- Context is where the organization's definitions live (`backend/internal/contexts`, and `website/src/features/context`). A metric is stored with its own chart, never with a value. An entry's words are for everyone, and its SQL and tables only for those who can query their connection. An entry is the organization's, or one person's own (`owner_id`), which only they and their AI apps get; admins can read it on the website. Only admins change what holds for everyone, and only on the website: AI apps, an admin's too, can only suggest. Conditions are looked for in SQL only by `backend/internal/filters`, which stays silent when it isn't sure. Words that AI apps look up and nobody has defined are counted for admins, never with the question or its SQL. See `docs/specs/20261224090028-context.md`.
 - Never store or log rows from a customer's database.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.

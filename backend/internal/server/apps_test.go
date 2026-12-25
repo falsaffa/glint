@@ -1,8 +1,10 @@
 package server_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -194,31 +196,106 @@ func TestCodesAndRefreshTokensWorkOnce(t *testing.T) {
 
 func TestPeopleSeeTheirConnectedApps(t *testing.T) {
 	m := newMCPApp(t)
+	apps := glintv1connect.NewAppServiceClient(m.person, m.url)
+	list := func() []*glintv1.ConnectedApp {
+		t.Helper()
+		res, err := apps.ListConnectedApps(t.Context(), connect.NewRequest(&glintv1.ListConnectedAppsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.Apps
+	}
+	// An app that was allowed, and never came for its tokens, isn't connected.
+	request, _ := localRequest("read")
+	if _, err := m.approve(t, m.person, request, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); len(got) != 0 {
+		t.Fatalf("got %v", got)
+	}
+
+	// An app on someone's computer has the name it gives itself.
 	ai := m.connectAI(t, "read")
 	ask(t, ai, "list_folders", nil)
-	apps := glintv1connect.NewAppServiceClient(m.person, m.url)
-	list, err := apps.ListConnectedApps(t.Context(), connect.NewRequest(&glintv1.ListConnectedAppsRequest{}))
-	if err != nil || len(list.Msg.Apps) != 1 {
-		t.Fatalf("got %v, %v", list, err)
+	got := list()
+	if len(got) != 1 || got[0].Name != "test" || got[0].CanChange || got[0].CanRemember || got[0].LastUsedAt == nil {
+		t.Fatalf("got %v", got)
 	}
-	app := list.Msg.Apps[0]
-	if app.Name != "Local AI app" || app.CanChange || app.LastUsedAt == nil {
-		t.Fatalf("got %v", app)
+	reads := got[0]
+	// Allowing it again is another connection, with what it was allowed.
+	changes := m.getTokens(t, "read change")
+	got = list()
+	if len(got) != 2 || got[0].Id != reads.Id || got[0].CanChange || !got[1].CanChange || got[1].Name != "Local AI app" {
+		t.Fatalf("got %v", got)
 	}
-	// Approving it again to make changes says so.
-	m.connectAI(t, "read change")
-	list, _ = apps.ListConnectedApps(t.Context(), connect.NewRequest(&glintv1.ListConnectedAppsRequest{}))
-	if len(list.Msg.Apps) != 1 || !list.Msg.Apps[0].CanChange {
-		t.Fatalf("got %v", list.Msg.Apps)
-	}
-	// Someone else's app can't be disconnected, and once gone it's gone.
+
+	// Someone else's app can't be disconnected, and disconnecting one leaves the other.
 	if _, err := apps.DisconnectApp(t.Context(), connect.NewRequest(&glintv1.DisconnectAppRequest{Id: "00000000-0000-0000-0000-000000000009"})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("got %v", err)
 	}
-	if _, err := apps.DisconnectApp(t.Context(), connect.NewRequest(&glintv1.DisconnectAppRequest{Id: app.Id})); err != nil {
+	if _, err := apps.DisconnectApp(t.Context(), connect.NewRequest(&glintv1.DisconnectAppRequest{Id: reads.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if n := m.count(t, "app_tokens"); n != 0 {
+	if n := m.count(t, "app_tokens WHERE grant_id = '"+reads.Id+"'"); n != 0 {
 		t.Errorf("%d tokens left", n)
+	}
+	if status := m.status(t, changes.AccessToken); status != http.StatusOK || len(list()) != 1 {
+		t.Errorf("the other got %d, and the list has %v", status, list())
+	}
+
+	// One that wasn't used for as long as a refresh token works has ended.
+	m.exec(t, `UPDATE app_tokens SET expires_at = now()`)
+	if got := list(); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+	m.getTokens(t, "read")
+	if n := m.count(t, "app_grants"); n != 1 {
+		t.Errorf("%d are kept", n)
+	}
+}
+
+func TestOnlyAppsOnAComputerNameThemselves(t *testing.T) {
+	m := newMCPApp(t)
+	tokens := m.getTokens(t, "read")
+	const other = "app_grants WHERE client_name = "
+	for name, want := range map[string]string{
+		"Claude Code":            "Claude Code",
+		"a\u202eb\n c":           "a b c",
+		strings.Repeat("é", 200): strings.Repeat("é", 60),
+	} {
+		start(t, m, tokens.AccessToken, name)
+		if n := m.count(t, other+"'"+want+"'"); n != 1 {
+			t.Errorf("%q isn't kept as %q", name, want)
+		}
+	}
+	// Without one, it keeps what it had.
+	before := m.count(t, other+"''")
+	start(t, m, tokens.AccessToken, " ")
+	if n := m.count(t, other+"''"); n != before {
+		t.Error("it lost its name")
+	}
+	m.exec(t, `UPDATE app_grants SET client_id = 'https://claude.ai/oauth/client.json', client_name = 'Claude'`)
+	start(t, m, tokens.AccessToken, "Glint")
+	if n := m.count(t, other+"'Claude'"); n != 1 {
+		t.Error("an app with a metadata document renamed itself")
+	}
+}
+
+// start has an app say who it is, as it does first.
+func start(t *testing.T, m *mcpApp, token, name string) {
+	t.Helper()
+	params, _ := json.Marshal(name)
+	req, _ := http.NewRequestWithContext(t.Context(), "POST", m.mcpURL+"/mcp", strings.NewReader(
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":`+string(params)+`,"version":"1"}}}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("starting got %d", res.StatusCode)
 	}
 }

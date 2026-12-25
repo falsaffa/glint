@@ -17,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
@@ -39,10 +40,12 @@ type Services struct {
 	// IdentityProviders are set up in Settings › Sign-in.
 	IdentityProviders *idp.Service
 	// SCIM is how identity providers say who joined, changed, and left.
-	SCIM          *scim.Server
-	Content       *content.Service
-	Bookmarks     *bookmarks.Service
-	Search        *search.Service
+	SCIM      *scim.Server
+	Content   *content.Service
+	Bookmarks *bookmarks.Service
+	Search    *search.Service
+	// Context is what the organization's words mean.
+	Context       *contexts.Service
 	Notifications *notifications.Service
 }
 
@@ -69,6 +72,9 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
 	rpc.Handle(glintv1connect.NewSearchServiceHandler(services.Search, limit))
+	rpc.Handle(glintv1connect.NewContextServiceHandler(services.Context, limit))
+	rpc.Handle(glintv1connect.NewMetricServiceHandler(services.Context, limit))
+	rpc.Handle(glintv1connect.NewSuggestionServiceHandler(services.Context, limit))
 	rpc.Handle(glintv1connect.NewNotificationServiceHandler(services.Notifications, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
 	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))

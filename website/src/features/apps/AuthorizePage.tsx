@@ -42,6 +42,7 @@ export function AuthorizePage() {
   const request = useMemo(() => requestFrom(search), [search]);
   const [app, setApp] = useState<DescribeAuthorizationResponse | { problem: string } | null>(null);
   const [change, setChange] = useState(true);
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -53,7 +54,7 @@ export function AuthorizePage() {
     setBusy(allow ? 'allow' : 'deny');
     setProblem(null);
     try {
-      const res = await appClient.authorize({ request, allow, change });
+      const res = await appClient.authorize({ request, allow, change, remember });
       // Back to the app, which may be on this computer.
       window.location.assign(res.redirectUrl);
     } catch (failure) {
@@ -96,6 +97,14 @@ export function AuthorizePage() {
       )}
       <Stack gap="xs">
         <Checkbox checked disabled label="Read your charts, dashboards, and data" />
+        {app.asksToRemember && (
+          <Checkbox
+            checked={remember}
+            onChange={(e) => setRemember(e.currentTarget.checked)}
+            label="Remember what you tell it"
+            description="Keep what words mean to you and how you like your answers, and suggest it for everyone. Admins can see what it keeps."
+          />
+        )}
         {app.asksToChange && (
           <Checkbox
             checked={change}

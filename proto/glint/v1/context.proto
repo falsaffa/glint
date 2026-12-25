@@ -1,0 +1,417 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/filter.proto";
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// ContextService keeps what the business's words mean, so that everyone who
+// queries data gets the same answers.
+service ContextService {
+  // FindContext looks up business words, such as "customer" or "ARR", in the
+  // organization's own definitions, and the user's. Use it before writing SQL, for every word in
+  // the question that the business could have its own meaning for. Then open what
+  // it finds with GetContext, for its SQL. For a word without a definition, say
+  // what you assumed.
+  rpc FindContext(FindContextRequest) returns (FindContextResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // GetContext opens entries in full: a segment's SQL condition, or a metric's
+  // chart, whose SQL is the approved way to work out that number. Use the SQL as
+  // it is, or run the metric with RunMetric. An entry can have none for a
+  // connection, and its meaning still holds there.
+  rpc GetContext(GetContextRequest) returns (GetContextResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListContext returns every entry of the organization's, and the caller's own.
+  rpc ListContext(ListContextRequest) returns (ListContextResponse) {
+    option (mcp) = {hidden_because: "It's for the website's page. AI apps get the names with ListConnections, and look up the rest."};
+  }
+  // CreateContext adds an entry to the organization's. For admins.
+  rpc CreateContext(CreateContextRequest) returns (CreateContextResponse) {
+    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+  }
+  // UpdateContext replaces an entry of the organization's. For admins.
+  rpc UpdateContext(UpdateContextRequest) returns (UpdateContextResponse) {
+    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+  }
+  // DeleteContext deletes an entry of the organization's, and its history. For
+  // admins.
+  rpc DeleteContext(DeleteContextRequest) returns (DeleteContextResponse) {
+    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+  }
+  // SaveContext adds or changes an entry of the user's own, which only they and
+  // their AI apps use. Use it when the user explains what something means,
+  // corrects you, or says how they like their answers, and tell them in one
+  // line what you saved. For the organization's entries, use SuggestContext.
+  // Save definitions, never data: no names, emails, or rows from a database.
+  rpc SaveContext(SaveContextRequest) returns (SaveContextResponse) {
+    option (mcp) = {
+      effect: MCP_EFFECT_CHANGES
+      permission: MCP_PERMISSION_REMEMBER
+    };
+  }
+  // ForgetContext deletes an entry of the user's own, and its history.
+  rpc ForgetContext(ForgetContextRequest) returns (ForgetContextResponse) {
+    option (mcp) = {
+      effect: MCP_EFFECT_CHANGES
+      permission: MCP_PERMISSION_REMEMBER
+    };
+  }
+  // ListContextVersions returns an entry's history, the latest first.
+  rpc ListContextVersions(ListContextVersionsRequest) returns (ListContextVersionsResponse) {
+    option (mcp) = {hidden_because: "It's for people who review what changed."};
+  }
+  // ListMissingContext returns the words that AI apps looked up and the
+  // organization hasn't defined, those that most people looked up first. For
+  // admins.
+  rpc ListMissingContext(ListMissingContextRequest) returns (ListMissingContextResponse) {
+    option (mcp) = {hidden_because: "It's for admins, who decide what to define on the website."};
+  }
+  // DismissMissingWord says that a word needs no definition, so that it isn't
+  // listed again. For admins.
+  rpc DismissMissingWord(DismissMissingWordRequest) returns (DismissMissingWordResponse) {
+    option (mcp) = {hidden_because: "It's for admins, who decide what to define on the website."};
+  }
+  // CountSegment counts the rows that a segment's condition matches, and all of
+  // the table's.
+  rpc CountSegment(CountSegmentRequest) returns (CountSegmentResponse) {
+    option (mcp) = {hidden_because: "It's for trying a condition on the website. AI apps can run the same with RunQuery."};
+  }
+}
+
+enum ContextType {
+  CONTEXT_TYPE_UNSPECIFIED = 0;
+  // What a word means.
+  CONTEXT_TYPE_GLOSSARY = 1;
+  // Which rows count, as an SQL condition on a table.
+  CONTEXT_TYPE_SEGMENT = 2;
+  // How a number is worked out, as a chart.
+  CONTEXT_TYPE_METRIC = 3;
+  // Something else to know when querying.
+  CONTEXT_TYPE_NOTE = 4;
+  // How people like their answers.
+  CONTEXT_TYPE_PREFERENCE = 5;
+}
+
+// ContextStatus is how sure an entry is.
+enum ContextStatus {
+  CONTEXT_STATUS_UNSPECIFIED = 0;
+  // The user's own, worked out by an AI app. Nobody has confirmed it.
+  CONTEXT_STATUS_INFERRED = 1;
+  // The user's own, which they said, wrote, or agreed to.
+  CONTEXT_STATUS_CONFIRMED = 2;
+  // The organization's, for everyone.
+  CONTEXT_STATUS_APPROVED = 3;
+}
+
+// ContextSegment is a segment's SQL for one connection. Its connection_id is
+// empty if that was deleted.
+message ContextSegment {
+  string connection_id = 1;
+  // The table it's a condition on, such as "public.companies".
+  string table = 2;
+  // What goes after WHERE.
+  string condition = 3;
+}
+
+// ContextChart is a metric's chart for one connection. Its connection_id is
+// empty if that was deleted.
+message ContextChart {
+  string connection_id = 1;
+  string sql = 2;
+  string config = 3 [(chart_config) = true];
+  repeated ChartFilter filters = 4;
+  // Whether its periods add up into longer ones, as sales do and active
+  // customers don't.
+  bool adds_up = 5;
+}
+
+// ContextTable is a table that a note is about.
+message ContextTable {
+  string connection_id = 1;
+  // Such as "public.orders".
+  string table = 2;
+}
+
+message ContextInput {
+  ContextType type = 1;
+  string name = 2;
+  repeated string other_names = 3;
+  string meaning = 4;
+  // Whether it's true of the whole business, on every connection. Otherwise it
+  // applies only on connection_ids.
+  bool everywhere = 5;
+  repeated string connection_ids = 6;
+  // For a segment, at most one for each connection.
+  repeated ContextSegment segments = 7;
+  // For a metric, at most one for each connection.
+  repeated ContextChart charts = 8;
+  // For a note, the tables it's about, if any.
+  repeated ContextTable tables = 9;
+}
+
+message ContextEntry {
+  string id = 1;
+  ContextInput entry = 2;
+  // What's wrong with it, such as a table that's gone. Empty if nothing is.
+  repeated string needs_attention = 3;
+  // Goes up by one with each save.
+  int64 version = 4;
+  // Empty if they're gone.
+  string updated_by = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  // Whether it has SQL or tables for connections that the caller can't query,
+  // which are left out.
+  bool more_hidden = 7;
+  // Whether someone suggested a change to it, which no admin has decided on.
+  bool change_suggested = 8;
+  ContextStatus status = 9;
+  // For a person's own, their name.
+  string owner = 10;
+  // Whether it's the caller's own.
+  bool mine = 11;
+  // For a person's own, the organization's entry by the same name, which is used
+  // instead of it wherever both apply.
+  string overruled_by = 12;
+}
+
+// ContextSummary is an entry without its SQL.
+message ContextSummary {
+  string id = 1;
+  ContextType type = 2;
+  string name = 3;
+  repeated string other_names = 4;
+  string meaning = 5;
+  // Whether it applies on every connection. Otherwise, only on connection_ids.
+  bool everywhere = 6;
+  repeated string connection_ids = 7;
+  // The connections it has SQL for. On others, only its meaning holds.
+  repeated string sql_connection_ids = 8;
+  // What's wrong with it, such as a table that's gone.
+  repeated string needs_attention = 9;
+  // Whether someone suggested a change to it, which no admin has decided on.
+  bool change_suggested = 10;
+  ContextStatus status = 11;
+  // For a person's own, their name.
+  string owner = 12;
+  // Whether it's the caller's own.
+  bool mine = 13;
+  // For a person's own, the ID of the organization's entry by the same name,
+  // which is used instead of it wherever both apply.
+  string overruled_by = 14;
+}
+
+// ContextOverview is what to know about the organization before querying.
+message ContextOverview {
+  // Definitions, by name. Open one with GetContext before using it.
+  repeated ContextName definitions = 1;
+  // How many more definitions there are. FindContext finds them.
+  int32 more_definitions = 2;
+  // What to keep in mind. Notes about particular tables come with GetSchema.
+  repeated ContextSummary notes = 3;
+  // How to answer: the user's own preferences first, which win over the
+  // organization's.
+  repeated ContextSummary preferences = 4;
+}
+
+message ContextName {
+  string id = 1;
+  ContextType type = 2;
+  string name = 3;
+  repeated string other_names = 4;
+  // The connections it applies on, unless it applies everywhere.
+  repeated string connection_ids = 5;
+  ContextStatus status = 6;
+}
+
+// ContextForTable is context about a table.
+message ContextForTable {
+  string id = 1;
+  ContextType type = 2;
+  string name = 3;
+  string meaning = 4;
+  // The tables it's about, such as "public.companies".
+  repeated string tables = 5;
+  // A segment's SQL condition.
+  string condition = 6;
+  // Whether Glint looked for a segment's condition in the SQL and didn't find
+  // it. The question may not need it, or it may be written in another way.
+  bool condition_not_found = 7;
+  ContextStatus status = 8;
+}
+
+message FindContextRequest {
+  // The connection you're going to query. Without one, it looks at every
+  // connection's.
+  string connection_id = 1;
+  // One business word or name each, such as "churn" or "active customer", and
+  // never the whole question. At most 10.
+  repeated string words = 2;
+}
+
+message FindContextResponse {
+  repeated FoundContext found = 1;
+  // The names of the connections in the entries above.
+  repeated ContextConnection connections = 2;
+}
+
+// ContextConnection is a connection that an entry applies on, which the caller
+// may not be able to query.
+message ContextConnection {
+  string id = 1;
+  string name = 2;
+}
+
+message FoundContext {
+  string word = 1;
+  // The 10 closest, best first. The meaning says whether one is what was asked for.
+  repeated ContextSummary entries = 2;
+  // Whether nothing defines the word itself, so the user has to be told what was
+  // assumed. The entries may still help.
+  bool not_defined = 3;
+}
+
+message GetContextRequest {
+  // At most 20.
+  repeated string ids = 1;
+}
+
+message GetContextResponse {
+  // Those that don't exist any more are left out.
+  repeated ContextEntry entries = 1;
+  // The names of the connections in the entries above.
+  repeated ContextConnection connections = 2;
+}
+
+message ListContextRequest {
+  // Also those of everyone else's own. For admins.
+  bool everyones = 1;
+}
+
+message ListContextResponse {
+  // By name.
+  repeated ContextSummary entries = 1;
+  // The names of the connections in the entries above.
+  repeated ContextConnection connections = 2;
+}
+
+message CreateContextRequest {
+  ContextInput input = 1;
+  // Why, for the history. Optional.
+  string reason = 2;
+  // Someone's own entry that this is from. It's removed, and they're told.
+  string from_id = 3;
+}
+
+message CreateContextResponse {
+  ContextEntry entry = 1;
+}
+
+message UpdateContextRequest {
+  string id = 1;
+  // The version this was changed from.
+  int64 version = 2;
+  ContextInput input = 3;
+  // Why, for the history. Optional.
+  string reason = 4;
+}
+
+message UpdateContextResponse {
+  ContextEntry entry = 1;
+}
+
+message DeleteContextRequest {
+  string id = 1;
+}
+
+message DeleteContextResponse {}
+
+message SaveContextRequest {
+  // The entry to change. Leave it out to add one.
+  string id = 1;
+  // The version of it that you read.
+  int64 version = 2;
+  // All that the entry should say, not only what changes.
+  ContextInput input = 3;
+  // Whether the user said this or agreed to it. Otherwise it's kept as something
+  // you worked out, until they confirm it.
+  bool confirmed = 4;
+  // Why, for the history, such as what the user said. Optional.
+  string reason = 5;
+}
+
+message SaveContextResponse {
+  ContextEntry entry = 1;
+  // Where the user can see and change it.
+  string url = 2;
+}
+
+message ForgetContextRequest {
+  string id = 1;
+}
+
+message ForgetContextResponse {}
+
+message ListContextVersionsRequest {
+  string id = 1;
+}
+
+message ContextVersion {
+  int64 version = 1;
+  // As it was saved, without SQL for connections that the caller can't query.
+  ContextInput entry = 2;
+  string reason = 3;
+  // Empty if they're gone.
+  string saved_by = 4;
+  google.protobuf.Timestamp saved_at = 5;
+  // Who suggested it, if an admin approved someone's suggestion.
+  string suggested_by = 6;
+  // The AI app it came through. Empty for the website.
+  string app = 7;
+}
+
+message ListContextVersionsResponse {
+  repeated ContextVersion versions = 1;
+}
+
+message ListMissingContextRequest {}
+
+// MissingWord is a word that was looked up at least twice in the last 90 days,
+// without a definition for what was going to be queried.
+message MissingWord {
+  // As it was looked up most.
+  string word = 1;
+  // Empty if the apps didn't say what they were going to query.
+  string connection_id = 2;
+  int32 people = 3;
+  int64 times = 4;
+  google.protobuf.Timestamp last_at = 5;
+  // People's own entries that define it.
+  repeated ContextSummary own = 6;
+}
+
+message ListMissingContextResponse {
+  // At most 100.
+  repeated MissingWord words = 1;
+  // The names of the connections above.
+  repeated ContextConnection connections = 2;
+}
+
+message DismissMissingWordRequest {
+  string word = 1;
+}
+
+message DismissMissingWordResponse {}
+
+message CountSegmentRequest {
+  ContextSegment segment = 1;
+}
+
+message CountSegmentResponse {
+  int64 matching = 1;
+  int64 total = 2;
+}

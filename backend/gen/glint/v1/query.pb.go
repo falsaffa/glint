@@ -89,7 +89,9 @@ type RunQueryResponse struct {
 	//
 	//	*RunQueryResponse_Result
 	//	*RunQueryResponse_Error
-	Outcome       isRunQueryResponse_Outcome `protobuf_oneof:"outcome"`
+	Outcome isRunQueryResponse_Outcome `protobuf_oneof:"outcome"`
+	// Context for the tables that the SQL reads.
+	Context       []*ContextForTable `protobuf:"bytes,3,rep,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -145,6 +147,13 @@ func (x *RunQueryResponse) GetError() *QueryError {
 		if x, ok := x.Outcome.(*RunQueryResponse_Error); ok {
 			return x.Error
 		}
+	}
+	return nil
+}
+
+func (x *RunQueryResponse) GetContext() []*ContextForTable {
+	if x != nil {
+		return x.Context
 	}
 	return nil
 }
@@ -450,14 +459,15 @@ var File_glint_v1_query_proto protoreflect.FileDescriptor
 
 const file_glint_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"y\n" +
+	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"y\n" +
 	"\x0fRunQueryRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12/\n" +
-	"\afilters\x18\x03 \x03(\v2\x15.glint.v1.FilterValueR\afilters\"|\n" +
+	"\afilters\x18\x03 \x03(\v2\x15.glint.v1.FilterValueR\afilters\"\xb1\x01\n" +
 	"\x10RunQueryResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
-	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
+	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05error\x123\n" +
+	"\acontext\x18\x03 \x03(\v2\x19.glint.v1.ContextForTableR\acontextB\t\n" +
 	"\aoutcome\"\xa7\x01\n" +
 	"\vQueryResult\x120\n" +
 	"\acolumns\x18\x01 \x03(\v2\x16.glint.v1.ResultColumnR\acolumns\x12'\n" +
@@ -504,21 +514,23 @@ var file_glint_v1_query_proto_goTypes = []any{
 	(*ResultValue)(nil),      // 5: glint.v1.ResultValue
 	(*QueryError)(nil),       // 6: glint.v1.QueryError
 	(*FilterValue)(nil),      // 7: glint.v1.FilterValue
+	(*ContextForTable)(nil),  // 8: glint.v1.ContextForTable
 }
 var file_glint_v1_query_proto_depIdxs = []int32{
 	7, // 0: glint.v1.RunQueryRequest.filters:type_name -> glint.v1.FilterValue
 	2, // 1: glint.v1.RunQueryResponse.result:type_name -> glint.v1.QueryResult
 	6, // 2: glint.v1.RunQueryResponse.error:type_name -> glint.v1.QueryError
-	3, // 3: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
-	4, // 4: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
-	5, // 5: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
-	0, // 6: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
-	1, // 7: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	8, // 3: glint.v1.RunQueryResponse.context:type_name -> glint.v1.ContextForTable
+	3, // 4: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
+	4, // 5: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
+	5, // 6: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
+	0, // 7: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
+	1, // 8: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
+	8, // [8:9] is the sub-list for method output_type
+	7, // [7:8] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_query_proto_init() }
@@ -526,6 +538,7 @@ func file_glint_v1_query_proto_init() {
 	if File_glint_v1_query_proto != nil {
 		return
 	}
+	file_glint_v1_context_proto_init()
 	file_glint_v1_filter_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_query_proto_msgTypes[1].OneofWrappers = []any{

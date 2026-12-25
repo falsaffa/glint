@@ -901,8 +901,10 @@ func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListConnectionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connections   []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Connections []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
+	// For AI apps, what to know about the organization before querying.
+	Context       *ContextOverview `protobuf:"bytes,2,opt,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -940,6 +942,13 @@ func (*ListConnectionsResponse) Descriptor() ([]byte, []int) {
 func (x *ListConnectionsResponse) GetConnections() []*Connection {
 	if x != nil {
 		return x.Connections
+	}
+	return nil
+}
+
+func (x *ListConnectionsResponse) GetContext() *ContextOverview {
+	if x != nil {
+		return x.Context
 	}
 	return nil
 }
@@ -1302,7 +1311,7 @@ var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcc\x03\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcc\x03\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1360,9 +1369,10 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.glint.v1.ConnectionR\n" +
 	"connection\"\x18\n" +
-	"\x16ListConnectionsRequest\"Q\n" +
+	"\x16ListConnectionsRequest\"\x86\x01\n" +
 	"\x17ListConnectionsResponse\x126\n" +
-	"\vconnections\x18\x01 \x03(\v2\x14.glint.v1.ConnectionR\vconnections\"Z\n" +
+	"\vconnections\x18\x01 \x03(\v2\x14.glint.v1.ConnectionR\vconnections\x123\n" +
+	"\acontext\x18\x02 \x01(\v2\x19.glint.v1.ContextOverviewR\acontext\"Z\n" +
 	"\x17UpdateConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"P\n" +
@@ -1450,7 +1460,8 @@ var file_glint_v1_connection_proto_goTypes = []any{
 	(*SetConnectionGrantsRequest)(nil),  // 21: glint.v1.SetConnectionGrantsRequest
 	(*SetConnectionGrantsResponse)(nil), // 22: glint.v1.SetConnectionGrantsResponse
 	(*timestamppb.Timestamp)(nil),       // 23: google.protobuf.Timestamp
-	(*Principal)(nil),                   // 24: glint.v1.Principal
+	(*ContextOverview)(nil),             // 24: glint.v1.ContextOverview
+	(*Principal)(nil),                   // 25: glint.v1.Principal
 }
 var file_glint_v1_connection_proto_depIdxs = []int32{
 	1,  // 0: glint.v1.Connection.ssl_mode:type_name -> glint.v1.SslMode
@@ -1466,31 +1477,32 @@ var file_glint_v1_connection_proto_depIdxs = []int32{
 	3,  // 10: glint.v1.CreateConnectionResponse.connection:type_name -> glint.v1.Connection
 	3,  // 11: glint.v1.GetConnectionResponse.connection:type_name -> glint.v1.Connection
 	3,  // 12: glint.v1.ListConnectionsResponse.connections:type_name -> glint.v1.Connection
-	6,  // 13: glint.v1.UpdateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
-	3,  // 14: glint.v1.UpdateConnectionResponse.connection:type_name -> glint.v1.Connection
-	24, // 15: glint.v1.GetConnectionGrantsResponse.principals:type_name -> glint.v1.Principal
-	24, // 16: glint.v1.SetConnectionGrantsRequest.principals:type_name -> glint.v1.Principal
-	7,  // 17: glint.v1.ConnectionService.TestConnection:input_type -> glint.v1.TestConnectionRequest
-	9,  // 18: glint.v1.ConnectionService.CreateConnection:input_type -> glint.v1.CreateConnectionRequest
-	11, // 19: glint.v1.ConnectionService.GetConnection:input_type -> glint.v1.GetConnectionRequest
-	13, // 20: glint.v1.ConnectionService.ListConnections:input_type -> glint.v1.ListConnectionsRequest
-	15, // 21: glint.v1.ConnectionService.UpdateConnection:input_type -> glint.v1.UpdateConnectionRequest
-	17, // 22: glint.v1.ConnectionService.DeleteConnection:input_type -> glint.v1.DeleteConnectionRequest
-	19, // 23: glint.v1.ConnectionService.GetConnectionGrants:input_type -> glint.v1.GetConnectionGrantsRequest
-	21, // 24: glint.v1.ConnectionService.SetConnectionGrants:input_type -> glint.v1.SetConnectionGrantsRequest
-	8,  // 25: glint.v1.ConnectionService.TestConnection:output_type -> glint.v1.TestConnectionResponse
-	10, // 26: glint.v1.ConnectionService.CreateConnection:output_type -> glint.v1.CreateConnectionResponse
-	12, // 27: glint.v1.ConnectionService.GetConnection:output_type -> glint.v1.GetConnectionResponse
-	14, // 28: glint.v1.ConnectionService.ListConnections:output_type -> glint.v1.ListConnectionsResponse
-	16, // 29: glint.v1.ConnectionService.UpdateConnection:output_type -> glint.v1.UpdateConnectionResponse
-	18, // 30: glint.v1.ConnectionService.DeleteConnection:output_type -> glint.v1.DeleteConnectionResponse
-	20, // 31: glint.v1.ConnectionService.GetConnectionGrants:output_type -> glint.v1.GetConnectionGrantsResponse
-	22, // 32: glint.v1.ConnectionService.SetConnectionGrants:output_type -> glint.v1.SetConnectionGrantsResponse
-	25, // [25:33] is the sub-list for method output_type
-	17, // [17:25] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	24, // 13: glint.v1.ListConnectionsResponse.context:type_name -> glint.v1.ContextOverview
+	6,  // 14: glint.v1.UpdateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
+	3,  // 15: glint.v1.UpdateConnectionResponse.connection:type_name -> glint.v1.Connection
+	25, // 16: glint.v1.GetConnectionGrantsResponse.principals:type_name -> glint.v1.Principal
+	25, // 17: glint.v1.SetConnectionGrantsRequest.principals:type_name -> glint.v1.Principal
+	7,  // 18: glint.v1.ConnectionService.TestConnection:input_type -> glint.v1.TestConnectionRequest
+	9,  // 19: glint.v1.ConnectionService.CreateConnection:input_type -> glint.v1.CreateConnectionRequest
+	11, // 20: glint.v1.ConnectionService.GetConnection:input_type -> glint.v1.GetConnectionRequest
+	13, // 21: glint.v1.ConnectionService.ListConnections:input_type -> glint.v1.ListConnectionsRequest
+	15, // 22: glint.v1.ConnectionService.UpdateConnection:input_type -> glint.v1.UpdateConnectionRequest
+	17, // 23: glint.v1.ConnectionService.DeleteConnection:input_type -> glint.v1.DeleteConnectionRequest
+	19, // 24: glint.v1.ConnectionService.GetConnectionGrants:input_type -> glint.v1.GetConnectionGrantsRequest
+	21, // 25: glint.v1.ConnectionService.SetConnectionGrants:input_type -> glint.v1.SetConnectionGrantsRequest
+	8,  // 26: glint.v1.ConnectionService.TestConnection:output_type -> glint.v1.TestConnectionResponse
+	10, // 27: glint.v1.ConnectionService.CreateConnection:output_type -> glint.v1.CreateConnectionResponse
+	12, // 28: glint.v1.ConnectionService.GetConnection:output_type -> glint.v1.GetConnectionResponse
+	14, // 29: glint.v1.ConnectionService.ListConnections:output_type -> glint.v1.ListConnectionsResponse
+	16, // 30: glint.v1.ConnectionService.UpdateConnection:output_type -> glint.v1.UpdateConnectionResponse
+	18, // 31: glint.v1.ConnectionService.DeleteConnection:output_type -> glint.v1.DeleteConnectionResponse
+	20, // 32: glint.v1.ConnectionService.GetConnectionGrants:output_type -> glint.v1.GetConnectionGrantsResponse
+	22, // 33: glint.v1.ConnectionService.SetConnectionGrants:output_type -> glint.v1.SetConnectionGrantsResponse
+	26, // [26:34] is the sub-list for method output_type
+	18, // [18:26] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_connection_proto_init() }
@@ -1498,6 +1510,7 @@ func file_glint_v1_connection_proto_init() {
 	if File_glint_v1_connection_proto != nil {
 		return
 	}
+	file_glint_v1_context_proto_init()
 	file_glint_v1_folder_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_connection_proto_msgTypes[2].OneofWrappers = []any{}

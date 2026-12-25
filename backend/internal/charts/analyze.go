@@ -55,7 +55,7 @@ func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.AnalyzeChartResponse{Outcome: &glintv1.AnalyzeChartResponse_Error{Error: queryErr}}), nil
 	}
-	request := analysisRequest(c.Config, result)
+	request := AnalysisRequest(c.Config, result)
 	request.Choices = choices
 	answer, err := analysis.Run(ctx, request)
 	if err != nil {
@@ -77,9 +77,9 @@ func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1
 	return connect.NewResponse(&glintv1.AnalyzeChartResponse{Outcome: &glintv1.AnalyzeChartResponse_Analysis{Analysis: out}}), nil
 }
 
-// analysisRequest asks about a chart and what its query returned, with whatever
+// AnalysisRequest asks about a chart and what its query returned, with whatever
 // choices the chart keeps.
-func analysisRequest(config string, result *glintv1.QueryResult) analysis.Request {
+func AnalysisRequest(config string, result *glintv1.QueryResult) analysis.Request {
 	request := analysis.Request{
 		Config: json.RawMessage(config), Truncated: result.Truncated,
 		Columns: make([]analysis.Column, len(result.Columns)), Rows: make([][]*string, len(result.Rows)),

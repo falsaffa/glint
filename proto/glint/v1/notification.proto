@@ -8,7 +8,8 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // NotificationService has what Glint told the signed-in user about, such as
-// someone joining, for admins. Nobody else sees it.
+// someone joining, for admins, or an answer to
+// their suggestion. Nobody else sees it.
 service NotificationService {
   // ListNotifications returns the user's notifications, read and unread,
   // newest first, a page at a time.
@@ -39,6 +40,8 @@ enum NotificationTargetKind {
   NOTIFICATION_TARGET_KIND_CHART = 3;
   NOTIFICATION_TARGET_KIND_DASHBOARD = 4;
   NOTIFICATION_TARGET_KIND_FOLDER = 5;
+  NOTIFICATION_TARGET_KIND_CONTEXT = 6;
+  NOTIFICATION_TARGET_KIND_SUGGESTION = 7;
 }
 
 message NotificationTarget {

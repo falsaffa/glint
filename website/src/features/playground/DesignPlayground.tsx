@@ -17,6 +17,7 @@ import {
   Stack,
   Table,
   Text,
+  TextInput,
   Title,
   UnstyledButton,
   useComputedColorScheme,
@@ -28,6 +29,8 @@ import { usePictureColors } from '../../charts/form/ChartTypePicker';
 import { chartThemes } from '../../charts/theme';
 import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import Markdown from '../../components/Markdown';
+import { Glow } from '../../components/Glow';
+import { SearchIcon } from '../../components/icons';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
 import { ClearHalf } from '../filters/ClearHalf';
 import { Backdrop } from '../home/Backdrop';
@@ -61,6 +64,7 @@ export default function DesignPlayground() {
         <Foundations />
         <Lift />
         <Backdrops />
+        <Glows />
       </Stack>
     </Container>
   );
@@ -251,7 +255,7 @@ function Backdrops() {
   return (
     <Section
       title="Backdrop"
-      intro="The home page alone has an abstract background: a sea of dots in Glint’s violet, rolling slowly away under the greeting, and a soft light over it that follows the time of day. It keeps still for anyone who asks for less motion. Everywhere else, the page stays plain, so that charts are the only color on it."
+      intro="The home page has an abstract background: a sea of dots in Glint’s violet, rolling slowly away under the greeting, and a soft light over it that follows the time of day. It keeps still for anyone who asks for less motion. Apart from the Context page’s glow, every other page stays plain, so that charts are the only color on it."
     >
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {times.map((time) => (
@@ -280,6 +284,37 @@ function Backdrops() {
           </Paper>
         ))}
       </SimpleGrid>
+    </Section>
+  );
+}
+
+/** The Context page's light, around a field and a card. */
+function Glows() {
+  return (
+    <Section
+      title="Glow"
+      intro="The Context page is where people and AI apps learn the same words, so it has a light of its own: the home page’s colors, drifting slowly around the one thing to do there. It’s brighter while it’s used, and keeps still for anyone who asks for less motion. A page has one glow at most, and no other page has any."
+    >
+      <Paper withBorder radius="md" pos="relative" style={{ overflow: 'hidden', isolation: 'isolate' }}>
+        <div className="glint-glow-page" />
+        <Stack align="center" gap={56} px="xl" py={64}>
+          <Glow style={{ width: '100%', maxWidth: 620 }}>
+            <TextInput
+              aria-label="A field that glows"
+              placeholder="Search for a word"
+              leftSection={<SearchIcon size={18} />}
+              size="lg"
+              radius="xl"
+              classNames={{ input: 'glint-glow-field' }}
+            />
+          </Glow>
+          <Glow radius="var(--mantine-radius-lg)" style={{ width: '100%', maxWidth: 620 }}>
+            <Paper radius="lg" p="xl">
+              <Text ta="center">Around a card, while there’s nothing to search.</Text>
+            </Paper>
+          </Glow>
+        </Stack>
+      </Paper>
     </Section>
   );
 }

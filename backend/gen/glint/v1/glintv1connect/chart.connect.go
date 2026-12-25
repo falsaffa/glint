@@ -109,8 +109,8 @@ type ChartServiceClient interface {
 	// SetChartGrants replaces who a chart is shared with on its own. The caller
 	// can add, change, or remove only grants at or below their own access.
 	SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error)
-	// CountCharts counts the charts that use a connection, everyone's and those
-	// on dashboards included. For admins, who manage connections.
+	// CountCharts counts the charts that use a connection: everyone's, and those of
+	// dashboards and metrics. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
 	// what the SQL says. Abandoning the call cancels it. For averages,
@@ -401,8 +401,8 @@ type ChartServiceHandler interface {
 	// SetChartGrants replaces who a chart is shared with on its own. The caller
 	// can add, change, or remove only grants at or below their own access.
 	SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error)
-	// CountCharts counts the charts that use a connection, everyone's and those
-	// on dashboards included. For admins, who manage connections.
+	// CountCharts counts the charts that use a connection: everyone's, and those of
+	// dashboards and metrics. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
 	// what the SQL says. Abandoning the call cancels it. For averages,

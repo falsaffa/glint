@@ -104,11 +104,16 @@ var (
 
 // RunJSON is Run, with the answer as the website's own analysis gives it.
 func RunJSON(ctx context.Context, request Request) ([]byte, error) {
+	return ask(ctx, "analyze", request)
+}
+
+// ask gives one of the file's functions a request, and returns its answer.
+func ask(ctx context.Context, function string, request any) ([]byte, error) {
 	text, err := json.Marshal(request)
 	if err != nil {
 		return nil, fmt.Errorf("write the request for the analysis: %w", err)
 	}
-	answer, err := run(ctx, text)
+	answer, err := call(ctx, function, text)
 	if err != nil {
 		return nil, err
 	}

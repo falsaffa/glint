@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 )
 
 // This is what keeps MCP in step with the product: adding a method to proto/
@@ -237,5 +239,22 @@ func TestToolsWithAViewReturnAChart(t *testing.T) {
 	}
 	if count == 0 {
 		t.Error("no method shows a chart")
+	}
+}
+
+// The instructions and the guide name tools, which have to exist.
+func TestInstructionsNameRealTools(t *testing.T) {
+	tools, err := makeTools(http.NotFoundHandler())
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{"get_chart_config_schema": true, "names_only": true}
+	for _, tool := range tools {
+		known[tool.definition.Name] = true
+	}
+	for _, name := range regexp.MustCompile(`[a-z]+_[a-z_]+`).FindAllString(instructions+rememberInstructions+contexts.Guide, -1) {
+		if !known[name] {
+			t.Errorf("%s isn't a tool", name)
+		}
 	}
 }

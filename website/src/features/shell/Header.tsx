@@ -11,6 +11,7 @@ import { NewMenu } from './NewMenu';
 
 const pages = [
   { label: 'Browse', path: '/browse' },
+  { label: 'Context', path: '/context' },
   { label: 'Settings', path: '/settings', adminOnly: true },
 ];
 
@@ -26,14 +27,14 @@ export function Header({ user }: { user: CurrentUser }) {
     <AppShell.Header
       className="glint-header-root"
       data-scrolled={scroll.y > 0 || undefined}
-      // The home page's backdrop shows through it.
-      data-clear={pathname === '/' || undefined}
+      // The home page's backdrop shows through it, and the Context page's light.
+      data-clear={pathname === '/' || pathname === '/context' || undefined}
     >
       <div className="glint-header">
-        <UnstyledButton component={Link} to="/" className="glint-brand glint-lift">
+        <UnstyledButton component={Link} to="/" className="glint-brand glint-lift" aria-label="Glint">
           <Group gap={8} wrap="nowrap">
             <Mark />
-            <Text component="span" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
+            <Text component="span" className="glint-brand-name" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
               Glint
             </Text>
           </Group>
@@ -68,8 +69,7 @@ export function Header({ user }: { user: CurrentUser }) {
         <Group gap="sm" wrap="nowrap" justify="flex-end">
           {/* Viewers can't create anything. */}
           {user.role !== 'viewer' && <NewMenu />}
-          {/* So far, only admins are told about anything. */}
-          {user.role === 'admin' && <NotificationsMenu />}
+          <NotificationsMenu />
           <UserMenu user={user} />
         </Group>
       </div>
