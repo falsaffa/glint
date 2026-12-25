@@ -50,6 +50,11 @@ export function BigQueryFields({ form, storedAccount }: Props) {
         styles={{ wrapper: { maxWidth: 200 } }}
         {...form.getInputProps('maxGigabytes')}
       />
+      <Input.Wrapper
+        label="Queries at once"
+        labelElement="div"
+        description="Not limited for BigQuery, which can't be slowed down in the same way. Google runs its queries on its own machines, and lines them up itself when there are many. To keep costs down, limit the data a query can read."
+      />
     </>
   );
 }

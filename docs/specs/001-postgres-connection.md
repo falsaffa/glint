@@ -79,6 +79,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 | Rows (`GLINT_QUERY_MAX_ROWS`) | 10,000 | Results are cut off and labelled as truncated |
 | Result size (`GLINT_QUERY_MAX_BYTES`) | 10 MB | Results are cut off and labelled as truncated |
 
+- Only so many queries run at once on a database, 8 unless an admin changes it, and the others wait their turn. See [Limit Queries on a Database](20261225143748-limit-database-queries.md).
 - Cancelling in the UI also cancels the query in the source database.
 - Postgres errors are shown with their message and position, when available.
 - `bigint` and `numeric` values are sent as strings so the browser doesn't lose precision. Nulls are visually distinct from empty strings.
