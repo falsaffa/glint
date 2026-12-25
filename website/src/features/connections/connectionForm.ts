@@ -28,7 +28,8 @@ export function postgresValues(existing?: Connection) {
     database: existing?.database ?? '',
     username: existing?.username ?? '',
     password: '',
-    sslMode: String(existing?.sslMode || SslMode.PREFER),
+    // A new connection always uses SSL, unless an admin chooses otherwise.
+    sslMode: String(existing?.sslMode || SslMode.REQUIRE),
     queriesAtOnce: (existing?.queriesAtOnce || defaultQueriesAtOnce) as number | string,
   };
 }
