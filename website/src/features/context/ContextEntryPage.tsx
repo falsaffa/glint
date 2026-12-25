@@ -24,7 +24,6 @@ import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
 import { ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
-import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { CountRows } from './CountRows';
 import { changesFrom, entryTypes, nameOf, namesOf, placeOf, writtenDate, type ConnectionNames, type EntryType } from './entries';
@@ -46,7 +45,6 @@ export function ContextEntryPage() {
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   // For the charts' time zones.
-  useConnections();
 
   useEffect(() => {
     const opening = new AbortController();

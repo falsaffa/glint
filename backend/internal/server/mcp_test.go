@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -414,10 +415,9 @@ func TestAIAppAnalyzesAChart(t *testing.T) {
 			folder = f["id"].(string)
 		}
 	}
-	// 90 days up to now, a little uneven, with half as much in the last 7 whole
-	// ones. Today isn't over.
-	const sql = `SELECT current_date - i AS day,
-			round((1000 + 80 * sin(i * i)) * CASE WHEN i BETWEEN 1 AND 7 THEN 0.5 ELSE 1 END) AS sales
+	// 90 days that rise by 10 a day, a little uneven, and then one far below them.
+	const sql = `SELECT date '2026-01-01' + i AS day,
+			CASE WHEN i = 90 THEN 100 ELSE round(1000 + 10 * i + 80 * sin(i * i)) END AS sales
 		FROM generate_series(0, 90) AS i ORDER BY 1`
 	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "Sales", "connection_id": m.connectionID, "sql": sql,
@@ -444,18 +444,18 @@ func TestAIAppAnalyzesAChart(t *testing.T) {
 		t.Errorf("apps aren't told to use it: %s", told)
 	}
 
-	got := ask(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "confidence_percent": 99})["analysis"].(map[string]any)
-	latest, _ := got["latest_period"].(map[string]any)
-	if got["confidence_percent"] != 99.0 || latest["comparison"] != "COMPARISON_LOWER_THAN_EXPECTED" ||
-		latest["values"] != 7.0 || latest["average"].(float64) >= latest["expected_low"].(float64) {
+	got := ask(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "confidence_percent": 99, "percentiles": []any{25, 75}})["analysis"].(map[string]any)
+	outside, _ := got["values_outside_range"].([]any)
+	if got["range"].(map[string]any)["meant_to_hold_percent"] != 99.0 || len(outside) != 1 || outside[0].(map[string]any)["at"] != "2026-04-01" ||
+		len(got["summary"].(map[string]any)["percentiles"].([]any)) != 2 {
 		t.Errorf("got %v", got)
 	}
-	today := false
-	for _, note := range got["notes"].([]any) {
-		today = today || note.(map[string]any)["kind"] == "ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT"
-	}
-	if !today {
-		t.Errorf("today isn't said to be left out: %v", got["notes"])
+	// Without the last day, the line is close to every value.
+	got = ask(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "leave_out_last_value": true})["analysis"].(map[string]any)
+	line := got["trend_line"].(map[string]any)
+	if slope := line["slope"].(float64); math.Abs(slope-10) > 1 || line["slope_per"] != "SLOPE_PER_DAY" || line["r_squared"].(float64) < 0.9 ||
+		got["notes"].([]any)[0].(map[string]any)["kind"] != "ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT" {
+		t.Errorf("got %v", got)
 	}
 	if text, failed := use(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "confidence_percent": 50}); !failed || !strings.Contains(text, "90, 95, or 99") {
 		t.Errorf("got %v %s", failed, text)
@@ -956,20 +956,19 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	}
 	// The page gets the whole chart, and the model only what it needs to talk about it.
 	var data struct {
-		Name     string
-		Config   map[string]any
-		Columns  []struct{ Name, Type string }
-		Rows     [][]*string
-		URL      string
-		TimeZone string
-		Colors   struct{ Light struct{ Palette []string } }
+		Name    string
+		Config  map[string]any
+		Columns []struct{ Name, Type string }
+		Rows    [][]*string
+		URL     string
+		Colors  struct{ Light struct{ Palette []string } }
 	}
 	text, _ := json.Marshal(res.Meta["glint/chart"])
 	if err := json.Unmarshal(text, &data); err != nil {
 		t.Fatal(err)
 	}
 	if data.Name != "Sales by region" || data.Config["type"] != "pie" || len(data.Columns) != 2 || len(data.Rows) != 2 ||
-		*data.Rows[0][1] != "10.50" || data.Rows[1][0] != nil || len(data.Colors.Light.Palette) != 8 || data.TimeZone == "" {
+		*data.Rows[0][1] != "10.50" || data.Rows[1][0] != nil || len(data.Colors.Light.Palette) != 8 {
 		t.Errorf("got %s", text)
 	}
 	answer := res.Content[0].(*mcp.TextContent).Text

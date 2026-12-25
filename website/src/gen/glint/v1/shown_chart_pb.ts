@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/shown_chart.proto.
  */
 export const file_glint_v1_shown_chart: GenFile = /*@__PURE__*/
-  fileDesc("ChpnbGludC92MS9zaG93bl9jaGFydC5wcm90bxIIZ2xpbnQudjEisAEKClNob3duQ2hhcnQSDAoEbmFtZRgBIAEoCRIUCgZjb25maWcYAiABKAlCBIi1GAESJQoGcmVzdWx0GAMgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHQSJQoGY29sb3JzGAQgASgLMhUuZ2xpbnQudjEuQ2hhcnRDb2xvcnMSCwoDdXJsGAUgASgJEhEKCXRpbWVfem9uZRgGIAEoCRIQCghhbmFseXNpcxgHIAEoCUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_chart_colors, file_glint_v1_mcp, file_glint_v1_query]);
+  fileDesc("ChpnbGludC92MS9zaG93bl9jaGFydC5wcm90bxIIZ2xpbnQudjEinQEKClNob3duQ2hhcnQSDAoEbmFtZRgBIAEoCRIUCgZjb25maWcYAiABKAlCBIi1GAESJQoGcmVzdWx0GAMgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHQSJQoGY29sb3JzGAQgASgLMhUuZ2xpbnQudjEuQ2hhcnRDb2xvcnMSCwoDdXJsGAUgASgJEhAKCGFuYWx5c2lzGAYgASgJQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_chart_colors, file_glint_v1_mcp, file_glint_v1_query]);
 
 /**
  * ShownChart is everything it takes to draw a chart outside the website, such
@@ -54,17 +54,10 @@ export type ShownChart = Message<"glint.v1.ShownChart"> & {
   url: string;
 
   /**
-   * The database's time zone, such as "Europe/London".
-   *
-   * @generated from field: string time_zone = 6;
-   */
-  timeZone: string;
-
-  /**
    * For a chart that keeps lines from Analyze, the answer they're drawn from, as
    * the JSON that the website's own analysis gives. Otherwise empty.
    *
-   * @generated from field: string analysis = 7;
+   * @generated from field: string analysis = 6;
    */
   analysis: string;
 };

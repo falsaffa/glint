@@ -16,6 +16,8 @@ type MetricRequest struct {
 	// of the data's time zone, and empty if open or not known.
 	From      string  `json:"from,omitempty"`
 	To        string  `json:"to,omitempty"`
+	// Now is the time now on the same clock, such as "2026-12-23T14:05".
+	Now       string  `json:"now,omitempty"`
 	Yours     []Yours `json:"yours,omitempty"`
 	YourTotal string  `json:"yourTotal,omitempty"`
 }

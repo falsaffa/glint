@@ -151,7 +151,7 @@ interface ShownProps {
 }
 
 function Shown({ chart, height, full, openLink, resize }: ShownProps) {
-  const { name, url, config, data, rowCount, colors, timeZone } = chart;
+  const { name, url, config, data, rowCount, colors } = chart;
   let body: ReactNode;
   if (!config.ok) {
     body = <ChartProblems problems={config.problems} />;
@@ -170,7 +170,7 @@ function Shown({ chart, height, full, openLink, resize }: ShownProps) {
       </Text>
     );
   } else {
-    body = <Chart config={config.value} data={data} height={height} timeZone={timeZone} />;
+    body = <Chart config={config.value} data={data} height={height} />;
   }
   return (
     <ChartColorsProvider colors={colors}>

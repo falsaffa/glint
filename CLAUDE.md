@@ -28,7 +28,7 @@ Read before starting work:
 | `make check` | Run `make lint`, `make test`, `make e2e`, and `make screenshots` |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
-| `make analysis-accuracy` | Measure how often the chart analysis is right, on made-up charts |
+| `make analysis-accuracy` | Measure how often Analyze's range holds the next value, on made-up charts |
 | `make answers` | Measure how much context helps Claude answer right, on a made-up company. It holds 100 conversations with Claude, so ask before running it. `ANSWERS_RUNS=1 ANSWERS_ONLY=customers,sales` runs fewer |
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
@@ -57,7 +57,7 @@ Read before starting work:
 - UI uses Mantine components only, except CodeMirror for code editors and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
 - Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. After changing the config, run `make generate` and add the setting to the form in `website/src/charts/form/`; a test fails if a setting has no field.
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
-- Everything Glint says about a chart's numbers, such as a trend or an expected range, is worked out in `analysis/`, never again in Go or TypeScript. It gives no opinion: values are different, increasing, or decreasing, never good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the false alarms within the limits in `docs/specs/20261223142220-analyze-charts.md`.
+- Everything Glint says about a chart's numbers, such as a trend line or a range, is worked out in `analysis/`, never again in Go or TypeScript. It gives numbers and says how to read them, and draws no conclusions: never that values are increasing, unusual, or good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the ranges within the limits in `docs/specs/20261225115311-simpler-analyze.md`. When a chart can't draw a line from Analyze, only the Analyze tab says so: never warn on the chart.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
 - Made-up chart data and examples live only in `website/src/charts/samples/`. The gallery at `/playground/charts`, the tests, and the screenshots all use them, and a test fails if a type of chart has no example.

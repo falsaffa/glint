@@ -5,7 +5,7 @@ pub const HOUR: i64 = 3_600_000;
 pub const DAY: i64 = 24 * HOUR;
 
 /// Days since 1970-01-01.
-pub fn days(year: i64, month: i64, day: i64) -> i64 {
+fn days(year: i64, month: i64, day: i64) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
     let of_era = y - era * 400;
@@ -26,9 +26,11 @@ pub fn date(days: i64) -> (i64, i64, i64) {
     (y, month, of_year - (153 * shifted + 2) / 5 + 1)
 }
 
-/// 1 for Monday to 7 for Sunday.
-pub fn weekday(days: i64) -> i64 {
-    (days + 3).rem_euclid(7) + 1
+/// The time some months after another.
+pub fn months_after(time: i64, months: i64) -> i64 {
+    let (year, month, day) = date(time.div_euclid(DAY));
+    let months = year * 12 + month - 1 + months;
+    days(months.div_euclid(12), months.rem_euclid(12) + 1, day) * DAY + time.rem_euclid(DAY)
 }
 
 /// Reads a date or timestamp as milliseconds since 1970, or nothing if it isn't one.
@@ -95,14 +97,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn counts_days_from_1970() {
+        // As Postgres does, with '2026-12-25'::date - '1970-01-01'::date.
+        for (date, count) in [((1970, 1, 1), 0), ((1969, 12, 31), -1), ((2000, 3, 1), 11_017), ((2026, 12, 25), 20_812)]
+        {
+            assert_eq!(days(date.0, date.1, date.2), count);
+        }
+    }
+
+    #[test]
     fn dates_go_there_and_back() {
         for day in (-800_000..800_000).step_by(37) {
             let (y, m, d) = date(day);
             assert_eq!(days(y, m, d), day);
         }
-        assert_eq!(date(0), (1970, 1, 1));
-        assert_eq!(weekday(days(2026, 12, 23)), 3);
-        assert_eq!(weekday(days(2026, 12, 27)), 7);
+        let start = parse("2026-11-01 14:00").unwrap();
+        assert_eq!(write(start, true), "2026-11-01T14:00");
+        assert_eq!(write(months_after(start, 3), true), "2027-02-01T14:00");
+        assert_eq!(write(months_after(start, -11), false), "2025-12-01");
     }
 
     #[test]
@@ -116,6 +128,5 @@ mod tests {
         {
             assert_eq!(parse(bad), None, "{bad}");
         }
-        assert_eq!(write(day + 14 * HOUR, true), "2026-03-01T14:00");
     }
 }

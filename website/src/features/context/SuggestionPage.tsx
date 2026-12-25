@@ -12,7 +12,6 @@ import {
   type GetSuggestionResponse,
   type ListAffectedChartsResponse,
 } from '../../gen/glint/v1/suggestion_pb';
-import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { Compare } from './Compare';
 import { namesOf, writtenDate } from './entries';
@@ -31,7 +30,6 @@ export function SuggestionPage() {
   /** Goes up to open it again, after it's decided on or its entry changed. */
   const [round, setRound] = useState(0);
   // For the charts' time zones.
-  useConnections();
 
   useEffect(() => {
     const opening = new AbortController();

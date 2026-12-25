@@ -28,7 +28,7 @@ generate: ## Regenerate code and MCP tools from proto/, the JSON Schema for char
 	cd website && npx vitest run src/charts/schema.test.ts src/charts/analyze/analyze.test.ts --update
 	cp schemas/chart-config.v1.json backend/internal/mcpserver/chart-config.v1.json
 
-analysis-accuracy: ## Measure how often the chart analysis is right, on made-up charts
+analysis-accuracy: ## Measure how often Analyze's range holds the next value, on made-up charts
 	./scripts/build-analysis.sh measure
 
 answers: e2e-build ## Measure how much context helps Claude answer right, in 100 conversations, which cost money or count towards a plan

@@ -42,7 +42,6 @@ const (
 type Runner interface {
 	charts.TargetFinder
 	charts.ValueLister
-	charts.Clock
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
 }
 
@@ -351,7 +350,7 @@ func (s *Service) ShowDashboardChart(ctx context.Context, req *connect.Request[g
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	shown, err := charts.Shown(ctx, s.Runner, c.ConnectionID, c.Title, c.Config, result, colors, link)
+	shown, err := charts.Shown(ctx, c.Title, c.Config, result, colors, link)
 	if err != nil {
 		return nil, fail(action, err)
 	}

@@ -4,56 +4,33 @@ package glint.v1;
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
-// What Glint works out from a chart's values, the same as its Analyze tab
-// shows. It says what's different, higher, lower, increasing, or decreasing,
-// and never whether that's good or bad.
+// The numbers behind a chart, the same as its Analyze tab shows. They draw no
+// conclusions: whether a trend is real, or a value is unusual, is for the
+// reader to judge.
 //
 // AI apps read the names of these fields and values but not their comments, so
 // the names have to explain themselves.
-//
-// Dates are as "2026-12-01", or "2026-12-01T14:00" for hourly values. Amounts
-// for a week or month are averages for each value in it, such as for each day.
 message ChartAnalysis {
   // The series that was analyzed.
   AnalyzedSeries series = 1;
   // The series the chart has, with each group of a split one apart. At most
   // 100, and all_series_count says how many there are. Glint doesn't add them up.
   repeated AnalyzedSeries all_series = 2;
-  int32 all_series_count = 19;
-  // How sure Glint had to be before calling something different, increasing, or
-  // decreasing: 90, 95, or 99 percent.
-  int32 confidence_percent = 3;
-  // How dates without a row were counted.
-  MissingDates missing_dates = 4;
-  // What each value is for.
-  ValueStep one_value_per = 5;
-  // Why there's nothing to say about change over time, if there isn't. There's
-  // at most a summary then.
-  CannotTell cannot_tell = 6;
-  ValueSummary summary = 7;
-  // The last 7 days, or the latest week or month when there's one value for
-  // each, compared with what the rest of the chart leads to expect.
-  ComparedPeriod latest_period = 8;
-  // The latest single value. One that isn't over yet is left out.
-  ComparedValue latest_value = 9;
-  ValueTrend trend = 10;
-  // Set if values moved to a new level partway through, and stayed there.
-  LastingChange lasting_change = 11;
-  // Only patterns that pass a strict test.
-  repeated ValuePattern patterns = 12;
-  // How many single values were compared with their expected range. Unset when
-  // they're too small to be judged one by one.
-  int32 values_compared = 13;
-  // How many of those would be outside their range by chance alone, on a chart
-  // where nothing is happening.
-  double outside_expected_by_chance = 14;
-  // The values outside their expected range, oldest first.
-  repeated ComparedValue values_outside_expected = 15;
-  // The latest whole calendar weeks and months, newest first, at most 12 of each.
-  repeated ComparedPeriod weeks = 16;
-  repeated ComparedPeriod months = 17;
-  // What was left out, or counted in a special way.
-  repeated AnalysisNote notes = 18;
+  int32 all_series_count = 3;
+  // Why there are no numbers at all, if there aren't.
+  CannotAnalyzeReason cannot_analyze = 4;
+  // What was left out, or may be missing.
+  repeated AnalysisNote notes = 5;
+  ValueSummary summary = 6;
+  // What the X axis holds. A trend line needs dates or numbers.
+  XAxisValues x_axis_holds = 7;
+  // The straight line closest to the values. Unset with fewer than two, or when
+  // the X axis holds names, which have no order to follow.
+  TrendLine trend_line = 8;
+  // Unset with fewer than three values.
+  ValueRange range = 9;
+  // The values outside the range, in order.
+  repeated ValueOutsideRange values_outside_range = 10;
 }
 
 message AnalyzedSeries {
@@ -65,219 +42,109 @@ message AnalyzedSeries {
   optional string group = 3;
 }
 
-enum MissingDates {
-  // As the chart says, or left out.
-  MISSING_DATES_UNSPECIFIED = 0;
-  // Dates without a row are left out.
-  MISSING_DATES_LEFT_OUT = 1;
-  // Dates without a row count as 0.
-  MISSING_DATES_COUNTED_AS_ZERO = 2;
-}
-
-enum ValueStep {
-  VALUE_STEP_UNSPECIFIED = 0;
-  VALUE_STEP_HOUR = 1;
-  VALUE_STEP_DAY = 2;
-  VALUE_STEP_WEEK = 3;
-  VALUE_STEP_MONTH = 4;
-}
-
-// CannotTell says why values can't be compared over time.
-message CannotTell {
-  CannotTellReason reason = 1;
-  // The date with several values.
-  string date = 2;
-  // How much history there is and how much it takes, in days, weeks, or months.
-  int32 history_have = 3;
-  int32 history_need = 4;
-  // How many dates have no row, of how many.
-  int32 dates_missing = 5;
-  int32 dates_total = 6;
-}
-
-enum CannotTellReason {
-  CANNOT_TELL_REASON_UNSPECIFIED = 0;
-  CANNOT_TELL_REASON_NOT_A_BAR_OR_LINE_CHART = 1;
+enum CannotAnalyzeReason {
+  CANNOT_ANALYZE_REASON_UNSPECIFIED = 0;
+  CANNOT_ANALYZE_REASON_NOT_A_BAR_OR_LINE_CHART = 1;
   // The chart names a column that the results don't have, or have twice.
-  CANNOT_TELL_REASON_COLUMN_NOT_IN_RESULTS = 2;
+  CANNOT_ANALYZE_REASON_COLUMN_NOT_IN_RESULTS = 2;
   // all_series has those that are.
-  CANNOT_TELL_REASON_SERIES_NOT_IN_RESULTS = 3;
-  CANNOT_TELL_REASON_VALUES_ARE_NOT_NUMBERS = 4;
-  CANNOT_TELL_REASON_NO_VALUES = 5;
-  CANNOT_TELL_REASON_X_AXIS_HAS_NO_DATES = 6;
-  CANNOT_TELL_REASON_UNREADABLE_DATE = 7;
-  // The SQL should add them up, so that each date has one.
-  CANNOT_TELL_REASON_SEVERAL_VALUES_FOR_ONE_DATE = 8;
-  // Such as with a row for each order. The SQL should group them by day.
-  CANNOT_TELL_REASON_DATES_ARE_UNEVEN = 9;
-  // The query has more rows than Glint loads.
-  CANNOT_TELL_REASON_RESULTS_WERE_CUT_OFF = 10;
-  CANNOT_TELL_REASON_MOST_DATES_HAVE_NO_ROW = 11;
-  CANNOT_TELL_REASON_NOT_ENOUGH_HISTORY = 12;
-  CANNOT_TELL_REASON_ALL_VALUES_ARE_THE_SAME = 13;
-  // Each value mostly follows from the one before it, as an account balance does.
-  CANNOT_TELL_REASON_VALUES_HAVE_NO_USUAL_LEVEL = 14;
+  CANNOT_ANALYZE_REASON_SERIES_NOT_IN_RESULTS = 3;
+  CANNOT_ANALYZE_REASON_VALUES_ARE_NOT_NUMBERS = 4;
+  CANNOT_ANALYZE_REASON_NO_VALUES = 5;
+}
+
+enum XAxisValues {
+  X_AXIS_VALUES_UNSPECIFIED = 0;
+  X_AXIS_VALUES_DATES = 1;
+  X_AXIS_VALUES_NUMBERS = 2;
+  X_AXIS_VALUES_NAMES = 3;
 }
 
 message ValueSummary {
   int32 count = 1;
   double average = 2;
   double median = 3;
-  ValueAt lowest = 4;
-  ValueAt highest = 5;
-  // Half of the values are between these.
-  double middle_half_low = 6;
-  double middle_half_high = 7;
-  // Whether a few large or small values pull the average away from the median,
-  // which then says more about a typical value.
-  bool average_pulled_by_few_values = 8;
+  // Those asked for, or kept on the chart, from the lowest.
+  repeated ValuePercentile percentiles = 4;
+  ValueAt lowest = 5;
+  ValueAt highest = 6;
+  // Of a sample. Unset for a single value.
+  optional double standard_deviation = 7;
+}
+
+message ValuePercentile {
+  // Such as 25, for the value that 25% are at or below.
+  double percent = 1;
+  double value = 2;
 }
 
 message ValueAt {
   double value = 1;
-  // A date, or whatever the X axis holds. Unset for null.
+  // What the X axis holds there, as the database prints it. Unset for null.
   optional string at = 2;
 }
 
-// Comparison is where a value is, compared with its expected range.
-enum Comparison {
-  COMPARISON_UNSPECIFIED = 0;
-  // Inside the range. Differences this small are ordinary.
-  COMPARISON_AS_EXPECTED = 1;
-  COMPARISON_HIGHER_THAN_EXPECTED = 2;
-  COMPARISON_LOWER_THAN_EXPECTED = 3;
+message TrendLine {
+  // The line at the first value, and at the last.
+  double start = 1;
+  double end = 2;
+  // From the start to the end, such as 4 for 4%. Unset when values or the line
+  // are negative.
+  optional double percent_from_start_to_end = 3;
+  double slope = 4;
+  SlopePer slope_per = 5;
+  // How much of the values' ups and downs the line accounts for, from 0 to 1.
+  // Unset when every value is the same.
+  optional double r_squared = 6;
+  // What R² is on average for this many values with no trend at all.
+  double r_squared_by_chance = 7;
 }
 
-message ComparedPeriod {
-  // The dates of its first and last values.
-  string from = 1;
-  string to = 2;
-  Comparison comparison = 3;
-  double average = 4;
-  // What it would normally be, given the level, trend, and patterns.
-  double expected = 5;
-  // The expected range, at the confidence.
-  double expected_low = 6;
-  double expected_high = 7;
-  // How often chance alone would put it at least this far from what's expected.
-  double p_value = 8;
-  // How many values it has, and how many it would have with none missing.
-  int32 values = 9;
-  int32 values_if_complete = 10;
+enum SlopePer {
+  SLOPE_PER_UNSPECIFIED = 0;
+  SLOPE_PER_HOUR = 1;
+  SLOPE_PER_DAY = 2;
+  // For an X axis of numbers.
+  SLOPE_PER_ONE_ON_X = 3;
 }
 
-message ComparedValue {
-  string date = 1;
+// ValueRange is a band around the trend line, or around the average without
+// one, that is wide enough to hold about as many values as it was asked to.
+message ValueRange {
+  // 90, 95, or 99.
+  int32 meant_to_hold_percent = 1;
+  // How far it reaches either way, in the middle of the chart. It's a little
+  // wider toward the ends.
+  double width_either_way = 2;
+  // The same in percent of the average. Unset when values are negative.
+  optional double width_percent_of_average = 3;
+  // How many of the values are inside, of summary.count.
+  int32 values_inside = 4;
+}
+
+message ValueOutsideRange {
+  // What the X axis holds there, as the database prints it. Unset for null.
+  optional string at = 1;
   double value = 2;
-  // Unset, with the range, when values are too small to be judged one by one.
-  Comparison comparison = 3;
-  double expected = 4;
-  optional double expected_low = 5;
-  optional double expected_high = 6;
-  // So far outside the range that chance hardly explains it.
-  bool far_outside = 7;
-  // Whether it stands for a date without a row, counted as 0.
-  bool date_had_no_row = 8;
-}
-
-message ValueTrend {
-  TrendDirection direction = 1;
-  // What the rates below are for.
-  RatePeriod rate_per = 2;
-  EstimatedRange amount = 3;
-  // The same in percent, such as 4 for 4%. Unset for values that can be negative.
-  EstimatedRange percent = 4;
-  // From the start of the chart to its end, in percent.
-  EstimatedRange percent_over_whole_chart = 5;
-  // How often chance alone looks like at least this much of a trend.
-  double p_value = 6;
-}
-
-enum TrendDirection {
-  TREND_DIRECTION_UNSPECIFIED = 0;
-  TREND_DIRECTION_INCREASING = 1;
-  TREND_DIRECTION_DECREASING = 2;
-  // Any trend that fits the values is small.
-  TREND_DIRECTION_STEADY = 3;
-  // Values vary too much to tell. A trend either way could fit them.
-  TREND_DIRECTION_NO_CLEAR_TREND = 4;
-}
-
-enum RatePeriod {
-  RATE_PERIOD_UNSPECIFIED = 0;
-  RATE_PERIOD_WEEK = 1;
-  RATE_PERIOD_MONTH = 2;
-  RATE_PERIOD_YEAR = 3;
-}
-
-// EstimatedRange is the best estimate, and the range it could be in at the
-// confidence.
-message EstimatedRange {
-  double estimate = 1;
-  double low = 2;
-  double high = 3;
-}
-
-message LastingChange {
-  // About when it was: the first date at the new level.
-  string since_about = 1;
-  double level_before = 2;
-  double level_after = 3;
-  // Unset for values that can be negative.
-  optional double percent = 4;
-}
-
-message ValuePattern {
-  PatternKind kind = 1;
-  repeated PatternPart parts = 2;
-}
-
-enum PatternKind {
-  PATTERN_KIND_UNSPECIFIED = 0;
-  PATTERN_KIND_DAY_OF_WEEK = 1;
-  PATTERN_KIND_HOUR_OF_DAY = 2;
-  // Days 1 to 7, 8 to 14, and so on.
-  PATTERN_KIND_WEEK_OF_MONTH = 3;
-  PATTERN_KIND_MONTH_OF_YEAR = 4;
-  PATTERN_KIND_QUARTER_OF_YEAR = 5;
-}
-
-message PatternPart {
-  // Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
-  string part = 1;
-  // How far its average is from the average of all the parts, which count the
-  // same. Trends and unusual values are evened out first.
-  double amount_from_average = 2;
-  // Unset for values that can be negative.
-  optional double percent_from_average = 3;
+  // The range there.
+  double range_low = 3;
+  double range_high = 4;
 }
 
 message AnalysisNote {
   AnalysisNoteKind kind = 1;
-  // The date it's about.
-  string date = 2;
-  // How many it's about, of how many.
-  int32 count = 3;
-  int32 total = 4;
-  // The day of the week it's about, such as "Sunday".
-  string weekday = 5;
+  // How many values it's about.
+  int32 count = 2;
+  // Where the value it's about is on the X axis.
+  optional string at = 3;
 }
 
 enum AnalysisNoteKind {
   ANALYSIS_NOTE_KIND_UNSPECIFIED = 0;
-  // Such as today, or this month.
-  ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT = 1;
-  // The query's dates may have cut the first week or month short.
-  ANALYSIS_NOTE_KIND_FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT = 2;
-  ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_LEFT_OUT = 3;
-  ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_COUNTED_AS_ZERO = 4;
-  ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT = 5;
-  ANALYSIS_NOTE_KIND_WEEKDAY_NEVER_HAS_A_ROW = 6;
+  // Rows without a value aren't counted.
+  ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT = 1;
+  // As the chart or the request asks, such as for a day that isn't over.
+  ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT = 2;
   // The numbers are only for the rows that were loaded.
-  ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF = 7;
-  ANALYSIS_NOTE_KIND_ONLY_LATEST_VALUES_COMPARED = 8;
-  // Counts this small vary a lot by chance.
-  ANALYSIS_NOTE_KIND_COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES = 9;
-  // A yearly peak can look like a trend or a change.
-  ANALYSIS_NOTE_KIND_UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN = 10;
+  ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF = 3;
 }

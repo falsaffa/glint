@@ -7,7 +7,6 @@ import type { ChartConfig } from '../../charts/config';
 import { upgradeConfig } from '../../charts/upgrade';
 import { validateConfig, type Checked } from '../../charts/validate';
 import { DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
-import { useAppSelector } from '../../store';
 import type { ChartRun, DashboardChart } from './dashboardSlice';
 import type { Handles } from './DashboardGrid';
 
@@ -173,7 +172,6 @@ interface BodyProps {
 }
 
 function Body({ title, config, run, connectionId }: BodyProps) {
-  const timeZone = useAppSelector((state) => state.connections.items?.find(({ id }) => id === connectionId)?.timeZone);
   if (!config.ok) {
     return <ChartProblems problems={config.problems} />;
   }
@@ -209,5 +207,5 @@ function Body({ title, config, run, connectionId }: BodyProps) {
       </Center>
     );
   }
-  return <Chart config={config.value} data={run.result} height="fill" minHeight={0} timeZone={timeZone} />;
+  return <Chart config={config.value} data={run.result} height="fill" minHeight={0} />;
 }

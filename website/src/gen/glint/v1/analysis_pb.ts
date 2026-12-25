@@ -10,18 +10,15 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/analysis.proto.
  */
 export const file_glint_v1_analysis: GenFile = /*@__PURE__*/
-  fileDesc("ChdnbGludC92MS9hbmFseXNpcy5wcm90bxIIZ2xpbnQudjEinQYKDUNoYXJ0QW5hbHlzaXMSKAoGc2VyaWVzGAEgASgLMhguZ2xpbnQudjEuQW5hbHl6ZWRTZXJpZXMSLAoKYWxsX3NlcmllcxgCIAMoCzIYLmdsaW50LnYxLkFuYWx5emVkU2VyaWVzEhgKEGFsbF9zZXJpZXNfY291bnQYEyABKAUSGgoSY29uZmlkZW5jZV9wZXJjZW50GAMgASgFEi0KDW1pc3NpbmdfZGF0ZXMYBCABKA4yFi5nbGludC52MS5NaXNzaW5nRGF0ZXMSKgoNb25lX3ZhbHVlX3BlchgFIAEoDjITLmdsaW50LnYxLlZhbHVlU3RlcBIpCgtjYW5ub3RfdGVsbBgGIAEoCzIULmdsaW50LnYxLkNhbm5vdFRlbGwSJwoHc3VtbWFyeRgHIAEoCzIWLmdsaW50LnYxLlZhbHVlU3VtbWFyeRIvCg1sYXRlc3RfcGVyaW9kGAggASgLMhguZ2xpbnQudjEuQ29tcGFyZWRQZXJpb2QSLQoMbGF0ZXN0X3ZhbHVlGAkgASgLMhcuZ2xpbnQudjEuQ29tcGFyZWRWYWx1ZRIjCgV0cmVuZBgKIAEoCzIULmdsaW50LnYxLlZhbHVlVHJlbmQSLwoObGFzdGluZ19jaGFuZ2UYCyABKAsyFy5nbGludC52MS5MYXN0aW5nQ2hhbmdlEigKCHBhdHRlcm5zGAwgAygLMhYuZ2xpbnQudjEuVmFsdWVQYXR0ZXJuEhcKD3ZhbHVlc19jb21wYXJlZBgNIAEoBRIiChpvdXRzaWRlX2V4cGVjdGVkX2J5X2NoYW5jZRgOIAEoARI4Chd2YWx1ZXNfb3V0c2lkZV9leHBlY3RlZBgPIAMoCzIXLmdsaW50LnYxLkNvbXBhcmVkVmFsdWUSJwoFd2Vla3MYECADKAsyGC5nbGludC52MS5Db21wYXJlZFBlcmlvZBIoCgZtb250aHMYESADKAsyGC5nbGludC52MS5Db21wYXJlZFBlcmlvZBIlCgVub3RlcxgSIAMoCzIWLmdsaW50LnYxLkFuYWx5c2lzTm90ZSJNCg5BbmFseXplZFNlcmllcxINCgVpbmRleBgBIAEoBRIOCgZjb2x1bW4YAiABKAkSEgoFZ3JvdXAYAyABKAlIAIgBAUIICgZfZ3JvdXAingEKCkNhbm5vdFRlbGwSKgoGcmVhc29uGAEgASgOMhouZ2xpbnQudjEuQ2Fubm90VGVsbFJlYXNvbhIMCgRkYXRlGAIgASgJEhQKDGhpc3RvcnlfaGF2ZRgDIAEoBRIUCgxoaXN0b3J5X25lZWQYBCABKAUSFQoNZGF0ZXNfbWlzc2luZxgFIAEoBRITCgtkYXRlc190b3RhbBgGIAEoBSLeAQoMVmFsdWVTdW1tYXJ5Eg0KBWNvdW50GAEgASgFEg8KB2F2ZXJhZ2UYAiABKAESDgoGbWVkaWFuGAMgASgBEiEKBmxvd2VzdBgEIAEoCzIRLmdsaW50LnYxLlZhbHVlQXQSIgoHaGlnaGVzdBgFIAEoCzIRLmdsaW50LnYxLlZhbHVlQXQSFwoPbWlkZGxlX2hhbGZfbG93GAYgASgBEhgKEG1pZGRsZV9oYWxmX2hpZ2gYByABKAESJAocYXZlcmFnZV9wdWxsZWRfYnlfZmV3X3ZhbHVlcxgIIAEoCCIwCgdWYWx1ZUF0Eg0KBXZhbHVlGAEgASgBEg8KAmF0GAIgASgJSACIAQFCBQoDX2F0IuEBCg5Db21wYXJlZFBlcmlvZBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEigKCmNvbXBhcmlzb24YAyABKA4yFC5nbGludC52MS5Db21wYXJpc29uEg8KB2F2ZXJhZ2UYBCABKAESEAoIZXhwZWN0ZWQYBSABKAESFAoMZXhwZWN0ZWRfbG93GAYgASgBEhUKDWV4cGVjdGVkX2hpZ2gYByABKAESDwoHcF92YWx1ZRgIIAEoARIOCgZ2YWx1ZXMYCSABKAUSGgoSdmFsdWVzX2lmX2NvbXBsZXRlGAogASgFIvABCg1Db21wYXJlZFZhbHVlEgwKBGRhdGUYASABKAkSDQoFdmFsdWUYAiABKAESKAoKY29tcGFyaXNvbhgDIAEoDjIULmdsaW50LnYxLkNvbXBhcmlzb24SEAoIZXhwZWN0ZWQYBCABKAESGQoMZXhwZWN0ZWRfbG93GAUgASgBSACIAQESGgoNZXhwZWN0ZWRfaGlnaBgGIAEoAUgBiAEBEhMKC2Zhcl9vdXRzaWRlGAcgASgIEhcKD2RhdGVfaGFkX25vX3JvdxgIIAEoCEIPCg1fZXhwZWN0ZWRfbG93QhAKDl9leHBlY3RlZF9oaWdoIoMCCgpWYWx1ZVRyZW5kEisKCWRpcmVjdGlvbhgBIAEoDjIYLmdsaW50LnYxLlRyZW5kRGlyZWN0aW9uEiYKCHJhdGVfcGVyGAIgASgOMhQuZ2xpbnQudjEuUmF0ZVBlcmlvZBIoCgZhbW91bnQYAyABKAsyGC5nbGludC52MS5Fc3RpbWF0ZWRSYW5nZRIpCgdwZXJjZW50GAQgASgLMhguZ2xpbnQudjEuRXN0aW1hdGVkUmFuZ2USOgoYcGVyY2VudF9vdmVyX3dob2xlX2NoYXJ0GAUgASgLMhguZ2xpbnQudjEuRXN0aW1hdGVkUmFuZ2USDwoHcF92YWx1ZRgGIAEoASI9Cg5Fc3RpbWF0ZWRSYW5nZRIQCghlc3RpbWF0ZRgBIAEoARILCgNsb3cYAiABKAESDAoEaGlnaBgDIAEoASJxCg1MYXN0aW5nQ2hhbmdlEhMKC3NpbmNlX2Fib3V0GAEgASgJEhQKDGxldmVsX2JlZm9yZRgCIAEoARITCgtsZXZlbF9hZnRlchgDIAEoARIUCgdwZXJjZW50GAQgASgBSACIAQFCCgoIX3BlcmNlbnQiWQoMVmFsdWVQYXR0ZXJuEiMKBGtpbmQYASABKA4yFS5nbGludC52MS5QYXR0ZXJuS2luZBIkCgVwYXJ0cxgCIAMoCzIVLmdsaW50LnYxLlBhdHRlcm5QYXJ0InQKC1BhdHRlcm5QYXJ0EgwKBHBhcnQYASABKAkSGwoTYW1vdW50X2Zyb21fYXZlcmFnZRgCIAEoARIhChRwZXJjZW50X2Zyb21fYXZlcmFnZRgDIAEoAUgAiAEBQhcKFV9wZXJjZW50X2Zyb21fYXZlcmFnZSJ1CgxBbmFseXNpc05vdGUSKAoEa2luZBgBIAEoDjIaLmdsaW50LnYxLkFuYWx5c2lzTm90ZUtpbmQSDAoEZGF0ZRgCIAEoCRINCgVjb3VudBgDIAEoBRINCgV0b3RhbBgEIAEoBRIPCgd3ZWVrZGF5GAUgASgJKmwKDE1pc3NpbmdEYXRlcxIdChlNSVNTSU5HX0RBVEVTX1VOU1BFQ0lGSUVEEAASGgoWTUlTU0lOR19EQVRFU19MRUZUX09VVBABEiEKHU1JU1NJTkdfREFURVNfQ09VTlRFRF9BU19aRVJPEAIqewoJVmFsdWVTdGVwEhoKFlZBTFVFX1NURVBfVU5TUEVDSUZJRUQQABITCg9WQUxVRV9TVEVQX0hPVVIQARISCg5WQUxVRV9TVEVQX0RBWRACEhMKD1ZBTFVFX1NURVBfV0VFSxADEhQKEFZBTFVFX1NURVBfTU9OVEgQBCquBQoQQ2Fubm90VGVsbFJlYXNvbhIiCh5DQU5OT1RfVEVMTF9SRUFTT05fVU5TUEVDSUZJRUQQABIuCipDQU5OT1RfVEVMTF9SRUFTT05fTk9UX0FfQkFSX09SX0xJTkVfQ0hBUlQQARIsCihDQU5OT1RfVEVMTF9SRUFTT05fQ09MVU1OX05PVF9JTl9SRVNVTFRTEAISLAooQ0FOTk9UX1RFTExfUkVBU09OX1NFUklFU19OT1RfSU5fUkVTVUxUUxADEi0KKUNBTk5PVF9URUxMX1JFQVNPTl9WQUxVRVNfQVJFX05PVF9OVU1CRVJTEAQSIAocQ0FOTk9UX1RFTExfUkVBU09OX05PX1ZBTFVFUxAFEioKJkNBTk5PVF9URUxMX1JFQVNPTl9YX0FYSVNfSEFTX05PX0RBVEVTEAYSJgoiQ0FOTk9UX1RFTExfUkVBU09OX1VOUkVBREFCTEVfREFURRAHEjIKLkNBTk5PVF9URUxMX1JFQVNPTl9TRVZFUkFMX1ZBTFVFU19GT1JfT05FX0RBVEUQCBInCiNDQU5OT1RfVEVMTF9SRUFTT05fREFURVNfQVJFX1VORVZFThAJEisKJ0NBTk5PVF9URUxMX1JFQVNPTl9SRVNVTFRTX1dFUkVfQ1VUX09GRhAKEi0KKUNBTk5PVF9URUxMX1JFQVNPTl9NT1NUX0RBVEVTX0hBVkVfTk9fUk9XEAsSKQolQ0FOTk9UX1RFTExfUkVBU09OX05PVF9FTk9VR0hfSElTVE9SWRAMEi4KKkNBTk5PVF9URUxMX1JFQVNPTl9BTExfVkFMVUVTX0FSRV9USEVfU0FNRRANEjEKLUNBTk5PVF9URUxMX1JFQVNPTl9WQUxVRVNfSEFWRV9OT19VU1VBTF9MRVZFTBAOKo0BCgpDb21wYXJpc29uEhoKFkNPTVBBUklTT05fVU5TUEVDSUZJRUQQABIaChZDT01QQVJJU09OX0FTX0VYUEVDVEVEEAESIwofQ09NUEFSSVNPTl9ISUdIRVJfVEhBTl9FWFBFQ1RFRBACEiIKHkNPTVBBUklTT05fTE9XRVJfVEhBTl9FWFBFQ1RFRBADKrEBCg5UcmVuZERpcmVjdGlvbhIfChtUUkVORF9ESVJFQ1RJT05fVU5TUEVDSUZJRUQQABIeChpUUkVORF9ESVJFQ1RJT05fSU5DUkVBU0lORxABEh4KGlRSRU5EX0RJUkVDVElPTl9ERUNSRUFTSU5HEAISGgoWVFJFTkRfRElSRUNUSU9OX1NURUFEWRADEiIKHlRSRU5EX0RJUkVDVElPTl9OT19DTEVBUl9UUkVORBAEKmwKClJhdGVQZXJpb2QSGwoXUkFURV9QRVJJT0RfVU5TUEVDSUZJRUQQABIUChBSQVRFX1BFUklPRF9XRUVLEAESFQoRUkFURV9QRVJJT0RfTU9OVEgQAhIUChBSQVRFX1BFUklPRF9ZRUFSEAMqyQEKC1BhdHRlcm5LaW5kEhwKGFBBVFRFUk5fS0lORF9VTlNQRUNJRklFRBAAEhwKGFBBVFRFUk5fS0lORF9EQVlfT0ZfV0VFSxABEhwKGFBBVFRFUk5fS0lORF9IT1VSX09GX0RBWRACEh4KGlBBVFRFUk5fS0lORF9XRUVLX09GX01PTlRIEAMSHgoaUEFUVEVSTl9LSU5EX01PTlRIX09GX1lFQVIQBBIgChxQQVRURVJOX0tJTkRfUVVBUlRFUl9PRl9ZRUFSEAUqywQKEEFuYWx5c2lzTm90ZUtpbmQSIgoeQU5BTFlTSVNfTk9URV9LSU5EX1VOU1BFQ0lGSUVEEAASLworQU5BTFlTSVNfTk9URV9LSU5EX1VORklOSVNIRURfREFURV9MRUZUX09VVBABEjoKNkFOQUxZU0lTX05PVEVfS0lORF9GSVJTVF9EQVRFX01BWUJFX0NVVF9TSE9SVF9MRUZUX09VVBACEjIKLkFOQUxZU0lTX05PVEVfS0lORF9EQVRFU19XSVRIT1VUX1JPV1NfTEVGVF9PVVQQAxI5CjVBTkFMWVNJU19OT1RFX0tJTkRfREFURVNfV0lUSE9VVF9ST1dTX0NPVU5URURfQVNfWkVSTxAEEiUKIUFOQUxZU0lTX05PVEVfS0lORF9OVUxMU19MRUZUX09VVBAFEi4KKkFOQUxZU0lTX05PVEVfS0lORF9XRUVLREFZX05FVkVSX0hBU19BX1JPVxAGEisKJ0FOQUxZU0lTX05PVEVfS0lORF9SRVNVTFRTX1dFUkVfQ1VUX09GRhAHEjIKLkFOQUxZU0lTX05PVEVfS0lORF9PTkxZX0xBVEVTVF9WQUxVRVNfQ09NUEFSRUQQCBI+CjpBTkFMWVNJU19OT1RFX0tJTkRfQ09VTlRTX1RPT19TTUFMTF9UT19KVURHRV9TSU5HTEVfVkFMVUVTEAkSPwo7QU5BTFlTSVNfTk9URV9LSU5EX1VOREVSX0FfWUVBUl9TT19ZRUFSTFlfUEVBS1NfQVJFX1VOS05PV04QCkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw");
+  fileDesc("ChdnbGludC92MS9hbmFseXNpcy5wcm90bxIIZ2xpbnQudjEivgMKDUNoYXJ0QW5hbHlzaXMSKAoGc2VyaWVzGAEgASgLMhguZ2xpbnQudjEuQW5hbHl6ZWRTZXJpZXMSLAoKYWxsX3NlcmllcxgCIAMoCzIYLmdsaW50LnYxLkFuYWx5emVkU2VyaWVzEhgKEGFsbF9zZXJpZXNfY291bnQYAyABKAUSNQoOY2Fubm90X2FuYWx5emUYBCABKA4yHS5nbGludC52MS5DYW5ub3RBbmFseXplUmVhc29uEiUKBW5vdGVzGAUgAygLMhYuZ2xpbnQudjEuQW5hbHlzaXNOb3RlEicKB3N1bW1hcnkYBiABKAsyFi5nbGludC52MS5WYWx1ZVN1bW1hcnkSKwoMeF9heGlzX2hvbGRzGAcgASgOMhUuZ2xpbnQudjEuWEF4aXNWYWx1ZXMSJwoKdHJlbmRfbGluZRgIIAEoCzITLmdsaW50LnYxLlRyZW5kTGluZRIjCgVyYW5nZRgJIAEoCzIULmdsaW50LnYxLlZhbHVlUmFuZ2USOQoUdmFsdWVzX291dHNpZGVfcmFuZ2UYCiADKAsyGy5nbGludC52MS5WYWx1ZU91dHNpZGVSYW5nZSJNCg5BbmFseXplZFNlcmllcxINCgVpbmRleBgBIAEoBRIOCgZjb2x1bW4YAiABKAkSEgoFZ3JvdXAYAyABKAlIAIgBAUIICgZfZ3JvdXAi7QEKDFZhbHVlU3VtbWFyeRINCgVjb3VudBgBIAEoBRIPCgdhdmVyYWdlGAIgASgBEg4KBm1lZGlhbhgDIAEoARIuCgtwZXJjZW50aWxlcxgEIAMoCzIZLmdsaW50LnYxLlZhbHVlUGVyY2VudGlsZRIhCgZsb3dlc3QYBSABKAsyES5nbGludC52MS5WYWx1ZUF0EiIKB2hpZ2hlc3QYBiABKAsyES5nbGludC52MS5WYWx1ZUF0Eh8KEnN0YW5kYXJkX2RldmlhdGlvbhgHIAEoAUgAiAEBQhUKE19zdGFuZGFyZF9kZXZpYXRpb24iMQoPVmFsdWVQZXJjZW50aWxlEg8KB3BlcmNlbnQYASABKAESDQoFdmFsdWUYAiABKAEiMAoHVmFsdWVBdBINCgV2YWx1ZRgBIAEoARIPCgJhdBgCIAEoCUgAiAEBQgUKA19hdCLmAQoJVHJlbmRMaW5lEg0KBXN0YXJ0GAEgASgBEgsKA2VuZBgCIAEoARImChlwZXJjZW50X2Zyb21fc3RhcnRfdG9fZW5kGAMgASgBSACIAQESDQoFc2xvcGUYBCABKAESJQoJc2xvcGVfcGVyGAUgASgOMhIuZ2xpbnQudjEuU2xvcGVQZXISFgoJcl9zcXVhcmVkGAYgASgBSAGIAQESGwoTcl9zcXVhcmVkX2J5X2NoYW5jZRgHIAEoAUIcChpfcGVyY2VudF9mcm9tX3N0YXJ0X3RvX2VuZEIMCgpfcl9zcXVhcmVkIqABCgpWYWx1ZVJhbmdlEh0KFW1lYW50X3RvX2hvbGRfcGVyY2VudBgBIAEoBRIYChB3aWR0aF9laXRoZXJfd2F5GAIgASgBEiUKGHdpZHRoX3BlcmNlbnRfb2ZfYXZlcmFnZRgDIAEoAUgAiAEBEhUKDXZhbHVlc19pbnNpZGUYBCABKAVCGwoZX3dpZHRoX3BlcmNlbnRfb2ZfYXZlcmFnZSJhChFWYWx1ZU91dHNpZGVSYW5nZRIPCgJhdBgBIAEoCUgAiAEBEg0KBXZhbHVlGAIgASgBEhEKCXJhbmdlX2xvdxgDIAEoARISCgpyYW5nZV9oaWdoGAQgASgBQgUKA19hdCJfCgxBbmFseXNpc05vdGUSKAoEa2luZBgBIAEoDjIaLmdsaW50LnYxLkFuYWx5c2lzTm90ZUtpbmQSDQoFY291bnQYAiABKAUSDwoCYXQYAyABKAlIAIgBAUIFCgNfYXQqqAIKE0Nhbm5vdEFuYWx5emVSZWFzb24SJQohQ0FOTk9UX0FOQUxZWkVfUkVBU09OX1VOU1BFQ0lGSUVEEAASMQotQ0FOTk9UX0FOQUxZWkVfUkVBU09OX05PVF9BX0JBUl9PUl9MSU5FX0NIQVJUEAESLworQ0FOTk9UX0FOQUxZWkVfUkVBU09OX0NPTFVNTl9OT1RfSU5fUkVTVUxUUxACEi8KK0NBTk5PVF9BTkFMWVpFX1JFQVNPTl9TRVJJRVNfTk9UX0lOX1JFU1VMVFMQAxIwCixDQU5OT1RfQU5BTFlaRV9SRUFTT05fVkFMVUVTX0FSRV9OT1RfTlVNQkVSUxAEEiMKH0NBTk5PVF9BTkFMWVpFX1JFQVNPTl9OT19WQUxVRVMQBSp5CgtYQXhpc1ZhbHVlcxIdChlYX0FYSVNfVkFMVUVTX1VOU1BFQ0lGSUVEEAASFwoTWF9BWElTX1ZBTFVFU19EQVRFUxABEhkKFVhfQVhJU19WQUxVRVNfTlVNQkVSUxACEhcKE1hfQVhJU19WQUxVRVNfTkFNRVMQAypkCghTbG9wZVBlchIZChVTTE9QRV9QRVJfVU5TUEVDSUZJRUQQABISCg5TTE9QRV9QRVJfSE9VUhABEhEKDVNMT1BFX1BFUl9EQVkQAhIWChJTTE9QRV9QRVJfT05FX09OX1gQAyq2AQoQQW5hbHlzaXNOb3RlS2luZBIiCh5BTkFMWVNJU19OT1RFX0tJTkRfVU5TUEVDSUZJRUQQABIlCiFBTkFMWVNJU19OT1RFX0tJTkRfTlVMTFNfTEVGVF9PVVQQARIqCiZBTkFMWVNJU19OT1RFX0tJTkRfTEFTVF9WQUxVRV9MRUZUX09VVBACEisKJ0FOQUxZU0lTX05PVEVfS0lORF9SRVNVTFRTX1dFUkVfQ1VUX09GRhADQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z");
 
 /**
- * What Glint works out from a chart's values, the same as its Analyze tab
- * shows. It says what's different, higher, lower, increasing, or decreasing,
- * and never whether that's good or bad.
+ * The numbers behind a chart, the same as its Analyze tab shows. They draw no
+ * conclusions: whether a trend is real, or a value is unusual, is for the
+ * reader to judge.
  *
  * AI apps read the names of these fields and values but not their comments, so
  * the names have to explain themselves.
- *
- * Dates are as "2026-12-01", or "2026-12-01T14:00" for hourly values. Amounts
- * for a week or month are averages for each value in it, such as for each day.
  *
  * @generated from message glint.v1.ChartAnalysis
  */
@@ -42,120 +39,57 @@ export type ChartAnalysis = Message<"glint.v1.ChartAnalysis"> & {
   allSeries: AnalyzedSeries[];
 
   /**
-   * @generated from field: int32 all_series_count = 19;
+   * @generated from field: int32 all_series_count = 3;
    */
   allSeriesCount: number;
 
   /**
-   * How sure Glint had to be before calling something different, increasing, or
-   * decreasing: 90, 95, or 99 percent.
+   * Why there are no numbers at all, if there aren't.
    *
-   * @generated from field: int32 confidence_percent = 3;
+   * @generated from field: glint.v1.CannotAnalyzeReason cannot_analyze = 4;
    */
-  confidencePercent: number;
+  cannotAnalyze: CannotAnalyzeReason;
 
   /**
-   * How dates without a row were counted.
+   * What was left out, or may be missing.
    *
-   * @generated from field: glint.v1.MissingDates missing_dates = 4;
+   * @generated from field: repeated glint.v1.AnalysisNote notes = 5;
    */
-  missingDates: MissingDates;
+  notes: AnalysisNote[];
 
   /**
-   * What each value is for.
-   *
-   * @generated from field: glint.v1.ValueStep one_value_per = 5;
-   */
-  oneValuePer: ValueStep;
-
-  /**
-   * Why there's nothing to say about change over time, if there isn't. There's
-   * at most a summary then.
-   *
-   * @generated from field: glint.v1.CannotTell cannot_tell = 6;
-   */
-  cannotTell?: CannotTell | undefined;
-
-  /**
-   * @generated from field: glint.v1.ValueSummary summary = 7;
+   * @generated from field: glint.v1.ValueSummary summary = 6;
    */
   summary?: ValueSummary | undefined;
 
   /**
-   * The last 7 days, or the latest week or month when there's one value for
-   * each, compared with what the rest of the chart leads to expect.
+   * What the X axis holds. A trend line needs dates or numbers.
    *
-   * @generated from field: glint.v1.ComparedPeriod latest_period = 8;
+   * @generated from field: glint.v1.XAxisValues x_axis_holds = 7;
    */
-  latestPeriod?: ComparedPeriod | undefined;
+  xAxisHolds: XAxisValues;
 
   /**
-   * The latest single value. One that isn't over yet is left out.
+   * The straight line closest to the values. Unset with fewer than two, or when
+   * the X axis holds names, which have no order to follow.
    *
-   * @generated from field: glint.v1.ComparedValue latest_value = 9;
+   * @generated from field: glint.v1.TrendLine trend_line = 8;
    */
-  latestValue?: ComparedValue | undefined;
+  trendLine?: TrendLine | undefined;
 
   /**
-   * @generated from field: glint.v1.ValueTrend trend = 10;
-   */
-  trend?: ValueTrend | undefined;
-
-  /**
-   * Set if values moved to a new level partway through, and stayed there.
+   * Unset with fewer than three values.
    *
-   * @generated from field: glint.v1.LastingChange lasting_change = 11;
+   * @generated from field: glint.v1.ValueRange range = 9;
    */
-  lastingChange?: LastingChange | undefined;
+  range?: ValueRange | undefined;
 
   /**
-   * Only patterns that pass a strict test.
+   * The values outside the range, in order.
    *
-   * @generated from field: repeated glint.v1.ValuePattern patterns = 12;
+   * @generated from field: repeated glint.v1.ValueOutsideRange values_outside_range = 10;
    */
-  patterns: ValuePattern[];
-
-  /**
-   * How many single values were compared with their expected range. Unset when
-   * they're too small to be judged one by one.
-   *
-   * @generated from field: int32 values_compared = 13;
-   */
-  valuesCompared: number;
-
-  /**
-   * How many of those would be outside their range by chance alone, on a chart
-   * where nothing is happening.
-   *
-   * @generated from field: double outside_expected_by_chance = 14;
-   */
-  outsideExpectedByChance: number;
-
-  /**
-   * The values outside their expected range, oldest first.
-   *
-   * @generated from field: repeated glint.v1.ComparedValue values_outside_expected = 15;
-   */
-  valuesOutsideExpected: ComparedValue[];
-
-  /**
-   * The latest whole calendar weeks and months, newest first, at most 12 of each.
-   *
-   * @generated from field: repeated glint.v1.ComparedPeriod weeks = 16;
-   */
-  weeks: ComparedPeriod[];
-
-  /**
-   * @generated from field: repeated glint.v1.ComparedPeriod months = 17;
-   */
-  months: ComparedPeriod[];
-
-  /**
-   * What was left out, or counted in a special way.
-   *
-   * @generated from field: repeated glint.v1.AnalysisNote notes = 18;
-   */
-  notes: AnalysisNote[];
+  valuesOutsideRange: ValueOutsideRange[];
 };
 
 /**
@@ -199,56 +133,6 @@ export const AnalyzedSeriesSchema: GenMessage<AnalyzedSeries> = /*@__PURE__*/
   messageDesc(file_glint_v1_analysis, 1);
 
 /**
- * CannotTell says why values can't be compared over time.
- *
- * @generated from message glint.v1.CannotTell
- */
-export type CannotTell = Message<"glint.v1.CannotTell"> & {
-  /**
-   * @generated from field: glint.v1.CannotTellReason reason = 1;
-   */
-  reason: CannotTellReason;
-
-  /**
-   * The date with several values.
-   *
-   * @generated from field: string date = 2;
-   */
-  date: string;
-
-  /**
-   * How much history there is and how much it takes, in days, weeks, or months.
-   *
-   * @generated from field: int32 history_have = 3;
-   */
-  historyHave: number;
-
-  /**
-   * @generated from field: int32 history_need = 4;
-   */
-  historyNeed: number;
-
-  /**
-   * How many dates have no row, of how many.
-   *
-   * @generated from field: int32 dates_missing = 5;
-   */
-  datesMissing: number;
-
-  /**
-   * @generated from field: int32 dates_total = 6;
-   */
-  datesTotal: number;
-};
-
-/**
- * Describes the message glint.v1.CannotTell.
- * Use `create(CannotTellSchema)` to create a new message.
- */
-export const CannotTellSchema: GenMessage<CannotTell> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 2);
-
-/**
  * @generated from message glint.v1.ValueSummary
  */
 export type ValueSummary = Message<"glint.v1.ValueSummary"> & {
@@ -268,34 +152,28 @@ export type ValueSummary = Message<"glint.v1.ValueSummary"> & {
   median: number;
 
   /**
-   * @generated from field: glint.v1.ValueAt lowest = 4;
+   * Those asked for, or kept on the chart, from the lowest.
+   *
+   * @generated from field: repeated glint.v1.ValuePercentile percentiles = 4;
+   */
+  percentiles: ValuePercentile[];
+
+  /**
+   * @generated from field: glint.v1.ValueAt lowest = 5;
    */
   lowest?: ValueAt | undefined;
 
   /**
-   * @generated from field: glint.v1.ValueAt highest = 5;
+   * @generated from field: glint.v1.ValueAt highest = 6;
    */
   highest?: ValueAt | undefined;
 
   /**
-   * Half of the values are between these.
+   * Of a sample. Unset for a single value.
    *
-   * @generated from field: double middle_half_low = 6;
+   * @generated from field: optional double standard_deviation = 7;
    */
-  middleHalfLow: number;
-
-  /**
-   * @generated from field: double middle_half_high = 7;
-   */
-  middleHalfHigh: number;
-
-  /**
-   * Whether a few large or small values pull the average away from the median,
-   * which then says more about a typical value.
-   *
-   * @generated from field: bool average_pulled_by_few_values = 8;
-   */
-  averagePulledByFewValues: boolean;
+  standardDeviation?: number | undefined;
 };
 
 /**
@@ -303,6 +181,30 @@ export type ValueSummary = Message<"glint.v1.ValueSummary"> & {
  * Use `create(ValueSummarySchema)` to create a new message.
  */
 export const ValueSummarySchema: GenMessage<ValueSummary> = /*@__PURE__*/
+  messageDesc(file_glint_v1_analysis, 2);
+
+/**
+ * @generated from message glint.v1.ValuePercentile
+ */
+export type ValuePercentile = Message<"glint.v1.ValuePercentile"> & {
+  /**
+   * Such as 25, for the value that 25% are at or below.
+   *
+   * @generated from field: double percent = 1;
+   */
+  percent: number;
+
+  /**
+   * @generated from field: double value = 2;
+   */
+  value: number;
+};
+
+/**
+ * Describes the message glint.v1.ValuePercentile.
+ * Use `create(ValuePercentileSchema)` to create a new message.
+ */
+export const ValuePercentileSchema: GenMessage<ValuePercentile> = /*@__PURE__*/
   messageDesc(file_glint_v1_analysis, 3);
 
 /**
@@ -315,7 +217,7 @@ export type ValueAt = Message<"glint.v1.ValueAt"> & {
   value: number;
 
   /**
-   * A date, or whatever the X axis holds. Unset for null.
+   * What the X axis holds there, as the database prints it. Unset for null.
    *
    * @generated from field: optional string at = 2;
    */
@@ -330,85 +232,116 @@ export const ValueAtSchema: GenMessage<ValueAt> = /*@__PURE__*/
   messageDesc(file_glint_v1_analysis, 4);
 
 /**
- * @generated from message glint.v1.ComparedPeriod
+ * @generated from message glint.v1.TrendLine
  */
-export type ComparedPeriod = Message<"glint.v1.ComparedPeriod"> & {
+export type TrendLine = Message<"glint.v1.TrendLine"> & {
   /**
-   * The dates of its first and last values.
+   * The line at the first value, and at the last.
    *
-   * @generated from field: string from = 1;
+   * @generated from field: double start = 1;
    */
-  from: string;
+  start: number;
 
   /**
-   * @generated from field: string to = 2;
+   * @generated from field: double end = 2;
    */
-  to: string;
+  end: number;
 
   /**
-   * @generated from field: glint.v1.Comparison comparison = 3;
-   */
-  comparison: Comparison;
-
-  /**
-   * @generated from field: double average = 4;
-   */
-  average: number;
-
-  /**
-   * What it would normally be, given the level, trend, and patterns.
+   * From the start to the end, such as 4 for 4%. Unset when values or the line
+   * are negative.
    *
-   * @generated from field: double expected = 5;
+   * @generated from field: optional double percent_from_start_to_end = 3;
    */
-  expected: number;
+  percentFromStartToEnd?: number | undefined;
 
   /**
-   * The expected range, at the confidence.
+   * @generated from field: double slope = 4;
+   */
+  slope: number;
+
+  /**
+   * @generated from field: glint.v1.SlopePer slope_per = 5;
+   */
+  slopePer: SlopePer;
+
+  /**
+   * How much of the values' ups and downs the line accounts for, from 0 to 1.
+   * Unset when every value is the same.
    *
-   * @generated from field: double expected_low = 6;
+   * @generated from field: optional double r_squared = 6;
    */
-  expectedLow: number;
+  rSquared?: number | undefined;
 
   /**
-   * @generated from field: double expected_high = 7;
-   */
-  expectedHigh: number;
-
-  /**
-   * How often chance alone would put it at least this far from what's expected.
+   * What R² is on average for this many values with no trend at all.
    *
-   * @generated from field: double p_value = 8;
+   * @generated from field: double r_squared_by_chance = 7;
    */
-  pValue: number;
-
-  /**
-   * How many values it has, and how many it would have with none missing.
-   *
-   * @generated from field: int32 values = 9;
-   */
-  values: number;
-
-  /**
-   * @generated from field: int32 values_if_complete = 10;
-   */
-  valuesIfComplete: number;
+  rSquaredByChance: number;
 };
 
 /**
- * Describes the message glint.v1.ComparedPeriod.
- * Use `create(ComparedPeriodSchema)` to create a new message.
+ * Describes the message glint.v1.TrendLine.
+ * Use `create(TrendLineSchema)` to create a new message.
  */
-export const ComparedPeriodSchema: GenMessage<ComparedPeriod> = /*@__PURE__*/
+export const TrendLineSchema: GenMessage<TrendLine> = /*@__PURE__*/
   messageDesc(file_glint_v1_analysis, 5);
 
 /**
- * @generated from message glint.v1.ComparedValue
+ * ValueRange is a band around the trend line, or around the average without
+ * one, that is wide enough to hold about as many values as it was asked to.
+ *
+ * @generated from message glint.v1.ValueRange
  */
-export type ComparedValue = Message<"glint.v1.ComparedValue"> & {
+export type ValueRange = Message<"glint.v1.ValueRange"> & {
   /**
-   * @generated from field: string date = 1;
+   * 90, 95, or 99.
+   *
+   * @generated from field: int32 meant_to_hold_percent = 1;
    */
-  date: string;
+  meantToHoldPercent: number;
+
+  /**
+   * How far it reaches either way, in the middle of the chart. It's a little
+   * wider toward the ends.
+   *
+   * @generated from field: double width_either_way = 2;
+   */
+  widthEitherWay: number;
+
+  /**
+   * The same in percent of the average. Unset when values are negative.
+   *
+   * @generated from field: optional double width_percent_of_average = 3;
+   */
+  widthPercentOfAverage?: number | undefined;
+
+  /**
+   * How many of the values are inside, of summary.count.
+   *
+   * @generated from field: int32 values_inside = 4;
+   */
+  valuesInside: number;
+};
+
+/**
+ * Describes the message glint.v1.ValueRange.
+ * Use `create(ValueRangeSchema)` to create a new message.
+ */
+export const ValueRangeSchema: GenMessage<ValueRange> = /*@__PURE__*/
+  messageDesc(file_glint_v1_analysis, 6);
+
+/**
+ * @generated from message glint.v1.ValueOutsideRange
+ */
+export type ValueOutsideRange = Message<"glint.v1.ValueOutsideRange"> & {
+  /**
+   * What the X axis holds there, as the database prints it. Unset for null.
+   *
+   * @generated from field: optional string at = 1;
+   */
+  at?: string | undefined;
 
   /**
    * @generated from field: double value = 2;
@@ -416,220 +349,24 @@ export type ComparedValue = Message<"glint.v1.ComparedValue"> & {
   value: number;
 
   /**
-   * Unset, with the range, when values are too small to be judged one by one.
+   * The range there.
    *
-   * @generated from field: glint.v1.Comparison comparison = 3;
+   * @generated from field: double range_low = 3;
    */
-  comparison: Comparison;
+  rangeLow: number;
 
   /**
-   * @generated from field: double expected = 4;
+   * @generated from field: double range_high = 4;
    */
-  expected: number;
-
-  /**
-   * @generated from field: optional double expected_low = 5;
-   */
-  expectedLow?: number | undefined;
-
-  /**
-   * @generated from field: optional double expected_high = 6;
-   */
-  expectedHigh?: number | undefined;
-
-  /**
-   * So far outside the range that chance hardly explains it.
-   *
-   * @generated from field: bool far_outside = 7;
-   */
-  farOutside: boolean;
-
-  /**
-   * Whether it stands for a date without a row, counted as 0.
-   *
-   * @generated from field: bool date_had_no_row = 8;
-   */
-  dateHadNoRow: boolean;
+  rangeHigh: number;
 };
 
 /**
- * Describes the message glint.v1.ComparedValue.
- * Use `create(ComparedValueSchema)` to create a new message.
+ * Describes the message glint.v1.ValueOutsideRange.
+ * Use `create(ValueOutsideRangeSchema)` to create a new message.
  */
-export const ComparedValueSchema: GenMessage<ComparedValue> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 6);
-
-/**
- * @generated from message glint.v1.ValueTrend
- */
-export type ValueTrend = Message<"glint.v1.ValueTrend"> & {
-  /**
-   * @generated from field: glint.v1.TrendDirection direction = 1;
-   */
-  direction: TrendDirection;
-
-  /**
-   * What the rates below are for.
-   *
-   * @generated from field: glint.v1.RatePeriod rate_per = 2;
-   */
-  ratePer: RatePeriod;
-
-  /**
-   * @generated from field: glint.v1.EstimatedRange amount = 3;
-   */
-  amount?: EstimatedRange | undefined;
-
-  /**
-   * The same in percent, such as 4 for 4%. Unset for values that can be negative.
-   *
-   * @generated from field: glint.v1.EstimatedRange percent = 4;
-   */
-  percent?: EstimatedRange | undefined;
-
-  /**
-   * From the start of the chart to its end, in percent.
-   *
-   * @generated from field: glint.v1.EstimatedRange percent_over_whole_chart = 5;
-   */
-  percentOverWholeChart?: EstimatedRange | undefined;
-
-  /**
-   * How often chance alone looks like at least this much of a trend.
-   *
-   * @generated from field: double p_value = 6;
-   */
-  pValue: number;
-};
-
-/**
- * Describes the message glint.v1.ValueTrend.
- * Use `create(ValueTrendSchema)` to create a new message.
- */
-export const ValueTrendSchema: GenMessage<ValueTrend> = /*@__PURE__*/
+export const ValueOutsideRangeSchema: GenMessage<ValueOutsideRange> = /*@__PURE__*/
   messageDesc(file_glint_v1_analysis, 7);
-
-/**
- * EstimatedRange is the best estimate, and the range it could be in at the
- * confidence.
- *
- * @generated from message glint.v1.EstimatedRange
- */
-export type EstimatedRange = Message<"glint.v1.EstimatedRange"> & {
-  /**
-   * @generated from field: double estimate = 1;
-   */
-  estimate: number;
-
-  /**
-   * @generated from field: double low = 2;
-   */
-  low: number;
-
-  /**
-   * @generated from field: double high = 3;
-   */
-  high: number;
-};
-
-/**
- * Describes the message glint.v1.EstimatedRange.
- * Use `create(EstimatedRangeSchema)` to create a new message.
- */
-export const EstimatedRangeSchema: GenMessage<EstimatedRange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 8);
-
-/**
- * @generated from message glint.v1.LastingChange
- */
-export type LastingChange = Message<"glint.v1.LastingChange"> & {
-  /**
-   * About when it was: the first date at the new level.
-   *
-   * @generated from field: string since_about = 1;
-   */
-  sinceAbout: string;
-
-  /**
-   * @generated from field: double level_before = 2;
-   */
-  levelBefore: number;
-
-  /**
-   * @generated from field: double level_after = 3;
-   */
-  levelAfter: number;
-
-  /**
-   * Unset for values that can be negative.
-   *
-   * @generated from field: optional double percent = 4;
-   */
-  percent?: number | undefined;
-};
-
-/**
- * Describes the message glint.v1.LastingChange.
- * Use `create(LastingChangeSchema)` to create a new message.
- */
-export const LastingChangeSchema: GenMessage<LastingChange> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 9);
-
-/**
- * @generated from message glint.v1.ValuePattern
- */
-export type ValuePattern = Message<"glint.v1.ValuePattern"> & {
-  /**
-   * @generated from field: glint.v1.PatternKind kind = 1;
-   */
-  kind: PatternKind;
-
-  /**
-   * @generated from field: repeated glint.v1.PatternPart parts = 2;
-   */
-  parts: PatternPart[];
-};
-
-/**
- * Describes the message glint.v1.ValuePattern.
- * Use `create(ValuePatternSchema)` to create a new message.
- */
-export const ValuePatternSchema: GenMessage<ValuePattern> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 10);
-
-/**
- * @generated from message glint.v1.PatternPart
- */
-export type PatternPart = Message<"glint.v1.PatternPart"> & {
-  /**
-   * Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
-   *
-   * @generated from field: string part = 1;
-   */
-  part: string;
-
-  /**
-   * How far its average is from the average of all the parts, which count the
-   * same. Trends and unusual values are evened out first.
-   *
-   * @generated from field: double amount_from_average = 2;
-   */
-  amountFromAverage: number;
-
-  /**
-   * Unset for values that can be negative.
-   *
-   * @generated from field: optional double percent_from_average = 3;
-   */
-  percentFromAverage?: number | undefined;
-};
-
-/**
- * Describes the message glint.v1.PatternPart.
- * Use `create(PatternPartSchema)` to create a new message.
- */
-export const PatternPartSchema: GenMessage<PatternPart> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 11);
 
 /**
  * @generated from message glint.v1.AnalysisNote
@@ -641,30 +378,18 @@ export type AnalysisNote = Message<"glint.v1.AnalysisNote"> & {
   kind: AnalysisNoteKind;
 
   /**
-   * The date it's about.
+   * How many values it's about.
    *
-   * @generated from field: string date = 2;
-   */
-  date: string;
-
-  /**
-   * How many it's about, of how many.
-   *
-   * @generated from field: int32 count = 3;
+   * @generated from field: int32 count = 2;
    */
   count: number;
 
   /**
-   * @generated from field: int32 total = 4;
-   */
-  total: number;
-
-  /**
-   * The day of the week it's about, such as "Sunday".
+   * Where the value it's about is on the X axis.
    *
-   * @generated from field: string weekday = 5;
+   * @generated from field: optional string at = 3;
    */
-  weekday: string;
+  at?: string | undefined;
 };
 
 /**
@@ -672,322 +397,116 @@ export type AnalysisNote = Message<"glint.v1.AnalysisNote"> & {
  * Use `create(AnalysisNoteSchema)` to create a new message.
  */
 export const AnalysisNoteSchema: GenMessage<AnalysisNote> = /*@__PURE__*/
-  messageDesc(file_glint_v1_analysis, 12);
+  messageDesc(file_glint_v1_analysis, 8);
 
 /**
- * @generated from enum glint.v1.MissingDates
+ * @generated from enum glint.v1.CannotAnalyzeReason
  */
-export enum MissingDates {
+export enum CannotAnalyzeReason {
   /**
-   * As the chart says, or left out.
-   *
-   * @generated from enum value: MISSING_DATES_UNSPECIFIED = 0;
+   * @generated from enum value: CANNOT_ANALYZE_REASON_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
 
   /**
-   * Dates without a row are left out.
-   *
-   * @generated from enum value: MISSING_DATES_LEFT_OUT = 1;
-   */
-  LEFT_OUT = 1,
-
-  /**
-   * Dates without a row count as 0.
-   *
-   * @generated from enum value: MISSING_DATES_COUNTED_AS_ZERO = 2;
-   */
-  COUNTED_AS_ZERO = 2,
-}
-
-/**
- * Describes the enum glint.v1.MissingDates.
- */
-export const MissingDatesSchema: GenEnum<MissingDates> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 0);
-
-/**
- * @generated from enum glint.v1.ValueStep
- */
-export enum ValueStep {
-  /**
-   * @generated from enum value: VALUE_STEP_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: VALUE_STEP_HOUR = 1;
-   */
-  HOUR = 1,
-
-  /**
-   * @generated from enum value: VALUE_STEP_DAY = 2;
-   */
-  DAY = 2,
-
-  /**
-   * @generated from enum value: VALUE_STEP_WEEK = 3;
-   */
-  WEEK = 3,
-
-  /**
-   * @generated from enum value: VALUE_STEP_MONTH = 4;
-   */
-  MONTH = 4,
-}
-
-/**
- * Describes the enum glint.v1.ValueStep.
- */
-export const ValueStepSchema: GenEnum<ValueStep> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 1);
-
-/**
- * @generated from enum glint.v1.CannotTellReason
- */
-export enum CannotTellReason {
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_NOT_A_BAR_OR_LINE_CHART = 1;
+   * @generated from enum value: CANNOT_ANALYZE_REASON_NOT_A_BAR_OR_LINE_CHART = 1;
    */
   NOT_A_BAR_OR_LINE_CHART = 1,
 
   /**
    * The chart names a column that the results don't have, or have twice.
    *
-   * @generated from enum value: CANNOT_TELL_REASON_COLUMN_NOT_IN_RESULTS = 2;
+   * @generated from enum value: CANNOT_ANALYZE_REASON_COLUMN_NOT_IN_RESULTS = 2;
    */
   COLUMN_NOT_IN_RESULTS = 2,
 
   /**
    * all_series has those that are.
    *
-   * @generated from enum value: CANNOT_TELL_REASON_SERIES_NOT_IN_RESULTS = 3;
+   * @generated from enum value: CANNOT_ANALYZE_REASON_SERIES_NOT_IN_RESULTS = 3;
    */
   SERIES_NOT_IN_RESULTS = 3,
 
   /**
-   * @generated from enum value: CANNOT_TELL_REASON_VALUES_ARE_NOT_NUMBERS = 4;
+   * @generated from enum value: CANNOT_ANALYZE_REASON_VALUES_ARE_NOT_NUMBERS = 4;
    */
   VALUES_ARE_NOT_NUMBERS = 4,
 
   /**
-   * @generated from enum value: CANNOT_TELL_REASON_NO_VALUES = 5;
+   * @generated from enum value: CANNOT_ANALYZE_REASON_NO_VALUES = 5;
    */
   NO_VALUES = 5,
-
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_X_AXIS_HAS_NO_DATES = 6;
-   */
-  X_AXIS_HAS_NO_DATES = 6,
-
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_UNREADABLE_DATE = 7;
-   */
-  UNREADABLE_DATE = 7,
-
-  /**
-   * The SQL should add them up, so that each date has one.
-   *
-   * @generated from enum value: CANNOT_TELL_REASON_SEVERAL_VALUES_FOR_ONE_DATE = 8;
-   */
-  SEVERAL_VALUES_FOR_ONE_DATE = 8,
-
-  /**
-   * Such as with a row for each order. The SQL should group them by day.
-   *
-   * @generated from enum value: CANNOT_TELL_REASON_DATES_ARE_UNEVEN = 9;
-   */
-  DATES_ARE_UNEVEN = 9,
-
-  /**
-   * The query has more rows than Glint loads.
-   *
-   * @generated from enum value: CANNOT_TELL_REASON_RESULTS_WERE_CUT_OFF = 10;
-   */
-  RESULTS_WERE_CUT_OFF = 10,
-
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_MOST_DATES_HAVE_NO_ROW = 11;
-   */
-  MOST_DATES_HAVE_NO_ROW = 11,
-
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_NOT_ENOUGH_HISTORY = 12;
-   */
-  NOT_ENOUGH_HISTORY = 12,
-
-  /**
-   * @generated from enum value: CANNOT_TELL_REASON_ALL_VALUES_ARE_THE_SAME = 13;
-   */
-  ALL_VALUES_ARE_THE_SAME = 13,
-
-  /**
-   * Each value mostly follows from the one before it, as an account balance does.
-   *
-   * @generated from enum value: CANNOT_TELL_REASON_VALUES_HAVE_NO_USUAL_LEVEL = 14;
-   */
-  VALUES_HAVE_NO_USUAL_LEVEL = 14,
 }
 
 /**
- * Describes the enum glint.v1.CannotTellReason.
+ * Describes the enum glint.v1.CannotAnalyzeReason.
  */
-export const CannotTellReasonSchema: GenEnum<CannotTellReason> = /*@__PURE__*/
+export const CannotAnalyzeReasonSchema: GenEnum<CannotAnalyzeReason> = /*@__PURE__*/
+  enumDesc(file_glint_v1_analysis, 0);
+
+/**
+ * @generated from enum glint.v1.XAxisValues
+ */
+export enum XAxisValues {
+  /**
+   * @generated from enum value: X_AXIS_VALUES_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: X_AXIS_VALUES_DATES = 1;
+   */
+  DATES = 1,
+
+  /**
+   * @generated from enum value: X_AXIS_VALUES_NUMBERS = 2;
+   */
+  NUMBERS = 2,
+
+  /**
+   * @generated from enum value: X_AXIS_VALUES_NAMES = 3;
+   */
+  NAMES = 3,
+}
+
+/**
+ * Describes the enum glint.v1.XAxisValues.
+ */
+export const XAxisValuesSchema: GenEnum<XAxisValues> = /*@__PURE__*/
+  enumDesc(file_glint_v1_analysis, 1);
+
+/**
+ * @generated from enum glint.v1.SlopePer
+ */
+export enum SlopePer {
+  /**
+   * @generated from enum value: SLOPE_PER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SLOPE_PER_HOUR = 1;
+   */
+  HOUR = 1,
+
+  /**
+   * @generated from enum value: SLOPE_PER_DAY = 2;
+   */
+  DAY = 2,
+
+  /**
+   * For an X axis of numbers.
+   *
+   * @generated from enum value: SLOPE_PER_ONE_ON_X = 3;
+   */
+  ONE_ON_X = 3,
+}
+
+/**
+ * Describes the enum glint.v1.SlopePer.
+ */
+export const SlopePerSchema: GenEnum<SlopePer> = /*@__PURE__*/
   enumDesc(file_glint_v1_analysis, 2);
-
-/**
- * Comparison is where a value is, compared with its expected range.
- *
- * @generated from enum glint.v1.Comparison
- */
-export enum Comparison {
-  /**
-   * @generated from enum value: COMPARISON_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * Inside the range. Differences this small are ordinary.
-   *
-   * @generated from enum value: COMPARISON_AS_EXPECTED = 1;
-   */
-  AS_EXPECTED = 1,
-
-  /**
-   * @generated from enum value: COMPARISON_HIGHER_THAN_EXPECTED = 2;
-   */
-  HIGHER_THAN_EXPECTED = 2,
-
-  /**
-   * @generated from enum value: COMPARISON_LOWER_THAN_EXPECTED = 3;
-   */
-  LOWER_THAN_EXPECTED = 3,
-}
-
-/**
- * Describes the enum glint.v1.Comparison.
- */
-export const ComparisonSchema: GenEnum<Comparison> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 3);
-
-/**
- * @generated from enum glint.v1.TrendDirection
- */
-export enum TrendDirection {
-  /**
-   * @generated from enum value: TREND_DIRECTION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: TREND_DIRECTION_INCREASING = 1;
-   */
-  INCREASING = 1,
-
-  /**
-   * @generated from enum value: TREND_DIRECTION_DECREASING = 2;
-   */
-  DECREASING = 2,
-
-  /**
-   * Any trend that fits the values is small.
-   *
-   * @generated from enum value: TREND_DIRECTION_STEADY = 3;
-   */
-  STEADY = 3,
-
-  /**
-   * Values vary too much to tell. A trend either way could fit them.
-   *
-   * @generated from enum value: TREND_DIRECTION_NO_CLEAR_TREND = 4;
-   */
-  NO_CLEAR_TREND = 4,
-}
-
-/**
- * Describes the enum glint.v1.TrendDirection.
- */
-export const TrendDirectionSchema: GenEnum<TrendDirection> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 4);
-
-/**
- * @generated from enum glint.v1.RatePeriod
- */
-export enum RatePeriod {
-  /**
-   * @generated from enum value: RATE_PERIOD_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: RATE_PERIOD_WEEK = 1;
-   */
-  WEEK = 1,
-
-  /**
-   * @generated from enum value: RATE_PERIOD_MONTH = 2;
-   */
-  MONTH = 2,
-
-  /**
-   * @generated from enum value: RATE_PERIOD_YEAR = 3;
-   */
-  YEAR = 3,
-}
-
-/**
- * Describes the enum glint.v1.RatePeriod.
- */
-export const RatePeriodSchema: GenEnum<RatePeriod> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 5);
-
-/**
- * @generated from enum glint.v1.PatternKind
- */
-export enum PatternKind {
-  /**
-   * @generated from enum value: PATTERN_KIND_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: PATTERN_KIND_DAY_OF_WEEK = 1;
-   */
-  DAY_OF_WEEK = 1,
-
-  /**
-   * @generated from enum value: PATTERN_KIND_HOUR_OF_DAY = 2;
-   */
-  HOUR_OF_DAY = 2,
-
-  /**
-   * Days 1 to 7, 8 to 14, and so on.
-   *
-   * @generated from enum value: PATTERN_KIND_WEEK_OF_MONTH = 3;
-   */
-  WEEK_OF_MONTH = 3,
-
-  /**
-   * @generated from enum value: PATTERN_KIND_MONTH_OF_YEAR = 4;
-   */
-  MONTH_OF_YEAR = 4,
-
-  /**
-   * @generated from enum value: PATTERN_KIND_QUARTER_OF_YEAR = 5;
-   */
-  QUARTER_OF_YEAR = 5,
-}
-
-/**
- * Describes the enum glint.v1.PatternKind.
- */
-export const PatternKindSchema: GenEnum<PatternKind> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 6);
 
 /**
  * @generated from enum glint.v1.AnalysisNoteKind
@@ -999,69 +518,30 @@ export enum AnalysisNoteKind {
   UNSPECIFIED = 0,
 
   /**
-   * Such as today, or this month.
+   * Rows without a value aren't counted.
    *
-   * @generated from enum value: ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT = 1;
+   * @generated from enum value: ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT = 1;
    */
-  UNFINISHED_DATE_LEFT_OUT = 1,
+  NULLS_LEFT_OUT = 1,
 
   /**
-   * The query's dates may have cut the first week or month short.
+   * As the chart or the request asks, such as for a day that isn't over.
    *
-   * @generated from enum value: ANALYSIS_NOTE_KIND_FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT = 2;
+   * @generated from enum value: ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT = 2;
    */
-  FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT = 2,
-
-  /**
-   * @generated from enum value: ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_LEFT_OUT = 3;
-   */
-  DATES_WITHOUT_ROWS_LEFT_OUT = 3,
-
-  /**
-   * @generated from enum value: ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_COUNTED_AS_ZERO = 4;
-   */
-  DATES_WITHOUT_ROWS_COUNTED_AS_ZERO = 4,
-
-  /**
-   * @generated from enum value: ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT = 5;
-   */
-  NULLS_LEFT_OUT = 5,
-
-  /**
-   * @generated from enum value: ANALYSIS_NOTE_KIND_WEEKDAY_NEVER_HAS_A_ROW = 6;
-   */
-  WEEKDAY_NEVER_HAS_A_ROW = 6,
+  LAST_VALUE_LEFT_OUT = 2,
 
   /**
    * The numbers are only for the rows that were loaded.
    *
-   * @generated from enum value: ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF = 7;
+   * @generated from enum value: ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF = 3;
    */
-  RESULTS_WERE_CUT_OFF = 7,
-
-  /**
-   * @generated from enum value: ANALYSIS_NOTE_KIND_ONLY_LATEST_VALUES_COMPARED = 8;
-   */
-  ONLY_LATEST_VALUES_COMPARED = 8,
-
-  /**
-   * Counts this small vary a lot by chance.
-   *
-   * @generated from enum value: ANALYSIS_NOTE_KIND_COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES = 9;
-   */
-  COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES = 9,
-
-  /**
-   * A yearly peak can look like a trend or a change.
-   *
-   * @generated from enum value: ANALYSIS_NOTE_KIND_UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN = 10;
-   */
-  UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN = 10,
+  RESULTS_WERE_CUT_OFF = 3,
 }
 
 /**
  * Describes the enum glint.v1.AnalysisNoteKind.
  */
 export const AnalysisNoteKindSchema: GenEnum<AnalysisNoteKind> = /*@__PURE__*/
-  enumDesc(file_glint_v1_analysis, 7);
+  enumDesc(file_glint_v1_analysis, 3);
 

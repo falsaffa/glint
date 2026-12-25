@@ -82,7 +82,6 @@ export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
   const { data, chart, cutOff } = useAppSelector(selectChart);
   const change = useCallback((next: ChartConfig) => dispatch(chartEdited(draftFromConfig(next))), [dispatch]);
   const chosen = useAppSelector((state) => state.query.analyze);
-  const timeZone = useTimeZone();
   const config = chart?.checked.drawable?.config;
   const analyze = useMemo(
     () => (analyzing && config ? analyzeSettings(config, chosen, canKeep) : null),
@@ -107,7 +106,6 @@ export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
         checked={chart.checked}
         height="fill"
         analyze={analyze}
-        timeZone={timeZone}
         onChange={canKeep ? change : undefined}
       />
     );
@@ -115,20 +113,11 @@ export function QueryChart({ analyzing, canKeep, editable }: QueryChartProps) {
   return <Message>Run a query to see its chart.</Message>;
 }
 
-/** The time zone of the chart's database. Someone who can only view the chart may not see it. */
-function useTimeZone() {
-  return useAppSelector(
-    ({ connections, query }) =>
-      connections.items?.find(({ id }) => id === (query.ranOn ?? query.connectionId))?.timeZone,
-  );
-}
-
-/** What the chart's values say. It works on the results already on the page. */
+/** The numbers behind the chart. It works on the results already on the page. */
 export function QueryAnalysis({ canKeep }: { canKeep: boolean }) {
   const dispatch = useAppDispatch();
   const { data, chart } = useAppSelector(selectChart);
   const chosen = useAppSelector((state) => state.query.analyze);
-  const timeZone = useTimeZone();
 
   if (!data || !chart) {
     return <Message>Run a query to analyze its chart.</Message>;
@@ -146,7 +135,6 @@ export function QueryAnalysis({ canKeep }: { canKeep: boolean }) {
         (settings) => dispatch(analyzeChanged(settings)),
         canKeep ? (config) => dispatch(chartEdited(draftFromConfig(config))) : null,
       )}
-      timeZone={timeZone}
     />
   );
 }

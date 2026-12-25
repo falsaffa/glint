@@ -145,11 +145,7 @@ fn says_what_stands_in_the_way() {
         (json!([["2026-01-01", "many"]]), json!({}), Obstacle::Values),
         (json!([["soon", "1"]]), json!({}), Obstacle::Dates),
         (json!([[null, "1"]]), json!({}), Obstacle::Dates),
-        (
-            quarter(),
-            json!({ "columns": [{ "name": "month", "type": "text" }, { "name": "sales", "type": "int8" }] }),
-            Obstacle::Dates,
-        ),
+        (json!([["2026", "1"], ["2027", "2"]]), json!({}), Obstacle::Dates),
         (two, json!({}), Obstacle::Repeated),
         (quarter(), json!({ "yours": [{ "at": "January", "value": "1" }] }), Obstacle::Yours),
         (quarter(), json!({ "yours": [{ "at": "2026-01-01", "value": "1,204" }] }), Obstacle::Yours),

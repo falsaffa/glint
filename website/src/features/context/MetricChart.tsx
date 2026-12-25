@@ -6,7 +6,6 @@ import { queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Chart, ChartProblems } from '../../charts/Chart';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
-import { useAppSelector } from '../../store';
 import { openConfig } from '../dashboards/DashboardBox';
 import type { QueryResult } from '../query/querySlice';
 
@@ -26,7 +25,6 @@ type Run = { of: string; result: QueryResult } | { of: string; failure: string }
 /** A metric's chart, run each time it's shown, since its results are never kept. */
 export function MetricChart({ connectionId, sql, config, filters = noFilters, height = 360 }: Props) {
   const checked = useMemo(() => openConfig(config), [config]);
-  const timeZone = useAppSelector((state) => state.connections.items?.find(({ id }) => id === connectionId)?.timeZone);
   const key = JSON.stringify([connectionId, sql, filters.map((filter) => toJson(FilterValueSchema, filter))]);
   const [run, setRun] = useState<Run | null>(null);
 
@@ -86,7 +84,7 @@ export function MetricChart({ connectionId, sql, config, filters = noFilters, he
   }
   return (
     <Box h={height}>
-      <Chart config={checked.value} data={run.result} height="fill" minHeight={0} timeZone={timeZone} />
+      <Chart config={checked.value} data={run.result} height="fill" minHeight={0} />
     </Box>
   );
 }

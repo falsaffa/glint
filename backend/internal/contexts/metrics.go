@@ -50,7 +50,7 @@ func (s *Service) ShowMetric(ctx context.Context, req *connect.Request[glintv1.S
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	shown, err := charts.Shown(ctx, s.Connections, r.chart.ConnectionID, r.Name, r.chart.Config, r.result, colors, r.link)
+	shown, err := charts.Shown(ctx, r.Name, r.chart.Config, r.result, colors, r.link)
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -252,8 +252,8 @@ func (s *Service) facts(ctx context.Context, chart Chart, result *glintv1.QueryR
 	if err != nil {
 		return nil, err
 	}
-	request.Request = charts.AnalysisRequest(chart.Config, result, now)
-	request.AddsUp, request.Length = chart.AddsUp, chart.Period
+	request.Request = charts.AnalysisRequest(chart.Config, result)
+	request.AddsUp, request.Length, request.Now = chart.AddsUp, chart.Period, now.Format("2006-01-02T15:04")
 	return analysis.Metric(ctx, request)
 }
 

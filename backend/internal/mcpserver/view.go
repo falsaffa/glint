@@ -61,7 +61,6 @@ type chartData struct {
 	Truncated bool            `json:"truncated"`
 	Colors    chartColors     `json:"colors"`
 	URL       string          `json:"url"`
-	TimeZone  string          `json:"timeZone"`
 	Analysis  json.RawMessage `json:"analysis,omitempty"`
 }
 
@@ -102,7 +101,7 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 	data := chartData{
 		Name: shown.Name, Config: json.RawMessage(shown.Config), Rows: [][]*string{},
 		Colors: chartColors{colorSet(shown.Colors.GetLight()), colorSet(shown.Colors.GetDark())},
-		URL:    shown.Url, TimeZone: shown.TimeZone, Analysis: json.RawMessage(shown.Analysis),
+		URL:    shown.Url, Analysis: json.RawMessage(shown.Analysis),
 	}
 	result := shown.Result
 	if result == nil {
@@ -126,8 +125,8 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 		}
 		return len(text)
 	}
-	// The lines from Analyze go first: without them the chart is still right, and
-	// says they're missing. Without some of its rows it would be wrong.
+	// The lines from Analyze go first: without them the chart is still right.
+	// Without some of its rows it would be wrong.
 	if size() > maxChartBytes {
 		data.Analysis = nil
 	}

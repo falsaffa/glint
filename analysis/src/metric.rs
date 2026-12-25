@@ -4,8 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::dates::{self, DAY, HOUR};
-use crate::request::{self, Problem, Request, number};
-use crate::timeline::Step;
+use crate::request::{self, Axis, Problem, Request, number};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +21,9 @@ pub struct Asked {
     /// data's clock. An end that's open or isn't known is left out.
     pub from: Option<String>,
     pub to: Option<String>,
+    /// The time now on the same clock, such as "2026-12-23T14:05". Without it, no
+    /// period counts as unfinished.
+    pub now: Option<String>,
     /// Numbers to compare with the metric's.
     #[serde(default)]
     pub yours: Vec<Yours>,
@@ -103,12 +105,12 @@ impl Length {
     /// When the period that starts at a time ends.
     fn end(self, start: i64) -> i64 {
         match self {
-            Length::Hour => Step::Hour.after(start, 1),
-            Length::Day => Step::Day.after(start, 1),
-            Length::Week => Step::Week.after(start, 1),
-            Length::Month => Step::Month.after(start, 1),
-            Length::Quarter => Step::Month.after(start, 3),
-            Length::Year => Step::Month.after(start, 12),
+            Length::Hour => start + HOUR,
+            Length::Day => start + DAY,
+            Length::Week => start + 7 * DAY,
+            Length::Month => dates::months_after(start, 1),
+            Length::Quarter => dates::months_after(start, 3),
+            Length::Year => dates::months_after(start, 12),
         }
     }
 
@@ -195,16 +197,15 @@ fn fill(asked: &Asked, out: &mut Facts) -> Result<(), Obstacle> {
     if config["series"].as_array().is_none_or(|all| all.len() != 1 || !all[0]["splitBy"].is_null()) {
         return Err(Obstacle::Series);
     }
-    let points = match request::read(&asked.chart) {
-        Ok(points) if points.dated => Some(points),
-        Ok(_) => return Err(Obstacle::Dates),
-        // The metric has nothing for these dates, which is an answer too.
-        Err(Problem::Empty) => None,
+    match request::read(&asked.chart) {
+        Ok(series) if series.axis != Axis::Dates => return Err(Obstacle::Dates),
+        // Without values, the metric has nothing for these dates, which is an answer too.
+        Ok(_) | Err(Problem::Empty) => {}
         Err(_) => return Err(Obstacle::Values),
-    };
+    }
     // Each period with its value as the database wrote it.
     let mut periods: Vec<(i64, Option<&str>)> = vec![];
-    if points.is_some() {
+    if !asked.chart.rows.is_empty() {
         let place = |name: &serde_json::Value| asked.chart.columns.iter().position(|c| *name == c.name);
         let (x, y) = (place(&config["x"]["column"]), place(&config["series"][0]["column"]));
         for row in &asked.chart.rows {
@@ -229,7 +230,7 @@ fn fill(asked: &Asked, out: &mut Facts) -> Result<(), Obstacle> {
         if times.iter().all(|t| *t < to && length.end(*t) > from) {
             out.cut = times.iter().filter(|t| **t < from || length.end(**t) > to).map(|t| name(*t)).collect();
         }
-        let now = read(&asked.chart.now);
+        let now = read(&asked.now);
         out.unfinished =
             now.and_then(|now| times.iter().find(|t| **t <= now && now < length.end(**t))).map(|t| name(*t));
     }

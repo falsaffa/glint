@@ -2,13 +2,11 @@ import { Alert, Box, List, Stack } from '@mantine/core';
 import { memo, useMemo } from 'react';
 
 import { AbTestChart } from './AbTestChart';
-import type { AnalyzeSettings } from './analyze/analysis';
-import { hourNow } from './analyze/clock';
+import { drawsAnything, type AnalyzeSettings } from './analyze/analysis';
 import { keptSettings } from './analyze/kept';
 import { makeOverlay, type Overlay } from './analyze/overlay';
 import { makeRequest } from './analyze/request';
 import { useAnalysis } from './analyze/useAnalysis';
-import { describeMissingLines } from './analyze/words';
 import { useChartTheme } from './ChartColorsProvider';
 import { compileChart, placeOnChart, type ChartPlace } from './compile';
 import type { ChartConfig } from './config';
@@ -31,8 +29,6 @@ interface Props {
    * chart keeps. Keep it the same between renders, such as with useMemo.
    */
   analyze?: AnalyzeSettings | null;
-  /** The time zone of the chart's database, if it's known, to tell which day isn't over. */
-  timeZone?: string;
   /** What the pointer does on a bar or line chart that can be marked on, as in the editor. */
   pointer?: ChartPointer;
   /** Draws changes at once, as while a band follows a drag. */
@@ -55,23 +51,22 @@ export const Chart = memo(function Chart({
   height = 420,
   minHeight = 240,
   analyze = null,
-  timeZone,
   pointer,
   still,
 }: Props) {
   const theme = useChartTheme();
   const resolved = useMemo(() => resolveChart(config, data, theme.palette.length), [config, data, theme.palette.length]);
-  // The lines appear once they're worked out. Until then, the chart is drawn without them.
+  // The lines appear once they're worked out. Until then, and if they can't be, the chart is
+  // drawn without them. Only Analyze says why: a warning here would take the chart's room.
   const settings = analyze ?? keptSettings(config);
   const { show } = settings ?? {};
   const exactly = !analyze;
-  const now = hourNow(timeZone);
   const request = useMemo(() => {
-    if (!settings || config.type !== 'series' || settings.show.length === 0) {
+    if (!settings || config.type !== 'series' || !drawsAnything(settings)) {
       return null;
     }
-    return makeRequest(config, data, now, settings, exactly);
-  }, [config, data, now, settings, exactly]);
+    return makeRequest(config, data, settings, exactly);
+  }, [config, data, settings, exactly]);
   const state = useAnalysis(request);
   const analysis = state?.status === 'done' ? state.analysis : null;
   const overlay = useMemo(
@@ -112,17 +107,9 @@ export const Chart = memo(function Chart({
   }
   const chart = resolved.value;
   const fill = height === 'fill';
-  // Under Analyze, the panel says why. Anywhere else, the chart has to.
-  let missing: string | null = null;
-  if (!analyze && chart.type === 'series' && show && show.length > 0) {
-    missing =
-      state?.status === 'failed'
-        ? 'The lines from Analyze aren’t shown, since they couldn’t be worked out.'
-        : analysis && describeMissingLines(analysis, chart.config, show);
-  }
   return (
     <Stack gap="xs" h={fill ? '100%' : undefined}>
-      {[...chart.warnings, ...(missing ? [missing] : [])].map((warning) => (
+      {chart.warnings.map((warning) => (
         <Alert key={warning} color="yellow" p="xs" style={{ flexShrink: 0 }}>
           {warning}
         </Alert>
@@ -202,8 +189,8 @@ function describe(chart: DrawnChart, overlay: Overlay | null): string {
   const size = x.type === 'category' ? `${x.labels.length} categories` : `values over ${x.type}`;
   const lines = overlay
     ? [
-        overlay.band.length > 0 && 'expected range',
-        overlay.trend && 'trend',
+        overlay.band.length > 0 && 'range',
+        overlay.trend && 'trend line',
         ...overlay.lines.map(({ label }) => label.toLowerCase()),
       ].filter((line) => !!line)
     : [];

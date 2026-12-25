@@ -12,8 +12,8 @@ export type Analyze = (request: AnalysisRequest) => Analysis;
 
 /** Makes the analysis from its compiled file, which the server runs too. */
 export function engine(module: WebAssembly.Module): Analyze {
-  return ({ config, data: { columns, rows, truncated }, now, choices }) => {
-    const request = new TextEncoder().encode(JSON.stringify({ config, columns, rows, truncated, now, choices }));
+  return ({ config, data: { columns, rows, truncated }, choices }) => {
+    const request = new TextEncoder().encode(JSON.stringify({ config, columns, rows, truncated, choices }));
     // Each run gets a fresh copy, and so clean memory.
     const { memory, reserve, analyze } = new WebAssembly.Instance(module).exports as unknown as Exports;
     const at = reserve(request.length);

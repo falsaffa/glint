@@ -145,7 +145,7 @@ func (v viewer) needsAttention(e Entry) []string {
 	return out
 }
 
-// connections names those that entries apply on or have SQL for.
+// connections names those that entries apply on or have SQL for, by name.
 func (v viewer) connections(list []Entry) []*glintv1.ContextConnection {
 	var out []*glintv1.ContextConnection
 	seen := map[string]bool{"": true}
@@ -168,6 +168,7 @@ func (v viewer) connections(list []Entry) []*glintv1.ContextConnection {
 			}
 		}
 	}
+	slices.SortStableFunc(out, func(a, b *glintv1.ContextConnection) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return out
 }
 

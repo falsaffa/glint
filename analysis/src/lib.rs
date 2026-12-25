@@ -13,7 +13,6 @@ pub mod made_up;
 pub mod metric;
 pub mod request;
 pub mod stats;
-pub mod timeline;
 
 fn reply<Q: DeserializeOwned, A: Serialize>(request: &[u8], ask: impl Fn(&Q) -> A) -> Vec<u8> {
     let result = serde_json::from_slice(request).and_then(|request| serde_json::to_vec(&ask(&request)));
