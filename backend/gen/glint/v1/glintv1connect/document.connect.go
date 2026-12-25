@@ -57,6 +57,9 @@ const (
 	// DocumentServiceDeleteDocumentProcedure is the fully-qualified name of the DocumentService's
 	// DeleteDocument RPC.
 	DocumentServiceDeleteDocumentProcedure = "/glint.v1.DocumentService/DeleteDocument"
+	// DocumentServiceRunDocumentChartProcedure is the fully-qualified name of the DocumentService's
+	// RunDocumentChart RPC.
+	DocumentServiceRunDocumentChartProcedure = "/glint.v1.DocumentService/RunDocumentChart"
 )
 
 // DocumentServiceClient is a client for the glint.v1.DocumentService service.
@@ -91,6 +94,10 @@ type DocumentServiceClient interface {
 	// DeleteDocument deletes a document with its charts. It needs Editor on the
 	// document's folder: being shared the document isn't enough.
 	DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error)
+	// RunDocumentChart runs one of a saved document's charts, with the SQL the
+	// server has and the chart's fixed values, and returns its rows. Abandoning
+	// the call cancels it.
+	RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error)
 }
 
 // NewDocumentServiceClient constructs a client for the glint.v1.DocumentService service. By
@@ -152,6 +159,12 @@ func NewDocumentServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(documentServiceMethods.ByName("DeleteDocument")),
 			connect.WithClientOptions(opts...),
 		),
+		runDocumentChart: connect.NewClient[v1.RunDocumentChartRequest, v1.RunDocumentChartResponse](
+			httpClient,
+			baseURL+DocumentServiceRunDocumentChartProcedure,
+			connect.WithSchema(documentServiceMethods.ByName("RunDocumentChart")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -165,6 +178,7 @@ type documentServiceClient struct {
 	getDocumentGrants *connect.Client[v1.GetDocumentGrantsRequest, v1.GetDocumentGrantsResponse]
 	setDocumentGrants *connect.Client[v1.SetDocumentGrantsRequest, v1.SetDocumentGrantsResponse]
 	deleteDocument    *connect.Client[v1.DeleteDocumentRequest, v1.DeleteDocumentResponse]
+	runDocumentChart  *connect.Client[v1.RunDocumentChartRequest, v1.RunDocumentChartResponse]
 }
 
 // GetDocument calls glint.v1.DocumentService.GetDocument.
@@ -207,6 +221,11 @@ func (c *documentServiceClient) DeleteDocument(ctx context.Context, req *connect
 	return c.deleteDocument.CallUnary(ctx, req)
 }
 
+// RunDocumentChart calls glint.v1.DocumentService.RunDocumentChart.
+func (c *documentServiceClient) RunDocumentChart(ctx context.Context, req *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error) {
+	return c.runDocumentChart.CallUnary(ctx, req)
+}
+
 // DocumentServiceHandler is an implementation of the glint.v1.DocumentService service.
 type DocumentServiceHandler interface {
 	// GetDocument returns a document's text, charts, and link cards, but no data.
@@ -239,6 +258,10 @@ type DocumentServiceHandler interface {
 	// DeleteDocument deletes a document with its charts. It needs Editor on the
 	// document's folder: being shared the document isn't enough.
 	DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error)
+	// RunDocumentChart runs one of a saved document's charts, with the SQL the
+	// server has and the chart's fixed values, and returns its rows. Abandoning
+	// the call cancels it.
+	RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error)
 }
 
 // NewDocumentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -296,6 +319,12 @@ func NewDocumentServiceHandler(svc DocumentServiceHandler, opts ...connect.Handl
 		connect.WithSchema(documentServiceMethods.ByName("DeleteDocument")),
 		connect.WithHandlerOptions(opts...),
 	)
+	documentServiceRunDocumentChartHandler := connect.NewUnaryHandler(
+		DocumentServiceRunDocumentChartProcedure,
+		svc.RunDocumentChart,
+		connect.WithSchema(documentServiceMethods.ByName("RunDocumentChart")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.DocumentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DocumentServiceGetDocumentProcedure:
@@ -314,6 +343,8 @@ func NewDocumentServiceHandler(svc DocumentServiceHandler, opts ...connect.Handl
 			documentServiceSetDocumentGrantsHandler.ServeHTTP(w, r)
 		case DocumentServiceDeleteDocumentProcedure:
 			documentServiceDeleteDocumentHandler.ServeHTTP(w, r)
+		case DocumentServiceRunDocumentChartProcedure:
+			documentServiceRunDocumentChartHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -353,4 +384,8 @@ func (UnimplementedDocumentServiceHandler) SetDocumentGrants(context.Context, *c
 
 func (UnimplementedDocumentServiceHandler) DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.DeleteDocument is not implemented"))
+}
+
+func (UnimplementedDocumentServiceHandler) RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.RunDocumentChart is not implemented"))
 }

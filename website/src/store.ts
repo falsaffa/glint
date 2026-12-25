@@ -4,6 +4,7 @@ import { useDispatch, useSelector, useStore } from 'react-redux';
 import { bookmarksReducer } from './features/bookmarks/bookmarksSlice';
 import { connectionsReducer } from './features/connections/connectionsSlice';
 import { dashboardReducer } from './features/dashboards/dashboardSlice';
+import { documentReducer } from './features/documents/documentSlice';
 import { foldersReducer } from './features/folders/foldersSlice';
 import { notificationsReducer } from './features/notifications/notificationsSlice';
 import { queryReducer } from './features/query/querySlice';
@@ -22,6 +23,7 @@ export function createStore() {
       chartColors: chartColorsReducer,
       connections: connectionsReducer,
       dashboard: dashboardReducer,
+      document: documentReducer,
       folders: foldersReducer,
       notifications: notificationsReducer,
       query: queryReducer,

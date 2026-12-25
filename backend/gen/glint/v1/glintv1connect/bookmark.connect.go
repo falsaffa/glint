@@ -52,7 +52,7 @@ type BookmarkServiceClient interface {
 	// ListBookmarks returns what the user bookmarked, in their order. It leaves
 	// out what they can't see any more.
 	ListBookmarks(context.Context, *connect.Request[v1.ListBookmarksRequest]) (*connect.Response[v1.ListBookmarksResponse], error)
-	// AddBookmark bookmarks a chart, dashboard, or folder, at the end of the
+	// AddBookmark bookmarks a chart, dashboard, document, or folder, at the end of the
 	// list. Something already bookmarked stays where it is.
 	AddBookmark(context.Context, *connect.Request[v1.AddBookmarkRequest]) (*connect.Response[v1.AddBookmarkResponse], error)
 	// RemoveBookmark removes a bookmark. What it was for isn't changed.
@@ -133,7 +133,7 @@ type BookmarkServiceHandler interface {
 	// ListBookmarks returns what the user bookmarked, in their order. It leaves
 	// out what they can't see any more.
 	ListBookmarks(context.Context, *connect.Request[v1.ListBookmarksRequest]) (*connect.Response[v1.ListBookmarksResponse], error)
-	// AddBookmark bookmarks a chart, dashboard, or folder, at the end of the
+	// AddBookmark bookmarks a chart, dashboard, document, or folder, at the end of the
 	// list. Something already bookmarked stays where it is.
 	AddBookmark(context.Context, *connect.Request[v1.AddBookmarkRequest]) (*connect.Response[v1.AddBookmarkResponse], error)
 	// RemoveBookmark removes a bookmark. What it was for isn't changed.

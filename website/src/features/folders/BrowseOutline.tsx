@@ -49,25 +49,24 @@ export function FolderOutline() {
   const role = useRole();
   return (
     <Stack className="glint-outline" aria-hidden>
-      <Group justify="space-between">
-        <div>
-          {/* As tall as a folder's name, and what the user may do in it. */}
-          <Group h={28.6}>
-            <Skeleton h={18} w={170} radius="xl" />
-          </Group>
-          <Group h={20.3}>
-            <Bar width={300} share={70} />
-          </Group>
-        </div>
-        {/* Viewers can't create anything, so they have no buttons here. */}
-        {role !== 'viewer' && (
-          <Group gap="xs">
-            <Skeleton h={36} w={91} />
-            <Skeleton h={36} w={144} />
-            <Skeleton h={36} w={112} />
-          </Group>
-        )}
-      </Group>
+      <div>
+        {/* As tall as a folder's name and its buttons, then what the user may do in it. */}
+        <Group justify="space-between" mih={28.6}>
+          <Skeleton h={18} w={170} radius="xl" />
+          {/* Viewers can't create anything, so they have no buttons here. */}
+          {role !== 'viewer' && (
+            <Group gap="xs">
+              <Skeleton h={36} w={91} />
+              <Skeleton h={36} w={140} />
+              <Skeleton h={36} w={144} />
+              <Skeleton h={36} w={112} />
+            </Group>
+          )}
+        </Group>
+        <Group h={20.3}>
+          <Bar width={300} share={70} />
+        </Group>
+      </div>
       <Table verticalSpacing="sm" withRowBorders={false}>
         <Table.Thead>
           <Table.Tr>

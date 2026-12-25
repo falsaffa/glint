@@ -108,6 +108,7 @@ beforeEach(() => {
   api.listCharts.mockReset().mockResolvedValue({
     charts: [{ id: 'k1', folderId: 'm', name: 'Refunds', description: '', type: 'pie' }],
     dashboards: [{ id: 'b9', folderId: 'm', name: 'Not a chart', description: '', chartCount: 1 }],
+    documents: [],
   });
   api.getChart.mockReset().mockResolvedValue({
     chart: {

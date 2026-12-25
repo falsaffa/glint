@@ -84,6 +84,7 @@ const (
 	SharedKind_SHARED_KIND_CHART       SharedKind = 1
 	SharedKind_SHARED_KIND_DASHBOARD   SharedKind = 2
 	SharedKind_SHARED_KIND_FOLDER      SharedKind = 3
+	SharedKind_SHARED_KIND_DOCUMENT    SharedKind = 4
 )
 
 // Enum value maps for SharedKind.
@@ -93,12 +94,14 @@ var (
 		1: "SHARED_KIND_CHART",
 		2: "SHARED_KIND_DASHBOARD",
 		3: "SHARED_KIND_FOLDER",
+		4: "SHARED_KIND_DOCUMENT",
 	}
 	SharedKind_value = map[string]int32{
 		"SHARED_KIND_UNSPECIFIED": 0,
 		"SHARED_KIND_CHART":       1,
 		"SHARED_KIND_DASHBOARD":   2,
 		"SHARED_KIND_FOLDER":      3,
+		"SHARED_KIND_DOCUMENT":    4,
 	}
 )
 
@@ -1754,13 +1757,14 @@ const file_glint_v1_folder_proto_rawDesc = "" +
 	"\x19FOLDER_ACCESS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14FOLDER_ACCESS_VIEWER\x10\x01\x12\x18\n" +
 	"\x14FOLDER_ACCESS_EDITOR\x10\x02\x12\x17\n" +
-	"\x13FOLDER_ACCESS_ADMIN\x10\x03*s\n" +
+	"\x13FOLDER_ACCESS_ADMIN\x10\x03*\x8d\x01\n" +
 	"\n" +
 	"SharedKind\x12\x1b\n" +
 	"\x17SHARED_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SHARED_KIND_CHART\x10\x01\x12\x19\n" +
 	"\x15SHARED_KIND_DASHBOARD\x10\x02\x12\x16\n" +
-	"\x12SHARED_KIND_FOLDER\x10\x032\xd4\a\n" +
+	"\x12SHARED_KIND_FOLDER\x10\x03\x12\x18\n" +
+	"\x14SHARED_KIND_DOCUMENT\x10\x042\xd4\a\n" +
 	"\rFolderService\x12R\n" +
 	"\vListFolders\x12\x1c.glint.v1.ListFoldersRequest\x1a\x1d.glint.v1.ListFoldersResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12U\n" +
 	"\fCreateFolder\x12\x1d.glint.v1.CreateFolderRequest\x1a\x1e.glint.v1.CreateFolderResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12U\n" +

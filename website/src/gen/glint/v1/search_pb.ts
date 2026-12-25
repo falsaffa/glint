@@ -264,7 +264,7 @@ export const ListRecentlyOpenedResponseSchema: GenMessage<ListRecentlyOpenedResp
  */
 export type RecordOpenedRequest = Message<"glint.v1.RecordOpenedRequest"> & {
   /**
-   * A chart or a dashboard.
+   * A chart, a dashboard, or a document.
    *
    * @generated from field: glint.v1.SearchKind kind = 1;
    */
@@ -367,7 +367,7 @@ export const SearchService: GenService<{
     output: typeof ListCreatorsResponseSchema;
   },
   /**
-   * ListRecentlyOpened returns the charts and dashboards the user opened last
+   * ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
    * on the website, latest first.
    *
    * @generated from rpc glint.v1.SearchService.ListRecentlyOpened
@@ -378,7 +378,7 @@ export const SearchService: GenService<{
     output: typeof ListRecentlyOpenedResponseSchema;
   },
   /**
-   * RecordOpened notes that the user opened a chart or a dashboard.
+   * RecordOpened notes that the user opened a chart, a dashboard, or a document.
    *
    * @generated from rpc glint.v1.SearchService.RecordOpened
    */

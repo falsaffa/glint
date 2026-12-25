@@ -33,10 +33,20 @@ const api = vi.hoisted(() => ({
   renameDashboard: vi.fn(),
   moveDashboard: vi.fn(),
   deleteDashboard: vi.fn(),
+  createDocument: vi.fn(),
+  renameDocument: vi.fn(),
+  moveDocument: vi.fn(),
+  deleteDocument: vi.fn(),
   listBookmarks: vi.fn(),
   addBookmark: vi.fn(),
 }));
-vi.mock('../../api/clients', () => ({ folderClient: api, chartClient: api, dashboardClient: api, bookmarkClient: api }));
+vi.mock('../../api/clients', () => ({
+  folderClient: api,
+  chartClient: api,
+  dashboardClient: api,
+  documentClient: api,
+  bookmarkClient: api,
+}));
 
 const wire = (id: string, name: string, parentId = '', extra = {}) => ({
   id,
@@ -58,6 +68,7 @@ const changes = (...list: [object, FolderAccess, FolderAccess][]) => ({
 });
 let charts: Record<string, object[]>;
 let dashboards: Record<string, object[]>;
+let documents: Record<string, object[]>;
 const chart = (id: string, name: string, folderId: string, extra = {}) => ({
   id,
   name,
@@ -83,10 +94,11 @@ beforeEach(() => {
   api.listShared.mockReset().mockResolvedValue({ items: [] });
   charts = {};
   dashboards = {};
+  documents = {};
   api.listCharts
     .mockReset()
     .mockImplementation(({ folderId }) =>
-      Promise.resolve({ charts: charts[folderId] ?? [], dashboards: dashboards[folderId] ?? [] }),
+      Promise.resolve({ charts: charts[folderId] ?? [], dashboards: dashboards[folderId] ?? [], documents: documents[folderId] ?? [] }),
     );
   for (const method of [
     api.createFolder,
@@ -100,6 +112,9 @@ beforeEach(() => {
     api.renameDashboard,
     api.moveDashboard,
     api.deleteDashboard,
+    api.renameDocument,
+    api.moveDocument,
+    api.deleteDocument,
     api.setFolderGrants,
   ]) {
     method.mockReset().mockResolvedValue({});
@@ -142,7 +157,7 @@ test('outlines what’s loading, and shows a folder’s own folders before its c
       return answer(request);
     };
   api.listFolders.mockImplementation(held(() => Promise.resolve({ folders, canCreateTopLevel })));
-  api.listCharts.mockImplementation(held(() => Promise.resolve({ charts: charts.f, dashboards: [] })));
+  api.listCharts.mockImplementation(held(() => Promise.resolve({ charts: charts.f, dashboards: [], documents: [] })));
   renderBrowse('/browse/f');
   expect(screen.getByRole('status', { name: 'Loading folders' })).toBeTruthy();
   expect(screen.queryByRole('navigation', { name: 'Folders' })).toBeNull();
@@ -165,7 +180,7 @@ test('outlines what’s loading, and shows a folder’s own folders before its c
 test('a folder isn’t called empty until its charts have loaded', async () => {
   let answer = () => {};
   api.listCharts.mockImplementation(
-    () => new Promise((resolve) => (answer = () => resolve({ charts: [], dashboards: [] }))),
+    () => new Promise((resolve) => (answer = () => resolve({ charts: [], dashboards: [], documents: [] }))),
   );
   renderBrowse('/browse/r');
   expect(await screen.findByRole('status', { name: 'Loading charts' })).toBeTruthy();
@@ -267,6 +282,7 @@ test('warns when a move changes who has access', async () => {
     folderId: 'd',
     chartId: '',
     dashboardId: '',
+    documentId: '',
     fromFolderId: 'm',
     toFolderId: 'f',
   });
@@ -350,6 +366,7 @@ test('renames, moves, and deletes a chart', async () => {
     folderId: '',
     chartId: 'k1',
     dashboardId: '',
+    documentId: '',
     fromFolderId: 'f',
     toFolderId: 'm',
   });
@@ -795,4 +812,70 @@ test('bookmarks from a row’s icon or menu, for Viewers too', async () => {
 
   // The folder that's open has one too.
   expect(screen.getByRole('button', { name: 'Bookmark Finance' }).getAttribute('aria-pressed')).toBe('false');
+});
+
+test('lists documents with the charts and dashboards, and renames, moves, drags, and deletes one', async () => {
+  charts.f = [chart('k1', 'Shares', 'f')];
+  documents.f = [
+    {
+      id: 'w1',
+      name: 'Why refunds rose',
+      folderId: 'f',
+      description: 'On December 14',
+      chartCount: 2,
+      updatedBy: 'Ada',
+      updatedAt: timestampFromMs(Date.UTC(2026, 11, 3)),
+    },
+  ];
+  renderBrowse('/browse/f');
+  const table = await screen.findByRole('table');
+  const link = await within(table).findByRole('link', { name: 'Why refunds rose' });
+  expect(link.getAttribute('href')).toBe('/documents/w1');
+  expect(within(row('Why refunds rose')).getByText('Document')).toBeTruthy();
+  expect(within(row('Why refunds rose')).getByText('On December 14')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Why refunds rose' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+  fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'Refunds' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  await waitFor(() => expect(api.renameDocument).toHaveBeenCalledWith({ id: 'w1', name: 'Refunds' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Why refunds rose' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move…' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'My Folder' }));
+  await moveHere(dialog);
+  await waitFor(() => expect(api.moveDocument).toHaveBeenCalledWith({ id: 'w1', folderId: 'm' }));
+  expect(api.previewMove).toHaveBeenLastCalledWith(expect.objectContaining({ documentId: 'w1', chartId: '', dashboardId: '' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  drag(row('Why refunds rose'), row('Revenue'));
+  await waitFor(() => expect(api.moveDocument).toHaveBeenCalledWith({ id: 'w1', folderId: 'r' }));
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Why refunds rose' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+  const confirm = await screen.findByRole('dialog');
+  expect(within(confirm).getByText(/deletes its text and its 2 charts too/)).toBeTruthy();
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(api.deleteDocument).toHaveBeenCalledWith({ id: 'w1' }));
+  expect(api.renameChart).not.toHaveBeenCalled();
+  expect(api.deleteDashboard).not.toHaveBeenCalled();
+});
+
+test('creates a document in the folder being shown, and opens it', async () => {
+  api.createDocument.mockResolvedValue({ document: { id: 'w9' } });
+  const { router } = renderRoutes(
+    [
+      { path: '/browse/:folderId?', element: <BrowsePage /> },
+      { path: '/documents/:id', element: <p>Document page</p> },
+    ],
+    '/browse/r',
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'New document' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New document' });
+  expect(within(dialog).getByRole('button', { name: 'Location: Organization › Finance › Revenue' })).toBeTruthy();
+  fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'Why refunds rose' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Create document' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/documents/w9'));
+  expect(api.createDocument).toHaveBeenCalledWith({ folderId: 'r', input: { name: 'Why refunds rose' } });
 });

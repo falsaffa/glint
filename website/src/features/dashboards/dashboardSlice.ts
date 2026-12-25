@@ -12,6 +12,7 @@ import {
   type RunDashboardChartResponse,
 } from '../../gen/glint/v1/dashboard_pb';
 import { FilterValueSchema } from '../../gen/glint/v1/filter_pb';
+import type { RunDocumentChartResponse } from '../../gen/glint/v1/document_pb';
 import type { RunQueryResponse } from '../../gen/glint/v1/query_pb';
 import {
   choiceFromProto,
@@ -354,10 +355,13 @@ export const openDashboard = createAsyncThunk<Dashboard, string, { rejectValue: 
   },
 );
 
-type Answer = RunDashboardChartResponse['outcome'] | RunQueryResponse['outcome'];
+type Answer =
+  | RunDashboardChartResponse['outcome']
+  | RunDocumentChartResponse['outcome']
+  | RunQueryResponse['outcome'];
 
 /** What a chart shows for the server's answer to its query. */
-function toRun(outcome: Answer): ChartRun {
+export function toRun(outcome: Answer): ChartRun {
   if (outcome.case === 'result') {
     const { columns, rows, truncated, durationMs } = outcome.value;
     return {

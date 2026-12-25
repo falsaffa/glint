@@ -28,6 +28,7 @@ const (
 	BookmarkKind_BOOKMARK_KIND_CHART       BookmarkKind = 1
 	BookmarkKind_BOOKMARK_KIND_DASHBOARD   BookmarkKind = 2
 	BookmarkKind_BOOKMARK_KIND_FOLDER      BookmarkKind = 3
+	BookmarkKind_BOOKMARK_KIND_DOCUMENT    BookmarkKind = 4
 )
 
 // Enum value maps for BookmarkKind.
@@ -37,12 +38,14 @@ var (
 		1: "BOOKMARK_KIND_CHART",
 		2: "BOOKMARK_KIND_DASHBOARD",
 		3: "BOOKMARK_KIND_FOLDER",
+		4: "BOOKMARK_KIND_DOCUMENT",
 	}
 	BookmarkKind_value = map[string]int32{
 		"BOOKMARK_KIND_UNSPECIFIED": 0,
 		"BOOKMARK_KIND_CHART":       1,
 		"BOOKMARK_KIND_DASHBOARD":   2,
 		"BOOKMARK_KIND_FOLDER":      3,
+		"BOOKMARK_KIND_DOCUMENT":    4,
 	}
 )
 
@@ -77,7 +80,7 @@ func (BookmarkKind) EnumDescriptor() ([]byte, []int) {
 type BookmarkItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  BookmarkKind           `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.BookmarkKind" json:"kind,omitempty"`
-	// The chart's, dashboard's, or folder's ID.
+	// The chart's, dashboard's, document's, or folder's ID.
 	Id            string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -573,12 +576,13 @@ const file_glint_v1_bookmark_proto_rawDesc = "" +
 	"\x17ReorderBookmarksRequest\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.glint.v1.BookmarkItemR\x05items\"L\n" +
 	"\x18ReorderBookmarksResponse\x120\n" +
-	"\tbookmarks\x18\x01 \x03(\v2\x12.glint.v1.BookmarkR\tbookmarks*}\n" +
+	"\tbookmarks\x18\x01 \x03(\v2\x12.glint.v1.BookmarkR\tbookmarks*\x99\x01\n" +
 	"\fBookmarkKind\x12\x1d\n" +
 	"\x19BOOKMARK_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13BOOKMARK_KIND_CHART\x10\x01\x12\x1b\n" +
 	"\x17BOOKMARK_KIND_DASHBOARD\x10\x02\x12\x18\n" +
-	"\x14BOOKMARK_KIND_FOLDER\x10\x032\xff\x02\n" +
+	"\x14BOOKMARK_KIND_FOLDER\x10\x03\x12\x1a\n" +
+	"\x16BOOKMARK_KIND_DOCUMENT\x10\x042\xff\x02\n" +
 	"\x0fBookmarkService\x12X\n" +
 	"\rListBookmarks\x12\x1e.glint.v1.ListBookmarksRequest\x1a\x1f.glint.v1.ListBookmarksResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12R\n" +
 	"\vAddBookmark\x12\x1c.glint.v1.AddBookmarkRequest\x1a\x1d.glint.v1.AddBookmarkResponse\"\x06\x8a\xb5\x18\x02\b\x02\x12[\n" +

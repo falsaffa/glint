@@ -143,7 +143,13 @@ export function DashboardBox({ chart, run, to, editing }: Props) {
       {/* The chart takes the rest of the box, whatever the box's size. */}
       <Box pos="relative" flex={1} mt="xs" mih={0}>
         <Box pos="absolute" inset={0}>
-          <Body title={chart.title} config={config} run={run} connectionId={chart.connectionId} />
+          <ChartBody
+            title={chart.title}
+            config={config}
+            run={run}
+            connectionId={chart.connectionId}
+            noDatabase="This chart’s database connection was deleted. Edit the dashboard to choose another."
+          />
         </Box>
       </Box>
       {handles && (
@@ -170,9 +176,12 @@ interface BodyProps {
   config: Checked<ChartConfig>;
   run: ChartRun | undefined;
   connectionId: string | null;
+  /** What to say if its connection was deleted. */
+  noDatabase: string;
 }
 
-function Body({ title, config, run, connectionId }: BodyProps) {
+/** A saved chart as its run stands: loading, the chart, an error, no rows, or no database. */
+export function ChartBody({ title, config, run, connectionId, noDatabase }: BodyProps) {
   const timeZone = useAppSelector((state) => state.connections.items?.find(({ id }) => id === connectionId)?.timeZone);
   if (!config.ok) {
     return <ChartProblems problems={config.problems} />;
@@ -180,7 +189,7 @@ function Body({ title, config, run, connectionId }: BodyProps) {
   if (connectionId === null) {
     return (
       <Alert color="yellow" p="xs" title="No database">
-        <Text size="sm">This chart’s database connection was deleted. Edit the dashboard to choose another.</Text>
+        <Text size="sm">{noDatabase}</Text>
       </Alert>
     );
   }

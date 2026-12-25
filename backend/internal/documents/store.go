@@ -36,6 +36,8 @@ var (
 	ErrNoConnection = errors.New("no such connection")
 	// ErrUnstorable means the text holds a character Postgres can't store, such as a null.
 	ErrUnstorable = errors.New("text can't be stored")
+	// ErrChartNotFound means the document has no such chart.
+	ErrChartNotFound = errors.New("no such chart in the document")
 )
 
 // The kinds of block.
@@ -319,6 +321,24 @@ func (s *Store) Get(ctx context.Context, id string) (Document, error) {
 		return err
 	})
 	return d, err
+}
+
+// Chart returns one of a document's charts, for someone who can open the
+// document.
+func (s *Store) Chart(ctx context.Context, documentID, chartID string) (Chart, error) {
+	var c Chart
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := open(ctx, tx, documentID, access.Viewer, " FOR SHARE"); err != nil {
+			return err
+		}
+		var err error
+		c, err = scanChart(tx.QueryRow(ctx, `SELECT `+chartColumns+` FROM document_charts WHERE document_id = $1 AND id = $2`, documentID, chartID))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrChartNotFound
+		}
+		return err
+	})
+	return c, err
 }
 
 func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Document, error) {

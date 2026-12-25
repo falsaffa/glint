@@ -189,9 +189,9 @@ function ItemsDialog({ folder, onClose }: { folder: ContentFolder; onClose: () =
         ) : (
           <Loader size="sm" aria-label="Loading what’s inside" />
         )
-      ) : items.charts.length + items.dashboards.length === 0 ? (
+      ) : items.charts.length + items.dashboards.length + items.documents.length === 0 ? (
         <Text size="sm" c="dimmed">
-          No charts or dashboards are directly inside this folder.
+          No charts, dashboards, or documents are directly inside this folder.
         </Text>
       ) : (
         <Table aria-label={`Inside ${label(folder)}`}>
@@ -210,6 +210,19 @@ function ItemsDialog({ folder, onClose }: { folder: ContentFolder; onClose: () =
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm">Dashboard</Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm">{d.updatedBy || '—'}</Text>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+            {items.documents.map((d) => (
+              <Table.Tr key={d.id}>
+                <Table.Td>
+                  <Text size="sm">{d.name}</Text>
+                </Table.Td>
+                <Table.Td>
+                  <Text size="sm">Document</Text>
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm">{d.updatedBy || '—'}</Text>

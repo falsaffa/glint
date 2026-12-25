@@ -79,3 +79,22 @@ func TestSharedWithMe(t *testing.T) {
 		t.Errorf("after raising Finance, Ben has %q", got)
 	}
 }
+
+func TestDocumentsAreSharedWithMe(t *testing.T) {
+	f := newFixture(t)
+	ada := f.signIn(t, "ada")
+	ben := f.as(t, "ben", auth.RoleEditor)
+	sales := f.create(t, ada, "", "Sales")
+	var documentID string
+	if err := f.pool.QueryRow(t.Context(), `INSERT INTO documents (folder_id, name) VALUES ($1, 'Why refunds rose') RETURNING id`, sales.Id).Scan(&documentID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO document_grants (document_id, user_id, level, granted_by) VALUES ($1, $2, 1, $3)`,
+		documentID, auth.CurrentUser(ben).ID, auth.CurrentUser(ada).ID); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"SHARED_KIND_DOCUMENT Why refunds rose, ada"}
+	if got := f.shared(t, ben); !slices.Equal(got, want) {
+		t.Errorf("Ben has %q, want %q", got, want)
+	}
+}

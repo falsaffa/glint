@@ -87,7 +87,7 @@ type FolderServiceClient interface {
 	// PreviewMove says who would gain or lose access if something moved. Call it
 	// and ask the user before moving anything to a folder others can see.
 	PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error)
-	// ListShared lists the charts, dashboards, and folders shared with the
+	// ListShared lists the charts, dashboards, documents, and folders shared with the
 	// caller, or with a group they're in, newest first: their Shared with me.
 	// It leaves out what's shared with Everyone, and grants they made
 	// themselves. A folder's share lists the folder, not what's inside it.
@@ -256,7 +256,7 @@ type FolderServiceHandler interface {
 	// PreviewMove says who would gain or lose access if something moved. Call it
 	// and ask the user before moving anything to a folder others can see.
 	PreviewMove(context.Context, *connect.Request[v1.PreviewMoveRequest]) (*connect.Response[v1.PreviewMoveResponse], error)
-	// ListShared lists the charts, dashboards, and folders shared with the
+	// ListShared lists the charts, dashboards, documents, and folders shared with the
 	// caller, or with a group they're in, newest first: their Shared with me.
 	// It leaves out what's shared with Everyone, and grants they made
 	// themselves. A folder's share lists the folder, not what's inside it.

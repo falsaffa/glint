@@ -103,7 +103,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	address, _ := url.Parse("https://glint.example")
 	c := &charts.Service{Store: charts.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
 	d := &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner{t, &granted}, BaseURL: address}
-	doc := &documents.Service{Store: documents.NewStore(pool), Targets: runner{t, &granted}}
+	doc := &documents.Service{Store: documents.NewStore(pool), Runner: runner{t, &granted}}
 	all := &content.Service{Folders: f.Store, Charts: c.Store}
 	find := &search.Service{Store: search.NewStore(pool)}
 
@@ -396,6 +396,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"SetDocumentGrants": func() error {
 			_, err := doc.SetDocumentGrants(ben, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: document.Id, Grants: bensChartGrant}))
+			return err
+		},
+		"RunDocumentChart": func() error {
+			_, err := doc.RunDocumentChart(ben, connect.NewRequest(&glintv1.RunDocumentChartRequest{DocumentId: document.Id, ChartId: document.Blocks[1].GetRow().Figures[0].GetChart().Id}))
 			return err
 		},
 

@@ -6,6 +6,7 @@ import "glint/v1/dashboard.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
+import "glint/v1/query.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -62,6 +63,12 @@ service DocumentService {
   // document's folder: being shared the document isn't enough.
   rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
+  }
+  // RunDocumentChart runs one of a saved document's charts, with the SQL the
+  // server has and the chart's fixed values, and returns its rows. Abandoning
+  // the call cancels it.
+  rpc RunDocumentChart(RunDocumentChartRequest) returns (RunDocumentChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
   }
 }
 
@@ -298,3 +305,15 @@ message SetDocumentGrantsRequest {
 }
 
 message SetDocumentGrantsResponse {}
+
+message RunDocumentChartRequest {
+  string document_id = 1;
+  string chart_id = 2;
+}
+
+message RunDocumentChartResponse {
+  oneof outcome {
+    QueryResult result = 1;
+    QueryError error = 2;
+  }
+}

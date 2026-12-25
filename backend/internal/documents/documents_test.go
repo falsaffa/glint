@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -23,17 +24,34 @@ import (
 
 type fixture struct {
 	*documents.Service
+	runner  *runner
 	charts  *charts.Service
 	folders *folders.Service
 	search  *search.Service
 	pool    *pgxpool.Pool
 }
 
-// finder finds the conditions in SQL, as the real one does without a schema.
-type finder struct{}
+// runner finds the conditions in SQL, as the real one does without a schema,
+// and keeps what it was asked to run instead of running it.
+type runner struct {
+	mu  sync.Mutex
+	ran []ran
+}
 
-func (finder) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
+type ran struct {
+	sql    string
+	values []*glintv1.FilterValue
+}
+
+func (*runner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
 	return filters.Find(filters.Postgres, sql, nil), nil
+}
+
+func (r *runner) Run(_ context.Context, _, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ran = append(r.ran, ran{sql, values})
+	return &glintv1.QueryResult{Columns: []*glintv1.ResultColumn{{Name: "city"}, {Name: "total"}}}, nil, nil
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -47,8 +65,10 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
 		t.Fatal(err)
 	}
+	r := &runner{}
 	return &fixture{
-		Service: &documents.Service{Store: documents.NewStore(pool), Targets: finder{}},
+		Service: &documents.Service{Store: documents.NewStore(pool), Runner: r},
+		runner:  r,
 		charts:  &charts.Service{Store: charts.NewStore(pool)},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		search:  &search.Service{Store: search.NewStore(pool)},
@@ -522,5 +542,67 @@ func TestDocumentsElsewhereInGlint(t *testing.T) {
 	var left int
 	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM document_charts`).Scan(&left); err != nil || left != 0 {
 		t.Errorf("%d charts left, %v", left, err)
+	}
+}
+
+func TestDocumentChartsRunWithTheirFixedValues(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	vi := f.as(t, "vi", auth.RoleViewer)
+	ben := f.as(t, "ben", auth.RoleEditor)
+	shop := f.connection(t, "Shop")
+	refunds := chart("Refunds by city", shop)
+	refunds.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: textFilter, Value: paid()}}
+	d := f.create(t, ada, f.myFolder(t, ada), &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{row(refunds, chart("Orders", shop))}})
+	figures := d.Blocks[0].GetRow().Figures
+	run := func(ctx context.Context, documentID, chartID string) (*glintv1.RunDocumentChartResponse, error) {
+		res, err := f.RunDocumentChart(ctx, connect.NewRequest(&glintv1.RunDocumentChartRequest{DocumentId: documentID, ChartId: chartID}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+
+	// Someone with the document shared with them runs its charts with the server's SQL, though the Viewer role never sees it.
+	if _, err := f.SetDocumentGrants(ada, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: d.Id, Grants: []*glintv1.FolderGrant{
+		{Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(vi).ID}}, Level: glintv1.FolderAccess_FOLDER_ACCESS_VIEWER},
+	}})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := run(vi, d.Id, figures[0].GetChart().Id)
+	if err != nil || res.GetResult() == nil {
+		t.Fatalf("running it gave %v, %v", res, err)
+	}
+	last := f.runner.ran[len(f.runner.ran)-1]
+	if last.sql != refundsSQL || len(last.values) != 1 || last.values[0].Name != "Status" ||
+		strings.Join(last.values[0].Targets, ",") != "main/where/status" || last.values[0].GetText().GetValues()[0] != "paid" {
+		t.Errorf("ran %q with %v", last.sql, last.values)
+	}
+	if _, err := run(vi, d.Id, figures[1].GetChart().Id); err != nil {
+		t.Fatal(err)
+	}
+	if last := f.runner.ran[len(f.runner.ran)-1]; len(last.values) != 0 {
+		t.Errorf("a chart with no fixed values ran with %v", last.values)
+	}
+
+	before := len(f.runner.ran)
+	if _, err := run(ben, d.Id, figures[0].GetChart().Id); code(err) != connect.CodeNotFound {
+		t.Errorf("someone who can't open the document got %v", err)
+	}
+	other := f.create(t, ada, f.myFolder(t, ada), &glintv1.DocumentInput{Name: "Another"})
+	if _, err := run(ada, other.Id, figures[0].GetChart().Id); code(err) != connect.CodeNotFound {
+		t.Errorf("a chart from another document gave %v", err)
+	}
+	if _, err := run(ada, d.Id, "not an id"); code(err) != connect.CodeNotFound {
+		t.Errorf("a bad chart id gave %v", err)
+	}
+	if _, err := f.pool.Exec(t.Context(), `DELETE FROM connections WHERE id = $1`, shop); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(ada, d.Id, figures[0].GetChart().Id); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a chart whose connection was deleted gave %v", err)
+	}
+	if len(f.runner.ran) != before {
+		t.Errorf("%d charts ran that shouldn't have", len(f.runner.ran)-before)
 	}
 }

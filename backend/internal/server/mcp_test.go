@@ -95,7 +95,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: site},
-		Documents:   &documents.Service{Store: documents.NewStore(pool), Targets: conns},
+		Documents:   &documents.Service{Store: documents.NewStore(pool), Runner: conns},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
 	}
@@ -423,6 +423,11 @@ func TestAIAppBuildsAChart(t *testing.T) {
 	fixed := saved["fixed_values"].([]any)[0].(map[string]any)["value"].(map[string]any)["text"].(map[string]any)["values"].([]any)
 	if len(blocks) != 2 || saved["config"].(map[string]any)["type"] != "pie" || saved["caption"] != "Only the North." || fixed[0] != "North" {
 		t.Errorf("read back %v", read)
+	}
+	// Its chart runs with the value fixed for it, not the region its SQL was written with.
+	ran, _ := use(t, ai, "run_document_chart", map[string]any{"document_id": document["id"], "chart_id": saved["id"]})
+	if !strings.Contains(ran, "North") || strings.Contains(ran, "South") {
+		t.Errorf("ran the document's chart: %s", ran)
 	}
 	if text, failed := use(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "Broken", "blocks": []any{map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{

@@ -13,7 +13,7 @@ import { withDescendants } from './tree';
 
 /** Something being dragged. */
 export interface Dragged {
-  kind: 'folder' | 'chart' | 'dashboard';
+  kind: 'folder' | 'chart' | 'dashboard' | 'document';
   id: string;
   name: string;
   /** Where it is now: a folder's id, or `organizationTop`. */

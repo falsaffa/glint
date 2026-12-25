@@ -331,6 +331,7 @@ func (s *Service) PreviewMove(ctx context.Context, req *connect.Request[glintv1.
 var sharedKinds = map[string]glintv1.SharedKind{
 	"chart":     glintv1.SharedKind_SHARED_KIND_CHART,
 	"dashboard": glintv1.SharedKind_SHARED_KIND_DASHBOARD,
+	"document":  glintv1.SharedKind_SHARED_KIND_DOCUMENT,
 	"folder":    glintv1.SharedKind_SHARED_KIND_FOLDER,
 }
 

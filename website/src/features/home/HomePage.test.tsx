@@ -154,7 +154,7 @@ test('shows someone new what changed last instead, without folders', async () =>
 
 test('says what will be listed when there’s nothing at all', async () => {
   await renderHome();
-  expect(await screen.findByText(/The charts and dashboards you open are listed here/)).toBeTruthy();
+  expect(await screen.findByText(/The charts, dashboards, and documents you open are listed here/)).toBeTruthy();
 });
 
 test('offers to try again when something doesn’t load', async () => {

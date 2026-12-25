@@ -6,6 +6,7 @@ import { ChartColorsProvider } from './charts/ChartColorsProvider';
 import { AccountPage } from './features/account/AccountPage';
 import { DashboardChartPage } from './features/dashboards/DashboardChartPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
+import { DocumentPage } from './features/documents/DocumentPage';
 import { BrowsePage } from './features/folders/BrowsePage';
 import { HomePage } from './features/home/HomePage';
 import { QueryPage, SavedChartPage, ShownChartPage } from './features/query/QueryPage';
@@ -151,6 +152,7 @@ function SignedInApp() {
           <Route path="/shown/:shownId" element={<ShownChartPage />} />
           <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
           <Route path="/dashboards/:dashboardId/charts/:chartId" element={<DashboardChartPage />} />
+          <Route path="/documents/:documentId" element={<DocumentPage />} />
           <Route path="/settings/*" element={<SettingsPage />} />
           <Route path="/account" element={<AccountPage />} />
           {/* Connections and Status moved into Settings. */}

@@ -188,3 +188,30 @@ func TestADashboardSharedOnItsOwnCanBeBookmarked(t *testing.T) {
 		t.Errorf("Ben sees its folder %q", got[0].FolderName)
 	}
 }
+
+func TestDocumentsCanBeBookmarked(t *testing.T) {
+	f := newFixture(t)
+	folder := f.folder.Id
+	doc := item(glintv1.BookmarkKind_BOOKMARK_KIND_DOCUMENT,
+		f.insert(`INSERT INTO documents (folder_id, name) VALUES ($1, 'Why refunds rose') RETURNING id::text`, folder))
+	f.add(f.ada, f.chart, doc)
+	list := f.want(f.ada, "Revenue", "Why refunds rose")
+	if b := list[1]; b.FolderName != "Finance" || b.ChartType != "" || b.Item.Kind != doc.Kind || b.Item.Id != doc.Id {
+		t.Errorf("got %v", b)
+	}
+	f.reorder(f.ada, doc, f.chart)
+	f.want(f.ada, "Why refunds rose", "Revenue")
+
+	// Ben can't bookmark it until it's shared with him, and then not its folder.
+	if _, err := f.service.AddBookmark(f.ben, connect.NewRequest(&glintv1.AddBookmarkRequest{Item: doc})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("Ben bookmarking a document he can't see gave %v", err)
+	}
+	f.exec(`INSERT INTO document_grants (document_id, user_id, level) VALUES ($1, $2, 1)`, doc.Id, auth.CurrentUser(f.ben).ID)
+	f.add(f.ben, doc)
+	if got := f.want(f.ben, "Why refunds rose"); got[0].FolderName != "" {
+		t.Errorf("Ben sees its folder %q", got[0].FolderName)
+	}
+	// Deleting the document deletes its bookmarks.
+	f.exec(`DELETE FROM documents WHERE id = $1`, doc.Id)
+	f.want(f.ada, "Revenue")
+}

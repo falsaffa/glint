@@ -14,7 +14,7 @@ service BookmarkService {
   rpc ListBookmarks(ListBookmarksRequest) returns (ListBookmarksResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // AddBookmark bookmarks a chart, dashboard, or folder, at the end of the
+  // AddBookmark bookmarks a chart, dashboard, document, or folder, at the end of the
   // list. Something already bookmarked stays where it is.
   rpc AddBookmark(AddBookmarkRequest) returns (AddBookmarkResponse) {
     option (mcp) = {effect: MCP_EFFECT_ADDS};
@@ -35,12 +35,13 @@ enum BookmarkKind {
   BOOKMARK_KIND_CHART = 1;
   BOOKMARK_KIND_DASHBOARD = 2;
   BOOKMARK_KIND_FOLDER = 3;
+  BOOKMARK_KIND_DOCUMENT = 4;
 }
 
 // Something that can be bookmarked.
 message BookmarkItem {
   BookmarkKind kind = 1;
-  // The chart's, dashboard's, or folder's ID.
+  // The chart's, dashboard's, document's, or folder's ID.
   string id = 2;
 }
 

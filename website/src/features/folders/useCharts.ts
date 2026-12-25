@@ -4,16 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 
-/** A chart or a dashboard, as a folder lists it. */
+/** A chart, a dashboard, or a document, as a folder lists it. */
 export interface ChartRow {
-  kind: 'chart' | 'dashboard';
+  kind: 'chart' | 'dashboard' | 'document';
   id: string;
   folderId: string;
   name: string;
   description: string;
-  /** A chart config's type, such as "series". Empty for a dashboard. */
+  /** A chart config's type, such as "series". Empty for a dashboard or a document. */
   type: string;
-  /** How many charts a dashboard holds. */
+  /** How many charts a dashboard or a document holds. */
   chartCount: number;
   /** Whether a dashboard has text. */
   hasText: boolean;
@@ -28,7 +28,7 @@ interface Loaded {
   error: string | null;
 }
 
-/** Loads the charts and dashboards directly inside a folder. Call `reload` after changing one. */
+/** Loads the charts, dashboards, and documents directly inside a folder. Call `reload` after changing one. */
 export function useCharts(folderId: string | undefined) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Only the latest folder's answer counts, if an older one arrives late.
@@ -43,7 +43,7 @@ export function useCharts(folderId: string | undefined) {
     }
     let next: Loaded;
     try {
-      const { charts, dashboards } = await chartClient.listCharts({ folderId });
+      const { charts, dashboards, documents } = await chartClient.listCharts({ folderId });
       next = {
         folderId,
         error: null,
@@ -72,6 +72,18 @@ export function useCharts(folderId: string | undefined) {
             updatedBy: dashboard.updatedBy,
             updatedAt: dashboard.updatedAt ? timestampDate(dashboard.updatedAt) : null,
           })),
+          ...documents.map((document) => ({
+            kind: 'document' as const,
+            id: document.id,
+            folderId: document.folderId,
+            name: document.name,
+            description: document.description,
+            type: '',
+            chartCount: document.chartCount,
+            hasText: false,
+            updatedBy: document.updatedBy,
+            updatedAt: document.updatedAt ? timestampDate(document.updatedAt) : null,
+          })),
         ],
       };
     } catch (error) {
@@ -99,4 +111,10 @@ const kinds: Record<string, string> = {
 export const chartKind = (type: string) => kinds[type] ?? 'Chart';
 
 /** What a folder's row says it is, such as "Pie chart" or "Dashboard". */
-export const itemKind = (row: ChartRow) => (row.kind === 'dashboard' ? 'Dashboard' : chartKind(row.type));
+export const itemKind = (row: ChartRow) =>
+  row.kind === 'dashboard' ? 'Dashboard' : row.kind === 'document' ? 'Document' : chartKind(row.type);
+
+const pages = { chart: 'charts', dashboard: 'dashboards', document: 'documents' };
+
+/** Where a folder's row leads. */
+export const itemPath = ({ kind, id }: Pick<ChartRow, 'kind' | 'id'>) => `/${pages[kind]}/${id}`;

@@ -48,10 +48,10 @@ export interface AccessChange {
 
 /** What's moving, and where from: a folder's id, or empty for the top level. */
 export interface Moving {
-  /** The folder being moved, or undefined for a chart or a dashboard. */
+  /** The folder being moved, or undefined for a chart, a dashboard, or a document. */
   folderId?: string;
-  /** The chart or dashboard being moved, whose own grants go with it. */
-  item?: { kind: 'chart' | 'dashboard'; id: string };
+  /** The chart, dashboard, or document being moved, whose own grants go with it. */
+  item?: { kind: 'chart' | 'dashboard' | 'document'; id: string };
   from: string;
 }
 
@@ -60,6 +60,7 @@ export async function previewMove({ folderId, item, from }: Moving, to: string):
     folderId: folderId ?? '',
     chartId: item?.kind === 'chart' ? item.id : '',
     dashboardId: item?.kind === 'dashboard' ? item.id : '',
+    documentId: item?.kind === 'document' ? item.id : '',
     fromFolderId: from,
     toFolderId: to,
   });

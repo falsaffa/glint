@@ -1,5 +1,5 @@
-// Package bookmarks keeps each user's own list of charts, dashboards, and
-// folders they want close at hand, in the order they choose.
+// Package bookmarks keeps each user's own list of charts, dashboards,
+// documents, and folders they want close at hand, in the order they choose.
 package bookmarks
 
 import (
@@ -30,13 +30,14 @@ type Kind string
 const (
 	Chart     Kind = "chart"
 	Dashboard Kind = "dashboard"
+	Document  Kind = "document"
 	Folder    Kind = "folder"
 )
 
 // column is the bookmarks column for a kind. It's safe to put in SQL.
 func (k Kind) column() string {
 	switch k {
-	case Chart, Dashboard, Folder:
+	case Chart, Dashboard, Document, Folder:
 		return string(k) + "_id"
 	}
 	panic("unknown kind of bookmark: " + k)
@@ -65,7 +66,7 @@ func NewStore(pool *pgxpool.Pool) *Store {
 }
 
 // inOrder reads the user's bookmarks as they arranged them.
-const inOrder = ` ORDER BY b.position, b.created_at, coalesce(b.chart_id, b.dashboard_id, b.folder_id)`
+const inOrder = ` ORDER BY b.position, b.created_at, coalesce(b.chart_id, b.dashboard_id, b.document_id, b.folder_id)`
 
 // List returns the user's bookmarks, without those they can't see now.
 func (s *Store) List(ctx context.Context) ([]Bookmark, error) {
@@ -84,7 +85,7 @@ func list(ctx context.Context, tx pgx.Tx) ([]Bookmark, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Charts and dashboards shared on their own, apart from their folders.
+	// Charts, dashboards, and documents shared on their own, apart from their folders.
 	shared := map[Kind]map[string]access.Level{}
 	for kind, as := range shareable {
 		if shared[kind], err = access.GrantedItems(ctx, tx, user, as); err != nil {
@@ -93,15 +94,16 @@ func list(ctx context.Context, tx pgx.Tx) ([]Bookmark, error) {
 	}
 	// "at" is the folder that gives access, and "within" the one to name.
 	rows, err := tx.Query(ctx, `
-		SELECT CASE WHEN b.chart_id IS NOT NULL THEN 'chart' WHEN b.dashboard_id IS NOT NULL THEN 'dashboard' ELSE 'folder' END,
-			coalesce(b.chart_id, b.dashboard_id, b.folder_id)::text,
-			coalesce(c.name, d.name, ''), coalesce(c.config->>'type', ''),
+		SELECT `+kindOf+`,
+			coalesce(b.chart_id, b.dashboard_id, b.document_id, b.folder_id)::text,
+			coalesce(c.name, d.name, doc.name, ''), coalesce(c.config->>'type', ''),
 			at.id::text, at.name, at.my_folder, coalesce(at.owner_id::text, ''), coalesce(at_owner.name, ''),
 			coalesce(within.name, ''), coalesce(within.my_folder, false), coalesce(within.owner_id::text, ''), coalesce(within_owner.name, '')
 		FROM bookmarks b
 		LEFT JOIN charts c ON c.id = b.chart_id
 		LEFT JOIN dashboards d ON d.id = b.dashboard_id
-		JOIN folders at ON at.id = coalesce(c.folder_id, d.folder_id, b.folder_id)
+		LEFT JOIN documents doc ON doc.id = b.document_id
+		JOIN folders at ON at.id = coalesce(c.folder_id, d.folder_id, doc.folder_id, b.folder_id)
 		LEFT JOIN users at_owner ON at_owner.id = at.owner_id
 		LEFT JOIN folders within ON within.id = CASE WHEN b.folder_id IS NULL THEN at.id ELSE at.parent_id END
 		LEFT JOIN users within_owner ON within_owner.id = within.owner_id
@@ -188,7 +190,11 @@ func (s *Store) Add(ctx context.Context, item Item) ([]Bookmark, error) {
 
 // shareable is the kinds of bookmark that can be shared on their own, apart
 // from their folder.
-var shareable = map[Kind]access.Kind{Chart: access.Chart, Dashboard: access.Dashboard}
+var shareable = map[Kind]access.Kind{Chart: access.Chart, Dashboard: access.Dashboard, Document: access.Document}
+
+// kindOf is a bookmark's kind, in SQL.
+const kindOf = `CASE WHEN b.chart_id IS NOT NULL THEN 'chart' WHEN b.dashboard_id IS NOT NULL THEN 'dashboard'
+	WHEN b.document_id IS NOT NULL THEN 'document' ELSE 'folder' END`
 
 // add bookmarks an item the user can see, after their other bookmarks.
 func add(ctx context.Context, tx pgx.Tx, userID string, item Item) error {
@@ -221,8 +227,8 @@ func (s *Store) Remove(ctx context.Context, item Item) ([]Bookmark, error) {
 func (s *Store) Reorder(ctx context.Context, items []Item) ([]Bookmark, error) {
 	return s.change(ctx, func(tx pgx.Tx, userID string) error {
 		rows, err := tx.Query(ctx, `
-			SELECT CASE WHEN b.chart_id IS NOT NULL THEN 'chart' WHEN b.dashboard_id IS NOT NULL THEN 'dashboard' ELSE 'folder' END,
-				coalesce(b.chart_id, b.dashboard_id, b.folder_id)::text
+			SELECT `+kindOf+`,
+				coalesce(b.chart_id, b.dashboard_id, b.document_id, b.folder_id)::text
 			FROM bookmarks b WHERE b.user_id = $1`+inOrder, userID)
 		if err != nil {
 			return err

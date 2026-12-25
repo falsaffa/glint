@@ -56,10 +56,10 @@ type SearchServiceClient interface {
 	// ListCreators returns the people who created something the user can see, to
 	// search by.
 	ListCreators(context.Context, *connect.Request[v1.ListCreatorsRequest]) (*connect.Response[v1.ListCreatorsResponse], error)
-	// ListRecentlyOpened returns the charts and dashboards the user opened last
+	// ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
 	// on the website, latest first.
 	ListRecentlyOpened(context.Context, *connect.Request[v1.ListRecentlyOpenedRequest]) (*connect.Response[v1.ListRecentlyOpenedResponse], error)
-	// RecordOpened notes that the user opened a chart or a dashboard.
+	// RecordOpened notes that the user opened a chart, a dashboard, or a document.
 	RecordOpened(context.Context, *connect.Request[v1.RecordOpenedRequest]) (*connect.Response[v1.RecordOpenedResponse], error)
 }
 
@@ -139,10 +139,10 @@ type SearchServiceHandler interface {
 	// ListCreators returns the people who created something the user can see, to
 	// search by.
 	ListCreators(context.Context, *connect.Request[v1.ListCreatorsRequest]) (*connect.Response[v1.ListCreatorsResponse], error)
-	// ListRecentlyOpened returns the charts and dashboards the user opened last
+	// ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
 	// on the website, latest first.
 	ListRecentlyOpened(context.Context, *connect.Request[v1.ListRecentlyOpenedRequest]) (*connect.Response[v1.ListRecentlyOpenedResponse], error)
-	// RecordOpened notes that the user opened a chart or a dashboard.
+	// RecordOpened notes that the user opened a chart, a dashboard, or a document.
 	RecordOpened(context.Context, *connect.Request[v1.RecordOpenedRequest]) (*connect.Response[v1.RecordOpenedResponse], error)
 }
 

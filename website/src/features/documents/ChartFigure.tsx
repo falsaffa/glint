@@ -1,0 +1,100 @@
+import { Box, Paper, Text, Tooltip } from '@mantine/core';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
+
+import { useAppSelector } from '../../store';
+import { ChartBody, openConfig } from '../dashboards/DashboardBox';
+import { fixedInWords, type DocumentChart } from './documentSlice';
+
+const Markdown = lazy(() => import('../../components/Markdown'));
+
+/** How far from the screen a chart starts to run, so it's often ready by the time it's scrolled to. */
+const nearMargin = '600px 0px';
+
+interface Props {
+  chart: DocumentChart;
+  /** The row's height, in pixels, which the chart's box takes. */
+  height: number;
+  /** Called once, when the chart first comes near the screen. */
+  onNear: (chartId: string) => void;
+}
+
+/**
+ * A chart in a document: its title, the values fixed for it in words, the
+ * chart, and its caption. Readers can't change the values: they're part of
+ * what the document says.
+ */
+export function ChartFigure({ chart, height, onNear }: Props) {
+  const run = useAppSelector((s) => s.document.runs[chart.id]);
+  const config = useMemo(() => openConfig(chart.config), [chart.config]);
+  const fixed = fixedInWords(chart);
+  const box = useRef<HTMLElement>(null);
+  const { id, connectionId } = chart;
+
+  useEffect(() => {
+    const element = box.current;
+    // A chart with no database doesn't run. Its box says why.
+    if (!element || !connectionId) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          onNear(id);
+        }
+      },
+      { rootMargin: nearMargin },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, connectionId, onNear]);
+
+  return (
+    <Box component="figure" ref={box} m={0} aria-label={chart.title} data-chart-id={chart.id}>
+      <Paper
+        withBorder
+        p="sm"
+        h={height}
+        style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      >
+        <Text fw={600} size="sm" truncate="end" title={chart.title}>
+          {chart.title}
+        </Text>
+        {chart.description && (
+          <Tooltip label={chart.description} multiline maw={360} openDelay={300} withinPortal>
+            <Text size="xs" c="dimmed" lineClamp={2}>
+              {chart.description}
+            </Text>
+          </Tooltip>
+        )}
+        {fixed && (
+          <Text size="xs" c="dimmed" truncate="end" title={fixed}>
+            {fixed}
+          </Text>
+        )}
+        {/* The chart takes the rest of the box. */}
+        <Box pos="relative" flex={1} mt="xs" mih={0}>
+          <Box pos="absolute" inset={0}>
+            {/* Until it comes near, it isn't loading: it waits, quietly. */}
+            {run || !connectionId || !config.ok ? (
+              <ChartBody
+                title={chart.title}
+                config={config}
+                run={run}
+                connectionId={connectionId}
+                noDatabase="This chart’s database connection was deleted. Edit the document to choose another."
+              />
+            ) : null}
+          </Box>
+        </Box>
+      </Paper>
+      {chart.caption && (
+        <Text component="figcaption" size="sm" c="dimmed" mt="xs">
+          <Suspense fallback={chart.caption}>
+            <Markdown text={chart.caption} inline />
+          </Suspense>
+        </Text>
+      )}
+    </Box>
+  );
+}

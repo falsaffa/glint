@@ -145,7 +145,7 @@ function Bookmarks() {
         )
       ) : items.length === 0 ? (
         <Empty Icon={BookmarkIcon}>
-          Bookmark a chart, dashboard, or folder with the bookmark icon beside its name, and it’s one click away here.
+          Bookmark a chart, dashboard, document, or folder with the bookmark icon beside its name, and it’s one click away here.
         </Empty>
       ) : (
         <BookmarkCards items={items} />
@@ -214,7 +214,7 @@ function Recent() {
       ) : found.error ? (
         <Failed what="What you opened recently" message={found.error} onRetry={retry} />
       ) : results.length === 0 ? (
-        <Empty Icon={ChartIcon}>The charts and dashboards you open are listed here, to get back to them.</Empty>
+        <Empty Icon={ChartIcon}>The charts, dashboards, and documents you open are listed here, to get back to them.</Empty>
       ) : (
         <Paper withBorder radius="md" p={6}>
           <ul

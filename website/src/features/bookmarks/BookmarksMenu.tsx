@@ -72,7 +72,7 @@ export function BookmarksMenu() {
               No bookmarks yet
             </Text>
             <Text size="xs" c="dimmed" ta="center">
-              Bookmark a chart, dashboard, or folder with the bookmark icon beside its name.
+              Bookmark a chart, dashboard, document, or folder with the bookmark icon beside its name.
             </Text>
           </Stack>
         ) : (

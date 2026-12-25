@@ -17,16 +17,17 @@ import (
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
-// TargetFinder finds the conditions a chart's filters name in its SQL.
-// connections.Service is one.
-type TargetFinder interface {
+// Runner finds the conditions a chart's filters name in its SQL, and runs
+// it on the chart's database. connections.Service is one.
+type Runner interface {
 	charts.TargetFinder
+	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
 }
 
 // Service implements DocumentService.
 type Service struct {
-	Store   *Store
-	Targets TargetFinder
+	Store  *Store
+	Runner Runner
 }
 
 var linkKindsToProto = map[string]glintv1.LinkKind{
@@ -153,7 +154,7 @@ func (s *Service) requireQuery(ctx context.Context, old *Document, in Input) err
 // chart does.
 func (s *Service) checkTargets(ctx context.Context, in Input) error {
 	for _, c := range chartsOf(in.Blocks) {
-		err := charts.CheckTargets(ctx, s.Targets, c.ConnectionID, c.SQL, c.Filters)
+		err := charts.CheckTargets(ctx, s.Runner, c.ConnectionID, c.SQL, c.Filters)
 		if errors.Is(err, charts.ErrNoConnection) {
 			return ErrNoConnection
 		}
@@ -335,6 +336,8 @@ func fail(action string, err error) error {
 		return already
 	case errors.Is(err, ErrNotFound):
 		return tell(connect.CodeNotFound, "This document doesn't exist any more.")
+	case errors.Is(err, ErrChartNotFound):
+		return tell(connect.CodeNotFound, "This chart isn't in the document any more. Open the document again.")
 	case errors.Is(err, folders.ErrNotFound):
 		return tell(connect.CodeNotFound, "This folder doesn't exist any more.")
 	case errors.Is(err, access.ErrAboveOwn), errors.Is(err, access.ErrBelowFolder),

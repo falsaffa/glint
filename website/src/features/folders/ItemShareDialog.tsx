@@ -2,7 +2,7 @@ import { ActionIcon, Alert, Button, CheckIcon, Group, Loader, Modal, Select, Sta
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 
-import { chartClient, dashboardClient } from '../../api/clients';
+import { chartClient, dashboardClient, documentClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { FolderGrant, ItemSharing } from '../../gen/glint/v1/folder_pb';
 import { AddPrincipal } from './AddPrincipal';
@@ -12,7 +12,7 @@ import { principalFromProto, principalKey, principalToProto, type Principal } fr
 
 /** Something shared on its own, apart from its folder. */
 export interface SharedItem {
-  kind: 'chart' | 'dashboard';
+  kind: 'chart' | 'dashboard' | 'document';
   id: string;
   name: string;
 }
@@ -26,7 +26,7 @@ interface Loaded {
   canGrant: Access;
 }
 
-/** A chart or dashboard has no Admin. */
+/** A chart, dashboard, or document has no Admin. */
 const levels: Access[] = ['viewer', 'editor'];
 
 const above = (level: Access, than: Access) => atLeast(level, than) && level !== than;
@@ -35,6 +35,9 @@ const grants = (list: FolderGrant[]): Grant[] =>
   list.map((g) => ({ principal: principalFromProto(g.principal), level: accessFromProto(g.level) }));
 
 function load(item: SharedItem): Promise<ItemSharing | undefined> {
+  if (item.kind === 'document') {
+    return documentClient.getDocumentGrants({ documentId: item.id }).then((res) => res.sharing);
+  }
   return item.kind === 'chart'
     ? chartClient.getChartGrants({ chartId: item.id }).then((res) => res.sharing)
     : dashboardClient.getDashboardGrants({ dashboardId: item.id }).then((res) => res.sharing);
@@ -42,6 +45,9 @@ function load(item: SharedItem): Promise<ItemSharing | undefined> {
 
 function save(item: SharedItem, list: Grant[]): Promise<unknown> {
   const wire = list.map((g) => ({ principal: principalToProto(g.principal), level: accessToProto(g.level) }));
+  if (item.kind === 'document') {
+    return documentClient.setDocumentGrants({ documentId: item.id, grants: wire });
+  }
   return item.kind === 'chart'
     ? chartClient.setChartGrants({ chartId: item.id, grants: wire })
     : dashboardClient.setDashboardGrants({ dashboardId: item.id, grants: wire });
@@ -72,7 +78,7 @@ export function ItemShareDialog({ item, onClose }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const what = item.kind === 'chart' ? 'chart' : 'dashboard';
+  const what = item.kind;
 
   useEffect(() => {
     load(item).then(
@@ -115,7 +121,7 @@ export function ItemShareDialog({ item, onClose }: Props) {
     setError(null);
     try {
       await save(item, loaded.grants);
-      const Kind = what === 'chart' ? 'Chart' : 'Dashboard';
+      const Kind = { chart: 'Chart', dashboard: 'Dashboard', document: 'Document' }[what];
       notifications.show({
         title: gained ? `${Kind} shared` : 'Sharing changed',
         message: item.name,

@@ -6,7 +6,7 @@ import { BookmarkKind, type Bookmark as BookmarkMessage } from '../../gen/glint/
 
 /** Something that can be bookmarked. */
 export interface BookmarkTarget {
-  kind: 'chart' | 'dashboard' | 'folder';
+  kind: 'chart' | 'dashboard' | 'document' | 'folder';
   id: string;
   name: string;
   /** A chart config's type, such as "series". Empty for anything else, or if it isn't known yet. */
@@ -28,13 +28,23 @@ interface BookmarksState {
 
 const initialState: BookmarksState = { items: null, error: null, latest: null };
 
-const kindToProto = { chart: BookmarkKind.CHART, dashboard: BookmarkKind.DASHBOARD, folder: BookmarkKind.FOLDER };
+const kindToProto = {
+  chart: BookmarkKind.CHART,
+  dashboard: BookmarkKind.DASHBOARD,
+  document: BookmarkKind.DOCUMENT,
+  folder: BookmarkKind.FOLDER,
+};
+const kindFromProto: Partial<Record<BookmarkKind, Bookmark['kind']>> = {
+  [BookmarkKind.DASHBOARD]: 'dashboard',
+  [BookmarkKind.DOCUMENT]: 'document',
+  [BookmarkKind.FOLDER]: 'folder',
+};
 
 const toProto = ({ kind, id }: BookmarkTarget) => ({ kind: kindToProto[kind], id });
 
 const fromProto = (list: BookmarkMessage[]): Bookmark[] =>
   list.map(({ item, name, chartType, folderName }) => ({
-    kind: item?.kind === BookmarkKind.DASHBOARD ? 'dashboard' : item?.kind === BookmarkKind.FOLDER ? 'folder' : 'chart',
+    kind: (item && kindFromProto[item.kind]) ?? 'chart',
     id: item?.id ?? '',
     name,
     chartType,

@@ -565,7 +565,7 @@ func (x *ListRecentlyOpenedResponse) GetResults() []*SearchResult {
 
 type RecordOpenedRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A chart or a dashboard.
+	// A chart, a dashboard, or a document.
 	Kind          SearchKind `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.SearchKind" json:"kind,omitempty"`
 	Id            string     `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields

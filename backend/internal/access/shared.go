@@ -14,7 +14,7 @@ const SharedLimit = 200
 
 // Shared is something shared with a user, for Shared with me.
 type Shared struct {
-	// Kind is "chart", "dashboard", or "folder".
+	// Kind is "chart", "dashboard", "document", or "folder".
 	Kind      string
 	ID        string
 	Name      string
@@ -42,6 +42,8 @@ func SharedWith(ctx context.Context, q Querier, user auth.User) ([]Shared, error
 			SELECT 'chart', chart_id, created_at, granted_by, user_id, group_id FROM chart_grants
 			UNION ALL
 			SELECT 'dashboard', dashboard_id, created_at, granted_by, user_id, group_id FROM dashboard_grants
+			UNION ALL
+			SELECT 'document', document_id, created_at, granted_by, user_id, group_id FROM document_grants
 		),
 		newest AS (
 			SELECT DISTINCT ON (kind, id) kind, id, created_at, granted_by
@@ -49,11 +51,12 @@ func SharedWith(ctx context.Context, q Querier, user auth.User) ([]Shared, error
 			WHERE (user_id = $1 OR group_id IN (SELECT group_id FROM mine)) AND granted_by IS DISTINCT FROM $1
 			ORDER BY kind, id, created_at DESC
 		)
-		SELECT n.kind, n.id::text, coalesce(c.name, d.name, f.name, ''), coalesce(c.config->>'type', ''),
+		SELECT n.kind, n.id::text, coalesce(c.name, d.name, doc.name, f.name, ''), coalesce(c.config->>'type', ''),
 			coalesce(f.my_folder, false), coalesce(owner.name, ''), coalesce(by.name, ''), n.created_at
 		FROM newest n
 		LEFT JOIN charts c ON n.kind = 'chart' AND c.id = n.id
 		LEFT JOIN dashboards d ON n.kind = 'dashboard' AND d.id = n.id
+		LEFT JOIN documents doc ON n.kind = 'document' AND doc.id = n.id
 		LEFT JOIN folders f ON n.kind = 'folder' AND f.id = n.id
 		LEFT JOIN users owner ON owner.id = f.owner_id
 		LEFT JOIN users by ON by.id = n.granted_by

@@ -131,12 +131,39 @@ const components: Components = {
 
 const plugins = [remarkGfm];
 
+/** What a caption may hold: one paragraph, with bold, italic, code, and links. */
+const inlineElements = ['p', 'strong', 'em', 'code', 'a'];
+
+const inlineComponents: Components = {
+  ...components,
+  // Its size and color come from around it, such as a caption's smaller, dimmed text.
+  p: ({ children }) => (
+    <Text inherit component="span" display="block">
+      {children}
+    </Text>
+  ),
+};
+
 /**
  * Markdown in Glint's own type. It makes React elements, never HTML strings:
  * HTML in the text shows as it was typed, and nothing is loaded from elsewhere.
+ * Inline, as for a caption, it keeps only bold, italic, code, and links.
  * It's a fair amount of code, so import it lazily.
  */
-const Markdown = memo(function Markdown({ text }: { text: string }) {
+const Markdown = memo(function Markdown({ text, inline = false }: { text: string; inline?: boolean }) {
+  if (inline) {
+    // Anything else, such as a heading or a list, shows only its text.
+    return (
+      <ReactMarkdown
+        remarkPlugins={plugins}
+        components={inlineComponents}
+        allowedElements={inlineElements}
+        unwrapDisallowed
+      >
+        {text}
+      </ReactMarkdown>
+    );
+  }
   return (
     <div className="glint-markdown">
       <ReactMarkdown remarkPlugins={plugins} components={components}>

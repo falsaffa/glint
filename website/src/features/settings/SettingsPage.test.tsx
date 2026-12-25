@@ -370,6 +370,7 @@ test('Content lists every folder, says it’s viewed as an admin, and opens one 
   api.listContentItems.mockResolvedValue({
     charts: [{ id: 'c1', folderId: 'm2', name: 'Ideas', updatedBy: 'Ben' }],
     dashboards: [],
+    documents: [],
   });
   await renderSettings('/settings/content');
   expect(await screen.findByText('You’re viewing all content as an admin')).toBeTruthy();

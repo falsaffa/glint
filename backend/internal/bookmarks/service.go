@@ -22,13 +22,14 @@ type Service struct {
 var kinds = map[glintv1.BookmarkKind]Kind{
 	glintv1.BookmarkKind_BOOKMARK_KIND_CHART:     Chart,
 	glintv1.BookmarkKind_BOOKMARK_KIND_DASHBOARD: Dashboard,
+	glintv1.BookmarkKind_BOOKMARK_KIND_DOCUMENT:  Document,
 	glintv1.BookmarkKind_BOOKMARK_KIND_FOLDER:    Folder,
 }
 
 func fromProto(item *glintv1.BookmarkItem) (Item, error) {
 	kind, ok := kinds[item.GetKind()]
 	if !ok {
-		return Item{}, auth.Tell(connect.CodeInvalidArgument, "Choose a chart, a dashboard, or a folder to bookmark.")
+		return Item{}, auth.Tell(connect.CodeInvalidArgument, "Choose a chart, a dashboard, a document, or a folder to bookmark.")
 	}
 	id, err := uuid.Parse(item.GetId())
 	if err != nil {

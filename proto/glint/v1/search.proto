@@ -22,12 +22,12 @@ service SearchService {
   rpc ListCreators(ListCreatorsRequest) returns (ListCreatorsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListRecentlyOpened returns the charts and dashboards the user opened last
+  // ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
   // on the website, latest first.
   rpc ListRecentlyOpened(ListRecentlyOpenedRequest) returns (ListRecentlyOpenedResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // RecordOpened notes that the user opened a chart or a dashboard.
+  // RecordOpened notes that the user opened a chart, a dashboard, or a document.
   rpc RecordOpened(RecordOpenedRequest) returns (RecordOpenedResponse) {
     option (mcp) = {hidden_because: "It's for what people open themselves."};
   }
@@ -108,7 +108,7 @@ message ListRecentlyOpenedResponse {
 }
 
 message RecordOpenedRequest {
-  // A chart or a dashboard.
+  // A chart, a dashboard, or a document.
   SearchKind kind = 1;
   string id = 2;
 }

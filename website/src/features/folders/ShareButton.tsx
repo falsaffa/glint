@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { ItemShareDialog, type SharedItem } from './ItemShareDialog';
 
-/** Opens Share… for a chart or dashboard, which anyone who can open it can share. */
+/** Opens Share… for a chart, dashboard, or document, which anyone who can open it can share. */
 export function ShareButton({ item }: { item: SharedItem }) {
   const [open, setOpen] = useState(false);
   return (

@@ -20,17 +20,18 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { chartClient, dashboardClient, folderClient } from '../../api/clients';
+import { chartClient, dashboardClient, documentClient, folderClient } from '../../api/clients';
 import { useAppDispatch, useAppStore } from '../../store';
 import { useRole } from '../session/useRole';
 import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
 import { chartIconOf } from '../../components/chartIcons';
-import { DashboardIcon, FolderIcon } from '../../components/icons';
+import { DashboardIcon, DocumentIcon, FolderIcon } from '../../components/icons';
 import { BookmarkButton, useBookmark } from '../bookmarks/BookmarkButton';
 import type { BookmarkTarget } from '../bookmarks/bookmarksSlice';
 import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
+import { NewDocumentDialog } from '../documents/NewDocumentDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
 import { locationLabel, organizationTop } from './FolderPicker';
@@ -43,11 +44,11 @@ import { ItemShareDialog } from './ItemShareDialog';
 import { SharedWithMe, sharedWithMe } from './SharedWithMe';
 import { ShareDialog } from './ShareDialog';
 import { childrenOf, myFolderOf, pathTo } from './tree';
-import { itemKind, useCharts, type ChartRow } from './useCharts';
+import { itemKind, itemPath, useCharts, type ChartRow } from './useCharts';
 import { useFolders } from './useFolders';
 
 type Dialog =
-  | { kind: 'create' | 'create-dashboard'; location: string }
+  | { kind: 'create' | 'create-dashboard' | 'create-document'; location: string }
   | { kind: 'rename' | 'move' | 'delete' | 'share'; folder: Folder }
   | { kind: 'rename-chart' | 'move-chart' | 'delete-chart' | 'share-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string; changes: AccessChange[] };
@@ -104,16 +105,20 @@ export function BrowsePage() {
       await folderClient.moveFolder({ id, parentId: target });
     } else if (kind === 'dashboard') {
       await dashboardClient.moveDashboard({ id, folderId: target });
+    } else if (kind === 'document') {
+      await documentClient.moveDocument({ id, folderId: target });
     } else {
       await chartClient.moveChart({ id, folderId: target });
       forget(id);
     }
     await done();
   };
-  // Charts and dashboards share Rename, Move…, and Delete.
+  // Charts, dashboards, and documents share Rename, Move…, and Delete.
   const renameItem = async ({ kind, id }: ChartRow, name: string) => {
     if (kind === 'dashboard') {
       await dashboardClient.renameDashboard({ id, name });
+    } else if (kind === 'document') {
+      await documentClient.renameDocument({ id, name });
     } else {
       await chartClient.renameChart({ id, name });
       forget(id);
@@ -123,6 +128,8 @@ export function BrowsePage() {
   const deleteItem = async ({ kind, id }: ChartRow) => {
     if (kind === 'dashboard') {
       await dashboardClient.deleteDashboard({ id });
+    } else if (kind === 'document') {
+      await documentClient.deleteDocument({ id });
     } else {
       await chartClient.deleteChart({ id });
       forget(id);
@@ -206,6 +213,7 @@ export function BrowsePage() {
           />
         )}
         {dialog?.kind === 'create-dashboard' && <NewDashboardDialog folderId={dialog.location} onClose={close} />}
+        {dialog?.kind === 'create-document' && <NewDocumentDialog folderId={dialog.location} onClose={close} />}
         {dialog?.kind === 'rename' && (
           <NameDialog
             title={`Rename ${dialog.folder.name}`}
@@ -276,7 +284,9 @@ export function BrowsePage() {
             message={
               dialog.chart.kind === 'dashboard'
                 ? deletingDashboard(dialog.chart)
-                : 'Deleting a chart can’t be undone. Its database isn’t changed.'
+                : dialog.chart.kind === 'document'
+                  ? deletingDocument(dialog.chart)
+                  : 'Deleting a chart can’t be undone. Its database isn’t changed.'
             }
             onClose={close}
             onSubmit={() => deleteItem(dialog.chart)}
@@ -417,27 +427,29 @@ function FolderView({ folder, folders, charts, loading, loadingSince, onAction }
           ))}
         </Breadcrumbs>
       )}
-      <Group justify="space-between">
-        <div>
+      {/* The buttons share the name's line, so that what the user may do can take the width below. */}
+      <div>
+        <Group justify="space-between">
           <Group gap="xs">
             <Title order={2}>{folder.name}</Title>
             {!pathOnly && <BookmarkButton target={folderTarget(folder)} />}
             <FolderMenu folder={folder} folders={folders} onAction={onAction} />
           </Group>
-          <Text size="sm" c="dimmed">
-            {describeAccess(folder)}
-          </Text>
-        </div>
-        <Group gap="xs">
+          <Group gap="xs">
           {atLeast(folder.access, 'admin') && (
             <Button variant="default" onClick={() => onAction({ kind: 'share', folder })}>
               Share…
             </Button>
           )}
+          {newButton('New document', () => onAction({ kind: 'create-document', location: folder.id }), 'default')}
           {newButton('New dashboard', () => onAction({ kind: 'create-dashboard', location: folder.id }), 'default')}
           {newButton('New folder', () => onAction({ kind: 'create', location: folder.id }))}
+          </Group>
         </Group>
-      </Group>
+        <Text size="sm" c="dimmed">
+          {describeAccess(folder)}
+        </Text>
+      </div>
       {charts.error && !pathOnly && <Alert color="red">{charts.error}</Alert>}
       {loading && <LoadingStatus label="Loading charts" />}
       {!loading && inside.length === 0 && chartRows.length === 0 ? (
@@ -485,18 +497,20 @@ function FolderView({ folder, folders, charts, loading, loadingSince, onAction }
             {chartRows.map((chart) => (
               <Row
                 key={chart.id}
-                to={`/${chart.kind === 'dashboard' ? 'dashboards' : 'charts'}/${chart.id}`}
+                to={itemPath(chart)}
                 icon={(() => {
-                  const Icon = chart.kind === 'dashboard' ? DashboardIcon : chartIconOf(chart.type);
+                  const Icon =
+                    chart.kind === 'dashboard'
+                      ? DashboardIcon
+                      : chart.kind === 'document'
+                        ? DocumentIcon
+                        : chartIconOf(chart.type);
                   return <Icon />;
                 })()}
                 rowProps={canEdit ? source(draggedItem(chart)) : undefined}
                 name={
                   <div>
-                    <Anchor
-                      component={Link}
-                      to={`/${chart.kind === 'dashboard' ? 'dashboards' : 'charts'}/${chart.id}`}
-                    >
+                    <Anchor component={Link} to={itemPath(chart)}>
                       {chart.name}
                     </Anchor>
                     {chart.description && (
@@ -658,4 +672,13 @@ function deletingDashboard({ chartCount, hasText }: ChartRow): string {
   }
   const kept = charts ? ' Saved charts copied into it aren’t changed.' : '';
   return `Deleting a dashboard deletes ${contents} too, and can’t be undone.${kept}`;
+}
+
+/** What deleting a document does, for the question before it. */
+function deletingDocument({ chartCount }: ChartRow): string {
+  if (chartCount === 0) {
+    return 'Deleting a document deletes its text too, and can’t be undone.';
+  }
+  const charts = chartCount === 1 ? 'its chart' : `its ${chartCount} charts`;
+  return `Deleting a document deletes its text and ${charts} too, and can’t be undone. Saved charts copied into it aren’t changed.`;
 }

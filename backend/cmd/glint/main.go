@@ -191,7 +191,7 @@ func run(ctx context.Context) error {
 		Folders:           &folders.Service{Store: folderStore},
 		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL},
 		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: cfg.BaseURL},
-		Documents:         &documents.Service{Store: documents.NewStore(pool), Targets: conns},
+		Documents:         &documents.Service{Store: documents.NewStore(pool), Runner: conns},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),

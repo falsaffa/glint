@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { folderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { chartIconOf } from '../../components/chartIcons';
-import { DashboardIcon, FolderIcon } from '../../components/icons';
+import { DashboardIcon, DocumentIcon, FolderIcon } from '../../components/icons';
 import { SharedKind } from '../../gen/glint/v1/folder_pb';
 import type { BookmarkTarget } from '../bookmarks/bookmarksSlice';
 import { LoadingStatus, RowsOutline } from './BrowseOutline';
@@ -18,7 +18,7 @@ export const sharedWithMe = 'shared';
 
 /** Something shared with the user. */
 interface Shared {
-  kind: 'chart' | 'dashboard' | 'folder';
+  kind: 'chart' | 'dashboard' | 'document' | 'folder';
   id: string;
   name: string;
   chartType: string;
@@ -29,16 +29,24 @@ interface Shared {
 const kinds: Partial<Record<SharedKind, Shared['kind']>> = {
   [SharedKind.CHART]: 'chart',
   [SharedKind.DASHBOARD]: 'dashboard',
+  [SharedKind.DOCUMENT]: 'document',
   [SharedKind.FOLDER]: 'folder',
 };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-const pathOf = ({ kind, id }: Shared) =>
-  kind === 'folder' ? `/browse/${id}` : kind === 'dashboard' ? `/dashboards/${id}` : `/charts/${id}`;
+const pages = { chart: 'charts', dashboard: 'dashboards', document: 'documents', folder: 'browse' };
+
+const pathOf = ({ kind, id }: Shared) => `/${pages[kind]}/${id}`;
 
 const kindOf = (item: Shared) =>
-  item.kind === 'folder' ? 'Folder' : item.kind === 'dashboard' ? 'Dashboard' : chartKind(item.chartType);
+  item.kind === 'folder'
+    ? 'Folder'
+    : item.kind === 'dashboard'
+      ? 'Dashboard'
+      : item.kind === 'document'
+        ? 'Document'
+        : chartKind(item.chartType);
 
 function iconOf(item: Shared) {
   if (item.kind === 'folder') {
@@ -47,11 +55,14 @@ function iconOf(item: Shared) {
   if (item.kind === 'dashboard') {
     return <DashboardIcon />;
   }
+  if (item.kind === 'document') {
+    return <DocumentIcon />;
+  }
   const Icon = chartIconOf(item.chartType);
   return <Icon />;
 }
 
-/** The charts, dashboards, and folders shared with the user, newest first, so they can always get to them. */
+/** The charts, dashboards, documents, and folders shared with the user, newest first, so they can always get to them. */
 export function SharedWithMe() {
   const [items, setItems] = useState<Shared[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +96,7 @@ export function SharedWithMe() {
       <div>
         <Title order={2}>Shared with me</Title>
         <Text size="sm" c="dimmed">
-          Charts, dashboards, and folders people have shared with you, newest first.
+          Charts, dashboards, documents, and folders people have shared with you, newest first.
         </Text>
       </div>
       {items === null && !error && <LoadingStatus label="Loading what’s shared with you" />}

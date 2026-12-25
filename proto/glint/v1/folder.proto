@@ -50,7 +50,7 @@ service FolderService {
   rpc PreviewMove(PreviewMoveRequest) returns (PreviewMoveResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListShared lists the charts, dashboards, and folders shared with the
+  // ListShared lists the charts, dashboards, documents, and folders shared with the
   // caller, or with a group they're in, newest first: their Shared with me.
   // It leaves out what's shared with Everyone, and grants they made
   // themselves. A folder's share lists the folder, not what's inside it.
@@ -237,6 +237,7 @@ enum SharedKind {
   SHARED_KIND_CHART = 1;
   SHARED_KIND_DASHBOARD = 2;
   SHARED_KIND_FOLDER = 3;
+  SHARED_KIND_DOCUMENT = 4;
 }
 
 // Something shared with the caller.
