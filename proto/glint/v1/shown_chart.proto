@@ -18,9 +18,7 @@ message ShownChart {
   ChartColors colors = 4;
   // Opens the chart in Glint.
   string url = 5;
-  // The database's time zone, such as "Europe/London".
-  string time_zone = 6;
   // For a chart that keeps lines from Analyze, the answer they're drawn from, as
   // the JSON that the website's own analysis gives. Otherwise empty.
-  string analysis = 7;
+  string analysis = 6;
 }

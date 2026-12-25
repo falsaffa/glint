@@ -66,11 +66,10 @@ export function tooltipContent(
       ...inZones.filter((zone) => zone.label).map((zone) => element('span', `· ${zone.label}`, { color: theme.text })),
     );
     root.append(row);
-    const expected = seriesIndex === overlay?.series ? overlay.expected.get(point.x) : undefined;
-    if (expected) {
+    const range = seriesIndex === overlay?.series ? overlay.ranges.get(point.x) : undefined;
+    if (range) {
       const amount = amountFormatter(format);
-      const place = { inside: 'Within', above: 'Above', below: 'Below' }[expected.place];
-      const text = `${place} the expected ${amount(expected.low)} to ${amount(expected.high)}`;
+      const text = `Range ${amount(range.low)} to ${amount(range.high)}`;
       root.append(element('div', text, { color: theme.mutedText, marginLeft: '20px' }));
     }
   }

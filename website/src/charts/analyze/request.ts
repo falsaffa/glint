@@ -40,15 +40,13 @@ export function chosenSeries(options: SeriesOption[], { series, group }: Choices
 export function makeRequest(
   config: SeriesChartConfig,
   data: ChartData,
-  now: string,
-  { series, group, confidence, missingDates }: Choices,
+  { series, group, confidence, percentiles, leaveOutLast }: Choices,
   exactly = false,
 ): AnalysisRequest {
   const chosen = exactly ? { series, group } : chosenSeries(listSeries(config, data), { series, group });
   return {
     config,
     data,
-    now,
-    choices: { series: chosen?.series, group: chosen?.group ?? undefined, confidence, missingDates },
+    choices: { series: chosen?.series, group: chosen?.group ?? undefined, confidence, percentiles: percentiles ?? [], leaveOutLast },
   };
 }

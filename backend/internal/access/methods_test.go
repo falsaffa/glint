@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -52,8 +51,6 @@ func (r runner) Run(context.Context, string, string, []*glintv1.FilterValue) (*g
 	}
 	return &glintv1.QueryResult{}, nil, nil
 }
-
-func (r runner) LocalNow(context.Context, string) (time.Time, error) { return time.Now(), nil }
 
 // methods lists a service interface's methods, so a new one can't be forgotten here.
 func methods[T any]() []string {

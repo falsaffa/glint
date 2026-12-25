@@ -4,7 +4,7 @@
 #
 #   build-analysis.sh          compile it if its source changed
 #   build-analysis.sh check    only say whether it's up to date
-#   build-analysis.sh measure  measure how often the analysis is right
+#   build-analysis.sh measure  measure how often its range holds the next value
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

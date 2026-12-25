@@ -15,7 +15,6 @@ import {
   SimpleGrid,
   Stack,
   Switch,
-  TagsInput,
   Text,
   Textarea,
 } from '@mantine/core';
@@ -43,6 +42,7 @@ import {
 } from '../config';
 import { ArrowDownIcon, ArrowUpIcon } from '../../components/icons';
 import type { Path } from '../jsonSchema';
+import { PercentilesInput } from '../PercentilesInput';
 import { likelyControl, resolveChart, type ChartData } from '../resolve';
 import { colorAt, seriesColors } from '../theme';
 import { validateConfig, type Problem } from '../validate';
@@ -836,31 +836,19 @@ function DistributionSections() {
   );
 }
 
-/** Chooses which percentiles have lines: common ones from a list, or any others typed in. */
+/** Chooses which percentiles have lines. */
 function PercentilesField() {
   const { config, problems, change } = useChartForm();
   const { percentiles = [] } = (config as DistributionChartConfig).markers ?? {};
   const problem = problems.find(({ path }) => path[0] === 'markers' && path[1] === 'percentiles');
   return (
-    <TagsInput
+    <PercentilesInput
       label="Percentiles"
       description="Such as 90, for the value that 90% are at or below."
       error={problem?.message}
-      size="sm"
       data-path="markers.percentiles.*"
-      placeholder={percentiles.length === 0 ? 'None' : undefined}
-      data={['10', '25', '75', '90', '95', '99']}
-      value={percentiles.map(String)}
-      onChange={(tags) => {
-        // People may type "90%" or "90th". Anything that isn't a percentile doesn't become a tag.
-        const chosen = tags
-          .map((tag) => Number(tag.trim().replace(/(%|st|nd|rd|th)$/i, '')))
-          .filter((percent) => percent >= 0.1 && percent <= 99.9);
-        const unique = [...new Set(chosen)].sort((a, b) => a - b);
-        change(setValue(config, ['markers', 'percentiles'], unique.length > 0 ? unique : undefined));
-      }}
-      maxTags={10}
-      acceptValueOnBlur
+      value={percentiles}
+      onChange={(chosen) => change(setValue(config, ['markers', 'percentiles'], chosen.length > 0 ? chosen : undefined))}
     />
   );
 }

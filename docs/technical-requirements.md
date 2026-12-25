@@ -30,7 +30,8 @@
 
 ## Chart analysis
 
-- The math is in Rust, compiled to one WebAssembly file that the website and the server both run, so their answers are the same. It's built in Docker, so nobody needs to install Rust. See [the spec](specs/20261223142220-analyze-charts.md).
+- The math is in Rust, compiled to one WebAssembly file that the website and the server both run, so their answers are the same. It's built in Docker, so nobody needs to install Rust. See [the spec](specs/20261225115311-simpler-analyze.md).
+- It gives numbers, not conclusions: least squares, percentiles, and an ordinary prediction interval, which people can check in a textbook or with their own SQL. A test compares it with Postgres.
 
 ## Testing
 

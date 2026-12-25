@@ -28,7 +28,6 @@ const (
 type Runner interface {
 	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
-	Clock
 	ValueLister
 }
 

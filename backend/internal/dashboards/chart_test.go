@@ -171,7 +171,7 @@ func TestShowingADashboardsChart(t *testing.T) {
 		t.Fatal(err)
 	}
 	shown := res.Msg.GetChart()
-	if shown.GetName() != "Orders" || shown.Config == "" || shown.Result == nil || len(shown.Colors.GetLight().GetPalette()) == 0 || shown.TimeZone != "UTC" {
+	if shown.GetName() != "Orders" || shown.Config == "" || shown.Result == nil || len(shown.Colors.GetLight().GetPalette()) == 0 {
 		t.Errorf("got %+v", shown)
 	}
 	if want := "https://glint.example/dashboards/" + d.Id + "/charts/" + d.Charts[0].Id; shown.GetUrl() != want {

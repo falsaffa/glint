@@ -21,474 +21,196 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type MissingDates int32
+type CannotAnalyzeReason int32
 
 const (
-	// As the chart says, or left out.
-	MissingDates_MISSING_DATES_UNSPECIFIED MissingDates = 0
-	// Dates without a row are left out.
-	MissingDates_MISSING_DATES_LEFT_OUT MissingDates = 1
-	// Dates without a row count as 0.
-	MissingDates_MISSING_DATES_COUNTED_AS_ZERO MissingDates = 2
+	CannotAnalyzeReason_CANNOT_ANALYZE_REASON_UNSPECIFIED             CannotAnalyzeReason = 0
+	CannotAnalyzeReason_CANNOT_ANALYZE_REASON_NOT_A_BAR_OR_LINE_CHART CannotAnalyzeReason = 1
+	// The chart names a column that the results don't have, or have twice.
+	CannotAnalyzeReason_CANNOT_ANALYZE_REASON_COLUMN_NOT_IN_RESULTS CannotAnalyzeReason = 2
+	// all_series has those that are.
+	CannotAnalyzeReason_CANNOT_ANALYZE_REASON_SERIES_NOT_IN_RESULTS  CannotAnalyzeReason = 3
+	CannotAnalyzeReason_CANNOT_ANALYZE_REASON_VALUES_ARE_NOT_NUMBERS CannotAnalyzeReason = 4
+	CannotAnalyzeReason_CANNOT_ANALYZE_REASON_NO_VALUES              CannotAnalyzeReason = 5
 )
 
-// Enum value maps for MissingDates.
+// Enum value maps for CannotAnalyzeReason.
 var (
-	MissingDates_name = map[int32]string{
-		0: "MISSING_DATES_UNSPECIFIED",
-		1: "MISSING_DATES_LEFT_OUT",
-		2: "MISSING_DATES_COUNTED_AS_ZERO",
+	CannotAnalyzeReason_name = map[int32]string{
+		0: "CANNOT_ANALYZE_REASON_UNSPECIFIED",
+		1: "CANNOT_ANALYZE_REASON_NOT_A_BAR_OR_LINE_CHART",
+		2: "CANNOT_ANALYZE_REASON_COLUMN_NOT_IN_RESULTS",
+		3: "CANNOT_ANALYZE_REASON_SERIES_NOT_IN_RESULTS",
+		4: "CANNOT_ANALYZE_REASON_VALUES_ARE_NOT_NUMBERS",
+		5: "CANNOT_ANALYZE_REASON_NO_VALUES",
 	}
-	MissingDates_value = map[string]int32{
-		"MISSING_DATES_UNSPECIFIED":     0,
-		"MISSING_DATES_LEFT_OUT":        1,
-		"MISSING_DATES_COUNTED_AS_ZERO": 2,
+	CannotAnalyzeReason_value = map[string]int32{
+		"CANNOT_ANALYZE_REASON_UNSPECIFIED":             0,
+		"CANNOT_ANALYZE_REASON_NOT_A_BAR_OR_LINE_CHART": 1,
+		"CANNOT_ANALYZE_REASON_COLUMN_NOT_IN_RESULTS":   2,
+		"CANNOT_ANALYZE_REASON_SERIES_NOT_IN_RESULTS":   3,
+		"CANNOT_ANALYZE_REASON_VALUES_ARE_NOT_NUMBERS":  4,
+		"CANNOT_ANALYZE_REASON_NO_VALUES":               5,
 	}
 )
 
-func (x MissingDates) Enum() *MissingDates {
-	p := new(MissingDates)
+func (x CannotAnalyzeReason) Enum() *CannotAnalyzeReason {
+	p := new(CannotAnalyzeReason)
 	*p = x
 	return p
 }
 
-func (x MissingDates) String() string {
+func (x CannotAnalyzeReason) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (MissingDates) Descriptor() protoreflect.EnumDescriptor {
+func (CannotAnalyzeReason) Descriptor() protoreflect.EnumDescriptor {
 	return file_glint_v1_analysis_proto_enumTypes[0].Descriptor()
 }
 
-func (MissingDates) Type() protoreflect.EnumType {
+func (CannotAnalyzeReason) Type() protoreflect.EnumType {
 	return &file_glint_v1_analysis_proto_enumTypes[0]
 }
 
-func (x MissingDates) Number() protoreflect.EnumNumber {
+func (x CannotAnalyzeReason) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use MissingDates.Descriptor instead.
-func (MissingDates) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use CannotAnalyzeReason.Descriptor instead.
+func (CannotAnalyzeReason) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{0}
 }
 
-type ValueStep int32
+type XAxisValues int32
 
 const (
-	ValueStep_VALUE_STEP_UNSPECIFIED ValueStep = 0
-	ValueStep_VALUE_STEP_HOUR        ValueStep = 1
-	ValueStep_VALUE_STEP_DAY         ValueStep = 2
-	ValueStep_VALUE_STEP_WEEK        ValueStep = 3
-	ValueStep_VALUE_STEP_MONTH       ValueStep = 4
+	XAxisValues_X_AXIS_VALUES_UNSPECIFIED XAxisValues = 0
+	XAxisValues_X_AXIS_VALUES_DATES       XAxisValues = 1
+	XAxisValues_X_AXIS_VALUES_NUMBERS     XAxisValues = 2
+	XAxisValues_X_AXIS_VALUES_NAMES       XAxisValues = 3
 )
 
-// Enum value maps for ValueStep.
+// Enum value maps for XAxisValues.
 var (
-	ValueStep_name = map[int32]string{
-		0: "VALUE_STEP_UNSPECIFIED",
-		1: "VALUE_STEP_HOUR",
-		2: "VALUE_STEP_DAY",
-		3: "VALUE_STEP_WEEK",
-		4: "VALUE_STEP_MONTH",
+	XAxisValues_name = map[int32]string{
+		0: "X_AXIS_VALUES_UNSPECIFIED",
+		1: "X_AXIS_VALUES_DATES",
+		2: "X_AXIS_VALUES_NUMBERS",
+		3: "X_AXIS_VALUES_NAMES",
 	}
-	ValueStep_value = map[string]int32{
-		"VALUE_STEP_UNSPECIFIED": 0,
-		"VALUE_STEP_HOUR":        1,
-		"VALUE_STEP_DAY":         2,
-		"VALUE_STEP_WEEK":        3,
-		"VALUE_STEP_MONTH":       4,
+	XAxisValues_value = map[string]int32{
+		"X_AXIS_VALUES_UNSPECIFIED": 0,
+		"X_AXIS_VALUES_DATES":       1,
+		"X_AXIS_VALUES_NUMBERS":     2,
+		"X_AXIS_VALUES_NAMES":       3,
 	}
 )
 
-func (x ValueStep) Enum() *ValueStep {
-	p := new(ValueStep)
+func (x XAxisValues) Enum() *XAxisValues {
+	p := new(XAxisValues)
 	*p = x
 	return p
 }
 
-func (x ValueStep) String() string {
+func (x XAxisValues) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (ValueStep) Descriptor() protoreflect.EnumDescriptor {
+func (XAxisValues) Descriptor() protoreflect.EnumDescriptor {
 	return file_glint_v1_analysis_proto_enumTypes[1].Descriptor()
 }
 
-func (ValueStep) Type() protoreflect.EnumType {
+func (XAxisValues) Type() protoreflect.EnumType {
 	return &file_glint_v1_analysis_proto_enumTypes[1]
 }
 
-func (x ValueStep) Number() protoreflect.EnumNumber {
+func (x XAxisValues) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use ValueStep.Descriptor instead.
-func (ValueStep) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use XAxisValues.Descriptor instead.
+func (XAxisValues) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{1}
 }
 
-type CannotTellReason int32
+type SlopePer int32
 
 const (
-	CannotTellReason_CANNOT_TELL_REASON_UNSPECIFIED             CannotTellReason = 0
-	CannotTellReason_CANNOT_TELL_REASON_NOT_A_BAR_OR_LINE_CHART CannotTellReason = 1
-	// The chart names a column that the results don't have, or have twice.
-	CannotTellReason_CANNOT_TELL_REASON_COLUMN_NOT_IN_RESULTS CannotTellReason = 2
-	// all_series has those that are.
-	CannotTellReason_CANNOT_TELL_REASON_SERIES_NOT_IN_RESULTS  CannotTellReason = 3
-	CannotTellReason_CANNOT_TELL_REASON_VALUES_ARE_NOT_NUMBERS CannotTellReason = 4
-	CannotTellReason_CANNOT_TELL_REASON_NO_VALUES              CannotTellReason = 5
-	CannotTellReason_CANNOT_TELL_REASON_X_AXIS_HAS_NO_DATES    CannotTellReason = 6
-	CannotTellReason_CANNOT_TELL_REASON_UNREADABLE_DATE        CannotTellReason = 7
-	// The SQL should add them up, so that each date has one.
-	CannotTellReason_CANNOT_TELL_REASON_SEVERAL_VALUES_FOR_ONE_DATE CannotTellReason = 8
-	// Such as with a row for each order. The SQL should group them by day.
-	CannotTellReason_CANNOT_TELL_REASON_DATES_ARE_UNEVEN CannotTellReason = 9
-	// The query has more rows than Glint loads.
-	CannotTellReason_CANNOT_TELL_REASON_RESULTS_WERE_CUT_OFF    CannotTellReason = 10
-	CannotTellReason_CANNOT_TELL_REASON_MOST_DATES_HAVE_NO_ROW  CannotTellReason = 11
-	CannotTellReason_CANNOT_TELL_REASON_NOT_ENOUGH_HISTORY      CannotTellReason = 12
-	CannotTellReason_CANNOT_TELL_REASON_ALL_VALUES_ARE_THE_SAME CannotTellReason = 13
-	// Each value mostly follows from the one before it, as an account balance does.
-	CannotTellReason_CANNOT_TELL_REASON_VALUES_HAVE_NO_USUAL_LEVEL CannotTellReason = 14
+	SlopePer_SLOPE_PER_UNSPECIFIED SlopePer = 0
+	SlopePer_SLOPE_PER_HOUR        SlopePer = 1
+	SlopePer_SLOPE_PER_DAY         SlopePer = 2
+	// For an X axis of numbers.
+	SlopePer_SLOPE_PER_ONE_ON_X SlopePer = 3
 )
 
-// Enum value maps for CannotTellReason.
+// Enum value maps for SlopePer.
 var (
-	CannotTellReason_name = map[int32]string{
-		0:  "CANNOT_TELL_REASON_UNSPECIFIED",
-		1:  "CANNOT_TELL_REASON_NOT_A_BAR_OR_LINE_CHART",
-		2:  "CANNOT_TELL_REASON_COLUMN_NOT_IN_RESULTS",
-		3:  "CANNOT_TELL_REASON_SERIES_NOT_IN_RESULTS",
-		4:  "CANNOT_TELL_REASON_VALUES_ARE_NOT_NUMBERS",
-		5:  "CANNOT_TELL_REASON_NO_VALUES",
-		6:  "CANNOT_TELL_REASON_X_AXIS_HAS_NO_DATES",
-		7:  "CANNOT_TELL_REASON_UNREADABLE_DATE",
-		8:  "CANNOT_TELL_REASON_SEVERAL_VALUES_FOR_ONE_DATE",
-		9:  "CANNOT_TELL_REASON_DATES_ARE_UNEVEN",
-		10: "CANNOT_TELL_REASON_RESULTS_WERE_CUT_OFF",
-		11: "CANNOT_TELL_REASON_MOST_DATES_HAVE_NO_ROW",
-		12: "CANNOT_TELL_REASON_NOT_ENOUGH_HISTORY",
-		13: "CANNOT_TELL_REASON_ALL_VALUES_ARE_THE_SAME",
-		14: "CANNOT_TELL_REASON_VALUES_HAVE_NO_USUAL_LEVEL",
+	SlopePer_name = map[int32]string{
+		0: "SLOPE_PER_UNSPECIFIED",
+		1: "SLOPE_PER_HOUR",
+		2: "SLOPE_PER_DAY",
+		3: "SLOPE_PER_ONE_ON_X",
 	}
-	CannotTellReason_value = map[string]int32{
-		"CANNOT_TELL_REASON_UNSPECIFIED":                 0,
-		"CANNOT_TELL_REASON_NOT_A_BAR_OR_LINE_CHART":     1,
-		"CANNOT_TELL_REASON_COLUMN_NOT_IN_RESULTS":       2,
-		"CANNOT_TELL_REASON_SERIES_NOT_IN_RESULTS":       3,
-		"CANNOT_TELL_REASON_VALUES_ARE_NOT_NUMBERS":      4,
-		"CANNOT_TELL_REASON_NO_VALUES":                   5,
-		"CANNOT_TELL_REASON_X_AXIS_HAS_NO_DATES":         6,
-		"CANNOT_TELL_REASON_UNREADABLE_DATE":             7,
-		"CANNOT_TELL_REASON_SEVERAL_VALUES_FOR_ONE_DATE": 8,
-		"CANNOT_TELL_REASON_DATES_ARE_UNEVEN":            9,
-		"CANNOT_TELL_REASON_RESULTS_WERE_CUT_OFF":        10,
-		"CANNOT_TELL_REASON_MOST_DATES_HAVE_NO_ROW":      11,
-		"CANNOT_TELL_REASON_NOT_ENOUGH_HISTORY":          12,
-		"CANNOT_TELL_REASON_ALL_VALUES_ARE_THE_SAME":     13,
-		"CANNOT_TELL_REASON_VALUES_HAVE_NO_USUAL_LEVEL":  14,
+	SlopePer_value = map[string]int32{
+		"SLOPE_PER_UNSPECIFIED": 0,
+		"SLOPE_PER_HOUR":        1,
+		"SLOPE_PER_DAY":         2,
+		"SLOPE_PER_ONE_ON_X":    3,
 	}
 )
 
-func (x CannotTellReason) Enum() *CannotTellReason {
-	p := new(CannotTellReason)
+func (x SlopePer) Enum() *SlopePer {
+	p := new(SlopePer)
 	*p = x
 	return p
 }
 
-func (x CannotTellReason) String() string {
+func (x SlopePer) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (CannotTellReason) Descriptor() protoreflect.EnumDescriptor {
+func (SlopePer) Descriptor() protoreflect.EnumDescriptor {
 	return file_glint_v1_analysis_proto_enumTypes[2].Descriptor()
 }
 
-func (CannotTellReason) Type() protoreflect.EnumType {
+func (SlopePer) Type() protoreflect.EnumType {
 	return &file_glint_v1_analysis_proto_enumTypes[2]
 }
 
-func (x CannotTellReason) Number() protoreflect.EnumNumber {
+func (x SlopePer) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use CannotTellReason.Descriptor instead.
-func (CannotTellReason) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use SlopePer.Descriptor instead.
+func (SlopePer) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{2}
-}
-
-// Comparison is where a value is, compared with its expected range.
-type Comparison int32
-
-const (
-	Comparison_COMPARISON_UNSPECIFIED Comparison = 0
-	// Inside the range. Differences this small are ordinary.
-	Comparison_COMPARISON_AS_EXPECTED          Comparison = 1
-	Comparison_COMPARISON_HIGHER_THAN_EXPECTED Comparison = 2
-	Comparison_COMPARISON_LOWER_THAN_EXPECTED  Comparison = 3
-)
-
-// Enum value maps for Comparison.
-var (
-	Comparison_name = map[int32]string{
-		0: "COMPARISON_UNSPECIFIED",
-		1: "COMPARISON_AS_EXPECTED",
-		2: "COMPARISON_HIGHER_THAN_EXPECTED",
-		3: "COMPARISON_LOWER_THAN_EXPECTED",
-	}
-	Comparison_value = map[string]int32{
-		"COMPARISON_UNSPECIFIED":          0,
-		"COMPARISON_AS_EXPECTED":          1,
-		"COMPARISON_HIGHER_THAN_EXPECTED": 2,
-		"COMPARISON_LOWER_THAN_EXPECTED":  3,
-	}
-)
-
-func (x Comparison) Enum() *Comparison {
-	p := new(Comparison)
-	*p = x
-	return p
-}
-
-func (x Comparison) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (Comparison) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_analysis_proto_enumTypes[3].Descriptor()
-}
-
-func (Comparison) Type() protoreflect.EnumType {
-	return &file_glint_v1_analysis_proto_enumTypes[3]
-}
-
-func (x Comparison) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use Comparison.Descriptor instead.
-func (Comparison) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{3}
-}
-
-type TrendDirection int32
-
-const (
-	TrendDirection_TREND_DIRECTION_UNSPECIFIED TrendDirection = 0
-	TrendDirection_TREND_DIRECTION_INCREASING  TrendDirection = 1
-	TrendDirection_TREND_DIRECTION_DECREASING  TrendDirection = 2
-	// Any trend that fits the values is small.
-	TrendDirection_TREND_DIRECTION_STEADY TrendDirection = 3
-	// Values vary too much to tell. A trend either way could fit them.
-	TrendDirection_TREND_DIRECTION_NO_CLEAR_TREND TrendDirection = 4
-)
-
-// Enum value maps for TrendDirection.
-var (
-	TrendDirection_name = map[int32]string{
-		0: "TREND_DIRECTION_UNSPECIFIED",
-		1: "TREND_DIRECTION_INCREASING",
-		2: "TREND_DIRECTION_DECREASING",
-		3: "TREND_DIRECTION_STEADY",
-		4: "TREND_DIRECTION_NO_CLEAR_TREND",
-	}
-	TrendDirection_value = map[string]int32{
-		"TREND_DIRECTION_UNSPECIFIED":    0,
-		"TREND_DIRECTION_INCREASING":     1,
-		"TREND_DIRECTION_DECREASING":     2,
-		"TREND_DIRECTION_STEADY":         3,
-		"TREND_DIRECTION_NO_CLEAR_TREND": 4,
-	}
-)
-
-func (x TrendDirection) Enum() *TrendDirection {
-	p := new(TrendDirection)
-	*p = x
-	return p
-}
-
-func (x TrendDirection) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (TrendDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_analysis_proto_enumTypes[4].Descriptor()
-}
-
-func (TrendDirection) Type() protoreflect.EnumType {
-	return &file_glint_v1_analysis_proto_enumTypes[4]
-}
-
-func (x TrendDirection) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use TrendDirection.Descriptor instead.
-func (TrendDirection) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{4}
-}
-
-type RatePeriod int32
-
-const (
-	RatePeriod_RATE_PERIOD_UNSPECIFIED RatePeriod = 0
-	RatePeriod_RATE_PERIOD_WEEK        RatePeriod = 1
-	RatePeriod_RATE_PERIOD_MONTH       RatePeriod = 2
-	RatePeriod_RATE_PERIOD_YEAR        RatePeriod = 3
-)
-
-// Enum value maps for RatePeriod.
-var (
-	RatePeriod_name = map[int32]string{
-		0: "RATE_PERIOD_UNSPECIFIED",
-		1: "RATE_PERIOD_WEEK",
-		2: "RATE_PERIOD_MONTH",
-		3: "RATE_PERIOD_YEAR",
-	}
-	RatePeriod_value = map[string]int32{
-		"RATE_PERIOD_UNSPECIFIED": 0,
-		"RATE_PERIOD_WEEK":        1,
-		"RATE_PERIOD_MONTH":       2,
-		"RATE_PERIOD_YEAR":        3,
-	}
-)
-
-func (x RatePeriod) Enum() *RatePeriod {
-	p := new(RatePeriod)
-	*p = x
-	return p
-}
-
-func (x RatePeriod) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (RatePeriod) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_analysis_proto_enumTypes[5].Descriptor()
-}
-
-func (RatePeriod) Type() protoreflect.EnumType {
-	return &file_glint_v1_analysis_proto_enumTypes[5]
-}
-
-func (x RatePeriod) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use RatePeriod.Descriptor instead.
-func (RatePeriod) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{5}
-}
-
-type PatternKind int32
-
-const (
-	PatternKind_PATTERN_KIND_UNSPECIFIED PatternKind = 0
-	PatternKind_PATTERN_KIND_DAY_OF_WEEK PatternKind = 1
-	PatternKind_PATTERN_KIND_HOUR_OF_DAY PatternKind = 2
-	// Days 1 to 7, 8 to 14, and so on.
-	PatternKind_PATTERN_KIND_WEEK_OF_MONTH   PatternKind = 3
-	PatternKind_PATTERN_KIND_MONTH_OF_YEAR   PatternKind = 4
-	PatternKind_PATTERN_KIND_QUARTER_OF_YEAR PatternKind = 5
-)
-
-// Enum value maps for PatternKind.
-var (
-	PatternKind_name = map[int32]string{
-		0: "PATTERN_KIND_UNSPECIFIED",
-		1: "PATTERN_KIND_DAY_OF_WEEK",
-		2: "PATTERN_KIND_HOUR_OF_DAY",
-		3: "PATTERN_KIND_WEEK_OF_MONTH",
-		4: "PATTERN_KIND_MONTH_OF_YEAR",
-		5: "PATTERN_KIND_QUARTER_OF_YEAR",
-	}
-	PatternKind_value = map[string]int32{
-		"PATTERN_KIND_UNSPECIFIED":     0,
-		"PATTERN_KIND_DAY_OF_WEEK":     1,
-		"PATTERN_KIND_HOUR_OF_DAY":     2,
-		"PATTERN_KIND_WEEK_OF_MONTH":   3,
-		"PATTERN_KIND_MONTH_OF_YEAR":   4,
-		"PATTERN_KIND_QUARTER_OF_YEAR": 5,
-	}
-)
-
-func (x PatternKind) Enum() *PatternKind {
-	p := new(PatternKind)
-	*p = x
-	return p
-}
-
-func (x PatternKind) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (PatternKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_analysis_proto_enumTypes[6].Descriptor()
-}
-
-func (PatternKind) Type() protoreflect.EnumType {
-	return &file_glint_v1_analysis_proto_enumTypes[6]
-}
-
-func (x PatternKind) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use PatternKind.Descriptor instead.
-func (PatternKind) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{6}
 }
 
 type AnalysisNoteKind int32
 
 const (
 	AnalysisNoteKind_ANALYSIS_NOTE_KIND_UNSPECIFIED AnalysisNoteKind = 0
-	// Such as today, or this month.
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT AnalysisNoteKind = 1
-	// The query's dates may have cut the first week or month short.
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT AnalysisNoteKind = 2
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_LEFT_OUT         AnalysisNoteKind = 3
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_COUNTED_AS_ZERO  AnalysisNoteKind = 4
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT                      AnalysisNoteKind = 5
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_WEEKDAY_NEVER_HAS_A_ROW             AnalysisNoteKind = 6
+	// Rows without a value aren't counted.
+	AnalysisNoteKind_ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT AnalysisNoteKind = 1
+	// As the chart or the request asks, such as for a day that isn't over.
+	AnalysisNoteKind_ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT AnalysisNoteKind = 2
 	// The numbers are only for the rows that were loaded.
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF        AnalysisNoteKind = 7
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_ONLY_LATEST_VALUES_COMPARED AnalysisNoteKind = 8
-	// Counts this small vary a lot by chance.
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES AnalysisNoteKind = 9
-	// A yearly peak can look like a trend or a change.
-	AnalysisNoteKind_ANALYSIS_NOTE_KIND_UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN AnalysisNoteKind = 10
+	AnalysisNoteKind_ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF AnalysisNoteKind = 3
 )
 
 // Enum value maps for AnalysisNoteKind.
 var (
 	AnalysisNoteKind_name = map[int32]string{
-		0:  "ANALYSIS_NOTE_KIND_UNSPECIFIED",
-		1:  "ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT",
-		2:  "ANALYSIS_NOTE_KIND_FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT",
-		3:  "ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_LEFT_OUT",
-		4:  "ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_COUNTED_AS_ZERO",
-		5:  "ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT",
-		6:  "ANALYSIS_NOTE_KIND_WEEKDAY_NEVER_HAS_A_ROW",
-		7:  "ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF",
-		8:  "ANALYSIS_NOTE_KIND_ONLY_LATEST_VALUES_COMPARED",
-		9:  "ANALYSIS_NOTE_KIND_COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES",
-		10: "ANALYSIS_NOTE_KIND_UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN",
+		0: "ANALYSIS_NOTE_KIND_UNSPECIFIED",
+		1: "ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT",
+		2: "ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT",
+		3: "ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF",
 	}
 	AnalysisNoteKind_value = map[string]int32{
-		"ANALYSIS_NOTE_KIND_UNSPECIFIED":                              0,
-		"ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT":                 1,
-		"ANALYSIS_NOTE_KIND_FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT":      2,
-		"ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_LEFT_OUT":              3,
-		"ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_COUNTED_AS_ZERO":       4,
-		"ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT":                           5,
-		"ANALYSIS_NOTE_KIND_WEEKDAY_NEVER_HAS_A_ROW":                  6,
-		"ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF":                     7,
-		"ANALYSIS_NOTE_KIND_ONLY_LATEST_VALUES_COMPARED":              8,
-		"ANALYSIS_NOTE_KIND_COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES":  9,
-		"ANALYSIS_NOTE_KIND_UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN": 10,
+		"ANALYSIS_NOTE_KIND_UNSPECIFIED":          0,
+		"ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT":       1,
+		"ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT":  2,
+		"ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF": 3,
 	}
 )
 
@@ -503,11 +225,11 @@ func (x AnalysisNoteKind) String() string {
 }
 
 func (AnalysisNoteKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_analysis_proto_enumTypes[7].Descriptor()
+	return file_glint_v1_analysis_proto_enumTypes[3].Descriptor()
 }
 
 func (AnalysisNoteKind) Type() protoreflect.EnumType {
-	return &file_glint_v1_analysis_proto_enumTypes[7]
+	return &file_glint_v1_analysis_proto_enumTypes[3]
 }
 
 func (x AnalysisNoteKind) Number() protoreflect.EnumNumber {
@@ -516,18 +238,15 @@ func (x AnalysisNoteKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AnalysisNoteKind.Descriptor instead.
 func (AnalysisNoteKind) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{3}
 }
 
-// What Glint works out from a chart's values, the same as its Analyze tab
-// shows. It says what's different, higher, lower, increasing, or decreasing,
-// and never whether that's good or bad.
+// The numbers behind a chart, the same as its Analyze tab shows. They draw no
+// conclusions: whether a trend is real, or a value is unusual, is for the
+// reader to judge.
 //
 // AI apps read the names of these fields and values but not their comments, so
 // the names have to explain themselves.
-//
-// Dates are as "2026-12-01", or "2026-12-01T14:00" for hourly values. Amounts
-// for a week or month are averages for each value in it, such as for each day.
 type ChartAnalysis struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The series that was analyzed.
@@ -535,43 +254,23 @@ type ChartAnalysis struct {
 	// The series the chart has, with each group of a split one apart. At most
 	// 100, and all_series_count says how many there are. Glint doesn't add them up.
 	AllSeries      []*AnalyzedSeries `protobuf:"bytes,2,rep,name=all_series,json=allSeries,proto3" json:"all_series,omitempty"`
-	AllSeriesCount int32             `protobuf:"varint,19,opt,name=all_series_count,json=allSeriesCount,proto3" json:"all_series_count,omitempty"`
-	// How sure Glint had to be before calling something different, increasing, or
-	// decreasing: 90, 95, or 99 percent.
-	ConfidencePercent int32 `protobuf:"varint,3,opt,name=confidence_percent,json=confidencePercent,proto3" json:"confidence_percent,omitempty"`
-	// How dates without a row were counted.
-	MissingDates MissingDates `protobuf:"varint,4,opt,name=missing_dates,json=missingDates,proto3,enum=glint.v1.MissingDates" json:"missing_dates,omitempty"`
-	// What each value is for.
-	OneValuePer ValueStep `protobuf:"varint,5,opt,name=one_value_per,json=oneValuePer,proto3,enum=glint.v1.ValueStep" json:"one_value_per,omitempty"`
-	// Why there's nothing to say about change over time, if there isn't. There's
-	// at most a summary then.
-	CannotTell *CannotTell   `protobuf:"bytes,6,opt,name=cannot_tell,json=cannotTell,proto3" json:"cannot_tell,omitempty"`
-	Summary    *ValueSummary `protobuf:"bytes,7,opt,name=summary,proto3" json:"summary,omitempty"`
-	// The last 7 days, or the latest week or month when there's one value for
-	// each, compared with what the rest of the chart leads to expect.
-	LatestPeriod *ComparedPeriod `protobuf:"bytes,8,opt,name=latest_period,json=latestPeriod,proto3" json:"latest_period,omitempty"`
-	// The latest single value. One that isn't over yet is left out.
-	LatestValue *ComparedValue `protobuf:"bytes,9,opt,name=latest_value,json=latestValue,proto3" json:"latest_value,omitempty"`
-	Trend       *ValueTrend    `protobuf:"bytes,10,opt,name=trend,proto3" json:"trend,omitempty"`
-	// Set if values moved to a new level partway through, and stayed there.
-	LastingChange *LastingChange `protobuf:"bytes,11,opt,name=lasting_change,json=lastingChange,proto3" json:"lasting_change,omitempty"`
-	// Only patterns that pass a strict test.
-	Patterns []*ValuePattern `protobuf:"bytes,12,rep,name=patterns,proto3" json:"patterns,omitempty"`
-	// How many single values were compared with their expected range. Unset when
-	// they're too small to be judged one by one.
-	ValuesCompared int32 `protobuf:"varint,13,opt,name=values_compared,json=valuesCompared,proto3" json:"values_compared,omitempty"`
-	// How many of those would be outside their range by chance alone, on a chart
-	// where nothing is happening.
-	OutsideExpectedByChance float64 `protobuf:"fixed64,14,opt,name=outside_expected_by_chance,json=outsideExpectedByChance,proto3" json:"outside_expected_by_chance,omitempty"`
-	// The values outside their expected range, oldest first.
-	ValuesOutsideExpected []*ComparedValue `protobuf:"bytes,15,rep,name=values_outside_expected,json=valuesOutsideExpected,proto3" json:"values_outside_expected,omitempty"`
-	// The latest whole calendar weeks and months, newest first, at most 12 of each.
-	Weeks  []*ComparedPeriod `protobuf:"bytes,16,rep,name=weeks,proto3" json:"weeks,omitempty"`
-	Months []*ComparedPeriod `protobuf:"bytes,17,rep,name=months,proto3" json:"months,omitempty"`
-	// What was left out, or counted in a special way.
-	Notes         []*AnalysisNote `protobuf:"bytes,18,rep,name=notes,proto3" json:"notes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AllSeriesCount int32             `protobuf:"varint,3,opt,name=all_series_count,json=allSeriesCount,proto3" json:"all_series_count,omitempty"`
+	// Why there are no numbers at all, if there aren't.
+	CannotAnalyze CannotAnalyzeReason `protobuf:"varint,4,opt,name=cannot_analyze,json=cannotAnalyze,proto3,enum=glint.v1.CannotAnalyzeReason" json:"cannot_analyze,omitempty"`
+	// What was left out, or may be missing.
+	Notes   []*AnalysisNote `protobuf:"bytes,5,rep,name=notes,proto3" json:"notes,omitempty"`
+	Summary *ValueSummary   `protobuf:"bytes,6,opt,name=summary,proto3" json:"summary,omitempty"`
+	// What the X axis holds. A trend line needs dates or numbers.
+	XAxisHolds XAxisValues `protobuf:"varint,7,opt,name=x_axis_holds,json=xAxisHolds,proto3,enum=glint.v1.XAxisValues" json:"x_axis_holds,omitempty"`
+	// The straight line closest to the values. Unset with fewer than two, or when
+	// the X axis holds names, which have no order to follow.
+	TrendLine *TrendLine `protobuf:"bytes,8,opt,name=trend_line,json=trendLine,proto3" json:"trend_line,omitempty"`
+	// Unset with fewer than three values.
+	Range *ValueRange `protobuf:"bytes,9,opt,name=range,proto3" json:"range,omitempty"`
+	// The values outside the range, in order.
+	ValuesOutsideRange []*ValueOutsideRange `protobuf:"bytes,10,rep,name=values_outside_range,json=valuesOutsideRange,proto3" json:"values_outside_range,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ChartAnalysis) Reset() {
@@ -625,30 +324,16 @@ func (x *ChartAnalysis) GetAllSeriesCount() int32 {
 	return 0
 }
 
-func (x *ChartAnalysis) GetConfidencePercent() int32 {
+func (x *ChartAnalysis) GetCannotAnalyze() CannotAnalyzeReason {
 	if x != nil {
-		return x.ConfidencePercent
+		return x.CannotAnalyze
 	}
-	return 0
+	return CannotAnalyzeReason_CANNOT_ANALYZE_REASON_UNSPECIFIED
 }
 
-func (x *ChartAnalysis) GetMissingDates() MissingDates {
+func (x *ChartAnalysis) GetNotes() []*AnalysisNote {
 	if x != nil {
-		return x.MissingDates
-	}
-	return MissingDates_MISSING_DATES_UNSPECIFIED
-}
-
-func (x *ChartAnalysis) GetOneValuePer() ValueStep {
-	if x != nil {
-		return x.OneValuePer
-	}
-	return ValueStep_VALUE_STEP_UNSPECIFIED
-}
-
-func (x *ChartAnalysis) GetCannotTell() *CannotTell {
-	if x != nil {
-		return x.CannotTell
+		return x.Notes
 	}
 	return nil
 }
@@ -660,79 +345,30 @@ func (x *ChartAnalysis) GetSummary() *ValueSummary {
 	return nil
 }
 
-func (x *ChartAnalysis) GetLatestPeriod() *ComparedPeriod {
+func (x *ChartAnalysis) GetXAxisHolds() XAxisValues {
 	if x != nil {
-		return x.LatestPeriod
+		return x.XAxisHolds
+	}
+	return XAxisValues_X_AXIS_VALUES_UNSPECIFIED
+}
+
+func (x *ChartAnalysis) GetTrendLine() *TrendLine {
+	if x != nil {
+		return x.TrendLine
 	}
 	return nil
 }
 
-func (x *ChartAnalysis) GetLatestValue() *ComparedValue {
+func (x *ChartAnalysis) GetRange() *ValueRange {
 	if x != nil {
-		return x.LatestValue
+		return x.Range
 	}
 	return nil
 }
 
-func (x *ChartAnalysis) GetTrend() *ValueTrend {
+func (x *ChartAnalysis) GetValuesOutsideRange() []*ValueOutsideRange {
 	if x != nil {
-		return x.Trend
-	}
-	return nil
-}
-
-func (x *ChartAnalysis) GetLastingChange() *LastingChange {
-	if x != nil {
-		return x.LastingChange
-	}
-	return nil
-}
-
-func (x *ChartAnalysis) GetPatterns() []*ValuePattern {
-	if x != nil {
-		return x.Patterns
-	}
-	return nil
-}
-
-func (x *ChartAnalysis) GetValuesCompared() int32 {
-	if x != nil {
-		return x.ValuesCompared
-	}
-	return 0
-}
-
-func (x *ChartAnalysis) GetOutsideExpectedByChance() float64 {
-	if x != nil {
-		return x.OutsideExpectedByChance
-	}
-	return 0
-}
-
-func (x *ChartAnalysis) GetValuesOutsideExpected() []*ComparedValue {
-	if x != nil {
-		return x.ValuesOutsideExpected
-	}
-	return nil
-}
-
-func (x *ChartAnalysis) GetWeeks() []*ComparedPeriod {
-	if x != nil {
-		return x.Weeks
-	}
-	return nil
-}
-
-func (x *ChartAnalysis) GetMonths() []*ComparedPeriod {
-	if x != nil {
-		return x.Months
-	}
-	return nil
-}
-
-func (x *ChartAnalysis) GetNotes() []*AnalysisNote {
-	if x != nil {
-		return x.Notes
+		return x.ValuesOutsideRange
 	}
 	return nil
 }
@@ -800,114 +436,24 @@ func (x *AnalyzedSeries) GetGroup() string {
 	return ""
 }
 
-// CannotTell says why values can't be compared over time.
-type CannotTell struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Reason CannotTellReason       `protobuf:"varint,1,opt,name=reason,proto3,enum=glint.v1.CannotTellReason" json:"reason,omitempty"`
-	// The date with several values.
-	Date string `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
-	// How much history there is and how much it takes, in days, weeks, or months.
-	HistoryHave int32 `protobuf:"varint,3,opt,name=history_have,json=historyHave,proto3" json:"history_have,omitempty"`
-	HistoryNeed int32 `protobuf:"varint,4,opt,name=history_need,json=historyNeed,proto3" json:"history_need,omitempty"`
-	// How many dates have no row, of how many.
-	DatesMissing  int32 `protobuf:"varint,5,opt,name=dates_missing,json=datesMissing,proto3" json:"dates_missing,omitempty"`
-	DatesTotal    int32 `protobuf:"varint,6,opt,name=dates_total,json=datesTotal,proto3" json:"dates_total,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CannotTell) Reset() {
-	*x = CannotTell{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CannotTell) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CannotTell) ProtoMessage() {}
-
-func (x *CannotTell) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CannotTell.ProtoReflect.Descriptor instead.
-func (*CannotTell) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *CannotTell) GetReason() CannotTellReason {
-	if x != nil {
-		return x.Reason
-	}
-	return CannotTellReason_CANNOT_TELL_REASON_UNSPECIFIED
-}
-
-func (x *CannotTell) GetDate() string {
-	if x != nil {
-		return x.Date
-	}
-	return ""
-}
-
-func (x *CannotTell) GetHistoryHave() int32 {
-	if x != nil {
-		return x.HistoryHave
-	}
-	return 0
-}
-
-func (x *CannotTell) GetHistoryNeed() int32 {
-	if x != nil {
-		return x.HistoryNeed
-	}
-	return 0
-}
-
-func (x *CannotTell) GetDatesMissing() int32 {
-	if x != nil {
-		return x.DatesMissing
-	}
-	return 0
-}
-
-func (x *CannotTell) GetDatesTotal() int32 {
-	if x != nil {
-		return x.DatesTotal
-	}
-	return 0
-}
-
 type ValueSummary struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Count   int32                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
 	Average float64                `protobuf:"fixed64,2,opt,name=average,proto3" json:"average,omitempty"`
 	Median  float64                `protobuf:"fixed64,3,opt,name=median,proto3" json:"median,omitempty"`
-	Lowest  *ValueAt               `protobuf:"bytes,4,opt,name=lowest,proto3" json:"lowest,omitempty"`
-	Highest *ValueAt               `protobuf:"bytes,5,opt,name=highest,proto3" json:"highest,omitempty"`
-	// Half of the values are between these.
-	MiddleHalfLow  float64 `protobuf:"fixed64,6,opt,name=middle_half_low,json=middleHalfLow,proto3" json:"middle_half_low,omitempty"`
-	MiddleHalfHigh float64 `protobuf:"fixed64,7,opt,name=middle_half_high,json=middleHalfHigh,proto3" json:"middle_half_high,omitempty"`
-	// Whether a few large or small values pull the average away from the median,
-	// which then says more about a typical value.
-	AveragePulledByFewValues bool `protobuf:"varint,8,opt,name=average_pulled_by_few_values,json=averagePulledByFewValues,proto3" json:"average_pulled_by_few_values,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Those asked for, or kept on the chart, from the lowest.
+	Percentiles []*ValuePercentile `protobuf:"bytes,4,rep,name=percentiles,proto3" json:"percentiles,omitempty"`
+	Lowest      *ValueAt           `protobuf:"bytes,5,opt,name=lowest,proto3" json:"lowest,omitempty"`
+	Highest     *ValueAt           `protobuf:"bytes,6,opt,name=highest,proto3" json:"highest,omitempty"`
+	// Of a sample. Unset for a single value.
+	StandardDeviation *float64 `protobuf:"fixed64,7,opt,name=standard_deviation,json=standardDeviation,proto3,oneof" json:"standard_deviation,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ValueSummary) Reset() {
 	*x = ValueSummary{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[3]
+	mi := &file_glint_v1_analysis_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +465,7 @@ func (x *ValueSummary) String() string {
 func (*ValueSummary) ProtoMessage() {}
 
 func (x *ValueSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[3]
+	mi := &file_glint_v1_analysis_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +478,7 @@ func (x *ValueSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValueSummary.ProtoReflect.Descriptor instead.
 func (*ValueSummary) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ValueSummary) GetCount() int32 {
@@ -956,6 +502,13 @@ func (x *ValueSummary) GetMedian() float64 {
 	return 0
 }
 
+func (x *ValueSummary) GetPercentiles() []*ValuePercentile {
+	if x != nil {
+		return x.Percentiles
+	}
+	return nil
+}
+
 func (x *ValueSummary) GetLowest() *ValueAt {
 	if x != nil {
 		return x.Lowest
@@ -970,31 +523,70 @@ func (x *ValueSummary) GetHighest() *ValueAt {
 	return nil
 }
 
-func (x *ValueSummary) GetMiddleHalfLow() float64 {
-	if x != nil {
-		return x.MiddleHalfLow
+func (x *ValueSummary) GetStandardDeviation() float64 {
+	if x != nil && x.StandardDeviation != nil {
+		return *x.StandardDeviation
 	}
 	return 0
 }
 
-func (x *ValueSummary) GetMiddleHalfHigh() float64 {
+type ValuePercentile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as 25, for the value that 25% are at or below.
+	Percent       float64 `protobuf:"fixed64,1,opt,name=percent,proto3" json:"percent,omitempty"`
+	Value         float64 `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValuePercentile) Reset() {
+	*x = ValuePercentile{}
+	mi := &file_glint_v1_analysis_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValuePercentile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValuePercentile) ProtoMessage() {}
+
+func (x *ValuePercentile) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_analysis_proto_msgTypes[3]
 	if x != nil {
-		return x.MiddleHalfHigh
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValuePercentile.ProtoReflect.Descriptor instead.
+func (*ValuePercentile) Descriptor() ([]byte, []int) {
+	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ValuePercentile) GetPercent() float64 {
+	if x != nil {
+		return x.Percent
 	}
 	return 0
 }
 
-func (x *ValueSummary) GetAveragePulledByFewValues() bool {
+func (x *ValuePercentile) GetValue() float64 {
 	if x != nil {
-		return x.AveragePulledByFewValues
+		return x.Value
 	}
-	return false
+	return 0
 }
 
 type ValueAt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Value float64                `protobuf:"fixed64,1,opt,name=value,proto3" json:"value,omitempty"`
-	// A date, or whatever the X axis holds. Unset for null.
+	// What the X axis holds there, as the database prints it. Unset for null.
 	At            *string `protobuf:"bytes,2,opt,name=at,proto3,oneof" json:"at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1044,41 +636,39 @@ func (x *ValueAt) GetAt() string {
 	return ""
 }
 
-type ComparedPeriod struct {
+type TrendLine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The dates of its first and last values.
-	From       string     `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
-	To         string     `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
-	Comparison Comparison `protobuf:"varint,3,opt,name=comparison,proto3,enum=glint.v1.Comparison" json:"comparison,omitempty"`
-	Average    float64    `protobuf:"fixed64,4,opt,name=average,proto3" json:"average,omitempty"`
-	// What it would normally be, given the level, trend, and patterns.
-	Expected float64 `protobuf:"fixed64,5,opt,name=expected,proto3" json:"expected,omitempty"`
-	// The expected range, at the confidence.
-	ExpectedLow  float64 `protobuf:"fixed64,6,opt,name=expected_low,json=expectedLow,proto3" json:"expected_low,omitempty"`
-	ExpectedHigh float64 `protobuf:"fixed64,7,opt,name=expected_high,json=expectedHigh,proto3" json:"expected_high,omitempty"`
-	// How often chance alone would put it at least this far from what's expected.
-	PValue float64 `protobuf:"fixed64,8,opt,name=p_value,json=pValue,proto3" json:"p_value,omitempty"`
-	// How many values it has, and how many it would have with none missing.
-	Values           int32 `protobuf:"varint,9,opt,name=values,proto3" json:"values,omitempty"`
-	ValuesIfComplete int32 `protobuf:"varint,10,opt,name=values_if_complete,json=valuesIfComplete,proto3" json:"values_if_complete,omitempty"`
+	// The line at the first value, and at the last.
+	Start float64 `protobuf:"fixed64,1,opt,name=start,proto3" json:"start,omitempty"`
+	End   float64 `protobuf:"fixed64,2,opt,name=end,proto3" json:"end,omitempty"`
+	// From the start to the end, such as 4 for 4%. Unset when values or the line
+	// are negative.
+	PercentFromStartToEnd *float64 `protobuf:"fixed64,3,opt,name=percent_from_start_to_end,json=percentFromStartToEnd,proto3,oneof" json:"percent_from_start_to_end,omitempty"`
+	Slope                 float64  `protobuf:"fixed64,4,opt,name=slope,proto3" json:"slope,omitempty"`
+	SlopePer              SlopePer `protobuf:"varint,5,opt,name=slope_per,json=slopePer,proto3,enum=glint.v1.SlopePer" json:"slope_per,omitempty"`
+	// How much of the values' ups and downs the line accounts for, from 0 to 1.
+	// Unset when every value is the same.
+	RSquared *float64 `protobuf:"fixed64,6,opt,name=r_squared,json=rSquared,proto3,oneof" json:"r_squared,omitempty"`
+	// What R² is on average for this many values with no trend at all.
+	RSquaredByChance float64 `protobuf:"fixed64,7,opt,name=r_squared_by_chance,json=rSquaredByChance,proto3" json:"r_squared_by_chance,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
-func (x *ComparedPeriod) Reset() {
-	*x = ComparedPeriod{}
+func (x *TrendLine) Reset() {
+	*x = TrendLine{}
 	mi := &file_glint_v1_analysis_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ComparedPeriod) String() string {
+func (x *TrendLine) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ComparedPeriod) ProtoMessage() {}
+func (*TrendLine) ProtoMessage() {}
 
-func (x *ComparedPeriod) ProtoReflect() protoreflect.Message {
+func (x *TrendLine) ProtoReflect() protoreflect.Message {
 	mi := &file_glint_v1_analysis_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1090,112 +680,91 @@ func (x *ComparedPeriod) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ComparedPeriod.ProtoReflect.Descriptor instead.
-func (*ComparedPeriod) Descriptor() ([]byte, []int) {
+// Deprecated: Use TrendLine.ProtoReflect.Descriptor instead.
+func (*TrendLine) Descriptor() ([]byte, []int) {
 	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *ComparedPeriod) GetFrom() string {
+func (x *TrendLine) GetStart() float64 {
 	if x != nil {
-		return x.From
-	}
-	return ""
-}
-
-func (x *ComparedPeriod) GetTo() string {
-	if x != nil {
-		return x.To
-	}
-	return ""
-}
-
-func (x *ComparedPeriod) GetComparison() Comparison {
-	if x != nil {
-		return x.Comparison
-	}
-	return Comparison_COMPARISON_UNSPECIFIED
-}
-
-func (x *ComparedPeriod) GetAverage() float64 {
-	if x != nil {
-		return x.Average
+		return x.Start
 	}
 	return 0
 }
 
-func (x *ComparedPeriod) GetExpected() float64 {
+func (x *TrendLine) GetEnd() float64 {
 	if x != nil {
-		return x.Expected
+		return x.End
 	}
 	return 0
 }
 
-func (x *ComparedPeriod) GetExpectedLow() float64 {
-	if x != nil {
-		return x.ExpectedLow
+func (x *TrendLine) GetPercentFromStartToEnd() float64 {
+	if x != nil && x.PercentFromStartToEnd != nil {
+		return *x.PercentFromStartToEnd
 	}
 	return 0
 }
 
-func (x *ComparedPeriod) GetExpectedHigh() float64 {
+func (x *TrendLine) GetSlope() float64 {
 	if x != nil {
-		return x.ExpectedHigh
+		return x.Slope
 	}
 	return 0
 }
 
-func (x *ComparedPeriod) GetPValue() float64 {
+func (x *TrendLine) GetSlopePer() SlopePer {
 	if x != nil {
-		return x.PValue
+		return x.SlopePer
+	}
+	return SlopePer_SLOPE_PER_UNSPECIFIED
+}
+
+func (x *TrendLine) GetRSquared() float64 {
+	if x != nil && x.RSquared != nil {
+		return *x.RSquared
 	}
 	return 0
 }
 
-func (x *ComparedPeriod) GetValues() int32 {
+func (x *TrendLine) GetRSquaredByChance() float64 {
 	if x != nil {
-		return x.Values
+		return x.RSquaredByChance
 	}
 	return 0
 }
 
-func (x *ComparedPeriod) GetValuesIfComplete() int32 {
-	if x != nil {
-		return x.ValuesIfComplete
-	}
-	return 0
-}
-
-type ComparedValue struct {
+// ValueRange is a band around the trend line, or around the average without
+// one, that is wide enough to hold about as many values as it was asked to.
+type ValueRange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Date  string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
-	Value float64                `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
-	// Unset, with the range, when values are too small to be judged one by one.
-	Comparison   Comparison `protobuf:"varint,3,opt,name=comparison,proto3,enum=glint.v1.Comparison" json:"comparison,omitempty"`
-	Expected     float64    `protobuf:"fixed64,4,opt,name=expected,proto3" json:"expected,omitempty"`
-	ExpectedLow  *float64   `protobuf:"fixed64,5,opt,name=expected_low,json=expectedLow,proto3,oneof" json:"expected_low,omitempty"`
-	ExpectedHigh *float64   `protobuf:"fixed64,6,opt,name=expected_high,json=expectedHigh,proto3,oneof" json:"expected_high,omitempty"`
-	// So far outside the range that chance hardly explains it.
-	FarOutside bool `protobuf:"varint,7,opt,name=far_outside,json=farOutside,proto3" json:"far_outside,omitempty"`
-	// Whether it stands for a date without a row, counted as 0.
-	DateHadNoRow  bool `protobuf:"varint,8,opt,name=date_had_no_row,json=dateHadNoRow,proto3" json:"date_had_no_row,omitempty"`
+	// 90, 95, or 99.
+	MeantToHoldPercent int32 `protobuf:"varint,1,opt,name=meant_to_hold_percent,json=meantToHoldPercent,proto3" json:"meant_to_hold_percent,omitempty"`
+	// How far it reaches either way, in the middle of the chart. It's a little
+	// wider toward the ends.
+	WidthEitherWay float64 `protobuf:"fixed64,2,opt,name=width_either_way,json=widthEitherWay,proto3" json:"width_either_way,omitempty"`
+	// The same in percent of the average. Unset when values are negative.
+	WidthPercentOfAverage *float64 `protobuf:"fixed64,3,opt,name=width_percent_of_average,json=widthPercentOfAverage,proto3,oneof" json:"width_percent_of_average,omitempty"`
+	// How many of the values are inside, of summary.count.
+	ValuesInside  int32 `protobuf:"varint,4,opt,name=values_inside,json=valuesInside,proto3" json:"values_inside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ComparedValue) Reset() {
-	*x = ComparedValue{}
+func (x *ValueRange) Reset() {
+	*x = ValueRange{}
 	mi := &file_glint_v1_analysis_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ComparedValue) String() string {
+func (x *ValueRange) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ComparedValue) ProtoMessage() {}
+func (*ValueRange) ProtoMessage() {}
 
-func (x *ComparedValue) ProtoReflect() protoreflect.Message {
+func (x *ValueRange) ProtoReflect() protoreflect.Message {
 	mi := &file_glint_v1_analysis_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1207,399 +776,105 @@ func (x *ComparedValue) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ComparedValue.ProtoReflect.Descriptor instead.
-func (*ComparedValue) Descriptor() ([]byte, []int) {
+// Deprecated: Use ValueRange.ProtoReflect.Descriptor instead.
+func (*ValueRange) Descriptor() ([]byte, []int) {
 	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *ComparedValue) GetDate() string {
+func (x *ValueRange) GetMeantToHoldPercent() int32 {
 	if x != nil {
-		return x.Date
+		return x.MeantToHoldPercent
+	}
+	return 0
+}
+
+func (x *ValueRange) GetWidthEitherWay() float64 {
+	if x != nil {
+		return x.WidthEitherWay
+	}
+	return 0
+}
+
+func (x *ValueRange) GetWidthPercentOfAverage() float64 {
+	if x != nil && x.WidthPercentOfAverage != nil {
+		return *x.WidthPercentOfAverage
+	}
+	return 0
+}
+
+func (x *ValueRange) GetValuesInside() int32 {
+	if x != nil {
+		return x.ValuesInside
+	}
+	return 0
+}
+
+type ValueOutsideRange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the X axis holds there, as the database prints it. Unset for null.
+	At    *string `protobuf:"bytes,1,opt,name=at,proto3,oneof" json:"at,omitempty"`
+	Value float64 `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
+	// The range there.
+	RangeLow      float64 `protobuf:"fixed64,3,opt,name=range_low,json=rangeLow,proto3" json:"range_low,omitempty"`
+	RangeHigh     float64 `protobuf:"fixed64,4,opt,name=range_high,json=rangeHigh,proto3" json:"range_high,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValueOutsideRange) Reset() {
+	*x = ValueOutsideRange{}
+	mi := &file_glint_v1_analysis_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValueOutsideRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValueOutsideRange) ProtoMessage() {}
+
+func (x *ValueOutsideRange) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_analysis_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValueOutsideRange.ProtoReflect.Descriptor instead.
+func (*ValueOutsideRange) Descriptor() ([]byte, []int) {
+	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ValueOutsideRange) GetAt() string {
+	if x != nil && x.At != nil {
+		return *x.At
 	}
 	return ""
 }
 
-func (x *ComparedValue) GetValue() float64 {
+func (x *ValueOutsideRange) GetValue() float64 {
 	if x != nil {
 		return x.Value
 	}
 	return 0
 }
 
-func (x *ComparedValue) GetComparison() Comparison {
+func (x *ValueOutsideRange) GetRangeLow() float64 {
 	if x != nil {
-		return x.Comparison
-	}
-	return Comparison_COMPARISON_UNSPECIFIED
-}
-
-func (x *ComparedValue) GetExpected() float64 {
-	if x != nil {
-		return x.Expected
+		return x.RangeLow
 	}
 	return 0
 }
 
-func (x *ComparedValue) GetExpectedLow() float64 {
-	if x != nil && x.ExpectedLow != nil {
-		return *x.ExpectedLow
-	}
-	return 0
-}
-
-func (x *ComparedValue) GetExpectedHigh() float64 {
-	if x != nil && x.ExpectedHigh != nil {
-		return *x.ExpectedHigh
-	}
-	return 0
-}
-
-func (x *ComparedValue) GetFarOutside() bool {
+func (x *ValueOutsideRange) GetRangeHigh() float64 {
 	if x != nil {
-		return x.FarOutside
-	}
-	return false
-}
-
-func (x *ComparedValue) GetDateHadNoRow() bool {
-	if x != nil {
-		return x.DateHadNoRow
-	}
-	return false
-}
-
-type ValueTrend struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	Direction TrendDirection         `protobuf:"varint,1,opt,name=direction,proto3,enum=glint.v1.TrendDirection" json:"direction,omitempty"`
-	// What the rates below are for.
-	RatePer RatePeriod      `protobuf:"varint,2,opt,name=rate_per,json=ratePer,proto3,enum=glint.v1.RatePeriod" json:"rate_per,omitempty"`
-	Amount  *EstimatedRange `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
-	// The same in percent, such as 4 for 4%. Unset for values that can be negative.
-	Percent *EstimatedRange `protobuf:"bytes,4,opt,name=percent,proto3" json:"percent,omitempty"`
-	// From the start of the chart to its end, in percent.
-	PercentOverWholeChart *EstimatedRange `protobuf:"bytes,5,opt,name=percent_over_whole_chart,json=percentOverWholeChart,proto3" json:"percent_over_whole_chart,omitempty"`
-	// How often chance alone looks like at least this much of a trend.
-	PValue        float64 `protobuf:"fixed64,6,opt,name=p_value,json=pValue,proto3" json:"p_value,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ValueTrend) Reset() {
-	*x = ValueTrend{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ValueTrend) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ValueTrend) ProtoMessage() {}
-
-func (x *ValueTrend) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ValueTrend.ProtoReflect.Descriptor instead.
-func (*ValueTrend) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ValueTrend) GetDirection() TrendDirection {
-	if x != nil {
-		return x.Direction
-	}
-	return TrendDirection_TREND_DIRECTION_UNSPECIFIED
-}
-
-func (x *ValueTrend) GetRatePer() RatePeriod {
-	if x != nil {
-		return x.RatePer
-	}
-	return RatePeriod_RATE_PERIOD_UNSPECIFIED
-}
-
-func (x *ValueTrend) GetAmount() *EstimatedRange {
-	if x != nil {
-		return x.Amount
-	}
-	return nil
-}
-
-func (x *ValueTrend) GetPercent() *EstimatedRange {
-	if x != nil {
-		return x.Percent
-	}
-	return nil
-}
-
-func (x *ValueTrend) GetPercentOverWholeChart() *EstimatedRange {
-	if x != nil {
-		return x.PercentOverWholeChart
-	}
-	return nil
-}
-
-func (x *ValueTrend) GetPValue() float64 {
-	if x != nil {
-		return x.PValue
-	}
-	return 0
-}
-
-// EstimatedRange is the best estimate, and the range it could be in at the
-// confidence.
-type EstimatedRange struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Estimate      float64                `protobuf:"fixed64,1,opt,name=estimate,proto3" json:"estimate,omitempty"`
-	Low           float64                `protobuf:"fixed64,2,opt,name=low,proto3" json:"low,omitempty"`
-	High          float64                `protobuf:"fixed64,3,opt,name=high,proto3" json:"high,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EstimatedRange) Reset() {
-	*x = EstimatedRange{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EstimatedRange) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EstimatedRange) ProtoMessage() {}
-
-func (x *EstimatedRange) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EstimatedRange.ProtoReflect.Descriptor instead.
-func (*EstimatedRange) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *EstimatedRange) GetEstimate() float64 {
-	if x != nil {
-		return x.Estimate
-	}
-	return 0
-}
-
-func (x *EstimatedRange) GetLow() float64 {
-	if x != nil {
-		return x.Low
-	}
-	return 0
-}
-
-func (x *EstimatedRange) GetHigh() float64 {
-	if x != nil {
-		return x.High
-	}
-	return 0
-}
-
-type LastingChange struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// About when it was: the first date at the new level.
-	SinceAbout  string  `protobuf:"bytes,1,opt,name=since_about,json=sinceAbout,proto3" json:"since_about,omitempty"`
-	LevelBefore float64 `protobuf:"fixed64,2,opt,name=level_before,json=levelBefore,proto3" json:"level_before,omitempty"`
-	LevelAfter  float64 `protobuf:"fixed64,3,opt,name=level_after,json=levelAfter,proto3" json:"level_after,omitempty"`
-	// Unset for values that can be negative.
-	Percent       *float64 `protobuf:"fixed64,4,opt,name=percent,proto3,oneof" json:"percent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LastingChange) Reset() {
-	*x = LastingChange{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LastingChange) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LastingChange) ProtoMessage() {}
-
-func (x *LastingChange) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LastingChange.ProtoReflect.Descriptor instead.
-func (*LastingChange) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *LastingChange) GetSinceAbout() string {
-	if x != nil {
-		return x.SinceAbout
-	}
-	return ""
-}
-
-func (x *LastingChange) GetLevelBefore() float64 {
-	if x != nil {
-		return x.LevelBefore
-	}
-	return 0
-}
-
-func (x *LastingChange) GetLevelAfter() float64 {
-	if x != nil {
-		return x.LevelAfter
-	}
-	return 0
-}
-
-func (x *LastingChange) GetPercent() float64 {
-	if x != nil && x.Percent != nil {
-		return *x.Percent
-	}
-	return 0
-}
-
-type ValuePattern struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          PatternKind            `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.PatternKind" json:"kind,omitempty"`
-	Parts         []*PatternPart         `protobuf:"bytes,2,rep,name=parts,proto3" json:"parts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ValuePattern) Reset() {
-	*x = ValuePattern{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ValuePattern) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ValuePattern) ProtoMessage() {}
-
-func (x *ValuePattern) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ValuePattern.ProtoReflect.Descriptor instead.
-func (*ValuePattern) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *ValuePattern) GetKind() PatternKind {
-	if x != nil {
-		return x.Kind
-	}
-	return PatternKind_PATTERN_KIND_UNSPECIFIED
-}
-
-func (x *ValuePattern) GetParts() []*PatternPart {
-	if x != nil {
-		return x.Parts
-	}
-	return nil
-}
-
-type PatternPart struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Such as "Monday", "14:00", "days 1 to 7", "January", or "Q1".
-	Part string `protobuf:"bytes,1,opt,name=part,proto3" json:"part,omitempty"`
-	// How far its average is from the average of all the parts, which count the
-	// same. Trends and unusual values are evened out first.
-	AmountFromAverage float64 `protobuf:"fixed64,2,opt,name=amount_from_average,json=amountFromAverage,proto3" json:"amount_from_average,omitempty"`
-	// Unset for values that can be negative.
-	PercentFromAverage *float64 `protobuf:"fixed64,3,opt,name=percent_from_average,json=percentFromAverage,proto3,oneof" json:"percent_from_average,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *PatternPart) Reset() {
-	*x = PatternPart{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PatternPart) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PatternPart) ProtoMessage() {}
-
-func (x *PatternPart) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PatternPart.ProtoReflect.Descriptor instead.
-func (*PatternPart) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *PatternPart) GetPart() string {
-	if x != nil {
-		return x.Part
-	}
-	return ""
-}
-
-func (x *PatternPart) GetAmountFromAverage() float64 {
-	if x != nil {
-		return x.AmountFromAverage
-	}
-	return 0
-}
-
-func (x *PatternPart) GetPercentFromAverage() float64 {
-	if x != nil && x.PercentFromAverage != nil {
-		return *x.PercentFromAverage
+		return x.RangeHigh
 	}
 	return 0
 }
@@ -1607,20 +882,17 @@ func (x *PatternPart) GetPercentFromAverage() float64 {
 type AnalysisNote struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  AnalysisNoteKind       `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.AnalysisNoteKind" json:"kind,omitempty"`
-	// The date it's about.
-	Date string `protobuf:"bytes,2,opt,name=date,proto3" json:"date,omitempty"`
-	// How many it's about, of how many.
-	Count int32 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
-	Total int32 `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`
-	// The day of the week it's about, such as "Sunday".
-	Weekday       string `protobuf:"bytes,5,opt,name=weekday,proto3" json:"weekday,omitempty"`
+	// How many values it's about.
+	Count int32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// Where the value it's about is on the X axis.
+	At            *string `protobuf:"bytes,3,opt,name=at,proto3,oneof" json:"at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AnalysisNote) Reset() {
 	*x = AnalysisNote{}
-	mi := &file_glint_v1_analysis_proto_msgTypes[12]
+	mi := &file_glint_v1_analysis_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1632,7 +904,7 @@ func (x *AnalysisNote) String() string {
 func (*AnalysisNote) ProtoMessage() {}
 
 func (x *AnalysisNote) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_analysis_proto_msgTypes[12]
+	mi := &file_glint_v1_analysis_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1645,7 +917,7 @@ func (x *AnalysisNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalysisNote.ProtoReflect.Descriptor instead.
 func (*AnalysisNote) Descriptor() ([]byte, []int) {
-	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_analysis_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AnalysisNote) GetKind() AnalysisNoteKind {
@@ -1655,13 +927,6 @@ func (x *AnalysisNote) GetKind() AnalysisNoteKind {
 	return AnalysisNoteKind_ANALYSIS_NOTE_KIND_UNSPECIFIED
 }
 
-func (x *AnalysisNote) GetDate() string {
-	if x != nil {
-		return x.Date
-	}
-	return ""
-}
-
 func (x *AnalysisNote) GetCount() int32 {
 	if x != nil {
 		return x.Count
@@ -1669,16 +934,9 @@ func (x *AnalysisNote) GetCount() int32 {
 	return 0
 }
 
-func (x *AnalysisNote) GetTotal() int32 {
-	if x != nil {
-		return x.Total
-	}
-	return 0
-}
-
-func (x *AnalysisNote) GetWeekday() string {
-	if x != nil {
-		return x.Weekday
+func (x *AnalysisNote) GetAt() string {
+	if x != nil && x.At != nil {
+		return *x.At
 	}
 	return ""
 }
@@ -1687,185 +945,95 @@ var File_glint_v1_analysis_proto protoreflect.FileDescriptor
 
 const file_glint_v1_analysis_proto_rawDesc = "" +
 	"\n" +
-	"\x17glint/v1/analysis.proto\x12\bglint.v1\"\x94\b\n" +
+	"\x17glint/v1/analysis.proto\x12\bglint.v1\"\xb2\x04\n" +
 	"\rChartAnalysis\x120\n" +
 	"\x06series\x18\x01 \x01(\v2\x18.glint.v1.AnalyzedSeriesR\x06series\x127\n" +
 	"\n" +
 	"all_series\x18\x02 \x03(\v2\x18.glint.v1.AnalyzedSeriesR\tallSeries\x12(\n" +
-	"\x10all_series_count\x18\x13 \x01(\x05R\x0eallSeriesCount\x12-\n" +
-	"\x12confidence_percent\x18\x03 \x01(\x05R\x11confidencePercent\x12;\n" +
-	"\rmissing_dates\x18\x04 \x01(\x0e2\x16.glint.v1.MissingDatesR\fmissingDates\x127\n" +
-	"\rone_value_per\x18\x05 \x01(\x0e2\x13.glint.v1.ValueStepR\voneValuePer\x125\n" +
-	"\vcannot_tell\x18\x06 \x01(\v2\x14.glint.v1.CannotTellR\n" +
-	"cannotTell\x120\n" +
-	"\asummary\x18\a \x01(\v2\x16.glint.v1.ValueSummaryR\asummary\x12=\n" +
-	"\rlatest_period\x18\b \x01(\v2\x18.glint.v1.ComparedPeriodR\flatestPeriod\x12:\n" +
-	"\flatest_value\x18\t \x01(\v2\x17.glint.v1.ComparedValueR\vlatestValue\x12*\n" +
-	"\x05trend\x18\n" +
-	" \x01(\v2\x14.glint.v1.ValueTrendR\x05trend\x12>\n" +
-	"\x0elasting_change\x18\v \x01(\v2\x17.glint.v1.LastingChangeR\rlastingChange\x122\n" +
-	"\bpatterns\x18\f \x03(\v2\x16.glint.v1.ValuePatternR\bpatterns\x12'\n" +
-	"\x0fvalues_compared\x18\r \x01(\x05R\x0evaluesCompared\x12;\n" +
-	"\x1aoutside_expected_by_chance\x18\x0e \x01(\x01R\x17outsideExpectedByChance\x12O\n" +
-	"\x17values_outside_expected\x18\x0f \x03(\v2\x17.glint.v1.ComparedValueR\x15valuesOutsideExpected\x12.\n" +
-	"\x05weeks\x18\x10 \x03(\v2\x18.glint.v1.ComparedPeriodR\x05weeks\x120\n" +
-	"\x06months\x18\x11 \x03(\v2\x18.glint.v1.ComparedPeriodR\x06months\x12,\n" +
-	"\x05notes\x18\x12 \x03(\v2\x16.glint.v1.AnalysisNoteR\x05notes\"c\n" +
+	"\x10all_series_count\x18\x03 \x01(\x05R\x0eallSeriesCount\x12D\n" +
+	"\x0ecannot_analyze\x18\x04 \x01(\x0e2\x1d.glint.v1.CannotAnalyzeReasonR\rcannotAnalyze\x12,\n" +
+	"\x05notes\x18\x05 \x03(\v2\x16.glint.v1.AnalysisNoteR\x05notes\x120\n" +
+	"\asummary\x18\x06 \x01(\v2\x16.glint.v1.ValueSummaryR\asummary\x127\n" +
+	"\fx_axis_holds\x18\a \x01(\x0e2\x15.glint.v1.XAxisValuesR\n" +
+	"xAxisHolds\x122\n" +
+	"\n" +
+	"trend_line\x18\b \x01(\v2\x13.glint.v1.TrendLineR\ttrendLine\x12*\n" +
+	"\x05range\x18\t \x01(\v2\x14.glint.v1.ValueRangeR\x05range\x12M\n" +
+	"\x14values_outside_range\x18\n" +
+	" \x03(\v2\x1b.glint.v1.ValueOutsideRangeR\x12valuesOutsideRange\"c\n" +
 	"\x0eAnalyzedSeries\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\tR\x06column\x12\x19\n" +
 	"\x05group\x18\x03 \x01(\tH\x00R\x05group\x88\x01\x01B\b\n" +
-	"\x06_group\"\xe0\x01\n" +
-	"\n" +
-	"CannotTell\x122\n" +
-	"\x06reason\x18\x01 \x01(\x0e2\x1a.glint.v1.CannotTellReasonR\x06reason\x12\x12\n" +
-	"\x04date\x18\x02 \x01(\tR\x04date\x12!\n" +
-	"\fhistory_have\x18\x03 \x01(\x05R\vhistoryHave\x12!\n" +
-	"\fhistory_need\x18\x04 \x01(\x05R\vhistoryNeed\x12#\n" +
-	"\rdates_missing\x18\x05 \x01(\x05R\fdatesMissing\x12\x1f\n" +
-	"\vdates_total\x18\x06 \x01(\x05R\n" +
-	"datesTotal\"\xc0\x02\n" +
+	"\x06_group\"\xb6\x02\n" +
 	"\fValueSummary\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x18\n" +
 	"\aaverage\x18\x02 \x01(\x01R\aaverage\x12\x16\n" +
-	"\x06median\x18\x03 \x01(\x01R\x06median\x12)\n" +
-	"\x06lowest\x18\x04 \x01(\v2\x11.glint.v1.ValueAtR\x06lowest\x12+\n" +
-	"\ahighest\x18\x05 \x01(\v2\x11.glint.v1.ValueAtR\ahighest\x12&\n" +
-	"\x0fmiddle_half_low\x18\x06 \x01(\x01R\rmiddleHalfLow\x12(\n" +
-	"\x10middle_half_high\x18\a \x01(\x01R\x0emiddleHalfHigh\x12>\n" +
-	"\x1caverage_pulled_by_few_values\x18\b \x01(\bR\x18averagePulledByFewValues\";\n" +
+	"\x06median\x18\x03 \x01(\x01R\x06median\x12;\n" +
+	"\vpercentiles\x18\x04 \x03(\v2\x19.glint.v1.ValuePercentileR\vpercentiles\x12)\n" +
+	"\x06lowest\x18\x05 \x01(\v2\x11.glint.v1.ValueAtR\x06lowest\x12+\n" +
+	"\ahighest\x18\x06 \x01(\v2\x11.glint.v1.ValueAtR\ahighest\x122\n" +
+	"\x12standard_deviation\x18\a \x01(\x01H\x00R\x11standardDeviation\x88\x01\x01B\x15\n" +
+	"\x13_standard_deviation\"A\n" +
+	"\x0fValuePercentile\x12\x18\n" +
+	"\apercent\x18\x01 \x01(\x01R\apercent\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value\";\n" +
 	"\aValueAt\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\x01R\x05value\x12\x13\n" +
 	"\x02at\x18\x02 \x01(\tH\x00R\x02at\x88\x01\x01B\x05\n" +
-	"\x03_at\"\xc7\x02\n" +
-	"\x0eComparedPeriod\x12\x12\n" +
-	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
-	"\x02to\x18\x02 \x01(\tR\x02to\x124\n" +
+	"\x03_at\"\xb6\x02\n" +
+	"\tTrendLine\x12\x14\n" +
+	"\x05start\x18\x01 \x01(\x01R\x05start\x12\x10\n" +
+	"\x03end\x18\x02 \x01(\x01R\x03end\x12=\n" +
+	"\x19percent_from_start_to_end\x18\x03 \x01(\x01H\x00R\x15percentFromStartToEnd\x88\x01\x01\x12\x14\n" +
+	"\x05slope\x18\x04 \x01(\x01R\x05slope\x12/\n" +
+	"\tslope_per\x18\x05 \x01(\x0e2\x12.glint.v1.SlopePerR\bslopePer\x12 \n" +
+	"\tr_squared\x18\x06 \x01(\x01H\x01R\brSquared\x88\x01\x01\x12-\n" +
+	"\x13r_squared_by_chance\x18\a \x01(\x01R\x10rSquaredByChanceB\x1c\n" +
+	"\x1a_percent_from_start_to_endB\f\n" +
 	"\n" +
-	"comparison\x18\x03 \x01(\x0e2\x14.glint.v1.ComparisonR\n" +
-	"comparison\x12\x18\n" +
-	"\aaverage\x18\x04 \x01(\x01R\aaverage\x12\x1a\n" +
-	"\bexpected\x18\x05 \x01(\x01R\bexpected\x12!\n" +
-	"\fexpected_low\x18\x06 \x01(\x01R\vexpectedLow\x12#\n" +
-	"\rexpected_high\x18\a \x01(\x01R\fexpectedHigh\x12\x17\n" +
-	"\ap_value\x18\b \x01(\x01R\x06pValue\x12\x16\n" +
-	"\x06values\x18\t \x01(\x05R\x06values\x12,\n" +
-	"\x12values_if_complete\x18\n" +
-	" \x01(\x05R\x10valuesIfComplete\"\xc8\x02\n" +
-	"\rComparedValue\x12\x12\n" +
-	"\x04date\x18\x01 \x01(\tR\x04date\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value\x124\n" +
+	"_r_squared\"\xe9\x01\n" +
 	"\n" +
-	"comparison\x18\x03 \x01(\x0e2\x14.glint.v1.ComparisonR\n" +
-	"comparison\x12\x1a\n" +
-	"\bexpected\x18\x04 \x01(\x01R\bexpected\x12&\n" +
-	"\fexpected_low\x18\x05 \x01(\x01H\x00R\vexpectedLow\x88\x01\x01\x12(\n" +
-	"\rexpected_high\x18\x06 \x01(\x01H\x01R\fexpectedHigh\x88\x01\x01\x12\x1f\n" +
-	"\vfar_outside\x18\a \x01(\bR\n" +
-	"farOutside\x12%\n" +
-	"\x0fdate_had_no_row\x18\b \x01(\bR\fdateHadNoRowB\x0f\n" +
-	"\r_expected_lowB\x10\n" +
-	"\x0e_expected_high\"\xc7\x02\n" +
+	"ValueRange\x121\n" +
+	"\x15meant_to_hold_percent\x18\x01 \x01(\x05R\x12meantToHoldPercent\x12(\n" +
+	"\x10width_either_way\x18\x02 \x01(\x01R\x0ewidthEitherWay\x12<\n" +
+	"\x18width_percent_of_average\x18\x03 \x01(\x01H\x00R\x15widthPercentOfAverage\x88\x01\x01\x12#\n" +
+	"\rvalues_inside\x18\x04 \x01(\x05R\fvaluesInsideB\x1b\n" +
+	"\x19_width_percent_of_average\"\x81\x01\n" +
+	"\x11ValueOutsideRange\x12\x13\n" +
+	"\x02at\x18\x01 \x01(\tH\x00R\x02at\x88\x01\x01\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value\x12\x1b\n" +
+	"\trange_low\x18\x03 \x01(\x01R\brangeLow\x12\x1d\n" +
 	"\n" +
-	"ValueTrend\x126\n" +
-	"\tdirection\x18\x01 \x01(\x0e2\x18.glint.v1.TrendDirectionR\tdirection\x12/\n" +
-	"\brate_per\x18\x02 \x01(\x0e2\x14.glint.v1.RatePeriodR\aratePer\x120\n" +
-	"\x06amount\x18\x03 \x01(\v2\x18.glint.v1.EstimatedRangeR\x06amount\x122\n" +
-	"\apercent\x18\x04 \x01(\v2\x18.glint.v1.EstimatedRangeR\apercent\x12Q\n" +
-	"\x18percent_over_whole_chart\x18\x05 \x01(\v2\x18.glint.v1.EstimatedRangeR\x15percentOverWholeChart\x12\x17\n" +
-	"\ap_value\x18\x06 \x01(\x01R\x06pValue\"R\n" +
-	"\x0eEstimatedRange\x12\x1a\n" +
-	"\bestimate\x18\x01 \x01(\x01R\bestimate\x12\x10\n" +
-	"\x03low\x18\x02 \x01(\x01R\x03low\x12\x12\n" +
-	"\x04high\x18\x03 \x01(\x01R\x04high\"\x9f\x01\n" +
-	"\rLastingChange\x12\x1f\n" +
-	"\vsince_about\x18\x01 \x01(\tR\n" +
-	"sinceAbout\x12!\n" +
-	"\flevel_before\x18\x02 \x01(\x01R\vlevelBefore\x12\x1f\n" +
-	"\vlevel_after\x18\x03 \x01(\x01R\n" +
-	"levelAfter\x12\x1d\n" +
-	"\apercent\x18\x04 \x01(\x01H\x00R\apercent\x88\x01\x01B\n" +
-	"\n" +
-	"\b_percent\"f\n" +
-	"\fValuePattern\x12)\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\x15.glint.v1.PatternKindR\x04kind\x12+\n" +
-	"\x05parts\x18\x02 \x03(\v2\x15.glint.v1.PatternPartR\x05parts\"\xa1\x01\n" +
-	"\vPatternPart\x12\x12\n" +
-	"\x04part\x18\x01 \x01(\tR\x04part\x12.\n" +
-	"\x13amount_from_average\x18\x02 \x01(\x01R\x11amountFromAverage\x125\n" +
-	"\x14percent_from_average\x18\x03 \x01(\x01H\x00R\x12percentFromAverage\x88\x01\x01B\x17\n" +
-	"\x15_percent_from_average\"\x98\x01\n" +
+	"range_high\x18\x04 \x01(\x01R\trangeHighB\x05\n" +
+	"\x03_at\"p\n" +
 	"\fAnalysisNote\x12.\n" +
-	"\x04kind\x18\x01 \x01(\x0e2\x1a.glint.v1.AnalysisNoteKindR\x04kind\x12\x12\n" +
-	"\x04date\x18\x02 \x01(\tR\x04date\x12\x14\n" +
-	"\x05count\x18\x03 \x01(\x05R\x05count\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x18\n" +
-	"\aweekday\x18\x05 \x01(\tR\aweekday*l\n" +
-	"\fMissingDates\x12\x1d\n" +
-	"\x19MISSING_DATES_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16MISSING_DATES_LEFT_OUT\x10\x01\x12!\n" +
-	"\x1dMISSING_DATES_COUNTED_AS_ZERO\x10\x02*{\n" +
-	"\tValueStep\x12\x1a\n" +
-	"\x16VALUE_STEP_UNSPECIFIED\x10\x00\x12\x13\n" +
-	"\x0fVALUE_STEP_HOUR\x10\x01\x12\x12\n" +
-	"\x0eVALUE_STEP_DAY\x10\x02\x12\x13\n" +
-	"\x0fVALUE_STEP_WEEK\x10\x03\x12\x14\n" +
-	"\x10VALUE_STEP_MONTH\x10\x04*\xae\x05\n" +
-	"\x10CannotTellReason\x12\"\n" +
-	"\x1eCANNOT_TELL_REASON_UNSPECIFIED\x10\x00\x12.\n" +
-	"*CANNOT_TELL_REASON_NOT_A_BAR_OR_LINE_CHART\x10\x01\x12,\n" +
-	"(CANNOT_TELL_REASON_COLUMN_NOT_IN_RESULTS\x10\x02\x12,\n" +
-	"(CANNOT_TELL_REASON_SERIES_NOT_IN_RESULTS\x10\x03\x12-\n" +
-	")CANNOT_TELL_REASON_VALUES_ARE_NOT_NUMBERS\x10\x04\x12 \n" +
-	"\x1cCANNOT_TELL_REASON_NO_VALUES\x10\x05\x12*\n" +
-	"&CANNOT_TELL_REASON_X_AXIS_HAS_NO_DATES\x10\x06\x12&\n" +
-	"\"CANNOT_TELL_REASON_UNREADABLE_DATE\x10\a\x122\n" +
-	".CANNOT_TELL_REASON_SEVERAL_VALUES_FOR_ONE_DATE\x10\b\x12'\n" +
-	"#CANNOT_TELL_REASON_DATES_ARE_UNEVEN\x10\t\x12+\n" +
-	"'CANNOT_TELL_REASON_RESULTS_WERE_CUT_OFF\x10\n" +
-	"\x12-\n" +
-	")CANNOT_TELL_REASON_MOST_DATES_HAVE_NO_ROW\x10\v\x12)\n" +
-	"%CANNOT_TELL_REASON_NOT_ENOUGH_HISTORY\x10\f\x12.\n" +
-	"*CANNOT_TELL_REASON_ALL_VALUES_ARE_THE_SAME\x10\r\x121\n" +
-	"-CANNOT_TELL_REASON_VALUES_HAVE_NO_USUAL_LEVEL\x10\x0e*\x8d\x01\n" +
-	"\n" +
-	"Comparison\x12\x1a\n" +
-	"\x16COMPARISON_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16COMPARISON_AS_EXPECTED\x10\x01\x12#\n" +
-	"\x1fCOMPARISON_HIGHER_THAN_EXPECTED\x10\x02\x12\"\n" +
-	"\x1eCOMPARISON_LOWER_THAN_EXPECTED\x10\x03*\xb1\x01\n" +
-	"\x0eTrendDirection\x12\x1f\n" +
-	"\x1bTREND_DIRECTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
-	"\x1aTREND_DIRECTION_INCREASING\x10\x01\x12\x1e\n" +
-	"\x1aTREND_DIRECTION_DECREASING\x10\x02\x12\x1a\n" +
-	"\x16TREND_DIRECTION_STEADY\x10\x03\x12\"\n" +
-	"\x1eTREND_DIRECTION_NO_CLEAR_TREND\x10\x04*l\n" +
-	"\n" +
-	"RatePeriod\x12\x1b\n" +
-	"\x17RATE_PERIOD_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10RATE_PERIOD_WEEK\x10\x01\x12\x15\n" +
-	"\x11RATE_PERIOD_MONTH\x10\x02\x12\x14\n" +
-	"\x10RATE_PERIOD_YEAR\x10\x03*\xc9\x01\n" +
-	"\vPatternKind\x12\x1c\n" +
-	"\x18PATTERN_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
-	"\x18PATTERN_KIND_DAY_OF_WEEK\x10\x01\x12\x1c\n" +
-	"\x18PATTERN_KIND_HOUR_OF_DAY\x10\x02\x12\x1e\n" +
-	"\x1aPATTERN_KIND_WEEK_OF_MONTH\x10\x03\x12\x1e\n" +
-	"\x1aPATTERN_KIND_MONTH_OF_YEAR\x10\x04\x12 \n" +
-	"\x1cPATTERN_KIND_QUARTER_OF_YEAR\x10\x05*\xcb\x04\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1a.glint.v1.AnalysisNoteKindR\x04kind\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x13\n" +
+	"\x02at\x18\x03 \x01(\tH\x00R\x02at\x88\x01\x01B\x05\n" +
+	"\x03_at*\xa8\x02\n" +
+	"\x13CannotAnalyzeReason\x12%\n" +
+	"!CANNOT_ANALYZE_REASON_UNSPECIFIED\x10\x00\x121\n" +
+	"-CANNOT_ANALYZE_REASON_NOT_A_BAR_OR_LINE_CHART\x10\x01\x12/\n" +
+	"+CANNOT_ANALYZE_REASON_COLUMN_NOT_IN_RESULTS\x10\x02\x12/\n" +
+	"+CANNOT_ANALYZE_REASON_SERIES_NOT_IN_RESULTS\x10\x03\x120\n" +
+	",CANNOT_ANALYZE_REASON_VALUES_ARE_NOT_NUMBERS\x10\x04\x12#\n" +
+	"\x1fCANNOT_ANALYZE_REASON_NO_VALUES\x10\x05*y\n" +
+	"\vXAxisValues\x12\x1d\n" +
+	"\x19X_AXIS_VALUES_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13X_AXIS_VALUES_DATES\x10\x01\x12\x19\n" +
+	"\x15X_AXIS_VALUES_NUMBERS\x10\x02\x12\x17\n" +
+	"\x13X_AXIS_VALUES_NAMES\x10\x03*d\n" +
+	"\bSlopePer\x12\x19\n" +
+	"\x15SLOPE_PER_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eSLOPE_PER_HOUR\x10\x01\x12\x11\n" +
+	"\rSLOPE_PER_DAY\x10\x02\x12\x16\n" +
+	"\x12SLOPE_PER_ONE_ON_X\x10\x03*\xb6\x01\n" +
 	"\x10AnalysisNoteKind\x12\"\n" +
-	"\x1eANALYSIS_NOTE_KIND_UNSPECIFIED\x10\x00\x12/\n" +
-	"+ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT\x10\x01\x12:\n" +
-	"6ANALYSIS_NOTE_KIND_FIRST_DATE_MAYBE_CUT_SHORT_LEFT_OUT\x10\x02\x122\n" +
-	".ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_LEFT_OUT\x10\x03\x129\n" +
-	"5ANALYSIS_NOTE_KIND_DATES_WITHOUT_ROWS_COUNTED_AS_ZERO\x10\x04\x12%\n" +
-	"!ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT\x10\x05\x12.\n" +
-	"*ANALYSIS_NOTE_KIND_WEEKDAY_NEVER_HAS_A_ROW\x10\x06\x12+\n" +
-	"'ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF\x10\a\x122\n" +
-	".ANALYSIS_NOTE_KIND_ONLY_LATEST_VALUES_COMPARED\x10\b\x12>\n" +
-	":ANALYSIS_NOTE_KIND_COUNTS_TOO_SMALL_TO_JUDGE_SINGLE_VALUES\x10\t\x12?\n" +
-	";ANALYSIS_NOTE_KIND_UNDER_A_YEAR_SO_YEARLY_PEAKS_ARE_UNKNOWN\x10\n" +
-	"B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x1eANALYSIS_NOTE_KIND_UNSPECIFIED\x10\x00\x12%\n" +
+	"!ANALYSIS_NOTE_KIND_NULLS_LEFT_OUT\x10\x01\x12*\n" +
+	"&ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT\x10\x02\x12+\n" +
+	"'ANALYSIS_NOTE_KIND_RESULTS_WERE_CUT_OFF\x10\x03B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_analysis_proto_rawDescOnce sync.Once
@@ -1879,65 +1047,43 @@ func file_glint_v1_analysis_proto_rawDescGZIP() []byte {
 	return file_glint_v1_analysis_proto_rawDescData
 }
 
-var file_glint_v1_analysis_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_glint_v1_analysis_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_glint_v1_analysis_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_glint_v1_analysis_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_glint_v1_analysis_proto_goTypes = []any{
-	(MissingDates)(0),      // 0: glint.v1.MissingDates
-	(ValueStep)(0),         // 1: glint.v1.ValueStep
-	(CannotTellReason)(0),  // 2: glint.v1.CannotTellReason
-	(Comparison)(0),        // 3: glint.v1.Comparison
-	(TrendDirection)(0),    // 4: glint.v1.TrendDirection
-	(RatePeriod)(0),        // 5: glint.v1.RatePeriod
-	(PatternKind)(0),       // 6: glint.v1.PatternKind
-	(AnalysisNoteKind)(0),  // 7: glint.v1.AnalysisNoteKind
-	(*ChartAnalysis)(nil),  // 8: glint.v1.ChartAnalysis
-	(*AnalyzedSeries)(nil), // 9: glint.v1.AnalyzedSeries
-	(*CannotTell)(nil),     // 10: glint.v1.CannotTell
-	(*ValueSummary)(nil),   // 11: glint.v1.ValueSummary
-	(*ValueAt)(nil),        // 12: glint.v1.ValueAt
-	(*ComparedPeriod)(nil), // 13: glint.v1.ComparedPeriod
-	(*ComparedValue)(nil),  // 14: glint.v1.ComparedValue
-	(*ValueTrend)(nil),     // 15: glint.v1.ValueTrend
-	(*EstimatedRange)(nil), // 16: glint.v1.EstimatedRange
-	(*LastingChange)(nil),  // 17: glint.v1.LastingChange
-	(*ValuePattern)(nil),   // 18: glint.v1.ValuePattern
-	(*PatternPart)(nil),    // 19: glint.v1.PatternPart
-	(*AnalysisNote)(nil),   // 20: glint.v1.AnalysisNote
+	(CannotAnalyzeReason)(0),  // 0: glint.v1.CannotAnalyzeReason
+	(XAxisValues)(0),          // 1: glint.v1.XAxisValues
+	(SlopePer)(0),             // 2: glint.v1.SlopePer
+	(AnalysisNoteKind)(0),     // 3: glint.v1.AnalysisNoteKind
+	(*ChartAnalysis)(nil),     // 4: glint.v1.ChartAnalysis
+	(*AnalyzedSeries)(nil),    // 5: glint.v1.AnalyzedSeries
+	(*ValueSummary)(nil),      // 6: glint.v1.ValueSummary
+	(*ValuePercentile)(nil),   // 7: glint.v1.ValuePercentile
+	(*ValueAt)(nil),           // 8: glint.v1.ValueAt
+	(*TrendLine)(nil),         // 9: glint.v1.TrendLine
+	(*ValueRange)(nil),        // 10: glint.v1.ValueRange
+	(*ValueOutsideRange)(nil), // 11: glint.v1.ValueOutsideRange
+	(*AnalysisNote)(nil),      // 12: glint.v1.AnalysisNote
 }
 var file_glint_v1_analysis_proto_depIdxs = []int32{
-	9,  // 0: glint.v1.ChartAnalysis.series:type_name -> glint.v1.AnalyzedSeries
-	9,  // 1: glint.v1.ChartAnalysis.all_series:type_name -> glint.v1.AnalyzedSeries
-	0,  // 2: glint.v1.ChartAnalysis.missing_dates:type_name -> glint.v1.MissingDates
-	1,  // 3: glint.v1.ChartAnalysis.one_value_per:type_name -> glint.v1.ValueStep
-	10, // 4: glint.v1.ChartAnalysis.cannot_tell:type_name -> glint.v1.CannotTell
-	11, // 5: glint.v1.ChartAnalysis.summary:type_name -> glint.v1.ValueSummary
-	13, // 6: glint.v1.ChartAnalysis.latest_period:type_name -> glint.v1.ComparedPeriod
-	14, // 7: glint.v1.ChartAnalysis.latest_value:type_name -> glint.v1.ComparedValue
-	15, // 8: glint.v1.ChartAnalysis.trend:type_name -> glint.v1.ValueTrend
-	17, // 9: glint.v1.ChartAnalysis.lasting_change:type_name -> glint.v1.LastingChange
-	18, // 10: glint.v1.ChartAnalysis.patterns:type_name -> glint.v1.ValuePattern
-	14, // 11: glint.v1.ChartAnalysis.values_outside_expected:type_name -> glint.v1.ComparedValue
-	13, // 12: glint.v1.ChartAnalysis.weeks:type_name -> glint.v1.ComparedPeriod
-	13, // 13: glint.v1.ChartAnalysis.months:type_name -> glint.v1.ComparedPeriod
-	20, // 14: glint.v1.ChartAnalysis.notes:type_name -> glint.v1.AnalysisNote
-	2,  // 15: glint.v1.CannotTell.reason:type_name -> glint.v1.CannotTellReason
-	12, // 16: glint.v1.ValueSummary.lowest:type_name -> glint.v1.ValueAt
-	12, // 17: glint.v1.ValueSummary.highest:type_name -> glint.v1.ValueAt
-	3,  // 18: glint.v1.ComparedPeriod.comparison:type_name -> glint.v1.Comparison
-	3,  // 19: glint.v1.ComparedValue.comparison:type_name -> glint.v1.Comparison
-	4,  // 20: glint.v1.ValueTrend.direction:type_name -> glint.v1.TrendDirection
-	5,  // 21: glint.v1.ValueTrend.rate_per:type_name -> glint.v1.RatePeriod
-	16, // 22: glint.v1.ValueTrend.amount:type_name -> glint.v1.EstimatedRange
-	16, // 23: glint.v1.ValueTrend.percent:type_name -> glint.v1.EstimatedRange
-	16, // 24: glint.v1.ValueTrend.percent_over_whole_chart:type_name -> glint.v1.EstimatedRange
-	6,  // 25: glint.v1.ValuePattern.kind:type_name -> glint.v1.PatternKind
-	19, // 26: glint.v1.ValuePattern.parts:type_name -> glint.v1.PatternPart
-	7,  // 27: glint.v1.AnalysisNote.kind:type_name -> glint.v1.AnalysisNoteKind
-	28, // [28:28] is the sub-list for method output_type
-	28, // [28:28] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	5,  // 0: glint.v1.ChartAnalysis.series:type_name -> glint.v1.AnalyzedSeries
+	5,  // 1: glint.v1.ChartAnalysis.all_series:type_name -> glint.v1.AnalyzedSeries
+	0,  // 2: glint.v1.ChartAnalysis.cannot_analyze:type_name -> glint.v1.CannotAnalyzeReason
+	12, // 3: glint.v1.ChartAnalysis.notes:type_name -> glint.v1.AnalysisNote
+	6,  // 4: glint.v1.ChartAnalysis.summary:type_name -> glint.v1.ValueSummary
+	1,  // 5: glint.v1.ChartAnalysis.x_axis_holds:type_name -> glint.v1.XAxisValues
+	9,  // 6: glint.v1.ChartAnalysis.trend_line:type_name -> glint.v1.TrendLine
+	10, // 7: glint.v1.ChartAnalysis.range:type_name -> glint.v1.ValueRange
+	11, // 8: glint.v1.ChartAnalysis.values_outside_range:type_name -> glint.v1.ValueOutsideRange
+	7,  // 9: glint.v1.ValueSummary.percentiles:type_name -> glint.v1.ValuePercentile
+	8,  // 10: glint.v1.ValueSummary.lowest:type_name -> glint.v1.ValueAt
+	8,  // 11: glint.v1.ValueSummary.highest:type_name -> glint.v1.ValueAt
+	2,  // 12: glint.v1.TrendLine.slope_per:type_name -> glint.v1.SlopePer
+	3,  // 13: glint.v1.AnalysisNote.kind:type_name -> glint.v1.AnalysisNoteKind
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_analysis_proto_init() }
@@ -1946,17 +1092,19 @@ func file_glint_v1_analysis_proto_init() {
 		return
 	}
 	file_glint_v1_analysis_proto_msgTypes[1].OneofWrappers = []any{}
+	file_glint_v1_analysis_proto_msgTypes[2].OneofWrappers = []any{}
 	file_glint_v1_analysis_proto_msgTypes[4].OneofWrappers = []any{}
+	file_glint_v1_analysis_proto_msgTypes[5].OneofWrappers = []any{}
 	file_glint_v1_analysis_proto_msgTypes[6].OneofWrappers = []any{}
-	file_glint_v1_analysis_proto_msgTypes[9].OneofWrappers = []any{}
-	file_glint_v1_analysis_proto_msgTypes[11].OneofWrappers = []any{}
+	file_glint_v1_analysis_proto_msgTypes[7].OneofWrappers = []any{}
+	file_glint_v1_analysis_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_analysis_proto_rawDesc), len(file_glint_v1_analysis_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   13,
+			NumEnums:      4,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

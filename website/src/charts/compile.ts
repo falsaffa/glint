@@ -7,6 +7,7 @@ import type {
 } from 'echarts/charts';
 import type { EChartsCoreOption } from 'echarts/core';
 
+import { placeEndLabels } from './analyze/labels';
 import type { Overlay } from './analyze/overlay';
 import type { PlacedHighlight } from './highlights';
 import { contrast, parseColor, readableText } from './colors';
@@ -91,9 +92,9 @@ function compileSeriesChart(chart: ResolvedSeriesChart, theme: ChartTheme, overl
 
   const { titleHeight, legendSpace, sideSpace } = layout(config, legend.show);
   const side = config.legend?.position ?? 'top';
-  // Reference lines on a horizontal chart have their labels above it.
-  const linesOnTop = horizontal && (config.referenceLines?.length ?? 0) + (overlay?.lines.length ?? 0) > 0;
-  const topSpace = linesOnTop ? (overlay && overlay.lines.length > 1 ? 44 : 28) : 8;
+  // Reference lines on a horizontal chart have their labels above it, and what an analysis adds has rows of its own.
+  const labelRows = horizontal ? referenceRows(chart) + overlayRows(overlay) : 0;
+  const topSpace = labelRows > 0 ? 10 + labelRows * labelRow : 8;
   const tooltipOn = config.tooltip?.show ?? true;
   // The tooltip that lists the values at each X also names the highlights there.
   const axisTooltip = tooltipOn && config.tooltip?.shared !== false;
@@ -664,26 +665,31 @@ function compileRings({ rings }: Overlay, theme: ChartTheme, horizontal: boolean
     silent: true,
     symbol: 'circle',
     label: { show: false },
-    data: rings.map(({ x, y, far }) => ({
-      name: '',
-      coord: horizontal ? [y, x] : [x, y],
-      symbolSize: far ? 18 : 13,
-      itemStyle: { color: 'transparent', borderColor: theme.text, borderWidth: far ? 3 : 1.5 },
-    })),
+    symbolSize: 13,
+    itemStyle: { color: 'transparent', borderColor: theme.text, borderWidth: 1.5 },
+    data: rings.map(({ x, y }) => ({ name: '', coord: horizontal ? [y, x] : [x, y] })),
   };
 }
 
+/** How many rows the labels of reference lines take above a horizontal chart. */
+const referenceRows = ({ config }: ResolvedSeriesChart) => (config.referenceLines?.length ? 1 : 0);
+/** The same for an analysis. Two are enough for a few labels, and leave the values their room. */
+const overlayRows = (overlay: Overlay | null) => {
+  const lines = overlay?.lines.length ?? 0;
+  return lines > 4 ? 3 : Math.min(lines, 2);
+};
+
 /**
- * What an analysis adds: the expected range behind the values, and lines over
- * them. All of it is gray, since it says nothing about good or bad. It has its
+ * What an analysis adds: the range behind the values, and lines over them. All of it is gray, since it says nothing about good or bad. It has its
  * series' name, so hiding that in the legend hides this too.
  */
 function compileOverlay(
   chart: ResolvedSeriesChart,
-  { series: index, band, trend, lines }: Overlay,
+  overlay: Overlay,
   theme: ChartTheme,
   horizontal: boolean,
 ): (SeriesOption | CustomSeriesOption)[] {
+  const { series: index, band, trend, lines } = overlay;
   const { name, axis } = chart.series[index]!;
   const common = {
     name,
@@ -726,37 +732,125 @@ function compileOverlay(
       z: 4,
       data: trend.points.map(({ x, y }) => at(x, y)),
       symbol: 'none',
-      lineStyle: { color: theme.text, width: 2, type: trend.clear ? 'solid' : [6, 5], cap: 'round' },
+      lineStyle: { color: theme.text, width: 2, cap: 'round' },
     });
   }
-  const write = amountFormatter(chart.axes[axis]!.format);
-  lines.forEach(({ label, value }, i) => {
+  if (trend || lines.length > 0) {
+    const marks = { trend, lines, write: amountFormatter(chart.axes[axis]!.format), rows: overlayRows(overlay), below: referenceRows(chart) };
+    // Any point of the series will do, since each line crosses the whole plot.
+    const anyX = trend?.points[0]?.x ?? chart.series[index]!.points[0]?.x ?? 0;
+    const anyY = lines[0]?.value ?? trend!.points[0]!.y;
     added.push({
       ...common,
-      type: 'line',
-      data: [at(band[0]?.x ?? chart.series[index]!.points[0]?.x ?? 0, value)],
-      symbol: 'none',
-      lineStyle: { opacity: 0 },
-      markLine: {
-        silent: true,
-        symbol: 'none',
-        data: [horizontal ? { xAxis: value } : { yAxis: value }],
-        lineStyle: { color: theme.mutedText, width: 1.5, type: 'solid' },
-        label: {
-          // The average and median are often close, so their labels are at different ends.
-          position: horizontal ? 'start' : i === 0 ? 'insideEndTop' : 'insideStartTop',
-          ...(horizontal && { distance: i === 0 ? 3 : 20 }),
-          color: theme.text,
-          // Readable over the values and the other lines.
-          backgroundColor: theme.surface,
-          padding: [2, 4],
-          borderRadius: 4,
-          formatter: `${label}: ${write(value)}`,
-        },
+      type: 'custom',
+      z: 5,
+      animation: false,
+      data: [at(anyX, anyY)],
+      renderItem: (params, api) => {
+        const plot = params.coordSys as unknown as Plot;
+        const place = (x: number, y: number) => api.coord(at(x, y)) as [number, number];
+        const placed = { plot, along: (value: number) => place(anyX, value)[horizontal ? 0 : 1], place };
+        return { type: 'group', silent: true, children: horizontal ? linesDown(marks, placed, theme) : linesAcross(marks, placed, theme) };
       },
     });
-  });
+  }
   return added;
+}
+
+/** What an analysis draws on top: level lines with their labels, and the trend's label. */
+interface Marks extends Pick<Overlay, 'trend' | 'lines'> {
+  write: (value: number) => string;
+  /** Rows for labels above a horizontal chart, and those below them that are taken. */
+  rows: number;
+  below: number;
+}
+
+interface PlacedMarks {
+  plot: Plot;
+  /** Where a value is on its axis, in pixels. */
+  along: (value: number) => number;
+  place: (x: number, y: number) => [number, number];
+}
+
+const levelLine = (kind: Overlay['lines'][number]['kind'], shape: { x1: number; x2: number; y1: number; y2: number }, theme: ChartTheme) => ({
+  type: 'line' as const,
+  shape,
+  style: { stroke: theme.mutedText, lineWidth: 1.5, lineDash: kind === 'percentile' ? lineDashes.percentile : undefined },
+});
+
+/** A line's label, readable over the values and the other lines. */
+const lineLabel = (text: string, x: number, y: number, align: 'left' | 'right', theme: ChartTheme) => ({
+  type: 'text' as const,
+  style: {
+    text,
+    x,
+    y: y + 1,
+    align,
+    fill: theme.text,
+    fontSize: smallText,
+    fontFamily,
+    backgroundColor: theme.surface,
+    padding: [2, 4],
+    borderRadius: 4,
+  },
+});
+
+/** On a vertical chart, level lines run across, with their labels at the ends. */
+function linesAcross({ trend, lines, write }: Marks, { plot, along, place }: PlacedMarks, theme: ChartTheme) {
+  const shown = lines
+    .map(({ kind, label, value }) => ({ kind, text: `${label}: ${write(value)}`, y: along(value) }))
+    // An axis with fixed ends may not reach a line.
+    .filter(({ y }) => y >= plot.y - 1 && y <= plot.y + plot.height + 1);
+  const labels = shown.map(({ text, y }) => ({ text, x: plot.x + plot.width, top: y - labelRow - 1 }));
+  const last = trend?.points.at(-1);
+  if (trend && last) {
+    const [[, before], [x, y]] = [place(trend.points.at(-2)!.x, trend.points.at(-2)!.y), place(last.x, last.y)];
+    // On the side that the line doesn't come from.
+    labels.unshift({ text: trend.label, x: Math.min(x, plot.x + plot.width), top: before < y ? y + 3 : y - labelRow - 3 });
+  }
+  const places = placeEndLabels(
+    labels.map(({ text, top }) => ({ top: top - plot.y, width: smallWidth(text) + 8 })),
+    plot,
+    labelRow,
+  );
+  return [
+    ...shown.map(({ kind, y }) => levelLine(kind, { x1: plot.x, x2: plot.x + plot.width, y1: y, y2: y }, theme)),
+    ...labels.flatMap(({ text, x }, i) => {
+      const found = places[i];
+      if (!found) {
+        return [];
+      }
+      const { side, top } = found;
+      // Never past the start of a narrow plot.
+      const right = Math.max(x, plot.x + smallWidth(text) + 8);
+      return [lineLabel(text, side === 'right' ? right : plot.x + 4, plot.y + top, side, theme)];
+    }),
+  ];
+}
+
+/** On a horizontal chart, level lines run down, with their labels in rows above it. */
+function linesDown({ trend, lines, write, rows, below }: Marks, { plot, along, place }: PlacedMarks, theme: ChartTheme) {
+  const shown = lines
+    .map(({ kind, label, value }) => ({ kind, text: `${label}: ${write(value)}`, x: along(value) }))
+    .filter(({ x }) => x >= plot.x - 1 && x <= plot.x + plot.width + 1);
+  const labels = placeLabels(shown.map(({ text, x }) => ({ at: x - plot.x, width: smallWidth(text) + 8 })), plot.width, rows);
+  const bottom = plot.y + plot.height;
+  const children: (ReturnType<typeof levelLine> | ReturnType<typeof lineLabel>)[] = shown.flatMap(({ kind, text, x }, i) => {
+    const label = labels[i];
+    const top = label ? plot.y - 4 - (label.row + below) * labelRow : plot.y;
+    return [
+      levelLine(kind, { x1: x, x2: x, y1: top, y2: bottom }, theme),
+      ...(label ? [lineLabel(text, plot.x + label.left, top - labelRow, 'left', theme)] : []),
+    ];
+  });
+  const last = trend?.points.at(-1);
+  if (trend && last) {
+    const [x, y] = place(last.x, last.y);
+    const width = smallWidth(trend.label) + 8;
+    const right = x + 6 + width <= plot.x + plot.width;
+    children.push(lineLabel(trend.label, right ? x + 6 : x - 6, Math.min(y - labelRow / 2, bottom - labelRow), right ? 'left' : 'right', theme));
+  }
+  return children;
 }
 
 function compilePie(chart: ResolvedPieChart, theme: ChartTheme): EChartsCoreOption {

@@ -365,7 +365,7 @@ describe('the form', () => {
         { type: 'line', column: 'sales', splitBy: { column: 'shop' } },
         { type: 'line', column: 'sales' },
       ],
-      analysis: { series: 0, group: 'East', confidence: 99, missingDates: 'zero', show: ['range'] },
+      analysis: { series: 0, group: 'East', confidence: 99, percentiles: [25], leaveOutLast: true, show: ['range'] },
     };
     const { container } = render(
       <MantineProvider env="test">
@@ -379,8 +379,8 @@ describe('the form', () => {
     await within(container).findByRole('switch', { name: /^Keep on the chart/ });
     container.querySelectorAll('[data-path]').forEach((item) => shown.add(item.getAttribute('data-path')!));
 
-    // The version is fixed, and the form looks after axis IDs by itself.
-    const managed = ['version', 'y.*.id'];
+    // The version is fixed, the form looks after axis IDs by itself, and counting missing dates no longer does anything.
+    const managed = ['version', 'y.*.id', 'analysis.missingDates'];
     expect(everything.length).toBeGreaterThan(40);
     expect(everything.filter((path) => !shown.has(path) && !managed.includes(path))).toEqual([]);
     // It renders the form for every chart type, which takes nearly 5 seconds alone.

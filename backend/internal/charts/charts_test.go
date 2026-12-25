@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,10 +36,9 @@ type fixture struct {
 // run. The real one is tested with the connections.
 type fakeRunner struct {
 	runs, listed []run
-	// What running gives, and the time in the database's time zone.
+	// What running gives.
 	result   *glintv1.QueryResult
 	queryErr *glintv1.QueryError
-	now      time.Time
 }
 
 type run struct {
@@ -68,8 +66,6 @@ func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*
 	}
 	return &glintv1.QueryResult{}, nil, nil
 }
-
-func (r *fakeRunner) LocalNow(context.Context, string) (time.Time, error) { return r.now, nil }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()

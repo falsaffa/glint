@@ -20,7 +20,6 @@ interface ShownData {
   truncated: boolean;
   colors: Parameters<typeof colorsFrom>[0];
   url: string;
-  timeZone: string;
   analysis?: Analysis;
 }
 
@@ -33,7 +32,6 @@ export interface ShownChart {
   data: ChartData | null;
   rowCount: number;
   colors: ChartColors;
-  timeZone: string;
   /** What the lines it keeps from Analyze are drawn from, if it has any. */
   analysis: Analysis | null;
 }
@@ -57,7 +55,7 @@ export function readAnswer(result: ToolResult): Answer {
   if (typeof shown !== 'object' || shown === null) {
     return { kind: 'missing', url: webAddress(read?.url) };
   }
-  const { name, columns, rows, truncated, rowCount, colors, url, timeZone, analysis } = shown;
+  const { name, columns, rows, truncated, rowCount, colors, url, analysis } = shown;
   return {
     kind: 'chart',
     chart: {
@@ -67,7 +65,6 @@ export function readAnswer(result: ToolResult): Answer {
       data: rows && { columns: columns ?? [], rows, truncated },
       rowCount,
       colors: colorsFrom(colors),
-      timeZone,
       analysis: analysis ?? null,
     },
   };

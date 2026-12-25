@@ -32,11 +32,9 @@ type ShownChart struct {
 	Colors *ChartColors `protobuf:"bytes,4,opt,name=colors,proto3" json:"colors,omitempty"`
 	// Opens the chart in Glint.
 	Url string `protobuf:"bytes,5,opt,name=url,proto3" json:"url,omitempty"`
-	// The database's time zone, such as "Europe/London".
-	TimeZone string `protobuf:"bytes,6,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// For a chart that keeps lines from Analyze, the answer they're drawn from, as
 	// the JSON that the website's own analysis gives. Otherwise empty.
-	Analysis      string `protobuf:"bytes,7,opt,name=analysis,proto3" json:"analysis,omitempty"`
+	Analysis      string `protobuf:"bytes,6,opt,name=analysis,proto3" json:"analysis,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,13 +104,6 @@ func (x *ShownChart) GetUrl() string {
 	return ""
 }
 
-func (x *ShownChart) GetTimeZone() string {
-	if x != nil {
-		return x.TimeZone
-	}
-	return ""
-}
-
 func (x *ShownChart) GetAnalysis() string {
 	if x != nil {
 		return x.Analysis
@@ -124,16 +115,15 @@ var File_glint_v1_shown_chart_proto protoreflect.FileDescriptor
 
 const file_glint_v1_shown_chart_proto_rawDesc = "" +
 	"\n" +
-	"\x1aglint/v1/shown_chart.proto\x12\bglint.v1\x1a\x1bglint/v1/chart_colors.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\"\xe7\x01\n" +
+	"\x1aglint/v1/shown_chart.proto\x12\bglint.v1\x1a\x1bglint/v1/chart_colors.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\"\xca\x01\n" +
 	"\n" +
 	"ShownChart\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\x06config\x18\x02 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12-\n" +
 	"\x06result\x18\x03 \x01(\v2\x15.glint.v1.QueryResultR\x06result\x12-\n" +
 	"\x06colors\x18\x04 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\x12\x10\n" +
-	"\x03url\x18\x05 \x01(\tR\x03url\x12\x1b\n" +
-	"\ttime_zone\x18\x06 \x01(\tR\btimeZone\x12\x1a\n" +
-	"\banalysis\x18\a \x01(\tR\banalysisB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\x03url\x18\x05 \x01(\tR\x03url\x12\x1a\n" +
+	"\banalysis\x18\x06 \x01(\tR\banalysisB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_shown_chart_proto_rawDescOnce sync.Once
