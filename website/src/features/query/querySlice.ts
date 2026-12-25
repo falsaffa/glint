@@ -7,7 +7,7 @@ import type { DistributionChartConfig } from '../../charts/config';
 import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
-import type { FilterValue } from '../../gen/glint/v1/filter_pb';
+import type { FilterTarget, FilterValue } from '../../gen/glint/v1/filter_pb';
 import { utf16Positions } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 import type { Access } from '../folders/foldersSlice';
@@ -302,27 +302,28 @@ export const runQuery = createAsyncThunk(
   },
 );
 
+/** Reads the conditions that the server found in some SQL. */
+export function foundTargets(sql: string, targets: FilterTarget[]): FoundTarget[] {
+  const position = utf16Positions(sql);
+  return targets.map((t) => ({
+    target: t.target,
+    place: t.place,
+    column: t.column,
+    columnName: t.columnName,
+    kind: kindFromProto(t.kind),
+    written: writtenChoice(t),
+    writtenSql: t.writtenSql,
+    ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
+  }));
+}
+
 /** Asks the server which conditions in the SQL a filter can change. */
 export const findFilters = createAsyncThunk(
   'query/findFilters',
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
-    const position = utf16Positions(sql);
     try {
-      const found = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
-      const { unreadable, targets } = found;
-      return {
-        unreadable,
-        targets: targets.map((t): FoundTarget => ({
-          target: t.target,
-          place: t.place,
-          column: t.column,
-          columnName: t.columnName,
-          kind: kindFromProto(t.kind),
-          written: writtenChoice(t),
-          writtenSql: t.writtenSql,
-          ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
-        })),
-      };
+      const { unreadable, targets } = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
+      return { unreadable, targets: foundTargets(sql, targets) };
     } catch (error) {
       if (signal.aborted) {
         throw error;

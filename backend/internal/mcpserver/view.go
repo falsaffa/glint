@@ -141,8 +141,11 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 		note = "The query returned no rows, so there's nothing to draw. " + note
 	}
 	answer := map[string]any{"name": shown.Name, "url": shown.Url, "result": rows, "note": note}
-	if about, ok := render(message.ProtoReflect())["context"]; ok {
-		answer["context"] = about
+	rendered := render(message.ProtoReflect())
+	for _, about := range []string{"context", "metric"} {
+		if value, ok := rendered[about]; ok {
+			answer[about] = value
+		}
 	}
 	text, err := toJSON(answer)
 	if err != nil {

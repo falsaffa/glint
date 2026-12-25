@@ -16,9 +16,9 @@ import {
   Title,
 } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { contextClient } from '../../api/clients';
+import { chartClient, contextClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { ContextType, type ContextEntry } from '../../gen/glint/v1/context_pb';
 import type { Connection } from '../connections/connectionsSlice';
@@ -27,6 +27,7 @@ import { useRole } from '../session/useRole';
 import {
   draftFrom,
   emptyDraft,
+  metricFrom,
   newKey,
   nextConnection,
   toInput,
@@ -43,6 +44,9 @@ import { useTableNames } from './useTableNames';
 /** Adds an entry at /context/new, or changes one at /context/{id}/edit, for admins. */
 export function ContextFormPage() {
   const { entryId } = useParams();
+  // Make this a metric, in a saved chart's menu, starts from a copy of it.
+  const chartId = useSearchParams()[0].get('chart');
+  const [copied, setCopied] = useState<{ chartId: string; draft: EntryDraft } | null>(null);
   const isAdmin = useRole() === 'admin';
   const { items, error: connectionsError } = useConnections();
   const [entry, setEntry] = useState<ContextEntry | null>(null);
@@ -61,6 +65,21 @@ export function ContextFormPage() {
     return () => opening.abort();
   }, [entryId]);
 
+  useEffect(() => {
+    if (entryId || !chartId || !isAdmin) {
+      return;
+    }
+    const opening = new AbortController();
+    chartClient.getChart({ id: chartId }, { signal: opening.signal }).then(
+      ({ chart }) =>
+        chart?.connectionId
+          ? setCopied({ chartId, draft: metricFrom(chart) })
+          : setError('This chart’s database was deleted, so it can’t be a metric.'),
+      (problem: unknown) => !opening.signal.aborted && setError(errorMessage(problem)),
+    );
+    return () => opening.abort();
+  }, [entryId, chartId, isAdmin]);
+
   if (!isAdmin) {
     return <Navigate to={entryId ? `/context/${entryId}` : '/context'} replace />;
   }
@@ -72,18 +91,32 @@ export function ContextFormPage() {
       </Alert>
     );
   }
-  if (items === null || (entryId && entry?.id !== entryId)) {
+  if (items === null || (entryId ? entry?.id !== entryId : chartId && copied?.chartId !== chartId)) {
     return <Loader aria-label="Opening the entry" />;
   }
-  return <EntryForm key={entryId ?? 'new'} existing={entryId ? entry : null} connections={items} />;
+  return (
+    <EntryForm
+      key={entryId ?? chartId ?? 'new'}
+      existing={entryId ? entry : null}
+      startsAs={chartId && copied ? copied.draft : emptyDraft()}
+      connections={items}
+    />
+  );
 }
 
 /** What people can type for a table of a connection in a list with others. */
 const tableValue = (connectionId: string, table: string) => `${connectionId} ${table}`;
 
-function EntryForm({ existing, connections }: { existing: ContextEntry | null; connections: Connection[] }) {
+interface EntryFormProps {
+  existing: ContextEntry | null;
+  /** What a new entry has at first. */
+  startsAs: EntryDraft;
+  connections: Connection[];
+}
+
+function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
   const navigate = useNavigate();
-  const [original] = useState(() => (existing ? draftFrom(existing.entry!) : emptyDraft()));
+  const [original] = useState(() => (existing ? draftFrom(existing.entry!) : startsAs));
   const [draft, setDraft] = useState(original);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);

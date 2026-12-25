@@ -75,10 +75,14 @@ type Choices struct {
 	MissingDates string  `json:"missingDates,omitempty"`
 }
 
-// run gives the file a request as JSON, and returns its answer as JSON. Each run
-// gets a fresh copy, which can't reach files, the network, or other runs. The
-// request and the answer hold a customer's data, so they're never in an error.
-func run(ctx context.Context, request []byte) ([]byte, error) {
+// run analyzes a chart, from JSON to JSON.
+func run(ctx context.Context, request []byte) ([]byte, error) { return call(ctx, "analyze", request) }
+
+// call gives one of the file's functions a request as JSON, and returns its
+// answer as JSON. Each call gets a fresh copy, which can't reach files, the
+// network, or other calls. The request and the answer hold a customer's data, so
+// they're never in an error.
+func call(ctx context.Context, function string, request []byte) ([]byte, error) {
 	select {
 	case turns <- struct{}{}:
 		defer func() { <-turns }()
@@ -109,9 +113,9 @@ func run(ctx context.Context, request []byte) ([]byte, error) {
 	if !instance.Memory().Write(uint32(at[0]), request) {
 		return nil, errors.New("the analysis has no room for its request")
 	}
-	out, err := instance.ExportedFunction("analyze").Call(ctx, at[0], length)
+	out, err := instance.ExportedFunction(function).Call(ctx, at[0], length)
 	if err != nil {
-		return nil, fmt.Errorf("analyze: %w", err)
+		return nil, fmt.Errorf("%s: %w", function, err)
 	}
 	header, ok := instance.Memory().Read(uint32(out[0]), 4)
 	if !ok {

@@ -172,7 +172,7 @@ func run(ctx context.Context) error {
 		background.Wait()
 	}()
 	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
-	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns}
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: cfg.BaseURL}
 	conns.Context = definitions
 
 	identityProviders := idp.NewStore(pool, box)

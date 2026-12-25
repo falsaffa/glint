@@ -1,9 +1,11 @@
+import { toJson } from '@bufbuild/protobuf';
 import { Alert, Box, Center, Loader, Text } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 
 import { queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Chart, ChartProblems } from '../../charts/Chart';
+import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import { useAppSelector } from '../../store';
 import { openConfig } from '../dashboards/DashboardBox';
 import type { QueryResult } from '../query/querySlice';
@@ -12,21 +14,25 @@ interface Props {
   connectionId: string;
   sql: string;
   config: string;
+  /** Values for its filters, in place of what its SQL says. */
+  filters?: FilterValue[];
   height?: number;
 }
+
+const noFilters: FilterValue[] = [];
 
 type Run = { of: string; result: QueryResult } | { of: string; failure: string };
 
 /** A metric's chart, run each time it's shown, since its results are never kept. */
-export function MetricChart({ connectionId, sql, config, height = 360 }: Props) {
+export function MetricChart({ connectionId, sql, config, filters = noFilters, height = 360 }: Props) {
   const checked = useMemo(() => openConfig(config), [config]);
   const timeZone = useAppSelector((state) => state.connections.items?.find(({ id }) => id === connectionId)?.timeZone);
-  const key = JSON.stringify([connectionId, sql]);
+  const key = JSON.stringify([connectionId, sql, filters.map((filter) => toJson(FilterValueSchema, filter))]);
   const [run, setRun] = useState<Run | null>(null);
 
   useEffect(() => {
     const running = new AbortController();
-    queryClient.runQuery({ connectionId, sql }, { signal: running.signal }).then(
+    queryClient.runQuery({ connectionId, sql, filters }, { signal: running.signal }).then(
       ({ outcome }) => {
         if (outcome.case !== 'result') {
           setRun({ of: key, failure: outcome.value?.message ?? 'Glint sent an empty answer. Try again.' });
@@ -46,7 +52,9 @@ export function MetricChart({ connectionId, sql, config, height = 360 }: Props) 
       (error: unknown) => !running.signal.aborted && setRun({ of: key, failure: errorMessage(error) }),
     );
     return () => running.abort();
-  }, [key, connectionId, sql]);
+    // The key says when the filters differ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
   if (!checked.ok) {
     return <ChartProblems problems={checked.problems} />;

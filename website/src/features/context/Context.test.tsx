@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { ContextInputSchema, ContextType } from '../../gen/glint/v1/context_pb';
 import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { FilterKind, RelativeKind, TimeUnit } from '../../gen/glint/v1/filter_pb';
 import { Role } from '../../gen/glint/v1/session_pb';
 import { fetchCurrentUser } from '../session/sessionSlice';
 import { createStore } from '../../store';
@@ -111,6 +112,7 @@ async function render(path: string, role = Role.ADMIN) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '', '/');
   for (const method of Object.values(api)) {
     method.mockReset();
   }
@@ -286,6 +288,90 @@ test('a metric’s chart is made in the chart editor, which goes back to the for
     charts: [{ connectionId: 'c1', sql: 'SELECT region, total FROM sales', addsUp: true, filters: [] }],
   });
   expect(JSON.parse(input.charts[0]!.config)).toMatchObject({ version: 1 });
+});
+
+/** What the server finds in SQL with "WHERE paid_on >= '2026-01-01'". */
+const paidOn = {
+  target: 'main/where/paid_on',
+  place: 'main query',
+  column: 'paid_on',
+  columnName: 'paid_on',
+  kind: FilterKind.DATE,
+  written: { range: { case: 'relative', value: { kind: RelativeKind.THIS, count: 0, unit: TimeUnit.YEAR } } },
+  writtenSql: "paid_on >= '2026-01-01'",
+  ranges: [],
+};
+const sales = create(ContextInputSchema, {
+  type: ContextType.METRIC,
+  name: 'Sales',
+  meaning: 'Paid orders.',
+  everywhere: true,
+  charts: [
+    {
+      connectionId: 'c1',
+      sql: 'SELECT 1',
+      config: pie,
+      filters: [{ id: 'f1', name: 'Paid on', kind: FilterKind.DATE, targets: [paidOn.target] }],
+    },
+    { connectionId: 'c2', sql: 'SELECT 2', config: pie },
+  ],
+});
+const lastRun = () =>
+  api.runQuery.mock.lastCall![0] as { connectionId: string; filters: { targets: string[]; value: { value: unknown } }[] };
+
+test('a metric’s page has its filters, from the link that an AI app gave and in the address', async () => {
+  api.getContext.mockResolvedValue(opened(sales));
+  api.findFilters.mockResolvedValue({ targets: [paidOn], unreadable: '' });
+  window.history.replaceState(null, '', '/context/e1?connection=c1&f.f1=previous-month&f.other=all');
+  await render('/context/e1');
+  expect(await screen.findByRole('button', { name: 'Paid on: Previous month' })).toBeTruthy();
+  await waitFor(() => expect(api.runQuery).toHaveBeenCalled());
+  expect(lastRun()).toMatchObject({
+    connectionId: 'c1',
+    filters: [{ targets: [paidOn.target], name: 'Paid on', value: { case: 'time' } }],
+  });
+
+  // Without a value of its own, it says what the SQL has.
+  fireEvent.click(screen.getByRole('button', { name: 'Use the chart’s own period for Paid on' }));
+  expect(await screen.findByRole('button', { name: 'Paid on: This year' })).toBeTruthy();
+  await waitFor(() => expect(lastRun().filters).toEqual([]));
+  expect(window.location.search).toBe('?connection=c1');
+
+  // Another connection has its own chart, without this filter.
+  fireEvent.click(screen.getByRole('radio', { name: 'Warehouse' }));
+  await waitFor(() => expect(lastRun().connectionId).toBe('c2'));
+  expect(window.location.search).toBe('?connection=c2');
+  expect(screen.queryByRole('group', { name: 'Chart filters' })).toBeNull();
+});
+
+test('a saved chart becomes a metric with a copy of it, once someone says where it applies', async () => {
+  api.getChart.mockResolvedValue({
+    chart: { name: 'Sales by region', description: 'What we sold.', connectionId: 'c1', sql: 'SELECT 1', config: pie, filters: [] },
+  });
+  api.createContext.mockResolvedValue({ entry: { id: 'e1' } });
+  api.getContext.mockResolvedValue(opened(sales));
+  const { router } = await render('/context/new?chart=s1');
+  expect((await screen.findByLabelText<HTMLInputElement>('Name')).value).toBe('Sales by region');
+  expect(api.getChart.mock.lastCall![0]).toEqual({ id: 's1' });
+  expect(screen.getByText(/It has no date filter/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Only on some connections' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add entry' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/e1'));
+  expect(api.createContext.mock.calls[0]![0]).toMatchObject({
+    input: {
+      type: ContextType.METRIC,
+      name: 'Sales by region',
+      meaning: 'What we sold.',
+      connectionIds: ['c1'],
+      charts: [{ connectionId: 'c1', sql: 'SELECT 1', config: pie, addsUp: false }],
+    },
+  });
+});
+
+test('a chart without a database can’t become a metric', async () => {
+  api.getChart.mockResolvedValue({ chart: { name: 'Old', description: '', connectionId: '', sql: '', config: pie, filters: [] } });
+  await render('/context/new?chart=s1');
+  expect(await screen.findByText(/database was deleted/)).toBeTruthy();
 });
 
 test('changing an entry sends the version it was changed from, and says why it couldn’t be saved', async () => {

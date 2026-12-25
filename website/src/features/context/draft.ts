@@ -1,5 +1,6 @@
 import type { MessageInitShape } from '@bufbuild/protobuf';
 
+import type { Chart } from '../../gen/glint/v1/chart_pb';
 import { ContextType, type ContextInput, type ContextInputSchema } from '../../gen/glint/v1/context_pb';
 import type { ChartFilter } from '../query/querySlice';
 import { kindFromProto, kindToProto } from '../filters/value';
@@ -78,6 +79,29 @@ export const draftFrom = (entry: ContextInput): EntryDraft => ({
   })),
   tables: entry.tables.map(({ connectionId, table }) => ({ connectionId, table })),
 });
+
+/** A metric that starts from a copy of a saved chart. */
+export const metricFrom = ({ name, description, ...chart }: SavedChart): EntryDraft => ({
+  ...emptyDraft(),
+  type: ContextType.METRIC,
+  name,
+  meaning: description,
+  // Chosen already if it applies only on some connections.
+  connectionIds: [chart.connectionId],
+  charts: [copyOf(chart)],
+});
+
+/** A metric's own copy of a saved chart. */
+export const copyOf = ({ connectionId, sql, config, filters }: Omit<SavedChart, 'name' | 'description'>): ChartDraft => ({
+  key: newKey(),
+  connectionId,
+  sql,
+  config,
+  filters: filtersFrom(filters),
+  addsUp: false,
+});
+
+type SavedChart = Pick<Chart, 'name' | 'description' | 'connectionId' | 'sql' | 'config' | 'filters'>;
 
 /** What saving sends: only what the chosen type has. The server checks it, and says what's missing. */
 export function toInput(draft: EntryDraft) {

@@ -38,7 +38,7 @@ func Shown(ctx context.Context, clock Clock, connectionID, name, config string, 
 	}
 	if keepsLines(config) {
 		// The choices come from the config, as when the website draws the chart.
-		answer, err := analysis.RunJSON(ctx, analysisRequest(config, result, now))
+		answer, err := analysis.RunJSON(ctx, AnalysisRequest(config, result, now))
 		if err != nil {
 			return nil, err
 		}

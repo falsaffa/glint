@@ -91,7 +91,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	provider := newFakeProvider(t)
 	a := auth.New(auth.NewStore(pool), site, addProvider(t, pool, provider))
 	store := settings.NewStore(pool)
-	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns}
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}
 	conns.Context = definitions
 	services := server.Services{
 		Context:     definitions,
@@ -932,7 +932,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 			with[tool.Name] = true
 		}
 	}
-	if len(with) != 3 || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
+	if len(with) != 4 || !with["show_metric"] || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
 		t.Errorf("tools with a view: %v", with)
 	}
 	read, err := ai.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: page})
@@ -1058,5 +1058,60 @@ func TestAIAppsUseTheOrganizationsDefinitions(t *testing.T) {
 		if strings.HasSuffix(name, "_context") && name != "find_context" && name != "get_context" {
 			t.Errorf("an app has %s", name)
 		}
+	}
+}
+
+// A question that a metric answers is answered with its own chart.
+func TestAIAppsAnswerWithAMetric(t *testing.T) {
+	m := newMCPApp(t)
+	var userID string
+	if err := m.pool.QueryRow(t.Context(), `SELECT id::text FROM users LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	const sql = `SELECT day AS month, n AS sales FROM (VALUES ('2026-01-01'::date, 10), ('2026-02-01'::date, 20)) v (day, n) WHERE day >= '2026-01-01'`
+	admin := auth.WithUser(t.Context(), auth.User{ID: userID, Role: auth.RoleAdmin})
+	found, err := m.context.Connections.FindTargets(admin, m.connectionID, sql)
+	if err != nil || len(found.Targets) != 1 {
+		t.Fatalf("got %v, %v", found, err)
+	}
+	res, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: &glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_METRIC, Name: "Sales", Meaning: "Paid orders.", Everywhere: true,
+		Charts: []*glintv1.ContextChart{{
+			ConnectionId: m.connectionID, Sql: sql, AddsUp: true,
+			Config:  `{"version": 1, "type": "series", "x": {"column": "month"}, "series": [{"type": "bar", "column": "sales"}]}`,
+			Filters: []*glintv1.ChartFilter{{Id: "0b3c1f7e-5c1f-4b1c-9d57-0c1f6f0a7b11", Name: "Month", Targets: []string{found.Targets[0].Key}}},
+		}},
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai, id := m.connectAI(t, "read"), res.Msg.Entry.Id
+	period := map[string]any{"absolute": map[string]any{
+		"from": map[string]any{"value": "2026-01-01", "inclusive": true}, "to": map[string]any{"value": "2026-01-20"},
+	}}
+
+	shown, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "show_metric", Arguments: map[string]any{"id": id, "period": period}})
+	if err != nil || shown.IsError {
+		t.Fatalf("got %v, %v", shown, err)
+	}
+	text := shown.Content[0].(*mcp.TextContent).Text
+	for _, want := range []string{`"name":"Sales"`, "/context/" + id, `"meaning":"Paid orders."`, `"by":"month"`, `"total":"10"`, `"partly_counted":["2026-01-01"]`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s isn't in %s", want, text)
+		}
+	}
+	if page, _ := json.Marshal(shown.Meta["glint/chart"]); !strings.Contains(string(page), `"2026-01-01"`) {
+		t.Errorf("the page gets %s", page)
+	}
+
+	got := ask(t, ai, "run_metric", map[string]any{
+		"id": id, "compare": []any{map[string]any{"at": "2026-02-01", "value": "25"}}, "compare_total": "30",
+	})
+	compared := got["compared"].([]any)[0].(map[string]any)
+	if compared["difference"] != "5" || compared["difference_percent"] != "25.0" || got["compared_total"].(map[string]any)["difference"] != "0" {
+		t.Errorf("got %v", got)
+	}
+	if text, failed := use(t, ai, "run_metric", map[string]any{"id": id, "connection_id": "00000000-0000-0000-0000-000000000000"}); !failed || !strings.Contains(text, "doesn't exist") {
+		t.Errorf("got %s", text)
 	}
 }

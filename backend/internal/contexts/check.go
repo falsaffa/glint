@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/analysis"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -191,9 +192,10 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 		return Chart{}, nil, err
 	}
 	chart := Chart{ConnectionID: in.ConnectionId, SQL: in.Sql, Config: in.Config, Filters: list, AddsUp: in.AddsUp}
-	if slices.ContainsFunc(old.Charts, func(o Chart) bool {
+	if i := slices.IndexFunc(old.Charts, func(o Chart) bool {
 		return o.ConnectionID == chart.ConnectionID && o.SQL == chart.SQL && sameJSON(o.Config, chart.Config) && sameFilters(o.Filters, chart.Filters)
-	}) {
+	}); i >= 0 {
+		chart.Period = old.Charts[i].Period
 		var tables []Table
 		for _, t := range old.Tables {
 			if t.ConnectionID == chart.ConnectionID {
@@ -223,6 +225,11 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 	if err := charts.CheckColumns(in.Config, result); err != nil {
 		return Chart{}, nil, err
 	}
+	facts, err := s.facts(ctx, chart, result, analysis.MetricRequest{})
+	if err != nil {
+		return Chart{}, nil, fail("save context", err)
+	}
+	chart.Period = facts.Length
 	reader, err := s.Connections.Reader(ctx, in.ConnectionId)
 	if err != nil {
 		return Chart{}, nil, fail("save context", err)

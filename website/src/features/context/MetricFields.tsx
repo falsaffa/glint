@@ -5,7 +5,8 @@ import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { Connection } from '../connections/connectionsSlice';
 import { PickChartDialog } from '../folders/PickChartDialog';
-import { filtersFrom, newKey, withConnection, type ChartDraft, type EntryDraft } from './draft';
+import type { ChartFilter } from '../query/querySlice';
+import { copyOf, withConnection, type ChartDraft, type EntryDraft } from './draft';
 import { MetricChart } from './MetricChart';
 
 interface Props {
@@ -30,9 +31,7 @@ export function MetricFields({ draft, onChange, connections, onEdit }: Props) {
       if (charts.some((c) => c.connectionId === chart.connectionId)) {
         return 'There’s already a chart for this one’s connection. Remove that first.';
       }
-      const { connectionId, sql, config, filters } = chart;
-      const added = { key: newKey(), connectionId, sql, config, filters: filtersFrom(filters), addsUp: false };
-      onChange(withConnection({ ...draft, charts: [...charts, added] }, connectionId));
+      onChange(withConnection({ ...draft, charts: [...charts, copyOf(chart)] }, chart.connectionId));
       return null;
     } catch (error) {
       return errorMessage(error);
@@ -74,6 +73,7 @@ export function MetricFields({ draft, onChange, connections, onEdit }: Props) {
             {chart.connectionId && (
               <MetricChart connectionId={chart.connectionId} sql={chart.sql} config={chart.config} height={240} />
             )}
+            <PeriodHint filters={chart.filters} />
             <Checkbox
               label="Its periods add up"
               description="Days add up to a month for sales, but not for active customers, who would be counted more than once."
@@ -105,5 +105,20 @@ export function MetricFields({ draft, onChange, connections, onEdit }: Props) {
         />
       )}
     </Stack>
+  );
+}
+
+/** Says why the chart can't be asked for a period, which needs one date filter. */
+function PeriodHint({ filters }: { filters: ChartFilter[] }) {
+  const dates = filters.filter(({ kind }) => kind === 'date').length;
+  if (dates === 1) {
+    return null;
+  }
+  return (
+    <Text size="xs" c="dimmed">
+      {dates === 0
+        ? 'It has no date filter, so AI apps can’t ask it for a period, such as last March. Edit the chart to add one in its Filters tab.'
+        : 'It has several date filters, so AI apps can’t ask it for a period, such as last March. Edit the chart to keep only one.'}
+    </Text>
   );
 }

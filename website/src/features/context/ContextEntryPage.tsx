@@ -25,7 +25,7 @@ import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { CountRows } from './CountRows';
 import { changesFrom, entryTypes, nameOf, namesOf, placeOf, writtenDate, type ConnectionNames, type EntryType } from './entries';
-import { MetricChart } from './MetricChart';
+import { FilteredMetricChart, writeConnectionToAddress } from './FilteredMetricChart';
 
 interface Opened {
   entry: ContextEntry;
@@ -124,7 +124,7 @@ export function ContextEntryPage() {
         </Alert>
       )}
       <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{content.meaning}</Text>
-      <Sql content={content} names={names} />
+      <Sql key={entry.id} content={content} names={names} />
       {content.tables.length > 0 && (
         <Text size="sm">
           About{' '}
@@ -150,8 +150,9 @@ export function ContextEntryPage() {
 /** A segment's condition or a metric's chart, for one connection at a time. */
 function Sql({ content, names }: { content: ContextInput; names: ConnectionNames }) {
   const list = content.type === ContextType.METRIC ? content.charts : content.segments;
-  const [chosen, setChosen] = useState('0');
-  const index = Number(chosen) < list.length ? Number(chosen) : 0;
+  // An AI app's link says which connection it means.
+  const [chosen, setChosen] = useState(() => new URLSearchParams(window.location.search).get('connection'));
+  const index = Math.max(0, list.findIndex(({ connectionId }) => connectionId === chosen));
   if (list.length === 0) {
     return null;
   }
@@ -165,7 +166,10 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
             aria-label="Connection"
             data={list.map(({ connectionId }, i) => ({ value: String(i), label: nameOf(names, connectionId) }))}
             value={String(index)}
-            onChange={setChosen}
+            onChange={(i) => {
+              setChosen(list[Number(i)]!.connectionId);
+              writeConnectionToAddress(list[Number(i)]!.connectionId);
+            }}
             style={{ alignSelf: 'flex-start' }}
           />
         ) : (
@@ -188,7 +192,7 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
         )}
         {chart && (
           <>
-            {chart.connectionId && <MetricChart connectionId={chart.connectionId} sql={chart.sql} config={chart.config} />}
+            {chart.connectionId && <FilteredMetricChart key={chart.connectionId} chart={chart} />}
             <Text size="sm" c="dimmed">
               {chart.addsUp
                 ? 'Its periods add up into longer ones.'

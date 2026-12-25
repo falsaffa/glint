@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 import type { Page } from '@playwright/test';
 
-import { connectAIApp } from '../support/aiApp.ts';
+import { connectAIApp, showInConversation } from '../support/aiApp.ts';
 import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
+import { chooseFromMenu } from '../support/menu.ts';
 import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
 
 /** The sample database's name, which the form asks for. */
@@ -131,4 +134,77 @@ test('a metric keeps its own copy of a chart, which everyone can find by its wor
   await expect(viewerPage.getByText(/databases that you can’t query/)).toBeVisible();
   await expect(viewerPage.getByLabel('SQL')).toHaveCount(0);
   await expect(viewerPage.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+});
+
+test('a saved chart becomes a metric, and an AI app answers with it and compares its own numbers', async ({
+  page,
+  request,
+  data,
+}) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request);
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(result.content[0]!.text) as Record<string, unknown>;
+  };
+  const word = madeUpWord();
+  const sql =
+    "SELECT date_trunc('month', ordered_at) AS month, sum(amount) AS total FROM orders WHERE ordered_at >= '2026-01-01' GROUP BY 1 ORDER BY 1";
+  const { targets } = await call<{ targets: { target: string }[] }>(request, 'FilterService/FindFilters', {
+    connectionId: data.connectionId,
+    sql,
+  });
+  const { chart } = await call<{ chart: { id: string } }>(request, 'ChartService/CreateChart', {
+    folderId: data.folder.id,
+    input: {
+      name: `${word} chart`,
+      connectionId: data.connectionId,
+      sql,
+      config: JSON.stringify({ ...samples.bars.config, x: { column: 'month' } }),
+      filters: [{ id: randomUUID(), name: 'Ordered', kind: 'FILTER_KIND_DATE', targets: [targets[0]!.target] }],
+    },
+  });
+
+  await page.goto(`/browse/${data.folder.id}`);
+  await chooseFromMenu(page.getByRole('button', { name: `Actions for ${word} chart` }), 'Make this a metric');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('What orders were worth.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  await page.getByRole('checkbox', { name: 'Its periods add up' }).check();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: word })).toBeVisible();
+  // The metric has its own copy, which isn't in Browse.
+  await call(request, 'ChartService/DeleteChart', { id: chart.id });
+  await page.goto(`/browse/${data.folder.id}`);
+  await expect(page.getByText('This folder is empty')).toBeVisible();
+
+  const { found } = (await ask('find_context', { words: [word] })) as { found: { entries: { id: string }[] }[] };
+  const { id } = found[0]!.entries[0]!;
+  // February's orders are worth 390, and all of them 825.
+  const answer = await ask('run_metric', { id, compare: [{ at: '2026-02-01', value: '400' }], compare_total: '825' });
+  expect(answer).toMatchObject({
+    metric: { meaning: 'What orders were worth.', by: 'month', adds_up: true, total: '825' },
+    compared: [{ at: '2026-02-01', metric: '390', yours: '400', difference: '10', difference_percent: '2.6' }],
+    compared_total: { difference: '0' },
+  });
+  expect(answer).not.toHaveProperty('not_compared');
+
+  const period = { absolute: { from: { value: '2026-01-01', inclusive: true }, to: { value: '2026-02-12' } } };
+  const shown = await app.callTool('show_metric', { id, period });
+  const said = JSON.parse(shown.content[0]!.text) as { url: string };
+  // February has only its first days, and the app is told so.
+  expect(said).toMatchObject({ name: word, metric: { partly_counted: ['2026-02-01'], total: '390' } });
+  await page.goto(said.url);
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by month/i }), barColor);
+  await expect(page.getByRole('button', { name: /^Ordered: .*2026/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Use the chart’s own period for Ordered' }).click();
+  await expect(page).not.toHaveURL(/f\./);
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by month/i }), barColor);
+
+  // A conversation isn't one of Glint's pages.
+  await page.goto('about:blank');
+  const { text: html } = await app.viewOf('show_metric');
+  const { view } = await showInConversation(page, html, shown);
+  await expectDrawn(view.getByRole('img', { name: /bar chart of total by month/i }), barColor);
 });

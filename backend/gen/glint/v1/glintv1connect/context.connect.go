@@ -69,8 +69,8 @@ type ContextServiceClient interface {
 	FindContext(context.Context, *connect.Request[v1.FindContextRequest]) (*connect.Response[v1.FindContextResponse], error)
 	// GetContext opens entries in full: a segment's SQL condition, or a metric's
 	// chart, whose SQL is the approved way to work out that number. Use the SQL as
-	// it is. An entry can have none for a connection, and its meaning still holds
-	// there.
+	// it is, or run the metric with RunMetric. An entry can have none for a
+	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
 	// ListContext returns every entry of the organization's.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
@@ -212,8 +212,8 @@ type ContextServiceHandler interface {
 	FindContext(context.Context, *connect.Request[v1.FindContextRequest]) (*connect.Response[v1.FindContextResponse], error)
 	// GetContext opens entries in full: a segment's SQL condition, or a metric's
 	// chart, whose SQL is the approved way to work out that number. Use the SQL as
-	// it is. An entry can have none for a connection, and its meaning still holds
-	// there.
+	// it is, or run the metric with RunMetric. An entry can have none for a
+	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
 	// ListContext returns every entry of the organization's.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)

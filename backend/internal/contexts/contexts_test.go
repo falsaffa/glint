@@ -77,7 +77,8 @@ func newFixture(t *testing.T) *fixture {
 	conns := &connections.Service{
 		Store: connections.NewStore(pool, box), Limits: source.Limits{Duration: 5 * time.Second, Rows: 100, Bytes: 1 << 20},
 	}
-	f := &fixture{Service: &contexts.Service{Store: contexts.NewStore(pool), Connections: conns}, t: t, pool: pool, source: conn}
+	site, _ := url.Parse("http://glint.test")
+	f := &fixture{Service: &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}, t: t, pool: pool, source: conn}
 	conns.Context = f.Service
 	user := func(name string, role auth.Role) context.Context {
 		id, err := auth.NewStore(pool).AddUser(ctx, auth.Identity{Issuer: "test", Subject: name, Email: name + "@example.com", Name: name}, role)

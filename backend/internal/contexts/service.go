@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -31,10 +32,12 @@ const (
 	maxNames = 200
 )
 
-// Service implements ContextService, and connections.Context.
+// Service implements ContextService, MetricService, and connections.Context.
 type Service struct {
 	Store       *Store
 	Connections *connections.Service
+	// BaseURL is Glint's address, for links to its pages.
+	BaseURL *url.URL
 }
 
 var _ connections.Context = (*Service)(nil)

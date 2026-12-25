@@ -19,6 +19,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
 )
 
@@ -82,6 +83,9 @@ type Chart struct {
 	Config       string          `json:"config"`
 	Filters      []charts.Filter `json:"filters"`
 	AddsUp       bool            `json:"addsUp"`
+	// Period is how long each one on X is, such as "month". Empty if the chart
+	// isn't by date.
+	Period string `json:"period,omitempty"`
 }
 
 // Content is what an entry says. Each version of it is kept as JSON.
@@ -245,9 +249,9 @@ func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) 
 		return nil, err
 	}
 	if err := each(`
-		SELECT entry_id::text, coalesce(connection_id::text, ''), sql, config::text, filters::text, adds_up FROM context_charts
+		SELECT entry_id::text, coalesce(connection_id::text, ''), sql, config::text, filters::text, adds_up, period FROM context_charts
 		WHERE $1::uuid[] IS NULL OR entry_id = ANY($1::uuid[]) ORDER BY entry_id, position`,
-		&id, []any{&chart.ConnectionID, &chart.SQL, &chart.Config, &chosenFilters, &chart.AddsUp}, func(e *Entry) error {
+		&id, []any{&chart.ConnectionID, &chart.SQL, &chart.Config, &chosenFilters, &chart.AddsUp, &chart.Period}, func(e *Entry) error {
 			c := chart
 			c.Filters = nil
 			e.Charts = append(e.Charts, c)
@@ -356,8 +360,8 @@ func write(ctx context.Context, tx pgx.Tx, userID, id string, version int64, c C
 			return err
 		}
 		batch.Queue(`
-			INSERT INTO context_charts (entry_id, position, connection_id, sql, config, filters, adds_up)
-			VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`, id, i, chart.ConnectionID, chart.SQL, chart.Config, string(filters), chart.AddsUp)
+			INSERT INTO context_charts (entry_id, position, connection_id, sql, config, filters, adds_up, period)
+			VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)`, id, i, chart.ConnectionID, chart.SQL, chart.Config, string(filters), chart.AddsUp, chart.Period)
 	}
 	for _, t := range c.Tables {
 		batch.Queue(`INSERT INTO context_tables (entry_id, connection_id, schema_name, table_name) VALUES ($1, $2, $3, $4)`,
@@ -440,6 +444,11 @@ func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 		return nil, ErrNotFound
 	}
 	return list, err
+}
+
+// Colors returns the organization's chart colors.
+func (s *Store) Colors(ctx context.Context) (chartcolors.Colors, error) {
+	return chartcolors.Get(ctx, s.pool)
 }
 
 // ConnectionNames returns every connection's name, by its ID.

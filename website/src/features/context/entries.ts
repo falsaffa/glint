@@ -11,6 +11,9 @@ import {
 
 export type EntryType = Exclude<ContextType, ContextType.UNSPECIFIED>;
 
+/** Where an admin starts a metric from a copy of a saved chart. */
+export const newMetricPath = (chartId: string) => `/context/new?chart=${chartId}`;
+
 /** What each type of entry is called, and what it's for, in the order they're shown. */
 export const entryTypes: Record<EntryType, { label: string; plural: string; about: string; example: string }> = {
   [ContextType.GLOSSARY]: {
