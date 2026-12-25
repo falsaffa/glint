@@ -1,46 +1,62 @@
-import { Alert, Badge, Button, Chip, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
-import { contextClient } from '../../api/clients';
+import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Glow } from '../../components/Glow';
 import { SearchIcon } from '../../components/icons';
 import { ContextType, type ContextSummary } from '../../gen/glint/v1/context_pb';
+import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
-import { entryTypes, isWanted, listed, nameOf, namesOf, placeOf, typeList, type ConnectionNames, type EntryType } from './entries';
+import { entryTypes, hasWords, isWanted, listed, nameOf, namesOf, placeOf, typeList, type ConnectionNames, type EntryType } from './entries';
+import { GuideDialog } from './GuideDialog';
+import { SuggestionList } from './SuggestionList';
 
-/** What the organization's words mean, at /context, for everyone. Admins add and change it. */
+/** What the organization's words mean, at /context, for everyone. Admins add and change it, and others suggest. */
 export function ContextPage() {
   const isAdmin = useRole() === 'admin';
   const [entries, setEntries] = useState<ContextSummary[] | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [names, setNames] = useState<ConnectionNames>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [types, setTypes] = useState<EntryType[]>([]);
-  const [place, setPlace] = useState<string | null>(null);
+  const [guiding, setGuiding] = useState(false);
+  const [search, setSearch] = useSearchParams();
 
   useEffect(() => {
     const loading = new AbortController();
-    contextClient.listContext({}, { signal: loading.signal }).then(
-      ({ entries, connections }) => {
+    const { signal } = loading;
+    Promise.all([contextClient.listContext({}, { signal }), suggestionClient.listSuggestions({}, { signal })]).then(
+      ([{ entries, connections }, { suggestions }]) => {
         setEntries(entries);
         setNames(namesOf(connections));
+        setSuggestions(suggestions);
       },
-      (problem: unknown) => !loading.signal.aborted && setError(errorMessage(problem)),
+      (problem: unknown) => !signal.aborted && setError(errorMessage(problem)),
     );
     return () => loading.abort();
   }, []);
 
-  const wanted = useMemo(() => entries?.filter((entry) => isWanted(entry, { text, types, place })), [entries, text, types, place]);
-  const places = [
-    { value: 'everywhere', label: 'Everywhere' },
-    ...[...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)),
+  const empty = entries?.length === 0;
+  // With nothing else to see, what waits for an admin comes first.
+  const view = search.get('show') ?? (empty && suggestions.length > 0 ? 'suggestions' : 'organization');
+  const suggesting = view === 'suggestions';
+  const views = [
+    { value: 'organization', label: 'Organization' },
+    ...(isAdmin || suggestions.length > 0 || suggesting
+      ? [{ value: 'suggestions', label: counted(isAdmin ? 'To review' : 'Your suggestions', suggestions.length) }]
+      : []),
   ];
 
-  const add = isAdmin && (
+  const add = (
     <Button component={Link} to="/context/new" size="lg" radius="xl" flex="none">
-      New entry
+      {isAdmin ? 'New entry' : 'Suggest an entry'}
+    </Button>
+  );
+  const setUp = isAdmin && (
+    <Button variant="subtle" onClick={() => setGuiding(true)}>
+      Set up from your charts
     </Button>
   );
   return (
@@ -67,82 +83,123 @@ export function ContextPage() {
             <Skeleton h={220} radius="md" />
           </Stack>
         )}
-        {entries?.length === 0 && (
+        {empty && (
           <Glow radius="var(--mantine-radius-lg)" style={{ width: '100%', maxWidth: 620, margin: '24px auto' }}>
             <Paper radius="lg" p="xl">
               <Stack align="center" ta="center">
                 <Text>
                   {isAdmin
                     ? 'Start with a word that people count in different ways, such as customer. Say what it means and which rows count, and everyone’s questions get the same answer.'
-                    : 'Nothing is defined yet. Admins add what the organization’s words mean here.'}
+                    : 'Nothing is defined yet. Suggest what a word means here, and an admin decides.'}
                 </Text>
                 {add}
+                {setUp}
               </Stack>
             </Paper>
           </Glow>
         )}
-        {wanted && entries!.length > 0 && (
-          <>
-            <Group justify="center" gap="lg" py="lg">
-              <Glow style={{ flex: '1 1 260px', maxWidth: 620 }}>
-                <TextInput
-                  aria-label="Search context"
-                  placeholder="Search for a word"
-                  leftSection={<SearchIcon size={18} />}
-                  value={text}
-                  onChange={(event) => setText(event.currentTarget.value)}
-                  size="lg"
-                  radius="xl"
-                  classNames={{ input: 'glint-glow-field' }}
-                />
-              </Glow>
-              {add}
-            </Group>
-            <Group gap="sm" justify="space-between">
-              <Chip.Group multiple value={types.map(String)} onChange={(value) => setTypes(value.map(Number) as EntryType[])}>
-                <Group gap={6} role="group" aria-label="Type">
-                  {typeList.map((type) => (
-                    <Chip key={type} value={String(type)} size="xs">
-                      {entryTypes[type].plural}
-                    </Chip>
-                  ))}
-                </Group>
-              </Chip.Group>
-              <Select
-                aria-label="Applies"
-                placeholder="Applies anywhere"
-                data={places}
-                value={place}
-                onChange={setPlace}
-                clearable
-                w={190}
+        {entries && !empty && (
+          <Group justify="center" gap="lg" py="lg">
+            <Glow style={{ flex: '1 1 260px', maxWidth: 620 }}>
+              <TextInput
+                aria-label="Search context"
+                placeholder="Search for a word"
+                leftSection={<SearchIcon size={18} />}
+                value={text}
+                onChange={(event) => setText(event.currentTarget.value)}
+                size="lg"
+                radius="xl"
+                classNames={{ input: 'glint-glow-field' }}
               />
-            </Group>
-            {wanted.length === 0 ? (
-              <Text c="dimmed" size="sm">
-                Nothing matches.
-              </Text>
+            </Glow>
+            {add}
+          </Group>
+        )}
+        {entries && (!empty || suggestions.length > 0) && (
+          <>
+            {views.length > 1 && (
+              <Group justify="space-between" gap="sm">
+                <SegmentedControl
+                  aria-label="Show"
+                  data={views}
+                  value={view}
+                  onChange={(show) => setSearch(show === 'organization' && !empty ? {} : { show }, { replace: true })}
+                />
+                {!empty && setUp}
+              </Group>
+            )}
+            {suggesting ? (
+              <SuggestionList
+                label={isAdmin ? 'To review' : 'Your suggestions'}
+                own={!isAdmin}
+                suggestions={suggestions.filter(({ name, reason }) => hasWords([name, reason], text))}
+              />
             ) : (
-              <Paper withBorder radius="md" p={6}>
-                <Table verticalSpacing="sm" aria-label="Context">
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Name</Table.Th>
-                      <Table.Th w={110} visibleFrom="sm">Type</Table.Th>
-                      <Table.Th w={200} visibleFrom="sm">Applies</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {wanted.map((entry) => (
-                      <EntryRow key={entry.id} entry={entry} names={names} />
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Paper>
+              !empty && <EntryList entries={entries} names={names} text={text} />
             )}
           </>
         )}
       </Stack>
+      {guiding && <GuideDialog onClose={() => setGuiding(false)} />}
+    </>
+  );
+}
+
+const counted = (label: string, count: number) => (count > 0 ? `${label} ${count}` : label);
+
+/** The entries, narrowed by what's typed above, and by type and place. */
+function EntryList({ entries, names, text }: { entries: ContextSummary[]; names: ConnectionNames; text: string }) {
+  const [types, setTypes] = useState<EntryType[]>([]);
+  const [place, setPlace] = useState<string | null>(null);
+  const wanted = useMemo(() => entries.filter((entry) => isWanted(entry, { text, types, place })), [entries, text, types, place]);
+  const places = [
+    { value: 'everywhere', label: 'Everywhere' },
+    ...[...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)),
+  ];
+  return (
+    <>
+      <Group gap="sm" justify="space-between">
+        <Chip.Group multiple value={types.map(String)} onChange={(value) => setTypes(value.map(Number) as EntryType[])}>
+          <Group gap={6} role="group" aria-label="Type">
+            {typeList.map((type) => (
+              <Chip key={type} value={String(type)} size="xs">
+                {entryTypes[type].plural}
+              </Chip>
+            ))}
+          </Group>
+        </Chip.Group>
+        <Select
+          aria-label="Applies"
+          placeholder="Applies anywhere"
+          data={places}
+          value={place}
+          onChange={setPlace}
+          clearable
+          w={190}
+        />
+      </Group>
+      {wanted.length === 0 ? (
+        <Text c="dimmed" size="sm">
+          Nothing matches.
+        </Text>
+      ) : (
+        <Paper withBorder radius="md" p={6}>
+          <Table verticalSpacing="sm" aria-label="Context">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Name</Table.Th>
+                <Table.Th w={110} visibleFrom="sm">Type</Table.Th>
+                <Table.Th w={200} visibleFrom="sm">Applies</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {wanted.map((entry) => (
+                <EntryRow key={entry.id} entry={entry} names={names} />
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
+      )}
     </>
   );
 }
@@ -172,6 +229,11 @@ function EntryRow({ entry, names }: { entry: ContextSummary; names: ConnectionNa
           {entry.needsAttention.length > 0 && (
             <Badge color="yellow" variant="light" size="sm" tt="none">
               Needs attention
+            </Badge>
+          )}
+          {entry.changeSuggested && (
+            <Badge variant="light" size="sm" tt="none">
+              Change suggested
             </Badge>
           )}
         </Group>

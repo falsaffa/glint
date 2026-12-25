@@ -444,7 +444,7 @@ func TestContextComesWithWhatAppsAskFor(t *testing.T) {
 		Type: note, Name: "Cents", Meaning: "Amounts are in cents.", ConnectionIds: []string{f.production},
 		Tables: []*glintv1.ContextTable{{ConnectionId: f.production, Table: "orders"}},
 	})
-	app := auth.WithApp(f.ben)
+	app := auth.WithApp(f.ben, "Claude")
 
 	listed, err := f.Connections.ListConnections(app, connect.NewRequest(&glintv1.ListConnectionsRequest{}))
 	if err != nil {
@@ -500,7 +500,7 @@ func TestContextComesWithWhatAppsAskFor(t *testing.T) {
 	if got := run(f.ben, f.production, "SELECT count(*) FROM companies"); got != nil {
 		t.Errorf("got %q", got)
 	}
-	if got := run(auth.WithApp(f.ada), f.warehouse, "SELECT count(*) FROM companies"); got != nil {
+	if got := run(auth.WithApp(f.ada, "Claude"), f.warehouse, "SELECT count(*) FROM companies"); got != nil {
 		t.Errorf("got %q for another connection", got)
 	}
 	if listed, err = f.Connections.ListConnections(f.ben, connect.NewRequest(&glintv1.ListConnectionsRequest{})); err != nil || listed.Msg.Context != nil {

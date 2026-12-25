@@ -1,6 +1,7 @@
 package contexts
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,10 +12,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/analysis"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -35,8 +38,9 @@ var typesFromProto = map[glintv1.ContextType]Type{
 
 // check tidies and checks what someone wants to save, and runs its SQL. old is
 // what's saved now, whose unchanged SQL isn't run again: a database that's
-// down shouldn't stop someone from correcting a meaning.
-func (s *Service) check(ctx context.Context, in *glintv1.ContextInput, old Content) (Content, error) {
+// down shouldn't stop someone from correcting a meaning. What old has for
+// connections that they can't query, which they never saw, stays.
+func (s *Service) check(ctx context.Context, v viewer, in *glintv1.ContextInput, old Content) (Content, error) {
 	c := Content{Type: typesFromProto[in.GetType()], Everywhere: in.GetEverywhere()}
 	if c.Type == "" {
 		return c, invalid("Choose a type.")
@@ -72,7 +76,7 @@ func (s *Service) check(ctx context.Context, in *glintv1.ContextInput, old Conte
 		return c, invalid("Choose where it applies: everywhere, or on which connections.")
 	}
 	for _, id := range in.ConnectionIds {
-		if uuid.Validate(id) != nil {
+		if v.names[id] == "" {
 			return c, fail("save context", ErrNoConnection)
 		}
 		if !slices.Contains(c.Connections, id) {
@@ -80,23 +84,24 @@ func (s *Service) check(ctx context.Context, in *glintv1.ContextInput, old Conte
 		}
 	}
 
+	kept := v.unseen(old, c)
 	switch {
-	case c.Type == SegmentOf && len(in.Segments) == 0:
+	case c.Type == SegmentOf && len(in.Segments)+len(kept.Segments) == 0:
 		return c, invalid("Add a condition for at least one connection. Without one, it's a glossary entry.")
 	case c.Type != SegmentOf && len(in.Segments) > 0:
 		return c, invalid("Only a segment has a condition.")
-	case c.Type == Metric && len(in.Charts) == 0:
+	case c.Type == Metric && len(in.Charts)+len(kept.Charts) == 0:
 		return c, invalid("Add a chart for at least one connection. Without one, it's a glossary entry.")
 	case c.Type != Metric && len(in.Charts) > 0:
 		return c, invalid("Only a metric has a chart.")
 	case c.Type != Note && len(in.Tables) > 0:
 		return c, invalid("Only a note names its tables.")
-	case len(in.Tables) > maxTables:
+	case len(in.Tables)+len(kept.Tables) > maxTables:
 		return c, invalid(fmt.Sprintf("Name at most %d tables.", maxTables))
 	}
 	used := map[string]bool{}
 	for _, seg := range in.Segments {
-		if err := c.take(used, seg.ConnectionId, "condition"); err != nil {
+		if err := c.take(v, used, seg.ConnectionId, "condition"); err != nil {
 			return c, err
 		}
 		checked, err := s.checkSegment(ctx, seg, old)
@@ -107,7 +112,7 @@ func (s *Service) check(ctx context.Context, in *glintv1.ContextInput, old Conte
 		c.Tables = append(c.Tables, checked.Table)
 	}
 	for _, chart := range in.Charts {
-		if err := c.take(used, chart.ConnectionId, "chart"); err != nil {
+		if err := c.take(v, used, chart.ConnectionId, "chart"); err != nil {
 			return c, err
 		}
 		checked, tables, err := s.checkChart(ctx, chart, old)
@@ -120,6 +125,9 @@ func (s *Service) check(ctx context.Context, in *glintv1.ContextInput, old Conte
 	for _, t := range in.Tables {
 		if uuid.Validate(t.ConnectionId) != nil || !c.appliesOn(t.ConnectionId) {
 			return c, invalid("Each table has to be on a connection that the note applies to.")
+		}
+		if !v.canQuery(t.ConnectionId) {
+			return c, errCantQueryDatabase
 		}
 		table := Table{ConnectionID: t.ConnectionId}
 		// One that's gone can stay, and asks for attention.
@@ -136,17 +144,63 @@ func (s *Service) check(ctx context.Context, in *glintv1.ContextInput, old Conte
 			c.Tables = append(c.Tables, table)
 		}
 	}
+	c.Segments, c.Charts, c.Tables = append(c.Segments, kept.Segments...), append(c.Charts, kept.Charts...), append(c.Tables, kept.Tables...)
+	c.sort()
 	return c, nil
 }
 
+// unseen is what old has for connections that the user can't query, as far as
+// the new type and place still fit it.
+func (v viewer) unseen(old, c Content) Content {
+	var out Content
+	hidden := func(connectionID string) bool {
+		return !v.canQuery(connectionID) && (connectionID == "" || c.appliesOn(connectionID))
+	}
+	if old.Type != c.Type {
+		return out
+	}
+	for _, seg := range old.Segments {
+		if hidden(seg.ConnectionID) {
+			out.Segments = append(out.Segments, seg)
+		}
+	}
+	for _, chart := range old.Charts {
+		if hidden(chart.ConnectionID) {
+			out.Charts = append(out.Charts, chart)
+		}
+	}
+	for _, t := range old.Tables {
+		if hidden(t.ConnectionID) {
+			out.Tables = append(out.Tables, t)
+		}
+	}
+	return out
+}
+
+// sort puts what has no order of its own in one, so that two versions differ
+// only by what changed.
+func (c *Content) sort() {
+	slices.Sort(c.Connections)
+	slices.SortStableFunc(c.Segments, func(a, b Segment) int { return strings.Compare(a.ConnectionID, b.ConnectionID) })
+	slices.SortStableFunc(c.Charts, func(a, b Chart) int { return strings.Compare(a.ConnectionID, b.ConnectionID) })
+	slices.SortFunc(c.Tables, func(a, b Table) int {
+		return cmp.Or(strings.Compare(a.ConnectionID, b.ConnectionID), strings.Compare(a.Schema, b.Schema), strings.Compare(a.Name, b.Name))
+	})
+}
+
+// errCantQueryDatabase is for SQL or tables of a connection that the user can't query.
+var errCantQueryDatabase = auth.Tell(connect.CodePermissionDenied, "You can't query this database. Ask an admin for Can query on it.")
+
 // take refuses SQL for a connection that has some already, or that the entry
 // doesn't apply to.
-func (c Content) take(used map[string]bool, connectionID, what string) error {
+func (c Content) take(v viewer, used map[string]bool, connectionID, what string) error {
 	switch {
 	case connectionID == "":
 		return invalid(fmt.Sprintf("Choose a connection for each %s, or remove it.", what))
 	case uuid.Validate(connectionID) != nil:
 		return fail("save context", ErrNoConnection)
+	case !v.canQuery(connectionID):
+		return errCantQueryDatabase
 	case used[connectionID]:
 		return invalid(fmt.Sprintf("Each connection can have only one %s.", what))
 	case !c.appliesOn(connectionID):

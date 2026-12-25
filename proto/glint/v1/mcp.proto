@@ -30,6 +30,15 @@ message McpAccess {
   }
   // What AI apps that support MCP Apps show for the method's answer.
   McpView view = 3;
+  // Which permission an app needs, if it isn't the one its effect says: read
+  // for what changes nothing, and change for the rest.
+  McpPermission permission = 4;
+}
+
+enum McpPermission {
+  MCP_PERMISSION_UNSPECIFIED = 0;
+  // Keeping what the user tells the app about their business and themselves.
+  MCP_PERMISSION_REMEMBER = 1;
 }
 
 enum McpView {

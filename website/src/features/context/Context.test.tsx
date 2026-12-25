@@ -7,6 +7,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { ContextInputSchema, ContextType } from '../../gen/glint/v1/context_pb';
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { FilterKind, RelativeKind, TimeUnit } from '../../gen/glint/v1/filter_pb';
+import { SuggestionKind, SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
 import { Role } from '../../gen/glint/v1/session_pb';
 import { fetchCurrentUser } from '../session/sessionSlice';
 import { createStore } from '../../store';
@@ -15,6 +16,7 @@ import { ContextEntryPage } from './ContextEntryPage';
 import { ContextFormPage } from './ContextFormPage';
 import { ContextPage } from './ContextPage';
 import { changesFrom } from './entries';
+import { SuggestionPage } from './SuggestionPage';
 
 const api = vi.hoisted(() => ({
   listConnections: vi.fn(),
@@ -32,6 +34,14 @@ const api = vi.hoisted(() => ({
   listCharts: vi.fn(),
   getChart: vi.fn(),
   getCurrentUser: vi.fn(),
+  suggestContext: vi.fn(),
+  listSuggestions: vi.fn(),
+  getSuggestion: vi.fn(),
+  listAffectedCharts: vi.fn(),
+  approveSuggestion: vi.fn(),
+  declineSuggestion: vi.fn(),
+  withdrawSuggestion: vi.fn(),
+  getContextGuide: vi.fn(),
 }));
 vi.mock('../../api/clients', () => ({
   connectionClient: api,
@@ -41,6 +51,7 @@ vi.mock('../../api/clients', () => ({
   chartClient: api,
   filterClient: api,
   contextClient: api,
+  suggestionClient: api,
   sessionClient: api,
 }));
 vi.mock('../query/SqlEditor', () => ({
@@ -103,6 +114,8 @@ async function render(path: string, role = Role.ADMIN) {
     [
       { path: '/context', element: <ContextPage /> },
       { path: '/context/new', element: <ContextFormPage /> },
+      { path: '/context/suggestions/:suggestionId', element: <SuggestionPage /> },
+      { path: '/context/suggestions/:suggestionId/edit', element: <ContextFormPage /> },
       { path: '/context/:entryId', element: <ContextEntryPage /> },
       { path: '/context/:entryId/edit', element: <ContextFormPage /> },
     ],
@@ -121,6 +134,8 @@ beforeEach(() => {
   api.findFilters.mockResolvedValue({ targets: [], unreadable: '' });
   api.listFolders.mockResolvedValue({ folders: [] });
   api.listContextVersions.mockResolvedValue({ versions: [] });
+  api.listSuggestions.mockResolvedValue({ suggestions: [] });
+  api.listAffectedCharts.mockResolvedValue({ charts: [], hidden: 0 });
   api.listContext.mockResolvedValue({
     entries: [
       summary('e2', { type: ContextType.GLOSSARY, name: 'ARR', meaning: 'Annual recurring revenue.', everywhere: true }),
@@ -180,15 +195,158 @@ test('the list says what each entry is and where it applies, and narrows by word
   expect(listedNames()).toEqual(['ARR', 'Customer']);
 });
 
-test('only admins can add and change entries', async () => {
-  api.getContext.mockResolvedValue(opened(customer));
+test('someone who isn’t an admin suggests entries and changes, with why', async () => {
+  api.countSegment.mockResolvedValue({ matching: 1n, total: 2n });
+  api.getContext.mockResolvedValue(opened(customer, { moreHidden: true }));
+  api.suggestContext.mockResolvedValue({ id: 's1' });
+  api.getSuggestion.mockResolvedValue(suggested({ mine: true }));
   const { router } = await render('/context', Role.EDITOR);
-  await screen.findByRole('link', { name: 'Customer' });
-  expect(screen.queryByRole('link', { name: 'New entry' })).toBeNull();
-  await waitFor(() => router.navigate('/context/e1/edit'));
-  expect(await screen.findByRole('heading', { name: 'Customer' })).toBeTruthy();
-  expect(router.state.location.pathname).toBe('/context/e1');
-  expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+  expect(await screen.findByRole('link', { name: 'Suggest an entry' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Set up from your charts' })).toBeNull();
+  await waitFor(() => router.navigate('/context/e1'));
+  fireEvent.click(await screen.findByRole('link', { name: 'Suggest a change' }));
+
+  expect(await screen.findByRole('heading', { name: 'Suggest a change to Customer' })).toBeTruthy();
+  expect(screen.getByText(/That stays as it is/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Meaning'), { target: { value: 'A company that pays.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest it' }));
+  expect(await screen.findByText('Say why, for the admins who decide.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Why'), { target: { value: 'Trials aren’t customers' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest it' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/suggestions/s1'));
+  expect(api.suggestContext.mock.calls[0]![0]).toMatchObject({
+    id: 'e1',
+    version: 3n,
+    reason: 'Trials aren’t customers',
+    input: { meaning: 'A company that pays.' },
+  });
+  expect(api.updateContext).not.toHaveBeenCalled();
+  // They wait for an admin, and can take it back.
+  expect(await screen.findByText('Waiting for an admin')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  api.withdrawSuggestion.mockResolvedValue({});
+  fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context'));
+  expect(api.withdrawSuggestion).toHaveBeenCalledWith({ id: 's1' });
+});
+
+test('a Viewer isn’t offered the types with SQL, and can suggest removing an entry', async () => {
+  api.listConnections.mockResolvedValue({ connections: [] });
+  api.getContext.mockResolvedValue(opened(customer));
+  api.suggestContext.mockResolvedValue({ id: 's1' });
+  api.getSuggestion.mockResolvedValue(suggested({ mine: true }));
+  const { router } = await render('/context/new', Role.VIEWER);
+  expect(await screen.findByRole('radio', { name: 'Glossary' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'Metric' })).toBeNull();
+
+  await waitFor(() => router.navigate('/context/e1'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Suggest removing' }));
+  fireEvent.change(await screen.findByLabelText('Why'), { target: { value: 'Nobody uses it' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest removing it' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/suggestions/s1'));
+  expect(api.suggestContext).toHaveBeenCalledWith({ id: 'e1', version: 3n, remove: true, reason: 'Nobody uses it' });
+  expect(api.deleteContext).not.toHaveBeenCalled();
+});
+
+const suggestion = {
+  id: 's1',
+  kind: SuggestionKind.CHANGE,
+  status: SuggestionStatus.OPEN,
+  entryId: 'e1',
+  type: ContextType.SEGMENT,
+  name: 'Customer',
+  reason: 'Someone who canceled isn’t a customer either.',
+  suggestedBy: 'Ben',
+  app: 'Claude',
+  suggestedAt: timestampFromMs(0),
+  mine: false,
+  answer: '',
+  decidedBy: '',
+};
+/** A suggestion that changes only the condition for Production. */
+const suggested = (more: object = {}, rest: object = {}) => ({
+  suggestion: { ...suggestion, ...more },
+  input: create(ContextInputSchema, {
+    ...customer,
+    segments: [{ ...customer.segments[0]!, condition: 'canceled_at IS NULL AND paid' }, customer.segments[1]!],
+  }),
+  entry: opened(customer).entries[0],
+  changedSince: false,
+  moreHidden: false,
+  connections: names,
+  ...rest,
+});
+
+test('a review shows what differs, the numbers before and after, and the charts that keep the old condition', async () => {
+  api.getSuggestion.mockResolvedValue(suggested({}, { changedSince: true }));
+  api.countSegment.mockImplementation(({ segment }: { segment: { condition: string } }) =>
+    Promise.resolve({ matching: segment.condition.includes('paid') ? 640n : 812n, total: 1204n }),
+  );
+  api.listAffectedCharts.mockResolvedValue({
+    charts: [
+      { where: { case: 'chartId', value: 'k1' }, name: 'Customers by month', dashboard: '' },
+      { where: { case: 'dashboardId', value: 'd1' }, name: 'Customers', dashboard: 'Sales' },
+    ],
+    hidden: 1,
+  });
+  api.approveSuggestion.mockResolvedValue({ entryId: 'e1' });
+  api.getContext.mockResolvedValue(opened(customer));
+  const { router } = await render('/context/suggestions/s1');
+  expect(await screen.findByRole('heading', { name: 'Change Customer' })).toBeTruthy();
+  expect(screen.getByText(/Suggested by Ben, through Claude/)).toBeTruthy();
+  expect(screen.getByText(/changed after this was suggested/)).toBeTruthy();
+  const production = within(screen.getByRole('group', { name: 'Condition in Production' }));
+  expect(await within(production.getByRole('group', { name: 'Now' })).findByText('812 of 1,204 rows match')).toBeTruthy();
+  expect(await within(production.getByRole('group', { name: 'Suggested' })).findByText('640 of 1,204 rows match')).toBeTruthy();
+  // What stays the same isn't shown.
+  expect(screen.queryByRole('group', { name: 'Condition in Warehouse' })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Meaning' })).toBeNull();
+  const charts = within(await screen.findByRole('group', { name: /Charts with/ }));
+  expect(charts.getByRole('link', { name: 'Customers' }).getAttribute('href')).toBe('/dashboards/d1');
+  expect(charts.getByText('1 more, in a folder that you can’t open')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/e1'));
+  expect(api.approveSuggestion).toHaveBeenCalledWith({ id: 's1', version: 3n });
+});
+
+test('an admin can change a suggestion before approving it, or decline it with why', async () => {
+  api.getSuggestion.mockResolvedValue(suggested());
+  api.approveSuggestion.mockResolvedValue({ entryId: 'e1' });
+  api.declineSuggestion.mockResolvedValue({});
+  api.getContext.mockResolvedValue(opened(customer));
+  api.countSegment.mockResolvedValue({ matching: 1n, total: 2n });
+  const { router } = await render('/context/suggestions/s1');
+  fireEvent.click(await screen.findByRole('link', { name: 'Edit and approve' }));
+  expect(await screen.findByRole('heading', { name: 'Edit and approve Customer' })).toBeTruthy();
+  expect(screen.getAllByLabelText<HTMLTextAreaElement>('Condition')[0]!.value).toBe('canceled_at IS NULL AND paid');
+  fireEvent.change(screen.getByLabelText('Meaning'), { target: { value: 'Edited' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context/e1'));
+  expect(api.approveSuggestion.mock.calls[0]![0]).toMatchObject({ id: 's1', version: 3n, input: { meaning: 'Edited' } });
+
+  await waitFor(() => router.navigate('/context/suggestions/s1'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Decline this suggestion?' }));
+  fireEvent.change(dialog.getByLabelText('Why'), { target: { value: 'Not so' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Decline' }));
+  await waitFor(() => expect(router.state.location.search).toBe('?show=suggestions'));
+  expect(api.declineSuggestion).toHaveBeenCalledWith({ id: 's1', reason: 'Not so' });
+});
+
+test('admins see what waits for them, first of all if nothing is defined, and can copy the guide', async () => {
+  api.listContext.mockResolvedValue({ entries: [], connections: [] });
+  api.listSuggestions.mockResolvedValue({ suggestions: [{ ...suggestion, kind: SuggestionKind.ADD, entryId: '' }] });
+  api.getContextGuide.mockResolvedValue({ guide: 'Set up Glint’s context' });
+  await render('/context');
+  const list = within(await screen.findByRole('table', { name: 'To review' }));
+  expect(list.getByRole('link', { name: /Add Customer.*canceled.*Segment · Ben, through Claude/ }).getAttribute('href')).toBe(
+    '/context/suggestions/s1',
+  );
+  expect(screen.getByRole('radio', { name: 'To review 1' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Set up from your charts' }));
+  expect(await screen.findByText('Set up Glint’s context')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy the guide' })).toBeTruthy();
 });
 
 test('an entry shows its SQL one connection at a time, and counts its rows when asked', async () => {

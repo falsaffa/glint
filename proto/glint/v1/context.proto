@@ -127,6 +127,8 @@ message ContextEntry {
   // Whether it has SQL or tables for connections that the caller can't query,
   // which are left out.
   bool more_hidden = 7;
+  // Whether someone suggested a change to it, which no admin has decided on.
+  bool change_suggested = 8;
 }
 
 // ContextSummary is an entry without its SQL.
@@ -143,6 +145,8 @@ message ContextSummary {
   repeated string sql_connection_ids = 8;
   // What's wrong with it, such as a table that's gone.
   repeated string needs_attention = 9;
+  // Whether someone suggested a change to it, which no admin has decided on.
+  bool change_suggested = 10;
 }
 
 // ContextOverview is what to know about the organization before querying.
@@ -274,6 +278,10 @@ message ContextVersion {
   // Empty if they're gone.
   string saved_by = 4;
   google.protobuf.Timestamp saved_at = 5;
+  // Who suggested it, if an admin approved someone's suggestion.
+  string suggested_by = 6;
+  // The AI app it came through. Empty for the website.
+  string app = 7;
 }
 
 message ListContextVersionsResponse {

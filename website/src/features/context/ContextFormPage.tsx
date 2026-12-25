@@ -18,9 +18,10 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { chartClient, contextClient } from '../../api/clients';
+import { chartClient, contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { ContextType, type ContextEntry } from '../../gen/glint/v1/context_pb';
+import { ContextType } from '../../gen/glint/v1/context_pb';
+import { SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
 import type { Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
@@ -35,53 +36,64 @@ import {
   type ChartDraft,
   type EntryDraft,
 } from './draft';
-import { entryTypes, typeList, type EntryType } from './entries';
+import { entryTypes, namesOf, typeList, type ConnectionNames, type EntryType } from './entries';
 import { MetricChartEditor } from './MetricChartEditor';
 import { MetricFields } from './MetricFields';
 import { SegmentFields } from './SegmentFields';
+import { suggestionPath } from './suggestions';
 import { useTableNames } from './useTableNames';
 
-/** Adds an entry at /context/new, or changes one at /context/{id}/edit, for admins. */
+/** What opens in the form, and what saving does with it. */
+interface Opened {
+  title: string;
+  startsAs: EntryDraft;
+  /** The names of connections it has, which the user may not be able to query. */
+  names: ConnectionNames;
+  /** Whether it has more, for databases that the user can't query, which stays. */
+  moreHidden: boolean;
+  /** Asks for the reason for a change, if it's kept. */
+  reason: { label: string; description: string; required: boolean } | null;
+  submit: string;
+  /** Saves it, and returns the page to open next. */
+  save: (input: ReturnType<typeof toInput>, reason: string) => Promise<string>;
+  /** Where Cancel goes. */
+  back: string;
+}
+
+/**
+ * Adds an entry at /context/new, or changes one at /context/{id}/edit. Only
+ * admins save it: from anyone else, it's a suggestion. At
+ * /context/suggestions/{id}/edit, an admin changes a suggestion and approves it.
+ */
 export function ContextFormPage() {
-  const { entryId } = useParams();
+  const { entryId, suggestionId } = useParams();
   // Make this a metric, in a saved chart's menu, starts from a copy of it.
   const chartId = useSearchParams()[0].get('chart');
-  const [copied, setCopied] = useState<{ chartId: string; draft: EntryDraft } | null>(null);
   const isAdmin = useRole() === 'admin';
   const { items, error: connectionsError } = useConnections();
-  const [entry, setEntry] = useState<ContextEntry | null>(null);
+  const [opened, setOpened] = useState<{ key: string; form: Opened } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const key = [suggestionId, entryId, chartId, isAdmin].join(' ');
 
   useEffect(() => {
-    if (!entryId) {
+    if (suggestionId && !isAdmin) {
       return;
     }
     const opening = new AbortController();
-    contextClient.getContext({ ids: [entryId] }, { signal: opening.signal }).then(
-      ({ entries }) =>
-        entries[0] ? setEntry(entries[0]) : setError('This entry doesn’t exist any more. Someone may have deleted it.'),
-      (problem: unknown) => !opening.signal.aborted && setError(errorMessage(problem)),
+    const open = suggestionId
+      ? openSuggestion(suggestionId, opening.signal)
+      : entryId
+        ? openEntry(entryId, isAdmin, opening.signal)
+        : openNew(chartId, isAdmin, opening.signal);
+    open.then(
+      (form) => !opening.signal.aborted && setOpened({ key, form }),
+      (problem: unknown) => !opening.signal.aborted && setError(problem instanceof Missing ? problem.message : errorMessage(problem)),
     );
     return () => opening.abort();
-  }, [entryId]);
+  }, [suggestionId, entryId, chartId, isAdmin, key]);
 
-  useEffect(() => {
-    if (entryId || !chartId || !isAdmin) {
-      return;
-    }
-    const opening = new AbortController();
-    chartClient.getChart({ id: chartId }, { signal: opening.signal }).then(
-      ({ chart }) =>
-        chart?.connectionId
-          ? setCopied({ chartId, draft: metricFrom(chart) })
-          : setError('This chart’s database was deleted, so it can’t be a metric.'),
-      (problem: unknown) => !opening.signal.aborted && setError(errorMessage(problem)),
-    );
-    return () => opening.abort();
-  }, [entryId, chartId, isAdmin]);
-
-  if (!isAdmin) {
-    return <Navigate to={entryId ? `/context/${entryId}` : '/context'} replace />;
+  if (suggestionId && !isAdmin) {
+    return <Navigate to={suggestionPath(suggestionId)} replace />;
   }
   const problem = error ?? (items === null ? connectionsError : null);
   if (problem) {
@@ -91,32 +103,98 @@ export function ContextFormPage() {
       </Alert>
     );
   }
-  if (items === null || (entryId ? entry?.id !== entryId : chartId && copied?.chartId !== chartId)) {
+  if (items === null || opened?.key !== key) {
     return <Loader aria-label="Opening the entry" />;
   }
-  return (
-    <EntryForm
-      key={entryId ?? chartId ?? 'new'}
-      existing={entryId ? entry : null}
-      startsAs={chartId && copied ? copied.draft : emptyDraft()}
-      connections={items}
-    />
-  );
+  return <EntryForm key={key} opened={opened.form} connections={items} />;
+}
+
+/** Something the form needs that's gone, with a message for the user. */
+class Missing extends Error {}
+
+const suggestedReason = { label: 'Why', description: 'An admin reads it, and decides.', required: true };
+
+async function openNew(chartId: string | null, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+  let startsAs = emptyDraft();
+  if (chartId) {
+    const { chart } = await chartClient.getChart({ id: chartId }, { signal });
+    if (!chart?.connectionId) {
+      throw new Missing('This chart’s database was deleted, so it can’t be a metric.');
+    }
+    startsAs = metricFrom(chart);
+  }
+  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, back: '/context' };
+  return isAdmin
+    ? {
+        ...common,
+        title: 'New entry',
+        reason: null,
+        submit: 'Add entry',
+        save: async (input) => `/context/${(await contextClient.createContext({ input })).entry!.id}`,
+      }
+    : {
+        ...common,
+        title: 'Suggest an entry',
+        reason: suggestedReason,
+        submit: 'Suggest it',
+        save: async (input, reason) => suggestionPath((await suggestionClient.suggestContext({ input, reason })).id),
+      };
+}
+
+async function openEntry(id: string, isAdmin: boolean, signal: AbortSignal): Promise<Opened> {
+  const { entries, connections } = await contextClient.getContext({ ids: [id] }, { signal });
+  const [found] = entries;
+  if (!found) {
+    throw new Missing('This entry doesn’t exist any more. Someone may have deleted it.');
+  }
+  const { entry, version, moreHidden } = found;
+  const common = { startsAs: draftFrom(entry!), names: namesOf(connections), moreHidden, back: `/context/${id}` };
+  return isAdmin
+    ? {
+        ...common,
+        title: `Edit ${entry!.name}`,
+        reason: { label: 'Why it’s changing', description: 'Optional. It’s kept in the history.', required: false },
+        submit: 'Save changes',
+        save: async (input, reason) => {
+          await contextClient.updateContext({ id, version, input, reason });
+          return `/context/${id}`;
+        },
+      }
+    : {
+        ...common,
+        title: `Suggest a change to ${entry!.name}`,
+        reason: suggestedReason,
+        submit: 'Suggest it',
+        save: async (input, reason) => suggestionPath((await suggestionClient.suggestContext({ id, version, input, reason })).id),
+      };
+}
+
+async function openSuggestion(id: string, signal: AbortSignal): Promise<Opened> {
+  const { suggestion, input, entry, connections, moreHidden } = await suggestionClient.getSuggestion({ id }, { signal });
+  if (!input || suggestion!.status !== SuggestionStatus.OPEN) {
+    throw new Missing('This suggestion can’t be edited. It was decided on already, or it removes the entry.');
+  }
+  return {
+    title: `Edit and approve ${input.name}`,
+    startsAs: draftFrom(input),
+    names: namesOf(connections),
+    moreHidden,
+    reason: null,
+    submit: 'Approve',
+    save: async (input) => {
+      const { entryId } = await suggestionClient.approveSuggestion({ id, version: entry?.version, input });
+      return `/context/${entryId}`;
+    },
+    back: suggestionPath(id),
+  };
 }
 
 /** What people can type for a table of a connection in a list with others. */
 const tableValue = (connectionId: string, table: string) => `${connectionId} ${table}`;
 
-interface EntryFormProps {
-  existing: ContextEntry | null;
-  /** What a new entry has at first. */
-  startsAs: EntryDraft;
-  connections: Connection[];
-}
-
-function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
+function EntryForm({ opened, connections }: { opened: Opened; connections: Connection[] }) {
   const navigate = useNavigate();
-  const [original] = useState(() => (existing ? draftFrom(existing.entry!) : startsAs));
+  const { title, startsAs: original, names, moreHidden, reason: asked, submit, back } = opened;
   const [draft, setDraft] = useState(original);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -137,15 +215,16 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
       setFailure('Choose where it applies: everywhere, or on which connections.');
       return;
     }
+    if (asked?.required && !reason.trim()) {
+      setFailure('Say why, for the admins who decide.');
+      return;
+    }
     setBusy(true);
     setFailure(null);
     try {
-      const input = toInput(draft);
-      const { entry } = existing
-        ? await contextClient.updateContext({ id: existing.id, version: existing.version, input, reason })
-        : await contextClient.createContext({ input });
+      const next = await opened.save(toInput(draft), reason);
       saved.current = true;
-      await navigate(`/context/${entry!.id}`);
+      await navigate(next);
     } catch (error) {
       setFailure(errorMessage(error));
       setBusy(false);
@@ -178,6 +257,14 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
   }
 
   const { label, about, example } = entryTypes[draft.type];
+  // SQL is only for those who can query something.
+  const types = typeList.filter(
+    (type) => connections.length > 0 || type === original.type || (type !== ContextType.SEGMENT && type !== ContextType.METRIC),
+  );
+  const places = [
+    ...connections.map(({ id, name }) => ({ value: id, label: name })),
+    ...[...names].filter(([id]) => !connections.some((c) => c.id === id)).map(([value, label]) => ({ value, label })),
+  ];
   const namePlaceholder: Record<EntryType, string> = {
     [ContextType.GLOSSARY]: 'Churn',
     [ContextType.SEGMENT]: 'Customer',
@@ -188,7 +275,7 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
   return (
     <Stack maw={680} mx="auto">
       {guard}
-      <Title order={2}>{existing ? `Edit ${existing.entry!.name}` : 'New entry'}</Title>
+      <Title order={2}>{title}</Title>
       <form
         noValidate
         onSubmit={(event) => {
@@ -202,7 +289,7 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
               aria-label="Type"
               mt={4}
               fullWidth
-              data={typeList.map((type) => ({ value: String(type), label: entryTypes[type].label }))}
+              data={types.map((type) => ({ value: String(type), label: entryTypes[type].label }))}
               value={String(draft.type)}
               onChange={(type) => set({ type: Number(type) as EntryType })}
             />
@@ -246,7 +333,7 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
                 <MultiSelect
                   aria-label="Connections"
                   placeholder={draft.connectionIds.length === 0 ? 'Choose connections' : undefined}
-                  data={connections.map(({ id, name }) => ({ value: id, label: name }))}
+                  data={places}
                   value={draft.connectionIds}
                   onChange={(connectionIds) => set({ connectionIds })}
                   ml={28}
@@ -273,12 +360,20 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
           {draft.type === ContextType.NOTE && draft.everywhere !== null && (
             <NoteTables draft={draft} onChange={change} connections={connections} />
           )}
-          {existing && (
+          {moreHidden && (
+            <Text size="sm" c="dimmed">
+              It has more, for databases that you can’t query. That stays as it is.
+            </Text>
+          )}
+          {asked && (
             <TextInput
-              label="Why it’s changing"
-              description="Optional. It’s kept in the history."
+              label={asked.label}
+              description={asked.description}
               value={reason}
-              onChange={(event) => setReason(event.currentTarget.value)}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+                setFailure(null);
+              }}
             />
           )}
           {failure && (
@@ -290,13 +385,13 @@ function EntryForm({ existing, startsAs, connections }: EntryFormProps) {
           )}
           <Group>
             <Button type="submit" loading={busy}>
-              {existing ? 'Save changes' : 'Add entry'}
+              {submit}
             </Button>
             <Button
               variant="subtle"
               color="gray"
               component={Link}
-              to={existing ? `/context/${existing.id}` : '/context'}
+              to={back}
             >
               Cancel
             </Button>

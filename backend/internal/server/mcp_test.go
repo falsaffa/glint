@@ -205,6 +205,7 @@ func (m *mcpApp) approve(t *testing.T, person *http.Client, request *glintv1.Aut
 	t.Helper()
 	res, err := glintv1connect.NewAppServiceClient(person, m.url).Authorize(t.Context(), connect.NewRequest(&glintv1.AuthorizeRequest{
 		Request: request, Allow: allow, Change: slices.Contains(strings.Fields(request.Scope), "change"),
+		Remember: slices.Contains(strings.Fields(request.Scope), "remember"),
 	}))
 	if err != nil {
 		return nil, err
@@ -567,7 +568,7 @@ func (m *mcpApp) status(t *testing.T, token string) int {
 	if res.StatusCode == http.StatusUnauthorized && !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata=") {
 		t.Error("a refusal should say where to get access")
 	}
-	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change"`) {
+	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change remember"`) {
 		t.Errorf("a refusal should name every permission: %s", res.Header.Get("WWW-Authenticate"))
 	}
 	return res.StatusCode
@@ -704,8 +705,8 @@ func TestAppsAskForEveryPermission(t *testing.T) {
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	_, err = client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.mcpURL + "/mcp", OAuthHandler: handler}, nil)
 	// In any order.
-	if got := strings.Fields(asked); len(got) != 2 || !slices.Contains(got, "read") || !slices.Contains(got, "change") {
-		t.Errorf("the app asked for %q, want both permissions (%v)", asked, err)
+	if got := strings.Fields(asked); len(got) != 3 || !slices.Contains(got, "read") || !slices.Contains(got, "change") || !slices.Contains(got, "remember") {
+		t.Errorf("the app asked for %q, want every permission (%v)", asked, err)
 	}
 }
 
@@ -1113,5 +1114,38 @@ func TestAIAppsAnswerWithAMetric(t *testing.T) {
 	}
 	if text, failed := use(t, ai, "run_metric", map[string]any{"id": id, "connection_id": "00000000-0000-0000-0000-000000000000"}); !failed || !strings.Contains(text, "doesn't exist") {
 		t.Errorf("got %s", text)
+	}
+}
+
+// Saving what the user says needs its own permission, and only suggests.
+func TestAppsThatMayRemember(t *testing.T) {
+	m := newMCPApp(t)
+	for scope, may := range map[string]bool{"read": false, "read change": false, "read remember": true} {
+		ai := m.connectAI(t, scope)
+		names := toolNames(t, ai)
+		if slices.Contains(names, "suggest_context") != may || slices.Contains(names, "create_chart") != (scope == "read change") {
+			t.Errorf("with %q, an app has %v", scope, names)
+		}
+		if says := ai.InitializeResult().Instructions; strings.Contains(says, "suggest_context") != may {
+			t.Errorf("with %q, the instructions are %s", scope, says)
+		}
+		prompt, err := ai.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "set_up_context"})
+		if (err == nil) != may {
+			t.Errorf("with %q, the guide gave %v", scope, err)
+		}
+		if may && !strings.Contains(prompt.Messages[0].Content.(*mcp.TextContent).Text, "Never choose for me") {
+			t.Errorf("got %v", prompt.Messages)
+		}
+	}
+	ai := m.connectAI(t, "read remember")
+	made := ask(t, ai, "suggest_context", map[string]any{
+		"input":  map[string]any{"type": "CONTEXT_TYPE_GLOSSARY", "name": "Churn", "meaning": "A canceled subscription.", "everywhere": true},
+		"reason": "The user said so.",
+	})
+	if link, _ := made["url"].(string); !strings.Contains(link, "/context/suggestions/") {
+		t.Errorf("got %v", made)
+	}
+	if found, _ := use(t, ai, "find_context", map[string]any{"words": []string{"churn"}}); !strings.Contains(found, `"not_defined":true`) {
+		t.Errorf("a suggestion is used already: %s", found)
 	}
 }

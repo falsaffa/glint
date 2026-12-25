@@ -38,6 +38,14 @@ func (r Reading) Has(c Condition) bool {
 	})
 }
 
+// Equal says whether two conditions are the same, in whatever order.
+func (c Condition) Equal(o Condition) bool {
+	a, b := slices.Clone(c), slices.Clone(o)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(slices.Compact(a), slices.Compact(b))
+}
+
 // short leaves out the project that a BigQuery table can be named with. The
 // synced schema has one project's tables, and a dataset's name has no dots.
 func (t Table) short() Table {

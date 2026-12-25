@@ -11,6 +11,14 @@ function formatDate(t: Timestamp | undefined) {
   return t ? timestampDate(t).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'Never';
 }
 
+/** What an app may do, in a few words. */
+function may({ canChange, canRemember }: ConnectedApp) {
+  if (canChange && canRemember) {
+    return 'Read, make changes, and remember';
+  }
+  return canChange ? 'Read and make changes' : canRemember ? 'Read and remember' : 'Read';
+}
+
 /** The AI apps someone allowed to act as them, on their Account page. */
 export function ConnectedApps() {
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
@@ -74,7 +82,7 @@ export function ConnectedApps() {
                   <Text size="sm">{app.name}</Text>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm">{app.canChange ? 'Read and make changes' : 'Read'}</Text>
+                  <Text size="sm">{may(app)}</Text>
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm">{formatDate(app.connectedAt)}</Text>

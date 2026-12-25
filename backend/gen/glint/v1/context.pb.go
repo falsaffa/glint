@@ -409,9 +409,11 @@ type ContextEntry struct {
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Whether it has SQL or tables for connections that the caller can't query,
 	// which are left out.
-	MoreHidden    bool `protobuf:"varint,7,opt,name=more_hidden,json=moreHidden,proto3" json:"more_hidden,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MoreHidden bool `protobuf:"varint,7,opt,name=more_hidden,json=moreHidden,proto3" json:"more_hidden,omitempty"`
+	// Whether someone suggested a change to it, which no admin has decided on.
+	ChangeSuggested bool `protobuf:"varint,8,opt,name=change_suggested,json=changeSuggested,proto3" json:"change_suggested,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ContextEntry) Reset() {
@@ -493,6 +495,13 @@ func (x *ContextEntry) GetMoreHidden() bool {
 	return false
 }
 
+func (x *ContextEntry) GetChangeSuggested() bool {
+	if x != nil {
+		return x.ChangeSuggested
+	}
+	return false
+}
+
 // ContextSummary is an entry without its SQL.
 type ContextSummary struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -508,8 +517,10 @@ type ContextSummary struct {
 	SqlConnectionIds []string `protobuf:"bytes,8,rep,name=sql_connection_ids,json=sqlConnectionIds,proto3" json:"sql_connection_ids,omitempty"`
 	// What's wrong with it, such as a table that's gone.
 	NeedsAttention []string `protobuf:"bytes,9,rep,name=needs_attention,json=needsAttention,proto3" json:"needs_attention,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Whether someone suggested a change to it, which no admin has decided on.
+	ChangeSuggested bool `protobuf:"varint,10,opt,name=change_suggested,json=changeSuggested,proto3" json:"change_suggested,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ContextSummary) Reset() {
@@ -603,6 +614,13 @@ func (x *ContextSummary) GetNeedsAttention() []string {
 		return x.NeedsAttention
 	}
 	return nil
+}
+
+func (x *ContextSummary) GetChangeSuggested() bool {
+	if x != nil {
+		return x.ChangeSuggested
+	}
+	return false
 }
 
 // ContextOverview is what to know about the organization before querying.
@@ -1609,8 +1627,12 @@ type ContextVersion struct {
 	Entry  *ContextInput `protobuf:"bytes,2,opt,name=entry,proto3" json:"entry,omitempty"`
 	Reason string        `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Empty if they're gone.
-	SavedBy       string                 `protobuf:"bytes,4,opt,name=saved_by,json=savedBy,proto3" json:"saved_by,omitempty"`
-	SavedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=saved_at,json=savedAt,proto3" json:"saved_at,omitempty"`
+	SavedBy string                 `protobuf:"bytes,4,opt,name=saved_by,json=savedBy,proto3" json:"saved_by,omitempty"`
+	SavedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=saved_at,json=savedAt,proto3" json:"saved_at,omitempty"`
+	// Who suggested it, if an admin approved someone's suggestion.
+	SuggestedBy string `protobuf:"bytes,6,opt,name=suggested_by,json=suggestedBy,proto3" json:"suggested_by,omitempty"`
+	// The AI app it came through. Empty for the website.
+	App           string `protobuf:"bytes,7,opt,name=app,proto3" json:"app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1678,6 +1700,20 @@ func (x *ContextVersion) GetSavedAt() *timestamppb.Timestamp {
 		return x.SavedAt
 	}
 	return nil
+}
+
+func (x *ContextVersion) GetSuggestedBy() string {
+	if x != nil {
+		return x.SuggestedBy
+	}
+	return ""
+}
+
+func (x *ContextVersion) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
 }
 
 type ListContextVersionsResponse struct {
@@ -1850,7 +1886,7 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x0econnection_ids\x18\x06 \x03(\tR\rconnectionIds\x124\n" +
 	"\bsegments\x18\a \x03(\v2\x18.glint.v1.ContextSegmentR\bsegments\x12.\n" +
 	"\x06charts\x18\b \x03(\v2\x16.glint.v1.ContextChartR\x06charts\x12.\n" +
-	"\x06tables\x18\t \x03(\v2\x16.glint.v1.ContextTableR\x06tables\"\x8a\x02\n" +
+	"\x06tables\x18\t \x03(\v2\x16.glint.v1.ContextTableR\x06tables\"\xb5\x02\n" +
 	"\fContextEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
 	"\x05entry\x18\x02 \x01(\v2\x16.glint.v1.ContextInputR\x05entry\x12'\n" +
@@ -1861,7 +1897,8 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vmore_hidden\x18\a \x01(\bR\n" +
-	"moreHidden\"\xb8\x02\n" +
+	"moreHidden\x12)\n" +
+	"\x10change_suggested\x18\b \x01(\bR\x0fchangeSuggested\"\xe3\x02\n" +
 	"\x0eContextSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x15.glint.v1.ContextTypeR\x04type\x12\x12\n" +
@@ -1874,7 +1911,9 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"everywhere\x12%\n" +
 	"\x0econnection_ids\x18\a \x03(\tR\rconnectionIds\x12,\n" +
 	"\x12sql_connection_ids\x18\b \x03(\tR\x10sqlConnectionIds\x12'\n" +
-	"\x0fneeds_attention\x18\t \x03(\tR\x0eneedsAttention\"\xe1\x01\n" +
+	"\x0fneeds_attention\x18\t \x03(\tR\x0eneedsAttention\x12)\n" +
+	"\x10change_suggested\x18\n" +
+	" \x01(\bR\x0fchangeSuggested\"\xe1\x01\n" +
 	"\x0fContextOverview\x127\n" +
 	"\vdefinitions\x18\x01 \x03(\v2\x15.glint.v1.ContextNameR\vdefinitions\x12)\n" +
 	"\x10more_definitions\x18\x02 \x01(\x05R\x0fmoreDefinitions\x12.\n" +
@@ -1934,13 +1973,15 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
 	"\x15DeleteContextResponse\",\n" +
 	"\x1aListContextVersionsRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xc2\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xf7\x01\n" +
 	"\x0eContextVersion\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x03R\aversion\x12,\n" +
 	"\x05entry\x18\x02 \x01(\v2\x16.glint.v1.ContextInputR\x05entry\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x19\n" +
 	"\bsaved_by\x18\x04 \x01(\tR\asavedBy\x125\n" +
-	"\bsaved_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\asavedAt\"S\n" +
+	"\bsaved_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\asavedAt\x12!\n" +
+	"\fsuggested_by\x18\x06 \x01(\tR\vsuggestedBy\x12\x10\n" +
+	"\x03app\x18\a \x01(\tR\x03app\"S\n" +
 	"\x1bListContextVersionsResponse\x124\n" +
 	"\bversions\x18\x01 \x03(\v2\x18.glint.v1.ContextVersionR\bversions\"I\n" +
 	"\x13CountSegmentRequest\x122\n" +

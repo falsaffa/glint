@@ -19,9 +19,10 @@ import (
 
 // What an access token allows.
 const (
-	scopeRead   = appauth.ScopeRead
-	scopeChange = appauth.ScopeChange
-	allScopes   = scopeRead + " " + scopeChange
+	scopeRead     = appauth.ScopeRead
+	scopeChange   = appauth.ScopeChange
+	scopeRemember = appauth.ScopeRemember
+	allScopes     = scopeRead + " " + scopeChange + " " + scopeRemember
 )
 
 const (
@@ -39,7 +40,8 @@ func Serves(path string) bool {
 		path == MetadataPath || strings.HasPrefix(path, MetadataPath+"/")
 }
 
-const userKey = "user"
+// What a token says besides its permissions.
+const userKey, appKey = "user", "app"
 
 // access checks tokens, which Glint gave the app after the person approved it.
 type access struct {
@@ -56,7 +58,7 @@ func (a *access) metadata() http.Handler {
 		Resource:               a.at(Path),
 		ResourceName:           "Glint",
 		AuthorizationServers:   []string{a.apps.Issuer()},
-		ScopesSupported:        []string{scopeRead, scopeChange},
+		ScopesSupported:        strings.Fields(allScopes),
 		BearerMethodsSupported: []string{"header"},
 	})
 }
@@ -74,7 +76,7 @@ func (a *access) require(next http.Handler) http.Handler {
 		}
 		info := &sdkauth.TokenInfo{Scopes: token.Scopes, Expiration: token.ExpiresAt}
 		if token.User != nil {
-			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User}
+			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User, appKey: token.App}
 		}
 		return info, nil
 	}
@@ -125,14 +127,16 @@ func whileEnabled(enabled func(context.Context) (bool, error), next http.Handler
 	})
 }
 
-func canChange(token *sdkauth.TokenInfo) bool {
-	return token != nil && slices.Contains(token.Scopes, scopeChange)
+func allows(token *sdkauth.TokenInfo, scope string) bool {
+	return token != nil && slices.Contains(token.Scopes, scope)
 }
 
-func userOf(token *sdkauth.TokenInfo) (auth.User, bool) {
+// userOf is whom a token acts as, and through which app.
+func userOf(token *sdkauth.TokenInfo) (user auth.User, app string, ok bool) {
 	if token == nil {
-		return auth.User{}, false
+		return auth.User{}, "", false
 	}
-	user, ok := token.Extra[userKey].(auth.User)
-	return user, ok && user.ID != ""
+	user, ok = token.Extra[userKey].(auth.User)
+	app, _ = token.Extra[appKey].(string)
+	return user, app, ok && user.ID != ""
 }

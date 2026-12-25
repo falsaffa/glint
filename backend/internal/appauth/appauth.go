@@ -40,6 +40,9 @@ const (
 const (
 	ScopeRead   = "read"
 	ScopeChange = "change"
+	// ScopeRemember lets an app keep what the person tells it, in their own
+	// context, and suggest changes to the organization's.
+	ScopeRemember = "remember"
 )
 
 // MetadataPath is where apps find out how to get access (RFC 8414).
@@ -120,7 +123,7 @@ func (s *Server) metadata(w http.ResponseWriter, _ *http.Request) {
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"scopes_supported":                               []string{ScopeRead, ScopeChange},
+		"scopes_supported":                               []string{ScopeRead, ScopeChange, ScopeRemember},
 		"client_id_metadata_document_supported":          true,
 		"authorization_response_iss_parameter_supported": true,
 	})
@@ -309,7 +312,9 @@ func issue(ctx context.Context, tx pgx.Tx, grantID string, scopes []string) (tok
 // Access is what an access token lets an app do.
 type Access struct {
 	// User is who the app acts as. It's nil if they're deactivated.
-	User      *auth.User
+	User *auth.User
+	// App is what the app calls itself.
+	App       string
 	Scopes    []string
 	ExpiresAt time.Time
 }
@@ -332,10 +337,10 @@ func (s *Server) Check(ctx context.Context, raw string) (Access, error) {
 		lastUsed    *time.Time
 	)
 	err := s.pool.QueryRow(ctx, `
-		SELECT g.id, t.scopes, t.expires_at, g.last_used_at, u.id, u.email, u.name, u.role, u.deactivated_at IS NOT NULL
+		SELECT g.id, g.client_name, t.scopes, t.expires_at, g.last_used_at, u.id, u.email, u.name, u.role, u.deactivated_at IS NOT NULL
 		FROM app_tokens t JOIN app_grants g ON g.id = t.grant_id JOIN users u ON u.id = g.user_id
 		WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > now()`, hash(raw),
-	).Scan(&grantID, &a.Scopes, &a.ExpiresAt, &lastUsed, &u.ID, &u.Email, &u.Name, &u.Role, &deactivated)
+	).Scan(&grantID, &a.App, &a.Scopes, &a.ExpiresAt, &lastUsed, &u.ID, &u.Email, &u.Name, &u.Role, &deactivated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Access{}, ErrInvalidToken
 	}

@@ -1,0 +1,204 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/context.proto";
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// SuggestionService is how anyone asks for a change to the organization's
+// context, and how admins decide.
+service SuggestionService {
+  // SuggestContext suggests an addition, change, or removal to the
+  // organization's context. Nothing changes until an admin approves it on
+  // Glint's website, even if the user is an admin, so give the user the url.
+  // Look the word up with FindContext first. Save definitions, never data: no
+  // names, emails, or rows from a database.
+  rpc SuggestContext(SuggestContextRequest) returns (SuggestContextResponse) {
+    option (mcp) = {
+      effect: MCP_EFFECT_ADDS
+      permission: MCP_PERMISSION_REMEMBER
+    };
+  }
+  // ListSuggestions returns those waiting for an admin, for admins, the oldest
+  // first. Others get their own, decided or not, the latest first.
+  rpc ListSuggestions(ListSuggestionsRequest) returns (ListSuggestionsResponse) {
+    option (mcp) = {hidden_because: "Only people review suggestions, on the website."};
+  }
+  // GetSuggestion opens a suggestion, for admins and whoever made it.
+  rpc GetSuggestion(GetSuggestionRequest) returns (GetSuggestionResponse) {
+    option (mcp) = {hidden_because: "Only people review suggestions, on the website."};
+  }
+  // ListAffectedCharts returns the charts whose SQL has a condition that a
+  // suggestion would change or remove. Glint doesn't change them. For admins.
+  rpc ListAffectedCharts(ListAffectedChartsRequest) returns (ListAffectedChartsResponse) {
+    option (mcp) = {hidden_because: "It's for reviewing suggestions, which only people do."};
+  }
+  // ApproveSuggestion does what a suggestion says, or what the admin changed it
+  // to. For admins.
+  rpc ApproveSuggestion(ApproveSuggestionRequest) returns (ApproveSuggestionResponse) {
+    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+  }
+  // DeclineSuggestion turns a suggestion down, and tells whoever made it why.
+  // For admins.
+  rpc DeclineSuggestion(DeclineSuggestionRequest) returns (DeclineSuggestionResponse) {
+    option (mcp) = {hidden_because: "Only people review suggestions, on the website."};
+  }
+  // WithdrawSuggestion takes back the caller's own suggestion.
+  rpc WithdrawSuggestion(WithdrawSuggestionRequest) returns (WithdrawSuggestionResponse) {
+    option (mcp) = {hidden_because: "Suggesting again replaces the earlier one, which is what an AI app needs."};
+  }
+  // GetContextGuide returns what to tell an AI app, so that it sets up context
+  // from the charts that exist.
+  rpc GetContextGuide(GetContextGuideRequest) returns (GetContextGuideResponse) {
+    option (mcp) = {hidden_because: "AI apps get it as a prompt."};
+  }
+}
+
+enum SuggestionKind {
+  SUGGESTION_KIND_UNSPECIFIED = 0;
+  SUGGESTION_KIND_ADD = 1;
+  SUGGESTION_KIND_CHANGE = 2;
+  SUGGESTION_KIND_REMOVE = 3;
+}
+
+enum SuggestionStatus {
+  SUGGESTION_STATUS_UNSPECIFIED = 0;
+  // Waiting for an admin.
+  SUGGESTION_STATUS_OPEN = 1;
+  SUGGESTION_STATUS_APPROVED = 2;
+  SUGGESTION_STATUS_DECLINED = 3;
+  // Taken back by whoever made it, or replaced with a newer one of theirs.
+  SUGGESTION_STATUS_WITHDRAWN = 4;
+}
+
+// Suggestion is what someone thinks the organization's context should say.
+message Suggestion {
+  string id = 1;
+  SuggestionKind kind = 2;
+  SuggestionStatus status = 3;
+  // The entry to change or remove, or the one that was added. Empty for a new
+  // one that isn't approved.
+  string entry_id = 4;
+  // Its type and name, or for a removal, the entry's.
+  ContextType type = 5;
+  string name = 6;
+  string reason = 7;
+  // A name, or empty if they're gone.
+  string suggested_by = 8;
+  // The AI app it came through. Empty for the website.
+  string app = 9;
+  google.protobuf.Timestamp suggested_at = 10;
+  // Whether the caller made it.
+  bool mine = 11;
+  // Why it was declined.
+  string answer = 12;
+  // A name, or empty if they're gone, or if nobody has decided.
+  string decided_by = 13;
+  google.protobuf.Timestamp decided_at = 14;
+}
+
+message SuggestContextRequest {
+  // The entry to change or remove. Leave it out to add a new one.
+  string id = 1;
+  // The version of it that you read, from GetContext.
+  int64 version = 2;
+  // All that the entry should say, not only what changes.
+  ContextInput input = 3;
+  // Removes the entry, instead of input.
+  bool remove = 4;
+  // Why, for the admins who decide, such as what the user said, and the charts
+  // it came from.
+  string reason = 5;
+}
+
+message SuggestContextResponse {
+  string id = 1;
+  // Where admins decide.
+  string url = 2;
+  // Whether it replaced an earlier suggestion of the user's about the same thing.
+  bool replaced = 3;
+}
+
+message ListSuggestionsRequest {}
+
+message ListSuggestionsResponse {
+  repeated Suggestion suggestions = 1;
+}
+
+message GetSuggestionRequest {
+  string id = 1;
+}
+
+message GetSuggestionResponse {
+  Suggestion suggestion = 1;
+  // What the entry would say. Unset for a removal.
+  ContextInput input = 2;
+  // The entry as it is now. Unset for a new one.
+  ContextEntry entry = 3;
+  // Whether the entry was changed after this was suggested.
+  bool changed_since = 4;
+  // Whether it has SQL or tables for connections that the caller can't query,
+  // which are left out.
+  bool more_hidden = 5;
+  // The names of the connections in both.
+  repeated ContextConnection connections = 6;
+}
+
+message ListAffectedChartsRequest {
+  // The suggestion's.
+  string id = 1;
+}
+
+message ListAffectedChartsResponse {
+  repeated AffectedChart charts = 1;
+  // How many more have the condition, in folders that the caller can't open.
+  int32 hidden = 2;
+}
+
+message AffectedChart {
+  oneof where {
+    string chart_id = 1;
+    string dashboard_id = 2;
+    // A metric's entry.
+    string context_id = 3;
+  }
+  // The chart's, or the title of one on a dashboard.
+  string name = 4;
+  // The dashboard's, for a chart on one.
+  string dashboard = 5;
+}
+
+message ApproveSuggestionRequest {
+  string id = 1;
+  // The version of the entry that the admin saw. None for a new one.
+  int64 version = 2;
+  // What to save instead of what was suggested. Unset saves that.
+  ContextInput input = 3;
+}
+
+message ApproveSuggestionResponse {
+  // The entry. Empty if it was removed.
+  string entry_id = 1;
+}
+
+message DeclineSuggestionRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message DeclineSuggestionResponse {}
+
+message WithdrawSuggestionRequest {
+  string id = 1;
+}
+
+message WithdrawSuggestionResponse {}
+
+message GetContextGuideRequest {}
+
+message GetContextGuideResponse {
+  string guide = 1;
+}

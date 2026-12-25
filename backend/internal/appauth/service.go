@@ -52,6 +52,8 @@ type request struct {
 	state    string
 	// change is whether it asks to make changes as well as read.
 	change bool
+	// remember is whether it asks to keep what the person tells it.
+	remember bool
 }
 
 // check checks an app's request. Until the app and its destination are known
@@ -90,7 +92,8 @@ func (s *Service) check(ctx context.Context, in *glintv1.AuthorizationRequest) (
 	scopes := strings.Fields(in.GetScope())
 	return request{
 		client: c, redirect: in.GetRedirectUri(), state: in.GetState(),
-		change: len(scopes) == 0 || slices.Contains(scopes, ScopeChange),
+		change:   len(scopes) == 0 || slices.Contains(scopes, ScopeChange),
+		remember: len(scopes) == 0 || slices.Contains(scopes, ScopeRemember),
 	}, nil
 }
 
@@ -100,7 +103,7 @@ func (s *Service) DescribeAuthorization(ctx context.Context, req *connect.Reques
 		return nil, failed("describe an app's request", err)
 	}
 	return connect.NewResponse(&glintv1.DescribeAuthorizationResponse{
-		AppName: r.client.name, AppAddress: r.client.address(), AsksToChange: r.change,
+		AppName: r.client.name, AppAddress: r.client.address(), AsksToChange: r.change, AsksToRemember: r.remember,
 	}), nil
 }
 
@@ -124,6 +127,9 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 	scopes := []string{ScopeRead}
 	if r.change && req.Msg.GetChange() {
 		scopes = append(scopes, ScopeChange)
+	}
+	if r.remember && req.Msg.GetRemember() {
+		scopes = append(scopes, ScopeRemember)
 	}
 	code := newToken()
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -167,7 +173,7 @@ func (s *Service) ListConnectedApps(ctx context.Context, _ *connect.Request[glin
 		if err := row.Scan(&app.Id, &app.Name, &app.ClientId, &scopes, &created, &lastUsed); err != nil {
 			return nil, err
 		}
-		app.CanChange = slices.Contains(scopes, ScopeChange)
+		app.CanChange, app.CanRemember = slices.Contains(scopes, ScopeChange), slices.Contains(scopes, ScopeRemember)
 		app.ConnectedAt = timestamppb.New(created)
 		if lastUsed != nil {
 			app.LastUsedAt = timestamppb.New(*lastUsed)

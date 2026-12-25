@@ -78,11 +78,16 @@ export interface Narrowed {
   place: string | null;
 }
 
+/** Whether some text has every word that was typed. */
+export function hasWords(parts: string[], typed: string): boolean {
+  const all = parts.join('\n').toLowerCase();
+  return typed.toLowerCase().split(/\s+/).every((word) => all.includes(word));
+}
+
 /** Whether an entry has every word that was typed, and is of a chosen type and place. */
 export function isWanted(entry: ContextSummary, { text, types, place }: Narrowed): boolean {
-  const all = [entry.name, ...entry.otherNames, entry.meaning].join('\n').toLowerCase();
   return (
-    text.toLowerCase().split(/\s+/).every((word) => all.includes(word)) &&
+    hasWords([entry.name, ...entry.otherNames, entry.meaning], text) &&
     (types.length === 0 || types.includes(entry.type as EntryType)) &&
     (place === null || entry.everywhere || (place !== 'everywhere' && entry.connectionIds.includes(place)))
   );
@@ -90,7 +95,7 @@ export function isWanted(entry: ContextSummary, { text, types, place }: Narrowed
 
 const sameSegment = (a: ContextSegment, b: ContextSegment) =>
   a.connectionId === b.connectionId && a.table === b.table && a.condition === b.condition;
-const sameChart = (a: ContextChart, b: ContextChart) =>
+export const sameChart = (a: ContextChart, b: ContextChart) =>
   a.connectionId === b.connectionId &&
   a.sql === b.sql &&
   a.config === b.config &&

@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Browser, Page } from '@playwright/test';
 
 import { connectAIApp, showInConversation } from '../support/aiApp.ts';
-import { call } from '../support/api.ts';
+import { call, signIn } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
 import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
@@ -207,6 +207,92 @@ test('a saved chart becomes a metric, and an AI app answers with it and compares
   const { text: html } = await app.viewOf('show_metric');
   const { view } = await showInConversation(page, html, shown);
   await expectDrawn(view.getByRole('img', { name: /bar chart of total by month/i }), barColor);
+});
+
+/** Someone who joins as an Editor, signed in in a browser of their own. */
+async function editor(browser: Browser, admin: APIRequestContext) {
+  const name = madeUpWord();
+  const person = { name, email: `${name}@example.com` };
+  const { link } = await call<{ link: string }>(admin, 'SettingsService/CreateInvitation', { ...person, role: 'ROLE_EDITOR' });
+  const context = await browser.newContext();
+  await signIn(context.request, person, link);
+  return { name, page: await context.newPage(), request: context.request, close: () => context.close() };
+}
+
+test('an AI app suggests a change, and an admin sees what it does before approving it', async ({ page, request, data }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true });
+  const word = madeUpWord();
+  // Of its own, so that no other test's charts have it.
+  const north = `region = 'North' AND id < ${randomInt(1000, 1e9)}`;
+  const segment = (condition: string) => ({ connectionId: data.connectionId, table: 'public.orders', condition });
+  const input = { type: 'CONTEXT_TYPE_SEGMENT', name: word, meaning: 'An order from the North.', everywhere: true, segments: [segment(north)] };
+  const { entry } = await call<{ entry: { id: string } }>(request, 'ContextService/CreateContext', { input });
+  const chart = await data.chart(`${word} chart`, { ...samples.bars, sql: `SELECT region, sum(amount) AS total FROM orders WHERE ${north} GROUP BY 1` });
+
+  const suggested = await app.callTool('suggest_context', {
+    id: entry.id,
+    version: 1,
+    input: {
+      type: 'CONTEXT_TYPE_SEGMENT',
+      name: word,
+      meaning: 'An order from the North or the South.',
+      everywhere: true,
+      segments: [{ connection_id: data.connectionId, table: 'public.orders', condition: "region IN ('North', 'South')" }],
+    },
+    reason: 'The South opened this year.',
+  });
+  expect(suggested.isError, suggested.content[0]!.text).toBeFalsy();
+  const { url } = JSON.parse(suggested.content[0]!.text) as { url: string };
+  // Nothing has changed, though an admin's own app suggested it.
+  await page.goto(`/context/${entry.id}`);
+  await expect(page.getByText('An order from the North.')).toBeVisible();
+  await page.goto('/context?show=suggestions');
+  await page.getByRole('link', { name: `Change ${word}` }).click();
+  await expect(page).toHaveURL(url);
+
+  const condition = page.getByRole('group', { name: /^Condition in/ });
+  await expect(condition.getByRole('group', { name: 'Now' })).toContainText('2 of 6 rows match');
+  await expect(condition.getByRole('group', { name: 'Suggested' })).toContainText("region IN ('North', 'South')");
+  await expect(condition.getByRole('group', { name: 'Suggested' })).toContainText(/[3-6] of 6 rows match/);
+  await expect(page.getByRole('group', { name: 'Charts with today’s condition' }).getByRole('link')).toHaveText([chart.name]);
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/context/${entry.id}$`));
+  await expect(page.getByText('An order from the North or the South.')).toBeVisible();
+  await expect(page.getByLabel('History')).toContainText(/Suggested by .+, through /);
+  expect((await app.callTool('get_context', { ids: [entry.id] })).content[0]!.text).toContain("region IN ('North', 'South')");
+  await call(request, 'ContextService/DeleteContext', { id: entry.id, version: '2' });
+});
+
+test('an Editor suggests an entry, and is told that it was declined and why', async ({ page, request, browser }) => {
+  const someone = await editor(browser, request);
+  const word = madeUpWord();
+  await someone.page.goto('/context');
+  await someone.page.getByRole('link', { name: 'Suggest an entry' }).click();
+  await someone.page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await someone.page.getByRole('textbox', { name: 'Meaning' }).fill('A customer who left.');
+  await someone.page.getByRole('radio', { name: 'Everywhere' }).check();
+  await someone.page.getByRole('textbox', { name: 'Why' }).fill('Sales says it all the time.');
+  await someone.page.getByRole('button', { name: 'Suggest it' }).click();
+  await expect(someone.page.getByText('Waiting for an admin')).toBeVisible();
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: word }).click();
+  await expect(page.getByLabel('Why')).toHaveText('Sales says it all the time.');
+  await page.getByRole('button', { name: 'Decline' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Decline this suggestion?' });
+  await dialog.getByRole('textbox', { name: 'Why' }).fill('We say “churned”.');
+  await dialog.getByRole('button', { name: 'Decline' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+
+  await someone.page.reload();
+  await someone.page.getByRole('button', { name: /^Notifications/ }).click();
+  await someone.page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: word }).click();
+  await expect(someone.page.getByRole('alert')).toContainText(/Declined.*We say “churned”\./);
+  await expect(someone.page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await someone.close();
 });
 
 test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {

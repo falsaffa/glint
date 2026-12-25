@@ -337,8 +337,18 @@ func (a *Auth) Require(next http.Handler) http.Handler {
 
 type appKey struct{}
 
-// WithApp marks a request as an AI app's, made for its user.
-func WithApp(ctx context.Context) context.Context { return context.WithValue(ctx, appKey{}, true) }
+// WithApp marks a request as an AI app's, made for its user. name is what the
+// app calls itself.
+func WithApp(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, appKey{}, name)
+}
 
 // FromApp says whether an AI app made the request, rather than the website.
 func FromApp(ctx context.Context) bool { return ctx.Value(appKey{}) != nil }
+
+// AppName is the name of the AI app that made the request, or empty for the
+// website.
+func AppName(ctx context.Context) string {
+	name, _ := ctx.Value(appKey{}).(string)
+	return name
+}

@@ -19,6 +19,7 @@ import { SearchService } from '../gen/glint/v1/search_pb';
 import { SessionService } from '../gen/glint/v1/session_pb';
 import { SettingsService } from '../gen/glint/v1/settings_pb';
 import { StatusService } from '../gen/glint/v1/status_pb';
+import { SuggestionService } from '../gen/glint/v1/suggestion_pb';
 
 let onSessionEnded = () => {};
 
@@ -61,3 +62,4 @@ export const searchClient = createClient(SearchService, transport);
 export const sessionClient = createClient(SessionService, transport);
 export const settingsClient = createClient(SettingsService, transport);
 export const statusClient = createClient(StatusService, transport);
+export const suggestionClient = createClient(SuggestionService, transport);

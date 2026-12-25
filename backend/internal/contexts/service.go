@@ -19,6 +19,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/filters"
+	"github.com/falsaffa/glint/backend/internal/notify"
 	"github.com/falsaffa/glint/backend/internal/search"
 )
 
@@ -101,7 +102,7 @@ func (v viewer) entry(e Entry) *glintv1.ContextEntry {
 	content, hidden := v.content(e.Content)
 	return &glintv1.ContextEntry{
 		Id: e.ID, Entry: content, NeedsAttention: v.needsAttention(e), Version: e.Version,
-		UpdatedBy: e.UpdatedBy, UpdatedAt: timestamppb.New(e.UpdatedAt), MoreHidden: hidden,
+		UpdatedBy: e.UpdatedBy, UpdatedAt: timestamppb.New(e.UpdatedAt), MoreHidden: hidden, ChangeSuggested: e.Suggested,
 	}
 }
 
@@ -109,6 +110,7 @@ func (v viewer) summary(e Entry) *glintv1.ContextSummary {
 	out := &glintv1.ContextSummary{
 		Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, OtherNames: e.OtherNames, Meaning: e.Meaning,
 		Everywhere: e.Everywhere, ConnectionIds: e.Connections, NeedsAttention: v.needsAttention(e),
+		ChangeSuggested: e.Suggested,
 	}
 	for _, seg := range e.Segments {
 		if seg.ConnectionID != "" {
@@ -265,8 +267,8 @@ func (s *Service) CreateContext(ctx context.Context, req *connect.Request[glintv
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	entry, err := s.save(ctx, req.Msg.Input, Content{}, req.Msg.Reason, func(userID string, c Content, reason string) (string, error) {
-		return s.Store.Create(ctx, userID, c, reason)
+	entry, err := s.save(ctx, req.Msg.Input, Content{}, req.Msg.Reason, func(by saving, c Content) (string, error) {
+		return s.Store.Create(ctx, by, c)
 	})
 	if err != nil {
 		return nil, fail("create context", err)
@@ -287,8 +289,8 @@ func (s *Service) UpdateContext(ctx context.Context, req *connect.Request[glintv
 	if old.Version != req.Msg.Version {
 		return nil, fail(action, ErrConflict)
 	}
-	entry, err := s.save(ctx, req.Msg.Input, old.Content, req.Msg.Reason, func(userID string, c Content, reason string) (string, error) {
-		return old.ID, s.Store.Update(ctx, userID, old.ID, req.Msg.Version, c, reason)
+	entry, err := s.save(ctx, req.Msg.Input, old.Content, req.Msg.Reason, func(by saving, c Content) (string, error) {
+		return old.ID, s.Store.Update(ctx, by, old.ID, req.Msg.Version, c)
 	})
 	if err != nil {
 		return nil, fail(action, err)
@@ -297,24 +299,24 @@ func (s *Service) UpdateContext(ctx context.Context, req *connect.Request[glintv
 }
 
 // save checks an entry, stores it with write, and returns it as it's saved.
-func (s *Service) save(ctx context.Context, in *glintv1.ContextInput, old Content, reason string, write func(userID string, c Content, reason string) (string, error)) (*glintv1.ContextEntry, error) {
+func (s *Service) save(ctx context.Context, in *glintv1.ContextInput, old Content, reason string, write func(by saving, c Content) (string, error)) (*glintv1.ContextEntry, error) {
 	reason, err := cleanText(reason, "reason")
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.check(ctx, in, old)
+	v, err := s.viewer(ctx)
 	if err != nil {
 		return nil, err
 	}
-	id, err := write(auth.CurrentUser(ctx).ID, c, reason)
+	c, err := s.check(ctx, v, in, old)
+	if err != nil {
+		return nil, err
+	}
+	id, err := write(saving{userID: auth.CurrentUser(ctx).ID, reason: reason}, c)
 	if err != nil {
 		return nil, err
 	}
 	e, err := s.get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	v, err := s.viewer(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +344,7 @@ func (s *Service) DeleteContext(ctx context.Context, req *connect.Request[glintv
 	if uuid.Validate(req.Msg.Id) != nil {
 		return nil, fail("delete context", ErrNotFound)
 	}
-	if err := s.Store.Delete(ctx, req.Msg.Id); err != nil {
+	if err := s.Store.Delete(ctx, actor(ctx), req.Msg.Id); err != nil {
 		return nil, fail("delete context", err)
 	}
 	return connect.NewResponse(&glintv1.DeleteContextResponse{}), nil
@@ -367,6 +369,7 @@ func (s *Service) ListContextVersions(ctx context.Context, req *connect.Request[
 		res.Versions = append(res.Versions, &glintv1.ContextVersion{
 			Version: version.Number, Entry: content, Reason: version.Reason,
 			SavedBy: version.SavedBy, SavedAt: timestamppb.New(version.SavedAt),
+			SuggestedBy: version.SuggestedBy, App: version.App,
 		})
 	}
 	return connect.NewResponse(res), nil
@@ -506,6 +509,12 @@ func about(list []Entry, connectionID string, tables []filters.Table, types ...T
 	return out
 }
 
+// actor is the user, as whoever is told about it reads.
+func actor(ctx context.Context) notify.Actor {
+	user := auth.CurrentUser(ctx)
+	return notify.Actor{ID: user.ID, Name: user.Name}
+}
+
 func typeToProto(t Type) glintv1.ContextType {
 	for proto, typ := range typesFromProto {
 		if typ == t {
@@ -534,6 +543,12 @@ func fail(action string, err error) error {
 		return auth.Tell(connect.CodeNotFound, "This entry doesn't exist any more.")
 	case errors.Is(err, ErrConflict):
 		return auth.Tell(connect.CodeAborted, "Someone else saved this entry since you opened it.")
+	case errors.Is(err, ErrNoSuggestion):
+		return auth.Tell(connect.CodeNotFound, "This suggestion doesn't exist any more. Its entry may have been deleted.")
+	case errors.Is(err, ErrDecided):
+		return auth.Tell(connect.CodeFailedPrecondition, "This suggestion was decided on or replaced already. Reload the page.")
+	case errors.Is(err, ErrTooMany):
+		return auth.Tell(connect.CodeFailedPrecondition, "You have 100 suggestions waiting, which is the most Glint keeps. Ask an admin to look at them first.")
 	case errors.Is(err, ErrNoConnection), errors.Is(err, connections.ErrNotFound):
 		return auth.Tell(connect.CodeFailedPrecondition, "This database connection doesn't exist any more. Choose another.")
 	case errors.Is(err, ErrFull):

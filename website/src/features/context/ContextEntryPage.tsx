@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Badge,
   Button,
   Card,
@@ -11,21 +12,24 @@ import {
   SegmentedControl,
   Stack,
   Text,
+  Textarea,
   Timeline,
   Title,
 } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { contextClient } from '../../api/clients';
+import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
 import { ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
+import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { CountRows } from './CountRows';
 import { changesFrom, entryTypes, nameOf, namesOf, placeOf, writtenDate, type ConnectionNames, type EntryType } from './entries';
 import { FilteredMetricChart, writeConnectionToAddress } from './FilteredMetricChart';
+import { suggestionPath, whatItDoes, whose } from './suggestions';
 
 interface Opened {
   entry: ContextEntry;
@@ -96,6 +100,11 @@ export function ContextEntryPage() {
               <Badge variant="light" tt="none">
                 {entryTypes[content.type as EntryType]?.label}
               </Badge>
+              {entry.changeSuggested && (
+                <Badge variant="outline" tt="none">
+                  Change suggested
+                </Badge>
+              )}
             </Group>
             <Text size="sm" c="dimmed">
               {content.everywhere ? 'Applies everywhere' : `Applies on ${placeOf(content, names)}`}
@@ -103,16 +112,14 @@ export function ContextEntryPage() {
             </Text>
           </div>
         </Group>
-        {isAdmin && (
-          <Group gap="xs" wrap="nowrap">
-            <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
-              Delete
-            </Button>
-            <Button component={Link} to={`/context/${entry.id}/edit`} variant="default">
-              Edit
-            </Button>
-          </Group>
-        )}
+        <Group gap="xs" wrap="nowrap">
+          <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
+            {isAdmin ? 'Delete' : 'Suggest removing'}
+          </Button>
+          <Button component={Link} to={`/context/${entry.id}/edit`} variant="default">
+            {isAdmin ? 'Edit' : 'Suggest a change'}
+          </Button>
+        </Group>
       </Group>
       {entry.needsAttention.length > 0 && (
         <Alert color="yellow" title="Needs attention">
@@ -123,6 +130,7 @@ export function ContextEntryPage() {
           </List>
         </Alert>
       )}
+      {entry.changeSuggested && isAdmin && <Waiting entryId={entry.id} />}
       <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{content.meaning}</Text>
       <Sql key={entry.id} content={content} names={names} />
       {content.tables.length > 0 && (
@@ -142,7 +150,8 @@ export function ContextEntryPage() {
         </Text>
       )}
       <History versions={versions} />
-      {deleting && <DeleteDialog entry={entry} onClose={() => setDeleting(false)} />}
+      {deleting && isAdmin && <DeleteDialog entry={entry} onClose={() => setDeleting(false)} />}
+      {deleting && !isAdmin && <SuggestRemovingDialog entry={entry} onClose={() => setDeleting(false)} />}
     </Stack>
   );
 }
@@ -213,7 +222,7 @@ function History({ versions }: { versions: ContextVersion[] }) {
     <Stack gap="sm">
       <Title order={4}>History</Title>
       <Timeline bulletSize={14} lineWidth={2} aria-label="History">
-        {versions.map(({ version, entry, reason, savedBy, savedAt }, i) => {
+        {versions.map(({ version, entry, reason, savedBy, savedAt, suggestedBy, app }, i) => {
           const before = versions[i + 1]?.entry;
           return (
             <Timeline.Item key={String(version)} title={<Text size="sm">{changesFrom(before, entry!)}</Text>}>
@@ -224,13 +233,89 @@ function History({ versions }: { versions: ContextVersion[] }) {
                 </Text>
               )}
               <Text size="xs" c="dimmed">
-                {savedBy || 'Someone who left'} · {writtenDate(savedAt)}
+                {suggestedBy || app
+                  ? `Suggested by ${whose({ suggestedBy, app })} · approved by ${savedBy || 'someone who left'}`
+                  : savedBy || 'Someone who left'}{' '}
+                · {writtenDate(savedAt)}
               </Text>
             </Timeline.Item>
           );
         })}
       </Timeline>
     </Stack>
+  );
+}
+
+/** Links an admin to the suggestions about an entry. */
+function Waiting({ entryId }: { entryId: string }) {
+  const [list, setList] = useState<Suggestion[]>([]);
+  useEffect(() => {
+    const loading = new AbortController();
+    suggestionClient.listSuggestions({}, { signal: loading.signal }).then(
+      ({ suggestions }) => setList(suggestions.filter((s) => s.entryId === entryId)),
+      // The Context page lists them too, and says if they don't load.
+      () => {},
+    );
+    return () => loading.abort();
+  }, [entryId]);
+  if (list.length === 0) {
+    return null;
+  }
+  return (
+    <Alert title="Waiting for an admin">
+      <List size="sm">
+        {list.map((suggestion) => (
+          <List.Item key={suggestion.id}>
+            <Anchor component={Link} to={suggestionPath(suggestion.id)} size="sm">
+              {whatItDoes(suggestion)}
+            </Anchor>
+            , from {whose(suggestion)}
+          </List.Item>
+        ))}
+      </List>
+    </Alert>
+  );
+}
+
+/** Asks admins to delete an entry, for everyone else. */
+function SuggestRemovingDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const suggest = async () => {
+    setBusy(true);
+    try {
+      const { id } = await suggestionClient.suggestContext({ id: entry.id, version: entry.version, remove: true, reason });
+      await navigate(suggestionPath(id));
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal opened onClose={onClose} title={`Suggest removing ${entry.entry!.name}?`}>
+      <Stack>
+        <Textarea
+          label="Why"
+          description="An admin reads it, and decides"
+          value={reason}
+          onChange={(event) => setReason(event.currentTarget.value)}
+          autosize
+          minRows={2}
+          data-autofocus
+        />
+        {failure && <Alert color="red">{failure}</Alert>}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} disabled={!reason.trim()} onClick={() => void suggest()}>
+            Suggest removing it
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
   );
 }
 

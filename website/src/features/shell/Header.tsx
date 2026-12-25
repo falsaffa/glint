@@ -69,8 +69,7 @@ export function Header({ user }: { user: CurrentUser }) {
         <Group gap="sm" wrap="nowrap" justify="flex-end">
           {/* Viewers can't create anything. */}
           {user.role !== 'viewer' && <NewMenu />}
-          {/* So far, only admins are told about anything. */}
-          {user.role === 'admin' && <NotificationsMenu />}
+          <NotificationsMenu />
           <UserMenu user={user} />
         </Group>
       </div>

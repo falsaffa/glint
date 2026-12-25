@@ -73,6 +73,9 @@ message DescribeAuthorizationResponse {
   string app_address = 2;
   // Whether it asks to make changes as well as read.
   bool asks_to_change = 3;
+  // Whether it asks to keep what the person tells it, in their own context, and
+  // to suggest changes to the organization's.
+  bool asks_to_remember = 4;
 }
 
 message AuthorizeRequest {
@@ -81,6 +84,8 @@ message AuthorizeRequest {
   bool allow = 2;
   // Whether it may make changes, if it asked to.
   bool change = 3;
+  // Whether it may keep what the person tells it, if it asked to.
+  bool remember = 4;
 }
 
 message AuthorizeResponse {
@@ -99,6 +104,8 @@ message ConnectedApp {
   google.protobuf.Timestamp connected_at = 5;
   // Unset if it never used Glint.
   google.protobuf.Timestamp last_used_at = 6;
+  // Whether it may keep what the person tells it.
+  bool can_remember = 7;
 }
 
 message ListConnectedAppsRequest {}

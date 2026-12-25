@@ -88,6 +88,7 @@ var notSearched = map[string]string{
 	"context_charts":      "how a metric is worked out, for whoever can query its connection",
 	"context_connections": "where context applies",
 	"context_segments":    "SQL, for whoever can query its connection",
+	"context_suggestions": "for admins to decide on, which the Context page lists",
 	"context_tables":      "tables, for whoever can query their connection",
 	"context_versions":    "each entry's history, which its page lists",
 	"dashboard_grants":    "who may see what, which is managed by sharing",

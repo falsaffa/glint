@@ -21,6 +21,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
 // maxEntries is the most entries the organization can have.
@@ -39,8 +40,8 @@ var (
 
 // TakenError means another entry has one of the names, somewhere both apply.
 type TakenError struct {
-	// Name is the one that's taken, and By the name of the entry that has it.
-	Name, By string
+	// Name is the one that's taken. By and ID are of the entry that has it.
+	Name, By, ID string
 }
 
 func (e *TakenError) Error() string { return fmt.Sprintf("the name %q is taken", e.Name) }
@@ -133,6 +134,8 @@ type Entry struct {
 	UpdatedAt time.Time
 	// Gone are its tables that the last schema sync didn't find.
 	Gone []Table
+	// Suggested is whether a suggestion about it waits for an admin.
+	Suggested bool
 }
 
 // Version is an entry as it was saved.
@@ -142,6 +145,16 @@ type Version struct {
 	Reason  string
 	SavedBy string // a name, or empty if they're gone
 	SavedAt time.Time
+	// SuggestedBy is whose suggestion it was, if an admin approved someone's.
+	SuggestedBy string
+	App         string
+}
+
+// saving is who saves a version of an entry, and why.
+type saving struct {
+	userID, reason string
+	// suggestedBy is the ID of whoever's suggestion it was, or empty.
+	suggestedBy, app string
 }
 
 // Store keeps the organization's context in the Glint database. It checks no
@@ -197,7 +210,8 @@ func (s *Store) read(ctx context.Context, ids []string) (list []Entry, err error
 func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) {
 	rows, err := q.Query(ctx, `
 		SELECT e.id::text, e.type, e.name, e.other_names, e.meaning, e.everywhere, e.version, coalesce(u.name, ''), e.updated_at,
-			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id ORDER BY 1)
+			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id ORDER BY 1),
+			EXISTS (SELECT 1 FROM context_suggestions s WHERE s.entry_id = e.id AND s.status = 'open')
 		FROM context_entries e
 		LEFT JOIN users u ON u.id = e.updated_by
 		WHERE $1::uuid[] IS NULL OR e.id = ANY($1::uuid[])
@@ -207,7 +221,7 @@ func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) 
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
 		var e Entry
-		err := row.Scan(&e.ID, &e.Type, &e.Name, &e.OtherNames, &e.Meaning, &e.Everywhere, &e.Version, &e.UpdatedBy, &e.UpdatedAt, &e.Connections)
+		err := row.Scan(&e.ID, &e.Type, &e.Name, &e.OtherNames, &e.Meaning, &e.Everywhere, &e.Version, &e.UpdatedBy, &e.UpdatedAt, &e.Connections, &e.Suggested)
 		return e, err
 	})
 	if err != nil {
@@ -277,62 +291,81 @@ func load(ctx context.Context, q access.Querier, ids []string) ([]Entry, error) 
 }
 
 // Create adds an entry, and returns its ID.
-func (s *Store) Create(ctx context.Context, userID string, c Content, reason string) (id string, err error) {
-	err = s.change(ctx, "", c, func(tx pgx.Tx) error {
-		var count int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries`).Scan(&count); err != nil {
-			return err
-		}
-		if count >= maxEntries {
-			return ErrFull
-		}
-		if err := tx.QueryRow(ctx, `
-			INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id::text`,
-			c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, userID).Scan(&id); err != nil {
-			return err
-		}
-		return write(ctx, tx, userID, id, 1, c, reason)
+func (s *Store) Create(ctx context.Context, by saving, c Content) (id string, err error) {
+	err = s.locked(ctx, func(tx pgx.Tx) error {
+		id, err = create(ctx, tx, by, c)
+		return err
 	})
 	return id, err
 }
 
-// Update replaces what an entry says. version is the one the change started from.
-func (s *Store) Update(ctx context.Context, userID, id string, version int64, c Content, reason string) error {
-	return s.change(ctx, id, c, func(tx pgx.Tx) error {
-		var current int64
-		err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 FOR UPDATE`, id).Scan(&current)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return ErrNotFound
-		case err != nil:
-			return err
-		case current != version:
-			return ErrConflict
-		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE context_entries
-			SET type = $2, name = $3, other_names = $4, meaning = $5, everywhere = $6, version = version + 1, updated_by = $7, updated_at = now()
-			WHERE id = $1`, id, c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, userID); err != nil {
-			return err
-		}
-		for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables"} {
-			if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE entry_id = $1`, id); err != nil {
-				return err
-			}
-		}
-		return write(ctx, tx, userID, id, current+1, c, reason)
-	})
+func create(ctx context.Context, tx pgx.Tx, by saving, c Content) (id string, err error) {
+	if err := checkNames(ctx, tx, "", c); err != nil {
+		return "", err
+	}
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries`).Scan(&count); err != nil {
+		return "", err
+	}
+	if count >= maxEntries {
+		return "", ErrFull
+	}
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by, updated_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $6) RETURNING id::text`,
+		c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID).Scan(&id); err != nil {
+		return "", err
+	}
+	return id, write(ctx, tx, by, id, 1, c)
 }
 
-// change runs one that saves c as the entry id, or as a new one. It has a lock,
-// so that two people can't take the same name at once.
-func (s *Store) change(ctx context.Context, id string, c Content, save func(pgx.Tx) error) error {
-	return storeError(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.context'))`); err != nil {
+// Update replaces what an entry says. version is the one the change started from.
+func (s *Store) Update(ctx context.Context, by saving, id string, version int64, c Content) error {
+	return s.locked(ctx, func(tx pgx.Tx) error { return update(ctx, tx, by, id, version, c) })
+}
+
+func update(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, c Content) error {
+	if err := lockVersion(ctx, tx, id, version); err != nil {
+		return err
+	}
+	if err := checkNames(ctx, tx, id, c); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE context_entries
+		SET type = $2, name = $3, other_names = $4, meaning = $5, everywhere = $6, version = version + 1, updated_by = $7, updated_at = now()
+		WHERE id = $1`, id, c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID); err != nil {
+		return err
+	}
+	for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables"} {
+		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE entry_id = $1`, id); err != nil {
 			return err
 		}
-		if err := checkNames(ctx, tx, id, c); err != nil {
+	}
+	return write(ctx, tx, by, id, version+1, c)
+}
+
+// lockVersion keeps an entry as it is until the transaction ends. It refuses if
+// this isn't the latest version.
+func lockVersion(ctx context.Context, tx pgx.Tx, id string, version int64) error {
+	var current int64
+	err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 FOR UPDATE`, id).Scan(&current)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return ErrNotFound
+	case err != nil:
+		return err
+	case current != version:
+		return ErrConflict
+	}
+	return nil
+}
+
+// locked runs a transaction that saves entries, one at a time, so that two
+// people can't take the same name at once.
+func (s *Store) locked(ctx context.Context, save func(pgx.Tx) error) error {
+	return storeError(pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('glint.context'))`); err != nil {
 			return err
 		}
 		return save(tx)
@@ -340,7 +373,7 @@ func (s *Store) change(ctx context.Context, id string, c Content, save func(pgx.
 }
 
 // write saves everything about an entry that isn't in context_entries.
-func write(ctx context.Context, tx pgx.Tx, userID, id string, version int64, c Content, reason string) error {
+func write(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, c Content) error {
 	content, err := json.Marshal(c)
 	if err != nil {
 		return err
@@ -367,8 +400,10 @@ func write(ctx context.Context, tx pgx.Tx, userID, id string, version int64, c C
 		batch.Queue(`INSERT INTO context_tables (entry_id, connection_id, schema_name, table_name) VALUES ($1, $2, $3, $4)`,
 			id, t.ConnectionID, t.Schema, t.Name)
 	}
-	batch.Queue(`INSERT INTO context_versions (entry_id, version, content, reason, saved_by) VALUES ($1, $2, $3::jsonb, $4, $5)`,
-		id, version, string(content), reason, userID)
+	batch.Queue(`
+		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app)
+		VALUES ($1, $2, $3::jsonb, $4, $5, nullif($6, '')::uuid, $7)`,
+		id, version, string(content), by.reason, by.userID, by.suggestedBy, by.app)
 	return tx.SendBatch(ctx, batch).Close()
 }
 
@@ -387,12 +422,12 @@ func checkNames(ctx context.Context, tx pgx.Tx, id string, c Content) error {
 	}
 	var (
 		o     Entry
-		taken = map[string]string{}
+		taken = map[string]TakenError{}
 	)
 	if _, err := pgx.ForEachRow(rows, []any{&o.ID, &o.Type, &o.Name, &o.OtherNames, &o.Everywhere, &o.Connections}, func() error {
 		if o.ID != id && o.Type.defines() && c.meets(o.Content) {
 			for _, name := range o.names() {
-				taken[sameName(name)] = o.Name
+				taken[sameName(name)] = TakenError{By: o.Name, ID: o.ID}
 			}
 		}
 		return nil
@@ -401,7 +436,8 @@ func checkNames(ctx context.Context, tx pgx.Tx, id string, c Content) error {
 	}
 	for _, name := range c.names() {
 		if by, ok := taken[sameName(name)]; ok {
-			return &TakenError{Name: name, By: by}
+			by.Name = name
+			return &by
 		}
 	}
 	return nil
@@ -412,20 +448,49 @@ func sameName(name string) string {
 	return strings.ToLower(strings.Join(strings.Fields(norm.NFKC.String(name)), " "))
 }
 
-// Delete removes an entry and its history.
-func (s *Store) Delete(ctx context.Context, id string) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM context_entries WHERE id = $1`, id)
-	if err == nil && tag.RowsAffected() == 0 {
+// Delete removes an entry, its history, and the suggestions about it, whose
+// owners are told.
+func (s *Store) Delete(ctx context.Context, by notify.Actor, id string) error {
+	return s.locked(ctx, func(tx pgx.Tx) error { return remove(ctx, tx, by, id, "") })
+}
+
+// remove deletes an entry. except is a suggestion whose owner is told apart.
+func remove(ctx context.Context, tx pgx.Tx, by notify.Actor, id, except string) error {
+	rows, err := tx.Query(ctx, `
+		SELECT DISTINCT suggested_by::text, e.name FROM context_suggestions s JOIN context_entries e ON e.id = s.entry_id
+		WHERE s.entry_id = $1 AND s.status = 'open' AND s.id::text <> $2 AND s.suggested_by IS NOT NULL`, id, except)
+	if err != nil {
+		return err
+	}
+	type owner struct{ ID, Name string }
+	owners, err := pgx.CollectRows(rows, pgx.RowToStructByPos[owner])
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return err
+	for _, o := range owners {
+		if err := notify.One(ctx, tx, by, o.ID, notify.Event{
+			Title:  fmt.Sprintf("%s deleted %s", by.Name, o.Name),
+			Detail: "Your suggestion about it went too.",
+			Target: notify.Target{Kind: notify.Context},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Versions returns an entry's history, the latest first.
 func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at
-		FROM context_versions v LEFT JOIN users u ON u.id = v.saved_by
+		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app
+		FROM context_versions v LEFT JOIN users u ON u.id = v.saved_by LEFT JOIN users o ON o.id = v.suggested_by
 		WHERE v.entry_id = $1 ORDER BY v.version DESC`, id)
 	if err != nil {
 		return nil, err
@@ -435,7 +500,7 @@ func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 			v       Version
 			content []byte
 		)
-		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt); err != nil {
+		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt, &v.SuggestedBy, &v.App); err != nil {
 			return v, err
 		}
 		return v, json.Unmarshal(content, &v.Content)

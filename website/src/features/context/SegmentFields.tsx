@@ -94,7 +94,7 @@ export function SegmentFields({ draft, onChange, connections }: Props) {
           </Card>
         );
       })}
-      {(segments.length === 0 || segments.length < connections.length) && (
+      {connections.length > segments.length && (
         <Button variant="default" size="xs" onClick={add} style={{ alignSelf: 'flex-start' }}>
           {segments.length === 0 ? 'Add a condition' : 'Add another connection'}
         </Button>

@@ -86,7 +86,7 @@ export function MetricFields({ draft, onChange, connections, onEdit }: Props) {
           </Stack>
         </Card>
       ))}
-      {(charts.length === 0 || charts.length < connections.length) && (
+      {connections.length > charts.length && (
         <Group gap="xs">
           <Button variant="default" size="xs" onClick={() => setPicking(true)}>
             Copy a saved chart
