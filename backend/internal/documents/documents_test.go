@@ -211,15 +211,11 @@ func TestDocumentsAreSavedWithTheirBlocks(t *testing.T) {
 	refunds.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: dateFilter, Value: dec14()}, {FilterId: textFilter, Value: paid()}}
 	d := f.create(t, ctx, f.myFolder(t, ctx), &glintv1.DocumentInput{
 		Name: " Why refunds rose ", Description: "On December 14",
-		Period: &glintv1.DocumentPeriod{Start: "2026-12-14"},
 		Tags:   []string{"refunds", " Holiday  sale ", "Refunds"},
 		Blocks: []*glintv1.DocumentBlock{text("# What happened"), row(refunds, chart("Orders", shop)), text("They fell back after a day.")},
 	})
 	if d.Name != "Why refunds rose" || d.Version != 1 || d.CreatedBy != "ada" || len(d.Blocks) != 3 {
 		t.Fatalf("created %+v", d)
-	}
-	if d.Period.Start != "2026-12-14" || d.Period.End != "2026-12-14" {
-		t.Errorf("a period of one day is %v", d.Period)
 	}
 	if strings.Join(d.Tags, ",") != "refunds,Holiday sale" {
 		t.Errorf("tags are %q: they're tidied, and kept as first written", d.Tags)
@@ -245,7 +241,7 @@ func TestDocumentsAreSavedWithTheirBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Version != 2 || len(updated.Blocks) != 2 || updated.Period != nil || len(updated.Tags) != 0 {
+	if updated.Version != 2 || len(updated.Blocks) != 2 || len(updated.Tags) != 0 {
 		t.Fatalf("updated %+v", updated)
 	}
 	if updated.Blocks[0].Id != kept.Id || updated.Blocks[0].GetRow().Height != 480 || updated.Blocks[0].GetRow().Figures[0].GetChart().Id != saved.Id {
@@ -331,12 +327,6 @@ func TestWhatADocumentCanHold(t *testing.T) {
 	_, err := f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: mine, Input: &glintv1.DocumentInput{Name: "Notes", Tags: tags}}))
 	if code(err) != connect.CodeInvalidArgument {
 		t.Errorf("21 tags gave %v", err)
-	}
-	_, err = f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: mine, Input: &glintv1.DocumentInput{
-		Name: "Notes", Period: &glintv1.DocumentPeriod{Start: "2026-12-14", End: "2026-12-13"},
-	}}))
-	if code(err) != connect.CodeInvalidArgument {
-		t.Errorf("a period that ends before it starts gave %v", err)
 	}
 }
 

@@ -19,7 +19,6 @@ import {
   type DocumentChart as ChartMessage,
 } from '../../gen/glint/v1/document_pb';
 import { toRun, type ChartRun } from '../dashboards/dashboardSlice';
-import { dayAfter, dayBefore } from '../filters/time';
 import {
   choiceFromProto,
   choiceToProto,
@@ -123,41 +122,6 @@ export function valuesThatFit(values: FixedValue[], filters: ChartFilter[]): Fix
   });
 }
 
-/** The days a document is about, as YYYY-MM-DD, both included. */
-export type Period = { start: string; end: string };
-
-/** A document's period as a date filter's value: from its first day through its last, whole days. */
-export function periodValue({ start, end }: Period): FilterChoice {
-  return {
-    kind: 'date',
-    time: { kind: 'absolute', from: { value: start, inclusive: true }, to: { value: dayAfter(end), inclusive: false } },
-  };
-}
-
-/** Whether a value is just these days, however the end is written. */
-export function isPeriod(value: FilterChoice, { start, end }: Period): boolean {
-  if (value.kind !== 'date' || value.time.kind !== 'absolute') {
-    return false;
-  }
-  const { from, to } = value.time;
-  const last = to && (to.inclusive ? to.value : dayBefore(to.value));
-  return from?.value === start && from.inclusive && last === end;
-}
-
-/**
- * The values a chart starts with in a document. If the document has a period
- * and the chart has one date filter with no value yet, the filter starts at
- * the period, as a document is usually about those days.
- */
-export function startingAtPeriod(filters: ChartFilter[], values: FixedValue[], period: Period | null): FixedValue[] {
-  const dates = filters.filter((f) => f.kind === 'date');
-  const date = dates.length === 1 ? dates[0]! : null;
-  if (!period || !date || values.some((v) => v.filterId === date.id)) {
-    return values;
-  }
-  return [...values, { filterId: date.id, value: periodValue(period) }];
-}
-
 export type LinkTargetKind = 'chart' | 'dashboard' | 'document';
 
 /** A link card's item, as the reader may see it. */
@@ -205,8 +169,6 @@ export interface Document {
   folderId: string;
   name: string;
   description: string;
-  /** The days it's about, or null. */
-  period: Period | null;
   tags: string[];
   version: number;
   createdBy: string;
@@ -330,7 +292,6 @@ export function fromMessage(d: DocumentMessage): Document {
     folderId: d.folderId,
     name: d.name,
     description: d.description,
-    period: d.period ? { start: d.period.start, end: d.period.end || d.period.start } : null,
     tags: [...d.tags],
     version: Number(d.version),
     createdBy: d.createdBy,
@@ -382,20 +343,6 @@ export function fixedInWords({ filters, fixedValues }: Shown): string {
       return [value.time.kind === 'relative' ? `${words}, ${movingAs[value.time.relative]}` : words];
     })
     .join(' · ');
-}
-
-const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const dayInMonth = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-
-/** A document's period in words: "Dec 14, 2026", or "Dec 1 – Dec 7, 2026". */
-export function periodInWords({ start, end }: { start: string; end: string }): string {
-  const from = new Date(`${start}T00:00:00Z`);
-  const to = new Date(`${end}T00:00:00Z`);
-  if (start === end) {
-    return dayFormat.format(from);
-  }
-  const first = start.slice(0, 4) === end.slice(0, 4) ? dayInMonth.format(from) : dayFormat.format(from);
-  return `${first} – ${dayFormat.format(to)}`;
 }
 
 const linkKindsToProto: Record<LinkTargetKind, LinkKind> = {
@@ -460,8 +407,8 @@ const blocksToInput = (blocks: Block[]) =>
     .filter((b) => b.kind !== 'text' || b.markdown.trim())
     .map(blockToInput);
 
-export function toInput({ name, description, period, tags, blocks }: Document) {
-  return { name, description, period: period ?? undefined, tags, blocks: blocksToInput(blocks) };
+export function toInput({ name, description, tags, blocks }: Document) {
+  return { name, description, tags, blocks: blocksToInput(blocks) };
 }
 
 /** What saving would send, as text to compare. Each change makes a new document, so it's worked out once for each. */
@@ -555,9 +502,7 @@ export async function addChartToDocument(documentId: string, chart: DocumentChar
     if (chartsOf(document).length >= maxCharts) {
       throw new Error(`This document already holds ${maxCharts} charts, which is as many as a document can.`);
     }
-    // Its one date filter starts at the document's period, if it has no value of its own.
-    const atPeriod = { ...chart, fixedValues: startingAtPeriod(chart.filters, chart.fixedValues, document.period) };
-    const changed = { ...document, blocks: [...document.blocks, newRow(atPeriod)] };
+    const changed = { ...document, blocks: [...document.blocks, newRow(chart)] };
     try {
       const { document: saved } = await documentClient.updateDocument({
         id: documentId,
@@ -800,11 +745,6 @@ const documentSlice = createSlice({
         state.draft.description = payload;
       }
     },
-    documentPeriodChanged(state, { payload }: PayloadAction<Period | null>) {
-      if (state.draft) {
-        state.draft.period = payload;
-      }
-    },
     /** One of its charts was saved into it from the chart editor, so the document is as saved now, and the chart runs again. */
     documentChartSaved(state, { payload }: PayloadAction<{ document: Document; chartId: string }>) {
       if (state.id === payload.document.id) {
@@ -932,7 +872,6 @@ export const {
   documentChartChanged,
   documentChartSaved,
   documentDescribed,
-  documentPeriodChanged,
   documentNamed,
   documentWritten,
   editCancelled,

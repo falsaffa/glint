@@ -57,11 +57,6 @@ const (
 // linkKinds are the access kinds of what link cards point to.
 var linkKinds = map[string]access.Kind{LinkChart: access.Chart, LinkDashboard: access.Dashboard, LinkDocument: access.Document}
 
-// Period is the days a document is about, both included, as YYYY-MM-DD.
-type Period struct {
-	Start, End string
-}
-
 // Block is one part of a document's body. Only the fields of its kind are set.
 type Block struct {
 	ID       string // empty in an input for a new block
@@ -122,7 +117,6 @@ type Document struct {
 	FolderID    string
 	Name        string
 	Description string
-	Period      *Period
 	Tags        []string
 	Blocks      []Block
 	Version     int64
@@ -154,7 +148,6 @@ func chartsOf(blocks []Block) []Chart {
 type Input struct {
 	Name        string
 	Description string
-	Period      *Period
 	Tags        []string
 	Blocks      []Block
 }
@@ -170,27 +163,21 @@ func NewStore(pool *pgxpool.Pool) *Store {
 }
 
 func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
-	var (
-		d          Document
-		start, end *time.Time
-	)
+	var d Document
 	err := tx.QueryRow(ctx, `
-		SELECT d.id, d.folder_id, d.name, d.description, d.period_start, d.period_end, d.tags, d.version,
+		SELECT d.id, d.folder_id, d.name, d.description, d.tags, d.version,
 			coalesce(cu.name, ''), d.created_with, d.created_at, coalesce(uu.name, ''), d.updated_at
 		FROM documents d
 		LEFT JOIN users cu ON cu.id = d.created_by
 		LEFT JOIN users uu ON uu.id = d.updated_by
 		WHERE d.id = $1`, id).Scan(
-		&d.ID, &d.FolderID, &d.Name, &d.Description, &start, &end, &d.Tags, &d.Version,
+		&d.ID, &d.FolderID, &d.Name, &d.Description, &d.Tags, &d.Version,
 		&d.CreatedBy, &d.CreatedWith, &d.CreatedAt, &d.UpdatedBy, &d.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Document{}, ErrNotFound
 	}
 	if err != nil {
 		return Document{}, err
-	}
-	if start != nil && end != nil {
-		d.Period = &Period{Start: start.Format(time.DateOnly), End: end.Format(time.DateOnly)}
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id, kind, coalesce(markdown, ''), coalesce(height, 0), coalesce(split, 0), coalesce(link_kind, ''),
@@ -358,12 +345,11 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if _, err := folders.CanAccess(ctx, tx, folderID, access.Editor, folders.LockShare); err != nil {
 			return err
 		}
-		start, end := periodColumns(in.Period)
 		var id string
 		err := tx.QueryRow(ctx, `
-			INSERT INTO documents (folder_id, name, description, period_start, period_end, tags, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $7) RETURNING id`,
-			folderID, in.Name, in.Description, start, end, nonNil(in.Tags), userID).Scan(&id)
+			INSERT INTO documents (folder_id, name, description, tags, created_by, updated_by)
+			VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
+			folderID, in.Name, in.Description, nonNil(in.Tags), userID).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -383,11 +369,10 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, ov
 		if !overwrite && o.version != version {
 			return ErrConflict
 		}
-		start, end := periodColumns(in.Period)
 		_, err := tx.Exec(ctx, `
-			UPDATE documents SET name = $2, description = $3, period_start = $4, period_end = $5, tags = $6,
-				version = version + 1, updated_by = $7, updated_at = now()
-			WHERE id = $1`, id, in.Name, in.Description, start, end, nonNil(in.Tags), userID)
+			UPDATE documents SET name = $2, description = $3, tags = $4,
+				version = version + 1, updated_by = $5, updated_at = now()
+			WHERE id = $1`, id, in.Name, in.Description, nonNil(in.Tags), userID)
 		if err != nil {
 			return err
 		}
@@ -502,13 +487,6 @@ func nonNil[T any](list []T) []T {
 		return []T{}
 	}
 	return list
-}
-
-func periodColumns(p *Period) (start, end any) {
-	if p == nil {
-		return nil, nil
-	}
-	return p.Start, p.End
 }
 
 // Rename changes a document's name. It counts as a save, so anyone editing

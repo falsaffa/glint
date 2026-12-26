@@ -19,7 +19,6 @@ import {
   hasDocumentChanges,
   openDocument,
   runDocumentChart,
-  startingAtPeriod,
 } from './documentSlice';
 import { chartFromEditor } from './fromEditor';
 import { OpenedChartControls } from './OpenedChartControls';
@@ -138,17 +137,13 @@ export function DocumentChartPage() {
     if (doneBlocked(state, 'document') || !made || query.outcome?.kind !== 'result') {
       return;
     }
-    // A new chart's one date filter starts at the document's period, unless a value was chosen for it.
-    const fixedValues = fresh
-      ? startingAtPeriod(made.fields.filters, made.fixedValues, state.document.draft?.period ?? null)
-      : made.fixedValues;
     dispatch(
       documentChartChanged({
         chartId,
         fields: made.fields,
-        fixedValues,
+        fixedValues: made.fixedValues,
         // With values, the result may be from before the last one was chosen, so the chart runs again in the document.
-        result: fixedValues.length === 0 ? query.outcome.result : null,
+        result: made.fixedValues.length === 0 ? query.outcome.result : null,
       }),
     );
     back();

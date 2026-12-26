@@ -48,9 +48,6 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 		CreatedBy: d.CreatedBy, CreatedWith: d.CreatedWith, CreatedAt: timestamppb.New(d.CreatedAt),
 		UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 	}
-	if d.Period != nil {
-		out.Period = &glintv1.DocumentPeriod{Start: d.Period.Start, End: d.Period.End}
-	}
 	for _, b := range d.Blocks {
 		block := &glintv1.DocumentBlock{Id: b.ID}
 		switch b.Kind {

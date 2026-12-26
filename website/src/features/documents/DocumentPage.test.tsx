@@ -102,7 +102,6 @@ function document(blocks: DocumentBlock[], more: object = {}) {
     folderId: 'f',
     name: 'Why refunds rose',
     description: 'They doubled on December 14, then fell back.',
-    period: { start: '2026-12-14', end: '2026-12-14' },
     version: 3n,
     createdBy: 'Ada Lovelace',
     createdWith: 'Claude',
@@ -146,7 +145,7 @@ test('a document reads as a title, a lede, a byline, and its text', async () => 
   open();
   expect(await screen.findByRole('heading', { name: 'Why refunds rose' })).toBeTruthy();
   expect(screen.getByText('They doubled on December 14, then fell back.')).toBeTruthy();
-  expect(screen.getByText(/By Ada Lovelace, with Claude · Last changed .* · About Dec 14, 2026/)).toBeTruthy();
+  expect(screen.getByText(/^By Ada Lovelace, with Claude · Last changed [^·]*$/)).toBeTruthy();
   // Its own headings go one step down, so none outranks the title.
   const heading = await screen.findByRole('heading', { name: 'What happened' });
   expect(heading.tagName).toBe('H3');

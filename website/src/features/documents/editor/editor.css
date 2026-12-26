@@ -155,7 +155,7 @@
   border-top-color: var(--mantine-color-dark-4);
 }
 
-/* As Table: as wide as its columns, with lines between rows. */
+/* As Table: as wide as the text, with lines between rows. */
 :where([data-mantine-color-scheme='light']) .glint-document-text {
   --rte-table-border-color: var(--mantine-color-gray-3);
 }
@@ -168,7 +168,7 @@
 }
 .glint-document-editor .glint-document-text table:not(:where(.glint-block *)) {
   border-collapse: collapse;
-  width: auto;
+  width: 100%;
   table-layout: auto;
   overflow: visible;
   line-height: var(--mantine-line-height);

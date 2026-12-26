@@ -286,6 +286,29 @@ test('a document is written where it reads, nothing moving, and keeps what was w
   expect(saved.blocks[1]!.row!.figures[0]!.chart.title).toBe('By month');
 });
 
+test('a table is as wide as the text, read, written, or put in from the toolbar', async ({ page, data, request }) => {
+  const table = '| Day | Refunds |\n| --- | --- |\n| 14 | 40 |';
+  const document = await makeDocument(request, data, `Tables ${madeUpWord()}`, {
+    blocks: [text(`Refunds rose on the day of the sale, and fell back after it.\n\n${table}\n\nThe next day was quiet.`)],
+  });
+  const words = page.getByText('Refunds rose on the day of the sale');
+  const widthOf = async (locator: Locator) => (await locator.boundingBox())!.width;
+  await page.goto(`/documents/${document.id}`);
+  const width = await widthOf(words);
+  expect(await widthOf(page.getByRole('table'))).toBeCloseTo(width, 0);
+
+  await edit(page);
+  const body = page.getByRole('textbox', { name: 'Document text' });
+  await expect.poll(() => widthOf(body.getByRole('table'))).toBeCloseTo(width, 0);
+  await body.getByText('The next day was quiet.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Table' }).getByRole('button', { name: 'Insert 3 × 2 table' }).click();
+  await expect(body.getByRole('table')).toHaveCount(2);
+  await expect.poll(() => widthOf(body.getByRole('table').nth(1))).toBeCloseTo(width, 0);
+});
+
 /** Pastes into what has the keyboard, as copying from another app does. */
 async function paste(page: Page, data: Record<string, string>) {
   await page.evaluate((data) => {
@@ -916,7 +939,7 @@ test('a reader opens a document’s chart to look at other days, and an editor s
   await expect(figure.getByText('Feb 1 – Feb 28, 2026')).toBeVisible();
 });
 
-test('a new chart’s date filter starts at the document’s period, moves with it, and a relative date says that it moves', async ({
+test('a chart’s date is chosen on it while editing, and a relative date says that it moves', async ({
   page,
   data,
   request,
@@ -932,43 +955,30 @@ test('a new chart’s date filter starts at the document’s period, moves with 
       filters: [ordered],
     },
   });
-  const document = await makeDocument(request, data, `Period ${madeUpWord()}`, {
-    period: { start: '2026-01-01', end: '2026-01-31' },
-    blocks: [text('Intro')],
-  });
+  const document = await makeDocument(request, data, `Dates ${madeUpWord()}`, { blocks: [text('Intro')] });
   await page.goto(`/documents/${document.id}`);
-  await expect(page.getByText(/About Jan 1 – Jan 31, 2026/)).toBeVisible();
   await edit(page);
   await page.getByTestId('below-the-text').click();
 
-  // A copy's one date filter starts at the period.
+  // A copy starts with its filter as written, and its date is chosen on it.
   await insert(page, 'Copy a saved chart…');
   const copying = page.getByRole('dialog', { name: 'Copy a saved chart' });
   await copying.getByText(data.folder.name).click();
   await copying.getByRole('button', { name: /Orders by day/ }).click();
   const figure = page.getByRole('figure', { name: 'Orders by day' });
-  await expect(figure.getByText('Jan 1 – Jan 31, 2026')).toBeVisible();
+  const values = figure.getByRole('group', { name: 'Values for the chart’s filters' });
+  await expect(figure.getByRole('cell', { name: 'East' })).toBeVisible();
+  await values.getByRole('button', { name: 'Ordered: As written' }).click();
+  await page.getByLabel('From', { exact: true }).fill('2026-01-01');
+  await page.getByLabel('To', { exact: true }).fill('2026-01-31');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(values.getByRole('button', { name: 'Ordered: Jan 1 – Jan 31, 2026' })).toBeVisible();
   await expect(figure.getByRole('cell', { name: 'South' })).toBeVisible();
   await expect(figure.getByRole('cell', { name: 'East' })).toHaveCount(0);
 
-  // A new period offers to move the charts that were at the old one.
-  await chooseFromMenu(page.getByRole('button', { name: 'More for this document' }), 'Details');
-  const details = page.getByRole('dialog', { name: 'Details' });
-  await expect(details.getByLabel('From', { exact: true })).toHaveValue('2026-01-01');
-  await details.getByLabel('From', { exact: true }).fill('2026-02-01');
-  await details.getByLabel('To', { exact: true }).fill('2026-02-28');
-  await details.getByRole('button', { name: 'Done' }).click();
-  const moving = page.getByRole('dialog', { name: 'Change 1 chart to the new period too?' });
-  await expect(moving.getByText(/the old period, Jan 1 – Jan 31, 2026/)).toBeVisible();
-  await moving.getByRole('button', { name: 'Change 1 chart' }).click();
-  await expect(figure.getByText('Feb 1 – Feb 28, 2026')).toBeVisible();
-  await expect(figure.getByRole('cell', { name: 'East' })).toBeVisible();
-  await expect(figure.getByRole('cell', { name: 'South' })).toHaveCount(0);
-  await expect(page.getByText(/About Feb 1 – Feb 28, 2026/)).toBeVisible();
-
   // A relative date says that it moves, and offers the days it covers now.
   await page.getByRole('button', { name: 'Edit Orders by day' }).click();
-  await expect(chip(page, 'Ordered')).toHaveAccessibleName('Ordered: Feb 1 – Feb 28, 2026');
+  await expect(chip(page, 'Ordered')).toHaveAccessibleName('Ordered: Jan 1 – Jan 31, 2026');
   await chip(page, 'Ordered').click();
   await page.getByRole('group', { name: 'Common periods' }).getByRole('button', { name: 'This year' }).click();
   const year = new Date().getFullYear();
@@ -982,7 +992,7 @@ test('a new chart’s date filter starts at the document’s period, moves with 
   await page.getByRole('tab', { name: 'Filters' }).click();
   await clickSwitch(page, 'Filter by ordered_at in the main query');
   await expect(page.getByRole('alert', { name: 'Values that go' })).toContainText(
-    'doesn’t have the filter for Feb 1 – Feb 28, 2026 any more',
+    'doesn’t have the filter for Jan 1 – Jan 31, 2026 any more',
   );
   // Once the run without it is done, the only Cancel is the editor's own, not the one that stops a run.
   await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(1);
@@ -997,8 +1007,7 @@ test('a new chart’s date filter starts at the document’s period, moves with 
   await expect(done).not.toHaveAttribute('aria-disabled', 'true');
   await done.click();
 
-  // While editing, the chart's filters are chosen on it, and it runs again with what's chosen.
-  const values = figure.getByRole('group', { name: 'Values for the chart’s filters' });
+  // Back in the document, it offers the days again, and runs with each value chosen, which Undo takes back.
   await expect(values.getByRole('button', { name: 'Ordered: This year' })).toBeVisible();
   await expect(values.getByRole('button', { name: `Use Jan 1 – Dec 31, ${year} for Ordered instead` })).toBeVisible();
   await values.getByRole('button', { name: 'Ordered: This year' }).click();
@@ -1013,9 +1022,5 @@ test('a new chart’s date filter starts at the document’s period, moves with 
 
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
-  const { period } = await call<{ document: { period: object } }>(request, 'DocumentService/GetDocument', {
-    id: document.id,
-  }).then((r) => r.document);
-  expect(period).toEqual({ start: '2026-02-01', end: '2026-02-28' });
   await expect(figure.getByText('This year, up to today')).toBeVisible();
 });

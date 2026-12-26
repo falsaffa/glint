@@ -8,9 +8,6 @@ CREATE TABLE documents (
     folder_id    uuid NOT NULL REFERENCES folders (id),
     name         text NOT NULL CHECK (length(name) BETWEEN 1 AND 100),
     description  text NOT NULL DEFAULT '' CHECK (length(description) <= 1000),
-    -- The days it's about, if any, both ends included.
-    period_start date,
-    period_end   date,
     -- What it's about, for search and AI apps. Not shown on the page.
     tags         text[] NOT NULL DEFAULT '{}' CHECK (cardinality(tags) <= 20),
     version      bigint NOT NULL DEFAULT 1,
@@ -19,9 +16,7 @@ CREATE TABLE documents (
     created_with text NOT NULL DEFAULT '' CHECK (length(created_with) <= 200),
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_by   uuid REFERENCES users (id) ON DELETE SET NULL,
-    updated_at   timestamptz NOT NULL DEFAULT now(),
-    CHECK ((period_start IS NULL) = (period_end IS NULL)),
-    CHECK (period_end >= period_start)
+    updated_at   timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX documents_folder_id_idx ON documents (folder_id);

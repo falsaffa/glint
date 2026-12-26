@@ -12,11 +12,8 @@ import {
   cantEdit,
   copyOfDashboardChart,
   fixedInWords,
-  isPeriod,
   newChart,
-  periodValue,
   saveChartToDocument,
-  startingAtPeriod,
   pendingChart,
   newRow,
   valuesThatFit,
@@ -127,42 +124,6 @@ test('a chart isn’t added to a document that can only be read, nor twice after
 
 const date: ChartFilter = { id: 'at', name: 'Ordered at', kind: 'date', targets: ['d'] };
 const region: ChartFilter = { id: 'region', name: 'Region', kind: 'text', targets: ['t'] };
-const dec = { start: '2026-12-01', end: '2026-12-07' };
-
-test('a document’s period is its days, whole, and reads as them', () => {
-  expect(periodValue(dec)).toEqual({
-    kind: 'date',
-    time: {
-      kind: 'absolute',
-      from: { value: '2026-12-01', inclusive: true },
-      to: { value: '2026-12-08', inclusive: false },
-    },
-  });
-  expect(fixedInWords({ filters: [date], fixedValues: [{ filterId: 'at', value: periodValue(dec) }] })).toBe(
-    'Dec 1 – Dec 7, 2026',
-  );
-  expect(isPeriod(periodValue(dec), dec)).toBe(true);
-  // Through Dec 7 is the same days as before Dec 8.
-  const through = {
-    kind: 'date',
-    time: { kind: 'absolute', from: { value: '2026-12-01', inclusive: true }, to: { value: '2026-12-07', inclusive: true } },
-  } as const;
-  expect(isPeriod(through, dec)).toBe(true);
-  expect(isPeriod(periodValue({ start: '2026-12-01', end: '2026-12-08' }), dec)).toBe(false);
-  expect(isPeriod({ kind: 'date', time: { kind: 'relative', relative: 'last', count: 7, unit: 'day' } }, dec)).toBe(false);
-  expect(isPeriod({ kind: 'any' }, dec)).toBe(false);
-});
-
-test('a chart’s one date filter starts at the period, unless it has a value already', () => {
-  const north: FixedValue = { filterId: 'region', value: { kind: 'text', values: ['North'], negated: false } };
-  expect(startingAtPeriod([date, region], [north], dec)).toEqual([north, { filterId: 'at', value: periodValue(dec) }]);
-  expect(startingAtPeriod([date, region], [north], null)).toEqual([north]);
-  const own: FixedValue = { filterId: 'at', value: { kind: 'date', time: { kind: 'all' } } };
-  expect(startingAtPeriod([date], [own], dec)).toEqual([own]);
-  // With two, which one the document is about isn't known.
-  expect(startingAtPeriod([date, { ...date, id: 'shipped' }], [], dec)).toEqual([]);
-  expect(startingAtPeriod([region], [], dec)).toEqual([]);
-});
 
 test('a relative period says that it moves', () => {
   const words = (time: Extract<FixedValue['value'], { kind: 'date' }>['time']) =>
@@ -172,18 +133,6 @@ test('a relative period says that it moves', () => {
   expect(words({ kind: 'relative', relative: 'previous', count: 0, unit: 'week' })).toBe(
     'Previous week, counted from today',
   );
-});
-
-test('a chart added to a document with a period starts at it', async () => {
-  const document = stored(3n, []);
-  document.document.period = { $typeName: 'glint.v1.DocumentPeriod', start: dec.start, end: dec.end };
-  api.getDocument.mockResolvedValue(document);
-  api.updateDocument.mockResolvedValue(stored(4n, []));
-  await addChartToDocument('d1', newChart({ ...fields, filters: [date] }));
-  const { input } = api.updateDocument.mock.calls[0]![0] as {
-    input: { blocks: { content: { value: { figures: { content: { value: { fixedValues: object[] } } }[] } } }[] };
-  };
-  expect(input.blocks[0]!.content.value.figures[0]!.content.value.fixedValues).toMatchObject([{ filterId: 'at' }]);
 });
 
 const storedRow = (version: bigint, chartId: string) =>

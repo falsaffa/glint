@@ -129,6 +129,16 @@ const components: Components = {
   td: ({ style, children }) => <Table.Td style={style}>{children}</Table.Td>,
 };
 
+/** As a document's text has it: each table as wide as the text. */
+const fullWidthComponents: Components = {
+  ...components,
+  table: ({ children }) => (
+    <Box style={{ overflowX: 'auto' }}>
+      <Table w="100%">{children}</Table>
+    </Box>
+  ),
+};
+
 const plugins = [remarkGfm];
 
 /** What a caption may hold: one paragraph, with bold, italic, code, and links. */
@@ -148,9 +158,18 @@ const inlineComponents: Components = {
  * Markdown in Glint's own type. It makes React elements, never HTML strings:
  * HTML in the text shows as it was typed, and nothing is loaded from elsewhere.
  * Inline, as for a caption, it keeps only bold, italic, code, and links.
- * It's a fair amount of code, so import it lazily.
+ * Tables are as wide as their columns, or with fullWidthTables, as wide as
+ * the text. It's a fair amount of code, so import it lazily.
  */
-const Markdown = memo(function Markdown({ text, inline = false }: { text: string; inline?: boolean }) {
+const Markdown = memo(function Markdown({
+  text,
+  inline = false,
+  fullWidthTables = false,
+}: {
+  text: string;
+  inline?: boolean;
+  fullWidthTables?: boolean;
+}) {
   if (inline) {
     // Anything else, such as a heading or a list, shows only its text.
     return (
@@ -166,7 +185,7 @@ const Markdown = memo(function Markdown({ text, inline = false }: { text: string
   }
   return (
     <div className="glint-markdown">
-      <ReactMarkdown remarkPlugins={plugins} components={components}>
+      <ReactMarkdown remarkPlugins={plugins} components={fullWidthTables ? fullWidthComponents : components}>
         {text}
       </ReactMarkdown>
     </div>

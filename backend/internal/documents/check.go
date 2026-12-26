@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -52,9 +51,6 @@ func checkInput(in *glintv1.DocumentInput) (Input, error) {
 		return Input{}, err
 	}
 	out := Input{Name: name, Description: description}
-	if out.Period, err = checkPeriod(in.Period); err != nil {
-		return Input{}, err
-	}
 	if out.Tags, err = checkTags(in.Tags); err != nil {
 		return Input{}, err
 	}
@@ -115,26 +111,6 @@ func checkInput(in *glintv1.DocumentInput) (Input, error) {
 		return Input{}, invalid(fmt.Sprintf("A document can hold at most %d charts.", MaxCharts))
 	}
 	return out, nil
-}
-
-func checkPeriod(p *glintv1.DocumentPeriod) (*Period, error) {
-	if p == nil || (p.Start == "" && p.End == "") {
-		return nil, nil
-	}
-	start, err := time.Parse(time.DateOnly, p.Start)
-	if err != nil {
-		return nil, invalid("Give the document's period a start as YYYY-MM-DD.")
-	}
-	end := start
-	if p.End != "" {
-		if end, err = time.Parse(time.DateOnly, p.End); err != nil {
-			return nil, invalid("Give the document's period an end as YYYY-MM-DD.")
-		}
-	}
-	if end.Before(start) {
-		return nil, invalid("The document's period ends before it starts.")
-	}
-	return &Period{Start: start.Format(time.DateOnly), End: end.Format(time.DateOnly)}, nil
 }
 
 // checkTags tidies a document's tags. Tags that differ only in case are one,

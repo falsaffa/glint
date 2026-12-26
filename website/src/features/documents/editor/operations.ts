@@ -222,39 +222,6 @@ export function changeChart(
   );
 }
 
-/**
- * Changes every chart that change gives something new for, such as the
- * document's new period, as one step that undoes at once. The ids of the
- * charts changed.
- */
-export function changeEveryChart(editor: Editor, change: (chart: DocumentChart) => DocumentChart | null): string[] {
-  const changed: string[] = [];
-  const tr = editor.state.tr;
-  editor.state.doc.forEach((child, offset) => {
-    if (child.type.name !== rowNode) {
-      return;
-    }
-    const row = child.attrs.block as RowBlock;
-    let touched = false;
-    const figures = row.figures.map((f) => {
-      const next = f.chart.pending ? null : change(f.chart);
-      if (!next) {
-        return f;
-      }
-      touched = true;
-      changed.push(f.chart.id);
-      return { ...f, chart: next };
-    });
-    if (touched) {
-      tr.setNodeMarkup(offset, undefined, { block: { ...row, figures } });
-    }
-  });
-  if (changed.length > 0) {
-    editor.view.dispatch(closeHistory(tr));
-  }
-  return changed;
-}
-
 /** Puts a chart beside the one in the row at pos, if the row has room, half and half. */
 export function addBeside(editor: Editor, pos: number, chart: DocumentChart, side: Side = 'right') {
   const found = rowAt(editor, pos);

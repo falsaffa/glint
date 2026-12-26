@@ -77,8 +77,7 @@ message Document {
   string folder_id = 2;
   string name = 3;
   string description = 4;
-  // The days the document is about, if any.
-  DocumentPeriod period = 5;
+  reserved 5;
   // What the document is about, for search and AI apps. They aren't shown on
   // its page.
   repeated string tags = 6;
@@ -98,14 +97,6 @@ message Document {
   // The caller's access to the document's folder. When it's unspecified, the
   // document was shared with them on its own, and folder_id is empty.
   FolderAccess folder_access = 15;
-}
-
-// DocumentPeriod is a day, or a range of days, both ends included.
-message DocumentPeriod {
-  // As YYYY-MM-DD.
-  string start = 1;
-  // As YYYY-MM-DD, the same as start or later. The same as start for one day.
-  string end = 2;
 }
 
 // DocumentBlock is one part of a document's body.
@@ -242,7 +233,7 @@ message DocumentSummary {
 message DocumentInput {
   string name = 1;
   string description = 2;
-  DocumentPeriod period = 3;
+  reserved 3;
   // At most 20, each at most 40 characters. Tags that differ only in case
   // are one.
   repeated string tags = 4;
