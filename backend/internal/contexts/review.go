@@ -116,8 +116,12 @@ func (s *Service) SuggestContext(ctx context.Context, req *connect.Request[glint
 		return nil, fail(action, err)
 	}
 	return connect.NewResponse(&glintv1.SuggestContextResponse{
-		Id: id, Url: s.BaseURL.JoinPath("context", "suggestions", id).String(), Replaced: replaced,
+		Id: id, Url: s.suggestionURL(id), Replaced: replaced,
 	}), nil
+}
+
+func (s *Service) suggestionURL(id string) string {
+	return s.BaseURL.JoinPath("context", "suggestions", id).String()
 }
 
 func (s *Service) ListSuggestions(ctx context.Context, _ *connect.Request[glintv1.ListSuggestionsRequest]) (*connect.Response[glintv1.ListSuggestionsResponse], error) {
@@ -163,7 +167,7 @@ func (s *Service) GetSuggestion(ctx context.Context, req *connect.Request[glintv
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	res := &glintv1.GetSuggestionResponse{Suggestion: sug.toProto(auth.CurrentUser(ctx).ID)}
+	res := &glintv1.GetSuggestionResponse{Suggestion: sug.toProto(auth.CurrentUser(ctx).ID), Url: s.suggestionURL(sug.ID)}
 	var shown []Entry
 	if sug.Kind != Remove {
 		res.Input, res.MoreHidden = v.content(sug.Content)
@@ -174,10 +178,13 @@ func (s *Service) GetSuggestion(ctx context.Context, req *connect.Request[glintv
 		if err != nil {
 			return nil, fail(action, err)
 		}
-		res.Entry = v.entry(now)
-		res.ChangedSince = sug.Status == "open" && now.Version != sug.Version
-		res.MoreHidden = res.MoreHidden || res.Entry.MoreHidden
-		shown = append(shown, now)
+		// AI apps don't get an entry that's archived.
+		if now.ArchivedAt == nil || !auth.FromApp(ctx) {
+			res.Entry = v.entry(now)
+			res.ChangedSince = sug.Status == "open" && now.Version != sug.Version
+			res.MoreHidden = res.MoreHidden || res.Entry.MoreHidden
+			shown = append(shown, now)
+		}
 	}
 	res.Connections = v.connections(shown)
 	return connect.NewResponse(res), nil
@@ -270,7 +277,7 @@ func (s *Service) ApproveSuggestion(ctx context.Context, req *connect.Request[gl
 	content, edited := sug.Content, false
 	switch {
 	case sug.Status != "open":
-		return nil, fail(action, ErrDecided)
+		return nil, fail(action, decidedFor(ctx, ErrDecided))
 	case sug.Kind == Remove && req.Msg.Input != nil:
 		return nil, invalid("This suggestion removes the entry. To change it instead, decline this and edit the entry.")
 	case req.Msg.Input != nil:
@@ -296,9 +303,18 @@ func (s *Service) ApproveSuggestion(ctx context.Context, req *connect.Request[gl
 	}
 	id, err := s.Store.Approve(ctx, actor(ctx), sug.ID, req.Msg.Version, content, edited)
 	if err != nil {
-		return nil, fail(action, err)
+		return nil, fail(action, decidedFor(ctx, err))
 	}
 	return connect.NewResponse(&glintv1.ApproveSuggestionResponse{EntryId: id}), nil
+}
+
+// decidedFor says what to do about a suggestion that was decided on, for AI
+// apps, which have no page to reload.
+func decidedFor(ctx context.Context, err error) error {
+	if errors.Is(err, ErrDecided) && auth.FromApp(ctx) {
+		return auth.Tell(connect.CodeFailedPrecondition, "This suggestion was decided on or replaced already. Open it again with get_suggestion, and tell the user what became of it.")
+	}
+	return err
 }
 
 var errDeletedSQL = auth.Tell(connect.CodeFailedPrecondition, "It has SQL for a connection that was deleted. Edit it to choose another, or to remove that.")
@@ -316,7 +332,7 @@ func (s *Service) DeclineSuggestion(ctx context.Context, req *connect.Request[gl
 	case uuid.Validate(req.Msg.Id) != nil:
 		err = ErrNoSuggestion
 	default:
-		err = s.Store.Decline(ctx, actor(ctx), req.Msg.Id, reason)
+		err = decidedFor(ctx, s.Store.Decline(ctx, actor(ctx), req.Msg.Id, reason))
 	}
 	if err != nil {
 		return nil, fail("decline suggestion", err)
@@ -327,7 +343,7 @@ func (s *Service) DeclineSuggestion(ctx context.Context, req *connect.Request[gl
 func (s *Service) WithdrawSuggestion(ctx context.Context, req *connect.Request[glintv1.WithdrawSuggestionRequest]) (*connect.Response[glintv1.WithdrawSuggestionResponse], error) {
 	err := ErrNoSuggestion
 	if uuid.Validate(req.Msg.Id) == nil {
-		err = s.Store.Withdraw(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id)
+		err = decidedFor(ctx, s.Store.Withdraw(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id))
 	}
 	if err != nil {
 		return nil, fail("withdraw suggestion", err)

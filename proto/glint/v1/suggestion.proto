@@ -23,13 +23,17 @@ service SuggestionService {
     };
   }
   // ListSuggestions returns those waiting for an admin, for admins, the oldest
-  // first. Others get their own, decided or not, the latest first.
+  // first. Others get their own, decided or not, the latest first. One that's
+  // waiting isn't a definition, so never answer a question with it.
   rpc ListSuggestions(ListSuggestionsRequest) returns (ListSuggestionsResponse) {
-    option (mcp) = {hidden_because: "Only people review suggestions, on the website."};
+    option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // GetSuggestion opens a suggestion, for admins and whoever made it.
+  // GetSuggestion opens a suggestion, for admins and whoever made it. Show the
+  // user what would change, who suggested it, and why. For a condition, count
+  // the rows before and after with RunQuery. For a metric, compare RunMetric
+  // with ShowNewChart. If that fails, say that you couldn't compare them.
   rpc GetSuggestion(GetSuggestionRequest) returns (GetSuggestionResponse) {
-    option (mcp) = {hidden_because: "Only people review suggestions, on the website."};
+    option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // ListAffectedCharts returns the charts whose SQL has a condition that a
   // suggestion would change or remove. Glint doesn't change them. For admins.
@@ -48,7 +52,10 @@ service SuggestionService {
   }
   // WithdrawSuggestion takes back the caller's own suggestion.
   rpc WithdrawSuggestion(WithdrawSuggestionRequest) returns (WithdrawSuggestionResponse) {
-    option (mcp) = {hidden_because: "Suggesting again replaces the earlier one, which is what an AI app needs."};
+    option (mcp) = {
+      effect: MCP_EFFECT_CHANGES
+      permission: MCP_PERMISSION_REMEMBER
+    };
   }
   // GetContextGuide returns what to tell an AI app, so that it sets up context
   // from the charts that exist.
@@ -148,6 +155,8 @@ message GetSuggestionResponse {
   bool more_hidden = 5;
   // The names of the connections in both.
   repeated ContextConnection connections = 6;
+  // Its page, where admins decide.
+  string url = 7;
 }
 
 message ListAffectedChartsRequest {

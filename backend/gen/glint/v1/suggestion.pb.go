@@ -579,7 +579,9 @@ type GetSuggestionResponse struct {
 	// which are left out.
 	MoreHidden bool `protobuf:"varint,5,opt,name=more_hidden,json=moreHidden,proto3" json:"more_hidden,omitempty"`
 	// The names of the connections in both.
-	Connections   []*ContextConnection `protobuf:"bytes,6,rep,name=connections,proto3" json:"connections,omitempty"`
+	Connections []*ContextConnection `protobuf:"bytes,6,rep,name=connections,proto3" json:"connections,omitempty"`
+	// Its page, where admins decide.
+	Url           string `protobuf:"bytes,7,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -654,6 +656,13 @@ func (x *GetSuggestionResponse) GetConnections() []*ContextConnection {
 		return x.Connections
 	}
 	return nil
+}
+
+func (x *GetSuggestionResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
 }
 
 type ListAffectedChartsRequest struct {
@@ -1265,7 +1274,7 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\x17ListSuggestionsResponse\x126\n" +
 	"\vsuggestions\x18\x01 \x03(\v2\x14.glint.v1.SuggestionR\vsuggestions\"&\n" +
 	"\x14GetSuggestionRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xae\x02\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xc0\x02\n" +
 	"\x15GetSuggestionResponse\x124\n" +
 	"\n" +
 	"suggestion\x18\x01 \x01(\v2\x14.glint.v1.SuggestionR\n" +
@@ -1275,7 +1284,8 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\rchanged_since\x18\x04 \x01(\bR\fchangedSince\x12\x1f\n" +
 	"\vmore_hidden\x18\x05 \x01(\bR\n" +
 	"moreHidden\x12=\n" +
-	"\vconnections\x18\x06 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"+\n" +
+	"\vconnections\x18\x06 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\x12\x10\n" +
+	"\x03url\x18\a \x01(\tR\x03url\"+\n" +
 	"\x19ListAffectedChartsRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"e\n" +
 	"\x1aListAffectedChartsResponse\x12/\n" +
@@ -1315,15 +1325,15 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\x16SUGGESTION_STATUS_OPEN\x10\x01\x12\x1e\n" +
 	"\x1aSUGGESTION_STATUS_APPROVED\x10\x02\x12\x1e\n" +
 	"\x1aSUGGESTION_STATUS_DECLINED\x10\x03\x12\x1f\n" +
-	"\x1bSUGGESTION_STATUS_WITHDRAWN\x10\x042\xa5\t\n" +
+	"\x1bSUGGESTION_STATUS_WITHDRAWN\x10\x042\xfd\a\n" +
 	"\x11SuggestionService\x12]\n" +
-	"\x0eSuggestContext\x12\x1f.glint.v1.SuggestContextRequest\x1a .glint.v1.SuggestContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x02\x12\x8d\x01\n" +
-	"\x0fListSuggestions\x12 .glint.v1.ListSuggestionsRequest\x1a!.glint.v1.ListSuggestionsResponse\"5\x8a\xb5\x181\x12/Only people review suggestions, on the website.\x12\x87\x01\n" +
-	"\rGetSuggestion\x12\x1e.glint.v1.GetSuggestionRequest\x1a\x1f.glint.v1.GetSuggestionResponse\"5\x8a\xb5\x181\x12/Only people review suggestions, on the website.\x12\x9c\x01\n" +
+	"\x0eSuggestContext\x12\x1f.glint.v1.SuggestContextRequest\x1a .glint.v1.SuggestContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x02\x12^\n" +
+	"\x0fListSuggestions\x12 .glint.v1.ListSuggestionsRequest\x1a!.glint.v1.ListSuggestionsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12X\n" +
+	"\rGetSuggestion\x12\x1e.glint.v1.GetSuggestionRequest\x1a\x1f.glint.v1.GetSuggestionResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\x9c\x01\n" +
 	"\x12ListAffectedCharts\x12#.glint.v1.ListAffectedChartsRequest\x1a$.glint.v1.ListAffectedChartsResponse\";\x8a\xb5\x187\x125It's for reviewing suggestions, which only people do.\x12\xb3\x01\n" +
 	"\x11ApproveSuggestion\x12\".glint.v1.ApproveSuggestionRequest\x1a#.glint.v1.ApproveSuggestionResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\x93\x01\n" +
-	"\x11DeclineSuggestion\x12\".glint.v1.DeclineSuggestionRequest\x1a#.glint.v1.DeclineSuggestionResponse\"5\x8a\xb5\x181\x12/Only people review suggestions, on the website.\x12\xb0\x01\n" +
-	"\x12WithdrawSuggestion\x12#.glint.v1.WithdrawSuggestionRequest\x1a$.glint.v1.WithdrawSuggestionResponse\"O\x8a\xb5\x18K\x12ISuggesting again replaces the earlier one, which is what an AI app needs.\x12y\n" +
+	"\x11DeclineSuggestion\x12\".glint.v1.DeclineSuggestionRequest\x1a#.glint.v1.DeclineSuggestionResponse\"5\x8a\xb5\x181\x12/Only people review suggestions, on the website.\x12i\n" +
+	"\x12WithdrawSuggestion\x12#.glint.v1.WithdrawSuggestionRequest\x1a$.glint.v1.WithdrawSuggestionResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12y\n" +
 	"\x0fGetContextGuide\x12 .glint.v1.GetContextGuideRequest\x1a!.glint.v1.GetContextGuideResponse\"!\x8a\xb5\x18\x1d\x12\x1bAI apps get it as a prompt.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (

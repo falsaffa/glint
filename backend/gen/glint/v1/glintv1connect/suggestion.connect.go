@@ -68,9 +68,13 @@ type SuggestionServiceClient interface {
 	// names, emails, or rows from a database.
 	SuggestContext(context.Context, *connect.Request[v1.SuggestContextRequest]) (*connect.Response[v1.SuggestContextResponse], error)
 	// ListSuggestions returns those waiting for an admin, for admins, the oldest
-	// first. Others get their own, decided or not, the latest first.
+	// first. Others get their own, decided or not, the latest first. One that's
+	// waiting isn't a definition, so never answer a question with it.
 	ListSuggestions(context.Context, *connect.Request[v1.ListSuggestionsRequest]) (*connect.Response[v1.ListSuggestionsResponse], error)
-	// GetSuggestion opens a suggestion, for admins and whoever made it.
+	// GetSuggestion opens a suggestion, for admins and whoever made it. Show the
+	// user what would change, who suggested it, and why. For a condition, count
+	// the rows before and after with RunQuery. For a metric, compare RunMetric
+	// with ShowNewChart. If that fails, say that you couldn't compare them.
 	GetSuggestion(context.Context, *connect.Request[v1.GetSuggestionRequest]) (*connect.Response[v1.GetSuggestionResponse], error)
 	// ListAffectedCharts returns the charts whose SQL has a condition that a
 	// suggestion would change or remove. Glint doesn't change them. For admins.
@@ -211,9 +215,13 @@ type SuggestionServiceHandler interface {
 	// names, emails, or rows from a database.
 	SuggestContext(context.Context, *connect.Request[v1.SuggestContextRequest]) (*connect.Response[v1.SuggestContextResponse], error)
 	// ListSuggestions returns those waiting for an admin, for admins, the oldest
-	// first. Others get their own, decided or not, the latest first.
+	// first. Others get their own, decided or not, the latest first. One that's
+	// waiting isn't a definition, so never answer a question with it.
 	ListSuggestions(context.Context, *connect.Request[v1.ListSuggestionsRequest]) (*connect.Response[v1.ListSuggestionsResponse], error)
-	// GetSuggestion opens a suggestion, for admins and whoever made it.
+	// GetSuggestion opens a suggestion, for admins and whoever made it. Show the
+	// user what would change, who suggested it, and why. For a condition, count
+	// the rows before and after with RunQuery. For a metric, compare RunMetric
+	// with ShowNewChart. If that fails, say that you couldn't compare them.
 	GetSuggestion(context.Context, *connect.Request[v1.GetSuggestionRequest]) (*connect.Response[v1.GetSuggestionResponse], error)
 	// ListAffectedCharts returns the charts whose SQL has a condition that a
 	// suggestion would change or remove. Glint doesn't change them. For admins.

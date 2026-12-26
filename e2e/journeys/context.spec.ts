@@ -294,6 +294,18 @@ test('an AI app suggests a change, and an admin sees what it does before approvi
   });
   expect(suggested.isError, suggested.content[0]!.text).toBeFalsy();
   const { url } = JSON.parse(suggested.content[0]!.text) as { url: string };
+  // Another of the admin's apps, which only reads, says what's waiting, and what it would change.
+  const reader = await connectAIApp(request);
+  const { suggestions } = JSON.parse((await reader.callTool('list_suggestions', {})).content[0]!.text) as {
+    suggestions: { id: string; name: string }[];
+  };
+  const { id } = suggestions.find(({ name }) => name === word)!;
+  expect(JSON.parse((await reader.callTool('get_suggestion', { id })).content[0]!.text)).toMatchObject({
+    suggestion: { kind: 'SUGGESTION_KIND_CHANGE', reason: 'The South opened this year.' },
+    input: { meaning: 'An order from the North or the South.' },
+    entry: { entry: { meaning: 'An order from the North.' } },
+    url,
+  });
   // Nothing has changed, though an admin's own app suggested it.
   await page.goto(`/context/${entry.id}`);
   await expect(page.getByText('An order from the North.')).toBeVisible();

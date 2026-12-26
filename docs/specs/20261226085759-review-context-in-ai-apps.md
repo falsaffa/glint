@@ -1,6 +1,6 @@
 # Review context in AI apps
 
-Status: Being built. Step 1, archiving, is done
+Status: Being built. Steps 1 and 2, archiving and seeing suggestions, are done
 
 ## Goal
 
@@ -228,11 +228,11 @@ Archiving:
 
 Seeing suggestions:
 
-- [ ] An admin's app lists what's waiting, and opens one with what it would say, what the entry says now, and its link.
-- [ ] An Editor's or Viewer's app gets only their own, with what was decided and why. Someone else's can't be opened.
-- [ ] Apps connected before this can do both without connecting again.
-- [ ] `find_context` and `get_context` don't return a suggestion that's waiting.
-- [ ] Someone can take back their own through an app with `remember`, and nobody else's.
+- [x] An admin's app lists what's waiting, and opens one with what it would say, what the entry says now, and its link.
+- [x] An Editor's or Viewer's app gets only their own, with what was decided and why. Someone else's can't be opened.
+- [x] Apps connected before this can do both without connecting again.
+- [x] `find_context` and `get_context` don't return a suggestion that's waiting.
+- [x] Someone can take back their own through an app with `remember`, and nobody else's.
 
 Deciding:
 

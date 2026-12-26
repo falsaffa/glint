@@ -1231,3 +1231,99 @@ func TestAppsThatMayRemember(t *testing.T) {
 		t.Errorf("it's still there: %s", text)
 	}
 }
+
+// adaAndBen are an admin and an Editor of m, and Ben's client for the website.
+func (m *mcpApp) adaAndBen(t *testing.T) (ben *http.Client) {
+	t.Helper()
+	m.join(t, "Ben", "ben@example.com", "editor")
+	ben = browser(t)
+	m.signIn(t, ben)
+	user, err := m.currentUser(t, ben)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.exec(t, `UPDATE users SET name = 'Ben' WHERE id = $1`, user.Id)
+	m.exec(t, `UPDATE users SET name = 'Ada' WHERE id <> $1`, user.Id)
+	return ben
+}
+
+func glossary(name, meaning string) *glintv1.ContextInput {
+	return &glintv1.ContextInput{Type: glintv1.ContextType_CONTEXT_TYPE_GLOSSARY, Name: name, Meaning: meaning, Everywhere: true}
+}
+
+// Admins see what waits for them in their AI app, and others only their own.
+func TestAppsSeeSuggestions(t *testing.T) {
+	m := newMCPApp(t)
+	bens := m.adaAndBen(t)
+	context := glintv1connect.NewContextServiceClient(m.person, m.url)
+	customer := must(t, context.CreateContext, &glintv1.CreateContextRequest{Input: glossary("Customer", "It pays us.")}).Entry
+	suggest := func(person *http.Client, req *glintv1.SuggestContextRequest) string {
+		return must(t, glintv1connect.NewSuggestionServiceClient(person, m.url).SuggestContext, req).Id
+	}
+	change := suggest(bens, &glintv1.SuggestContextRequest{Id: customer.Id, Version: customer.Version, Input: glossary("Customer", "It pays us, and hasn't canceled."), Reason: "Who canceled isn't one."})
+	churn := suggest(m.person, &glintv1.SuggestContextRequest{Input: glossary("Churn", "They left."), Reason: "Sales says it."})
+	names := func(ai *mcp.ClientSession) (out []string) {
+		list, _ := ask(t, ai, "list_suggestions", nil)["suggestions"].([]any)
+		for _, s := range list {
+			s := s.(map[string]any)
+			out = append(out, fmt.Sprintf("%v %v by %v: %v", s["kind"], s["name"], s["suggested_by"], s["status"]))
+		}
+		return out
+	}
+
+	// An app that only reads can do this, so those connected before can too.
+	ada, ben := m.connectAI(t, "read"), m.connectAs(t, bens, "read remember")
+	want := []string{
+		"SUGGESTION_KIND_CHANGE Customer by Ben: SUGGESTION_STATUS_OPEN",
+		"SUGGESTION_KIND_ADD Churn by Ada: SUGGESTION_STATUS_OPEN",
+	}
+	if got := names(ada); !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
+	if got := names(ben); !slices.Equal(got, want[:1]) {
+		t.Errorf("Ben got %q", got)
+	}
+	opened, _ := use(t, ada, "get_suggestion", map[string]any{"id": change})
+	for _, want := range []string{"It pays us.", "It pays us, and hasn't canceled.", "Who canceled isn't one.", "/context/suggestions/" + change} {
+		if !strings.Contains(opened, want) {
+			t.Errorf("%q isn't in %s", want, opened)
+		}
+	}
+	for tool, says := range map[string]string{"get_suggestion": "doesn't exist", "withdraw_suggestion": "doesn't exist"} {
+		if text, failed := use(t, ben, tool, map[string]any{"id": churn}); !failed || !strings.Contains(text, says) || strings.Contains(text, "They left") {
+			t.Errorf("Ben's app got %s", text)
+		}
+	}
+
+	// What waits isn't a definition.
+	for tool, arguments := range map[string]map[string]any{
+		"find_context": {"words": []string{"churn", "customer"}}, "get_context": {"ids": []string{customer.Id}},
+	} {
+		if text, failed := use(t, ada, tool, arguments); failed || strings.Contains(text, "They left") || strings.Contains(text, "canceled") {
+			t.Errorf("%s gave %s", tool, text)
+		}
+	}
+
+	// Taking one back needs an app that may remember, and it has to be one's own.
+	if slices.Contains(toolNames(t, ada), "withdraw_suggestion") {
+		t.Error("an app that only reads can take back a suggestion")
+	}
+	adaRemembers := m.connectAI(t, "read remember")
+	if text, failed := use(t, adaRemembers, "withdraw_suggestion", map[string]any{"id": change}); !failed {
+		t.Errorf("Ada took back Ben's: %s", text)
+	}
+	ask(t, ben, "withdraw_suggestion", map[string]any{"id": change})
+	if text, failed := use(t, ben, "withdraw_suggestion", map[string]any{"id": change}); !failed || !strings.Contains(text, "get_suggestion") || strings.Contains(text, "Reload") {
+		t.Errorf("got %s", text)
+	}
+	if got := names(ada); !slices.Equal(got, want[1:]) {
+		t.Errorf("got %q", got)
+	}
+
+	// Ben's app says what became of his.
+	again := suggest(bens, &glintv1.SuggestContextRequest{Input: glossary("Trial", "Before they pay."), Reason: "Support asks."})
+	must(t, glintv1connect.NewSuggestionServiceClient(m.person, m.url).DeclineSuggestion, &glintv1.DeclineSuggestionRequest{Id: again, Reason: "We have none."})
+	if text, _ := use(t, ben, "list_suggestions", nil); !strings.Contains(text, "SUGGESTION_STATUS_DECLINED") || !strings.Contains(text, "We have none.") {
+		t.Errorf("got %s", text)
+	}
+}

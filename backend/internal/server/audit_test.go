@@ -456,15 +456,7 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 // The organization's context is recorded, and people's own isn't.
 func recordsContext(t *testing.T, seen map[string]bool) {
 	m := newMCPApp(t)
-	m.join(t, "Ben", "ben@example.com", "editor")
-	benClient := browser(t)
-	m.signIn(t, benClient)
-	ben, err := m.currentUser(t, benClient)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.exec(t, `UPDATE users SET name = 'Ben' WHERE id = $1`, ben.Id)
-	m.exec(t, `UPDATE users SET name = 'Ada' WHERE id <> $1`, ben.Id)
+	benClient := m.adaAndBen(t)
 	m.exec(t, `UPDATE settings SET audit_queries = true`)
 	m.exec(t, `DELETE FROM audit_events`)
 	log := m.follow(seen)
