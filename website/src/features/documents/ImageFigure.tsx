@@ -1,12 +1,10 @@
 import { Box, Button, Group, Paper, Progress, Stack, Text } from '@mantine/core';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { resolveUpload, type ImageFigure as Figure } from './documentSlice';
-import { asOneParagraph } from './editor/caption';
+import { FigureCaption, openBelow } from './FigureCaption';
 import { canRetry, retryUpload } from './uploads';
-
-const Markdown = lazy(() => import('../../components/Markdown'));
 
 /** The tallest an image alone in its row shows. */
 export const maxImageHeight = 800;
@@ -18,7 +16,7 @@ interface Props {
   figure: Figure;
   /** The row's height, which the image fits inside whole, or null for one alone in its row, which shows whole. */
   height: number | null;
-  /** In place of the caption as it reads, such as the editor for it. */
+  /** While editing: the editor for its caption, or null while it has none. Reading, the caption shows as written. */
   caption?: ReactNode;
   /** While editing, over the image, such as a mark that it needs a description. */
   marker?: ReactNode;
@@ -33,8 +31,9 @@ type Failure = 'missing' | 'unavailable';
  * An image in a document, then its caption. Alone in its row, it's as wide as
  * the row lets it be, at most 800px high, and never larger than its own size.
  * Beside another figure, it fits whole inside the row's height. It's never
- * cropped or stretched. While it's uploading it shows how far it's got, since
- * a preview would need the page to load images from elsewhere.
+ * cropped or stretched. With a caption, a border runs around the image and
+ * its caption, as for a chart. While it's uploading it shows how far it's
+ * got, since a preview would need the page to load images from elsewhere.
  */
 export function ImageFigure({ figure: given, height, caption, marker, onRemove }: Props) {
   const upload = useAppSelector((s) => (given.upload ? s.document.uploads[given.upload] : undefined));
@@ -45,6 +44,13 @@ export function ImageFigure({ figure: given, height, caption, marker, onRemove }
   // Kept with the image it's for, so that a new one, such as an upload finishing, may load.
   const [failed, setFailed] = useState<{ id: string; why: Failure } | null>(null);
   const failure = failed?.id === image.id ? failed.why : null;
+  const captioned = caption === undefined ? image.caption !== '' : caption !== null;
+  const framed = captioned ? openBelow : undefined;
+  // As wide as it can be, but no taller than the most, and never larger than it is.
+  const width =
+    image.width && image.height
+      ? `min(100%, ${image.width}px, ${(maxImageHeight * image.width) / image.height}px)`
+      : '100%';
 
   const onError = () => {
     // The image's own answer can't be read, so Glint is asked whether it's there.
@@ -60,7 +66,7 @@ export function ImageFigure({ figure: given, height, caption, marker, onRemove }
       p="md"
       h={height ?? undefined}
       mih={height ?? 160}
-      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', ...framed }}
     >
       {children}
     </Paper>
@@ -118,55 +124,74 @@ export function ImageFigure({ figure: given, height, caption, marker, onRemove }
       </Stack>,
     );
   } else if (height === null) {
-    // As wide as it can be, but no taller than the most, and never larger than it is.
-    const width = image.width && image.height ? `min(100%, ${image.width}px, ${(maxImageHeight * image.width) / image.height}px)` : '100%';
-    body = (
-      <Box style={{ display: 'flex', justifyContent: 'center' }}>
-        <img
-          className="glint-image"
-          src={imageAddress(image.id)}
-          alt={image.description}
-          width={image.width || undefined}
-          height={image.height || undefined}
-          loading="lazy"
-          onError={onError}
-          style={{
-            display: 'block',
-            width,
-            height: 'auto',
-            aspectRatio: image.width && image.height ? `${image.width} / ${image.height}` : undefined,
-            borderRadius: 'var(--mantine-radius-md)',
-          }}
-        />
-      </Box>
+    const img = (
+      <img
+        className="glint-image"
+        src={imageAddress(image.id)}
+        alt={image.description}
+        width={image.width || undefined}
+        height={image.height || undefined}
+        loading="lazy"
+        onError={onError}
+        style={{
+          display: 'block',
+          width: captioned ? '100%' : width,
+          height: 'auto',
+          aspectRatio: image.width && image.height ? `${image.width} / ${image.height}` : undefined,
+          // Framed, the frame's corners round it.
+          borderRadius: captioned ? undefined : 'var(--mantine-radius-md)',
+        }}
+      />
+    );
+    body = captioned ? (
+      <Paper withBorder style={{ overflow: 'hidden', ...framed }}>
+        {img}
+      </Paper>
+    ) : (
+      <Box style={{ display: 'flex', justifyContent: 'center' }}>{img}</Box>
     );
   } else {
-    body = (
-      <Box h={height} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <img
-          className="glint-image"
-          src={imageAddress(image.id)}
-          alt={image.description}
-          loading="lazy"
-          onError={onError}
-          style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', borderRadius: 'var(--mantine-radius-md)' }}
-        />
+    const img = (
+      <img
+        className="glint-image"
+        src={imageAddress(image.id)}
+        alt={image.description}
+        loading="lazy"
+        onError={onError}
+        style={{
+          display: 'block',
+          maxWidth: '100%',
+          maxHeight: '100%',
+          borderRadius: captioned ? undefined : 'var(--mantine-radius-md)',
+        }}
+      />
+    );
+    const fitted = { display: 'flex', alignItems: 'center', justifyContent: 'center' } as const;
+    body = captioned ? (
+      <Paper withBorder h={height} style={{ ...fitted, overflow: 'hidden', ...framed }}>
+        {img}
+      </Paper>
+    ) : (
+      <Box h={height} style={fitted}>
+        {img}
       </Box>
     );
   }
 
   return (
-    <Box component="figure" m={0} pos="relative" data-image-id={image.id}>
+    <Box
+      component="figure"
+      m={0}
+      pos="relative"
+      data-image-id={image.id}
+      data-captioned={captioned || undefined}
+      // Alone in its row, with its caption, the frame is as wide as the image: a loaded one, not one that failed.
+      w={captioned && height === null && !figure.upload && !failure ? width : undefined}
+      mx={captioned && height === null ? 'auto' : undefined}
+    >
       {marker}
       {body}
-      {caption ??
-        (image.caption && (
-          <Text component="figcaption" size="sm" c="dimmed" mt="xs">
-            <Suspense fallback={image.caption}>
-              <Markdown text={asOneParagraph(image.caption)} inline />
-            </Suspense>
-          </Text>
-        ))}
+      {captioned && <FigureCaption text={image.caption}>{caption ?? undefined}</FigureCaption>}
     </Box>
   );
 }

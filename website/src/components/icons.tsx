@@ -465,3 +465,12 @@ export function LinkIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A capital T, for a figure's caption: filled in while it has one. Drawn as a shape, so a toggle can outline it. */
+export function CaptionIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 4.5h14v4h-5V20h-4V8.5H5z" fill="currentColor" />
+    </Icon>
+  );
+}

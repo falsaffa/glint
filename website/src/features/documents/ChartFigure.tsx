@@ -1,5 +1,5 @@
 import { Anchor, Box, Paper, Text, Tooltip } from '@mantine/core';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -7,10 +7,8 @@ import { ChartBody, openConfig } from '../dashboards/DashboardBox';
 import { textOptions } from '../filters/options';
 import type { ChartFilter } from '../query/querySlice';
 import { chartRunDropped, fixedInWords, type DocumentChart, type FixedValue } from './documentSlice';
-import { asOneParagraph } from './editor/caption';
+import { FigureCaption, openBelow } from './FigureCaption';
 import { ValueChips } from './ValueChips';
-
-const Markdown = lazy(() => import('../../components/Markdown'));
 
 /** How far from the screen a chart starts to run, so it's often ready by the time it's scrolled to. */
 const nearMargin = '600px 0px';
@@ -21,7 +19,7 @@ interface Props {
   height: number;
   /** Called once, when the chart first comes near the screen. */
   onNear: (chartId: string) => void;
-  /** In place of the caption as it reads, such as the editor for it. */
+  /** While editing: the editor for its caption, or null while it has none. Reading, the caption shows as written. */
   caption?: ReactNode;
   /** Where its title goes, to open it in the chart editor, if it does. */
   to?: string;
@@ -31,8 +29,8 @@ interface Props {
 
 /**
  * A chart in a document: its title, the values fixed for it in words, the
- * chart, and its caption. Readers can't change the values: they're part of
- * what the document says.
+ * chart, and its caption, inside the chart's border. Readers can't change the
+ * values: they're part of what the document says.
  */
 export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Props) {
   const run = useAppSelector((s) => s.document.runs[chart.id]);
@@ -47,6 +45,7 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
   );
   const dispatch = useAppDispatch();
   const documentId = useAppSelector((s) => s.document.id);
+  const captioned = caption === undefined ? chart.caption !== '' : caption !== null;
 
   useEffect(() => {
     const element = box.current;
@@ -84,16 +83,16 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
       component="figure"
       ref={box}
       m={0}
-      // An empty caption being written floats under the chart itself, whatever is beside it.
       pos="relative"
       aria-label={chart.title}
       data-chart-id={chart.id}
+      data-captioned={captioned || undefined}
     >
       <Paper
         withBorder
         p="sm"
         h={height}
-        style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(captioned && openBelow) }}
       >
         <Text fw={600} size="sm" truncate="end" title={chart.title}>
           {to ? (
@@ -145,13 +144,11 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
           </Box>
         </Box>
       </Paper>
-      {caption ?? (chart.caption && (
-        <Text component="figcaption" size="sm" c="dimmed" mt="xs">
-          <Suspense fallback={chart.caption}>
-            <Markdown text={asOneParagraph(chart.caption)} inline />
-          </Suspense>
-        </Text>
-      ))}
+      {captioned && (
+        <FigureCaption text={chart.caption} paddedAbove>
+          {caption ?? undefined}
+        </FigureCaption>
+      )}
     </Box>
   );
 }

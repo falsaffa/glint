@@ -20,13 +20,26 @@ const image: Figure = {
 const show = (figure: Figure, store = createStore(), onRemove?: () => void) =>
   renderRoutes([{ path: '/', element: <ImageFigure figure={figure} height={null} onRemove={onRemove} /> }], '/', store);
 
-test('an image loads from Glint, described for those who can’t see it, with its caption', async () => {
-  show(image);
+test('an image loads from Glint, described for those who can’t see it, no larger than it is', () => {
+  show({ ...image, image: { ...image.image, caption: '' } });
   const img = screen.getByRole('img', { name: 'Stores on a map' });
   expect(img.getAttribute('src')).toBe('/images/i1');
   // No larger than it is, nor taller than 800px: 800 × 1600 / 1200.
   expect(img.style.width).toMatch(/^min\(100%, .*1066\.6+7?px\)$/);
-  expect(await screen.findByText('stores')).toBeTruthy();
+  expect(document.querySelector('figcaption')).toBeNull();
+});
+
+test('a caption is inside a frame around the image, as wide as the image', async () => {
+  show(image);
+  const img = screen.getByRole('img', { name: 'Stores on a map' });
+  const figure = img.closest('figure')!;
+  expect(figure.getAttribute('data-captioned')).toBe('true');
+  expect(figure.style.width).toMatch(/^min\(100%, .*1066\.6+7?px\)$/);
+  expect(img.style.width).toBe('100%');
+  const caption = figure.querySelector('figcaption')!;
+  expect(caption.parentElement).toBe(figure);
+  expect(caption.style.borderTopWidth).toBe('0px');
+  expect((await screen.findByText('stores')).closest('figcaption')).toBe(caption);
 });
 
 test('an image that doesn’t load says whether it’s gone, keeping its description', async () => {

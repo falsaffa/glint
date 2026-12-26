@@ -169,6 +169,38 @@ test('images let go below the text go at the end of the document, which a line s
   ]);
 });
 
+test('an image’s caption is inside a frame around it, as wide as the image', async ({ page, data, request }) => {
+  await travel(request, 'through Glint');
+  const document = await makeDocument(request, data, 'Framed');
+  const image = await upload(request, document.id, png('small.png', 300, 200));
+  const { version } = (
+    await call<{ document: { version: string } }>(request, 'DocumentService/GetDocument', { id: document.id })
+  ).document;
+  await call(request, 'DocumentService/UpdateDocument', {
+    id: document.id,
+    version,
+    input: { name: 'Framed', blocks: [{ row: { height: 360, split: 6, figures: [{ image: { id: image.id, description: 'A small one', caption: 'Smaller than the *text*' } }] } }] },
+  });
+  await page.goto(`/documents/${document.id}`);
+  const img = page.getByRole('img', { name: 'A small one' });
+  await expect.poll(() => loaded(img)).toBe(true);
+  const figure = page.locator('figure', { has: img });
+  const caption = figure.locator('figcaption');
+  await expect(caption.locator('em')).toHaveText('text');
+  // The frame hugs the image, which is narrower than the text, and the caption is the frame's bottom.
+  const [frame, picture, words] = (await Promise.all([figure, img, caption].map((l) => l.boundingBox()))) as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }[];
+  expect(Math.round(frame!.width)).toBe(300);
+  expect(words!.x).toBe(frame!.x);
+  expect(words!.width).toBe(frame!.width);
+  expect(Math.round(picture!.width)).toBe(298);
+  expect(Math.abs(words!.y - (picture!.y + picture!.height))).toBeLessThan(1);
+});
+
 test('an image is shown only to those who can open its document, and not once it’s taken out', async ({
   page,
   data,

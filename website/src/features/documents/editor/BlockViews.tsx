@@ -3,7 +3,8 @@ import type { Editor } from '@tiptap/core';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { use, useState, type ReactNode } from 'react';
 
-import { AddBesideIcon, DuplicateIcon, GripIcon, PencilIcon, TrashIcon } from '../../../components/icons';
+import { AddBesideIcon, CaptionIcon, DuplicateIcon, GripIcon, PencilIcon, TrashIcon } from '../../../components/icons';
+import { ToggleIconButton } from '../../../components/ToggleIconButton';
 import { useAppSelector } from '../../../store';
 import {
   figureId,
@@ -179,8 +180,8 @@ function MoveItems({ editor, at, row, index }: { editor: Editor; at: At; row: Ro
 
 /**
  * A figure's tools, over its top right corner while it's pointed at or
- * selected: Edit for a chart, Add beside when the row has room, Duplicate,
- * and Remove, then the handle that moves it. The handle drags the figure
+ * selected: Edit for a chart, Add beside when the row has room, Caption,
+ * Duplicate, and Remove, then the handle that moves it. The handle drags the figure
  * above or below another block, or beside one in a row with room. Its arrow
  * keys move the row, and clicking it offers the other ways to move, and for
  * an image, its description, and Wide when it's alone in its row.
@@ -191,12 +192,17 @@ function FigureTools({
   row,
   index,
   onDescribe,
+  captioned,
+  onCaption,
 }: {
   editor: Editor;
   at: At;
   row: RowBlock;
   index: number;
   onDescribe: () => void;
+  /** Whether it has a caption, which Caption turns on and off. */
+  captioned: boolean;
+  onCaption: (on: boolean) => void;
 }) {
   const actions = use(ChartActionsContext);
   const figure = row.figures[index]!;
@@ -240,6 +246,15 @@ function FigureTools({
             </Menu.Dropdown>
           </Menu>
         )}
+        <ToggleIconButton
+          label="Caption"
+          name={`Caption for ${title}`}
+          on={captioned}
+          onChange={onCaption}
+          icon={<CaptionIcon size={14} />}
+          color="gray"
+          size="sm"
+        />
         {tool('Duplicate', <DuplicateIcon size={14} />, withPos((p) => duplicateFigure(editor, p, index)))}
         {tool('Remove', <TrashIcon size={14} />, withPos((p) => removeFigure(editor, p, index)), 'red')}
         <Menu position="bottom-end" returnFocus={false}>
@@ -336,6 +351,41 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
   const uploads = useAppSelector((s) => s.document.uploads);
   /** The image whose description is being written, by its place in the row. */
   const [describing, setDescribing] = useState<number | null>(null);
+  /**
+   * Figures whose caption was turned on but has nothing in it yet, by id, and
+   * the one to write in at once. A caption with words in it is on anyway.
+   */
+  const [opened, setOpened] = useState<{ ids: ReadonlySet<string>; writing: string | null }>({
+    ids: new Set(),
+    writing: null,
+  });
+  const captionOf = (index: number) => {
+    const figure = row.figures[index]!;
+    return figure.kind === 'chart' ? figure.chart.caption : figure.image.caption;
+  };
+  const captioned = (index: number) => captionOf(index) !== '' || opened.ids.has(figureId(row.figures[index]!));
+  const setCaption = (index: number, caption: string, options?: { typing: boolean }) => {
+    const figure = row.figures[index]!;
+    withPos((pos) =>
+      figure.kind === 'chart'
+        ? changeChart(editor, pos, figure.chart.id, { caption }, options)
+        : changeImage(editor, pos, index, { caption }, options),
+    );
+  };
+  /** On, it's ready to write. Off, its words go, in a step of their own, which Undo brings back. */
+  const turnCaption = (index: number, on: boolean) => {
+    const id = figureId(row.figures[index]!);
+    const ids = new Set(opened.ids);
+    if (on) {
+      ids.add(id);
+    } else {
+      ids.delete(id);
+      if (captionOf(index) !== '') {
+        setCaption(index, '', { typing: false });
+      }
+    }
+    setOpened({ ids, writing: on ? id : null });
+  };
   const at = () => {
     const pos = getPos();
     return typeof pos === 'number' ? pos : null;
@@ -350,24 +400,25 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
   const edit: RowEditing = {
     onSplit: (split) => withPos((pos) => changeRow(editor, pos, (r) => ({ ...r, split }))),
     onHeight: (height) => withPos((pos) => changeRow(editor, pos, (r) => ({ ...r, height }))),
-    caption: (index) => {
-      const figure = row.figures[index]!;
-      return (
+    caption: (index) =>
+      captioned(index) ? (
         <CaptionEditor
           documentId={actions.documentId}
-          caption={figure.kind === 'chart' ? figure.chart.caption : figure.image.caption}
-          onChange={(caption) =>
-            withPos((pos) =>
-              figure.kind === 'chart'
-                ? changeChart(editor, pos, figure.chart.id, { caption })
-                : changeImage(editor, pos, index, { caption }),
-            )
-          }
+          caption={captionOf(index)}
+          autoFocus={opened.writing === figureId(row.figures[index]!)}
+          onChange={(caption) => setCaption(index, caption)}
         />
-      );
-    },
+      ) : null,
     tools: (index) => (
-      <FigureTools editor={editor} at={at} row={row} index={index} onDescribe={() => setDescribing(index)} />
+      <FigureTools
+        editor={editor}
+        at={at}
+        row={row}
+        index={index}
+        onDescribe={() => setDescribing(index)}
+        captioned={captioned(index)}
+        onCaption={(on) => turnCaption(index, on)}
+      />
     ),
     // Each value chosen is a step of its own, which Undo takes back.
     onValues: (index, fixedValues) => {

@@ -834,7 +834,7 @@ test('two charts share a row, its split and height change by dragging or with th
   const byRegion = page.getByRole('figure', { name: 'By region' });
   await expectDrawn(byRegion.getByRole('img'), barColor);
 
-  // A chart's tools are on its top right: Edit, Add beside, Duplicate, Remove, and the one handle that moves it.
+  // A chart's tools are on its top right: Edit, Add beside, Caption, Duplicate, Remove, and the one handle that moves it.
   await byRegion.hover();
   const tools = page.locator('.glint-figure', { has: byRegion }).locator('.glint-figure-tools').getByRole('button');
   await expect
@@ -842,6 +842,7 @@ test('two charts share a row, its split and height change by dragging or with th
     .toEqual([
     'Edit By region',
     'Add beside By region',
+    'Caption for By region',
     'Duplicate By region',
     'Remove By region',
     'Move By region',
@@ -888,10 +889,11 @@ test('two charts share a row, its split and height change by dragging or with th
   await expect(edge).toHaveAttribute('aria-valuenow', '320');
   await expect.poll(async () => Math.round((await byMonth.boundingBox())!.height)).toBe(320);
 
-  // A caption is written under its chart, with only what a caption holds.
+  // A caption is turned on from the chart's tools, and written under it, with only what a caption holds.
   await byMonth.hover();
+  await page.getByRole('button', { name: 'Caption for By month' }).click();
   const caption = byMonth.getByRole('textbox', { name: 'Caption' });
-  await caption.click();
+  await expect(caption).toBeFocused();
   await page.keyboard.type('Most came from **Leeds**.');
   await expect(caption.locator('strong')).toHaveText('Leeds');
   await page.keyboard.press('Enter');
@@ -954,6 +956,75 @@ test('two charts share a row, its split and height change by dragging or with th
   expect(rows[1]!.figures[0]!.chart.caption).toBe('Most came from **Leeds**.');
   await expect(byMonth.locator('figcaption strong')).toHaveText('Leeds');
   await expect(byRegion.locator('figcaption')).toHaveCount(0);
+});
+
+test('a caption is turned on and off from its figure’s tools, and reads inside the figure’s border', async ({
+  page,
+  data,
+  request,
+}) => {
+  const document = await makeDocument(request, data, 'Captions', {
+    blocks: [row(chart(data, 'By region', samples.bars, { caption: 'Most in the **North**.' })), row(chart(data, 'By month', samples.line))],
+  });
+  await page.goto(`/documents/${document.id}`);
+  const byRegion = page.getByRole('figure', { name: 'By region' });
+  const byMonth = page.getByRole('figure', { name: 'By month' });
+
+  // Read, the caption is inside the chart's border, which runs on around it.
+  const box = byRegion.locator('.mantine-Paper-root').first();
+  const caption = byRegion.locator('figcaption');
+  await expect(caption.locator('strong')).toHaveText('North');
+  const [above, below] = await placesOf([box, caption]);
+  expect(below!.x).toBe(above!.x);
+  expect(below!.width).toBe(above!.width);
+  expect(Math.abs(below!.y - (above!.y + above!.height))).toBeLessThan(1);
+  const edges = await Promise.all(
+    [box, caption].map((l) =>
+      l.evaluate((e) => {
+        const style = getComputedStyle(e);
+        return { color: style.borderLeftColor, top: style.borderTopWidth, bottom: style.borderBottomWidth };
+      }),
+    ),
+  );
+  expect(edges[1]!.color).toBe(edges[0]!.color);
+  expect(edges[0]!.bottom).toBe('0px');
+  expect(edges[1]!.top).toBe('0px');
+  await expect(byMonth.locator('figcaption')).toHaveCount(0);
+
+  // Editing, each chart's Caption says whether it has one.
+  await edit(page);
+  await byRegion.hover();
+  const regionCaption = page.getByRole('button', { name: 'Caption for By region' });
+  await expect(regionCaption).toHaveAttribute('aria-pressed', 'true');
+  await byMonth.hover();
+  const monthCaption = page.getByRole('button', { name: 'Caption for By month' });
+  await expect(monthCaption).toHaveAttribute('aria-pressed', 'false');
+  await expect(byMonth.getByRole('textbox', { name: 'Caption' })).toHaveCount(0);
+
+  // On, it's ready to write in, inside the border.
+  await monthCaption.click();
+  await expect(monthCaption).toHaveAttribute('aria-pressed', 'true');
+  await expect(byMonth.getByRole('textbox', { name: 'Caption' })).toBeFocused();
+  await page.keyboard.type('Rising since **May**.');
+  await expect(byMonth.locator('figcaption').getByRole('textbox', { name: 'Caption' })).toBeVisible();
+
+  // Off, its words go, and Undo brings them back.
+  await byRegion.hover();
+  await regionCaption.click();
+  await expect(byRegion.getByRole('textbox', { name: 'Caption' })).toHaveCount(0);
+  await expect(byRegion.locator('figcaption')).toHaveCount(0);
+  await page.locator('.glint-editor-bar').getByRole('button', { name: 'Undo' }).click();
+  await expect(byRegion.getByRole('textbox', { name: 'Caption' }).locator('strong')).toHaveText('North');
+  await regionCaption.click();
+  await expect(byRegion.locator('figcaption')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const { blocks } = await blocksOf(request, document.id);
+  const captions = blocks.map((b) => (b.row!.figures[0]!.chart as { caption?: string }).caption ?? '');
+  expect(captions).toEqual(['', 'Rising since **May**.']);
+  await expect(byRegion.locator('figcaption')).toHaveCount(0);
+  await expect(byMonth.locator('figcaption strong')).toHaveText('May');
 });
 
 test('a chart on the Query page, or a dashboard’s opened chart, is added to a document with the values its filters have there', async ({
