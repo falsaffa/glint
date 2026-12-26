@@ -111,8 +111,8 @@ export function SuggestionPage() {
         <Group>
           {isAdmin && (
             <>
-              <Button color={removes ? 'red' : undefined} loading={busy === 'approve'} onClick={() => void act('approve')}>
-                {removes ? 'Approve and remove' : 'Approve'}
+              <Button loading={busy === 'approve'} onClick={() => void act('approve')}>
+                {removes ? 'Approve and archive' : 'Approve'}
               </Button>
               {!removes && (
                 <Button component={Link} to={`${suggestionPath(suggestionId)}/edit`} variant="default">

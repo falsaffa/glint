@@ -296,7 +296,7 @@ type SuggestContextRequest struct {
 	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	// All that the entry should say, not only what changes.
 	Input *ContextInput `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
-	// Removes the entry, instead of input.
+	// Archives the entry, instead of input.
 	Remove bool `protobuf:"varint,4,opt,name=remove,proto3" json:"remove,omitempty"`
 	// Why, for the admins who decide, such as what the user said, and the charts
 	// it came from.
@@ -935,7 +935,7 @@ func (x *ApproveSuggestionRequest) GetInput() *ContextInput {
 
 type ApproveSuggestionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The entry. Empty if it was removed.
+	// The entry, which is archived if the suggestion was to remove it.
 	EntryId       string `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

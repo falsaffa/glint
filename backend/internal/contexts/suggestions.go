@@ -185,8 +185,8 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 			sug.Kind, sug.EntryID, sug.Version, content, sug.Reason, sug.App, by.ID, sug.FromID).Scan(&id); err != nil {
 			return err
 		}
-		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "removing"}[sug.Kind]
-		toDo := map[SuggestionKind]string{Add: "To add it", Change: "To change it", Remove: "To remove it"}[sug.Kind]
+		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "archiving"}[sug.Kind]
+		toDo := map[SuggestionKind]string{Add: "To add it", Change: "To change it", Remove: "To archive it"}[sug.Kind]
 		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTED, aboutEntry(sug.EntryID, name), "", toDo); err != nil {
 			return err
 		}
@@ -201,14 +201,14 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 
 // Approve does what a suggestion says, with content in place of its own, and
 // tells whoever made it. version is what the entry was when the admin looked,
-// or 0 for a new one. It returns the entry's ID, or none if it was removed.
+// or 0 for a new one. It returns the entry's ID.
 func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version int64, content Content, edited bool) (entryID string, err error) {
 	err = s.locked(ctx, func(tx pgx.Tx) error {
 		sug, err := takeOpen(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		as := saving{userID: by.ID, reason: sug.Reason, suggestedBy: sug.SuggesterID, app: sug.App, detail: sug.from()}
+		as := saving{userID: by.ID, actor: by, reason: sug.Reason, suggestedBy: sug.SuggesterID, app: sug.App, detail: sug.from()}
 		title, target := "", notify.Target{Kind: notify.Context}
 		switch sug.Kind {
 		case Add:
@@ -229,28 +229,29 @@ func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version
 			if err := lockVersion(ctx, tx, "", sug.EntryID, version); err != nil {
 				return err
 			}
-			title = "removed " + sug.Name + ", as you suggested"
-			// The suggestion goes with the entry.
-			if err := remove(ctx, tx, by, sug.EntryID, &sug); err != nil {
+			if err := archive(ctx, tx, as, sug.EntryID, &sug); err != nil {
 				return err
 			}
+			entryID = sug.EntryID
+			title, target.ID = "archived "+sug.Name+", as you suggested", entryID
 		}
-		if sug.Kind != Remove {
-			if _, err := tx.Exec(ctx, `
-				UPDATE context_suggestions SET status = 'approved', entry_id = $2, decided_by = $3, decided_at = now() WHERE id = $1`,
-				id, entryID, by.ID); err != nil {
-				return err
-			}
+		if _, err := tx.Exec(ctx, `
+			UPDATE context_suggestions SET status = 'approved', entry_id = $2, decided_by = $3, decided_at = now() WHERE id = $1`,
+			id, entryID, by.ID); err != nil {
+			return err
 		}
 		var details []string
 		if edited {
 			details = append(details, "With some changes.")
 		}
 		if sug.FromID != "" {
-			if _, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id = $2`, sug.FromID, sug.SuggesterID); err != nil {
+			archived, err := archiveShared(ctx, tx, by.ID, sug.SuggesterID, sug.FromID)
+			if err != nil {
 				return err
 			}
-			details = append(details, ownRemoved)
+			if archived {
+				details = append(details, ownRemoved)
+			}
 		}
 		return notify.One(ctx, tx, by, sug.SuggesterID, notify.Event{Title: by.Name + " " + title, Detail: strings.Join(details, " "), Target: target})
 	})
@@ -331,7 +332,7 @@ func (s *Store) ChartsOn(ctx context.Context, connectionID string, each func(cha
 			FROM dashboard_charts c JOIN dashboards d ON d.id = c.dashboard_id WHERE c.connection_id = $1
 		UNION ALL
 		SELECT 'context', e.id::text, e.name, '', '', c.sql
-			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1 AND e.owner_id IS NULL
+			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1 AND e.owner_id IS NULL AND e.archived_at IS NULL
 		ORDER BY 1, 4, 3, 2`, connectionID)
 	if err != nil {
 		return err

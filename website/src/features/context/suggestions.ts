@@ -6,7 +6,7 @@ export const suggestionPath = (id: string) => `/context/suggestions/${id}`;
 
 /** What a suggestion would do, such as "Change Customer". */
 export const whatItDoes = ({ kind, name }: Pick<Suggestion, 'kind' | 'name'>) =>
-  `${kind === SuggestionKind.ADD ? 'Add' : kind === SuggestionKind.REMOVE ? 'Remove' : 'Change'} ${name}`;
+  `${kind === SuggestionKind.ADD ? 'Add' : kind === SuggestionKind.REMOVE ? 'Archive' : 'Change'} ${name}`;
 
 /** Whose idea something was, such as "Ben, through Claude". */
 export function whose({ suggestedBy, app, mine = false }: Pick<Suggestion, 'suggestedBy' | 'app'> & { mine?: boolean }) {

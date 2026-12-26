@@ -436,7 +436,8 @@ func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 	err := s.pool.QueryRow(ctx, `
 		SELECT (SELECT count(*) FROM charts WHERE connection_id = $1)
 			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)
-			+ (SELECT count(*) FROM context_charts WHERE connection_id = $1)`, connectionID).Scan(&n)
+			+ (SELECT count(*) FROM context_charts c JOIN context_entries e ON e.id = c.entry_id
+				WHERE c.connection_id = $1 AND e.archived_at IS NULL)`, connectionID).Scan(&n)
 	return n, err
 }
 

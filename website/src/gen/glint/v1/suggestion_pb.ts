@@ -142,7 +142,7 @@ export type SuggestContextRequest = Message<"glint.v1.SuggestContextRequest"> & 
   input?: ContextInput | undefined;
 
   /**
-   * Removes the entry, instead of input.
+   * Archives the entry, instead of input.
    *
    * @generated from field: bool remove = 4;
    */
@@ -433,7 +433,7 @@ export const ApproveSuggestionRequestSchema: GenMessage<ApproveSuggestionRequest
  */
 export type ApproveSuggestionResponse = Message<"glint.v1.ApproveSuggestionResponse"> & {
   /**
-   * The entry. Empty if it was removed.
+   * The entry, which is archived if the suggestion was to remove it.
    *
    * @generated from field: string entry_id = 1;
    */

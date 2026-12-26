@@ -176,20 +176,30 @@ func TestSuggestingAndDeciding(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 
-	// Remove. Someone else's suggestion goes with it, and they're told.
-	f.mustSuggest(f.vera, changed(churn, func(in *glintv1.ContextInput) { in.Meaning = "Something else." }))
+	// Remove. It's archived, someone else's suggestion is closed, and they're told.
+	veras := f.mustSuggest(f.vera, changed(churn, func(in *glintv1.ContextInput) { in.Meaning = "Something else." }))
 	id = f.mustSuggest(f.ben, &glintv1.SuggestContextRequest{Id: entryID, Version: 1, Remove: true})
 	if got := f.suggestion(f.ada, id); got.Input != nil || got.Entry.Entry.Name != "Churn" || got.Suggestion.Name != "Churn" {
 		t.Errorf("got %v", got)
 	}
-	if gone, err := f.approve(id, 1, nil); err != nil || gone != "" {
-		t.Fatalf("got %q, %v", gone, err)
+	if archived, err := f.approve(id, 1, nil); err != nil || archived != entryID {
+		t.Fatalf("got %q, %v", archived, err)
 	}
-	if got := f.told(f.ben); got != "Ada removed Churn, as you suggested" {
+	if got := f.told(f.ben); got != "Ada archived Churn, as you suggested" {
 		t.Errorf("got %q", got)
 	}
-	if got := f.told(f.vera); got != "Ada deleted Churn: Your suggestion about it went too." {
+	if got := f.told(f.vera); got != "Ada archived Churn: Your suggestion about it was closed." {
 		t.Errorf("got %q", got)
+	}
+	if got := f.suggestion(f.vera, veras).Suggestion; got.Status != declined || got.Answer != "The entry was archived." {
+		t.Errorf("got %v", got)
+	}
+	if got := f.suggestion(f.ben, id); got.Suggestion.Status != glintv1.SuggestionStatus_SUGGESTION_STATUS_APPROVED || got.Entry.ArchivedBy != "Ada" {
+		t.Errorf("got %v", got)
+	}
+	latest := f.versions(f.ben, entryID)[0]
+	if latest.Event != archived || latest.SuggestedBy != "Ben" || latest.SavedBy != "Ada" || latest.Reason != "Someone who canceled isn't a customer either." {
+		t.Errorf("got %v", latest)
 	}
 }
 

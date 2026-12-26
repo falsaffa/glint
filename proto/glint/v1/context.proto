@@ -26,7 +26,8 @@ service ContextService {
   rpc GetContext(GetContextRequest) returns (GetContextResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListContext returns every entry of the organization's, and the caller's own.
+  // ListContext returns every entry of the organization's, and the caller's own,
+  // with those that were archived apart.
   rpc ListContext(ListContextRequest) returns (ListContextResponse) {
     option (mcp) = {hidden_because: "It's for the website's page. AI apps get the names with ListConnections, and look up the rest."};
   }
@@ -38,10 +39,21 @@ service ContextService {
   rpc UpdateContext(UpdateContextRequest) returns (UpdateContextResponse) {
     option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
   }
-  // DeleteContext deletes an entry of the organization's, and its history. For
-  // admins.
-  rpc DeleteContext(DeleteContextRequest) returns (DeleteContextResponse) {
+  // ArchiveContext takes an entry out of use, and keeps its history. The
+  // organization's are for admins, and someone's own for them.
+  rpc ArchiveContext(ArchiveContextRequest) returns (ArchiveContextResponse) {
+    option (mcp) = {hidden_because: "AI apps suggest removing the organization's entries, and have ForgetContext for the user's own."};
+  }
+  // RestoreContext puts an archived entry back as it was. The organization's are
+  // for admins, and someone's own for them.
+  rpc RestoreContext(RestoreContextRequest) returns (RestoreContextResponse) {
     option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+  }
+  // DeleteContext deletes an entry for good, and its history. The website asks
+  // for it only once an entry is archived. The organization's are for admins,
+  // and someone's own for them.
+  rpc DeleteContext(DeleteContextRequest) returns (DeleteContextResponse) {
+    option (mcp) = {hidden_because: "It can't be undone, so only a person does it, on the website."};
   }
   // SaveContext adds or changes an entry of the user's own, which only they and
   // their AI apps use. Use it when the user explains what something means,
@@ -54,7 +66,9 @@ service ContextService {
       permission: MCP_PERMISSION_REMEMBER
     };
   }
-  // ForgetContext deletes an entry of the user's own, and its history.
+  // ForgetContext archives an entry of the user's own, so that nothing uses it.
+  // Its history is kept. Only the user can restore it or delete it for good, on
+  // Glint's website, so tell them if they want it gone.
   rpc ForgetContext(ForgetContextRequest) returns (ForgetContextResponse) {
     option (mcp) = {
       effect: MCP_EFFECT_CHANGES
@@ -177,6 +191,10 @@ message ContextEntry {
   // For a person's own, the organization's entry by the same name, which is used
   // instead of it wherever both apply.
   string overruled_by = 12;
+  // When it was archived. Unset while it's in use.
+  google.protobuf.Timestamp archived_at = 13;
+  // Who archived it. Empty if they're gone.
+  string archived_by = 14;
 }
 
 // ContextSummary is an entry without its SQL.
@@ -203,6 +221,10 @@ message ContextSummary {
   // For a person's own, the ID of the organization's entry by the same name,
   // which is used instead of it wherever both apply.
   string overruled_by = 14;
+  // When it was archived. Unset while it's in use.
+  google.protobuf.Timestamp archived_at = 15;
+  // Who archived it. Empty if they're gone.
+  string archived_by = 16;
 }
 
 // ContextOverview is what to know about the organization before querying.
@@ -295,8 +317,10 @@ message ListContextRequest {
 message ListContextResponse {
   // By name.
   repeated ContextSummary entries = 1;
-  // The names of the connections in the entries above.
+  // The names of the connections in the entries here.
   repeated ContextConnection connections = 2;
+  // The organization's and the caller's own that were archived, the latest first.
+  repeated ContextSummary archived = 3;
 }
 
 message CreateContextRequest {
@@ -323,6 +347,20 @@ message UpdateContextRequest {
 message UpdateContextResponse {
   ContextEntry entry = 1;
 }
+
+message ArchiveContextRequest {
+  string id = 1;
+  // Why, for the history. Optional.
+  string reason = 2;
+}
+
+message ArchiveContextResponse {}
+
+message RestoreContextRequest {
+  string id = 1;
+}
+
+message RestoreContextResponse {}
 
 message DeleteContextRequest {
   string id = 1;
@@ -360,6 +398,14 @@ message ListContextVersionsRequest {
   string id = 1;
 }
 
+// ContextEvent is what a version was saved for.
+enum ContextEvent {
+  // The entry was added or changed.
+  CONTEXT_EVENT_UNSPECIFIED = 0;
+  CONTEXT_EVENT_ARCHIVED = 1;
+  CONTEXT_EVENT_RESTORED = 2;
+}
+
 message ContextVersion {
   int64 version = 1;
   // As it was saved, without SQL for connections that the caller can't query.
@@ -372,6 +418,7 @@ message ContextVersion {
   string suggested_by = 6;
   // The AI app it came through. Empty for the website.
   string app = 7;
+  ContextEvent event = 8;
 }
 
 message ListContextVersionsResponse {

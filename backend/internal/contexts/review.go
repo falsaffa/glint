@@ -170,7 +170,7 @@ func (s *Service) GetSuggestion(ctx context.Context, req *connect.Request[glintv
 		shown = append(shown, Entry{Content: sug.Content})
 	}
 	if sug.EntryID != "" {
-		now, err := s.get(ctx, sug.EntryID)
+		now, err := s.getAny(ctx, sug.EntryID)
 		if err != nil {
 			return nil, fail(action, err)
 		}

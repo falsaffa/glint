@@ -107,7 +107,7 @@ message SuggestContextRequest {
   int64 version = 2;
   // All that the entry should say, not only what changes.
   ContextInput input = 3;
-  // Removes the entry, instead of input.
+  // Archives the entry, instead of input.
   bool remove = 4;
   // Why, for the admins who decide, such as what the user said, and the charts
   // it came from.
@@ -183,7 +183,7 @@ message ApproveSuggestionRequest {
 }
 
 message ApproveSuggestionResponse {
-  // The entry. Empty if it was removed.
+  // The entry, which is archived if the suggestion was to remove it.
   string entry_id = 1;
 }
 

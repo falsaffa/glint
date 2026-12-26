@@ -84,10 +84,60 @@ test('an admin defines a word on the Context page, and AI apps then use it', asy
   await expect(history.getByText('“Fewer words”')).toBeVisible();
   await expect(history.getByText('It was: An order that counts, which is one from the North.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete entry' }).click();
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
   await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+});
+
+test('an archived entry isn’t used by AI apps until it’s restored, and can be deleted for good', async ({ page, request }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true });
+  const word = madeUpWord();
+  const isDefined = async () => {
+    const { found } = JSON.parse((await app.callTool('find_context', { words: [word] })).content[0]!.text) as { found: { not_defined?: boolean }[] };
+    return !found[0]!.not_defined;
+  };
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: word, meaning: 'A customer who left.', everywhere: true };
+  const { entry } = await call<{ entry: { id: string } }>(request, 'ContextService/CreateContext', { input });
+  expect(await isDefined()).toBe(true);
+
+  await page.goto(`/context/${entry.id}`);
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Why' }).fill('Nobody says it');
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  expect(await isDefined()).toBe(false);
+
+  // Its history is still there, and it comes back as it was.
+  const openArchived = async (show = 'organization') => {
+    await page.goto(`/context?show=${show}`);
+    await page.getByRole('button', { name: /^See archived/ }).click();
+    await page.getByRole('table', { name: 'Archived' }).getByRole('link', { name: word }).click();
+  };
+  await openArchived();
+  await expect(page.getByRole('alert')).toContainText('Archived by');
+  await expect(page.getByLabel('History')).toContainText('“Nobody says it”');
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByLabel('History')).toContainText('Restored it');
+  expect(await isDefined()).toBe(true);
+
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await openArchived();
+  await page.getByRole('button', { name: 'Delete for good' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete for good' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+
+  // One's own is archived too, when an app forgets it.
+  const saved = await app.callTool('save_context', { input, confirmed: true });
+  const own = (JSON.parse(saved.content[0]!.text) as { entry: { id: string } }).entry;
+  await app.callTool('forget_context', { id: own.id });
+  expect(await isDefined()).toBe(false);
+  await openArchived('mine');
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
 });
 
 test('a metric keeps its own copy of a chart, which everyone can find by its words', async ({

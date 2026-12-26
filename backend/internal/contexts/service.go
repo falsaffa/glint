@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -115,6 +116,13 @@ var statuses = map[Status]glintv1.ContextStatus{
 	Approved: glintv1.ContextStatus_CONTEXT_STATUS_APPROVED,
 }
 
+func timeToProto(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
+}
+
 // overruledBy is the ID of the organization's entry that's used instead, if any.
 func (e Entry) overruledBy() string {
 	if len(e.overrulers) == 0 {
@@ -129,6 +137,7 @@ func (v viewer) entry(e Entry) *glintv1.ContextEntry {
 		Id: e.ID, Entry: content, NeedsAttention: v.needsAttention(e), Version: e.Version,
 		UpdatedBy: e.UpdatedBy, UpdatedAt: timestamppb.New(e.UpdatedAt), MoreHidden: hidden, ChangeSuggested: e.Suggested,
 		Status: statuses[e.Status], Owner: e.Owner, Mine: e.OwnerID == v.userID, OverruledBy: e.overruledBy(),
+		ArchivedAt: timeToProto(e.ArchivedAt), ArchivedBy: e.ArchivedBy,
 	}
 }
 
@@ -137,6 +146,7 @@ func (v viewer) summary(e Entry) *glintv1.ContextSummary {
 		Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, OtherNames: e.OtherNames, Meaning: e.Meaning,
 		Everywhere: e.Everywhere, ConnectionIds: e.Connections, NeedsAttention: v.needsAttention(e),
 		ChangeSuggested: e.Suggested, Status: statuses[e.Status], Owner: e.Owner, Mine: e.OwnerID == v.userID, OverruledBy: e.overruledBy(),
+		ArchivedAt: timeToProto(e.ArchivedAt), ArchivedBy: e.ArchivedBy,
 	}
 	for _, seg := range e.Segments {
 		if seg.ConnectionID != "" {
@@ -272,7 +282,10 @@ func (s *Service) GetContext(ctx context.Context, req *connect.Request[glintv1.G
 		return nil, fail(action, err)
 	}
 	ids := slices.DeleteFunc(slices.Clone(req.Msg.Ids), func(id string) bool { return uuid.Validate(id) != nil })
-	list, err := s.Store.Get(ctx, reader(ctx), ids...)
+	by := reader(ctx)
+	// An archived entry's page still opens. AI apps don't get one.
+	by.Archived = !auth.FromApp(ctx)
+	list, err := s.Store.Get(ctx, by, ids...)
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -296,13 +309,24 @@ func (s *Service) ListContext(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail(action, err)
 	}
+	by.Archived = true
 	list, err := s.Store.List(ctx, by)
 	if err != nil {
 		return nil, fail(action, err)
 	}
 	res := &glintv1.ListContextResponse{Connections: v.connections(list)}
+	var archived []Entry
 	for _, e := range list {
-		res.Entries = append(res.Entries, v.summary(e))
+		switch {
+		case e.ArchivedAt == nil:
+			res.Entries = append(res.Entries, v.summary(e))
+		case e.OwnerID == "" || e.OwnerID == v.userID:
+			archived = append(archived, e)
+		}
+	}
+	slices.SortStableFunc(archived, func(a, b Entry) int { return b.ArchivedAt.Compare(*a.ArchivedAt) })
+	for _, e := range archived {
+		res.Archived = append(res.Archived, v.summary(e))
 	}
 	return connect.NewResponse(res), nil
 }
@@ -399,17 +423,6 @@ func (s *Service) SaveContext(ctx context.Context, req *connect.Request[glintv1.
 	return connect.NewResponse(&glintv1.SaveContextResponse{Entry: entry, Url: s.BaseURL.JoinPath("context", entry.Id).String()}), nil
 }
 
-func (s *Service) ForgetContext(ctx context.Context, req *connect.Request[glintv1.ForgetContextRequest]) (*connect.Response[glintv1.ForgetContextResponse], error) {
-	old, err := s.ownEntry(ctx, req.Msg.Id)
-	if err == nil {
-		err = s.Store.Forget(ctx, old.OwnerID, old.ID)
-	}
-	if err != nil {
-		return nil, fail("forget context", err)
-	}
-	return connect.NewResponse(&glintv1.ForgetContextResponse{}), nil
-}
-
 // ownEntry is one that the user can change without asking an admin.
 func (s *Service) ownEntry(ctx context.Context, id string) (Entry, error) {
 	e, err := s.get(ctx, id)
@@ -472,11 +485,23 @@ func (s *Service) save(ctx context.Context, in *glintv1.ContextInput, old Conten
 	return v.entry(e), nil
 }
 
+// get is an entry in use, that the user can read.
 func (s *Service) get(ctx context.Context, id string) (Entry, error) {
+	return s.getAs(ctx, reader(ctx), id)
+}
+
+// getAny is an entry that the user can read, archived or not.
+func (s *Service) getAny(ctx context.Context, id string) (Entry, error) {
+	by := reader(ctx)
+	by.Archived = true
+	return s.getAs(ctx, by, id)
+}
+
+func (s *Service) getAs(ctx context.Context, by Reader, id string) (Entry, error) {
 	if uuid.Validate(id) != nil {
 		return Entry{}, ErrNotFound
 	}
-	list, err := s.Store.Get(ctx, reader(ctx), id)
+	list, err := s.Store.Get(ctx, by, id)
 	if err == nil && len(list) == 0 {
 		err = ErrNotFound
 	}
@@ -486,24 +511,9 @@ func (s *Service) get(ctx context.Context, id string) (Entry, error) {
 	return list[0], nil
 }
 
-func (s *Service) DeleteContext(ctx context.Context, req *connect.Request[glintv1.DeleteContextRequest]) (*connect.Response[glintv1.DeleteContextResponse], error) {
-	if err := auth.RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	if e, err := s.get(ctx, req.Msg.Id); err != nil {
-		return nil, fail("delete context", err)
-	} else if e.OwnerID != "" {
-		return nil, errNotTheirs
-	}
-	if err := s.Store.Delete(ctx, actor(ctx), req.Msg.Id); err != nil {
-		return nil, fail("delete context", err)
-	}
-	return connect.NewResponse(&glintv1.DeleteContextResponse{}), nil
-}
-
 func (s *Service) ListContextVersions(ctx context.Context, req *connect.Request[glintv1.ListContextVersionsRequest]) (*connect.Response[glintv1.ListContextVersionsResponse], error) {
 	const action = "list context versions"
-	if _, err := s.get(ctx, req.Msg.Id); err != nil {
+	if _, err := s.getAny(ctx, req.Msg.Id); err != nil {
 		return nil, fail(action, err)
 	}
 	v, err := s.viewer(ctx)
@@ -520,10 +530,14 @@ func (s *Service) ListContextVersions(ctx context.Context, req *connect.Request[
 		res.Versions = append(res.Versions, &glintv1.ContextVersion{
 			Version: version.Number, Entry: content, Reason: version.Reason,
 			SavedBy: version.SavedBy, SavedAt: timestamppb.New(version.SavedAt),
-			SuggestedBy: version.SuggestedBy, App: version.App,
+			SuggestedBy: version.SuggestedBy, App: version.App, Event: events[version.Event],
 		})
 	}
 	return connect.NewResponse(res), nil
+}
+
+var events = map[string]glintv1.ContextEvent{
+	"archived": glintv1.ContextEvent_CONTEXT_EVENT_ARCHIVED, "restored": glintv1.ContextEvent_CONTEXT_EVENT_RESTORED,
 }
 
 func (s *Service) CountSegment(ctx context.Context, req *connect.Request[glintv1.CountSegmentRequest]) (*connect.Response[glintv1.CountSegmentResponse], error) {
@@ -702,7 +716,9 @@ func fail(action string, err error) error {
 		}
 		return auth.Tell(connect.CodeAlreadyExists, fmt.Sprintf("“%s” is a name for “%s” already, where this would apply too. Change that entry, or choose other connections.", taken.Name, taken.By))
 	case errors.Is(err, ErrNotFound):
-		return auth.Tell(connect.CodeNotFound, "This entry doesn't exist any more.")
+		return auth.Tell(connect.CodeNotFound, "This entry doesn't exist any more. It may have been archived.")
+	case errors.Is(err, ErrInUse):
+		return auth.Tell(connect.CodeFailedPrecondition, "This entry was restored already.")
 	case errors.Is(err, ErrConflict):
 		return auth.Tell(connect.CodeAborted, "Someone else saved this entry since you opened it.")
 	case errors.Is(err, ErrNoSuggestion):
@@ -714,9 +730,9 @@ func fail(action string, err error) error {
 	case errors.Is(err, ErrNoConnection), errors.Is(err, connections.ErrNotFound):
 		return auth.Tell(connect.CodeFailedPrecondition, "This database connection doesn't exist any more. Choose another.")
 	case errors.Is(err, ErrOwnFull):
-		return auth.Tell(connect.CodeFailedPrecondition, "You have 200 entries of your own, which is the most Glint keeps. Delete some that aren't needed.")
+		return auth.Tell(connect.CodeFailedPrecondition, "You have 200 entries of your own, which is the most Glint keeps. Archive some that aren't needed.")
 	case errors.Is(err, ErrFull):
-		return auth.Tell(connect.CodeFailedPrecondition, "There are 1,000 entries, which is the most Glint keeps. Delete some that aren't needed.")
+		return auth.Tell(connect.CodeFailedPrecondition, "There are 1,000 entries, which is the most Glint keeps. Archive some that aren't needed.")
 	case errors.Is(err, ErrUnstorable):
 		return invalid("Remove the null characters. Glint can't store them.")
 	case errors.Is(err, context.Canceled):

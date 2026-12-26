@@ -275,7 +275,7 @@ func TestSharingAnOwnEntry(t *testing.T) {
 		t.Errorf("got %v", e)
 	}
 	wantCode(t, f.forget(f.ben, guess.Id), connect.CodeNotFound, "")
-	if got := f.told(f.ben); got != "Ada added Churn, which you suggested: It's the organization's now, so your own was removed." {
+	if got := f.told(f.ben); got != "Ada added Churn, which you suggested: It's the organization's now, so your own was archived." {
 		t.Errorf("got %q", got)
 	}
 
@@ -285,7 +285,7 @@ func TestSharingAnOwnEntry(t *testing.T) {
 	if err != nil || res.Msg.Entry.Status != approved {
 		t.Fatalf("got %v, %v", res, err)
 	}
-	if got := f.told(f.vera); got != "Ada added your Lead for everyone: It's the organization's now, so your own was removed." {
+	if got := f.told(f.vera); got != "Ada added your Lead for everyone: It's the organization's now, so your own was archived." {
 		t.Errorf("got %q", got)
 	}
 	_, err = f.CreateContext(f.ada, connect.NewRequest(&glintv1.CreateContextRequest{Input: word("Other"), FromId: mine.Id}))
