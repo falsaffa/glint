@@ -344,6 +344,28 @@ export function CogIcon(props: IconProps) {
   );
 }
 
+/** An arrow going round, for getting the latest. */
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5" />
+      <path d="M20 4v4.5h-4.5" />
+    </Icon>
+  );
+}
+
+/** One dot joined to two others, for sharing something. */
+export function ShareIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="12" r="2.75" />
+      <circle cx="17.5" cy="5.5" r="2.75" />
+      <circle cx="17.5" cy="18.5" r="2.75" />
+      <path d="M8.4 10.6l6.7-3.7M8.4 13.4l6.7 3.7" />
+    </Icon>
+  );
+}
+
 /** Two people, for what's shared with the user. */
 export function SharedIcon(props: IconProps) {
   return (
