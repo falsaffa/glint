@@ -1027,6 +1027,50 @@ test('a caption is turned on and off from its figure’s tools, and reads inside
   await expect(byMonth.locator('figcaption strong')).toHaveText('May');
 });
 
+test('a caption shows where it’s being written and what’s selected in it, though its row is selected', async ({
+  page,
+  data,
+  request,
+}) => {
+  const document = await makeDocument(request, data, 'Cursor', {
+    blocks: [row(chart(data, 'By region', samples.bars, { caption: 'Most in the North.' }), chart(data, 'By month', samples.line))],
+  });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  /** The caret's color and the selection's, in a caption: transparent ones can't be seen. */
+  const seen = (caption: Locator) =>
+    caption.evaluate((e) => ({
+      caret: getComputedStyle(e).caretColor,
+      selection: getComputedStyle(e.querySelector('p')!, '::selection').backgroundColor,
+    }));
+  const hidden = 'rgba(0, 0, 0, 0)';
+
+  // Turned on, it's written in while its row is selected.
+  const byMonth = page.getByRole('figure', { name: 'By month' });
+  await byMonth.hover();
+  await page.getByRole('button', { name: 'Caption for By month' }).click();
+  await expect(page.locator('.ProseMirror-selectednode [data-row-id]')).toHaveCount(1);
+  const written = byMonth.getByRole('textbox', { name: 'Caption' });
+  await page.keyboard.type('Rising');
+  await page.keyboard.press('Shift+ArrowLeft');
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('g');
+  const shown = await seen(written);
+  expect(shown.caret).not.toBe(hidden);
+  expect(shown.selection).not.toBe(hidden);
+
+  // So is another, clicked into.
+  const other = page.getByRole('figure', { name: 'By region' }).getByRole('textbox', { name: 'Caption' });
+  await other.click();
+  await page.keyboard.press('End');
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Shift+ArrowLeft');
+  }
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe('North.');
+  const again = await seen(other);
+  expect(again.caret).not.toBe(hidden);
+  expect(again.selection).not.toBe(hidden);
+});
+
 test('a chart on the Query page, or a dashboard’s opened chart, is added to a document with the values its filters have there', async ({
   page,
   data,

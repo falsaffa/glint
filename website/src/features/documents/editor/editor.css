@@ -383,6 +383,18 @@
 .glint-caption .glint-caption-text {
   outline: none;
 }
+/*
+ * While its figure's row is selected, as it is once Caption is clicked, the
+ * document hides its own cursor and selection for everything inside it, with
+ * ProseMirror-hideselection. A caption is an editor of its own, so it shows
+ * where it's being written and what's selected in it anyway.
+ */
+.ProseMirror-hideselection .glint-caption-text {
+  caret-color: auto;
+}
+.ProseMirror-hideselection .glint-caption-text *::selection {
+  background: Highlight;
+}
 .glint-caption .glint-caption-text p {
   margin: 0;
 }
