@@ -25,15 +25,10 @@ export function Header({ user }: { user: CurrentUser }) {
   const { pathname } = useLocation();
   const [scroll] = useWindowScroll();
   return (
-    <AppShell.Header
-      className="glint-header-root"
-      data-scrolled={scroll.y > 0 || undefined}
-      // The home page's backdrop shows through it, and the Context page's light.
-      data-clear={pathname === '/' || pathname === '/context' || undefined}
-    >
+    <AppShell.Header className="glint-header-root" withBorder={false} data-scrolled={scroll.y > 0 || undefined}>
       <div className="glint-header">
         <UnstyledButton component={Link} to="/" className="glint-brand glint-lift" aria-label="Glint">
-          <Brand />
+          <Brand small />
         </UnstyledButton>
 
         <nav className="glint-nav glint-lift" aria-label="Main">

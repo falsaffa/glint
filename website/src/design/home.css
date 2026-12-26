@@ -62,10 +62,6 @@
   height: 620px;
   z-index: -1;
 }
-/* On the home page, and the Context page, the header is clear until the page scrolls under it. */
-.glint-header-root[data-clear]:not([data-scrolled]) {
-  background-color: transparent;
-}
 
 /* Clearer than dimmed text, which is hard to read on the backdrop's light. The Context page's is the same. */
 .glint-home-saying {
