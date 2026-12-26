@@ -329,7 +329,7 @@ func (s *Service) wasShown(ctx context.Context, sug Suggestion, shown *glintv1.S
 		meaning = now.Meaning
 	}
 	if shown.GetKind() != suggestionKinds[sug.Kind] || !sameWords(shown.GetName(), sug.Name) || !sameWords(shown.GetMeaning(), meaning) {
-		return invalid("What you sent as shown isn't this suggestion, so nothing was approved. Open it with get_suggestion, show the user its kind, name, and meaning, and send those once they've said to approve it.")
+		return invalid("What you sent as shown isn't this suggestion, so nothing was approved. Don't just send it again: open it with get_suggestion, show the user its kind, name, and whole meaning, and ask whether to approve it.")
 	}
 	return nil
 }

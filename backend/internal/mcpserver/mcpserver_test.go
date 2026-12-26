@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
@@ -244,6 +245,14 @@ func TestToolsWithAViewReturnAChart(t *testing.T) {
 	}
 	if count == 0 {
 		t.Error("no method shows a chart")
+	}
+}
+
+// An app that can't read all of its instructions misses the last ones, which are
+// about what it may change.
+func TestInstructionsFit(t *testing.T) {
+	if n := utf8.RuneCountInString(instructions + rememberInstructions + reviewInstructions); n > maxInstructions {
+		t.Errorf("the instructions have %d characters, and Claude Code reads %d", n, maxInstructions)
 	}
 }
 

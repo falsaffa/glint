@@ -305,7 +305,8 @@ type SuggestContextRequest struct {
 	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	// All that the entry should say, not only what changes.
 	Input *ContextInput `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
-	// Archives the entry, instead of input.
+	// Archives the entry, instead of input. Its history is kept. Only an admin can
+	// then delete it for good, on Glint's website.
 	Remove bool `protobuf:"varint,4,opt,name=remove,proto3" json:"remove,omitempty"`
 	// Why, for the admins who decide, such as what the user said, and the charts
 	// it came from.
@@ -1071,7 +1072,8 @@ func (x *ApproveSuggestionResponse) GetEntryId() string {
 type DeclineSuggestionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The user's.
+	// The user's. Ask for one if they gave none, since whoever suggested it is
+	// told.
 	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The suggestion's, so that it's the one the user meant. AI apps must send it.
 	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
