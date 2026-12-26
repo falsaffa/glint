@@ -25,7 +25,9 @@ const line: SeriesChartConfig = {
   series: [{ type: 'line', column: 'sales' }],
 };
 
-function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSettings> = {}) {
+type Keep = Parameters<typeof AnalyzePanel>[0]['keep'];
+
+function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSettings> = {}, keep: Keep = null) {
   const chosen = vi.fn();
   function Page() {
     const [settings, setSettings] = useState<AnalyzeSettings>({ ...firstSettings, ...initial });
@@ -39,7 +41,7 @@ function show(config: ChartConfig, data: ChartData, initial: Partial<AnalyzeSett
             chosen(next);
             setSettings(next);
           }}
-          keep={null}
+          keep={keep}
         />
       </MantineProvider>
     );
@@ -147,7 +149,8 @@ test('a menu chooses the series, by its name on the chart', async () => {
   const chosen = show(config, sampleData);
   fireEvent.click(await screen.findByRole('combobox', { name: 'Series' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Spring' }));
-  await waitFor(() => expect(chosen).toHaveBeenLastCalledWith({ ...firstSettings, series: 0, group: 'Q2' }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Median' }));
+  expect(chosen).toHaveBeenLastCalledWith({ series: 0, group: 'Q2', show: ['median'] });
 });
 
 test('a series that is gone gives way to the first', async () => {
@@ -166,4 +169,73 @@ test('a failed download can be tried again', async () => {
   show(line, dailySales({ days: 98 }));
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('table', { name: 'Summary' })).toBeTruthy();
+});
+
+test('keeping the lines and leaving out the last value come first', async () => {
+  show(line, dailySales({ days: 98 }), {}, { on: false, onChange: () => {} });
+  await screen.findByRole('table', { name: 'Summary' });
+  const names = screen.getAllByRole('switch').map((item) => (item as HTMLInputElement).labels?.[0]?.textContent);
+  expect(names.slice(0, 2)).toEqual([expect.stringMatching(/^Keep on the chart/), expect.stringMatching(/^Leave out the last value/)]);
+});
+
+const two: SeriesChartConfig = { ...line, series: [...line.series, { type: 'line', column: 'visits' }] };
+const twoData = (() => {
+  const { columns, rows } = dailySales({ days: 98 });
+  return { columns: [...columns, { name: 'visits', type: 'int8' }], rows: rows.map(([day, sales], i) => [day!, sales!, String(100 + i)]) };
+})();
+async function pick(name: string) {
+  fireEvent.click(await screen.findByRole('combobox', { name: 'Series' }));
+  fireEvent.click(await screen.findByRole('option', { name }));
+  await screen.findByRole('table', { name: 'Summary' });
+}
+
+test('each series has lines of its own, and looking at another changes nothing', async () => {
+  const chosen = show(two, twoData);
+  fireEvent.click(await screen.findByRole('switch', { name: 'Trend line' }));
+  const first = { series: 0, group: undefined, show: ['trend'] };
+  expect(chosen).toHaveBeenLastCalledWith(first);
+
+  await pick('visits');
+  expect(chosen).toHaveBeenCalledTimes(1);
+  expect(checked('Trend line')).toBe(false);
+  expect(screen.getByText('There are also lines on sales.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('switch', { name: 'Trend line' }));
+  const second = { series: 1, group: undefined, show: ['trend'] };
+  expect(chosen).toHaveBeenLastCalledWith({ ...first, others: [second] });
+
+  // Leaving out the last value is for both.
+  fireEvent.click(screen.getByRole('switch', { name: /^Leave out the last value/ }));
+  expect(chosen).toHaveBeenLastCalledWith({ ...first, leaveOutLast: true, others: [second] });
+
+  // Off again, the first makes way for the second.
+  await pick('sales');
+  expect(checked('Trend line')).toBe(true);
+  fireEvent.click(screen.getByRole('switch', { name: 'Trend line' }));
+  expect(chosen).toHaveBeenLastCalledWith({ ...second, leaveOutLast: true });
+});
+
+test('a line that is on can have a color and style of its own', async () => {
+  const chosen = show(line, dailySales({ days: 98 }));
+  await screen.findByRole('table', { name: 'Summary' });
+  const button = () => screen.queryByRole('button', { name: 'Color and style of Trend line' });
+  expect(button()).toBeNull();
+  fireEvent.click(screen.getByRole('switch', { name: 'Trend line' }));
+  fireEvent.click(button()!);
+  const color = await screen.findByRole('textbox', { name: 'Color' });
+  const latest = () => (chosen.mock.lastCall![0] as AnalyzeSettings).styles;
+
+  // What's typed counts once it's a color.
+  const calls = chosen.mock.calls.length;
+  fireEvent.change(color, { target: { value: '#ff' } });
+  expect(chosen).toHaveBeenCalledTimes(calls);
+  expect(screen.getByText(/^Use a color such as/)).toBeTruthy();
+  fireEvent.change(color, { target: { value: '#ff0000' } });
+  expect(latest()).toEqual({ trend: { color: '#ff0000' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'Solid' }));
+  expect(latest()).toEqual({ trend: { color: '#ff0000', style: 'solid' } });
+
+  // Back at the default, nothing is left of it.
+  fireEvent.click(screen.getByRole('radio', { name: 'Dotted' }));
+  fireEvent.change(color, { target: { value: '' } });
+  expect(latest()).toBeUndefined();
 });

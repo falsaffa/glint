@@ -54,8 +54,9 @@ export type ShownChart = Message<"glint.v1.ShownChart"> & {
   url: string;
 
   /**
-   * For a chart that keeps lines from Analyze, the answer they're drawn from, as
-   * the JSON that the website's own analysis gives. Otherwise empty.
+   * For a chart that keeps lines from Analyze, the answers they're drawn from: a
+   * JSON list with what the website's own analysis gives for each series that the
+   * config's analysis names, in that order. Otherwise empty.
    *
    * @generated from field: string analysis = 6;
    */

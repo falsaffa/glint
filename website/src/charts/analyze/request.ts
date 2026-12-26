@@ -1,6 +1,7 @@
 import type { SeriesChartConfig } from '../config';
 import { resolveChart, type ChartData } from '../resolve';
-import type { AnalysisRequest, Choices } from './analysis';
+import { colorAt, type ChartTheme } from '../theme';
+import type { AnalysisRequest, Choices, SeriesLines } from './analysis';
 
 export interface SeriesOption {
   value: string;
@@ -8,6 +9,10 @@ export interface SeriesOption {
   label: string;
   series: number;
   group: string | null;
+  /** Its place among all the chart's series, which decides its color. */
+  place: number;
+  /** Its own color, if the config gives it one. */
+  color: string | null;
 }
 
 const optionKey = (series: number, group: string | null) => JSON.stringify([series, group]);
@@ -18,9 +23,9 @@ export function listSeries(config: SeriesChartConfig, data: ChartData): SeriesOp
   if (!resolved.ok || resolved.value.type !== 'series') {
     return [];
   }
-  const listed = resolved.value.series.map(({ name, config: own, group }) => {
+  const listed = resolved.value.series.map(({ name, config: own, group, color }, place) => {
     const series = config.series.indexOf(own);
-    return { value: optionKey(series, group), label: name, series, group };
+    return { value: optionKey(series, group), label: name, series, group, place, color };
   });
   // The text "null" and NULL are the same group to the analysis.
   return listed.filter(({ value }, i) => listed.findIndex((other) => other.value === value) === i);
@@ -30,6 +35,39 @@ export function listSeries(config: SeriesChartConfig, data: ChartData): SeriesOp
 export function chosenSeries(options: SeriesOption[], { series, group }: Choices): SeriesOption | undefined {
   // Without a group, a split series starts with its first.
   return options.find((option) => option.series === (series ?? 0) && (group === undefined || option.group === group)) ?? options[0];
+}
+
+/** The color a chart draws a series in. */
+export const optionColor = ({ place, color }: SeriesOption, config: SeriesChartConfig, theme: ChartTheme) =>
+  colorAt(place, color, config.colors, theme);
+
+const isFor = (lines: SeriesLines, { series, group }: SeriesOption) =>
+  (lines.series ?? 0) === series && (lines.group ?? null) === group;
+
+/** What's chosen for a series, or nothing yet. */
+export function linesFor(each: SeriesLines[], option: SeriesOption): SeriesLines {
+  return each.find((lines) => isFor(lines, option)) ?? { series: option.series, group: option.group ?? undefined, show: [] };
+}
+
+/** Replaces what's chosen for a series, or adds it. */
+export function withLines(each: SeriesLines[], option: SeriesOption, lines: SeriesLines): SeriesLines[] {
+  const at = each.findIndex((other) => isFor(other, option));
+  return at < 0 ? [...each, lines] : each.with(at, lines);
+}
+
+/**
+ * Names the series and group that each choice is for. The first one falls back to
+ * the chart's first series, since Analyze is always about something. The others
+ * don't, since lines for a series that's gone aren't lines for another.
+ */
+export function settle(each: SeriesLines[], options: SeriesOption[]): SeriesLines[] {
+  const settled = each.map((lines, i) => {
+    const option = chosenSeries(options, lines);
+    return option && (i === 0 || option.series === (lines.series ?? 0) && (lines.group === undefined || lines.group === option.group))
+      ? { ...lines, series: option.series, group: option.group ?? undefined }
+      : lines;
+  });
+  return settled.filter((lines, i) => settled.findIndex((other) => other.series === lines.series && other.group === lines.group) === i);
 }
 
 /**

@@ -759,18 +759,6 @@
                 "maximum": 99.9
               }
             },
-            "leaveOutLast": {
-              "description": "Leave the last value out of the numbers, such as for a day that isn't over. The default is false.",
-              "type": "boolean"
-            },
-            "missingDates": {
-              "description": "No longer does anything. Charts from before may have it.",
-              "type": "string",
-              "enum": [
-                "skip",
-                "zero"
-              ]
-            },
             "show": {
               "maxItems": 5,
               "type": "array",
@@ -785,6 +773,252 @@
                 ]
               },
               "description": "The range that most values are in, as a band around the trend line, rings around the values outside it, a straight trend line, and lines at the average and median."
+            },
+            "styles": {
+              "description": "How the lines look, where they differ from the default.",
+              "type": "object",
+              "properties": {
+                "trend": {
+                  "type": "object",
+                  "properties": {
+                    "color": {
+                      "description": "The default is the color of its series, a little lighter.",
+                      "type": "string",
+                      "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                    },
+                    "style": {
+                      "description": "The default is dotted.",
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "average": {
+                  "type": "object",
+                  "properties": {
+                    "color": {
+                      "description": "The default is the color of its series, a little lighter.",
+                      "type": "string",
+                      "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                    },
+                    "style": {
+                      "description": "The default is dotted.",
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "median": {
+                  "type": "object",
+                  "properties": {
+                    "color": {
+                      "description": "The default is the color of its series, a little lighter.",
+                      "type": "string",
+                      "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                    },
+                    "style": {
+                      "description": "The default is dotted.",
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "percentiles": {
+                  "type": "object",
+                  "properties": {
+                    "color": {
+                      "description": "The default is the color of its series, a little lighter.",
+                      "type": "string",
+                      "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                    },
+                    "style": {
+                      "description": "The default is dotted.",
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "dotted"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "leaveOutLast": {
+              "description": "Leave the last value of each series out of the numbers, such as for a day that isn't over. The default is false.",
+              "type": "boolean"
+            },
+            "others": {
+              "description": "The same for more series, such as a second trend line. Each series, or group of a split one, can be here once.",
+              "maxItems": 19,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "series": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 49,
+                    "description": "Which of \"series\" it is about, counted from 0. It can't be a stacked one."
+                  },
+                  "group": {
+                    "description": "For a split series, the value it is about. The default is the first.",
+                    "type": "string"
+                  },
+                  "confidence": {
+                    "description": "About how much of the values the range holds, in percent. The default is 95.",
+                    "type": "number",
+                    "enum": [
+                      90,
+                      95,
+                      99
+                    ]
+                  },
+                  "percentiles": {
+                    "description": "Lines at percentiles, such as [25, 75]. The default is none.",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0.1,
+                      "maximum": 99.9
+                    }
+                  },
+                  "show": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "range",
+                        "outside",
+                        "trend",
+                        "average",
+                        "median"
+                      ]
+                    },
+                    "description": "The range that most values are in, as a band around the trend line, rings around the values outside it, a straight trend line, and lines at the average and median."
+                  },
+                  "styles": {
+                    "description": "How the lines look, where they differ from the default.",
+                    "type": "object",
+                    "properties": {
+                      "trend": {
+                        "type": "object",
+                        "properties": {
+                          "color": {
+                            "description": "The default is the color of its series, a little lighter.",
+                            "type": "string",
+                            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                          },
+                          "style": {
+                            "description": "The default is dotted.",
+                            "type": "string",
+                            "enum": [
+                              "solid",
+                              "dashed",
+                              "dotted"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "average": {
+                        "type": "object",
+                        "properties": {
+                          "color": {
+                            "description": "The default is the color of its series, a little lighter.",
+                            "type": "string",
+                            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                          },
+                          "style": {
+                            "description": "The default is dotted.",
+                            "type": "string",
+                            "enum": [
+                              "solid",
+                              "dashed",
+                              "dotted"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "median": {
+                        "type": "object",
+                        "properties": {
+                          "color": {
+                            "description": "The default is the color of its series, a little lighter.",
+                            "type": "string",
+                            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                          },
+                          "style": {
+                            "description": "The default is dotted.",
+                            "type": "string",
+                            "enum": [
+                              "solid",
+                              "dashed",
+                              "dotted"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "percentiles": {
+                        "type": "object",
+                        "properties": {
+                          "color": {
+                            "description": "The default is the color of its series, a little lighter.",
+                            "type": "string",
+                            "pattern": "^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\\([\\d\\s.,%/]+\\)|[a-z]+)$"
+                          },
+                          "style": {
+                            "description": "The default is dotted.",
+                            "type": "string",
+                            "enum": [
+                              "solid",
+                              "dashed",
+                              "dotted"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "series",
+                  "show"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "missingDates": {
+              "description": "No longer does anything. Charts from before may have it.",
+              "type": "string",
+              "enum": [
+                "skip",
+                "zero"
+              ]
             }
           },
           "required": [

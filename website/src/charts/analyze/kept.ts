@@ -1,5 +1,5 @@
 import type { ChartConfig, SeriesChartConfig } from '../config';
-import { firstSettings, type AnalyzeSettings } from './analysis';
+import { allSeries, eachSeries, firstSettings, type AnalyzeSettings, type SeriesLines } from './analysis';
 
 /*
  * Lines kept on a chart are in its config, so they show wherever it does.
@@ -16,18 +16,24 @@ export function withKept(config: SeriesChartConfig, settings: AnalyzeSettings | 
   const next = { ...config };
   delete next.analysis;
   if (settings) {
-    const { series = 0, group, confidence, percentiles = [], leaveOutLast, show } = settings;
+    const { others, ...first } = allSeries(eachSeries(settings), settings.leaveOutLast);
     next.analysis = {
-      series,
-      ...(group !== undefined && { group }),
-      ...(confidence && confidence !== 95 && { confidence }),
-      ...(percentiles.length > 0 && { percentiles }),
-      ...(leaveOutLast && { leaveOutLast }),
-      show,
+      ...tidy(first),
+      ...(settings.leaveOutLast && { leaveOutLast: true }),
+      ...(others && { others: others.map(tidy) }),
     };
   }
   return next;
 }
+
+const tidy = ({ series = 0, group, confidence, percentiles = [], show, styles }: SeriesLines) => ({
+  series,
+  ...(group !== undefined && { group }),
+  ...(confidence && confidence !== 95 && { confidence }),
+  ...(percentiles.length > 0 && { percentiles }),
+  show,
+  ...(styles && { styles }),
+});
 
 /** What Analyze starts from, or has been changed to. Someone who can't change the chart can still try other lines. */
 export function analyzeSettings(config: ChartConfig, chosen: AnalyzeSettings | null, canKeep: boolean): AnalyzeSettings {

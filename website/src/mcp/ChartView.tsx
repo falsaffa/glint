@@ -5,7 +5,7 @@ import { Chart, ChartProblems } from '../charts/Chart';
 import { ChartColorsProvider } from '../charts/ChartColorsProvider';
 import { ExpandIcon, OpenIcon, ShrinkIcon } from '../components/icons';
 import { readAnswer, type Answer, type ShownChart } from './data';
-import { setAnswer } from './engine';
+import { setAnswers } from './engine';
 import { joinHost, type Host, type HostContext, type ToolResult } from './host';
 
 /** As tall as a chart on a dashboard. In a conversation, nothing scrolls inside it. */
@@ -34,7 +34,7 @@ export function ChartView({ onTheme }: Props) {
     let left = false;
     const show = (result: ToolResult) => {
       const answer = readAnswer(result);
-      setAnswer(answer.kind === 'chart' ? answer.chart.analysis : null);
+      setAnswers(answer.kind === 'chart' ? answer.chart.answers : new Map());
       setState(answer);
       return answer;
     };

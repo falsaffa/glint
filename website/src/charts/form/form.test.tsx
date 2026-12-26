@@ -1,5 +1,5 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -175,6 +175,18 @@ test('what Analyze keeps stays with its series', () => {
   // Another column has other groups.
   expect(setValue(config, ['series', 1, 'splitBy', 'column'], 'week').analysis).toEqual({ series: 1, show: ['range'] });
   expect(setValue(config, ['series', 0, 'splitBy', 'column'], 'week').analysis).toEqual(analysis);
+
+  // The same goes for lines on several.
+  const others = [{ series: 0, show: ['trend' as const] }, { series: 1, group: 'Q2', show: ['trend' as const] }];
+  const several: SeriesChartConfig = { ...config, analysis: { ...analysis, leaveOutLast: true, others } };
+  expect(removeItem(several, 'series', 1).analysis).toEqual({ ...others[0], leaveOutLast: true });
+  expect(removeItem(several, 'series', 0).analysis).toEqual({ ...analysis, series: 0, leaveOutLast: true, others: [{ ...others[1], series: 0 }] });
+  expect(setValue(several, ['series', 1, 'splitBy', 'column'], 'week').analysis).toEqual({
+    series: 1,
+    show: ['range'],
+    leaveOutLast: true,
+    others: [others[0]],
+  });
 });
 
 describe('the form', () => {
@@ -355,7 +367,8 @@ describe('the form', () => {
       }),
     );
 
-    // What Analyze keeps on the chart is chosen there.
+    // What Analyze keeps on the chart is chosen there. Finding its fields is quick without the forms around.
+    cleanup();
     const { columns, rows } = dailySales({ days: 98 });
     const analyzed: ChartConfig = {
       version: 1,
@@ -365,9 +378,17 @@ describe('the form', () => {
         { type: 'line', column: 'sales', splitBy: { column: 'shop' } },
         { type: 'line', column: 'sales' },
       ],
-      analysis: { series: 0, group: 'East', confidence: 99, percentiles: [25], leaveOutLast: true, show: ['range'] },
+      analysis: {
+        series: 0,
+        group: 'East',
+        confidence: 99,
+        percentiles: [25],
+        leaveOutLast: true,
+        show: ['trend', 'average', 'median'],
+        others: [{ series: 1, percentiles: [25], show: ['trend', 'average', 'median'] }],
+      },
     };
-    const { container } = render(
+    render(
       <MantineProvider env="test">
         <AnalyzePanel
           config={analyzed}
@@ -376,8 +397,22 @@ describe('the form', () => {
         />
       </MantineProvider>,
     );
-    await within(container).findByRole('switch', { name: /^Keep on the chart/ });
-    container.querySelectorAll('[data-path]').forEach((item) => shown.add(item.getAttribute('data-path')!));
+    await screen.findByRole('switch', { name: /^Keep on the chart/ });
+    const collect = () => document.querySelectorAll('[data-path]').forEach((item) => shown.add(item.getAttribute('data-path')!));
+    const collectAll = async () => {
+      for (const name of ['Trend line', 'Average', 'Median', 'Percentiles']) {
+        fireEvent.click(await screen.findByRole('button', { name: `Color and style of ${name}` }));
+        await screen.findByRole('dialog', { name: `Color and style of ${name}` });
+        collect();
+      }
+    };
+    await collectAll();
+    // The others are chosen with the same fields, after choosing their series.
+    const menu = document.querySelector<HTMLElement>('input[data-path="analysis.series"]')!;
+    fireEvent.click(menu);
+    fireEvent.click(await screen.findByRole('option', { name: 'sales' }));
+    await collectAll();
+    ['series', 'group'].forEach((path) => shown.add(`analysis.others.*.${path}`));
 
     // The version is fixed, the form looks after axis IDs by itself, and counting missing dates no longer does anything.
     const managed = ['version', 'y.*.id', 'analysis.missingDates'];

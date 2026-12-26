@@ -11,7 +11,7 @@ export type AnalysisState =
   | { status: 'done'; analysis: Analysis };
 
 /** How many answers to keep for each result, so that going back to one is immediate. */
-const kept = 12;
+const kept = 40;
 const answers = new WeakMap<ChartData, Map<string, Analysis>>();
 
 /**
@@ -47,13 +47,19 @@ function answer(analyze: Analyze, request: AnalysisRequest): Analysis {
   return found;
 }
 
+/** Analyzes one series of a chart, as useAnalyses does several. */
+export function useAnalysis(request: AnalysisRequest): AnalysisState {
+  return useAnalyses(useMemo(() => [request], [request]))[0]!;
+}
+
 /**
- * Analyzes a chart in the browser. Nothing is downloaded or worked out while the
- * request is null. Keep the request the same between renders, such as with useMemo.
+ * Analyzes a chart in the browser, with an answer for each request. Nothing is
+ * downloaded or worked out without any. Keep the requests the same between
+ * renders, such as with useMemo.
  */
-export function useAnalysis(request: AnalysisRequest | null): AnalysisState | null {
+export function useAnalyses(requests: AnalysisRequest[]): AnalysisState[] {
   const [analyze, setAnalyze] = useState<{ run: Analyze } | 'loading' | 'failed'>('loading');
-  const needed = request !== null;
+  const needed = requests.length > 0;
   useEffect(() => {
     if (!needed || analyze !== 'loading') {
       return;
@@ -69,20 +75,21 @@ export function useAnalysis(request: AnalysisRequest | null): AnalysisState | nu
   }, [needed, analyze]);
   const retry = useCallback(() => setAnalyze('loading'), []);
 
-  return useMemo(() => {
-    if (!request) {
-      return null;
-    }
-    if (analyze === 'loading') {
-      return { status: 'loading' };
-    }
-    if (analyze === 'failed') {
-      return { status: 'failed', retry };
-    }
-    try {
-      return { status: 'done', analysis: answer(analyze.run, request) };
-    } catch {
-      return { status: 'failed', retry };
-    }
-  }, [request, analyze, retry]);
+  return useMemo(
+    () =>
+      requests.map((request): AnalysisState => {
+        if (analyze === 'loading') {
+          return { status: 'loading' };
+        }
+        if (analyze === 'failed') {
+          return { status: 'failed', retry };
+        }
+        try {
+          return { status: 'done', analysis: answer(analyze.run, request) };
+        } catch {
+          return { status: 'failed', retry };
+        }
+      }),
+    [requests, analyze, retry],
+  );
 }
