@@ -80,15 +80,22 @@ service ContextService {
     option (mcp) = {hidden_because: "It's for people who review what changed."};
   }
   // ListMissingContext returns the words that AI apps looked up and the
-  // organization hasn't defined, those that most people looked up first. For
-  // admins.
+  // organization hasn't defined, those that most people looked up first. Ask the
+  // user what each means. To define one, or to add it to another entry's other
+  // names, use SuggestContext, then ApproveSuggestion. For admins.
   rpc ListMissingContext(ListMissingContextRequest) returns (ListMissingContextResponse) {
-    option (mcp) = {hidden_because: "It's for admins, who decide what to define on the website."};
+    option (mcp) = {
+      effect: MCP_EFFECT_READS
+      permission: MCP_PERMISSION_REVIEW
+    };
   }
-  // DismissMissingWord says that a word needs no definition, so that it isn't
-  // listed again. For admins.
+  // DismissMissingWord says that a word needs no definition, so that it's never
+  // listed again. Only call this once the user has said so. For admins.
   rpc DismissMissingWord(DismissMissingWordRequest) returns (DismissMissingWordResponse) {
-    option (mcp) = {hidden_because: "It's for admins, who decide what to define on the website."};
+    option (mcp) = {
+      effect: MCP_EFFECT_CHANGES
+      permission: MCP_PERMISSION_REVIEW
+    };
   }
   // CountSegment counts the rows that a segment's condition matches, and all of
   // the table's.

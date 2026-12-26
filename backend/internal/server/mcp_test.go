@@ -1329,7 +1329,7 @@ func TestAppsSeeSuggestions(t *testing.T) {
 	}
 }
 
-var reviewTools = []string{"list_affected_charts", "approve_suggestion", "decline_suggestion"}
+var reviewTools = []string{"list_affected_charts", "approve_suggestion", "decline_suggestion", "list_missing_context", "dismiss_missing_word"}
 
 // Reviewing needs a permission of its own, which only admins can give, and
 // which counts only while they're one.
@@ -1433,4 +1433,59 @@ func TestAppsReviewSuggestions(t *testing.T) {
 	log.want(t, "Ben: context_suggested context Customer [To change it]", "Ada with an app: content_changed context Customer [Changed meaning. Suggested by Ben]",
 		"Ben: context_suggested context Churn [To add it]", "Ada with an app: context_suggestion_declined context Churn [Suggested by Ben]",
 		"Ben: context_suggested context Customer [To archive it]", "Ada with an app: content_archived context Customer [Suggested by Ben]")
+}
+
+// An admin goes through the words that nobody has defined in their app, without
+// reading what other people keep for themselves.
+func TestAppsGoThroughMissingWords(t *testing.T) {
+	m := newMCPApp(t)
+	bens := m.adaAndBen(t)
+	bensOwn := glintv1connect.NewContextServiceClient(bens, m.url)
+	must(t, bensOwn.SaveContext, &glintv1.SaveContextRequest{Input: glossary("Whale", "Ben's secret meaning."), Confirmed: true})
+	ai := m.connectAI(t, "read remember review")
+	for range 2 {
+		ask(t, ai, "find_context", map[string]any{"words": []string{"client", "churn", "whale", "foo"}})
+	}
+	missing := func() (words []string) {
+		t.Helper()
+		text, failed := use(t, ai, "list_missing_context", nil)
+		if failed || strings.Contains(text, "secret") {
+			t.Fatalf("got %s", text)
+		}
+		var res struct {
+			Words []struct {
+				Word string `json:"word"`
+			} `json:"words"`
+		}
+		if err := json.Unmarshal([]byte(text), &res); err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range res.Words {
+			words = append(words, w.Word)
+		}
+		slices.Sort(words)
+		return words
+	}
+	if got := missing(); !slices.Equal(got, []string{"churn", "client", "foo", "whale"}) {
+		t.Fatalf("got %v", got)
+	}
+
+	approve := func(kind string, version int, input map[string]any, more map[string]any) string {
+		t.Helper()
+		more["input"], more["reason"] = input, "It was looked up."
+		id := ask(t, ai, "suggest_context", more)["id"]
+		return ask(t, ai, "approve_suggestion", map[string]any{"id": id, "version": version, "shown": map[string]any{
+			"kind": kind, "name": input["name"], "meaning": input["meaning"],
+		}})["entry_id"].(string)
+	}
+	churn := map[string]any{"type": "CONTEXT_TYPE_GLOSSARY", "name": "Churn", "meaning": "They left.", "everywhere": true}
+	approve("SUGGESTION_KIND_ADD", 0, churn, map[string]any{})
+	customer := map[string]any{"type": "CONTEXT_TYPE_GLOSSARY", "name": "Customer", "meaning": "It pays us.", "everywhere": true}
+	id := approve("SUGGESTION_KIND_ADD", 0, customer, map[string]any{})
+	customer["other_names"] = []string{"client"}
+	approve("SUGGESTION_KIND_CHANGE", 1, customer, map[string]any{"id": id, "version": 1})
+	ask(t, ai, "dismiss_missing_word", map[string]any{"word": "foo"})
+	if got := missing(); !slices.Equal(got, []string{"whale"}) {
+		t.Errorf("got %v", got)
+	}
 }

@@ -120,11 +120,12 @@ type ContextServiceClient interface {
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
 	// ListMissingContext returns the words that AI apps looked up and the
-	// organization hasn't defined, those that most people looked up first. For
-	// admins.
+	// organization hasn't defined, those that most people looked up first. Ask the
+	// user what each means. To define one, or to add it to another entry's other
+	// names, use SuggestContext, then ApproveSuggestion. For admins.
 	ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error)
-	// DismissMissingWord says that a word needs no definition, so that it isn't
-	// listed again. For admins.
+	// DismissMissingWord says that a word needs no definition, so that it's never
+	// listed again. Only call this once the user has said so. For admins.
 	DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
 	// the table's.
@@ -360,11 +361,12 @@ type ContextServiceHandler interface {
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
 	// ListMissingContext returns the words that AI apps looked up and the
-	// organization hasn't defined, those that most people looked up first. For
-	// admins.
+	// organization hasn't defined, those that most people looked up first. Ask the
+	// user what each means. To define one, or to add it to another entry's other
+	// names, use SuggestContext, then ApproveSuggestion. For admins.
 	ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error)
-	// DismissMissingWord says that a word needs no definition, so that it isn't
-	// listed again. For admins.
+	// DismissMissingWord says that a word needs no definition, so that it's never
+	// listed again. Only call this once the user has said so. For admins.
 	DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
 	// the table's.

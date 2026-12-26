@@ -2980,7 +2980,7 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\fContextEvent\x12\x1d\n" +
 	"\x19CONTEXT_EVENT_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONTEXT_EVENT_ARCHIVED\x10\x01\x12\x1a\n" +
-	"\x16CONTEXT_EVENT_RESTORED\x10\x022\x99\x10\n" +
+	"\x16CONTEXT_EVENT_RESTORED\x10\x022\xa7\x0f\n" +
 	"\x0eContextService\x12R\n" +
 	"\vFindContext\x12\x1c.glint.v1.FindContextRequest\x1a\x1d.glint.v1.FindContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
@@ -2993,9 +2993,9 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\rDeleteContext\x12\x1e.glint.v1.DeleteContextRequest\x1a\x1f.glint.v1.DeleteContextResponse\"C\x8a\xb5\x18?\x12=It can't be undone, so only a person does it, on the website.\x12T\n" +
 	"\vSaveContext\x12\x1c.glint.v1.SaveContextRequest\x1a\x1d.glint.v1.SaveContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12Z\n" +
 	"\rForgetContext\x12\x1e.glint.v1.ForgetContextRequest\x1a\x1f.glint.v1.ForgetContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12\x92\x01\n" +
-	"\x13ListContextVersions\x12$.glint.v1.ListContextVersionsRequest\x1a%.glint.v1.ListContextVersionsResponse\".\x8a\xb5\x18*\x12(It's for people who review what changed.\x12\xa1\x01\n" +
-	"\x12ListMissingContext\x12#.glint.v1.ListMissingContextRequest\x1a$.glint.v1.ListMissingContextResponse\"@\x8a\xb5\x18<\x12:It's for admins, who decide what to define on the website.\x12\xa1\x01\n" +
-	"\x12DismissMissingWord\x12#.glint.v1.DismissMissingWordRequest\x1a$.glint.v1.DismissMissingWordResponse\"@\x8a\xb5\x18<\x12:It's for admins, who decide what to define on the website.\x12\xa8\x01\n" +
+	"\x13ListContextVersions\x12$.glint.v1.ListContextVersionsRequest\x1a%.glint.v1.ListContextVersionsResponse\".\x8a\xb5\x18*\x12(It's for people who review what changed.\x12i\n" +
+	"\x12ListMissingContext\x12#.glint.v1.ListMissingContextRequest\x1a$.glint.v1.ListMissingContextResponse\"\b\x8a\xb5\x18\x04 \x02\b\x01\x12i\n" +
+	"\x12DismissMissingWord\x12#.glint.v1.DismissMissingWordRequest\x1a$.glint.v1.DismissMissingWordResponse\"\b\x8a\xb5\x18\x04 \x02\b\x03\x12\xa8\x01\n" +
 	"\fCountSegment\x12\x1d.glint.v1.CountSegmentRequest\x1a\x1e.glint.v1.CountSegmentResponse\"Y\x8a\xb5\x18U\x12SIt's for trying a condition on the website. AI apps can run the same with RunQuery.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (

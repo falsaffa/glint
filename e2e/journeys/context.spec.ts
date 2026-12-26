@@ -520,6 +520,44 @@ test('an admin sees a word that AI apps looked up and didn’t find, and defines
   await call(request, 'ContextService/DeleteContext', { id, version: '2' });
 });
 
+test('an admin goes through the missing words in their AI app', async ({ page, request }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true, review: true });
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError, result.content[0]!.text).toBeFalsy();
+    return JSON.parse(result.content[0]!.text) as Record<string, unknown>;
+  };
+  const words = { defined: madeUpWord(), unneeded: madeUpWord() };
+  const missing = async () => {
+    const { words: list = [] } = (await ask('list_missing_context', {})) as { words?: { word: string }[] };
+    return list.map(({ word }) => word).filter((word) => Object.values(words).some((ours) => ours.toLowerCase() === word.toLowerCase()));
+  };
+  await ask('find_context', { words: Object.values(words) });
+  await ask('find_context', { words: Object.values(words) });
+  expect(await missing()).toHaveLength(2);
+  await page.goto('/context?show=missing');
+  const row = (word: string) => page.getByRole('table', { name: 'Missing' }).getByRole('row', { name: word });
+  await expect(row(words.defined)).toBeVisible();
+  await expect(row(words.unneeded)).toBeVisible();
+
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: words.defined, meaning: 'It pays us.', everywhere: true };
+  const { id } = await ask('suggest_context', { input, reason: 'It was looked up, and nobody has defined it.' });
+  const shown = { kind: 'SUGGESTION_KIND_ADD', name: words.defined, meaning: 'It pays us.' };
+  const { entry_id: entryId } = await ask('approve_suggestion', { id, shown });
+  await ask('dismiss_missing_word', { word: words.unneeded });
+  expect(await missing()).toEqual([]);
+
+  await page.goto(`/context/${String(entryId)}`);
+  await expect(page.getByRole('heading', { name: words.defined })).toBeVisible();
+  await page.goto('/context?show=missing');
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await expect(page.getByText(/^Missing \d+$/).or(page.getByText('Missing', { exact: true })).first()).toBeVisible();
+  await expect(row(words.defined)).toHaveCount(0);
+  await expect(row(words.unneeded)).toHaveCount(0);
+  await call(request, 'ContextService/DeleteContext', { id: entryId });
+});
+
 test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {
   const heading = page.getByRole('heading', { level: 1, name: 'Context', exact: true });
   const place = () =>

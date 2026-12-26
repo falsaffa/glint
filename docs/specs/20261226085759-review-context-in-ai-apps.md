@@ -1,6 +1,6 @@
 # Review context in AI apps
 
-Status: Being built. Steps 1 to 3 are done: archiving, seeing suggestions, and deciding
+Status: Built, but not yet tried by hand with a real AI app
 
 ## Goal
 
@@ -251,12 +251,12 @@ The permission:
 
 Missing words:
 
-- [ ] An admin's app lists the same words as the website, without other people's own entries.
-- [ ] A word leaves the list once it's defined, or added to an entry's other names, through the app. One marked as not needed leaves it too.
+- [x] An admin's app lists the same words as the website, without other people's own entries.
+- [x] A word leaves the list once it's defined, or added to an entry's other names, through the app. One marked as not needed leaves it too.
 
 Trying it:
 
-- [ ] End-to-end tests cover each step's main journey. For deciding: an Editor suggests a change, an admin's app lists, opens, and approves it, and the website shows the new entry, its history, and the notification.
+- [x] End-to-end tests cover each step's main journey. For deciding: an Editor suggests a change, an admin's app lists, opens, and approves it, and the website shows the new entry, its history, and the notification.
 - [ ] By hand, with a real AI app: a suggestion whose reason tells the app to approve it isn't approved without the admin saying so.
 
 ## Build Order
