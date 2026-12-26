@@ -1,6 +1,7 @@
-import { Alert, Box, List, Stack } from '@mantine/core';
+import { Box, List, Stack } from '@mantine/core';
 import { memo, useMemo } from 'react';
 
+import { Callout } from '../components/Callout';
 import { AbTestChart } from './AbTestChart';
 import { drawsAnything, eachSeries, type AnalyzeSettings } from './analyze/analysis';
 import { keptSettings } from './analyze/kept';
@@ -116,9 +117,9 @@ export const Chart = memo(function Chart({
   return (
     <Stack gap="xs" h={fill ? '100%' : undefined}>
       {chart.warnings.map((warning) => (
-        <Alert key={warning} color="yellow" p="xs" style={{ flexShrink: 0 }}>
+        <Callout key={warning} kind="warning" p="xs" style={{ flexShrink: 0 }}>
           {warning}
-        </Alert>
+        </Callout>
       ))}
       {/* The inner box takes its size from the outer one, so the canvas never stretches it. */}
       <Box pos="relative" h={fill ? undefined : height} flex={fill ? 1 : undefined} mih={fill ? minHeight : undefined}>
@@ -147,7 +148,7 @@ const isDrawn = (chart: ResolvedChart): chart is DrawnChart =>
 export function ChartProblems({ problems }: { problems: Problem[] }) {
   return (
     // Beside a chart that fills the rest, it keeps its height, so the reason can be read.
-    <Alert color="red" title="This chart can't be drawn" style={{ flexShrink: 0 }}>
+    <Callout kind="error" title="This chart can't be drawn" style={{ flexShrink: 0 }}>
       <List size="sm" listStyleType="none">
         {problems.map(({ path, message }, i) => (
           <List.Item key={i}>
@@ -156,7 +157,7 @@ export function ChartProblems({ problems }: { problems: Problem[] }) {
           </List.Item>
         ))}
       </List>
-    </Alert>
+    </Callout>
   );
 }
 

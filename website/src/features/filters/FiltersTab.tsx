@@ -1,6 +1,5 @@
 import {
   AccordionChevron,
-  Alert,
   Badge,
   Button,
   Card,
@@ -19,6 +18,7 @@ import {
 import { useState } from 'react';
 import { shallowEqual } from 'react-redux';
 
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
 import {
   filterRenamed,
@@ -78,9 +78,9 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
           <LostCard key={filter.id} filter={filter} change={change} />
         ))}
         {current && found.unreadable && (
-          <Alert color="yellow" p="xs">
+          <Callout kind="warning" p="xs">
             <Text size="sm">{found.unreadable}</Text>
-          </Alert>
+          </Callout>
         )}
         {cards.map(({ target, filter, on }) => (
           <FilterCard

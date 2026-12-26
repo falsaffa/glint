@@ -1,7 +1,8 @@
-import { Alert, Button, Group, List, Modal, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, List, Modal, ScrollArea, Stack, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { Folder } from './foldersSlice';
 import { FolderPicker, organizationTop } from './FolderPicker';
 import { FolderTree } from './FolderTree';
@@ -56,7 +57,7 @@ export function NameDialog({ title, action, initial = '', onSubmit, onClose }: N
             data-autofocus
             required
           />
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel
@@ -122,7 +123,7 @@ export function CreateFolderDialog({
             onChange={setLocation}
             allowTop={allowTop}
           />
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel
@@ -143,13 +144,13 @@ const topLevel = organizationTop;
 /** Says who gains or loses access through a move. */
 export function AccessChanges({ name, changes }: { name: string; changes: AccessChange[] }) {
   return (
-    <Alert color="yellow" title={`Moving ${name} changes who has access`}>
+    <Callout kind="warning" title={`Moving ${name} changes who has access`}>
       <List size="sm">
         {changes.map((change) => (
           <List.Item key={principalKey(change.principal)}>{describeChange(change)}</List.Item>
         ))}
       </List>
-    </Alert>
+    </Callout>
   );
 }
 
@@ -217,8 +218,8 @@ export function MoveDialog({ folders, item, allowTop, onSubmit, onClose }: MoveD
         {preview?.changes && preview.changes.length > 0 && (
           <AccessChanges name={item.folderId ? `${item.name} and everything in it` : item.name} changes={preview.changes} />
         )}
-        {preview?.error && <Alert color="red">{preview.error}</Alert>}
-        {error && <Alert color="red">{error}</Alert>}
+        {preview?.error && <Callout kind="error">{preview.error}</Callout>}
+        {error && <Callout kind="error">{error}</Callout>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
@@ -249,7 +250,7 @@ export function DeleteDialog({ title, message, onSubmit, onClose }: DeleteDialog
     <Modal opened onClose={onClose} title={title}>
       <Stack>
         <Text size="sm">{message}</Text>
-        {error && <Alert color="red">{error}</Alert>}
+        {error && <Callout kind="error">{error}</Callout>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
@@ -289,7 +290,7 @@ export function ConfirmMoveDialog({ name, to, changes, withContents, onSubmit, o
     <Modal opened onClose={onClose} title={`Move ${name} to ${to}?`}>
       <Stack>
         <AccessChanges name={withContents ? `${name} and everything in it` : name} changes={changes} />
-        {error && <Alert color="red">{error}</Alert>}
+        {error && <Callout kind="error">{error}</Callout>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel

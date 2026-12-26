@@ -1,8 +1,9 @@
-import { ActionIcon, Alert, Button, Center, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { ActionIcon, Button, Center, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Chart, ChartProblems } from '../charts/Chart';
 import { ChartColorsProvider } from '../charts/ChartColorsProvider';
+import { Callout } from '../components/Callout';
 import { ExpandIcon, OpenIcon, ShrinkIcon } from '../components/icons';
 import { readAnswer, type Answer, type ShownChart } from './data';
 import { setAnswers } from './engine';
@@ -125,11 +126,11 @@ function Message({ state, height, openLink }: { state: Exclude<State, { kind: 'c
       return <Text size="sm">The chart was cancelled.</Text>;
     case 'error':
       return (
-        <Alert color="red" p="xs" title="This chart didn’t work">
+        <Callout kind="error" p="xs" title="This chart didn’t work">
           <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
             {state.message}
           </Text>
-        </Alert>
+        </Callout>
       );
     case 'missing':
       return (
@@ -157,11 +158,11 @@ function Shown({ chart, height, full, openLink, resize }: ShownProps) {
     body = <ChartProblems problems={config.problems} />;
   } else if (!data) {
     body = (
-      <Alert color="yellow" p="xs" title="Too much data to show here">
+      <Callout kind="warning" p="xs" title="Too much data to show here">
         <Text size="sm">
           This chart has {rowCount.toLocaleString('en')} rows, which is more than fits in a conversation. Open it in Glint to see it.
         </Text>
-      </Alert>
+      </Callout>
     );
   } else if (data.rows.length === 0) {
     body = (

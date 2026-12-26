@@ -1,8 +1,9 @@
-import { ActionIcon, Alert, Button, Group, Loader, Modal, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Group, Loader, Modal, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { connectionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { AddPrincipal } from '../folders/AddPrincipal';
 import { principalFromProto, principalKey, principalToProto, type Principal } from '../folders/sharing';
 
@@ -45,7 +46,7 @@ export function QueryAccessDialog({ connection, onClose }: Props) {
     <Modal opened onClose={onClose} title={`Who can query ${connection.name}`} size="lg">
       {list === null ? (
         loadError ? (
-          <Alert color="red">{loadError}</Alert>
+          <Callout kind="error">{loadError}</Callout>
         ) : (
           <Loader size="sm" aria-label="Loading who can query" />
         )
@@ -95,7 +96,7 @@ export function QueryAccessDialog({ connection, onClose }: Props) {
               </Table.Tbody>
             </Table>
           )}
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

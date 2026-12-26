@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Group, Loader, Menu, Modal, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Button, Group, Loader, Menu, Modal, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -8,6 +8,7 @@ import { accountClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { createPasskey, passkeyMessage } from '../../api/passkeys';
 import { linkMessage, listSignInProviders, startLinkingProvider, type SignInProvider } from '../../api/signIn';
+import { Callout } from '../../components/Callout';
 import type { LinkedIdentity, Passkey } from '../../gen/glint/v1/account_pb';
 import { ConnectedApps } from './ConnectedApps';
 
@@ -100,9 +101,9 @@ export function AccountPage() {
 
   if (ways === null) {
     return loadError ? (
-      <Alert color="red" title="Can't load your account">
+      <Callout kind="error" title="Can't load your account">
         {loadError}
-      </Alert>
+      </Callout>
     ) : (
       <Loader aria-label="Loading your account" />
     );
@@ -119,14 +120,14 @@ export function AccountPage() {
       </Title>
       <Text c="dimmed">How you sign in to Glint. You need at least one way, and Glint never stores a password.</Text>
       {linkError && (
-        <Alert color="red" title="Your account isn't linked" withCloseButton onClose={() => setParams({}, { replace: true })}>
+        <Callout kind="error" title="Your account isn't linked" withCloseButton onClose={() => setParams({}, { replace: true })}>
           {linkErrors[linkError] ?? 'Something went wrong while linking it. Try again.'}
-        </Alert>
+        </Callout>
       )}
       {problem && (
-        <Alert color="red" title="Nothing changed" withCloseButton onClose={() => setProblem(null)}>
+        <Callout kind="error" title="Nothing changed" withCloseButton onClose={() => setProblem(null)}>
           {problem}
-        </Alert>
+        </Callout>
       )}
 
       <Group justify="space-between" mt="md">

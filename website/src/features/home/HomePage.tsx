@@ -1,7 +1,8 @@
-import { Alert, Button, Container, Group, Paper, Skeleton, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { Button, Container, Group, Paper, Skeleton, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { Callout } from '../../components/Callout';
 import { BookmarkIcon, ChartIcon } from '../../components/icons';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
@@ -116,15 +117,15 @@ function Bookmarks() {
       note={more && `The first ${maxBookmarks} of ${items!.length}. The rest are in Bookmarks, at the top.`}
     >
       {items !== null && error && (
-        <Alert
-          color="red"
+        <Callout
+          kind="error"
           mb="sm"
           withCloseButton
           closeButtonLabel="Dismiss"
           onClose={() => dispatch(bookmarksErrorDismissed())}
         >
           {error}
-        </Alert>
+        </Callout>
       )}
       {items === null ? (
         error ? (
@@ -284,13 +285,13 @@ function Empty({ Icon, children }: { Icon: ComponentType<{ size?: number }>; chi
 
 function Failed({ what, message, onRetry }: { what: string; message: string; onRetry: () => void }) {
   return (
-    <Alert color="red" title={`${what} didn’t load`}>
+    <Callout kind="error" title={`${what} didn’t load`}>
       <Stack align="flex-start" gap="sm">
         {message}
         <Button size="xs" variant="default" onClick={onRetry}>
           Try again
         </Button>
       </Stack>
-    </Alert>
+    </Callout>
   );
 }

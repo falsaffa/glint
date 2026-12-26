@@ -1,6 +1,7 @@
-import { Alert, Button, Group, Loader, Text, Title, Tooltip } from '@mantine/core';
+import { Button, Group, Loader, Text, Title, Tooltip } from '@mantine/core';
 import { useEffect, useMemo } from 'react';
 
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { Workspace } from '../query/QueryPage';
@@ -68,12 +69,12 @@ export function MetricChartEditor({ metric, chart, startsOn, connections, taken,
 
   if (problem) {
     return (
-      <Alert color="red" title="This chart can’t be opened" maw={560}>
+      <Callout kind="error" title="This chart can’t be opened" maw={560}>
         <Text size="sm">{problem}</Text>
         <Button variant="default" size="xs" mt="sm" onClick={onCancel}>
           Back
         </Button>
-      </Alert>
+      </Callout>
     );
   }
   if (!opened) {

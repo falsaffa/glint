@@ -1,6 +1,7 @@
-import { Alert, Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Badge, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect } from 'react';
 
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchStatus } from './statusSlice';
 
@@ -20,9 +21,9 @@ export function StatusCard() {
         </Title>
         {status.phase === 'loading' && <Loader size="sm" aria-label="Loading status" />}
         {status.phase === 'failed' && (
-          <Alert color="red" title="Can't reach the Glint server">
+          <Callout kind="error" title="Can't reach the Glint server">
             Check that the server is running, then try again.
-          </Alert>
+          </Callout>
         )}
         {status.phase === 'loaded' && (
           <>

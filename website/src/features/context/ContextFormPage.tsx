@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Group,
   Input,
@@ -20,6 +19,7 @@ import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } f
 
 import { chartClient, contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { ContextType } from '../../gen/glint/v1/context_pb';
 import { SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
 import type { Connection } from '../connections/connectionsSlice';
@@ -106,9 +106,9 @@ export function ContextFormPage() {
   const problem = error ?? (items === null ? connectionsError : null);
   if (problem) {
     return (
-      <Alert color="red" title="The entry didn’t open" maw={560}>
+      <Callout kind="error" title="The entry didn’t open" maw={560}>
         {problem}
-      </Alert>
+      </Callout>
     );
   }
   if (items === null || opened?.key !== key) {
@@ -457,11 +457,11 @@ function EntryForm({ opened, connections }: { opened: Opened; connections: Conne
             />
           )}
           {failure && (
-            <Alert color="red" title="That didn’t work">
+            <Callout kind="error" title="That didn’t work">
               <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
                 {failure}
               </Text>
-            </Alert>
+            </Callout>
           )}
           <Group>
             <Button type="submit" loading={busy}>
