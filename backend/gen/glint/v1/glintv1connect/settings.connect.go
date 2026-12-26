@@ -45,6 +45,18 @@ const (
 	// SettingsServiceUpdateAiSettingsProcedure is the fully-qualified name of the SettingsService's
 	// UpdateAiSettings RPC.
 	SettingsServiceUpdateAiSettingsProcedure = "/glint.v1.SettingsService/UpdateAiSettings"
+	// SettingsServiceGetImageSettingsProcedure is the fully-qualified name of the SettingsService's
+	// GetImageSettings RPC.
+	SettingsServiceGetImageSettingsProcedure = "/glint.v1.SettingsService/GetImageSettings"
+	// SettingsServiceUpdateImageSettingsProcedure is the fully-qualified name of the SettingsService's
+	// UpdateImageSettings RPC.
+	SettingsServiceUpdateImageSettingsProcedure = "/glint.v1.SettingsService/UpdateImageSettings"
+	// SettingsServiceStartImageCheckProcedure is the fully-qualified name of the SettingsService's
+	// StartImageCheck RPC.
+	SettingsServiceStartImageCheckProcedure = "/glint.v1.SettingsService/StartImageCheck"
+	// SettingsServiceFinishImageCheckProcedure is the fully-qualified name of the SettingsService's
+	// FinishImageCheck RPC.
+	SettingsServiceFinishImageCheckProcedure = "/glint.v1.SettingsService/FinishImageCheck"
 	// SettingsServiceUpdateChartColorsProcedure is the fully-qualified name of the SettingsService's
 	// UpdateChartColors RPC.
 	SettingsServiceUpdateChartColorsProcedure = "/glint.v1.SettingsService/UpdateChartColors"
@@ -115,6 +127,19 @@ type SettingsServiceClient interface {
 	// UpdateAiSettings turns AI apps on or off. Off takes effect at once, for
 	// those already connected too.
 	UpdateAiSettings(context.Context, *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error)
+	// GetImageSettings says whether Glint has an image bucket, how images
+	// travel, and how many there are.
+	GetImageSettings(context.Context, *connect.Request[v1.GetImageSettingsRequest]) (*connect.Response[v1.GetImageSettingsResponse], error)
+	// UpdateImageSettings chooses how images travel. It takes effect at once,
+	// for images already uploaded too.
+	UpdateImageSettings(context.Context, *connect.Request[v1.UpdateImageSettingsRequest]) (*connect.Response[v1.UpdateImageSettingsResponse], error)
+	// StartImageCheck gives links to try sending a small file straight to the
+	// image bucket, and loading it back, from the Admin's own browser, which
+	// images directly from the bucket need.
+	StartImageCheck(context.Context, *connect.Request[v1.StartImageCheckRequest]) (*connect.Response[v1.StartImageCheckResponse], error)
+	// FinishImageCheck says whether StartImageCheck's file arrived in the
+	// bucket, and removes it.
+	FinishImageCheck(context.Context, *connect.Request[v1.FinishImageCheckRequest]) (*connect.Response[v1.FinishImageCheckResponse], error)
 	// UpdateChartColors replaces the organization's chart colors. Every chart
 	// that doesn't set its own is drawn with them from then on. Leaving out the
 	// dark colors has Glint adjust the light ones for dark mode.
@@ -194,6 +219,30 @@ func NewSettingsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+SettingsServiceUpdateAiSettingsProcedure,
 			connect.WithSchema(settingsServiceMethods.ByName("UpdateAiSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		getImageSettings: connect.NewClient[v1.GetImageSettingsRequest, v1.GetImageSettingsResponse](
+			httpClient,
+			baseURL+SettingsServiceGetImageSettingsProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("GetImageSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateImageSettings: connect.NewClient[v1.UpdateImageSettingsRequest, v1.UpdateImageSettingsResponse](
+			httpClient,
+			baseURL+SettingsServiceUpdateImageSettingsProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("UpdateImageSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		startImageCheck: connect.NewClient[v1.StartImageCheckRequest, v1.StartImageCheckResponse](
+			httpClient,
+			baseURL+SettingsServiceStartImageCheckProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("StartImageCheck")),
+			connect.WithClientOptions(opts...),
+		),
+		finishImageCheck: connect.NewClient[v1.FinishImageCheckRequest, v1.FinishImageCheckResponse](
+			httpClient,
+			baseURL+SettingsServiceFinishImageCheckProcedure,
+			connect.WithSchema(settingsServiceMethods.ByName("FinishImageCheck")),
 			connect.WithClientOptions(opts...),
 		),
 		updateChartColors: connect.NewClient[v1.UpdateChartColorsRequest, v1.UpdateChartColorsResponse](
@@ -319,6 +368,10 @@ type settingsServiceClient struct {
 	updateGeneral        *connect.Client[v1.UpdateGeneralRequest, v1.UpdateGeneralResponse]
 	getAiSettings        *connect.Client[v1.GetAiSettingsRequest, v1.GetAiSettingsResponse]
 	updateAiSettings     *connect.Client[v1.UpdateAiSettingsRequest, v1.UpdateAiSettingsResponse]
+	getImageSettings     *connect.Client[v1.GetImageSettingsRequest, v1.GetImageSettingsResponse]
+	updateImageSettings  *connect.Client[v1.UpdateImageSettingsRequest, v1.UpdateImageSettingsResponse]
+	startImageCheck      *connect.Client[v1.StartImageCheckRequest, v1.StartImageCheckResponse]
+	finishImageCheck     *connect.Client[v1.FinishImageCheckRequest, v1.FinishImageCheckResponse]
 	updateChartColors    *connect.Client[v1.UpdateChartColorsRequest, v1.UpdateChartColorsResponse]
 	listUsers            *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
 	updateUser           *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
@@ -358,6 +411,26 @@ func (c *settingsServiceClient) GetAiSettings(ctx context.Context, req *connect.
 // UpdateAiSettings calls glint.v1.SettingsService.UpdateAiSettings.
 func (c *settingsServiceClient) UpdateAiSettings(ctx context.Context, req *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error) {
 	return c.updateAiSettings.CallUnary(ctx, req)
+}
+
+// GetImageSettings calls glint.v1.SettingsService.GetImageSettings.
+func (c *settingsServiceClient) GetImageSettings(ctx context.Context, req *connect.Request[v1.GetImageSettingsRequest]) (*connect.Response[v1.GetImageSettingsResponse], error) {
+	return c.getImageSettings.CallUnary(ctx, req)
+}
+
+// UpdateImageSettings calls glint.v1.SettingsService.UpdateImageSettings.
+func (c *settingsServiceClient) UpdateImageSettings(ctx context.Context, req *connect.Request[v1.UpdateImageSettingsRequest]) (*connect.Response[v1.UpdateImageSettingsResponse], error) {
+	return c.updateImageSettings.CallUnary(ctx, req)
+}
+
+// StartImageCheck calls glint.v1.SettingsService.StartImageCheck.
+func (c *settingsServiceClient) StartImageCheck(ctx context.Context, req *connect.Request[v1.StartImageCheckRequest]) (*connect.Response[v1.StartImageCheckResponse], error) {
+	return c.startImageCheck.CallUnary(ctx, req)
+}
+
+// FinishImageCheck calls glint.v1.SettingsService.FinishImageCheck.
+func (c *settingsServiceClient) FinishImageCheck(ctx context.Context, req *connect.Request[v1.FinishImageCheckRequest]) (*connect.Response[v1.FinishImageCheckResponse], error) {
+	return c.finishImageCheck.CallUnary(ctx, req)
 }
 
 // UpdateChartColors calls glint.v1.SettingsService.UpdateChartColors.
@@ -466,6 +539,19 @@ type SettingsServiceHandler interface {
 	// UpdateAiSettings turns AI apps on or off. Off takes effect at once, for
 	// those already connected too.
 	UpdateAiSettings(context.Context, *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error)
+	// GetImageSettings says whether Glint has an image bucket, how images
+	// travel, and how many there are.
+	GetImageSettings(context.Context, *connect.Request[v1.GetImageSettingsRequest]) (*connect.Response[v1.GetImageSettingsResponse], error)
+	// UpdateImageSettings chooses how images travel. It takes effect at once,
+	// for images already uploaded too.
+	UpdateImageSettings(context.Context, *connect.Request[v1.UpdateImageSettingsRequest]) (*connect.Response[v1.UpdateImageSettingsResponse], error)
+	// StartImageCheck gives links to try sending a small file straight to the
+	// image bucket, and loading it back, from the Admin's own browser, which
+	// images directly from the bucket need.
+	StartImageCheck(context.Context, *connect.Request[v1.StartImageCheckRequest]) (*connect.Response[v1.StartImageCheckResponse], error)
+	// FinishImageCheck says whether StartImageCheck's file arrived in the
+	// bucket, and removes it.
+	FinishImageCheck(context.Context, *connect.Request[v1.FinishImageCheckRequest]) (*connect.Response[v1.FinishImageCheckResponse], error)
 	// UpdateChartColors replaces the organization's chart colors. Every chart
 	// that doesn't set its own is drawn with them from then on. Leaving out the
 	// dark colors has Glint adjust the light ones for dark mode.
@@ -541,6 +627,30 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 		SettingsServiceUpdateAiSettingsProcedure,
 		svc.UpdateAiSettings,
 		connect.WithSchema(settingsServiceMethods.ByName("UpdateAiSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceGetImageSettingsHandler := connect.NewUnaryHandler(
+		SettingsServiceGetImageSettingsProcedure,
+		svc.GetImageSettings,
+		connect.WithSchema(settingsServiceMethods.ByName("GetImageSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceUpdateImageSettingsHandler := connect.NewUnaryHandler(
+		SettingsServiceUpdateImageSettingsProcedure,
+		svc.UpdateImageSettings,
+		connect.WithSchema(settingsServiceMethods.ByName("UpdateImageSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceStartImageCheckHandler := connect.NewUnaryHandler(
+		SettingsServiceStartImageCheckProcedure,
+		svc.StartImageCheck,
+		connect.WithSchema(settingsServiceMethods.ByName("StartImageCheck")),
+		connect.WithHandlerOptions(opts...),
+	)
+	settingsServiceFinishImageCheckHandler := connect.NewUnaryHandler(
+		SettingsServiceFinishImageCheckProcedure,
+		svc.FinishImageCheck,
+		connect.WithSchema(settingsServiceMethods.ByName("FinishImageCheck")),
 		connect.WithHandlerOptions(opts...),
 	)
 	settingsServiceUpdateChartColorsHandler := connect.NewUnaryHandler(
@@ -667,6 +777,14 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 			settingsServiceGetAiSettingsHandler.ServeHTTP(w, r)
 		case SettingsServiceUpdateAiSettingsProcedure:
 			settingsServiceUpdateAiSettingsHandler.ServeHTTP(w, r)
+		case SettingsServiceGetImageSettingsProcedure:
+			settingsServiceGetImageSettingsHandler.ServeHTTP(w, r)
+		case SettingsServiceUpdateImageSettingsProcedure:
+			settingsServiceUpdateImageSettingsHandler.ServeHTTP(w, r)
+		case SettingsServiceStartImageCheckProcedure:
+			settingsServiceStartImageCheckHandler.ServeHTTP(w, r)
+		case SettingsServiceFinishImageCheckProcedure:
+			settingsServiceFinishImageCheckHandler.ServeHTTP(w, r)
 		case SettingsServiceUpdateChartColorsProcedure:
 			settingsServiceUpdateChartColorsHandler.ServeHTTP(w, r)
 		case SettingsServiceListUsersProcedure:
@@ -728,6 +846,22 @@ func (UnimplementedSettingsServiceHandler) GetAiSettings(context.Context, *conne
 
 func (UnimplementedSettingsServiceHandler) UpdateAiSettings(context.Context, *connect.Request[v1.UpdateAiSettingsRequest]) (*connect.Response[v1.UpdateAiSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.UpdateAiSettings is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) GetImageSettings(context.Context, *connect.Request[v1.GetImageSettingsRequest]) (*connect.Response[v1.GetImageSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.GetImageSettings is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) UpdateImageSettings(context.Context, *connect.Request[v1.UpdateImageSettingsRequest]) (*connect.Response[v1.UpdateImageSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.UpdateImageSettings is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) StartImageCheck(context.Context, *connect.Request[v1.StartImageCheckRequest]) (*connect.Response[v1.StartImageCheckResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.StartImageCheck is not implemented"))
+}
+
+func (UnimplementedSettingsServiceHandler) FinishImageCheck(context.Context, *connect.Request[v1.FinishImageCheckRequest]) (*connect.Response[v1.FinishImageCheckResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SettingsService.FinishImageCheck is not implemented"))
 }
 
 func (UnimplementedSettingsServiceHandler) UpdateChartColors(context.Context, *connect.Request[v1.UpdateChartColorsRequest]) (*connect.Response[v1.UpdateChartColorsResponse], error) {

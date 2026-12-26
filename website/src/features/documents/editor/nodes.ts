@@ -1,6 +1,6 @@
 import { Node } from '@tiptap/core';
 
-import type { Block } from '../documentSlice';
+import type { Block, Figure } from '../documentSlice';
 
 export const rowNode = 'glintRow';
 export const linkNode = 'glintLink';
@@ -9,19 +9,31 @@ type Kind = Exclude<Block['kind'], 'text' | 'table'>;
 
 const newId = () => crypto.randomUUID();
 
-/** A block as a copy: the same, with ids of its own, so that two blocks or charts never share one. */
+/**
+ * A block as a copy: the same, with ids of its own, so that two blocks or
+ * charts never share one. An image keeps its id, and saving makes it a copy,
+ * since the server copies the file in the bucket.
+ */
 export function freshCopy(block: Block): Block {
   if (block.kind === 'row') {
-    return { ...block, id: newId(), figures: block.figures.map((f) => ({ ...f, chart: { ...f.chart, id: newId() } })) };
+    return {
+      ...block,
+      id: newId(),
+      figures: block.figures.map((f) => (f.kind === 'chart' ? { ...f, chart: { ...f.chart, id: newId() } } : f)),
+    };
   }
   return { ...block, id: newId() };
 }
+
+/** What a figure is called, such as in its tools' names. */
+export const figureName = (f: Figure) =>
+  f.kind === 'chart' ? f.chart.title || 'Untitled chart' : f.image.description || 'Image';
 
 /** What a block is called, such as in its menu or in text copied to another app. */
 export function blockName(block: Block): string {
   switch (block.kind) {
     case 'row':
-      return block.figures.map((f) => f.chart.title || 'Untitled chart').join(' and ');
+      return block.figures.map(figureName).join(' and ');
     case 'link':
       return block.shown.state === 'open' ? block.shown.name : `Link to a ${block.target}`;
     case 'text':

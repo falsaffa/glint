@@ -112,6 +112,9 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 		// This guards servers that trust whoever can reach them. Here every
 		// request needs a token, and a proxy on the same machine is fine.
 		DisableLocalhostProtection: true,
+		// Room for an image from upload_document_image, in base64. Only
+		// requests with a token are read.
+		MaxRequestBodyBytes: maxRequestBytes,
 	})
 
 	mux := http.NewServeMux()
@@ -120,6 +123,10 @@ func New(api http.Handler, apps *appauth.Server, address *url.URL, enabled func(
 	mux.Handle(Path, access.require(handler))
 	return whileEnabled(enabled, mux), nil
 }
+
+// maxRequestBytes is the most an AI app's request can hold: an image of 24 MB,
+// as UploadDocumentImage takes, in base64, and the rest.
+const maxRequestBytes = 34 << 20
 
 // build makes the server for apps with some permissions. The tools that need
 // others aren't merely unlisted: the server doesn't have them.

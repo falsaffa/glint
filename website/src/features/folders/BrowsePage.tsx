@@ -684,10 +684,13 @@ function deletingDashboard({ chartCount, hasText }: ChartRow): string {
 }
 
 /** What deleting a document does, for the question before it. */
-function deletingDocument({ chartCount }: ChartRow): string {
-  if (chartCount === 0) {
-    return 'Deleting a document deletes its text too, and can’t be undone.';
-  }
-  const charts = chartCount === 1 ? 'its chart' : `its ${chartCount} charts`;
-  return `Deleting a document deletes its text and ${charts} too, and can’t be undone. Saved charts copied into it aren’t changed.`;
+function deletingDocument({ chartCount, imageCount }: ChartRow): string {
+  const parts = [
+    'its text',
+    chartCount === 0 ? null : chartCount === 1 ? 'its chart' : `its ${chartCount} charts`,
+    !(imageCount > 0) ? null : imageCount === 1 ? 'its image' : `its ${imageCount} images`,
+  ].filter((p): p is string => p !== null);
+  const contents = parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
+  const kept = chartCount > 0 ? ' Saved charts copied into it aren’t changed.' : '';
+  return `Deleting a document deletes ${contents} too, and can’t be undone.${kept}`;
 }

@@ -145,7 +145,7 @@ func ContentsToProto(c Contents) ([]*glintv1.ChartSummary, []*glintv1.DashboardS
 	}
 	for _, d := range c.Documents {
 		documents = append(documents, &glintv1.DocumentSummary{
-			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount,
+			Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, ChartCount: d.ChartCount, ImageCount: d.ImageCount,
 			UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 		})
 	}

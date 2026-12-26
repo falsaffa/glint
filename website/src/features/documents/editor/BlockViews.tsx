@@ -1,19 +1,31 @@
-import { ActionIcon, Group, Menu, Paper, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Group, Menu, Paper, Text, Tooltip } from '@mantine/core';
 import type { Editor } from '@tiptap/core';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
-import { use, type ReactNode } from 'react';
+import { use, useState, type ReactNode } from 'react';
 
 import { AddBesideIcon, DuplicateIcon, GripIcon, PencilIcon, TrashIcon } from '../../../components/icons';
-import { isLinkedChart, maxCharts, type Block, type LinkBlock, type RowBlock } from '../documentSlice';
+import { useAppSelector } from '../../../store';
+import {
+  figureId,
+  isLinkedChart,
+  isShown,
+  maxCharts,
+  resolveUpload,
+  type Block,
+  type LinkBlock,
+  type RowBlock,
+} from '../documentSlice';
 import { FigureRow, PageContext, type RowEditing } from '../FigureRow';
 import { LinkCard } from '../LinkCard';
 import { CaptionEditor } from './CaptionEditor';
 import { ChartActionsContext } from './chartActions';
 import { dragFigure } from './figureDrag';
-import { blockName } from './nodes';
+import { ImageDescription } from './ImageDescription';
+import { blockName, figureName } from './nodes';
 import {
   canGoBesideAbove,
   changeChart,
+  changeImage,
   changeRow,
   duplicateBlock,
   duplicateFigure,
@@ -34,10 +46,10 @@ function focusHandle(editor: Editor, pos: number) {
   });
 }
 
-/** Gives the keyboard back to a chart's handle, wherever the chart is drawn now. */
-function focusChartHandle(editor: Editor, chartId: string) {
+/** Gives the keyboard back to a figure's handle, wherever the figure is drawn now. */
+function focusChartHandle(editor: Editor, figureId: string) {
   requestAnimationFrame(() => {
-    editor.view.dom.querySelector<HTMLElement>(`[data-handle-for="${CSS.escape(chartId)}"]`)?.focus();
+    editor.view.dom.querySelector<HTMLElement>(`[data-handle-for="${CSS.escape(figureId)}"]`)?.focus();
   });
 }
 
@@ -132,14 +144,14 @@ function BlockFrame({
 type At = () => number | null;
 
 /**
- * The ways to move a chart, in its handle's menu. It's drawn as it opens, so
+ * The ways to move a figure, in its handle's menu. It's drawn as it opens, so
  * that what it offers fits the document as it is then, such as whether the
  * row above has room.
  */
 function MoveItems({ editor, at, row, index }: { editor: Editor; at: At; row: RowBlock; index: number }) {
-  const chartId = row.figures[index]!.chart.id;
+  const chartId = figureId(row.figures[index]!);
   const pos = at();
-  const shown = row.figures.filter((f) => !f.chart.pending).length;
+  const shown = row.figures.filter(isShown).length;
   const act = (move: (p: number) => number | null | void) => () => {
     const p = at();
     if (p !== null && typeof move(p) === 'number') {
@@ -166,17 +178,31 @@ function MoveItems({ editor, at, row, index }: { editor: Editor; at: At; row: Ro
 }
 
 /**
- * A chart's tools, over its top right corner while it's pointed at or
- * selected: Edit, Add beside when the row has room, Duplicate, and Remove,
- * then the handle that moves it. The handle drags the chart above or below
- * another block, or beside a chart in a row with room. Its arrow keys move
- * the row, and clicking it offers the other ways to move.
+ * A figure's tools, over its top right corner while it's pointed at or
+ * selected: Edit for a chart, Add beside when the row has room, Duplicate,
+ * and Remove, then the handle that moves it. The handle drags the figure
+ * above or below another block, or beside one in a row with room. Its arrow
+ * keys move the row, and clicking it offers the other ways to move, and for
+ * an image, its description, and Wide when it's alone in its row.
  */
-function FigureTools({ editor, at, row, index }: { editor: Editor; at: At; row: RowBlock; index: number }) {
+function FigureTools({
+  editor,
+  at,
+  row,
+  index,
+  onDescribe,
+}: {
+  editor: Editor;
+  at: At;
+  row: RowBlock;
+  index: number;
+  onDescribe: () => void;
+}) {
   const actions = use(ChartActionsContext);
-  const chart = row.figures[index]!.chart;
-  const title = chart.title || 'Untitled chart';
-  const shown = row.figures.filter((f) => !f.chart.pending).length;
+  const figure = row.figures[index]!;
+  const id = figureId(figure);
+  const title = figureName(figure);
+  const shown = row.figures.filter(isShown).length;
   const withPos = (act: (p: number) => void) => () => {
     const p = at();
     if (p !== null) {
@@ -186,7 +212,7 @@ function FigureTools({ editor, at, row, index }: { editor: Editor; at: At; row: 
   const move = (by: -1 | 1) => {
     const p = at();
     if (p !== null && moveBlock(editor, p, by) !== null) {
-      focusChartHandle(editor, chart.id);
+      focusChartHandle(editor, id);
     }
   };
   const tool = (label: string, icon: ReactNode, onClick: () => void, color = 'gray') => (
@@ -199,10 +225,10 @@ function FigureTools({ editor, at, row, index }: { editor: Editor; at: At; row: 
   return (
     <Paper withBorder className="glint-figure-tools glint-card" p={2} contentEditable={false}>
       <Group gap={2} wrap="nowrap">
-        {tool('Edit', <PencilIcon size={14} />, () => actions.editChart(chart.id))}
+        {figure.kind === 'chart' && tool('Edit', <PencilIcon size={14} />, () => actions.editChart(figure.chart.id))}
         {shown < 2 && (
           <Menu position="bottom-end">
-            <Tooltip label="Add a chart beside it" withinPortal>
+            <Tooltip label="Add a chart or an image beside it" withinPortal>
               <Menu.Target>
                 <ActionIcon variant="subtle" color="gray" size="sm" aria-label={`Add beside ${title}`}>
                   <AddBesideIcon size={14} />
@@ -222,7 +248,7 @@ function FigureTools({ editor, at, row, index }: { editor: Editor; at: At; row: 
               variant="subtle"
               color="gray"
               size="sm"
-              data-handle-for={chart.id}
+              data-handle-for={id}
               aria-label={`Move ${title}`}
               title="Drag to move, or use the arrow keys. Click for more."
               style={{ cursor: 'grab', touchAction: 'none' }}
@@ -247,6 +273,20 @@ function FigureTools({ editor, at, row, index }: { editor: Editor; at: At; row: 
           </Menu.Target>
           <Menu.Dropdown>
             <MoveItems editor={editor} at={at} row={row} index={index} />
+            {figure.kind === 'image' && (
+              <>
+                <Menu.Divider />
+                <Menu.Item onClick={onDescribe}>Description…</Menu.Item>
+                {shown === 1 && (
+                  <Menu.CheckboxItem
+                    checked={row.wide}
+                    onChange={(wide) => withPos((p) => changeRow(editor, p, (r) => ({ ...r, wide })))()}
+                  >
+                    Wide
+                  </Menu.CheckboxItem>
+                )}
+              </>
+            )}
           </Menu.Dropdown>
         </Menu>
       </Group>
@@ -254,18 +294,38 @@ function FigureTools({ editor, at, row, index }: { editor: Editor; at: At; row: 
   );
 }
 
-/** The ways to add a chart beside another, while the document has room for one. */
+/** The ways to add a figure beside another: a chart, while the document has room for one, or an image. */
 function AddBesideItems({ rowId }: { rowId: string }) {
   const actions = use(ChartActionsContext);
-  if (!actions.hasRoom()) {
-    return <Menu.Item disabled>A document holds at most {maxCharts} charts</Menu.Item>;
-  }
   return (
     <>
-      <Menu.Item onClick={() => actions.newChart(rowId)}>New chart</Menu.Item>
-      <Menu.Item onClick={() => actions.copyChart('chart', rowId)}>Copy a saved chart…</Menu.Item>
-      <Menu.Item onClick={() => actions.copyChart('dashboard', rowId)}>Copy a chart from a dashboard…</Menu.Item>
+      {actions.hasRoom() ? (
+        <>
+          <Menu.Item onClick={() => actions.newChart(rowId)}>New chart</Menu.Item>
+          <Menu.Item onClick={() => actions.copyChart('chart', rowId)}>Copy a saved chart…</Menu.Item>
+          <Menu.Item onClick={() => actions.copyChart('dashboard', rowId)}>Copy a chart from a dashboard…</Menu.Item>
+        </>
+      ) : (
+        <Menu.Item disabled>A document holds at most {maxCharts} charts</Menu.Item>
+      )}
+      <Menu.Divider />
+      <ImageItem onPick={() => actions.pickImages(rowId)} />
     </>
+  );
+}
+
+/** The menu item that adds an image, or says why it's off. */
+export function ImageItem({ onPick }: { onPick: () => void }) {
+  const { imagesOff } = use(ChartActionsContext);
+  return (
+    <Menu.Item disabled={!!imagesOff} onClick={onPick}>
+      Image…
+      {imagesOff && (
+        <Text size="xs" c="dimmed" component="span" display="block">
+          {imagesOff}
+        </Text>
+      )}
+    </Menu.Item>
   );
 }
 
@@ -273,6 +333,9 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
   const page = use(PageContext);
   const actions = use(ChartActionsContext);
   const row = node.attrs.block as RowBlock;
+  const uploads = useAppSelector((s) => s.document.uploads);
+  /** The image whose description is being written, by its place in the row. */
+  const [describing, setDescribing] = useState<number | null>(null);
   const at = () => {
     const pos = getPos();
     return typeof pos === 'number' ? pos : null;
@@ -288,24 +351,68 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
     onSplit: (split) => withPos((pos) => changeRow(editor, pos, (r) => ({ ...r, split }))),
     onHeight: (height) => withPos((pos) => changeRow(editor, pos, (r) => ({ ...r, height }))),
     caption: (index) => {
-      const chart = row.figures[index]!.chart;
+      const figure = row.figures[index]!;
       return (
         <CaptionEditor
           documentId={actions.documentId}
-          caption={chart.caption}
-          onChange={(caption) => withPos((pos) => changeChart(editor, pos, chart.id, { caption }))}
+          caption={figure.kind === 'chart' ? figure.chart.caption : figure.image.caption}
+          onChange={(caption) =>
+            withPos((pos) =>
+              figure.kind === 'chart'
+                ? changeChart(editor, pos, figure.chart.id, { caption })
+                : changeImage(editor, pos, index, { caption }),
+            )
+          }
         />
       );
     },
-    tools: (index) => <FigureTools editor={editor} at={at} row={row} index={index} />,
+    tools: (index) => (
+      <FigureTools editor={editor} at={at} row={row} index={index} onDescribe={() => setDescribing(index)} />
+    ),
     // Each value chosen is a step of its own, which Undo takes back.
-    onValues: (index, fixedValues) =>
-      withPos((pos) => changeChart(editor, pos, row.figures[index]!.chart.id, { fixedValues }, { typing: false })),
+    onValues: (index, fixedValues) => {
+      const figure = row.figures[index]!;
+      if (figure.kind === 'chart') {
+        withPos((pos) => changeChart(editor, pos, figure.chart.id, { fixedValues }, { typing: false }));
+      }
+    },
+    // An image named by its file says little to someone who can't see it.
+    marker: (index) => {
+      const figure = row.figures[index]!;
+      const shownAs = figure.kind === 'image' ? resolveUpload(figure, figure.upload ? uploads[figure.upload] : undefined) : null;
+      if (!shownAs || shownAs.upload || !shownAs.image.namedByFile) {
+        return null;
+      }
+      return (
+        <Button
+          size="compact-xs"
+          variant="default"
+          className="glint-image-marker"
+          contentEditable={false}
+          onClick={() => setDescribing(index)}
+        >
+          Add a description
+        </Button>
+      );
+    },
+    onRemove: (index) => withPos((pos) => removeFigure(editor, pos, index)),
   };
 
+  const described = describing === null ? undefined : row.figures[describing];
   return (
     <BlockFrame node={node} editor={editor} getPos={getPos} tools={false}>
       <FigureRow block={row} {...page} edit={edit} />
+      {described?.kind === 'image' && (
+        <ImageDescription
+          description={described.image.description}
+          onClose={() => setDescribing(null)}
+          onSave={(description) => {
+            const index = describing!;
+            setDescribing(null);
+            withPos((pos) => changeImage(editor, pos, index, { description, namedByFile: false }, { typing: false }));
+          }}
+        />
+      )}
     </BlockFrame>
   );
 }

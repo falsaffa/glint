@@ -27,5 +27,8 @@ fi
 
 generate_item local-postgres
 generate_item local-encryption-key
+# The key and secret of the image bucket that `make dev` runs.
+generate_item local-image-bucket-key
+generate_item local-image-bucket-secret
 
 echo "Secrets are ready."

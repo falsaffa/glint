@@ -40,5 +40,36 @@ services:
     tmpfs: ["/var/lib/postgresql/data"]
     healthcheck: *postgres-healthcheck
 
+  # The image bucket, as an organization's S3-compatible service would be. Only
+  # the website at the same port as `make dev`'s may send it files.
+  images:
+    image: chrislusf/seaweedfs:4.59
+    profiles: [dev]
+    command: ["mini", "-dir=/data", "-bucket=glint", "-s3.allowedOrigins=http://localhost:1228", "-admin.ui=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${GLINT_IMAGE_BUCKET_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${GLINT_IMAGE_BUCKET_SECRET:-}
+    ports: ["127.0.0.1:1233:8333"]
+    volumes: ["images:/data"]
+    healthcheck: &images-healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 1s
+      retries: 60
+
+  # Holds only throwaway test images, so its key is not a secret. The browser
+  # tests use the glint-e2e bucket, sent files only from their own website, and
+  # the Go tests make buckets of their own.
+  images-test:
+    image: chrislusf/seaweedfs:4.59
+    profiles: [test]
+    command: ["mini", "-dir=/data", "-bucket=glint-e2e", "-s3.allowedOrigins=http://localhost:1238", "-admin.ui=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: glint-test
+      AWS_SECRET_ACCESS_KEY: only-for-tests
+    ports: ["127.0.0.1:1243:8333"]
+    tmpfs: ["/data"]
+    healthcheck: *images-healthcheck
+
 volumes:
   postgres:
+  images:

@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Alert, Box, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -28,6 +28,7 @@ import {
   editCancelled,
   editStarted,
   hasDocumentChanges,
+  uploadsIn,
   isLinkedChart,
   isSavedAsIs,
   openDocument,
@@ -99,6 +100,14 @@ export function DocumentPage() {
   const store = useAppStore();
   const state = useAppSelector((s) => s.document);
   const changed = useAppSelector((s) => hasDocumentChanges(s.document));
+  /** Why it can't be saved yet: an image is still uploading, or didn't upload. */
+  const waiting = useAppSelector((s) => {
+    const keys = s.document.draft ? uploadsIn(s.document.draft.blocks) : [];
+    if (keys.some((k) => s.document.uploads[k]?.kind === 'sending')) {
+      return 'Wait for the images to finish uploading.';
+    }
+    return keys.length > 0 ? 'An image didn’t upload. Try again, or remove it.' : null;
+  });
   const narrow = useMediaQuery(`(max-width: ${stackBelow - 1}px)`) ?? false;
   useRecordOpened(SearchKind.DOCUMENT, state.saved?.id === documentId ? documentId : null);
   const visit = useRef<{ queue: RunQueue; runs: Set<{ abort: () => void }> } | null>(null);
@@ -126,7 +135,7 @@ export function DocumentPage() {
     const opening = dispatch(openDocument(documentId));
     void opening.then((action) => {
       // A new document opens ready to write.
-      if (openDocument.fulfilled.match(action) && openInEdit && atLeast(action.payload.access, 'editor')) {
+      if (openDocument.fulfilled.match(action) && openInEdit && atLeast(action.payload.document.access, 'editor')) {
         dispatch(editStarted());
       }
     });
@@ -229,9 +238,14 @@ export function DocumentPage() {
       <Button variant="default" onClick={cancel} disabled={saving}>
         Cancel
       </Button>
-      <Button onClick={() => void save()} loading={saving} disabled={!changed || !draft.name.trim()}>
-        Save
-      </Button>
+      <Tooltip label={waiting} disabled={!waiting} withinPortal>
+        {/* A disabled button gets no pointer events, so its wrapper shows why. */}
+        <span>
+          <Button onClick={() => void save()} loading={saving} disabled={!changed || !draft.name.trim() || !!waiting}>
+            Save
+          </Button>
+        </span>
+      </Tooltip>
     </>
   );
 

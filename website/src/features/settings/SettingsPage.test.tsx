@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   updateAiSettings: vi.fn(),
   getChartColors: vi.fn(),
   updateChartColors: vi.fn(),
+  getImageSettings: vi.fn(),
   listUsers: vi.fn(),
   listIdentityProviders: vi.fn(),
   updateUser: vi.fn(),

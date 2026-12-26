@@ -23,6 +23,8 @@ import (
 	// Time zones for filters, whatever the machine has installed.
 	_ "time/tzdata"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/falsaffa/glint/backend/internal/appauth"
 	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auditlog"
@@ -39,6 +41,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
+	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/notifications"
 	"github.com/falsaffa/glint/backend/internal/queue"
 	"github.com/falsaffa/glint/backend/internal/scim"
@@ -210,13 +213,19 @@ func run(ctx context.Context) error {
 	}
 	auditLog := auditlog.NewStore(pool, auditWriter)
 	background.Go(func() { auditLog.KeepClean(syncCtx) })
+	pictures, err := openImages(ctx, pool, cfg.Images, admin.Store.ImagesThroughGlint)
+	if err != nil {
+		return err
+	}
+	admin.Images = pictures
+	background.Go(func() { pictures.KeepClean(syncCtx) })
 	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool, auditWriter)
 	services := server.Services{
 		Connections:       conns,
 		Folders:           &folders.Service{Store: folderStore},
 		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL, Context: definitions},
 		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL},
-		Documents:         &documents.Service{Store: documents.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL},
+		Documents:         &documents.Service{Store: documents.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL, Images: pictures},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
@@ -227,6 +236,7 @@ func run(ctx context.Context) error {
 		Context:           definitions,
 		Notifications:     &notifications.Service{Store: notifications.NewStore(pool)},
 		AuditLog:          &auditlog.Service{Store: auditLog},
+		Images:            pictures,
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
@@ -256,10 +266,37 @@ func run(ctx context.Context) error {
 		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), secure(mcp, cfg.MCPURL), cfg.TrustedProxies...),
 	}
 	if cfg.WebDir != "" {
-		site := secure(server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir)), cfg.BaseURL)
+		imageOrigin := ""
+		if pictures.Available() {
+			imageOrigin = pictures.Bucket.Origin()
+		}
+		site := secure(server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir), imageOrigin), cfg.BaseURL)
 		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site, cfg.TrustedProxies...))
 	}
 	return serve(ctx, servers)
+}
+
+// openImages connects to the image bucket, if Glint has one, and checks it.
+// A bucket that fails its check doesn't stop Glint: documents still work,
+// their images show as unavailable, and /healthz says the bucket is down.
+func openImages(ctx context.Context, pool *pgxpool.Pool, cfg *images.Config, throughGlint func(context.Context) (bool, error)) (*images.Images, error) {
+	if cfg == nil {
+		slog.Info("no image bucket is set, so documents have no images")
+		return images.New(pool, nil, throughGlint), nil
+	}
+	bucket, err := images.Open(cfg)
+	if err != nil {
+		return nil, err
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	// The error names the bucket and the operation, never the secret.
+	if err := bucket.Check(checkCtx); err != nil {
+		slog.Error("the image bucket failed its check, so images are unavailable until it works", "bucket", cfg.Bucket, "endpoint", cfg.Endpoint.String(), "error", err)
+	} else {
+		slog.Info("the image bucket works", "bucket", cfg.Bucket, "endpoint", cfg.Endpoint.String())
+	}
+	return images.New(pool, bucket, throughGlint), nil
 }
 
 // serve runs the servers until ctx ends or one fails, then lets requests that

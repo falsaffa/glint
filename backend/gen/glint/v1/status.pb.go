@@ -58,11 +58,14 @@ func (*GetStatusRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetStatusResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DatabaseOk    bool                   `protobuf:"varint,1,opt,name=database_ok,json=databaseOk,proto3" json:"database_ok,omitempty"`
-	QueueOk       bool                   `protobuf:"varint,2,opt,name=queue_ok,json=queueOk,proto3" json:"queue_ok,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DatabaseOk bool                   `protobuf:"varint,1,opt,name=database_ok,json=databaseOk,proto3" json:"database_ok,omitempty"`
+	QueueOk    bool                   `protobuf:"varint,2,opt,name=queue_ok,json=queueOk,proto3" json:"queue_ok,omitempty"`
+	// Whether Glint has an image bucket, and whether it answers.
+	ImageBucketSet bool `protobuf:"varint,3,opt,name=image_bucket_set,json=imageBucketSet,proto3" json:"image_bucket_set,omitempty"`
+	ImageBucketOk  bool `protobuf:"varint,4,opt,name=image_bucket_ok,json=imageBucketOk,proto3" json:"image_bucket_ok,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetStatusResponse) Reset() {
@@ -109,16 +112,32 @@ func (x *GetStatusResponse) GetQueueOk() bool {
 	return false
 }
 
+func (x *GetStatusResponse) GetImageBucketSet() bool {
+	if x != nil {
+		return x.ImageBucketSet
+	}
+	return false
+}
+
+func (x *GetStatusResponse) GetImageBucketOk() bool {
+	if x != nil {
+		return x.ImageBucketOk
+	}
+	return false
+}
+
 var File_glint_v1_status_proto protoreflect.FileDescriptor
 
 const file_glint_v1_status_proto_rawDesc = "" +
 	"\n" +
 	"\x15glint/v1/status.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\x12\n" +
-	"\x10GetStatusRequest\"O\n" +
+	"\x10GetStatusRequest\"\xa1\x01\n" +
 	"\x11GetStatusResponse\x12\x1f\n" +
 	"\vdatabase_ok\x18\x01 \x01(\bR\n" +
 	"databaseOk\x12\x19\n" +
-	"\bqueue_ok\x18\x02 \x01(\bR\aqueueOk2]\n" +
+	"\bqueue_ok\x18\x02 \x01(\bR\aqueueOk\x12(\n" +
+	"\x10image_bucket_set\x18\x03 \x01(\bR\x0eimageBucketSet\x12&\n" +
+	"\x0fimage_bucket_ok\x18\x04 \x01(\bR\rimageBucketOk2]\n" +
 	"\rStatusService\x12L\n" +
 	"\tGetStatus\x12\x1a.glint.v1.GetStatusRequest\x1a\x1b.glint.v1.GetStatusResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 

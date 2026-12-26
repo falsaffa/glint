@@ -14,6 +14,10 @@ export interface ChartActions {
   copyChart: (from: CopyFrom, besideRow: string | null, slash?: number | null) => void;
   /** Whether the document has room for another chart. */
   hasRoom: () => boolean;
+  /** Why images can't be added, such as there being no image bucket, or null if they can. */
+  imagesOff: string | null;
+  /** Asks for image files, and adds each beside the one in a row, or where the cursor is, in rows of their own. */
+  pickImages: (besideRow: string | null, slash?: number | null) => void;
 }
 
 export const ChartActionsContext = createContext<ChartActions>({
@@ -22,4 +26,6 @@ export const ChartActionsContext = createContext<ChartActions>({
   editChart: () => {},
   copyChart: () => {},
   hasRoom: () => false,
+  imagesOff: null,
+  pickImages: () => {},
 });

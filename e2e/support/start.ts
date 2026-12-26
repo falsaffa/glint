@@ -5,7 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 
 import { startProvider } from './provider.ts';
-import { bigQueryPort, glintBinary, glintEnvironment } from './settings.ts';
+import { bigQueryPort, glintBinary, glintEnvironment, imageBucket } from './settings.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 
@@ -15,6 +15,15 @@ function psql(service: string, database: string, sql: string) {
     ['compose', '--profile', 'test', 'exec', '-T', service, 'psql', '-qX', '-v', 'ON_ERROR_STOP=1', '-U', 'glint', '-d', database],
     { cwd: root, input: sql, stdio: ['pipe', 'inherit', 'inherit'] },
   );
+}
+
+/** Empties the tests' image bucket, which the last run's images, from a database that's gone now, were left in. */
+function emptyImageBucket() {
+  execFileSync('docker', ['compose', '--profile', 'test', 'exec', '-T', 'images-test', 'weed', 'shell'], {
+    cwd: root,
+    input: `fs.rm -rf /buckets/${imageBucket.name}/images /buckets/${imageBucket.name}/checks\n`,
+    stdio: ['pipe', 'ignore', 'inherit'],
+  });
 }
 
 function newDatabase(service: string, name: string) {
@@ -32,6 +41,7 @@ CREATE DATABASE ${name};`,
 // First, since it fails if another run has the port. That run's databases are then left alone.
 const provider = await startProvider();
 newDatabase('postgres-test', 'glint_e2e');
+emptyImageBucket();
 newDatabase('source-oldest', 'glint_e2e_source');
 // `make answers` has a made-up company of its own.
 const sample = new URL(process.env.E2E_SAMPLE ?? 'sample.sql', import.meta.url);

@@ -428,3 +428,11 @@ test('tags are written in Settings while editing, as they’re written elsewhere
   await waitFor(() => expect(api.updateDocument).toHaveBeenCalled());
   expect(api.updateDocument.mock.calls[0]![0]).toMatchObject({ input: { tags: ['Refunds', 'Holidays'] } });
 });
+
+test('without an image bucket, Insert › Image is off and says why', async () => {
+  await edit([text('t1', 'Some text.')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Insert' }));
+  const item = await screen.findByRole('menuitem', { name: /^Image…/ });
+  expect(item.hasAttribute('disabled') || item.getAttribute('data-disabled') === 'true').toBe(true);
+  expect(item.textContent).toContain('Images need an image bucket, which an Admin sets up');
+});

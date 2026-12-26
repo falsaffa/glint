@@ -5,9 +5,11 @@ import { adminSession, glintURL } from './support/settings.ts';
 export default defineConfig({
   projects: [
     // Screenshots are made in Docker, with a config of their own.
-    { name: 'browser', testIgnore: ['visual/**', 'speed/**'] },
+    { name: 'browser', testIgnore: ['visual/**', 'speed/**', 'journeys/images.spec.ts'] },
+    // How images travel is one setting for the whole of Glint, which these change, so they run one at a time.
+    { name: 'images', testMatch: 'journeys/images.spec.ts', workers: 1 },
     // Measured by itself once the others are done, since they'd slow it down.
-    { name: 'speed', testMatch: 'speed/**/*.spec.ts', dependencies: ['browser'], workers: 1 },
+    { name: 'speed', testMatch: 'speed/**/*.spec.ts', dependencies: ['browser', 'images'], workers: 1 },
   ],
   outputDir: './results',
   reporter: [['list'], ['html', { open: 'never', outputFolder: './report' }]],

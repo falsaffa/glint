@@ -22,6 +22,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/email"
+	"github.com/falsaffa/glint/backend/internal/images"
 )
 
 // InvitationDuration is how long an invitation's link works.
@@ -37,6 +38,9 @@ type Service struct {
 	BaseURL *url.URL
 	// SignInLinks makes sign-in links.
 	SignInLinks SignInLinks
+	// Images are the pictures in documents, which Settings › Content counts
+	// and chooses how they travel.
+	Images *images.Images
 }
 
 // SignInLinks makes links that let someone add a way to sign in.

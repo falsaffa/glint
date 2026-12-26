@@ -11,15 +11,25 @@ import {
   cantCopy,
   cantEdit,
   copyOfDashboardChart,
+  figureId,
   fixedInWords,
+  fromMessage,
   newChart,
+  resolveUpload,
+  rowOf,
+  toInput,
+  uploadingImage,
+  uploadsIn,
+  withUploads,
   saveChartToDocument,
   pendingChart,
   newRow,
   valuesThatFit,
   withoutPending,
   type Block,
+  type Document,
   type FixedValue,
+  type RowBlock,
 } from './documentSlice';
 
 const api = vi.hoisted(() => ({ getDocument: vi.fn(), updateDocument: vi.fn() }));
@@ -73,7 +83,7 @@ test('a chart still being made isn’t part of the document, nor a row left empt
   ];
   const shown = withoutPending(blocks);
   expect(shown.map((b) => b.kind)).toEqual(['text', 'row']);
-  expect(shown[1]!.kind === 'row' && shown[1]!.figures.map((f) => f.chart.id)).toEqual([made.id]);
+  expect(shown[1]!.kind === 'row' && shown[1]!.figures.map(figureId)).toEqual([made.id]);
 });
 
 test('a copy has an id of its own, and a chart whose database can’t be queried isn’t copied', () => {
@@ -195,4 +205,99 @@ test('an opened chart someone removed from the document isn’t saved into it', 
   await expect(saveChartToDocument('d1', 'c1', { fields: { ...fields, canQuery: true }, fixedValues: [] })).rejects.toThrow(
     cantEdit,
   );
+});
+
+const documentOf = (blocks: Block[]): Document => ({
+  id: 'd1',
+  folderId: 'f1',
+  name: 'Notes',
+  description: '',
+  tags: [],
+  version: 1,
+  createdBy: '',
+  createdWith: '',
+  updatedBy: '',
+  updatedAt: null,
+  blocks,
+  access: 'editor',
+  folderAccess: 'editor',
+});
+
+test('an image is saved once it’s uploaded, keeping what was written for it meanwhile', () => {
+  const uploading = uploadingImage('k1', 'Folder/Q3  sales.png');
+  expect(uploading.image).toMatchObject({ id: 'k1', description: 'Q3 sales', namedByFile: true });
+  const row: Block = { ...rowOf(uploading), figures: [{ ...uploading, image: { ...uploading.image, caption: 'By *region*' } }] };
+  const image = { id: 'i1', description: 'Q3 sales', caption: '', width: 640, height: 480, size: 1000, namedByFile: true };
+
+  // Until it's done, it isn't saved.
+  expect(toInput(documentOf([row])).blocks).toEqual([]);
+  expect(uploadsIn([row])).toEqual(['k1']);
+  const sending = { kind: 'sending' as const, documentId: 'd1', name: 'Q3  sales.png', progress: 0.5 };
+  expect(withUploads([row], { k1: sending })).toEqual([row]);
+
+  const done = { kind: 'done' as const, documentId: 'd1', name: 'Folder/Q3  sales.png', image };
+  const finished = withUploads([row], { k1: done })[0]!;
+  expect(finished).toMatchObject({ figures: [{ kind: 'image', image: { ...image, caption: 'By *region*' } }] });
+  expect((finished as RowBlock).figures[0]).not.toHaveProperty('upload');
+  expect(uploadsIn([finished])).toEqual([]);
+  expect(toInput(documentOf([finished])).blocks).toEqual([
+    {
+      id: row.id,
+      content: {
+        case: 'row',
+        value: {
+          height: row.height,
+          split: row.split,
+          wide: false,
+          figures: [{ content: { case: 'image', value: { id: 'i1', description: 'Q3 sales', caption: 'By *region*' } } }],
+        },
+      },
+    },
+  ]);
+
+  // A description written while it uploaded is kept, and it's no longer only the file's name.
+  const described = { ...uploading, image: { ...uploading.image, description: 'Sales by region in Q3' } };
+  expect(resolveUpload(described, done).image).toMatchObject({ id: 'i1', description: 'Sales by region in Q3', namedByFile: false });
+});
+
+test('an image and a wide row are read as they were saved', () => {
+  const message = create(DocumentSchema, {
+    id: 'd1',
+    blocks: [
+      {
+        id: 'b1',
+        content: {
+          case: 'row',
+          value: {
+            height: 360,
+            split: 6,
+            wide: true,
+            figures: [
+              {
+                content: {
+                  case: 'image',
+                  value: { id: 'i1', description: 'A map', caption: 'Stores', width: 800, height: 600, size: 2048n },
+                },
+              },
+            ],
+          },
+        },
+      },
+    ],
+  });
+  expect(fromMessage(message).blocks).toEqual([
+    {
+      kind: 'row',
+      id: 'b1',
+      height: 360,
+      split: 6,
+      wide: true,
+      figures: [
+        {
+          kind: 'image',
+          image: { id: 'i1', description: 'A map', caption: 'Stores', width: 800, height: 600, size: 2048, namedByFile: false },
+        },
+      ],
+    },
+  ]);
 });

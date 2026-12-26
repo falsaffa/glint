@@ -2,10 +2,11 @@ import '@mantine/tiptap/styles.css';
 import './editor.css';
 
 import { ActionIcon, Alert, Box, Button, Group, Loader, Menu, Modal, Portal, Stack, Text, TextInput } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { RichTextEditor, type RichTextEditorLabels } from '@mantine/tiptap';
 import { Editor, Extension } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { EditorContent, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -13,19 +14,23 @@ import { useNavigate } from 'react-router';
 import type { SearchResult } from '../../../gen/glint/v1/search_pb';
 import { chartClient } from '../../../api/clients';
 import { errorMessage } from '../../../api/errors';
+import { useAppDispatch, useAppSelector, useAppStore } from '../../../store';
 import { CopyChartDialog, type CopyFrom } from '../CopyChartDialog';
 import {
   filtersFromMessage,
   maxCharts,
   newRow,
   pendingChart,
+  rowOf,
+  uploadingImage,
   type Block,
   type DocumentChart,
   type LinkTarget,
 } from '../documentSlice';
+import { refusalOfFile, startUpload } from '../uploads';
 import { rowWidth } from '../FigureRow';
 import { fromContent, markdownIO, toContent } from './blocks';
-import { LinkView, RowView } from './BlockViews';
+import { ImageItem, LinkView, RowView } from './BlockViews';
 import { ChartActionsContext, type ChartActions } from './chartActions';
 import { textExtensions } from './extensions';
 import { GlintItems, targetKinds } from './GlintItems';
@@ -35,14 +40,22 @@ import { closeSlash, SlashMenu, slashKey, slashPlugin, slashQuery, type SlashCho
 import { TableMenu } from './TableMenu';
 import {
   addBeside,
+  addFigureBeside,
   chartCount,
   emptyLineAt,
   insertBlock,
+  insertRows,
   moveBlock,
   rowPos,
   selectedBlock,
   writeAtEnd,
 } from './operations';
+
+/** Said where images would be added, without an image bucket. */
+export const noImageBucket = 'Images need an image bucket, which an Admin sets up';
+
+/** The files a drop or a paste brings, if it brings any. */
+const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])];
 
 const labels: Partial<RichTextEditorLabels> = {
   h1ControlLabel: 'Heading',
@@ -180,6 +193,13 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   );
   const page = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const picker = useRef<HTMLInputElement>(null);
+  /** Where picked images go: beside the one in a row, or where the cursor is, and the slash to take out. */
+  const picking = useRef<{ besideRow: string | null; slash: number | null }>({ besideRow: null, slash: null });
+  /** Adds image files, read when they're dropped or pasted, since the editor's handlers are made once. */
+  const addImagesRef = useRef<(files: File[], besideRow: string | null, slash: number | null) => void>(() => {});
 
   const editor = useEditor({
     extensions,
@@ -194,6 +214,29 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': 'Document text',
+      },
+      // Image files dropped or pasted are uploaded, each in a row of its own, where they're let go or at the cursor.
+      handleDrop: (view, event, _slice, moved) => {
+        const files = filesOf(event.dataTransfer);
+        if (moved || files.length === 0) {
+          return false;
+        }
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (at) {
+          view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+        }
+        addImagesRef.current(files, null, null);
+        return true;
+      },
+      handlePaste: (_view, event) => {
+        const files = filesOf(event.clipboardData);
+        if (files.length === 0) {
+          return false;
+        }
+        event.preventDefault();
+        addImagesRef.current(files, null, null);
+        return true;
       },
     },
     onUpdate: ({ editor: e }) => {
@@ -215,6 +258,59 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
     }
   };
 
+  /**
+   * Uploads image files into the document: the first beside the one in a
+   * row, if one's given, or each in a row of its own where the cursor is, one
+   * after another. A file that isn't an image Glint keeps is left out, saying why.
+   */
+  const addImages = async (files: File[], besideRow: string | null, slash: number | null) => {
+    const how = store.getState().document.imageUploads;
+    if (!editor) {
+      return;
+    }
+    if (!how.available) {
+      notifications.show({ color: 'red', message: `${noImageBucket}.` });
+      return;
+    }
+    const accepted: File[] = [];
+    for (const file of files) {
+      const refusal = await refusalOfFile(file);
+      if (refusal) {
+        notifications.show({ color: 'red', title: `${file.name} wasn’t added`, message: refusal });
+      } else {
+        accepted.push(file);
+      }
+    }
+    const figures = accepted.map((file) => uploadingImage(startUpload(dispatch, documentId, file, how), file.name));
+    const pos = besideRow === null ? null : rowPos(editor, besideRow);
+    if (pos !== null && figures.length > 0) {
+      addFigureBeside(editor, pos, figures.shift()!);
+    }
+    if (figures.length > 0) {
+      insertRows(editor, figures.map(rowOf), slash);
+    }
+  };
+  useEffect(() => {
+    addImagesRef.current = (files, besideRow, slash) => void addImages(files, besideRow, slash);
+  });
+
+  // Files let go anywhere else on the page don't open in its place, which would lose what's written.
+  useEffect(() => {
+    const keep = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('dragover', keep);
+    window.addEventListener('drop', keep);
+    return () => {
+      window.removeEventListener('dragover', keep);
+      window.removeEventListener('drop', keep);
+    };
+  }, []);
+
+  const imagesOff = useAppSelector((s) => (s.document.imageUploads.available ? null : noImageBucket));
+
   const charts = useMemo<ChartActions>(
     () => ({
       documentId,
@@ -230,10 +326,21 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
         setCopying({ from, besideRow, slash });
       },
       hasRoom: () => !!editor && chartCount(editor) < maxCharts,
+      imagesOff,
+      pickImages: (besideRow, slash: number | null = null) => {
+        picking.current = { besideRow, slash };
+        const input = picker.current;
+        if (input) {
+          // One beside another, since a row holds two.
+          input.multiple = besideRow === null;
+          input.value = '';
+          input.click();
+        }
+      },
     }),
     // putChart reads only the editor, which is the same for the editor's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [documentId, editor, navigate],
+    [documentId, editor, navigate, imagesOff],
   );
 
   const line = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? lineAt(e) : null) });
@@ -447,7 +554,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             editor={editor}
             slash={slashing.slash}
             query={slashing.query}
-            choices={slashChoices(room)}
+            choices={slashChoices(room, imagesOff)}
             onChoose={(id) => {
               const text = textInserts.find((t) => t.id === id);
               if (text) {
@@ -459,6 +566,8 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
               } else if (id === 'link') {
                 openingDialog();
                 setLinking({ slash: null });
+              } else if (id === 'image') {
+                charts.pickImages(null);
               }
             }}
             top={slashing.top + slashing.height + 4}
@@ -467,6 +576,23 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
           />
         )}
       </Box>
+      <input
+        ref={picker}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        hidden
+        aria-label="Image files to add"
+        data-testid="image-picker"
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          const { besideRow, slash } = picking.current;
+          if (files.length > 0) {
+            void addImages(files, besideRow, slash);
+          } else {
+            editor?.commands.focus();
+          }
+        }}
+      />
       {copying && (
         <CopyChartDialog
           from={copying.from}
@@ -512,8 +638,8 @@ const textInserts: { id: string; label: string; words: string; put: (editor: Edi
   },
 ];
 
-/** What the slash menu offers, with room or not for another chart. */
-function slashChoices(room: boolean): SlashChoice[] {
+/** What the slash menu offers, with room or not for another chart, and images on or off. */
+function slashChoices(room: boolean, imagesOff: string | null): SlashChoice[] {
   const chart = 'Chart, the document’s own copy';
   return [
     ...textInserts.map(({ id, label, words }) => ({ id, label, words, group: 'Text' })),
@@ -532,6 +658,13 @@ function slashChoices(room: boolean): SlashChoice[] {
             disabledReason: `A document holds at most ${maxCharts} charts`,
           },
         ]),
+    {
+      id: 'image',
+      label: 'Image…',
+      words: 'picture photo screenshot upload',
+      group: 'Image, kept as it’s uploaded',
+      disabledReason: imagesOff ?? undefined,
+    },
     { id: 'link', label: 'Link to a chart, dashboard, or document…', words: 'card', group: 'Link, shown as it is elsewhere' },
   ];
 }
@@ -584,6 +717,9 @@ function InsertItems({
       ) : (
         <Menu.Item disabled>A document holds at most {maxCharts} charts</Menu.Item>
       )}
+      <Menu.Divider />
+      <Menu.Label>Image, kept as it’s uploaded</Menu.Label>
+      <ImageItem onPick={pick(() => actions.pickImages(null))} />
       <Menu.Divider />
       <Menu.Label>Link, shown as it is elsewhere</Menu.Label>
       <Menu.Item onClick={onLinkCard}>Link to a chart, dashboard, or document…</Menu.Item>

@@ -40,6 +40,7 @@ export function createStore() {
 
 type Store = ReturnType<typeof createStore>;
 export type RootState = ReturnType<Store['getState']>;
+export type AppDispatch = Store['dispatch'];
 
 export const useAppDispatch = useDispatch.withTypes<Store['dispatch']>();
 export const useAppSelector = useSelector.withTypes<RootState>();

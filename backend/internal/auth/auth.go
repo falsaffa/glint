@@ -437,6 +437,30 @@ func (a *Auth) Require(next http.Handler) http.Handler {
 	return origins.Handler(sessions)
 }
 
+// WithSession is Require for handlers that answer someone signed out in their
+// own way, such as /images/{id}, which says 404 to them as to anyone who can't
+// see an image. It adds the signed-in user to the request, if there is one,
+// and refuses requests from other sites that change something.
+func (a *Auth) WithSession(next http.Handler) http.Handler {
+	sessions := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, err := a.sessionUser(r)
+		switch {
+		case errors.Is(err, ErrNoSession):
+			next.ServeHTTP(w, r)
+		case err != nil:
+			slog.Error("session check failed", "error", err)
+			http.Error(w, "Couldn't check your session.", http.StatusInternalServerError)
+		default:
+			next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), user)))
+		}
+	})
+	origins := http.NewCrossOriginProtection()
+	origins.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Cross-origin requests aren't allowed.", http.StatusForbidden)
+	}))
+	return origins.Handler(sessions)
+}
+
 type appKey struct{}
 
 // WithApp marks a request as an AI app's, made for its user. name is what the

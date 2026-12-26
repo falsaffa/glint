@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/falsaffa/glint/backend/internal/email"
+	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
 )
@@ -59,6 +60,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// Email is nil when Glint sends no email.
 	Email email.Sender
+	// Images is the image bucket, or nil without one, when documents have no images.
+	Images *images.Config
 }
 
 // Load reads the configuration using getenv, which is os.Getenv outside tests.
@@ -162,6 +165,9 @@ func Load(getenv func(string) string) (Config, error) {
 
 	cfg.Email, err = email.Parse(getenv("GLINT_EMAIL"), getenv("GLINT_EMAIL_PASSWORD"), getenv("GLINT_EMAIL_FROM"))
 	if err != nil {
+		return Config{}, err
+	}
+	if cfg.Images, err = images.LoadConfig(getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

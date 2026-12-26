@@ -277,6 +277,13 @@
 .glint-figure[data-dragging] {
   opacity: 0.5;
 }
+/* An image whose description is still its file's name says so, over its top left corner. */
+.glint-image-marker {
+  position: absolute;
+  z-index: 2;
+  top: var(--mantine-spacing-xs);
+  left: var(--mantine-spacing-xs);
+}
 /* Where a dragged figure would land: the side of the row it would take. */
 [data-row-id][data-landing]::after {
   content: '';

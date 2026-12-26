@@ -17,7 +17,10 @@ var inlineScript = regexp.MustCompile(`(?s)<script>(.*?)</script>`)
 //
 // The scripts written in index.html are allowed by their hashes, which are
 // worked out from the file, so changing one needs no change here.
-func contentSecurityPolicy(web fs.FS) string {
+//
+// With an image bucket, its address is allowed for images and for sending
+// them, so they can travel straight between the browser and the bucket.
+func contentSecurityPolicy(web fs.FS, imageOrigin string) string {
 	// The analysis of charts is WebAssembly. This allows only that: eval stays blocked.
 	scripts := []string{"'self'", "'wasm-unsafe-eval'"}
 	if index, err := fs.ReadFile(web, "index.html"); err == nil {
@@ -26,14 +29,19 @@ func contentSecurityPolicy(web fs.FS) string {
 			scripts = append(scripts, "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
 		}
 	}
+	images, connect := "'self'", "'self'"
+	if imageOrigin != "" {
+		images += " " + imageOrigin
+		connect += " " + imageOrigin
+	}
 	return strings.Join([]string{
 		"default-src 'none'",
 		"script-src " + strings.Join(scripts, " "),
 		// Mantine, CodeMirror, and ECharts all set styles as they run.
 		"style-src 'self' 'unsafe-inline'",
-		"img-src 'self'",
+		"img-src " + images,
 		"font-src 'self'",
-		"connect-src 'self'",
+		"connect-src " + connect,
 		"form-action 'self'",
 		"base-uri 'none'",
 		"frame-ancestors 'none'",
@@ -52,10 +60,11 @@ func HTTPSOnly(next http.Handler) http.Handler {
 }
 
 // withSecurityHeaders protects everything the website's address serves.
-func withSecurityHeaders(next http.Handler, web fs.FS) http.Handler {
-	policy := contentSecurityPolicy(web)
+func withSecurityHeaders(next http.Handler, web fs.FS, imageOrigin string) http.Handler {
+	policy := contentSecurityPolicy(web, imageOrigin)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
+		// An image served through Glint sets a stricter one of its own.
 		h.Set("Content-Security-Policy", policy)
 		// For browsers too old for frame-ancestors.
 		h.Set("X-Frame-Options", "DENY")

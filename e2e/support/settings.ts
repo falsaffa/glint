@@ -19,6 +19,15 @@ export const sampleDatabase = { host: 'localhost', port: 5435, database: 'glint_
 /** Whose key it gives out, and the project that's from. */
 export const bigQuery = { project: 'glint-test-shop', account: 'glint@glint-test-shop.iam.gserviceaccount.com' };
 
+/** The test image server, from compose.yaml, and the bucket the tests' Glint keeps images in. */
+export const imageBucket = {
+  endpoint: 'http://localhost:1243',
+  name: 'glint-e2e',
+  region: 'us-east-1',
+  keyId: 'glint-test',
+  secret: 'only-for-tests',
+};
+
 /** The person who sets up Glint with its setup link, and so its first admin. */
 export const admin = { email: 'ada@example.com', name: 'Ada Admin' };
 /** People she invites. */
@@ -47,5 +56,10 @@ export function glintEnvironment() {
     GLINT_MCP_PORT: String(mcpPort),
     GLINT_WEB_DIR: new URL('../../website/dist', import.meta.url).pathname,
     GLINT_BIGQUERY_TEST_URL: bigQueryURL,
+    GLINT_IMAGE_BUCKET_ENDPOINT: imageBucket.endpoint,
+    GLINT_IMAGE_BUCKET: imageBucket.name,
+    GLINT_IMAGE_BUCKET_REGION: imageBucket.region,
+    GLINT_IMAGE_BUCKET_KEY_ID: imageBucket.keyId,
+    GLINT_IMAGE_BUCKET_SECRET: imageBucket.secret,
   };
 }

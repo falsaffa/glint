@@ -1,8 +1,11 @@
 package access_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
 	"net/url"
 	"reflect"
 	"slices"
@@ -24,6 +27,8 @@ import (
 	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/images"
+	"github.com/falsaffa/glint/backend/internal/images/imagestest"
 	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
@@ -108,6 +113,11 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	c := &charts.Service{Store: charts.NewStore(pool, nil), Runner: runner{t, &granted}, BaseURL: address}
 	d := &dashboards.Service{Store: dashboards.NewStore(pool, nil), Runner: runner{t, &granted}, BaseURL: address}
 	doc := &documents.Service{Store: documents.NewStore(pool, nil), Runner: runner{t, &granted}}
+	doc.Images = images.New(pool, imagestest.Bucket(t), func(context.Context) (bool, error) { return true, nil })
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
 	all := &content.Service{Folders: f.Store, Charts: c.Store}
 	find := &search.Service{Store: search.NewStore(pool)}
 
@@ -419,6 +429,28 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"RunDocumentChart": func() error {
 			_, err := doc.RunDocumentChart(ben, connect.NewRequest(&glintv1.RunDocumentChartRequest{DocumentId: document.Id, ChartId: document.Blocks[1].GetRow().Figures[0].GetChart().Id}))
+			return err
+		},
+		"StartDocumentImage": func() error {
+			_, err := doc.StartDocumentImage(ben, connect.NewRequest(&glintv1.StartDocumentImageRequest{DocumentId: document.Id, FileName: "a.png"}))
+			return err
+		},
+		"FinishDocumentImage": func() error {
+			// Ada's upload, until Ben can start one of his own.
+			uploader := ada
+			if granted {
+				uploader = ben
+			}
+			start, err := doc.StartDocumentImage(uploader, connect.NewRequest(&glintv1.StartDocumentImageRequest{DocumentId: document.Id, FileName: "a.png"}))
+			if err != nil {
+				return err
+			}
+			// Nothing was sent, so with access it says so, which isn't a refusal.
+			_, err = doc.FinishDocumentImage(ben, connect.NewRequest(&glintv1.FinishDocumentImageRequest{DocumentId: document.Id, ImageId: start.Msg.ImageId}))
+			return err
+		},
+		"UploadDocumentImage": func() error {
+			_, err := doc.UploadDocumentImage(ben, connect.NewRequest(&glintv1.UploadDocumentImageRequest{DocumentId: document.Id, FileName: "a.png", Data: picture.Bytes()}))
 			return err
 		},
 		"ShowDocumentChart": func() error {

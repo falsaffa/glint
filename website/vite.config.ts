@@ -16,6 +16,8 @@ export default defineConfig({
       '/.well-known/oauth-authorization-server': 'http://127.0.0.1:1229',
       '/apps/token': 'http://127.0.0.1:1229',
       '/scim/v2/': 'http://127.0.0.1:1229',
+      // Images in documents, which Glint checks access to before sending them or the way to them.
+      '^/images(/|\\?|$)': 'http://127.0.0.1:1229',
     },
   },
   test: {

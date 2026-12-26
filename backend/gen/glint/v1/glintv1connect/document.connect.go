@@ -63,12 +63,22 @@ const (
 	// DocumentServiceShowDocumentChartProcedure is the fully-qualified name of the DocumentService's
 	// ShowDocumentChart RPC.
 	DocumentServiceShowDocumentChartProcedure = "/glint.v1.DocumentService/ShowDocumentChart"
+	// DocumentServiceStartDocumentImageProcedure is the fully-qualified name of the DocumentService's
+	// StartDocumentImage RPC.
+	DocumentServiceStartDocumentImageProcedure = "/glint.v1.DocumentService/StartDocumentImage"
+	// DocumentServiceFinishDocumentImageProcedure is the fully-qualified name of the DocumentService's
+	// FinishDocumentImage RPC.
+	DocumentServiceFinishDocumentImageProcedure = "/glint.v1.DocumentService/FinishDocumentImage"
+	// DocumentServiceUploadDocumentImageProcedure is the fully-qualified name of the DocumentService's
+	// UploadDocumentImage RPC.
+	DocumentServiceUploadDocumentImageProcedure = "/glint.v1.DocumentService/UploadDocumentImage"
 )
 
 // DocumentServiceClient is a client for the glint.v1.DocumentService service.
 type DocumentServiceClient interface {
-	// GetDocument returns a document's text, charts, and link cards, but no data.
-	// Each link card says what the caller may see of its item.
+	// GetDocument returns a document's text, tables, charts, images, and link
+	// cards, but no data. Each link card says what the caller may see of its
+	// item. An image is described in words: its picture is only on the website.
 	GetDocument(context.Context, *connect.Request[v1.GetDocumentRequest]) (*connect.Response[v1.GetDocumentResponse], error)
 	// CreateDocument saves a new document in a folder. Write its body as Markdown
 	// text blocks, with rows of charts where a chart shows the point being made,
@@ -94,8 +104,8 @@ type DocumentServiceClient interface {
 	// SetDocumentGrants replaces who a document is shared with on its own. The
 	// caller can add, change, or remove only grants at or below their own access.
 	SetDocumentGrants(context.Context, *connect.Request[v1.SetDocumentGrantsRequest]) (*connect.Response[v1.SetDocumentGrantsResponse], error)
-	// DeleteDocument deletes a document with its charts. It needs Editor on the
-	// document's folder: being shared the document isn't enough.
+	// DeleteDocument deletes a document with its charts and images. It needs
+	// Editor on the document's folder: being shared the document isn't enough.
 	DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error)
 	// RunDocumentChart runs one of a saved document's charts, with the SQL the
 	// server has and the chart's fixed values, or with other values for its
@@ -106,6 +116,20 @@ type DocumentServiceClient interface {
 	// filters. Use it whenever they'd want to see one, instead of drawing it
 	// yourself. To only read the chart's values, use RunDocumentChart.
 	ShowDocumentChart(context.Context, *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error)
+	// StartDocumentImage gives a link, lasting 15 minutes, that sends one image
+	// straight to the image bucket, for a document the caller can edit. Then
+	// FinishDocumentImage checks what arrived. It's how the website uploads
+	// while an Admin has images travel directly from the bucket.
+	StartDocumentImage(context.Context, *connect.Request[v1.StartDocumentImageRequest]) (*connect.Response[v1.StartDocumentImageResponse], error)
+	// FinishDocumentImage checks an image sent with StartDocumentImage's link:
+	// it must be PNG, JPEG, GIF, or WebP, by its first bytes. One that isn't is
+	// deleted, and the call fails saying why.
+	FinishDocumentImage(context.Context, *connect.Request[v1.FinishDocumentImageRequest]) (*connect.Response[v1.FinishDocumentImageResponse], error)
+	// UploadDocumentImage adds a PNG, JPEG, GIF, or WebP of at most 24 MB to a
+	// document the caller can edit. To show it, save the
+	// document with it in a row, by the id this returns, with a description.
+	// One never saved there is deleted after 7 days.
+	UploadDocumentImage(context.Context, *connect.Request[v1.UploadDocumentImageRequest]) (*connect.Response[v1.UploadDocumentImageResponse], error)
 }
 
 // NewDocumentServiceClient constructs a client for the glint.v1.DocumentService service. By
@@ -179,21 +203,42 @@ func NewDocumentServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(documentServiceMethods.ByName("ShowDocumentChart")),
 			connect.WithClientOptions(opts...),
 		),
+		startDocumentImage: connect.NewClient[v1.StartDocumentImageRequest, v1.StartDocumentImageResponse](
+			httpClient,
+			baseURL+DocumentServiceStartDocumentImageProcedure,
+			connect.WithSchema(documentServiceMethods.ByName("StartDocumentImage")),
+			connect.WithClientOptions(opts...),
+		),
+		finishDocumentImage: connect.NewClient[v1.FinishDocumentImageRequest, v1.FinishDocumentImageResponse](
+			httpClient,
+			baseURL+DocumentServiceFinishDocumentImageProcedure,
+			connect.WithSchema(documentServiceMethods.ByName("FinishDocumentImage")),
+			connect.WithClientOptions(opts...),
+		),
+		uploadDocumentImage: connect.NewClient[v1.UploadDocumentImageRequest, v1.UploadDocumentImageResponse](
+			httpClient,
+			baseURL+DocumentServiceUploadDocumentImageProcedure,
+			connect.WithSchema(documentServiceMethods.ByName("UploadDocumentImage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // documentServiceClient implements DocumentServiceClient.
 type documentServiceClient struct {
-	getDocument       *connect.Client[v1.GetDocumentRequest, v1.GetDocumentResponse]
-	createDocument    *connect.Client[v1.CreateDocumentRequest, v1.CreateDocumentResponse]
-	updateDocument    *connect.Client[v1.UpdateDocumentRequest, v1.UpdateDocumentResponse]
-	renameDocument    *connect.Client[v1.RenameDocumentRequest, v1.RenameDocumentResponse]
-	moveDocument      *connect.Client[v1.MoveDocumentRequest, v1.MoveDocumentResponse]
-	getDocumentGrants *connect.Client[v1.GetDocumentGrantsRequest, v1.GetDocumentGrantsResponse]
-	setDocumentGrants *connect.Client[v1.SetDocumentGrantsRequest, v1.SetDocumentGrantsResponse]
-	deleteDocument    *connect.Client[v1.DeleteDocumentRequest, v1.DeleteDocumentResponse]
-	runDocumentChart  *connect.Client[v1.RunDocumentChartRequest, v1.RunDocumentChartResponse]
-	showDocumentChart *connect.Client[v1.ShowDocumentChartRequest, v1.ShowDocumentChartResponse]
+	getDocument         *connect.Client[v1.GetDocumentRequest, v1.GetDocumentResponse]
+	createDocument      *connect.Client[v1.CreateDocumentRequest, v1.CreateDocumentResponse]
+	updateDocument      *connect.Client[v1.UpdateDocumentRequest, v1.UpdateDocumentResponse]
+	renameDocument      *connect.Client[v1.RenameDocumentRequest, v1.RenameDocumentResponse]
+	moveDocument        *connect.Client[v1.MoveDocumentRequest, v1.MoveDocumentResponse]
+	getDocumentGrants   *connect.Client[v1.GetDocumentGrantsRequest, v1.GetDocumentGrantsResponse]
+	setDocumentGrants   *connect.Client[v1.SetDocumentGrantsRequest, v1.SetDocumentGrantsResponse]
+	deleteDocument      *connect.Client[v1.DeleteDocumentRequest, v1.DeleteDocumentResponse]
+	runDocumentChart    *connect.Client[v1.RunDocumentChartRequest, v1.RunDocumentChartResponse]
+	showDocumentChart   *connect.Client[v1.ShowDocumentChartRequest, v1.ShowDocumentChartResponse]
+	startDocumentImage  *connect.Client[v1.StartDocumentImageRequest, v1.StartDocumentImageResponse]
+	finishDocumentImage *connect.Client[v1.FinishDocumentImageRequest, v1.FinishDocumentImageResponse]
+	uploadDocumentImage *connect.Client[v1.UploadDocumentImageRequest, v1.UploadDocumentImageResponse]
 }
 
 // GetDocument calls glint.v1.DocumentService.GetDocument.
@@ -246,10 +291,26 @@ func (c *documentServiceClient) ShowDocumentChart(ctx context.Context, req *conn
 	return c.showDocumentChart.CallUnary(ctx, req)
 }
 
+// StartDocumentImage calls glint.v1.DocumentService.StartDocumentImage.
+func (c *documentServiceClient) StartDocumentImage(ctx context.Context, req *connect.Request[v1.StartDocumentImageRequest]) (*connect.Response[v1.StartDocumentImageResponse], error) {
+	return c.startDocumentImage.CallUnary(ctx, req)
+}
+
+// FinishDocumentImage calls glint.v1.DocumentService.FinishDocumentImage.
+func (c *documentServiceClient) FinishDocumentImage(ctx context.Context, req *connect.Request[v1.FinishDocumentImageRequest]) (*connect.Response[v1.FinishDocumentImageResponse], error) {
+	return c.finishDocumentImage.CallUnary(ctx, req)
+}
+
+// UploadDocumentImage calls glint.v1.DocumentService.UploadDocumentImage.
+func (c *documentServiceClient) UploadDocumentImage(ctx context.Context, req *connect.Request[v1.UploadDocumentImageRequest]) (*connect.Response[v1.UploadDocumentImageResponse], error) {
+	return c.uploadDocumentImage.CallUnary(ctx, req)
+}
+
 // DocumentServiceHandler is an implementation of the glint.v1.DocumentService service.
 type DocumentServiceHandler interface {
-	// GetDocument returns a document's text, charts, and link cards, but no data.
-	// Each link card says what the caller may see of its item.
+	// GetDocument returns a document's text, tables, charts, images, and link
+	// cards, but no data. Each link card says what the caller may see of its
+	// item. An image is described in words: its picture is only on the website.
 	GetDocument(context.Context, *connect.Request[v1.GetDocumentRequest]) (*connect.Response[v1.GetDocumentResponse], error)
 	// CreateDocument saves a new document in a folder. Write its body as Markdown
 	// text blocks, with rows of charts where a chart shows the point being made,
@@ -275,8 +336,8 @@ type DocumentServiceHandler interface {
 	// SetDocumentGrants replaces who a document is shared with on its own. The
 	// caller can add, change, or remove only grants at or below their own access.
 	SetDocumentGrants(context.Context, *connect.Request[v1.SetDocumentGrantsRequest]) (*connect.Response[v1.SetDocumentGrantsResponse], error)
-	// DeleteDocument deletes a document with its charts. It needs Editor on the
-	// document's folder: being shared the document isn't enough.
+	// DeleteDocument deletes a document with its charts and images. It needs
+	// Editor on the document's folder: being shared the document isn't enough.
 	DeleteDocument(context.Context, *connect.Request[v1.DeleteDocumentRequest]) (*connect.Response[v1.DeleteDocumentResponse], error)
 	// RunDocumentChart runs one of a saved document's charts, with the SQL the
 	// server has and the chart's fixed values, or with other values for its
@@ -287,6 +348,20 @@ type DocumentServiceHandler interface {
 	// filters. Use it whenever they'd want to see one, instead of drawing it
 	// yourself. To only read the chart's values, use RunDocumentChart.
 	ShowDocumentChart(context.Context, *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error)
+	// StartDocumentImage gives a link, lasting 15 minutes, that sends one image
+	// straight to the image bucket, for a document the caller can edit. Then
+	// FinishDocumentImage checks what arrived. It's how the website uploads
+	// while an Admin has images travel directly from the bucket.
+	StartDocumentImage(context.Context, *connect.Request[v1.StartDocumentImageRequest]) (*connect.Response[v1.StartDocumentImageResponse], error)
+	// FinishDocumentImage checks an image sent with StartDocumentImage's link:
+	// it must be PNG, JPEG, GIF, or WebP, by its first bytes. One that isn't is
+	// deleted, and the call fails saying why.
+	FinishDocumentImage(context.Context, *connect.Request[v1.FinishDocumentImageRequest]) (*connect.Response[v1.FinishDocumentImageResponse], error)
+	// UploadDocumentImage adds a PNG, JPEG, GIF, or WebP of at most 24 MB to a
+	// document the caller can edit. To show it, save the
+	// document with it in a row, by the id this returns, with a description.
+	// One never saved there is deleted after 7 days.
+	UploadDocumentImage(context.Context, *connect.Request[v1.UploadDocumentImageRequest]) (*connect.Response[v1.UploadDocumentImageResponse], error)
 }
 
 // NewDocumentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -356,6 +431,24 @@ func NewDocumentServiceHandler(svc DocumentServiceHandler, opts ...connect.Handl
 		connect.WithSchema(documentServiceMethods.ByName("ShowDocumentChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	documentServiceStartDocumentImageHandler := connect.NewUnaryHandler(
+		DocumentServiceStartDocumentImageProcedure,
+		svc.StartDocumentImage,
+		connect.WithSchema(documentServiceMethods.ByName("StartDocumentImage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	documentServiceFinishDocumentImageHandler := connect.NewUnaryHandler(
+		DocumentServiceFinishDocumentImageProcedure,
+		svc.FinishDocumentImage,
+		connect.WithSchema(documentServiceMethods.ByName("FinishDocumentImage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	documentServiceUploadDocumentImageHandler := connect.NewUnaryHandler(
+		DocumentServiceUploadDocumentImageProcedure,
+		svc.UploadDocumentImage,
+		connect.WithSchema(documentServiceMethods.ByName("UploadDocumentImage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.DocumentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DocumentServiceGetDocumentProcedure:
@@ -378,6 +471,12 @@ func NewDocumentServiceHandler(svc DocumentServiceHandler, opts ...connect.Handl
 			documentServiceRunDocumentChartHandler.ServeHTTP(w, r)
 		case DocumentServiceShowDocumentChartProcedure:
 			documentServiceShowDocumentChartHandler.ServeHTTP(w, r)
+		case DocumentServiceStartDocumentImageProcedure:
+			documentServiceStartDocumentImageHandler.ServeHTTP(w, r)
+		case DocumentServiceFinishDocumentImageProcedure:
+			documentServiceFinishDocumentImageHandler.ServeHTTP(w, r)
+		case DocumentServiceUploadDocumentImageProcedure:
+			documentServiceUploadDocumentImageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -425,4 +524,16 @@ func (UnimplementedDocumentServiceHandler) RunDocumentChart(context.Context, *co
 
 func (UnimplementedDocumentServiceHandler) ShowDocumentChart(context.Context, *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.ShowDocumentChart is not implemented"))
+}
+
+func (UnimplementedDocumentServiceHandler) StartDocumentImage(context.Context, *connect.Request[v1.StartDocumentImageRequest]) (*connect.Response[v1.StartDocumentImageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.StartDocumentImage is not implemented"))
+}
+
+func (UnimplementedDocumentServiceHandler) FinishDocumentImage(context.Context, *connect.Request[v1.FinishDocumentImageRequest]) (*connect.Response[v1.FinishDocumentImageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.FinishDocumentImage is not implemented"))
+}
+
+func (UnimplementedDocumentServiceHandler) UploadDocumentImage(context.Context, *connect.Request[v1.UploadDocumentImageRequest]) (*connect.Response[v1.UploadDocumentImageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.UploadDocumentImage is not implemented"))
 }

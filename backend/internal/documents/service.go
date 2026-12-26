@@ -1,6 +1,7 @@
 package documents
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/images"
 )
 
 // Runner finds the conditions a chart's filters name in its SQL, and runs
@@ -31,7 +33,17 @@ type Service struct {
 	Runner Runner
 	// BaseURL is where Glint is, for links to a document from an AI app.
 	BaseURL *url.URL
+	// Images are the pictures in documents. Without a bucket, documents have none.
+	Images *images.Images
 }
+
+// MaxUpload is the largest image an AI app can send with UploadDocumentImage,
+// in its request. The website sends any size, to the bucket or through Glint.
+const MaxUpload = 24 << 20
+
+// MaxRequestBytes is how large a request to DocumentService can be: an image
+// of MaxUpload, in base64 in JSON from an AI app, and the rest.
+const MaxRequestBytes = MaxUpload*4/3 + 1<<20
 
 var linkKindsToProto = map[string]glintv1.LinkKind{
 	LinkChart:     glintv1.LinkKind_LINK_KIND_CHART,
@@ -72,10 +84,13 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 				block.GetLink().FixedValues = fixedToProto(b.Link.FixedValues)
 			}
 		case RowBlock:
-			row := &glintv1.FigureRow{Height: b.Row.Height, Split: b.Row.Split}
+			row := &glintv1.FigureRow{Height: b.Row.Height, Split: b.Row.Split, Wide: b.Row.Wide}
 			for _, f := range b.Row.Figures {
-				if f.Chart != nil {
+				switch {
+				case f.Chart != nil:
 					row.Figures = append(row.Figures, &glintv1.Figure{Content: &glintv1.Figure_Chart{Chart: chartToProto(*f.Chart)}})
+				case f.Image != nil:
+					row.Figures = append(row.Figures, &glintv1.Figure{Content: &glintv1.Figure_Image{Image: imageToProto(*f.Image)}})
 				}
 			}
 			block.Content = &glintv1.DocumentBlock_Row{Row: row}
@@ -101,6 +116,13 @@ func tableToProto(t Table) *glintv1.DocumentTable {
 		out.Rows = append(out.Rows, row)
 	}
 	return out
+}
+
+func imageToProto(img Image) *glintv1.DocumentImage {
+	return &glintv1.DocumentImage{
+		Id: img.ID, Description: img.Description, Caption: img.Caption, Width: img.Width, Height: img.Height, Size: img.Size,
+		NamedByFile: img.Description == img.FileName,
+	}
 }
 
 func chartToProto(c Chart) *glintv1.DocumentChart {
@@ -202,7 +224,37 @@ func (s *Service) GetDocument(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail("present document", err)
 	}
-	return connect.NewResponse(&glintv1.GetDocumentResponse{Document: out}), nil
+	uploads := &glintv1.ImageUploads{Available: s.Images.Available()}
+	if uploads.Available {
+		if uploads.ThroughGlint, err = s.Images.ThroughGlint(ctx); err != nil {
+			return nil, fail("get document", err)
+		}
+	}
+	return connect.NewResponse(&glintv1.GetDocumentResponse{Document: out, ImageUploads: uploads}), nil
+}
+
+// copyImages copies the images from other documents that in holds into the
+// document it's for, which is empty for a new one, and points in at the
+// copies. An image that's in twice, such as one pasted again, gets a copy too.
+func (s *Service) copyImages(ctx context.Context, documentID string, in Input) error {
+	var figures []*Image
+	var ids []string
+	for _, b := range in.Blocks {
+		for _, f := range b.Row.Figures {
+			if f.Image != nil {
+				figures = append(figures, f.Image)
+				ids = append(ids, f.Image.ID)
+			}
+		}
+	}
+	copies, err := s.Images.Copy(ctx, documentID, ids)
+	if err != nil {
+		return err
+	}
+	for n, img := range figures {
+		img.ID = copies[n]
+	}
+	return nil
 }
 
 func (s *Service) CreateDocument(ctx context.Context, req *connect.Request[glintv1.CreateDocumentRequest]) (*connect.Response[glintv1.CreateDocumentResponse], error) {
@@ -221,6 +273,9 @@ func (s *Service) CreateDocument(ctx context.Context, req *connect.Request[glint
 		return nil, fail(action, err)
 	}
 	if err := s.Store.checkLinks(ctx, nil, in); err != nil {
+		return nil, fail(action, err)
+	}
+	if err := s.copyImages(ctx, "", in); err != nil {
 		return nil, fail(action, err)
 	}
 	// An AI app's name stays with what it made, for Settings and the byline.
@@ -255,6 +310,15 @@ func (s *Service) UpdateDocument(ctx context.Context, req *connect.Request[glint
 		return nil, fail(action, err)
 	}
 	if err := s.Store.checkLinks(ctx, &old, in); err != nil {
+		return nil, fail(action, err)
+	}
+	// Only an editor makes copies for it.
+	if level, _, err := s.Store.Levels(ctx, old); err != nil {
+		return nil, fail(action, err)
+	} else if level < access.Editor {
+		return nil, fail(action, ErrViewOnly)
+	}
+	if err := s.copyImages(ctx, old.ID, in); err != nil {
 		return nil, fail(action, err)
 	}
 	d, err := s.Store.Update(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id, req.Msg.Version, req.Msg.Overwrite, in)
@@ -340,6 +404,33 @@ func (s *Service) SetDocumentGrants(ctx context.Context, req *connect.Request[gl
 	return connect.NewResponse(&glintv1.SetDocumentGrantsResponse{}), nil
 }
 
+func (s *Service) StartDocumentImage(ctx context.Context, req *connect.Request[glintv1.StartDocumentImageRequest]) (*connect.Response[glintv1.StartDocumentImageResponse], error) {
+	id, link, err := s.Images.Start(ctx, req.Msg.DocumentId, req.Msg.FileName)
+	if err != nil {
+		return nil, fail("start image upload", err)
+	}
+	return connect.NewResponse(&glintv1.StartDocumentImageResponse{ImageId: id, UploadUrl: link}), nil
+}
+
+func (s *Service) FinishDocumentImage(ctx context.Context, req *connect.Request[glintv1.FinishDocumentImageRequest]) (*connect.Response[glintv1.FinishDocumentImageResponse], error) {
+	img, err := s.Images.Finish(ctx, req.Msg.DocumentId, req.Msg.ImageId)
+	if err != nil {
+		return nil, fail("finish image upload", err)
+	}
+	return connect.NewResponse(&glintv1.FinishDocumentImageResponse{Image: img.ToProto(), HasLocation: img.HasLocation}), nil
+}
+
+func (s *Service) UploadDocumentImage(ctx context.Context, req *connect.Request[glintv1.UploadDocumentImageRequest]) (*connect.Response[glintv1.UploadDocumentImageResponse], error) {
+	if len(req.Msg.Data) > MaxUpload {
+		return nil, invalid(fmt.Sprintf("Send an image of at most %d MB this way. People can add larger ones on the website.", MaxUpload>>20))
+	}
+	img, err := s.Images.Upload(ctx, req.Msg.DocumentId, req.Msg.FileName, bytes.NewReader(req.Msg.Data), int64(len(req.Msg.Data)))
+	if err != nil {
+		return nil, fail("upload image", err)
+	}
+	return connect.NewResponse(&glintv1.UploadDocumentImageResponse{Image: img.ToProto(), HasLocation: img.HasLocation}), nil
+}
+
 func validID(id string) bool {
 	return uuid.Validate(id) == nil
 }
@@ -357,9 +448,14 @@ func about(what string, err error) error {
 // logged and replaced.
 func fail(action string, err error) error {
 	var already *connect.Error
+	if code, message, ok := images.Explain(err); ok {
+		return tell(code, message)
+	}
 	switch {
 	case errors.As(err, &already):
 		return already
+	case errors.Is(err, ErrImageNotFound):
+		return tell(connect.CodeFailedPrecondition, "An image isn't this document's, or was removed. Add it again.")
 	case errors.Is(err, ErrNotFound):
 		return tell(connect.CodeNotFound, "This document doesn't exist any more.")
 	case errors.Is(err, ErrChartNotFound):

@@ -8,6 +8,7 @@ import type { ListContentItemsResponse } from '../../gen/glint/v1/content_pb';
 import { useAppDispatch } from '../../store';
 import { accessFromProto, accessName, atLeast, fetchFolders, type Access } from '../folders/foldersSlice';
 import { ShareDialog } from '../folders/ShareDialog';
+import { ImagesSettings } from './ImagesSettings';
 
 interface ContentFolder {
   id: string;
@@ -156,6 +157,7 @@ export function ContentTab() {
       ) : (
         table(personal, 'My Folders')
       )}
+      <ImagesSettings />
       {opened && <ItemsDialog folder={opened} onClose={() => setOpened(null)} />}
       {sharing && (
         <ShareDialog

@@ -70,11 +70,12 @@ var sources = []source{
 	},
 	{
 		kind:   glintv1.SearchKind_SEARCH_KIND_DOCUMENT,
-		tables: []string{"documents", "document_blocks", "document_charts"},
+		tables: []string{"documents", "document_blocks", "document_charts", "document_images"},
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at, '' AS chart_type,
 			ARRAY(SELECT c.title FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
 				WHERE c.document_id = documents.id ORDER BY b.position, c.slot) AS contents,
-			-- Its text, its tables' rows, and its charts' captions, from top to bottom.
+			-- Its text, its tables' rows, its charts' captions, and its images'
+			-- descriptions and captions, from top to bottom.
 			ARRAY(SELECT t FROM (
 				SELECT b.position, 0 AS slot, b.markdown AS t FROM document_blocks b WHERE b.document_id = documents.id AND b.kind = 'text'
 				UNION ALL
@@ -85,6 +86,10 @@ var sources = []source{
 				UNION ALL
 				SELECT b.position, c.slot, c.caption FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
 					WHERE c.document_id = documents.id AND c.caption <> ''
+				UNION ALL
+				SELECT b.position, i.slot, t FROM document_images i JOIN document_blocks b ON b.id = i.block_id,
+					unnest(ARRAY[i.description, i.caption]) t
+					WHERE i.document_id = documents.id AND t <> ''
 			) parts WHERE t IS NOT NULL ORDER BY position, slot) AS texts, tags
 			FROM documents`,
 		recent: "document_id",

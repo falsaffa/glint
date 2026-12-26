@@ -57,6 +57,28 @@ func recordChange(ctx context.Context, tx pgx.Tx, before, after Document) error 
 		change.Parts = append(change.Parts[:len(change.Parts)-edited], "many of its charts")
 	}
 
+	// Images, by their descriptions, which may say little.
+	hadImage := map[string]Image{}
+	for _, img := range before.Images() {
+		hadImage[img.ID] = img
+	}
+	for _, img := range after.Images() {
+		old, ok := hadImage[img.ID]
+		if !ok {
+			change.Changes = append(change.Changes, audit.Change{What: "Image", After: imageName(img)})
+			continue
+		}
+		delete(hadImage, img.ID)
+		if old.Description != img.Description || old.Caption != img.Caption {
+			change.Parts = append(change.Parts, "“"+imageName(img)+"”")
+		}
+	}
+	for _, img := range before.Images() {
+		if _, gone := hadImage[img.ID]; gone {
+			change.Changes = append(change.Changes, audit.Change{What: "Image", Before: imageName(img)})
+		}
+	}
+
 	// The rest of the body: its text, its links, and how its rows are laid out.
 	var textBefore, textAfter, linksBefore, linksAfter, layoutBefore, layoutAfter []any
 	for _, side := range []struct {
@@ -74,11 +96,14 @@ func recordChange(ctx context.Context, tx pgx.Tx, before, after Document) error 
 			}
 			ids := []string{}
 			for _, f := range b.Row.Figures {
-				if f.Chart != nil {
+				switch {
+				case f.Chart != nil:
 					ids = append(ids, f.Chart.ID)
+				case f.Image != nil:
+					ids = append(ids, f.Image.ID)
 				}
 			}
-			*side.layouts = append(*side.layouts, []any{b.ID, b.Row.Height, b.Row.Split, ids})
+			*side.layouts = append(*side.layouts, []any{b.ID, b.Row.Height, b.Row.Split, b.Row.Wide, ids})
 		}
 	}
 	if !same(textBefore, textAfter) {
@@ -97,4 +122,12 @@ func recordChange(ctx context.Context, tx pgx.Tx, before, after Document) error 
 		What: "Tags", Before: strings.Join(before.Tags, ", "), After: strings.Join(after.Tags, ", "),
 	})...)
 	return folders.RecordChange(ctx, tx, after.target(), change)
+}
+
+// imageName is how the audit log names an image.
+func imageName(img Image) string {
+	if img.Description == "" {
+		return "An image"
+	}
+	return img.Description
 }

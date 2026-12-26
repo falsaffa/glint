@@ -9,6 +9,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +42,9 @@ var (
 	ErrUnstorable = errors.New("text can't be stored")
 	// ErrChartNotFound means the document has no such chart.
 	ErrChartNotFound = errors.New("no such chart in the document")
+	// ErrImageNotFound means an image being saved into a document isn't its
+	// own, or was removed or deleted meanwhile.
+	ErrImageNotFound = errors.New("no such image for the document")
 )
 
 // The kinds of block.
@@ -99,11 +104,27 @@ type Row struct {
 	Height  int32 // in pixels
 	Split   int32 // the left figure's share of the width, in twelfths
 	Figures []Figure
+	// Wide has an image alone in the row take the row's whole width.
+	Wide bool
 }
 
-// Figure is what a row shows: today always a chart.
+// Figure is what a row shows: a chart or an image, never both.
 type Figure struct {
 	Chart *Chart
+	Image *Image
+}
+
+// Image is a picture saved into a document. Its bytes are in the image
+// bucket, and what's known about it in document_images, through
+// internal/images.
+type Image struct {
+	ID          string
+	Description string
+	Caption     string
+	// Ignored when saving: the upload set them.
+	Width, Height int32
+	Size          int64
+	FileName      string
 }
 
 // Chart is a chart that belongs to one document.
@@ -160,6 +181,23 @@ func (d Document) Charts() []Chart {
 	return chartsOf(d.Blocks)
 }
 
+// Images returns the document's images, from top to bottom.
+func (d Document) Images() []Image {
+	return imagesOf(d.Blocks)
+}
+
+func imagesOf(blocks []Block) []Image {
+	var out []Image
+	for _, b := range blocks {
+		for _, f := range b.Row.Figures {
+			if f.Image != nil {
+				out = append(out, *f.Image)
+			}
+		}
+	}
+	return out
+}
+
 func chartsOf(blocks []Block) []Chart {
 	var out []Chart
 	for _, b := range blocks {
@@ -209,7 +247,7 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 		return Document{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id, kind, coalesce(markdown, ''), coalesce(height, 0), coalesce(split, 0), coalesce(link_kind, ''),
+		SELECT id, kind, coalesce(markdown, ''), coalesce(height, 0), coalesce(split, 0), wide, coalesce(link_kind, ''),
 			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text, coalesce(link_fixed_values, '[]'), table_content
 		FROM document_blocks WHERE document_id = $1 ORDER BY position`, id)
 	if err != nil {
@@ -222,7 +260,7 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 			fixed  []byte
 			table  []byte
 		)
-		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Link.Kind, &target, &fixed, &table); err != nil {
+		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Row.Wide, &b.Link.Kind, &target, &fixed, &table); err != nil {
 			return b, err
 		}
 		if target != nil {
@@ -245,25 +283,44 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 		return Document{}, err
 	}
 	type placed struct {
-		block string
-		slot  int
-		chart Chart
+		block  string
+		slot   int
+		figure Figure
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (placed, error) {
 		var p placed
 		c, err := scanChart(row, &p.block, &p.slot)
-		p.chart = c
+		p.figure.Chart = &c
 		return p, err
 	})
 	if err != nil {
 		return Document{}, err
 	}
+	rows, err = tx.Query(ctx, `
+		SELECT block_id, slot, id, description, caption, width, height, size, file_name
+		FROM document_images WHERE document_id = $1 AND block_id IS NOT NULL`, id)
+	if err != nil {
+		return Document{}, err
+	}
+	pictures, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (placed, error) {
+		var (
+			p   placed
+			img Image
+		)
+		err := row.Scan(&p.block, &p.slot, &img.ID, &img.Description, &img.Caption, &img.Width, &img.Height, &img.Size, &img.FileName)
+		p.figure.Image = &img
+		return p, err
+	})
+	if err != nil {
+		return Document{}, err
+	}
+	list = append(list, pictures...)
+	slices.SortFunc(list, func(a, b placed) int { return a.slot - b.slot })
 	for i := range d.Blocks {
 		b := &d.Blocks[i]
 		for _, p := range list {
 			if p.block == b.ID {
-				chart := p.chart
-				b.Row.Figures = append(b.Row.Figures, Figure{Chart: &chart})
+				b.Row.Figures = append(b.Row.Figures, p.figure)
 			}
 		}
 	}
@@ -403,7 +460,7 @@ func (s *Store) Create(ctx context.Context, userID, folderID, app string, in Inp
 		if err != nil {
 			return err
 		}
-		if err := writeBody(ctx, tx, id, nil, nil, in.Blocks); err != nil {
+		if err := writeBody(ctx, tx, userID, id, nil, nil, in.Blocks); err != nil {
 			return err
 		}
 		if d, err = read(ctx, tx, id); err != nil {
@@ -432,12 +489,23 @@ func (s *Store) Update(ctx context.Context, userID, id string, version int64, ov
 		if err != nil {
 			return err
 		}
-		// Its charts go with its blocks.
+		placed, err := ids(ctx, tx, `SELECT id FROM document_images WHERE document_id = $1 AND block_id IS NOT NULL`, id)
+		if err != nil {
+			return err
+		}
+		// Its charts go with its blocks, and its images are taken out of them.
 		ownBlocks, err := ids(ctx, tx, `DELETE FROM document_blocks WHERE document_id = $1 RETURNING id`, id)
 		if err != nil {
 			return err
 		}
-		return writeBody(ctx, tx, id, ownBlocks, ownCharts, in.Blocks)
+		if err := writeBody(ctx, tx, userID, id, ownBlocks, ownCharts, in.Blocks); err != nil {
+			return err
+		}
+		// Images it no longer shows are deleted from the bucket in the background.
+		_, err = tx.Exec(ctx, `
+			UPDATE document_images SET marked_at = now()
+			WHERE id = ANY($1) AND block_id IS NULL AND marked_at IS NULL`, slices.Collect(maps.Keys(placed)))
+		return err
 	})
 }
 
@@ -455,11 +523,15 @@ func ids(ctx context.Context, tx pgx.Tx, sql, documentID string) (map[string]boo
 	return own, err
 }
 
-// writeBody adds a document's blocks in order, with their charts. A block or
-// chart keeps its id if it was already the document's, and gets a new one
-// otherwise, so that two documents never share a chart.
-func writeBody(ctx context.Context, tx pgx.Tx, documentID string, ownBlocks, ownCharts map[string]bool, list []Block) error {
+// writeBody adds a document's blocks in order, with their charts and images.
+// A block or chart keeps its id if it was already the document's, and gets a
+// new one otherwise, so that two documents never share a chart. An image is
+// placed only if it's the document's own, or a copy the user made for it, not
+// removed: the service copies others first.
+func writeBody(ctx context.Context, tx pgx.Tx, userID, documentID string, ownBlocks, ownCharts map[string]bool, list []Block) error {
 	batch := &pgx.Batch{}
+	// Which of the batch's queries place an image, which must change one row.
+	placing := map[int]bool{}
 	for i, b := range list {
 		id := b.ID
 		if !ownBlocks[id] {
@@ -504,19 +576,38 @@ func writeBody(ctx context.Context, tx pgx.Tx, documentID string, ownBlocks, own
 			batch.Queue(`INSERT INTO document_blocks (id, document_id, position, kind, table_content) VALUES ($1, $2, $3, 'table', $4::jsonb)`,
 				id, documentID, i, string(data))
 		case RowBlock:
-			batch.Queue(`INSERT INTO document_blocks (id, document_id, position, kind, height, split) VALUES ($1, $2, $3, 'row', $4, $5)`,
-				id, documentID, i, b.Row.Height, b.Row.Split)
+			batch.Queue(`INSERT INTO document_blocks (id, document_id, position, kind, height, split, wide) VALUES ($1, $2, $3, 'row', $4, $5, $6)`,
+				id, documentID, i, b.Row.Height, b.Row.Split, b.Row.Wide)
 			for slot, f := range b.Row.Figures {
-				if f.Chart == nil {
-					continue
-				}
-				if err := queueChart(batch, documentID, id, slot, ownCharts, *f.Chart); err != nil {
-					return err
+				switch {
+				case f.Chart != nil:
+					if err := queueChart(batch, documentID, id, slot, ownCharts, *f.Chart); err != nil {
+						return err
+					}
+				case f.Image != nil:
+					placing[batch.Len()] = true
+					batch.Queue(`
+						UPDATE document_images SET document_id = $2, block_id = $3, slot = $4, description = $5, caption = $6
+						WHERE id = $1 AND (document_id = $2 OR document_id IS NULL AND uploaded_by = $7)
+							AND content_type IS NOT NULL AND marked_at IS NULL`,
+						f.Image.ID, documentID, id, slot, f.Image.Description, f.Image.Caption, userID)
 				}
 			}
 		}
 	}
-	return tx.SendBatch(ctx, batch).Close()
+	results := tx.SendBatch(ctx, batch)
+	for i := range batch.Len() {
+		tag, err := results.Exec()
+		if err != nil {
+			results.Close()
+			return err
+		}
+		if placing[i] && tag.RowsAffected() != 1 {
+			results.Close()
+			return ErrImageNotFound
+		}
+	}
+	return results.Close()
 }
 
 func queueChart(batch *pgx.Batch, documentID, blockID string, slot int, own map[string]bool, c Chart) error {
@@ -595,7 +686,8 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 	return d, constraint(err)
 }
 
-// Delete removes a document with its charts.
+// Delete removes a document with its charts. Its images are marked, by a
+// trigger, and deleted from the bucket in the background.
 func (s *Store) Delete(ctx context.Context, userID, id string) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		o, err := open(ctx, tx, id, access.Viewer, " FOR UPDATE")

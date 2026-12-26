@@ -128,7 +128,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	}
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
 	for listener, h := range map[net.Listener]http.Handler{
-		siteListener: server.WithWebsite(server.API(a, services, ok, ok), handler, web), mcpListener: handler,
+		siteListener: server.WithWebsite(server.API(a, services, ok, ok), handler, web, ""), mcpListener: handler,
 	} {
 		srv := server.New("", h)
 		go srv.Serve(listener)

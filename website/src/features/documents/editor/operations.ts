@@ -2,7 +2,15 @@ import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
 
-import { splits, type Block, type DocumentChart, type Figure, type RowBlock } from '../documentSlice';
+import {
+  isShown,
+  splits,
+  type Block,
+  type DocumentChart,
+  type DocumentImage,
+  type Figure,
+  type RowBlock,
+} from '../documentSlice';
 import type { Side } from '../rows';
 import { freshCopy, linkNode, rowNode } from './nodes';
 
@@ -51,11 +59,13 @@ export function insertBlock(editor: Editor, block: Block, slash: number | null =
     }
   });
   const after = at + node.nodeSize;
-  // At the end, a line after it to type on.
-  if (after >= tr.doc.content.size) {
+  // A line after it to type on, unless text follows it already. Without one,
+  // the cursor would land on the block below, such as a row, and the next
+  // thing typed or put in would take its place. An empty line isn't saved.
+  if (after >= tr.doc.content.size || !tr.doc.resolve(after).nodeAfter?.isTextblock) {
     tr = tr.insert(after, editor.schema.nodes.paragraph!.create());
   }
-  tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
+  tr.setSelection(TextSelection.create(tr.doc, after + 1));
   editor.view.dispatch(step(tr));
   editor.commands.focus();
 }
@@ -168,7 +178,7 @@ export function chartCount(editor: Editor): number {
   let count = 0;
   editor.state.doc.forEach((child) => {
     if (child.type.name === rowNode) {
-      count += (child.attrs.block as RowBlock).figures.filter((f) => !f.chart.pending).length;
+      count += (child.attrs.block as RowBlock).figures.filter((f) => f.kind === 'chart' && isShown(f)).length;
     }
   });
   return count;
@@ -216,7 +226,32 @@ export function changeChart(
     pos,
     (row) => ({
       ...row,
-      figures: row.figures.map((f) => (f.chart.id === chartId ? { ...f, chart: { ...f.chart, ...change } } : f)),
+      figures: row.figures.map((f) =>
+        f.kind === 'chart' && f.chart.id === chartId ? { ...f, chart: { ...f.chart, ...change } } : f,
+      ),
+    }),
+    { typing },
+  );
+}
+
+/**
+ * Changes one figure in the row at pos, by its place, such as an image's
+ * caption as it's typed, which groups with the typing around it unless
+ * typing is false.
+ */
+export function changeImage(
+  editor: Editor,
+  pos: number,
+  index: number,
+  change: Partial<DocumentImage>,
+  { typing = true }: { typing?: boolean } = {},
+) {
+  changeRow(
+    editor,
+    pos,
+    (row) => ({
+      ...row,
+      figures: row.figures.map((f, i) => (i === index && f.kind === 'image' ? { ...f, image: { ...f.image, ...change } } : f)),
     }),
     { typing },
   );
@@ -224,6 +259,11 @@ export function changeChart(
 
 /** Puts a chart beside the one in the row at pos, if the row has room, half and half. */
 export function addBeside(editor: Editor, pos: number, chart: DocumentChart, side: Side = 'right') {
+  addFigureBeside(editor, pos, { kind: 'chart', chart }, side);
+}
+
+/** Puts a figure, a chart or an image, beside the one in the row at pos, if the row has room, half and half. */
+export function addFigureBeside(editor: Editor, pos: number, figure: Figure, side: Side = 'right') {
   const found = rowAt(editor, pos);
   if (!found || found.row.figures.length >= 2) {
     return;
@@ -232,9 +272,13 @@ export function addBeside(editor: Editor, pos: number, chart: DocumentChart, sid
     if (row.figures.length >= 2) {
       return row;
     }
-    const figure: Figure = { kind: 'chart', chart };
     return { ...row, split: splits.start, figures: side === 'left' ? [figure, ...row.figures] : [...row.figures, figure] };
   });
+}
+
+/** Puts rows of their own, one after another, where the cursor is, as dropping several images does. */
+export function insertRows(editor: Editor, rows: RowBlock[], slash: number | null = null) {
+  rows.forEach((row, i) => insertBlock(editor, row, i === 0 ? slash : null));
 }
 
 /** Takes a figure out of its row. The last one in a row takes the row with it. */
@@ -377,7 +421,7 @@ export function figureToRowAt(editor: Editor, from: { pos: number; index: number
   return at;
 }
 
-/** Puts a copy of one chart, with an id of its own, in a row of its own just below its row. */
+/** Puts a copy of one figure, with an id of its own, in a row of its own just below its row. */
 export function duplicateFigure(editor: Editor, pos: number, index: number): number | null {
   const found = rowAt(editor, pos);
   const figure = found?.row.figures[index];
@@ -388,7 +432,8 @@ export function duplicateFigure(editor: Editor, pos: number, index: number): num
     ...found.row,
     id: crypto.randomUUID(),
     split: splits.start,
-    figures: [{ ...figure, chart: { ...figure.chart, id: crypto.randomUUID() } }],
+    // A copied image keeps its id: saving makes it a copy of its own.
+    figures: [figure.kind === 'chart' ? { ...figure, chart: { ...figure.chart, id: crypto.randomUUID() } } : figure],
   };
   const to = pos + found.node.nodeSize;
   const tr = editor.state.tr.insert(to, rowNodeFor(editor, copy));

@@ -89,7 +89,7 @@ func TestWebsite(t *testing.T) {
 	url := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), http.NotFoundHandler(), fstest.MapFS{
 		"index.html":    {Data: []byte("index")},
 		"assets/app.js": {Data: []byte("script")},
-	}))
+	}, ""))
 	for path, want := range map[string]struct {
 		code int
 		body string

@@ -30,7 +30,7 @@ func TestSecurityHeaders(t *testing.T) {
 	base := serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), http.NotFoundHandler(), fstest.MapFS{
 		"index.html":    {Data: []byte("<script>" + script + `</script><script type="module" src="/assets/app.js"></script>`)},
 		"assets/app.js": {Data: []byte("script")},
-	}))
+	}, ""))
 	sum := sha256.Sum256([]byte(script))
 	hash := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	for _, path := range []string{
@@ -64,6 +64,27 @@ func TestSecurityHeaders(t *testing.T) {
 		}
 		if got := res.Header.Get("X-Content-Type-Options"); got != "nosniff" {
 			t.Errorf("%s: X-Content-Type-Options is %q", path, got)
+		}
+	}
+}
+
+// With an image bucket, the policy allows its address for images and sending
+// them, and nothing else. Without one, it doesn't.
+func TestThePolicyAllowsOnlyTheImageBucket(t *testing.T) {
+	web := fstest.MapFS{"index.html": {Data: []byte("index")}}
+	for origin, want := range map[string]string{"": "'self'", "https://images.s3.us-east-1.amazonaws.com": "'self' https://images.s3.us-east-1.amazonaws.com"} {
+		res, err := http.Get(serve(t, server.WithWebsite(server.API(noAuth, server.Services{}, ok, ok), http.NotFoundHandler(), web, origin)) + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		policy := map[string]string{}
+		for _, part := range strings.Split(res.Header.Get("Content-Security-Policy"), "; ") {
+			name, value, _ := strings.Cut(part, " ")
+			policy[name] = value
+		}
+		if policy["img-src"] != want || policy["connect-src"] != want || policy["default-src"] != "'none'" {
+			t.Errorf("with %q: %v", origin, policy)
 		}
 	}
 }

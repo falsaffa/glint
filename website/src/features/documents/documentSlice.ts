@@ -18,6 +18,8 @@ import {
   type Document as DocumentMessage,
   type DocumentBlock,
   type DocumentChart as ChartMessage,
+  type DocumentImage as ImageMessage,
+  type ImageUploads as ImageUploadsMessage,
 } from '../../gen/glint/v1/document_pb';
 import { toRun, type ChartRun } from '../dashboards/dashboardSlice';
 import {
@@ -61,7 +63,47 @@ export interface DocumentChart {
   pending?: boolean;
 }
 
-export type Figure = { kind: 'chart'; chart: DocumentChart };
+/** A picture in a document, kept in the image bucket exactly as it was uploaded. */
+export interface DocumentImage {
+  id: string;
+  /** What it shows, for people who can't see it. */
+  description: string;
+  /** Inline Markdown, under the image. */
+  caption: string;
+  /** Its own size, in pixels, and in bytes. */
+  width: number;
+  height: number;
+  size: number;
+  /** Whether its description is still its file's name, which says little. */
+  namedByFile: boolean;
+}
+
+/**
+ * What a row shows: a chart, or an image. An image being uploaded has the
+ * upload's key, which its id is too until it's done: it isn't saved till then.
+ */
+export type Figure = { kind: 'chart'; chart: DocumentChart } | { kind: 'image'; image: DocumentImage; upload?: string };
+
+export type ChartFigure = Extract<Figure, { kind: 'chart' }>;
+export type ImageFigure = Extract<Figure, { kind: 'image' }>;
+
+/** A figure's id: its chart's or its image's. */
+export const figureId = (f: Figure) => (f.kind === 'chart' ? f.chart.id : f.image.id);
+
+/** Whether a figure is shown: a chart still being made in the chart editor isn't yet. */
+export const isShown = (f: Figure) => f.kind !== 'chart' || !f.chart.pending;
+
+/** How an image's upload is going, by its key. */
+export type Upload =
+  | { kind: 'sending'; documentId: string; name: string; progress: number }
+  | { kind: 'failed'; documentId: string; name: string; message: string }
+  | { kind: 'done'; documentId: string; name: string; image: DocumentImage };
+
+/** Whether and how images are added: without an image bucket, documents have none. */
+export interface ImageUploads {
+  available: boolean;
+  throughGlint: boolean;
+}
 
 export type RowBlock = Extract<Block, { kind: 'row' }>;
 
@@ -91,29 +133,83 @@ export const pendingChart = (): DocumentChart => ({
   pending: true,
 });
 
-/** A row of its own for a chart, taking its whole width. */
-export const newRow = (chart: DocumentChart): RowBlock => ({
+/** A row of its own for a figure, taking its whole width. */
+export const rowOf = (figure: Figure): RowBlock => ({
   kind: 'row',
   id: crypto.randomUUID(),
   height: rowHeights.start,
   split: splits.start,
-  figures: [{ kind: 'chart', chart }],
+  wide: false,
+  figures: [figure],
+});
+
+/** A row of its own for a chart, taking its whole width. */
+export const newRow = (chart: DocumentChart): RowBlock => rowOf({ kind: 'chart', chart });
+
+/** An image's description to start with: its file's name, without its folder or extension. */
+export const descriptionFrom = (fileName: string) =>
+  (fileName.split(/[\\/]/).pop() ?? '').replace(/\.[^.]*$/, '').split(/\s+/).filter(Boolean).join(' ');
+
+/** An image being uploaded, until it's done, by the upload's key. */
+export const uploadingImage = (key: string, fileName: string): ImageFigure => ({
+  kind: 'image',
+  upload: key,
+  image: { id: key, description: descriptionFrom(fileName), caption: '', width: 0, height: 0, size: 0, namedByFile: true },
 });
 
 /** The blocks as they read: charts still being made in the editor aren't there yet, nor a row left empty without them. */
 export function withoutPending(blocks: Block[]): Block[] {
   return blocks.flatMap((b) => {
-    if (b.kind !== 'row' || !b.figures.some((f) => f.chart.pending)) {
+    if (b.kind !== 'row' || b.figures.every(isShown)) {
       return [b];
     }
-    const figures = b.figures.filter((f) => !f.chart.pending);
+    const figures = b.figures.filter(isShown);
     return figures.length ? [{ ...b, figures }] : [];
   });
 }
 
+/**
+ * An image figure as its upload made it, once it's done, keeping what was
+ * written for it meanwhile, such as its caption and description.
+ */
+export function resolveUpload(f: ImageFigure, upload: Upload | undefined): ImageFigure {
+  if (!f.upload || upload?.kind !== 'done') {
+    return f;
+  }
+  const written = f.image.description !== descriptionFrom(upload.name);
+  return {
+    kind: 'image',
+    image: {
+      ...upload.image,
+      caption: f.image.caption,
+      description: written ? f.image.description : upload.image.description,
+      namedByFile: written ? false : upload.image.namedByFile,
+    },
+  };
+}
+
+/** The blocks with each finished upload as the image it became. */
+export function withUploads(blocks: Block[], uploads: Record<string, Upload>): Block[] {
+  return blocks.map((b) => {
+    if (b.kind !== 'row' || !b.figures.some((f) => f.kind === 'image' && f.upload)) {
+      return b;
+    }
+    const figures = b.figures.map((f) => (f.kind === 'image' && f.upload ? resolveUpload(f, uploads[f.upload]) : f));
+    return { ...b, figures };
+  });
+}
+
+/** The keys of the uploads the blocks are waiting for. */
+export const uploadsIn = (blocks: Block[]): string[] =>
+  blocks.flatMap((b) => (b.kind === 'row' ? b.figures.flatMap((f) => (f.kind === 'image' && f.upload ? [f.upload] : [])) : []));
+
 /** Every chart in the document, those still being made too, as the chart editor finds them. */
 export const allChartsOf = (d: Document): DocumentChart[] =>
-  d.blocks.flatMap((b) => (b.kind === 'row' ? b.figures.map((f) => f.chart) : []));
+  d.blocks.flatMap((b) => (b.kind === 'row' ? b.figures.flatMap((f) => (f.kind === 'chart' ? [f.chart] : [])) : []));
+
+/** Every image in the document, in reading order, those being uploaded too. */
+export const imagesOf = (d: Document): ImageFigure[] =>
+  d.blocks.flatMap((b) => (b.kind === 'row' ? b.figures.filter((f): f is ImageFigure => f.kind === 'image') : []));
 
 /** The values that still fit the chart's filters: one whose filter is gone, or is of another kind now, doesn't. */
 export function valuesThatFit(values: FixedValue[], filters: ChartFilter[]): FixedValue[] {
@@ -169,7 +265,15 @@ export type Block =
       /** From top to bottom, each with as many cells as the others. */
       rows: TableCell[][];
     }
-  | { kind: 'row'; id: string; height: number; split: number; figures: Figure[] }
+  | {
+      kind: 'row';
+      id: string;
+      height: number;
+      split: number;
+      figures: Figure[];
+      /** Whether an image alone in the row takes its whole width, rather than the text's. */
+      wide: boolean;
+    }
   | {
       kind: 'link';
       id: string;
@@ -214,9 +318,22 @@ export interface DocumentState {
   error: string | null;
   /** Each chart's run, by its id. Kept only while the document is open. */
   runs: Record<string, ChartRun>;
+  /** How images are added to the document open. */
+  imageUploads: ImageUploads;
+  /** Images being uploaded, and those uploaded, by their uploads' keys. Kept while the page is open. */
+  uploads: Record<string, Upload>;
 }
 
-const initialState: DocumentState = { id: null, opening: null, saved: null, draft: null, error: null, runs: {} };
+const initialState: DocumentState = {
+  id: null,
+  opening: null,
+  saved: null,
+  draft: null,
+  error: null,
+  runs: {},
+  imageUploads: { available: false, throughGlint: false },
+  uploads: {},
+};
 
 /** How many charts' queries run at once, so a long document doesn't flood the database. */
 export const runningAtOnce = 4;
@@ -257,6 +374,18 @@ function chartFromMessage(c: ChartMessage): DocumentChart {
   };
 }
 
+export function imageFromMessage(i: ImageMessage): DocumentImage {
+  return {
+    id: i.id,
+    description: i.description,
+    caption: i.caption,
+    width: i.width,
+    height: i.height,
+    size: Number(i.size),
+    namedByFile: i.namedByFile,
+  };
+}
+
 const alignsFromProto: Record<TableAlign, CellAlign> = {
   [TableAlign.UNSPECIFIED]: '',
   [TableAlign.LEFT]: 'left',
@@ -288,16 +417,23 @@ function blockFromMessage(b: DocumentBlock): Block[] {
       ];
     }
     case 'row': {
-      const { height, split, figures } = b.content.value;
+      const { height, split, figures, wide } = b.content.value;
       return [
         {
           kind: 'row',
           id: b.id,
           height,
           split,
-          figures: figures.flatMap((f): Figure[] =>
-            f.content.case === 'chart' ? [{ kind: 'chart', chart: chartFromMessage(f.content.value) }] : [],
-          ),
+          wide,
+          figures: figures.flatMap((f): Figure[] => {
+            switch (f.content.case) {
+              case 'chart':
+                return [{ kind: 'chart', chart: chartFromMessage(f.content.value) }];
+              case 'image':
+                return [{ kind: 'image', image: imageFromMessage(f.content.value) }];
+            }
+            return [];
+          }),
         },
       ];
     }
@@ -442,7 +578,17 @@ function blockToInput(b: Block) {
           value: {
             height: b.height,
             split: b.split,
-            figures: b.figures.map((f) => ({ content: { case: 'chart' as const, value: chartToInput(f.chart) } })),
+            wide: b.wide,
+            figures: b.figures.map((f) =>
+              f.kind === 'chart'
+                ? { content: { case: 'chart' as const, value: chartToInput(f.chart) } }
+                : {
+                    content: {
+                      case: 'image' as const,
+                      value: { id: f.image.id, description: f.image.description, caption: f.image.caption },
+                    },
+                  },
+            ),
           },
         },
       };
@@ -457,10 +603,20 @@ function blockToInput(b: Block) {
   }
 }
 
-/** What saving sends: everything people write, without what the server works out, such as a link card's item. */
-/** The blocks as they're saved. Text with nothing in it isn't kept, nor a chart the editor didn't finish. */
+/**
+ * The blocks as they're saved: everything people write, without what the
+ * server works out, such as a link card's item. Text with nothing in it isn't
+ * kept, nor a chart the editor didn't finish, nor an image still uploading.
+ */
 const blocksToInput = (blocks: Block[]) =>
   withoutPending(blocks)
+    .flatMap((b): Block[] => {
+      if (b.kind !== 'row' || !b.figures.some((f) => f.kind === 'image' && f.upload)) {
+        return [b];
+      }
+      const figures = b.figures.filter((f) => f.kind !== 'image' || !f.upload);
+      return figures.length ? [{ ...b, figures }] : [];
+    })
     .filter((b) => b.kind !== 'text' || b.markdown.trim())
     .map(blockToInput);
 
@@ -620,7 +776,7 @@ export async function saveChartToDocument(
         : {
             ...b,
             figures: b.figures.map((f) =>
-              f.chart.id !== chartId
+              f.kind !== 'chart' || f.chart.id !== chartId
                 ? f
                 : {
                     ...f,
@@ -673,17 +829,23 @@ export const saveDocument = createAsyncThunk<
   }
 });
 
-export const openDocument = createAsyncThunk<Document, string, { rejectValue: string }>(
-  'document/open',
-  async (id, { rejectWithValue, signal }) => {
-    try {
-      const { document } = await documentClient.getDocument({ id }, { signal });
-      return fromMessage(document!);
-    } catch (error) {
-      return rejectWithValue(errorMessage(error));
-    }
-  },
-);
+export const imageUploadsFromMessage = (u: ImageUploadsMessage | undefined): ImageUploads => ({
+  available: u?.available ?? false,
+  throughGlint: u?.throughGlint ?? false,
+});
+
+export const openDocument = createAsyncThunk<
+  { document: Document; imageUploads: ImageUploads },
+  string,
+  { rejectValue: string }
+>('document/open', async (id, { rejectWithValue, signal }) => {
+  try {
+    const { document, imageUploads } = await documentClient.getDocument({ id }, { signal });
+    return { document: fromMessage(document!), imageUploads: imageUploadsFromMessage(imageUploads) };
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+});
 
 /**
  * Runs one of the saved document's charts through the server, which reads its
@@ -841,7 +1003,34 @@ const documentSlice = createSlice({
     /** The body, as the editor has it now. */
     documentWritten(state, { payload }: PayloadAction<Block[]>) {
       if (state.draft) {
-        state.draft.blocks = payload;
+        state.draft.blocks = withUploads(payload, state.uploads);
+      }
+    },
+    uploadStarted(state, { payload }: PayloadAction<{ key: string; documentId: string; name: string }>) {
+      state.uploads[payload.key] = { kind: 'sending', documentId: payload.documentId, name: payload.name, progress: 0 };
+    },
+    /** How much of it has been sent, from 0 to 1. */
+    uploadProgressed(state, { payload }: PayloadAction<{ key: string; progress: number }>) {
+      const upload = state.uploads[payload.key];
+      if (upload?.kind === 'sending') {
+        upload.progress = payload.progress;
+      }
+    },
+    uploadFailed(state, { payload }: PayloadAction<{ key: string; message: string }>) {
+      const upload = state.uploads[payload.key];
+      if (upload) {
+        state.uploads[payload.key] = { kind: 'failed', documentId: upload.documentId, name: upload.name, message: payload.message };
+      }
+    },
+    /** The image arrived and was checked, so it can be saved into the document. */
+    uploadFinished(state, { payload }: PayloadAction<{ key: string; image: DocumentImage }>) {
+      const upload = state.uploads[payload.key];
+      if (!upload) {
+        return;
+      }
+      state.uploads[payload.key] = { kind: 'done', documentId: upload.documentId, name: upload.name, image: payload.image };
+      if (state.draft) {
+        state.draft.blocks = withUploads(state.draft.blocks, state.uploads);
       }
     },
     /** The chart came near the screen, and waits for its turn to run. */
@@ -887,11 +1076,13 @@ const documentSlice = createSlice({
         state.opening = meta.requestId;
         state.error = null;
         state.runs = {};
+        state.uploads = {};
       })
       .addCase(openDocument.fulfilled, (state, { payload, meta }) => {
         if (state.opening === meta.requestId) {
           state.opening = null;
-          state.saved = payload;
+          state.saved = payload.document;
+          state.imageUploads = payload.imageUploads;
         }
       })
       .addCase(openDocument.rejected, (state, { payload, meta }) => {
@@ -939,5 +1130,9 @@ export const {
   documentWritten,
   editCancelled,
   editStarted,
+  uploadFailed,
+  uploadFinished,
+  uploadProgressed,
+  uploadStarted,
 } = documentSlice.actions;
 export const documentReducer = documentSlice.reducer;

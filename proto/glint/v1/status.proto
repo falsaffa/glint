@@ -8,8 +8,8 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // StatusService reports whether Glint and the services it depends on are working.
 service StatusService {
-  // GetStatus reports whether Glint's own database and job queue are working.
-  // For admins.
+  // GetStatus reports whether Glint's own database and job queue are working,
+  // and its image bucket if it has one. For admins.
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -20,4 +20,7 @@ message GetStatusRequest {}
 message GetStatusResponse {
   bool database_ok = 1;
   bool queue_ok = 2;
+  // Whether Glint has an image bucket, and whether it answers.
+  bool image_bucket_set = 3;
+  bool image_bucket_ok = 4;
 }

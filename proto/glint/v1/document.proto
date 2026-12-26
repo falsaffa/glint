@@ -13,14 +13,16 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // DocumentService keeps documents: write-ups with a title, a description, and
-// a body of Markdown text, rows of charts, and cards linking to other items.
+// a body of Markdown text, tables, rows of charts and images, and cards
+// linking to other items.
 // A document is for one question or event, such as "why refunds rose on
 // December 14", where a dashboard is for watching. Its charts are copies,
 // never links to saved charts, and keep the filter values chosen for them.
 // Query results are never saved.
 service DocumentService {
-  // GetDocument returns a document's text, charts, and link cards, but no data.
-  // Each link card says what the caller may see of its item.
+  // GetDocument returns a document's text, tables, charts, images, and link
+  // cards, but no data. Each link card says what the caller may see of its
+  // item. An image is described in words: its picture is only on the website.
   rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -60,8 +62,8 @@ service DocumentService {
   rpc SetDocumentGrants(SetDocumentGrantsRequest) returns (SetDocumentGrantsResponse) {
     option (mcp) = {hidden_because: "Only people decide who has access to what."};
   }
-  // DeleteDocument deletes a document with its charts. It needs Editor on the
-  // document's folder: being shared the document isn't enough.
+  // DeleteDocument deletes a document with its charts and images. It needs
+  // Editor on the document's folder: being shared the document isn't enough.
   rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse) {
     option (mcp) = {effect: MCP_EFFECT_CHANGES};
   }
@@ -77,6 +79,26 @@ service DocumentService {
   // yourself. To only read the chart's values, use RunDocumentChart.
   rpc ShowDocumentChart(ShowDocumentChartRequest) returns (ShowDocumentChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS, view: MCP_VIEW_CHART};
+  }
+  // StartDocumentImage gives a link, lasting 15 minutes, that sends one image
+  // straight to the image bucket, for a document the caller can edit. Then
+  // FinishDocumentImage checks what arrived. It's how the website uploads
+  // while an Admin has images travel directly from the bucket.
+  rpc StartDocumentImage(StartDocumentImageRequest) returns (StartDocumentImageResponse) {
+    option (mcp) = {hidden_because: "AI apps can't send a file to a link: they use UploadDocumentImage."};
+  }
+  // FinishDocumentImage checks an image sent with StartDocumentImage's link:
+  // it must be PNG, JPEG, GIF, or WebP, by its first bytes. One that isn't is
+  // deleted, and the call fails saying why.
+  rpc FinishDocumentImage(FinishDocumentImageRequest) returns (FinishDocumentImageResponse) {
+    option (mcp) = {hidden_because: "AI apps can't send a file to a link: they use UploadDocumentImage."};
+  }
+  // UploadDocumentImage adds a PNG, JPEG, GIF, or WebP of at most 24 MB to a
+  // document the caller can edit. To show it, save the
+  // document with it in a row, by the id this returns, with a description.
+  // One never saved there is deleted after 7 days.
+  rpc UploadDocumentImage(UploadDocumentImageRequest) returns (UploadDocumentImageResponse) {
+    option (mcp) = {effect: MCP_EFFECT_ADDS};
   }
 }
 
@@ -154,7 +176,7 @@ message DocumentTableCell {
 
 // TableAlign is how a table cell's text lines up.
 enum TableAlign {
-  // As the reader's language starts lines: on the left in English.
+  // On the left, as TABLE_ALIGN_LEFT.
   TABLE_ALIGN_UNSPECIFIED = 0;
   TABLE_ALIGN_LEFT = 1;
   TABLE_ALIGN_CENTER = 2;
@@ -163,20 +185,40 @@ enum TableAlign {
 
 // FigureRow is one or two figures side by side.
 message FigureRow {
-  // In pixels: 200 to 800, in steps of 40. 360 is usual.
+  // In pixels: 200 to 800, in steps of 40. 360 is usual. Unused by an image
+  // alone in its row.
   int32 height = 1;
   // How much of the width the left figure takes when there are two, in
   // twelfths: 3 to 9. 6 is half and half. Kept as it is with one figure.
   int32 split = 2;
   // One or two, from left to right.
   repeated Figure figures = 3;
+  // Whether an image alone in the row is as wide as the row, not the text.
+  bool wide = 4;
 }
 
-// Figure is what a row shows.
+// Figure is what a row shows: a chart or an image.
 message Figure {
   oneof content {
     DocumentChart chart = 1;
+    DocumentImage image = 2;
   }
+}
+
+// DocumentImage is a picture in a document, such as a screenshot.
+message DocumentImage {
+  // From UploadDocumentImage.
+  string id = 1;
+  // What it shows, for people who can't see it: at most 1,000 characters.
+  string description = 2;
+  // As a chart's caption.
+  string caption = 3;
+  // These are ignored when saving. Its size, in pixels and bytes.
+  int32 width = 4;
+  int32 height = 5;
+  int64 size = 6;
+  // Whether the description is still the file's name.
+  bool named_by_file = 7;
 }
 
 message DocumentChart {
@@ -270,6 +312,7 @@ message DocumentSummary {
   // The name of whoever saved it last, or empty if they're gone.
   string updated_by = 6;
   google.protobuf.Timestamp updated_at = 7;
+  int32 image_count = 8;
 }
 
 // What a document holds, as saved by CreateDocument and UpdateDocument.
@@ -290,6 +333,55 @@ message GetDocumentRequest {
 
 message GetDocumentResponse {
   Document document = 1;
+  // How images can be added while editing it.
+  ImageUploads image_uploads = 2;
+}
+
+// ImageUploads says whether and how the website adds images.
+message ImageUploads {
+  // Whether Glint has an image bucket. Without one, documents have no images.
+  bool available = 1;
+  // Whether images go through Glint, to POST /images, rather than straight
+  // to the bucket with StartDocumentImage. An Admin chooses in Settings.
+  bool through_glint = 2;
+}
+
+message StartDocumentImageRequest {
+  string document_id = 1;
+  // What the file is called, for its first description. It's never put in
+  // the bucket.
+  string file_name = 2;
+}
+
+message StartDocumentImageResponse {
+  string image_id = 1;
+  // Where to PUT the file's bytes, as they are.
+  string upload_url = 2;
+}
+
+message FinishDocumentImageRequest {
+  string document_id = 1;
+  string image_id = 2;
+}
+
+message FinishDocumentImageResponse {
+  DocumentImage image = 1;
+  // Whether the file says where it was taken, which anyone who can open the
+  // document can then read.
+  bool has_location = 2;
+}
+
+message UploadDocumentImageRequest {
+  string document_id = 1;
+  // Such as "refunds.png": its first description.
+  string file_name = 2;
+  // The file's bytes, as they are.
+  bytes data = 3;
+}
+
+message UploadDocumentImageResponse {
+  DocumentImage image = 1;
+  bool has_location = 2;
 }
 
 message CreateDocumentRequest {

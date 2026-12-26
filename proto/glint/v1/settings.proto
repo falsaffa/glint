@@ -31,6 +31,28 @@ service SettingsService {
     option (mcp) = {hidden_because: "Only people administer Glint."};
   }
 
+  // GetImageSettings says whether Glint has an image bucket, how images
+  // travel, and how many there are.
+  rpc GetImageSettings(GetImageSettingsRequest) returns (GetImageSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateImageSettings chooses how images travel. It takes effect at once,
+  // for images already uploaded too.
+  rpc UpdateImageSettings(UpdateImageSettingsRequest) returns (UpdateImageSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // StartImageCheck gives links to try sending a small file straight to the
+  // image bucket, and loading it back, from the Admin's own browser, which
+  // images directly from the bucket need.
+  rpc StartImageCheck(StartImageCheckRequest) returns (StartImageCheckResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // FinishImageCheck says whether StartImageCheck's file arrived in the
+  // bucket, and removes it.
+  rpc FinishImageCheck(FinishImageCheckRequest) returns (FinishImageCheckResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+
   // UpdateChartColors replaces the organization's chart colors. Every chart
   // that doesn't set its own is drawn with them from then on. Leaving out the
   // dark colors has Glint adjust the light ones for dark mode.
@@ -165,6 +187,59 @@ message UpdateAiSettingsRequest {
 
 message UpdateAiSettingsResponse {
   AiSettings settings = 1;
+}
+
+message ImageSettings {
+  // Whether Glint has an image bucket, from its environment. Without one,
+  // documents have no images, and the rest is empty.
+  bool available = 1;
+  // Whether images go through Glint, rather than straight between browsers
+  // and the bucket.
+  bool through_glint = 2;
+  // How many images there are, and how many bytes they take, in documents
+  // and waiting to be saved into one.
+  int64 count = 3;
+  int64 bytes = 4;
+  // Where the bucket is, as browsers reach it, such as
+  // https://images.example.com, for the rule it needs to accept uploads.
+  string bucket_origin = 5;
+  // Glint's own address, which that rule allows.
+  string glint_origin = 6;
+}
+
+message GetImageSettingsRequest {}
+
+message GetImageSettingsResponse {
+  ImageSettings settings = 1;
+}
+
+message UpdateImageSettingsRequest {
+  bool through_glint = 1;
+}
+
+message UpdateImageSettingsResponse {
+  ImageSettings settings = 1;
+}
+
+message StartImageCheckRequest {}
+
+message StartImageCheckResponse {
+  string check_id = 1;
+  // Where to PUT the file's bytes, check_bytes.
+  string upload_url = 2;
+  // Where to load it back from, as an image.
+  string load_url = 3;
+  // A tiny PNG to send, so that loading it back shows an image.
+  bytes check_bytes = 4;
+}
+
+message FinishImageCheckRequest {
+  string check_id = 1;
+}
+
+message FinishImageCheckResponse {
+  // Whether the file arrived in the bucket, as it was sent.
+  bool arrived = 1;
 }
 
 message UpdateChartColorsRequest {

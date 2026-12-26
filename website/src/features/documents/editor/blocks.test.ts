@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, expect, test } from 'vitest';
 
-import type { Block, DocumentChart } from '../documentSlice';
+import { figureId, type Block, type ChartFigure, type DocumentChart } from '../documentSlice';
 import { fromContent, markdownIO, maxTextBlock, toContent } from './blocks';
 import { textExtensions } from './extensions';
 import { LinkNode, RowNode, rowNode } from './nodes';
@@ -30,7 +30,7 @@ const chart = (id: string, title: string): DocumentChart => ({
 
 const blocks: Block[] = [
   { kind: 'text', id: 't1', markdown: '# Refunds\n\nThey rose **sharply**.' },
-  { kind: 'row', id: 'r1', height: 360, split: 6, figures: [{ kind: 'chart', chart: chart('c1', 'By day') }] },
+  { kind: 'row', id: 'r1', height: 360, split: 6, wide: false, figures: [{ kind: 'chart', chart: chart('c1', 'By day') }] },
   { kind: 'text', id: 't2', markdown: '- One\n- Two' },
   {
     kind: 'link',
@@ -102,9 +102,9 @@ test('a copied block holds no SQL, and pastes as a copy with ids of its own', ()
 
   const pasted = fromContent(editorWith(html).getJSON(), io, []);
   const row = pasted.find((b) => b.kind === 'row');
-  expect(row?.kind === 'row' && row.figures[0]!.chart).toMatchObject({ title: 'By day', sql: 'SELECT secret FROM orders' });
+  expect(row?.kind === 'row' && (row.figures[0] as ChartFigure).chart).toMatchObject({ title: 'By day', sql: 'SELECT secret FROM orders' });
   expect(row?.id).not.toEqual('r1');
-  expect(row?.kind === 'row' && row.figures[0]!.chart.id).not.toEqual('c1');
+  expect(row?.kind === 'row' && figureId(row.figures[0]!)).not.toEqual('c1');
   expect(pasted.find((b) => b.kind === 'link')?.id).not.toEqual('l1');
 });
 

@@ -49,7 +49,7 @@ release: ## Combine the pending release notes into a version, as in `make releas
 test: test-backend test-website ## Run all tests
 
 test-backend: ## Run the Go tests, with throwaway Postgres servers
-	docker compose --profile test up --detach --wait postgres-test source-oldest
+	docker compose --profile test up --detach --wait postgres-test source-oldest images-test
 	cd backend && go test -race ./...
 
 test-website: ## Run the website's tests
@@ -70,7 +70,7 @@ e2e-report: ## Open the report from the last `make e2e`, with a screenshot of ea
 
 e2e-repeat: e2e-build ## Run each browser test 10 times, to find any that only pass sometimes
 	@# One at a time, since Playwright doesn't repeat a project that another waits for.
-	cd e2e && npx playwright test --project browser --repeat-each 10 --reporter dot
+	cd e2e && npx playwright test --project browser --project images --repeat-each 10 --reporter dot
 	cd e2e && npx playwright test --project speed --no-deps --repeat-each 10 --reporter dot
 
 e2e-speed: e2e-build ## Time moving and resizing charts on the busiest dashboard
@@ -87,7 +87,7 @@ e2e-website:
 	npm --prefix website run build -- --logLevel error
 
 e2e-databases:
-	docker compose --profile test up --detach --wait postgres-test source-oldest
+	docker compose --profile test up --detach --wait postgres-test source-oldest images-test
 
 screenshots: e2e-website ## Check that charts look the same as in their screenshots
 	./scripts/screenshots.sh

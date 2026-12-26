@@ -14,6 +14,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
+	"github.com/falsaffa/glint/backend/internal/images"
 )
 
 const (
@@ -24,8 +25,9 @@ const (
 	// MaxText is how many characters of text a document can hold in all, and
 	// MaxTextBlock how many one block can.
 	MaxText, MaxTextBlock = 100_000, 20_000
-	// MaxCaption is how many characters a chart's caption can hold.
-	MaxCaption = 1_000
+	// MaxCaption is how many characters a chart's or an image's caption can
+	// hold, and MaxDescription an image's description.
+	MaxCaption, MaxDescription = 1_000, images.MaxDescription
 	// MaxTags is how many tags a document can have, and MaxTag how many
 	// characters each can.
 	MaxTags, MaxTag = 20, 40
@@ -238,19 +240,27 @@ func checkTable(t *glintv1.DocumentTable) (Table, int, error) {
 func checkRow(r *glintv1.FigureRow, chartIDs map[string]bool) (Row, error) {
 	switch {
 	case len(r.Figures) == 0:
-		return Row{}, invalid("A row is empty. Put a chart in it, or leave it out.")
+		return Row{}, invalid("A row is empty. Put a chart or an image in it, or leave it out.")
 	case len(r.Figures) > MaxFigures:
-		return Row{}, invalid(fmt.Sprintf("A row holds at most %d charts.", MaxFigures))
+		return Row{}, invalid(fmt.Sprintf("A row holds at most %d charts or images.", MaxFigures))
 	case r.Split < MinSplit || r.Split > MaxSplit:
 		return Row{}, invalid(fmt.Sprintf("Split a row in twelfths, from %d to %d. 6 is half and half.", MinSplit, MaxSplit))
 	case r.Height < MinHeight || r.Height > MaxHeight || r.Height%HeightStep != 0:
 		return Row{}, invalid(fmt.Sprintf("Make a row %d to %d pixels high, in steps of %d.", MinHeight, MaxHeight, HeightStep))
 	}
-	row := Row{Height: r.Height, Split: r.Split}
+	row := Row{Height: r.Height, Split: r.Split, Wide: r.Wide}
 	for _, f := range r.Figures {
+		if img := f.GetImage(); img != nil {
+			image, err := checkImage(img)
+			if err != nil {
+				return Row{}, err
+			}
+			row.Figures = append(row.Figures, Figure{Image: &image})
+			continue
+		}
 		c := f.GetChart()
 		if c == nil {
-			return Row{}, invalid("Each figure in a row needs a chart.")
+			return Row{}, invalid("Each figure in a row needs a chart or an image.")
 		}
 		chart, err := checkChart(c)
 		if err != nil {
@@ -267,6 +277,33 @@ func checkRow(r *glintv1.FigureRow, chartIDs map[string]bool) (Row, error) {
 	return row, nil
 }
 
+func checkImage(img *glintv1.DocumentImage) (Image, error) {
+	if !validID(img.Id) {
+		return Image{}, invalid("An image's id isn't one Glint made. Upload it with UploadDocumentImage, and use the id that returns.")
+	}
+	description := strings.Join(strings.Fields(img.Description), " ")
+	if utf8.RuneCountInString(description) > MaxDescription {
+		return Image{}, invalid(fmt.Sprintf("An image's description can hold at most %d characters. Put the rest in its caption.", MaxDescription))
+	}
+	caption, err := checkCaption(img.Caption)
+	if err != nil {
+		return Image{}, about("An image", err)
+	}
+	return Image{ID: img.Id, Description: description, Caption: caption}, nil
+}
+
+// checkCaption tidies a chart's or an image's caption.
+func checkCaption(text string) (string, error) {
+	caption := strings.TrimSpace(text)
+	switch {
+	case utf8.RuneCountInString(caption) > MaxCaption:
+		return "", invalid(fmt.Sprintf("Its caption can hold at most %d characters.", MaxCaption))
+	case strings.Contains(caption, "\n\n"):
+		return "", invalid("Its caption is one paragraph. Put the rest in the text below it.")
+	}
+	return caption, nil
+}
+
 func checkChart(c *glintv1.DocumentChart) (Chart, error) {
 	title, err := folders.CleanName(c.Title)
 	if err != nil {
@@ -280,12 +317,9 @@ func checkChart(c *glintv1.DocumentChart) (Chart, error) {
 	if err != nil {
 		return Chart{}, inChart(err)
 	}
-	caption := strings.TrimSpace(c.Caption)
-	switch {
-	case utf8.RuneCountInString(caption) > MaxCaption:
-		return Chart{}, inChart(invalid(fmt.Sprintf("Its caption can hold at most %d characters.", MaxCaption)))
-	case strings.Contains(caption, "\n\n"):
-		return Chart{}, inChart(invalid("Its caption is one paragraph. Put the rest in the text below it."))
+	caption, err := checkCaption(c.Caption)
+	if err != nil {
+		return Chart{}, inChart(err)
 	}
 	if c.ConnectionId != "" && !validID(c.ConnectionId) {
 		return Chart{}, ErrNoConnection

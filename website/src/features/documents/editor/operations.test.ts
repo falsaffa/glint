@@ -1,7 +1,7 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { afterEach, expect, test } from 'vitest';
 
-import type { Block, DocumentChart, RowBlock } from '../documentSlice';
+import { figureId, type Block, type ChartFigure, type DocumentChart, type RowBlock } from '../documentSlice';
 import { textExtensions } from './extensions';
 import { LinkNode, linkNode, RowNode, rowNode } from './nodes';
 import {
@@ -93,6 +93,17 @@ test('the slash that opened the Insert menu goes', () => {
   expect(outline()).toEqual(['[a]', '']);
 });
 
+test('a block put just above another gets a line to type on, so the next one goes below it and the other stays', () => {
+  editorWith(line('Start'), block(card('below')), line());
+  editor.commands.setTextSelection(1 + 'Start'.length);
+  insertBlock(editor, card('a'));
+  expect(outline()).toEqual(['Start', '[a]', '', '[below]', '']);
+  expect(editor.state.selection.$from.parent.type.name).toBe('paragraph');
+  insertBlock(editor, card('b'));
+  editor.commands.insertContent('typed');
+  expect(outline()).toEqual(['Start', '[a]', '[b]', 'typed', '[below]', '']);
+});
+
 test('a line with text is no place for the Insert menu', () => {
   editorWith(line('Words'));
   editor.commands.setTextSelection(3);
@@ -163,6 +174,7 @@ const row = (id: string, ...charts: string[]): RowBlock => ({
   id,
   height: 440,
   split: 4,
+  wide: false,
   figures: charts.map((c) => ({ kind: 'chart', chart: chart(c) })),
 });
 const rowContent = (r: RowBlock): JSONContent => ({ type: rowNode, attrs: { block: r } });
@@ -172,7 +184,7 @@ const rows = () =>
   (editor.getJSON().content ?? [])
     .map((n) =>
       n.type === rowNode
-        ? (n.attrs!.block as RowBlock).figures.map((f) => f.chart.id).join('+')
+        ? (n.attrs!.block as RowBlock).figures.map(figureId).join('+')
         : ((n.content?.[0] as { text?: string } | undefined)?.text ?? ''),
     )
     .filter(Boolean);
@@ -248,8 +260,8 @@ test('removing a figure keeps its row for the other one, and the last one takes 
 test('a caption is changed in its chart, and charts being made aren\'t counted', () => {
   editorWith(rowContent(row('r', 'a', 'b')), rowContent({ ...row('s'), figures: [{ kind: 'chart', chart: chart('p', true) }] }));
   changeChart(editor, 0, 'b', { caption: 'Most came from *Leeds*.' });
-  expect(rowOf(0).figures[1]!.chart.caption).toBe('Most came from *Leeds*.');
-  expect(rowOf(0).figures[0]!.chart.caption).toBe('');
+  expect((rowOf(0).figures[1] as ChartFigure).chart.caption).toBe('Most came from *Leeds*.');
+  expect((rowOf(0).figures[0] as ChartFigure).chart.caption).toBe('');
   expect(chartCount(editor)).toBe(2);
 });
 
@@ -259,7 +271,7 @@ test('a caption typed in goes back in one undo, and each change to the split in 
   changeChart(editor, 0, 'a', { caption: 'Mo' });
   changeChart(editor, 0, 'a', { caption: 'Most' });
   editor.commands.undo();
-  expect(rowOf(0).figures[0]!.chart.caption).toBe('');
+  expect((rowOf(0).figures[0] as ChartFigure).chart.caption).toBe('');
   changeRow(editor, 0, (r) => ({ ...r, split: 5 }));
   changeRow(editor, 0, (r) => ({ ...r, split: 7 }));
   editor.commands.undo();
@@ -288,7 +300,7 @@ test('duplicating a chart puts its copy, with an id of its own, in a row of its 
   editorWith(rowContent(row('r', 'a', 'b')), line('Text'));
   duplicateFigure(editor, 0, 1);
   expect(rows()).toHaveLength(3);
-  expect(rowOf(1).figures.map((f) => f.chart.title)).toEqual(['Chart b']);
-  expect(rowOf(1).figures[0]!.chart.id).not.toBe('b');
+  expect(rowOf(1).figures.map((f) => (f as ChartFigure).chart.title)).toEqual(['Chart b']);
+  expect((rowOf(1).figures[0] as ChartFigure).chart.id).not.toBe('b');
   expect(rowOf(1).id).not.toBe('r');
 });

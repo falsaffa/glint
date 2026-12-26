@@ -39,8 +39,8 @@ const (
 
 // StatusServiceClient is a client for the glint.v1.StatusService service.
 type StatusServiceClient interface {
-	// GetStatus reports whether Glint's own database and job queue are working.
-	// For admins.
+	// GetStatus reports whether Glint's own database and job queue are working,
+	// and its image bucket if it has one. For admins.
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
 }
 
@@ -76,8 +76,8 @@ func (c *statusServiceClient) GetStatus(ctx context.Context, req *connect.Reques
 
 // StatusServiceHandler is an implementation of the glint.v1.StatusService service.
 type StatusServiceHandler interface {
-	// GetStatus reports whether Glint's own database and job queue are working.
-	// For admins.
+	// GetStatus reports whether Glint's own database and job queue are working,
+	// and its image bucket if it has one. For admins.
 	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
 }
 

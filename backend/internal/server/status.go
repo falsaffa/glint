@@ -9,6 +9,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/images"
 )
 
 // Check reports whether a dependency is working.
@@ -17,6 +18,8 @@ type Check func(context.Context) error
 type statusService struct {
 	database Check
 	queue    Check
+	// images is nil in tests that don't use them.
+	images *images.Images
 }
 
 func (s *statusService) GetStatus(ctx context.Context, _ *connect.Request[glintv1.GetStatusRequest]) (*connect.Response[glintv1.GetStatusResponse], error) {
@@ -24,10 +27,15 @@ func (s *statusService) GetStatus(ctx context.Context, _ *connect.Request[glintv
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&glintv1.GetStatusResponse{
-		DatabaseOk: passes(ctx, "database", s.database),
-		QueueOk:    passes(ctx, "queue", s.queue),
-	}), nil
+	out := &glintv1.GetStatusResponse{
+		DatabaseOk:     passes(ctx, "database", s.database),
+		QueueOk:        passes(ctx, "queue", s.queue),
+		ImageBucketSet: s.images.Available(),
+	}
+	if out.ImageBucketSet {
+		out.ImageBucketOk = passes(ctx, "image bucket", s.images.Bucket.Ping)
+	}
+	return connect.NewResponse(out), nil
 }
 
 func passes(ctx context.Context, name string, check Check) bool {

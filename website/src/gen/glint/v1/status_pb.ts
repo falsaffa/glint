@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/status.proto.
  */
 export const file_glint_v1_status: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zdGF0dXMucHJvdG8SCGdsaW50LnYxIhIKEEdldFN0YXR1c1JlcXVlc3QiOgoRR2V0U3RhdHVzUmVzcG9uc2USEwoLZGF0YWJhc2Vfb2sYASABKAgSEAoIcXVldWVfb2sYAiABKAgyXQoNU3RhdHVzU2VydmljZRJMCglHZXRTdGF0dXMSGi5nbGludC52MS5HZXRTdGF0dXNSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U3RhdHVzUmVzcG9uc2UiBoq1GAIIAUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_mcp]);
+  fileDesc("ChVnbGludC92MS9zdGF0dXMucHJvdG8SCGdsaW50LnYxIhIKEEdldFN0YXR1c1JlcXVlc3QibQoRR2V0U3RhdHVzUmVzcG9uc2USEwoLZGF0YWJhc2Vfb2sYASABKAgSEAoIcXVldWVfb2sYAiABKAgSGAoQaW1hZ2VfYnVja2V0X3NldBgDIAEoCBIXCg9pbWFnZV9idWNrZXRfb2sYBCABKAgyXQoNU3RhdHVzU2VydmljZRJMCglHZXRTdGF0dXMSGi5nbGludC52MS5HZXRTdGF0dXNSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U3RhdHVzUmVzcG9uc2UiBoq1GAIIAUI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.GetStatusRequest
@@ -39,6 +39,18 @@ export type GetStatusResponse = Message<"glint.v1.GetStatusResponse"> & {
    * @generated from field: bool queue_ok = 2;
    */
   queueOk: boolean;
+
+  /**
+   * Whether Glint has an image bucket, and whether it answers.
+   *
+   * @generated from field: bool image_bucket_set = 3;
+   */
+  imageBucketSet: boolean;
+
+  /**
+   * @generated from field: bool image_bucket_ok = 4;
+   */
+  imageBucketOk: boolean;
 };
 
 /**
@@ -55,8 +67,8 @@ export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE_
  */
 export const StatusService: GenService<{
   /**
-   * GetStatus reports whether Glint's own database and job queue are working.
-   * For admins.
+   * GetStatus reports whether Glint's own database and job queue are working,
+   * and its image bucket if it has one. For admins.
    *
    * @generated from rpc glint.v1.StatusService.GetStatus
    */

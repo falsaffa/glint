@@ -25,6 +25,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
+	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/mcpserver"
 	"github.com/falsaffa/glint/backend/internal/notifications"
 	"github.com/falsaffa/glint/backend/internal/scim"
@@ -54,6 +55,8 @@ type Services struct {
 	Notifications *notifications.Service
 	// AuditLog is who did what, for admins.
 	AuditLog *auditlog.Service
+	// Images are the pictures in documents, served at /images/{id}.
+	Images *images.Images
 }
 
 // maxRequestBytes is far more than any real query needs.
@@ -75,7 +78,8 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewFolderServiceHandler(services.Folders, limit))
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
-	rpc.Handle(glintv1connect.NewDocumentServiceHandler(services.Documents, limit))
+	// AI apps send images in the request.
+	rpc.Handle(glintv1connect.NewDocumentServiceHandler(services.Documents, connect.WithReadMaxBytes(documents.MaxRequestBytes)))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
 	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
@@ -86,7 +90,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewNotificationServiceHandler(services.Notifications, limit))
 	rpc.Handle(glintv1connect.NewAuditServiceHandler(services.AuditLog, limit))
 	rpc.Handle(glintv1connect.NewContentServiceHandler(services.Content, limit))
-	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue}, limit))
+	rpc.Handle(glintv1connect.NewStatusServiceHandler(&statusService{database: database, queue: queue, images: services.Images}, limit))
 	return rpc
 }
 
@@ -119,8 +123,16 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 	if services.SCIM != nil {
 		mux.Handle(scim.Path, services.SCIM.Handler())
 	}
+	if services.Images != nil {
+		// Signed out, an image is as missing as one that doesn't exist, so these
+		// check the session themselves.
+		files := a.WithSession(services.Images.Handler())
+		mux.Handle("/images", files)
+		mux.Handle("/images/", files)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if !passes(r.Context(), "database", database) || !passes(r.Context(), "queue", queue) {
+		if !passes(r.Context(), "database", database) || !passes(r.Context(), "queue", queue) ||
+			services.Images.Available() && !passes(r.Context(), "image bucket", services.Images.Bucket.Ping) {
 			http.Error(w, "unhealthy", http.StatusServiceUnavailable)
 			return
 		}
@@ -135,10 +147,14 @@ func API(a *auth.Auth, services Services, database, queue Check) *http.ServeMux 
 //
 // MCP takes only its own tokens, never the website's session, so sharing an
 // origin with the website gives a page nothing it couldn't do already.
-func WithWebsite(api, mcp http.Handler, web fs.FS) http.Handler {
+//
+// imageOrigin is where browsers reach the image bucket, which pages may load
+// images from and send them to, or empty without one.
+func WithWebsite(api, mcp http.Handler, web fs.FS, imageOrigin string) http.Handler {
 	files := http.FileServerFS(web)
 	site := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/glint.") || strings.HasPrefix(r.URL.Path, "/auth/") || r.URL.Path == "/healthz" ||
+			r.URL.Path == "/images" || strings.HasPrefix(r.URL.Path, "/images/") ||
 			r.URL.Path == appauth.MetadataPath || r.URL.Path == appauth.TokenPath || strings.HasPrefix(r.URL.Path, scim.Path) {
 			api.ServeHTTP(w, r)
 			return
@@ -160,7 +176,7 @@ func WithWebsite(api, mcp http.Handler, web fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return withSecurityHeaders(site, web)
+	return withSecurityHeaders(site, web, imageOrigin)
 }
 
 // New returns an HTTP server that also accepts HTTP/2 without TLS, which gRPC
