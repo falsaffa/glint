@@ -37,6 +37,7 @@ What you're about to use comes off the page. Hovering over a button, a card, a r
 - **Icon buttons always do,** quiet ones included, with an outline in their color: see [icon buttons](icon-buttons.md).
 - **Disabled never lifts,** since nothing would happen. Nor does a button while it's loading. A disabled toggle also always says why: see [icon buttons](icon-buttons.md#toggles).
 - **Chosen isn't lifted.** In a set of choices, such as chart types, the chosen one is marked by its color. Lift means about to, not already.
+- **The header's parts are off the page while it's scrolled,** at the pressed level, since they stay in place as it moves under them. Hovering one raises it to lifted, as anywhere: see [navigation](navigation.md).
 - **What's already off the page doesn't move.** A menu or a dialog shows its height with its shadow alone.
 - **Dark mode lightens too.** Shadows barely show on a dark page, so a lifted element there also lightens slightly, and gains a faint top edge as if lit from above.
 - **Without motion, the shadow still says it.** With reduced motion, elements don't rise and don't animate, but the shadow still appears.

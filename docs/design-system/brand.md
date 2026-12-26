@@ -8,7 +8,8 @@ Glint's mark is a glint of light: a white, four-pointed star on a violet tile. T
 
 | Where | What |
 |---|---|
-| The header, and the pages before it, such as an invitation | The mark at 24 pixels, with the name beside it. |
+| The header | The mark at 20 pixels, with the name beside it, so there's room around them in their [pill](navigation.md). |
+| The pages before it, such as an invitation | The mark at 24 pixels, with the name beside it. |
 | The sign-in page | The mark at 44 pixels, beside the page's heading, which is the name. |
 | The browser's tab, bookmarks, and history | `favicon.svg`, or `favicon.ico` where a browser can't use that. |
 | An iPhone or iPad's home screen | `apple-touch-icon.png`, a full square, since the device rounds its corners. |

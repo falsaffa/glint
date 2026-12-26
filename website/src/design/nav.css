@@ -32,20 +32,44 @@
 /* Glint's mark and name, which go home. A pill, as the track and New are, and set in from the edge by its own padding. */
 .glint-brand {
   justify-self: start;
-  margin-inline-start: -8px;
-  padding: 5px 14px 5px 8px;
+  margin-inline-start: -9px;
+  padding: 7px 14px 7px 9px;
   border-radius: 999px;
 }
 .glint-brand:where(:hover, :focus-visible) {
   background-color: var(--glint-nav-track);
 }
 
-/* The header's line shows only once the page has scrolled under it. */
+/*
+ * The header has no surface of its own. Once the page has scrolled under it,
+ * each of its parts floats over the page instead, with a shadow. The page shows
+ * between them, and can be clicked there.
+ */
 .glint-header-root {
-  transition: border-color var(--glint-lift-duration) var(--glint-lift-ease);
+  background-color: transparent;
+  pointer-events: none;
 }
-.glint-header-root:not([data-scrolled]) {
-  border-bottom-color: transparent;
+.glint-header-root .glint-lift {
+  pointer-events: auto;
+}
+/* As high as something pressed: just off the page. Hovering raises it from there, as anywhere: see lift.css. */
+:where(.glint-header-root[data-scrolled]) .glint-lift {
+  box-shadow: var(--glint-press-shadow, var(--glint-shadow-pressed));
+  transform: translateY(var(--glint-lift-rise-pressed));
+}
+/* The name and the bell are bare at the top of the page. Over other things they need the track's surface and edge. */
+.glint-header-root[data-scrolled] :where(.glint-brand, .glint-icon) {
+  --glint-header-part-edge: inset 0 0 0 1px var(--glint-nav-track-edge);
+  --glint-lift-shadow: var(--glint-shadow-lifted), var(--glint-header-part-edge);
+  --glint-press-shadow: var(--glint-shadow-pressed), var(--glint-header-part-edge);
+}
+.glint-header-root[data-scrolled] :where(.glint-brand, .glint-icon):not(:hover, [aria-expanded='true']) {
+  background-color: var(--glint-nav-track);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.glint-header-root[data-scrolled]) .glint-lift {
+    transform: none;
+  }
 }
 
 .glint-nav {
@@ -117,7 +141,7 @@ span.glint-nav-search-label {
     display: none;
   }
   .glint-brand {
-    padding-inline-end: 8px;
+    padding-inline-end: 9px;
   }
   .glint-nav-item:not(.glint-nav-search) {
     padding-inline: 10px;
