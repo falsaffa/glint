@@ -1,8 +1,9 @@
-import { Alert, Box, Button, Stack, Switch, Title } from '@mantine/core';
+import { Box, Button, Stack, Switch, Title } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { TopLevelFolders } from '../../gen/glint/v1/settings_pb';
 import { KeepFor } from '../dashboards/KeepFor';
 
@@ -57,7 +58,7 @@ export function DashboardsSection({ minutes, topLevelFolders }: Props) {
             <KeepFor minutes={time ?? 15} onChange={setTime} />
           </Box>
         )}
-        {error && <Alert color="red">{error}</Alert>}
+        {error && <Callout kind="error">{error}</Callout>}
         <Button type="submit" loading={saving} disabled={chosen === null || chosen === saved}>
           Save
         </Button>

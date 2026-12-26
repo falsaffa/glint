@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Box,
   Checkbox,
   Code,
@@ -17,6 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { CheckIcon, DuplicateIcon } from '../../components/icons';
 import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
 import { ConnectedApps } from '../account/ConnectedApps';
@@ -87,7 +87,7 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
           <Text size="sm" c="dimmed">
             In every case, query results go to the app and the AI model behind it.
           </Text>
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           {!setup && !error && <Loader size="sm" aria-label="Loading the setup steps" />}
           {setup && <Steps setup={setup} access={access} />}
         </Stack>
@@ -157,10 +157,10 @@ function Steps({ setup, access }: { setup: GetAppSetupResponse; access: Access }
             <Step n={2}>{approve}</Step>
           </StepList>
         ) : (
-          <Alert color="yellow" title="These apps can’t reach this Glint">
+          <Callout kind="error" title="These apps can’t reach this Glint">
             They connect from the internet, so Glint needs a public HTTPS address. Its address for AI apps is{' '}
             <Code>{setup.mcpUrl}</Code>.
-          </Alert>
+          </Callout>
         )}
       </Tabs.Panel>
       <Tabs.Panel value="other" pt="md">

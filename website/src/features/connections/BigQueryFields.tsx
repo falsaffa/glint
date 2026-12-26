@@ -1,6 +1,7 @@
-import { Alert, Button, FileButton, Group, Input, List, NumberInput, Paper, Text, Textarea, TextInput } from '@mantine/core';
+import { Button, FileButton, Group, Input, List, NumberInput, Paper, Text, Textarea, TextInput } from '@mantine/core';
 import { useState } from 'react';
 
+import { Callout } from '../../components/Callout';
 import type { ConnectionForm } from './connectionForm';
 import { maxKeyLength, readServiceAccountKey } from './serviceAccountKey';
 
@@ -151,7 +152,7 @@ function KeyField({ value, error, storedAccount, onChange }: KeyFieldProps) {
 
 export function ReadOnlyServiceAccount() {
   return (
-    <Alert color="blue" title="Use a service account that can only read">
+    <Callout kind="info" title="Use a service account that can only read">
       <Text size="sm">Glint only runs read-only queries. In Google Cloud, someone who manages the project can:</Text>
       <List type="ordered" size="sm" my="xs" spacing={4}>
         <List.Item>Create a service account under IAM &amp; Admin › Service Accounts.</List.Item>
@@ -166,6 +167,6 @@ export function ReadOnlyServiceAccount() {
       <Text size="sm">
         Some organizations block making keys. Their Google Cloud admin can allow it for one project.
       </Text>
-    </Alert>
+    </Callout>
   );
 }

@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Group,
   Loader,
@@ -16,6 +15,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { emailClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { EmailEncryption, type EmailSettings } from '../../gen/glint/v1/email_pb';
 
 const encryptions = [
@@ -81,9 +81,9 @@ export function EmailTab() {
 
   if (!loaded) {
     return error ? (
-      <Alert color="red" title={error.title}>
+      <Callout kind="error" title={error.title}>
         {error.text}
-      </Alert>
+      </Callout>
     ) : (
       <Loader aria-label="Loading email settings" />
     );
@@ -158,21 +158,21 @@ export function EmailTab() {
         in.
       </Text>
       {!settings && (
-        <Alert color="blue" title="Email isn't set up">
+        <Callout kind="info" title="Email isn't set up">
           {logged
             ? 'Until it is, Glint writes emails to its log instead, since GLINT_EMAIL is log.'
             : "Until it is, copy each invitation's link in Settings › Users, and send it yourself."}
-        </Alert>
+        </Callout>
       )}
       {settings?.problem ? (
-        <Alert color="orange" title="The last email wasn't sent">
+        <Callout kind="error" title="The last email wasn't sent">
           {settings.problem}
           {settings.problemAt && (
             <Text size="xs" c="dimmed" mt={4}>
               {formatTime(settings.problemAt)}
             </Text>
           )}
-        </Alert>
+        </Callout>
       ) : (
         settings?.lastSentAt && <Text size="sm">Glint last sent an email on {formatTime(settings.lastSentAt)}.</Text>
       )}
@@ -238,10 +238,10 @@ export function EmailTab() {
               )}
             </>
           ) : (
-            <Alert color="orange" title="Email won't be encrypted">
+            <Callout kind="warning" title="Email won't be encrypted">
               Others on the network could read invitation and sign-in links, and use them. Choose this only for a mail
               server on the same private network. Glint can&apos;t sign in to it, since that would show the password too.
-            </Alert>
+            </Callout>
           )}
           <TextInput
             label="From address"
@@ -266,15 +266,15 @@ export function EmailTab() {
             onChange={(e) => set({ replyTo: e.currentTarget.value })}
           />
           {error && (
-            <Alert color="red" title={error.title}>
+            <Callout kind="error" title={error.title}>
               {error.text}
-            </Alert>
+            </Callout>
           )}
           {sentTo && (
-            <Alert color="green" title={`Sent a test email to ${sentTo}`}>
+            <Callout kind="success" title={`Sent a test email to ${sentTo}`}>
               Check that it arrived, and look in spam too. The mail server took it, but only the inbox shows that it was
               delivered.
-            </Alert>
+            </Callout>
           )}
           <Group>
             <Button type="submit" loading={busy === 'save'} disabled={busy !== null || (settings !== null && !changed)}>

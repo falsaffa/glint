@@ -1,9 +1,10 @@
-import { Alert, Button, Card, Group, Loader, Modal, Stack, Table, Text, Title } from '@mantine/core';
+import { Button, Card, Group, Loader, Modal, Stack, Table, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { chartClient, connectionClient, schemaClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch } from '../../store';
 import { fetchConnections, type Connection } from './connectionsSlice';
 import { QueryAccessDialog } from './QueryAccessDialog';
@@ -54,9 +55,9 @@ export function ConnectionsPage() {
         )}
       </Group>
       {(actionError ?? error) && (
-        <Alert color="red" title="Something went wrong">
+        <Callout kind="error" title="Something went wrong">
           {actionError ?? error}
-        </Alert>
+        </Callout>
       )}
       {items === null && !error && <Loader aria-label="Loading connections" />}
       {items?.length === 0 && (
@@ -133,11 +134,11 @@ export function ConnectionsPage() {
             Glint will forget this connection and its schema. The database itself isn&apos;t changed.
           </Text>
           {chartCount !== null && chartCount > 0 && (
-            <Alert color="yellow">
+            <Callout kind="warning">
               {chartCount === 1 ? '1 saved chart uses' : `${chartCount} saved charts use`} this connection, counting
               everyone&apos;s. {chartCount === 1 ? 'It keeps its' : 'They keep their'} SQL and settings, and will ask for
               another database.
-            </Alert>
+            </Callout>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setDeleting(null)}>

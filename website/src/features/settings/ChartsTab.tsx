@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Group,
   List,
@@ -35,6 +34,7 @@ import {
   type ColorSet,
   type Mode,
 } from '../../charts/theme';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch } from '../../store';
 import { chartColorsSaved } from '../session/chartColorsSlice';
 import { ColorField, isHex } from './ColorField';
@@ -88,7 +88,7 @@ export function ChartsTab() {
   const changed = saved !== null && !same(saved, draft);
 
   if (saved === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading chart colors" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading chart colors" />;
   }
 
   // With separate colors, the fields show those of the mode being previewed.
@@ -202,15 +202,15 @@ export function ChartsTab() {
       </div>
 
       {warnings.length > 0 && (
-        <Alert color="yellow" title="Some colors may be hard to see or tell apart">
+        <Callout kind="warning" title="Some colors may be hard to see or tell apart">
           <List size="sm">
             {warnings.map((warning) => (
               <List.Item key={warning}>{warning}</List.Item>
             ))}
           </List>
-        </Alert>
+        </Callout>
       )}
-      {error && <Alert color="red">{error}</Alert>}
+      {error && <Callout kind="error">{error}</Callout>}
       <Group>
         <Button onClick={() => void save()} loading={saving} disabled={!changed || !complete(draft)}>
           Save

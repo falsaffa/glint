@@ -1,9 +1,10 @@
-import { ActionIcon, Alert, Button, CheckIcon, Group, Loader, Modal, Select, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, CheckIcon, Group, Loader, Modal, Select, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 
 import { chartClient, dashboardClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { FolderGrant, ItemSharing } from '../../gen/glint/v1/folder_pb';
 import { AddPrincipal } from './AddPrincipal';
 import { accessFromProto, accessName, accessToProto, atLeast, type Access } from './foldersSlice';
@@ -134,7 +135,7 @@ export function ItemShareDialog({ item, onClose }: Props) {
     <Modal opened onClose={onClose} title={`Share ${item.name}`} size="lg">
       {loaded === null ? (
         loadError ? (
-          <Alert color="red">{loadError}</Alert>
+          <Callout kind="error">{loadError}</Callout>
         ) : (
           <Loader size="sm" aria-label="Loading who has access" />
         )
@@ -235,7 +236,7 @@ export function ItemShareDialog({ item, onClose }: Props) {
               </Table>
             </Stack>
           )}
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

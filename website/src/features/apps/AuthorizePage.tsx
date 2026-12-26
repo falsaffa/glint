@@ -1,9 +1,10 @@
-import { Alert, Button, Card, Center, Checkbox, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Center, Checkbox, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { Brand } from '../../design/brand';
 import type { DescribeAuthorizationResponse } from '../../gen/glint/v1/app_pb';
 
@@ -82,9 +83,9 @@ export function AuthorizePage() {
         <Title order={1} size="h2">
           Connect an AI app
         </Title>
-        <Alert color="orange" title="This app can't connect">
+        <Callout kind="error" title="This app can't connect">
           {app.problem}
-        </Alert>
+        </Callout>
       </Page>
     );
   }
@@ -97,9 +98,9 @@ export function AuthorizePage() {
         From {app.appAddress}. It acts as you, with what your role and access let you do.
       </Text>
       {problem && (
-        <Alert color="red" title="Nothing changed">
+        <Callout kind="error" title="Nothing changed">
           {problem}
-        </Alert>
+        </Callout>
       )}
       <Stack gap="xs">
         <Checkbox checked disabled label="Read your charts, dashboards, and data" />

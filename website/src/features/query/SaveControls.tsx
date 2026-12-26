@@ -1,6 +1,5 @@
 import { Code as ErrorCode, ConnectError } from '@connectrpc/connect';
 import {
-  Alert,
   Button,
   CheckIcon,
   Group,
@@ -19,6 +18,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { newMetricPath } from '../context/entries';
 import { FolderPicker } from '../folders/FolderPicker';
@@ -197,7 +197,7 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
       {dialog !== null && typeof dialog === 'object' && (
         <Modal opened onClose={close} title="The chart wasn’t saved">
           <Stack>
-            <Alert color="red">{dialog.error}</Alert>
+            <Callout kind="error">{dialog.error}</Callout>
             <Group justify="flex-end">
               <Button onClick={close}>OK</Button>
             </Group>
@@ -283,11 +283,11 @@ export function SaveDialog({ copy, title, connectionId, onClose }: SaveDialogPro
           {folders ? (
             <FolderPicker label="Folder" folders={folders} value={folderId} onChange={setChosen} />
           ) : foldersError ? (
-            <Alert color="red">{foldersError}</Alert>
+            <Callout kind="error">{foldersError}</Callout>
           ) : (
             <Loader size="sm" aria-label="Loading folders" />
           )}
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

@@ -1,9 +1,10 @@
 import { create } from '@bufbuild/protobuf';
-import { Alert, Group, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { filterClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { ContextChart } from '../../gen/glint/v1/context_pb';
 import { FilterValueSchema } from '../../gen/glint/v1/filter_pb';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
@@ -79,7 +80,7 @@ export function FilteredMetricChart({ chart }: { chart: ContextChart }) {
           ))}
         </Group>
       )}
-      {found && 'failure' in found && <Alert color="red">{found.failure}</Alert>}
+      {found && 'failure' in found && <Callout kind="error">{found.failure}</Callout>}
       <MetricChart connectionId={connectionId} sql={sql} config={config} filters={filters} />
     </Stack>
   );

@@ -1,4 +1,4 @@
-import { Alert, Button, Center, Stack, Text, Tooltip } from '@mantine/core';
+import { Button, Center, Stack, Text, Tooltip } from '@mantine/core';
 import { createSelector } from '@reduxjs/toolkit';
 import { useCallback, useMemo, type ReactNode } from 'react';
 
@@ -9,6 +9,7 @@ import { ChartPreview } from '../../charts/ChartPreview';
 import { checkDraft, draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartConfig, DistributionChartConfig } from '../../charts/config';
 import { suggestOrTable } from '../../charts/suggest';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { countInSql } from './countInSql';
@@ -161,14 +162,14 @@ function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
 
   if (config.counts) {
     return (
-      <Alert color="yellow" title={`This shows only the first ${first} values`}>
+      <Callout kind="warning" title={`This shows only the first ${first} values`}>
         The query returns more different values than Glint loads, so the shape and any percentiles may be wrong. Round
         them in the SQL so that there are fewer, such as with round({column}).
-      </Alert>
+      </Callout>
     );
   }
   return (
-    <Alert color="yellow" title={`This shows only the first ${first} rows`}>
+    <Callout kind="warning" title={`This shows only the first ${first} rows`}>
       <Stack gap="xs" align="flex-start">
         <Text size="sm">
           The query returns more, so the shape and any percentiles may be wrong.{' '}
@@ -196,7 +197,7 @@ function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
           </Tooltip>
         )}
       </Stack>
-    </Alert>
+    </Callout>
   );
 }
 

@@ -1,7 +1,8 @@
-import { ActionIcon, Alert, Anchor, Button, Group, Indicator, Loader, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Group, Indicator, Loader, Popover, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
+import { Callout } from '../../components/Callout';
 import { BellIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { notificationIcon, notificationPath, timeAgo } from './look';
@@ -104,7 +105,7 @@ function Panel({ onOpen }: { onOpen: () => void }) {
         </Button>
       </Group>
       {error && (
-        <Alert color="red" m={6}>
+        <Callout kind="error" m={6}>
           {error.message}
           {/* Older ones wait for this, rather than trying over and over. */}
           {error.load && (
@@ -124,7 +125,7 @@ function Panel({ onOpen }: { onOpen: () => void }) {
               Load again
             </Anchor>
           )}
-        </Alert>
+        </Callout>
       )}
       {items === null ? (
         !error && <Loader size="sm" m="md" aria-label="Loading notifications" />

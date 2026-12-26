@@ -1,8 +1,9 @@
-import { Alert, Button, Card, Center, Code, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Center, Code, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { passkeyMessage, signInWithPasskey } from '../../api/passkeys';
 import { isSetUp, listSignInProviders, signInUrl, type SignInProvider } from '../../api/signIn';
+import { Callout } from '../../components/Callout';
 import { Brand, Mark } from '../../design/brand';
 
 const errorMessages: Record<string, string> = {
@@ -98,28 +99,28 @@ export function SignInPage() {
             </div>
           </Group>
           {error === 'not_invited' ? (
-            <Alert color="red" title="You haven't been invited">
+            <Callout kind="error" title="You haven't been invited">
               Glint is invitation only. If you have an invitation, open its link to join. If not, ask an admin to
               invite {query.get('email') ? <Text span fw={500} inherit>{query.get('email')}</Text> : 'you'}, the
               email you signed in with.
-            </Alert>
+            </Callout>
           ) : (
             error && (
-              <Alert color="red" title="You're not signed in">
+              <Callout kind="error" title="You're not signed in">
                 {errorMessages[error] ?? 'Something went wrong while signing in. Try again.'}
-              </Alert>
+              </Callout>
             )
           )}
           {providers === null && <Loader size="sm" aria-label="Loading sign-in options" />}
           {providers === 'failed' && (
-            <Alert color="red" title="Can't load sign-in options">
+            <Callout kind="error" title="Can't load sign-in options">
               Check that the server is running, then reload the page.
-            </Alert>
+            </Callout>
           )}
           {passkeyProblem && (
-            <Alert color="red" title="You're not signed in">
+            <Callout kind="error" title="You're not signed in">
               {passkeyProblem}
-            </Alert>
+            </Callout>
           )}
           <Button onClick={() => void passkeySignIn()} loading={signingIn} fullWidth>
             Sign in with a passkey

@@ -37,6 +37,25 @@ export function WarningIcon(props: IconProps) {
   );
 }
 
+/** An x in an octagon, for an error. */
+export function ErrorIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8.25 3h7.5L21 8.25v7.5L15.75 21h-7.5L3 15.75v-7.5zM9.25 9.25l5.5 5.5M14.75 9.25l-5.5 5.5" />
+    </Icon>
+  );
+}
+
+/** A check in a circle, for a success. */
+export function SuccessIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx={12} cy={12} r={9} />
+      <path d="M8 12.5l2.75 2.75L16 9.5" />
+    </Icon>
+  );
+}
+
 /** An i in a circle, for an explanation. */
 export function InfoIcon(props: IconProps) {
   return (

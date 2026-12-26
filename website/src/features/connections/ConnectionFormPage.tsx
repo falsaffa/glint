@@ -1,5 +1,4 @@
 import {
-  Alert,
   Anchor,
   Button,
   Group,
@@ -17,6 +16,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { connectionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { TestConnectionResponse } from '../../gen/glint/v1/connection_pb';
 import { useAppDispatch } from '../../store';
 import { BigQueryFields, ReadOnlyServiceAccount } from './BigQueryFields';
@@ -34,16 +34,16 @@ export function ConnectionFormPage() {
     return <ConnectionForm />;
   }
   if (items === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading connection" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading connection" />;
   }
   const connection = items.find((c) => c.id === connectionId);
   if (!connection) {
     return (
-      <Alert color="red" title="This connection doesn't exist">
+      <Callout kind="error" title="This connection doesn't exist">
         <Anchor component={Link} to="/settings/connections">
           See all connections
         </Anchor>
-      </Alert>
+      </Callout>
     );
   }
   return <ConnectionForm key={connection.id} existing={connection} />;
@@ -126,14 +126,14 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
           />
           {kind === 'postgres' ? <ReadOnlyUser /> : <ReadOnlyServiceAccount />}
           {outcome && !outcome.ok && (
-            <Alert color="red" title={busy === null ? "That didn't work" : undefined}>
+            <Callout kind="error" title={busy === null ? "That didn't work" : undefined}>
               {outcome.message}
-            </Alert>
+            </Callout>
           )}
           {outcome?.ok && (
-            <Alert color={outcome.warning ? 'yellow' : 'green'} title="Glint can connect">
+            <Callout kind={outcome.warning ? 'warning' : 'success'} title="Glint can connect">
               {outcome.warning}
-            </Alert>
+            </Callout>
           )}
           <Group>
             <Button type="submit" loading={busy === 'saving'} disabled={busy === 'testing'}>

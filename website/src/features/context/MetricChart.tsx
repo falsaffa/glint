@@ -1,10 +1,11 @@
 import { toJson } from '@bufbuild/protobuf';
-import { Alert, Box, Center, Loader, Text } from '@mantine/core';
+import { Box, Center, Loader, Text } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 
 import { queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Chart, ChartProblems } from '../../charts/Chart';
+import { Callout } from '../../components/Callout';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import { openConfig } from '../dashboards/DashboardBox';
 import type { QueryResult } from '../query/querySlice';
@@ -66,11 +67,11 @@ export function MetricChart({ connectionId, sql, config, filters = noFilters, he
   }
   if ('failure' in run) {
     return (
-      <Alert color="red" title="The chart’s query failed">
+      <Callout kind="error" title="The chart’s query failed">
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
           {run.failure}
         </Text>
-      </Alert>
+      </Callout>
     );
   }
   if (run.result.rows.length === 0) {
