@@ -108,7 +108,9 @@ type SearchResult struct {
 	// The part of a dashboard's or document's text that matched, or of a
 	// document chart's caption, without Markdown marks, or of a chart's
 	// highlight's label or note, if the name didn't.
-	TextMatch     string `protobuf:"bytes,12,opt,name=text_match,json=textMatch,proto3" json:"text_match,omitempty"`
+	TextMatch string `protobuf:"bytes,12,opt,name=text_match,json=textMatch,proto3" json:"text_match,omitempty"`
+	// The document's tag that matched, if its name didn't.
+	TagMatch      string `protobuf:"bytes,13,opt,name=tag_match,json=tagMatch,proto3" json:"tag_match,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -227,6 +229,13 @@ func (x *SearchResult) GetTextMatch() string {
 	return ""
 }
 
+func (x *SearchResult) GetTagMatch() string {
+	if x != nil {
+		return x.TagMatch
+	}
+	return ""
+}
+
 type SearchRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 200 characters. Every word must match.
@@ -234,7 +243,10 @@ type SearchRequest struct {
 	// Only these kinds. Empty means all.
 	Kinds []SearchKind `protobuf:"varint,2,rep,packed,name=kinds,proto3,enum=glint.v1.SearchKind" json:"kinds,omitempty"`
 	// Only what this user created, by an ID from ListCreators. Empty means anyone.
-	CreatedById   string `protobuf:"bytes,3,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
+	CreatedById string `protobuf:"bytes,3,opt,name=created_by_id,json=createdById,proto3" json:"created_by_id,omitempty"`
+	// Only documents with every one of these tags, whatever their case. At most
+	// 20. Empty means any.
+	Tags          []string `protobuf:"bytes,4,rep,name=tags,proto3" json:"tags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -288,6 +300,13 @@ func (x *SearchRequest) GetCreatedById() string {
 		return x.CreatedById
 	}
 	return ""
+}
+
+func (x *SearchRequest) GetTags() []string {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
 }
 
 type SearchResponse struct {
@@ -566,6 +585,141 @@ func (x *ListRecentlyOpenedResponse) GetResults() []*SearchResult {
 	return nil
 }
 
+type ListTagsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTagsRequest) Reset() {
+	*x = ListTagsRequest{}
+	mi := &file_glint_v1_search_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTagsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTagsRequest) ProtoMessage() {}
+
+func (x *ListTagsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_search_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTagsRequest.ProtoReflect.Descriptor instead.
+func (*ListTagsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_search_proto_rawDescGZIP(), []int{8}
+}
+
+type Tag struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As it's written on the most documents.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// How many documents the user can see have it.
+	Documents     int32 `protobuf:"varint,2,opt,name=documents,proto3" json:"documents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Tag) Reset() {
+	*x = Tag{}
+	mi := &file_glint_v1_search_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Tag) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Tag) ProtoMessage() {}
+
+func (x *Tag) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_search_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Tag.ProtoReflect.Descriptor instead.
+func (*Tag) Descriptor() ([]byte, []int) {
+	return file_glint_v1_search_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Tag) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Tag) GetDocuments() int32 {
+	if x != nil {
+		return x.Documents
+	}
+	return 0
+}
+
+type ListTagsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The most used first, then by name.
+	Tags          []*Tag `protobuf:"bytes,1,rep,name=tags,proto3" json:"tags,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTagsResponse) Reset() {
+	*x = ListTagsResponse{}
+	mi := &file_glint_v1_search_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTagsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTagsResponse) ProtoMessage() {}
+
+func (x *ListTagsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_search_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTagsResponse.ProtoReflect.Descriptor instead.
+func (*ListTagsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_search_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListTagsResponse) GetTags() []*Tag {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
 type RecordOpenedRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A chart, a dashboard, or a document.
@@ -577,7 +731,7 @@ type RecordOpenedRequest struct {
 
 func (x *RecordOpenedRequest) Reset() {
 	*x = RecordOpenedRequest{}
-	mi := &file_glint_v1_search_proto_msgTypes[8]
+	mi := &file_glint_v1_search_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +743,7 @@ func (x *RecordOpenedRequest) String() string {
 func (*RecordOpenedRequest) ProtoMessage() {}
 
 func (x *RecordOpenedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_search_proto_msgTypes[8]
+	mi := &file_glint_v1_search_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +756,7 @@ func (x *RecordOpenedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordOpenedRequest.ProtoReflect.Descriptor instead.
 func (*RecordOpenedRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_search_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_search_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RecordOpenedRequest) GetKind() SearchKind {
@@ -627,7 +781,7 @@ type RecordOpenedResponse struct {
 
 func (x *RecordOpenedResponse) Reset() {
 	*x = RecordOpenedResponse{}
-	mi := &file_glint_v1_search_proto_msgTypes[9]
+	mi := &file_glint_v1_search_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +793,7 @@ func (x *RecordOpenedResponse) String() string {
 func (*RecordOpenedResponse) ProtoMessage() {}
 
 func (x *RecordOpenedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_search_proto_msgTypes[9]
+	mi := &file_glint_v1_search_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,14 +806,14 @@ func (x *RecordOpenedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordOpenedResponse.ProtoReflect.Descriptor instead.
 func (*RecordOpenedResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_search_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_search_proto_rawDescGZIP(), []int{12}
 }
 
 var File_glint_v1_search_proto protoreflect.FileDescriptor
 
 const file_glint_v1_search_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/search.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\x03\n" +
+	"\x15glint/v1/search.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd1\x03\n" +
 	"\fSearchResult\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.glint.v1.SearchKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -679,11 +833,13 @@ const file_glint_v1_search_proto_rawDesc = "" +
 	" \x01(\x05R\x10moreChartMatches\x12!\n" +
 	"\fmatched_text\x18\v \x03(\tR\vmatchedText\x12\x1d\n" +
 	"\n" +
-	"text_match\x18\f \x01(\tR\ttextMatch\"u\n" +
+	"text_match\x18\f \x01(\tR\ttextMatch\x12\x1b\n" +
+	"\ttag_match\x18\r \x01(\tR\btagMatch\"\x89\x01\n" +
 	"\rSearchRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12*\n" +
 	"\x05kinds\x18\x02 \x03(\x0e2\x14.glint.v1.SearchKindR\x05kinds\x12\"\n" +
-	"\rcreated_by_id\x18\x03 \x01(\tR\vcreatedById\"X\n" +
+	"\rcreated_by_id\x18\x03 \x01(\tR\vcreatedById\x12\x12\n" +
+	"\x04tags\x18\x04 \x03(\tR\x04tags\"X\n" +
 	"\x0eSearchResponse\x120\n" +
 	"\aresults\x18\x01 \x03(\v2\x16.glint.v1.SearchResultR\aresults\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\"L\n" +
@@ -696,7 +852,13 @@ const file_glint_v1_search_proto_rawDesc = "" +
 	"\bcreators\x18\x01 \x03(\v2\x11.glint.v1.CreatorR\bcreators\"\x1b\n" +
 	"\x19ListRecentlyOpenedRequest\"N\n" +
 	"\x1aListRecentlyOpenedResponse\x120\n" +
-	"\aresults\x18\x01 \x03(\v2\x16.glint.v1.SearchResultR\aresults\"O\n" +
+	"\aresults\x18\x01 \x03(\v2\x16.glint.v1.SearchResultR\aresults\"\x11\n" +
+	"\x0fListTagsRequest\"7\n" +
+	"\x03Tag\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
+	"\tdocuments\x18\x02 \x01(\x05R\tdocuments\"5\n" +
+	"\x10ListTagsResponse\x12!\n" +
+	"\x04tags\x18\x01 \x03(\v2\r.glint.v1.TagR\x04tags\"O\n" +
 	"\x13RecordOpenedRequest\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.glint.v1.SearchKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x16\n" +
@@ -708,11 +870,12 @@ const file_glint_v1_search_proto_rawDesc = "" +
 	"\x15SEARCH_KIND_DASHBOARD\x10\x02\x12\x16\n" +
 	"\x12SEARCH_KIND_FOLDER\x10\x03\x12\x17\n" +
 	"\x13SEARCH_KIND_CONTEXT\x10\x04\x12\x18\n" +
-	"\x14SEARCH_KIND_DOCUMENT\x10\x052\x90\x03\n" +
+	"\x14SEARCH_KIND_DOCUMENT\x10\x052\xdb\x03\n" +
 	"\rSearchService\x12C\n" +
 	"\x06Search\x12\x17.glint.v1.SearchRequest\x1a\x18.glint.v1.SearchResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12U\n" +
 	"\fListCreators\x12\x1d.glint.v1.ListCreatorsRequest\x1a\x1e.glint.v1.ListCreatorsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12g\n" +
-	"\x12ListRecentlyOpened\x12#.glint.v1.ListRecentlyOpenedRequest\x1a$.glint.v1.ListRecentlyOpenedResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12z\n" +
+	"\x12ListRecentlyOpened\x12#.glint.v1.ListRecentlyOpenedRequest\x1a$.glint.v1.ListRecentlyOpenedResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12I\n" +
+	"\bListTags\x12\x19.glint.v1.ListTagsRequest\x1a\x1a.glint.v1.ListTagsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12z\n" +
 	"\fRecordOpened\x12\x1d.glint.v1.RecordOpenedRequest\x1a\x1e.glint.v1.RecordOpenedResponse\"+\x8a\xb5\x18'\x12%It's for what people open themselves.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
@@ -728,7 +891,7 @@ func file_glint_v1_search_proto_rawDescGZIP() []byte {
 }
 
 var file_glint_v1_search_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_glint_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_glint_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_glint_v1_search_proto_goTypes = []any{
 	(SearchKind)(0),                    // 0: glint.v1.SearchKind
 	(*SearchResult)(nil),               // 1: glint.v1.SearchResult
@@ -739,31 +902,37 @@ var file_glint_v1_search_proto_goTypes = []any{
 	(*ListCreatorsResponse)(nil),       // 6: glint.v1.ListCreatorsResponse
 	(*ListRecentlyOpenedRequest)(nil),  // 7: glint.v1.ListRecentlyOpenedRequest
 	(*ListRecentlyOpenedResponse)(nil), // 8: glint.v1.ListRecentlyOpenedResponse
-	(*RecordOpenedRequest)(nil),        // 9: glint.v1.RecordOpenedRequest
-	(*RecordOpenedResponse)(nil),       // 10: glint.v1.RecordOpenedResponse
-	(*timestamppb.Timestamp)(nil),      // 11: google.protobuf.Timestamp
+	(*ListTagsRequest)(nil),            // 9: glint.v1.ListTagsRequest
+	(*Tag)(nil),                        // 10: glint.v1.Tag
+	(*ListTagsResponse)(nil),           // 11: glint.v1.ListTagsResponse
+	(*RecordOpenedRequest)(nil),        // 12: glint.v1.RecordOpenedRequest
+	(*RecordOpenedResponse)(nil),       // 13: glint.v1.RecordOpenedResponse
+	(*timestamppb.Timestamp)(nil),      // 14: google.protobuf.Timestamp
 }
 var file_glint_v1_search_proto_depIdxs = []int32{
 	0,  // 0: glint.v1.SearchResult.kind:type_name -> glint.v1.SearchKind
-	11, // 1: glint.v1.SearchResult.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 1: glint.v1.SearchResult.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: glint.v1.SearchRequest.kinds:type_name -> glint.v1.SearchKind
 	1,  // 3: glint.v1.SearchResponse.results:type_name -> glint.v1.SearchResult
 	4,  // 4: glint.v1.ListCreatorsResponse.creators:type_name -> glint.v1.Creator
 	1,  // 5: glint.v1.ListRecentlyOpenedResponse.results:type_name -> glint.v1.SearchResult
-	0,  // 6: glint.v1.RecordOpenedRequest.kind:type_name -> glint.v1.SearchKind
-	2,  // 7: glint.v1.SearchService.Search:input_type -> glint.v1.SearchRequest
-	5,  // 8: glint.v1.SearchService.ListCreators:input_type -> glint.v1.ListCreatorsRequest
-	7,  // 9: glint.v1.SearchService.ListRecentlyOpened:input_type -> glint.v1.ListRecentlyOpenedRequest
-	9,  // 10: glint.v1.SearchService.RecordOpened:input_type -> glint.v1.RecordOpenedRequest
-	3,  // 11: glint.v1.SearchService.Search:output_type -> glint.v1.SearchResponse
-	6,  // 12: glint.v1.SearchService.ListCreators:output_type -> glint.v1.ListCreatorsResponse
-	8,  // 13: glint.v1.SearchService.ListRecentlyOpened:output_type -> glint.v1.ListRecentlyOpenedResponse
-	10, // 14: glint.v1.SearchService.RecordOpened:output_type -> glint.v1.RecordOpenedResponse
-	11, // [11:15] is the sub-list for method output_type
-	7,  // [7:11] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	10, // 6: glint.v1.ListTagsResponse.tags:type_name -> glint.v1.Tag
+	0,  // 7: glint.v1.RecordOpenedRequest.kind:type_name -> glint.v1.SearchKind
+	2,  // 8: glint.v1.SearchService.Search:input_type -> glint.v1.SearchRequest
+	5,  // 9: glint.v1.SearchService.ListCreators:input_type -> glint.v1.ListCreatorsRequest
+	7,  // 10: glint.v1.SearchService.ListRecentlyOpened:input_type -> glint.v1.ListRecentlyOpenedRequest
+	9,  // 11: glint.v1.SearchService.ListTags:input_type -> glint.v1.ListTagsRequest
+	12, // 12: glint.v1.SearchService.RecordOpened:input_type -> glint.v1.RecordOpenedRequest
+	3,  // 13: glint.v1.SearchService.Search:output_type -> glint.v1.SearchResponse
+	6,  // 14: glint.v1.SearchService.ListCreators:output_type -> glint.v1.ListCreatorsResponse
+	8,  // 15: glint.v1.SearchService.ListRecentlyOpened:output_type -> glint.v1.ListRecentlyOpenedResponse
+	11, // 16: glint.v1.SearchService.ListTags:output_type -> glint.v1.ListTagsResponse
+	13, // 17: glint.v1.SearchService.RecordOpened:output_type -> glint.v1.RecordOpenedResponse
+	13, // [13:18] is the sub-list for method output_type
+	8,  // [8:13] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_search_proto_init() }
@@ -778,7 +947,7 @@ func file_glint_v1_search_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_search_proto_rawDesc), len(file_glint_v1_search_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -218,8 +218,19 @@ function KeyHint({ keys, children }: { keys: string; children: string }) {
 
 /** One result: its name and where it is, and why it matched if the name doesn't say. */
 function Result({ result }: { result: SearchResult }) {
-  const { kind, name, chartType, folderPath, createdBy, descriptionMatch, chartMatch, moreChartMatches, textMatch, matchedText } =
-    result;
+  const {
+    kind,
+    name,
+    chartType,
+    folderPath,
+    createdBy,
+    descriptionMatch,
+    chartMatch,
+    moreChartMatches,
+    textMatch,
+    tagMatch,
+    matchedText,
+  } = result;
   const { label, iconOf } = kinds[kind as Kind];
   return (
     <Group gap="sm" wrap="nowrap" w="100%" align="flex-start">
@@ -245,6 +256,11 @@ function Result({ result }: { result: SearchResult }) {
         {descriptionMatch && (
           <Text component="span" display="block" size="xs" truncate>
             <Marked text={descriptionMatch} pieces={matchedText} />
+          </Text>
+        )}
+        {tagMatch && (
+          <Text component="span" display="block" size="xs" truncate>
+            Tagged “<Marked text={tagMatch} pieces={matchedText} />”
           </Text>
         )}
         {textMatch && (

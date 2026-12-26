@@ -112,6 +112,17 @@ test('a dashboard found by its text shows the part that matched', async () => {
   expect(within(options()[0]!).getByText('revenue').tagName).toBe('MARK');
 });
 
+test('a document found by its tag says which', async () => {
+  const refunds = result(SearchKind.DOCUMENT, 'doc1', 'Why refunds rose', { tagMatch: 'Holidays', matchedText: ['Holidays'] });
+  api.search.mockResolvedValue({ results: [refunds], total: 1 });
+  await open();
+  type('holidays');
+  await screen.findByText('1 result');
+  expect(options()[0]!.textContent).toContain('Tagged “Holidays”');
+  expect(within(options()[0]!).getByText('Holidays').tagName).toBe('MARK');
+  expect(options()[0]!.getAttribute('href')).toBe('/documents/doc1');
+});
+
 test('an entry in Context found by another name says which, and opens there', async () => {
   const customer = result(SearchKind.CONTEXT, 'e1', 'Customer', {
     folderPath: [],

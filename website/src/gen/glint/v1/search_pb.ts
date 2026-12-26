@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/search.proto.
  */
 export const file_glint_v1_search: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zZWFyY2gucHJvdG8SCGdsaW50LnYxIq8CCgxTZWFyY2hSZXN1bHQSIgoEa2luZBgBIAEoDjIULmdsaW50LnYxLlNlYXJjaEtpbmQSCgoCaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpjaGFydF90eXBlGAQgASgJEhMKC2ZvbGRlcl9wYXRoGAUgAygJEhIKCmNyZWF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGVzY3JpcHRpb25fbWF0Y2gYCCABKAkSEwoLY2hhcnRfbWF0Y2gYCSABKAkSGgoSbW9yZV9jaGFydF9tYXRjaGVzGAogASgFEhQKDG1hdGNoZWRfdGV4dBgLIAMoCRISCgp0ZXh0X21hdGNoGAwgASgJIloKDVNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSIwoFa2luZHMYAiADKA4yFC5nbGludC52MS5TZWFyY2hLaW5kEhUKDWNyZWF0ZWRfYnlfaWQYAyABKAkiSAoOU2VhcmNoUmVzcG9uc2USJwoHcmVzdWx0cxgBIAMoCzIWLmdsaW50LnYxLlNlYXJjaFJlc3VsdBINCgV0b3RhbBgCIAEoBSI3CgdDcmVhdG9yEg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCSIVChNMaXN0Q3JlYXRvcnNSZXF1ZXN0IjsKFExpc3RDcmVhdG9yc1Jlc3BvbnNlEiMKCGNyZWF0b3JzGAEgAygLMhEuZ2xpbnQudjEuQ3JlYXRvciIbChlMaXN0UmVjZW50bHlPcGVuZWRSZXF1ZXN0IkUKGkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlEicKB3Jlc3VsdHMYASADKAsyFi5nbGludC52MS5TZWFyY2hSZXN1bHQiRQoTUmVjb3JkT3BlbmVkUmVxdWVzdBIiCgRraW5kGAEgASgOMhQuZ2xpbnQudjEuU2VhcmNoS2luZBIKCgJpZBgCIAEoCSIWChRSZWNvcmRPcGVuZWRSZXNwb25zZSqmAQoKU2VhcmNoS2luZBIbChdTRUFSQ0hfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNFQVJDSF9LSU5EX0NIQVJUEAESGQoVU0VBUkNIX0tJTkRfREFTSEJPQVJEEAISFgoSU0VBUkNIX0tJTkRfRk9MREVSEAMSFwoTU0VBUkNIX0tJTkRfQ09OVEVYVBAEEhgKFFNFQVJDSF9LSU5EX0RPQ1VNRU5UEAUykAMKDVNlYXJjaFNlcnZpY2USQwoGU2VhcmNoEhcuZ2xpbnQudjEuU2VhcmNoUmVxdWVzdBoYLmdsaW50LnYxLlNlYXJjaFJlc3BvbnNlIgaKtRgCCAESVQoMTGlzdENyZWF0b3JzEh0uZ2xpbnQudjEuTGlzdENyZWF0b3JzUmVxdWVzdBoeLmdsaW50LnYxLkxpc3RDcmVhdG9yc1Jlc3BvbnNlIgaKtRgCCAESZwoSTGlzdFJlY2VudGx5T3BlbmVkEiMuZ2xpbnQudjEuTGlzdFJlY2VudGx5T3BlbmVkUmVxdWVzdBokLmdsaW50LnYxLkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlIgaKtRgCCAESegoMUmVjb3JkT3BlbmVkEh0uZ2xpbnQudjEuUmVjb3JkT3BlbmVkUmVxdWVzdBoeLmdsaW50LnYxLlJlY29yZE9wZW5lZFJlc3BvbnNlIiuKtRgnEiVJdCdzIGZvciB3aGF0IHBlb3BsZSBvcGVuIHRoZW1zZWx2ZXMuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("ChVnbGludC92MS9zZWFyY2gucHJvdG8SCGdsaW50LnYxIsICCgxTZWFyY2hSZXN1bHQSIgoEa2luZBgBIAEoDjIULmdsaW50LnYxLlNlYXJjaEtpbmQSCgoCaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpjaGFydF90eXBlGAQgASgJEhMKC2ZvbGRlcl9wYXRoGAUgAygJEhIKCmNyZWF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGVzY3JpcHRpb25fbWF0Y2gYCCABKAkSEwoLY2hhcnRfbWF0Y2gYCSABKAkSGgoSbW9yZV9jaGFydF9tYXRjaGVzGAogASgFEhQKDG1hdGNoZWRfdGV4dBgLIAMoCRISCgp0ZXh0X21hdGNoGAwgASgJEhEKCXRhZ19tYXRjaBgNIAEoCSJoCg1TZWFyY2hSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEiMKBWtpbmRzGAIgAygOMhQuZ2xpbnQudjEuU2VhcmNoS2luZBIVCg1jcmVhdGVkX2J5X2lkGAMgASgJEgwKBHRhZ3MYBCADKAkiSAoOU2VhcmNoUmVzcG9uc2USJwoHcmVzdWx0cxgBIAMoCzIWLmdsaW50LnYxLlNlYXJjaFJlc3VsdBINCgV0b3RhbBgCIAEoBSI3CgdDcmVhdG9yEg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCSIVChNMaXN0Q3JlYXRvcnNSZXF1ZXN0IjsKFExpc3RDcmVhdG9yc1Jlc3BvbnNlEiMKCGNyZWF0b3JzGAEgAygLMhEuZ2xpbnQudjEuQ3JlYXRvciIbChlMaXN0UmVjZW50bHlPcGVuZWRSZXF1ZXN0IkUKGkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlEicKB3Jlc3VsdHMYASADKAsyFi5nbGludC52MS5TZWFyY2hSZXN1bHQiEQoPTGlzdFRhZ3NSZXF1ZXN0IiYKA1RhZxIMCgRuYW1lGAEgASgJEhEKCWRvY3VtZW50cxgCIAEoBSIvChBMaXN0VGFnc1Jlc3BvbnNlEhsKBHRhZ3MYASADKAsyDS5nbGludC52MS5UYWciRQoTUmVjb3JkT3BlbmVkUmVxdWVzdBIiCgRraW5kGAEgASgOMhQuZ2xpbnQudjEuU2VhcmNoS2luZBIKCgJpZBgCIAEoCSIWChRSZWNvcmRPcGVuZWRSZXNwb25zZSqmAQoKU2VhcmNoS2luZBIbChdTRUFSQ0hfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNFQVJDSF9LSU5EX0NIQVJUEAESGQoVU0VBUkNIX0tJTkRfREFTSEJPQVJEEAISFgoSU0VBUkNIX0tJTkRfRk9MREVSEAMSFwoTU0VBUkNIX0tJTkRfQ09OVEVYVBAEEhgKFFNFQVJDSF9LSU5EX0RPQ1VNRU5UEAUy2wMKDVNlYXJjaFNlcnZpY2USQwoGU2VhcmNoEhcuZ2xpbnQudjEuU2VhcmNoUmVxdWVzdBoYLmdsaW50LnYxLlNlYXJjaFJlc3BvbnNlIgaKtRgCCAESVQoMTGlzdENyZWF0b3JzEh0uZ2xpbnQudjEuTGlzdENyZWF0b3JzUmVxdWVzdBoeLmdsaW50LnYxLkxpc3RDcmVhdG9yc1Jlc3BvbnNlIgaKtRgCCAESZwoSTGlzdFJlY2VudGx5T3BlbmVkEiMuZ2xpbnQudjEuTGlzdFJlY2VudGx5T3BlbmVkUmVxdWVzdBokLmdsaW50LnYxLkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlIgaKtRgCCAESSQoITGlzdFRhZ3MSGS5nbGludC52MS5MaXN0VGFnc1JlcXVlc3QaGi5nbGludC52MS5MaXN0VGFnc1Jlc3BvbnNlIgaKtRgCCAESegoMUmVjb3JkT3BlbmVkEh0uZ2xpbnQudjEuUmVjb3JkT3BlbmVkUmVxdWVzdBoeLmdsaW50LnYxLlJlY29yZE9wZW5lZFJlc3BvbnNlIiuKtRgnEiVJdCdzIGZvciB3aGF0IHBlb3BsZSBvcGVuIHRoZW1zZWx2ZXMuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.SearchResult
@@ -100,6 +100,13 @@ export type SearchResult = Message<"glint.v1.SearchResult"> & {
    * @generated from field: string text_match = 12;
    */
   textMatch: string;
+
+  /**
+   * The document's tag that matched, if its name didn't.
+   *
+   * @generated from field: string tag_match = 13;
+   */
+  tagMatch: string;
 };
 
 /**
@@ -133,6 +140,14 @@ export type SearchRequest = Message<"glint.v1.SearchRequest"> & {
    * @generated from field: string created_by_id = 3;
    */
   createdById: string;
+
+  /**
+   * Only documents with every one of these tags, whatever their case. At most
+   * 20. Empty means any.
+   *
+   * @generated from field: repeated string tags = 4;
+   */
+  tags: string[];
 };
 
 /**
@@ -260,6 +275,64 @@ export const ListRecentlyOpenedResponseSchema: GenMessage<ListRecentlyOpenedResp
   messageDesc(file_glint_v1_search, 7);
 
 /**
+ * @generated from message glint.v1.ListTagsRequest
+ */
+export type ListTagsRequest = Message<"glint.v1.ListTagsRequest"> & {
+};
+
+/**
+ * Describes the message glint.v1.ListTagsRequest.
+ * Use `create(ListTagsRequestSchema)` to create a new message.
+ */
+export const ListTagsRequestSchema: GenMessage<ListTagsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_search, 8);
+
+/**
+ * @generated from message glint.v1.Tag
+ */
+export type Tag = Message<"glint.v1.Tag"> & {
+  /**
+   * As it's written on the most documents.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * How many documents the user can see have it.
+   *
+   * @generated from field: int32 documents = 2;
+   */
+  documents: number;
+};
+
+/**
+ * Describes the message glint.v1.Tag.
+ * Use `create(TagSchema)` to create a new message.
+ */
+export const TagSchema: GenMessage<Tag> = /*@__PURE__*/
+  messageDesc(file_glint_v1_search, 9);
+
+/**
+ * @generated from message glint.v1.ListTagsResponse
+ */
+export type ListTagsResponse = Message<"glint.v1.ListTagsResponse"> & {
+  /**
+   * The most used first, then by name.
+   *
+   * @generated from field: repeated glint.v1.Tag tags = 1;
+   */
+  tags: Tag[];
+};
+
+/**
+ * Describes the message glint.v1.ListTagsResponse.
+ * Use `create(ListTagsResponseSchema)` to create a new message.
+ */
+export const ListTagsResponseSchema: GenMessage<ListTagsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_search, 10);
+
+/**
  * @generated from message glint.v1.RecordOpenedRequest
  */
 export type RecordOpenedRequest = Message<"glint.v1.RecordOpenedRequest"> & {
@@ -281,7 +354,7 @@ export type RecordOpenedRequest = Message<"glint.v1.RecordOpenedRequest"> & {
  * Use `create(RecordOpenedRequestSchema)` to create a new message.
  */
 export const RecordOpenedRequestSchema: GenMessage<RecordOpenedRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_search, 8);
+  messageDesc(file_glint_v1_search, 11);
 
 /**
  * @generated from message glint.v1.RecordOpenedResponse
@@ -294,7 +367,7 @@ export type RecordOpenedResponse = Message<"glint.v1.RecordOpenedResponse"> & {
  * Use `create(RecordOpenedResponseSchema)` to create a new message.
  */
 export const RecordOpenedResponseSchema: GenMessage<RecordOpenedResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_search, 9);
+  messageDesc(file_glint_v1_search, 12);
 
 /**
  * What search can find. Each one needs an entry in
@@ -351,8 +424,9 @@ export const SearchService: GenService<{
    * Search finds folders, charts, dashboards, and documents by name,
    * description, or folder, dashboards and documents by the titles of their
    * charts and by their text too, and documents by their tags. It also finds
-   * context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
-   * returns what changed most recently.
+   * context entries, for which FindContext is better. It allows for typos. The
+   * best matches come first. Without a query, it returns what changed most
+   * recently. To find documents on a topic, give tags from ListTags.
    *
    * @generated from rpc glint.v1.SearchService.Search
    */
@@ -382,6 +456,18 @@ export const SearchService: GenService<{
     methodKind: "unary";
     input: typeof ListRecentlyOpenedRequestSchema;
     output: typeof ListRecentlyOpenedResponseSchema;
+  },
+  /**
+   * ListTags returns the tags on the documents the user can see, with how many
+   * have each, the most used first. Look here before tagging a new document,
+   * to use the tags that already exist.
+   *
+   * @generated from rpc glint.v1.SearchService.ListTags
+   */
+  listTags: {
+    methodKind: "unary";
+    input: typeof ListTagsRequestSchema;
+    output: typeof ListTagsResponseSchema;
   },
   /**
    * RecordOpened notes that the user opened a chart, a dashboard, or a document.

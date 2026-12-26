@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -28,6 +29,8 @@ type Runner interface {
 type Service struct {
 	Store  *Store
 	Runner Runner
+	// BaseURL is where Glint is, for links to a document from an AI app.
+	BaseURL *url.URL
 }
 
 var linkKindsToProto = map[string]glintv1.LinkKind{
@@ -200,7 +203,8 @@ func (s *Service) CreateDocument(ctx context.Context, req *connect.Request[glint
 	if err := s.Store.checkLinks(ctx, nil, in); err != nil {
 		return nil, fail(action, err)
 	}
-	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
+	// An AI app's name stays with what it made, for Settings and the byline.
+	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, auth.AppName(ctx), in)
 	if err != nil {
 		return nil, fail(action, err)
 	}

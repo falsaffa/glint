@@ -25,9 +25,13 @@ interface Tool {
 
 /**
  * An AI app connected to Glint as whoever is signed in with request, and what it does over MCP. It may
- * only read, unless it's also allowed to remember.
+ * only read, unless it's also allowed to change things or to remember. Given a name, it says it's
+ * called that when it starts, as an app does; otherwise Glint knows it only as an app on this computer.
  */
-export async function connectAIApp(request: APIRequestContext, { remember = false } = {}) {
+export async function connectAIApp(
+  request: APIRequestContext,
+  { remember = false, change = false, name = '' }: { remember?: boolean; change?: boolean; name?: string } = {},
+) {
   const redirectUri = 'http://localhost:4199/callback';
   const verifier = randomBytes(32).toString('base64url');
   const { redirectUrl } = await call<{ redirectUrl: string }>(request, 'AppService/Authorize', {
@@ -35,12 +39,13 @@ export async function connectAIApp(request: APIRequestContext, { remember = fals
       responseType: 'code',
       clientId: 'glint-mcp',
       redirectUri,
-      scope: remember ? 'read remember' : 'read',
+      scope: ['read', change && 'change', remember && 'remember'].filter(Boolean).join(' '),
       state: 'the-state',
       codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
       codeChallengeMethod: 'S256',
     },
     allow: true,
+    change,
     remember,
   });
   const code = new URL(redirectUrl).searchParams.get('code')!;
@@ -60,6 +65,9 @@ export async function connectAIApp(request: APIRequestContext, { remember = fals
       throw new Error(`${method} failed with ${response.status()}: ${error?.message}`);
     }
     return result;
+  }
+  if (name) {
+    await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name, version: '1' } });
   }
   return {
     token,

@@ -178,13 +178,14 @@ const (
 	inName field = iota
 	inContents
 	inDescription
+	inTag
 	inText
 	inFolder
 )
 
 // points are for a match in each field. They add up over the words typed.
 func points(f field, h how) int {
-	base := [...]int{inName: 100, inContents: 40, inDescription: 40, inText: 40, inFolder: 10}[f]
+	base := [...]int{inName: 100, inContents: 40, inDescription: 40, inTag: 40, inText: 40, inFolder: 10}[f]
 	return base + 5*int(h)
 }
 
@@ -193,6 +194,7 @@ type text struct {
 	name, description, folder string
 	contents                  []string
 	texts                     []string // Markdown
+	tags                      []string
 }
 
 // match is how an item matched a query.
@@ -203,6 +205,7 @@ type match struct {
 	// These are empty if the name says why it matched.
 	description  string
 	text         string // without its Markdown marks
+	tag          string
 	content      string
 	moreContents int
 	// pieces are the texts that matched, as written.
@@ -227,6 +230,7 @@ func matchText(typed []word, t text) (match, bool) {
 		folderWords = split(t.folder)
 		description = split(t.description)
 		contents    = make([][]word, len(t.contents))
+		tags        = make([][]word, len(t.tags))
 		// scores of each of the contents, for the words that only they match.
 		scores    = make([]int, len(t.contents))
 		described string
@@ -237,9 +241,13 @@ func matchText(typed []word, t text) (match, bool) {
 	for i, c := range t.contents {
 		contents[i] = split(c)
 	}
+	for i, tag := range t.tags {
+		tags[i] = split(tag)
+	}
 	for _, q := range typed {
 		var (
 			inWhich string
+			tagOf   string // the tag that matched
 			at      = inFolder
 			best    = no
 			piece   string
@@ -264,6 +272,13 @@ func matchText(typed []word, t text) (match, bool) {
 			consider(inContents, bestContent, contentPiece)
 			h, p = find(q, t.description, description)
 			consider(inDescription, h, p)
+			bestTag, tagPiece := no, ""
+			for i, w := range tags {
+				if h, p := find(q, t.tags[i], w); h > bestTag {
+					bestTag, tagPiece, tagOf = h, p, t.tags[i]
+				}
+			}
+			consider(inTag, bestTag, tagPiece)
 			if best < inside && len(t.texts) > 0 {
 				// Only now, since most words match something shorter.
 				if texts == nil {
@@ -302,6 +317,10 @@ func matchText(typed []word, t text) (match, bool) {
 		case inDescription:
 			if described == "" {
 				described = piece
+			}
+		case inTag:
+			if m.tag == "" {
+				m.tag = tagOf
 			}
 		}
 		if at != inFolder && !slices.Contains(m.pieces, piece) {

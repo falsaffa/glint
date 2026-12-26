@@ -13,8 +13,9 @@ service SearchService {
   // Search finds folders, charts, dashboards, and documents by name,
   // description, or folder, dashboards and documents by the titles of their
   // charts and by their text too, and documents by their tags. It also finds
-  // context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
-  // returns what changed most recently.
+  // context entries, for which FindContext is better. It allows for typos. The
+  // best matches come first. Without a query, it returns what changed most
+  // recently. To find documents on a topic, give tags from ListTags.
   rpc Search(SearchRequest) returns (SearchResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -26,6 +27,12 @@ service SearchService {
   // ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
   // on the website, latest first.
   rpc ListRecentlyOpened(ListRecentlyOpenedRequest) returns (ListRecentlyOpenedResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ListTags returns the tags on the documents the user can see, with how many
+  // have each, the most used first. Look here before tagging a new document,
+  // to use the tags that already exist.
+  rpc ListTags(ListTagsRequest) returns (ListTagsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // RecordOpened notes that the user opened a chart, a dashboard, or a document.
@@ -71,6 +78,8 @@ message SearchResult {
   // document chart's caption, without Markdown marks, or of a chart's
   // highlight's label or note, if the name didn't.
   string text_match = 12;
+  // The document's tag that matched, if its name didn't.
+  string tag_match = 13;
 }
 
 message SearchRequest {
@@ -80,6 +89,9 @@ message SearchRequest {
   repeated SearchKind kinds = 2;
   // Only what this user created, by an ID from ListCreators. Empty means anyone.
   string created_by_id = 3;
+  // Only documents with every one of these tags, whatever their case. At most
+  // 20. Empty means any.
+  repeated string tags = 4;
 }
 
 message SearchResponse {
@@ -107,6 +119,20 @@ message ListRecentlyOpenedRequest {}
 message ListRecentlyOpenedResponse {
   // At most 10.
   repeated SearchResult results = 1;
+}
+
+message ListTagsRequest {}
+
+message Tag {
+  // As it's written on the most documents.
+  string name = 1;
+  // How many documents the user can see have it.
+  int32 documents = 2;
+}
+
+message ListTagsResponse {
+  // The most used first, then by name.
+  repeated Tag tags = 1;
 }
 
 message RecordOpenedRequest {

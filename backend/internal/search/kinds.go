@@ -27,6 +27,7 @@ type source struct {
 	//	chart_type   text, or ''
 	//	contents     text[]  titles of what it holds
 	//	texts        text[]  Markdown it holds, or a chart's plain text
+	//	tags         text[]  a document's tags
 	query string
 	// recent is its column in recently_opened, if opening it is kept there.
 	recent string
@@ -52,7 +53,7 @@ var sources = []source{
 			-- The labels and notes of its highlights, in order.
 			ARRAY(SELECT t FROM jsonb_array_elements(CASE jsonb_typeof(config->'highlights') WHEN 'array' THEN config->'highlights' ELSE '[]'::jsonb END)
 				WITH ORDINALITY h(item, n), LATERAL (VALUES (1, item->>'label'), (2, item->>'note')) v(k, t)
-				WHERE t <> '' ORDER BY n, k) AS texts
+				WHERE t <> '' ORDER BY n, k) AS texts, '{}'::text[] AS tags
 			FROM charts`,
 		recent: "chart_id",
 		shared: access.Chart,
@@ -62,7 +63,7 @@ var sources = []source{
 		tables: []string{"dashboards", "dashboard_charts", "dashboard_texts"},
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at, '' AS chart_type,
 			ARRAY(SELECT c.title FROM dashboard_charts c WHERE c.dashboard_id = dashboards.id ORDER BY c.position) AS contents,
-			ARRAY(SELECT t.markdown FROM dashboard_texts t WHERE t.dashboard_id = dashboards.id ORDER BY t.grid_row, t.grid_column) AS texts
+			ARRAY(SELECT t.markdown FROM dashboard_texts t WHERE t.dashboard_id = dashboards.id ORDER BY t.grid_row, t.grid_column) AS texts, '{}'::text[] AS tags
 			FROM dashboards`,
 		recent: "dashboard_id",
 		shared: access.Dashboard,
@@ -79,7 +80,7 @@ var sources = []source{
 				UNION ALL
 				SELECT b.position, c.slot, c.caption FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
 					WHERE c.document_id = documents.id AND c.caption <> ''
-			) parts ORDER BY position, slot) AS texts
+			) parts ORDER BY position, slot) AS texts, tags
 			FROM documents`,
 		recent: "document_id",
 		shared: access.Document,
@@ -88,14 +89,14 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_FOLDER,
 		tables: []string{"folders"},
 		query: `SELECT id, name, '' AS description, id AS access_in, parent_id AS folder_id, created_by, updated_at,
-			'' AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts FROM folders`,
+			'' AS chart_type, '{}'::text[] AS contents, '{}'::text[] AS texts, '{}'::text[] AS tags FROM folders`,
 	},
 	{
 		// Only its words. Its SQL and tables are for whoever can query them.
 		kind:   glintv1.SearchKind_SEARCH_KIND_CONTEXT,
 		tables: []string{"context_entries"},
 		query: `SELECT id, name, meaning AS description, NULL::uuid AS access_in, NULL::uuid AS folder_id, created_by, updated_at,
-			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, owner_id FROM context_entries`,
+			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, '{}'::text[] AS tags, owner_id FROM context_entries`,
 		everyone: true,
 		owned:    true,
 	},

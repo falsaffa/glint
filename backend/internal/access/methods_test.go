@@ -139,7 +139,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	dashboard := madeDashboard.Msg.Dashboard
-	documentInput := &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{
+	documentInput := &glintv1.DocumentInput{Name: "Why refunds rose", Tags: []string{"layoffs"}, Blocks: []*glintv1.DocumentBlock{
 		{Content: &glintv1.DocumentBlock_Text{Text: &glintv1.DocumentText{Markdown: "They rose on **December 14**."}}},
 		{Content: &glintv1.DocumentBlock_Row{Row: &glintv1.FigureRow{Height: 360, Split: 6, Figures: []*glintv1.Figure{{
 			Content: &glintv1.Figure_Chart{Chart: &glintv1.DocumentChart{Title: "Refunds", Sql: "SELECT 1", Config: dashboardInput.Charts[0].Config}},
@@ -205,6 +205,17 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		res, err := find.ListCreators(ben, connect.NewRequest(&glintv1.ListCreatorsRequest{}))
 		if err != nil || slices.ContainsFunc(res.Msg.Creators, func(x *glintv1.Creator) bool { return x.UserId == auth.CurrentUser(ada).ID }) {
 			t.Errorf("ListCreators: %v, %v", res, err)
+		}
+	}
+	// A tag can say what a document is about, so one Ben can't open lends him none.
+	open["ListTags"] = func() {
+		res, err := find.ListTags(ben, connect.NewRequest(&glintv1.ListTagsRequest{}))
+		if err != nil || len(res.Msg.Tags) != 0 {
+			t.Errorf("ListTags: %v, %v", res, err)
+		}
+		found, err := find.Search(ben, connect.NewRequest(&glintv1.SearchRequest{Tags: []string{"layoffs"}}))
+		if err != nil || len(found.Msg.Results) != 0 {
+			t.Errorf("Search by tag: %v, %v", found, err)
 		}
 	}
 	open["ListRecentlyOpened"] = func() {
@@ -408,6 +419,10 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"RunDocumentChart": func() error {
 			_, err := doc.RunDocumentChart(ben, connect.NewRequest(&glintv1.RunDocumentChartRequest{DocumentId: document.Id, ChartId: document.Blocks[1].GetRow().Figures[0].GetChart().Id}))
+			return err
+		},
+		"ShowDocumentChart": func() error {
+			_, err := doc.ShowDocumentChart(ben, connect.NewRequest(&glintv1.ShowDocumentChartRequest{DocumentId: document.Id, ChartId: document.Blocks[1].GetRow().Figures[0].GetChart().Id}))
 			return err
 		},
 

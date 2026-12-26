@@ -3,6 +3,7 @@ package documents_test
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -67,7 +68,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	r := &runner{}
 	return &fixture{
-		Service: &documents.Service{Store: documents.NewStore(pool, nil), Runner: r},
+		Service: &documents.Service{Store: documents.NewStore(pool, nil), Runner: r, BaseURL: &url.URL{Scheme: "https", Host: "glint.example.com"}},
 		runner:  r,
 		charts:  &charts.Service{Store: charts.NewStore(pool, nil)},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
@@ -751,5 +752,77 @@ func TestOpenedDocumentChartsRunWithTheValuesChosen(t *testing.T) {
 	}
 	if len(f.runner.ran) != before {
 		t.Errorf("%d charts ran with values they can't take", len(f.runner.ran)-before)
+	}
+}
+
+func TestADocumentKeepsTheAppItWasMadeWith(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleEditor)
+	folder := f.myFolder(t, ada)
+	byApp := f.create(t, auth.WithApp(ada, "Claude"), folder, &glintv1.DocumentInput{Name: "Why refunds rose"})
+	byHand := f.create(t, ada, folder, &glintv1.DocumentInput{Name: "Notes"})
+	got, err := f.get(ada, byApp.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if byApp.CreatedWith != "Claude" || got.CreatedWith != "Claude" || got.CreatedBy != "ada" || byHand.CreatedWith != "" {
+		t.Errorf("made with %q, read back as %q by %q; by hand %q", byApp.CreatedWith, got.CreatedWith, got.CreatedBy, byHand.CreatedWith)
+	}
+
+	// Changing it later, by hand, doesn't change what made it.
+	changed, err := f.update(ada, got, &glintv1.DocumentInput{Name: "Why refunds rose in December"})
+	if err != nil || changed.CreatedWith != "Claude" {
+		t.Errorf("after a change it was made with %q, %v", changed.GetCreatedWith(), err)
+	}
+}
+
+func TestAnAppIsShownADocumentChart(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	ben := f.as(t, "ben", auth.RoleEditor)
+	shop := f.connection(t, "Shop")
+	refunds := chart("Refunds by city", shop)
+	refunds.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: textFilter, Value: paid()}}
+	d := f.create(t, ada, f.myFolder(t, ada), &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{row(refunds)}})
+	chartID := d.Blocks[0].GetRow().Figures[0].GetChart().Id
+	show := func(ctx context.Context, req *glintv1.ShowDocumentChartRequest) (*glintv1.ShowDocumentChartResponse, error) {
+		res, err := f.ShowDocumentChart(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+
+	// It's drawn from the document's own SQL and fixed values, with a link to the document.
+	res, err := show(ada, &glintv1.ShowDocumentChartRequest{DocumentId: d.Id, ChartId: chartID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := res.GetChart()
+	if shown.GetName() != "Refunds by city" || !strings.Contains(shown.Config, `"type": "pie"`) || shown.Result == nil || shown.Url != "https://glint.example.com/documents/"+d.Id {
+		t.Errorf("shown %v", res)
+	}
+	if last := f.runner.ran[len(f.runner.ran)-1]; last.sql != refundsSQL || len(last.values) != 1 || last.values[0].Name != "Status" {
+		t.Errorf("ran %q with %v", last.sql, last.values)
+	}
+
+	// Other values replace the fixed ones, as when running it.
+	if _, err := show(ada, &glintv1.ShowDocumentChartRequest{DocumentId: d.Id, ChartId: chartID, NoFixedValues: true}); err != nil {
+		t.Fatal(err)
+	}
+	if last := f.runner.ran[len(f.runner.ran)-1]; len(last.values) != 0 {
+		t.Errorf("with no values it ran with %v", last.values)
+	}
+	bad := []*glintv1.DashboardFilterValue{{FilterId: dateFilter, Value: paid()}}
+	if res, err := show(ada, &glintv1.ShowDocumentChartRequest{DocumentId: d.Id, ChartId: chartID, ChartFilters: bad}); err != nil || !strings.Contains(res.GetError().GetMessage(), "another kind of value") {
+		t.Errorf("a value of the wrong kind gave %v, %v", res, err)
+	}
+
+	before := len(f.runner.ran)
+	if _, err := show(ben, &glintv1.ShowDocumentChartRequest{DocumentId: d.Id, ChartId: chartID}); code(err) != connect.CodeNotFound {
+		t.Errorf("someone who can't open the document got %v", err)
+	}
+	if len(f.runner.ran) != before {
+		t.Error("a chart ran for someone who can't open its document")
 	}
 }

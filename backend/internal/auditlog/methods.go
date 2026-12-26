@@ -112,6 +112,7 @@ var methods = map[string]recorded{
 	"DocumentService.SetDocumentGrants": adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_SHARED),
 	"DocumentService.DeleteDocument":    adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED),
 	"DocumentService.RunDocumentChart":  adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN),
+	"DocumentService.ShowDocumentChart": adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_OPENED, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN),
 
 	"FolderService.ListFolders":      not("it only lists names"),
 	"FolderService.CreateFolder":     adds(glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED),
@@ -147,6 +148,7 @@ var methods = map[string]recorded{
 
 	"SearchService.Search":             not("it finds names, and opening what it finds is recorded"),
 	"SearchService.ListCreators":       not("it only lists names"),
+	"SearchService.ListTags":           not("it only lists words, as searching finds them"),
 	"SearchService.ListRecentlyOpened": not("it affects only the person who does it"),
 	"SearchService.RecordOpened":       not("opening is recorded when the content is sent"),
 

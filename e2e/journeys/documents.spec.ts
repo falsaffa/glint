@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
+import { connectAIApp, showInConversation } from '../support/aiApp.ts';
 import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
@@ -1024,3 +1025,126 @@ test('a chart’s date is chosen on it while editing, and a relative date says t
   await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
   await expect(figure.getByText('This year, up to today')).toBeVisible();
 });
+
+test('tags are written in Settings, offered only from documents the person can see, and found by search', async ({
+  page,
+  data,
+  request,
+  editorRequest,
+}) => {
+  const word = madeUpWord();
+  const used = `${word}refunds`;
+  const secret = `${word}layoffs`;
+  // The editor's own document, which the admin can't see, nor learn what it's about.
+  const { folders } = await call<{ folders: { id: string; myFolder?: boolean }[] }>(editorRequest, 'FolderService/ListFolders', {});
+  await call(editorRequest, 'DocumentService/CreateDocument', {
+    folderId: folders.find((f) => f.myFolder)!.id,
+    input: { name: 'Private', tags: [secret] },
+  });
+  await makeDocument(request, data, 'Spring review', { tags: [used] });
+  const document = await makeDocument(request, data, 'Why refunds rose', { blocks: [text('Refunds rose in December.')] });
+
+  await page.goto(`/documents/${document.id}`);
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const panel = page.getByRole('dialog', { name: 'Settings' });
+  const tags = panel.getByRole('combobox', { name: 'Tags' });
+  await tags.fill(word);
+  await expect(page.getByRole('option', { name: used })).toBeVisible();
+  await expect(page.getByRole('option', { name: secret })).toHaveCount(0);
+  await page.getByRole('option', { name: used }).click();
+  // A new tag, and an old one again in capitals, which is the same tag.
+  await tags.fill(`${word}Holidays`);
+  await tags.press('Enter');
+  await tags.fill(used.toUpperCase());
+  await tags.press('Enter');
+  await expect(panel.getByText(used, { exact: true })).toHaveCount(1);
+  await expect(panel.getByText(used.toUpperCase(), { exact: true })).toHaveCount(0);
+  await expect(panel.getByText(`${word}Holidays`, { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close settings' }).click();
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
+
+  // They aren't on the page, only in Settings, which says who made it.
+  await page.reload();
+  await expect(page.getByText('Refunds rose in December.')).toBeVisible();
+  await expect(page.getByText(used)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const kept = panel.getByRole('group', { name: 'Tags' });
+  await expect(kept.getByText(used, { exact: true })).toBeVisible();
+  await expect(kept.getByText(`${word}Holidays`, { exact: true })).toBeVisible();
+  await expect(panel.getByText(admin.name, { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Search finds it by a tag, and says that's why.
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('dialog', { name: 'Search' });
+  await search.getByRole('combobox', { name: 'Search' }).fill(`${word}holidays`);
+  const results = search.getByRole('listbox', { name: 'Results' }).getByRole('option');
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText('Why refunds rose');
+  await expect(results.first()).toContainText(`Tagged “${word}Holidays”`);
+});
+
+test('an AI app writes a document that’s found by its tag, Settings names the app, and it shows the document’s chart', async ({
+  page,
+  context,
+  data,
+  request,
+}) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const word = madeUpWord();
+  const app = await connectAIApp(request, { change: true, name: 'Claude' });
+  const made = await app.callTool('create_document', {
+    folder_id: data.folder.id,
+    input: {
+      name: `${word} by region`,
+      tags: [`${word}regions`],
+      blocks: [
+        { text: { markdown: 'Sales by region, this quarter.' } },
+        { row: { height: 360, split: 6, figures: [{ chart: { ...chartForApp(data), title: 'Sales by region' } }] } },
+      ],
+    },
+  });
+  expect(made.isError, made.content[0]?.text).toBeFalsy();
+
+  // It finds the document again by its tag, which it sees among the tags already used.
+  const listed = await app.callTool('list_tags', {});
+  expect(listed.content[0]!.text).toContain(`${word}regions`);
+  const found = await app.callTool('search', { tags: [`${word}REGIONS`] });
+  const { results } = JSON.parse(found.content[0]!.text) as { results: { id: string; name: string }[] };
+  expect(results.map((r) => r.name)).toEqual([`${word} by region`]);
+  const documentId = results[0]!.id;
+
+  // The document says the app made it, with the person it acted for.
+  await page.goto(`/documents/${documentId}`);
+  await expect(page.getByText(`By ${admin.name}, with Claude · Last changed`)).toBeVisible();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' }).getByText(`${admin.name}, with Claude`)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Glint draws its chart in the conversation, and the link opens the document.
+  const read = await app.callTool('get_document', { id: documentId });
+  const { document } = JSON.parse(read.content[0]!.text) as {
+    document: { blocks: { row?: { figures: { chart: { id: string } }[] } }[] };
+  };
+  const chartId = document.blocks[1]!.row!.figures[0]!.chart.id;
+  const shown = await app.callTool('show_document_chart', { document_id: documentId, chart_id: chartId });
+  expect(shown.isError, shown.content[0]?.text).toBeFalsy();
+  const { text: html } = await app.viewOf('show_document_chart');
+  // The conversation is somewhere else than Glint.
+  const conversation = await context.newPage();
+  const { view, openedLinks } = await showInConversation(conversation, html, shown);
+  await expect(view.getByRole('heading', { name: 'Sales by region' })).toBeVisible();
+  await expectDrawn(view.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await view.getByRole('button', { name: 'Open in Glint' }).click();
+  await expect.poll(openedLinks).toHaveLength(1);
+  const [link] = await openedLinks();
+  expect(new URL(link!).pathname).toBe(`/documents/${documentId}`);
+});
+
+/** The bar sample, as an AI app writes a document's chart: its config as JSON, not text. */
+function chartForApp(data: Data) {
+  return { connection_id: data.connectionId, sql: samples.bars.sql, config: samples.bars.config };
+}

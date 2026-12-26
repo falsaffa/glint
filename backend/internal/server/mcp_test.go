@@ -41,6 +41,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/queue"
+	"github.com/falsaffa/glint/backend/internal/search"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/server"
 	"github.com/falsaffa/glint/backend/internal/settings"
@@ -111,11 +112,12 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
 		Charts:      &charts.Service{Store: charts.NewStore(pool, log), Runner: conns, BaseURL: site, Context: definitions},
 		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool, log), Runner: conns, BaseURL: site},
-		Documents:   &documents.Service{Store: documents.NewStore(pool, log), Runner: conns},
+		Documents:   &documents.Service{Store: documents.NewStore(pool, log), Runner: conns, BaseURL: site},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
 		Content:     &content.Service{Folders: folders.NewStore(pool), Charts: charts.NewStore(pool, log)},
 		AuditLog:    &auditlog.Service{Store: auditlog.NewStore(pool, log)},
+		Search:      &search.Service{Store: search.NewStore(pool)},
 	}
 	if err := services.Settings.Store.SetMCPEnabled(ctx, true); err != nil {
 		t.Fatal(err)
@@ -453,6 +455,26 @@ func TestAIAppBuildsAChart(t *testing.T) {
 	ran, _ := use(t, ai, "run_document_chart", map[string]any{"document_id": document["id"], "chart_id": saved["id"]})
 	if !strings.Contains(ran, "North") || strings.Contains(ran, "South") {
 		t.Errorf("ran the document's chart: %s", ran)
+	}
+	// It's kept with the app that made it, and found by its tag.
+	if read["created_with"] != "test" {
+		t.Errorf("made with %v", read["created_with"])
+	}
+	if tags := ask(t, ai, "list_tags", nil)["tags"].([]any); len(tags) != 1 || tags[0].(map[string]any)["name"] != "regions" {
+		t.Errorf("got tags %v", tags)
+	}
+	found := ask(t, ai, "search", map[string]any{"tags": []string{"Regions"}})["results"].([]any)
+	if len(found) != 1 || found[0].(map[string]any)["id"] != document["id"] {
+		t.Errorf("found by tag %v", found)
+	}
+	// Glint draws it for the user, with the value fixed for it, and a link to the document.
+	shown, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "show_document_chart", Arguments: map[string]any{"document_id": document["id"], "chart_id": saved["id"]}})
+	if err != nil || shown.IsError {
+		t.Fatalf("got %+v, %v", shown, err)
+	}
+	if answer := shown.Content[0].(*mcp.TextContent).Text; !strings.Contains(answer, "North") || strings.Contains(answer, "South") ||
+		!strings.Contains(answer, m.url+"/documents/"+document["id"].(string)) || shown.Meta["glint/chart"] == nil {
+		t.Errorf("the model reads %s", answer)
 	}
 	if text, failed := use(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "Broken", "blocks": []any{map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{
@@ -991,7 +1013,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 			with[tool.Name] = true
 		}
 	}
-	if len(with) != 4 || !with["show_metric"] || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
+	if len(with) != 5 || !with["show_metric"] || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] || !with["show_document_chart"] {
 		t.Errorf("tools with a view: %v", with)
 	}
 	read, err := ai.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: page})

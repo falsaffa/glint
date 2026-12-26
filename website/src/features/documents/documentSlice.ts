@@ -745,6 +745,11 @@ const documentSlice = createSlice({
         state.draft.description = payload;
       }
     },
+    documentTagged(state, { payload }: PayloadAction<string[]>) {
+      if (state.draft) {
+        state.draft.tags = payload;
+      }
+    },
     /** One of its charts was saved into it from the chart editor, so the document is as saved now, and the chart runs again. */
     documentChartSaved(state, { payload }: PayloadAction<{ document: Document; chartId: string }>) {
       if (state.id === payload.document.id) {
@@ -873,6 +878,7 @@ export const {
   documentChartSaved,
   documentDescribed,
   documentNamed,
+  documentTagged,
   documentWritten,
   editCancelled,
   editStarted,

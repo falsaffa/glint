@@ -41,6 +41,8 @@ const (
 	// SearchServiceListRecentlyOpenedProcedure is the fully-qualified name of the SearchService's
 	// ListRecentlyOpened RPC.
 	SearchServiceListRecentlyOpenedProcedure = "/glint.v1.SearchService/ListRecentlyOpened"
+	// SearchServiceListTagsProcedure is the fully-qualified name of the SearchService's ListTags RPC.
+	SearchServiceListTagsProcedure = "/glint.v1.SearchService/ListTags"
 	// SearchServiceRecordOpenedProcedure is the fully-qualified name of the SearchService's
 	// RecordOpened RPC.
 	SearchServiceRecordOpenedProcedure = "/glint.v1.SearchService/RecordOpened"
@@ -51,8 +53,9 @@ type SearchServiceClient interface {
 	// Search finds folders, charts, dashboards, and documents by name,
 	// description, or folder, dashboards and documents by the titles of their
 	// charts and by their text too, and documents by their tags. It also finds
-	// context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
-	// returns what changed most recently.
+	// context entries, for which FindContext is better. It allows for typos. The
+	// best matches come first. Without a query, it returns what changed most
+	// recently. To find documents on a topic, give tags from ListTags.
 	Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error)
 	// ListCreators returns the people who created something the user can see, to
 	// search by.
@@ -60,6 +63,10 @@ type SearchServiceClient interface {
 	// ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
 	// on the website, latest first.
 	ListRecentlyOpened(context.Context, *connect.Request[v1.ListRecentlyOpenedRequest]) (*connect.Response[v1.ListRecentlyOpenedResponse], error)
+	// ListTags returns the tags on the documents the user can see, with how many
+	// have each, the most used first. Look here before tagging a new document,
+	// to use the tags that already exist.
+	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// RecordOpened notes that the user opened a chart, a dashboard, or a document.
 	RecordOpened(context.Context, *connect.Request[v1.RecordOpenedRequest]) (*connect.Response[v1.RecordOpenedResponse], error)
 }
@@ -93,6 +100,12 @@ func NewSearchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(searchServiceMethods.ByName("ListRecentlyOpened")),
 			connect.WithClientOptions(opts...),
 		),
+		listTags: connect.NewClient[v1.ListTagsRequest, v1.ListTagsResponse](
+			httpClient,
+			baseURL+SearchServiceListTagsProcedure,
+			connect.WithSchema(searchServiceMethods.ByName("ListTags")),
+			connect.WithClientOptions(opts...),
+		),
 		recordOpened: connect.NewClient[v1.RecordOpenedRequest, v1.RecordOpenedResponse](
 			httpClient,
 			baseURL+SearchServiceRecordOpenedProcedure,
@@ -107,6 +120,7 @@ type searchServiceClient struct {
 	search             *connect.Client[v1.SearchRequest, v1.SearchResponse]
 	listCreators       *connect.Client[v1.ListCreatorsRequest, v1.ListCreatorsResponse]
 	listRecentlyOpened *connect.Client[v1.ListRecentlyOpenedRequest, v1.ListRecentlyOpenedResponse]
+	listTags           *connect.Client[v1.ListTagsRequest, v1.ListTagsResponse]
 	recordOpened       *connect.Client[v1.RecordOpenedRequest, v1.RecordOpenedResponse]
 }
 
@@ -125,6 +139,11 @@ func (c *searchServiceClient) ListRecentlyOpened(ctx context.Context, req *conne
 	return c.listRecentlyOpened.CallUnary(ctx, req)
 }
 
+// ListTags calls glint.v1.SearchService.ListTags.
+func (c *searchServiceClient) ListTags(ctx context.Context, req *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
+	return c.listTags.CallUnary(ctx, req)
+}
+
 // RecordOpened calls glint.v1.SearchService.RecordOpened.
 func (c *searchServiceClient) RecordOpened(ctx context.Context, req *connect.Request[v1.RecordOpenedRequest]) (*connect.Response[v1.RecordOpenedResponse], error) {
 	return c.recordOpened.CallUnary(ctx, req)
@@ -135,8 +154,9 @@ type SearchServiceHandler interface {
 	// Search finds folders, charts, dashboards, and documents by name,
 	// description, or folder, dashboards and documents by the titles of their
 	// charts and by their text too, and documents by their tags. It also finds
-	// context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
-	// returns what changed most recently.
+	// context entries, for which FindContext is better. It allows for typos. The
+	// best matches come first. Without a query, it returns what changed most
+	// recently. To find documents on a topic, give tags from ListTags.
 	Search(context.Context, *connect.Request[v1.SearchRequest]) (*connect.Response[v1.SearchResponse], error)
 	// ListCreators returns the people who created something the user can see, to
 	// search by.
@@ -144,6 +164,10 @@ type SearchServiceHandler interface {
 	// ListRecentlyOpened returns the charts, dashboards, and documents the user opened last
 	// on the website, latest first.
 	ListRecentlyOpened(context.Context, *connect.Request[v1.ListRecentlyOpenedRequest]) (*connect.Response[v1.ListRecentlyOpenedResponse], error)
+	// ListTags returns the tags on the documents the user can see, with how many
+	// have each, the most used first. Look here before tagging a new document,
+	// to use the tags that already exist.
+	ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error)
 	// RecordOpened notes that the user opened a chart, a dashboard, or a document.
 	RecordOpened(context.Context, *connect.Request[v1.RecordOpenedRequest]) (*connect.Response[v1.RecordOpenedResponse], error)
 }
@@ -173,6 +197,12 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(searchServiceMethods.ByName("ListRecentlyOpened")),
 		connect.WithHandlerOptions(opts...),
 	)
+	searchServiceListTagsHandler := connect.NewUnaryHandler(
+		SearchServiceListTagsProcedure,
+		svc.ListTags,
+		connect.WithSchema(searchServiceMethods.ByName("ListTags")),
+		connect.WithHandlerOptions(opts...),
+	)
 	searchServiceRecordOpenedHandler := connect.NewUnaryHandler(
 		SearchServiceRecordOpenedProcedure,
 		svc.RecordOpened,
@@ -187,6 +217,8 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 			searchServiceListCreatorsHandler.ServeHTTP(w, r)
 		case SearchServiceListRecentlyOpenedProcedure:
 			searchServiceListRecentlyOpenedHandler.ServeHTTP(w, r)
+		case SearchServiceListTagsProcedure:
+			searchServiceListTagsHandler.ServeHTTP(w, r)
 		case SearchServiceRecordOpenedProcedure:
 			searchServiceRecordOpenedHandler.ServeHTTP(w, r)
 		default:
@@ -208,6 +240,10 @@ func (UnimplementedSearchServiceHandler) ListCreators(context.Context, *connect.
 
 func (UnimplementedSearchServiceHandler) ListRecentlyOpened(context.Context, *connect.Request[v1.ListRecentlyOpenedRequest]) (*connect.Response[v1.ListRecentlyOpenedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SearchService.ListRecentlyOpened is not implemented"))
+}
+
+func (UnimplementedSearchServiceHandler) ListTags(context.Context, *connect.Request[v1.ListTagsRequest]) (*connect.Response[v1.ListTagsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.SearchService.ListTags is not implemented"))
 }
 
 func (UnimplementedSearchServiceHandler) RecordOpened(context.Context, *connect.Request[v1.RecordOpenedRequest]) (*connect.Response[v1.RecordOpenedResponse], error) {

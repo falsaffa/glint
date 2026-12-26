@@ -7,6 +7,7 @@ import "glint/v1/filter.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
+import "glint/v1/shown_chart.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
@@ -69,6 +70,13 @@ service DocumentService {
   // filters, and returns its rows. Abandoning the call cancels it.
   rpc RunDocumentChart(RunDocumentChartRequest) returns (RunDocumentChartResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // ShowDocumentChart shows the user one of a saved document's charts, drawn
+  // by Glint in the conversation, with its fixed values or others for its
+  // filters. Use it whenever they'd want to see one, instead of drawing it
+  // yourself. To only read the chart's values, use RunDocumentChart.
+  rpc ShowDocumentChart(ShowDocumentChartRequest) returns (ShowDocumentChartResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS, view: MCP_VIEW_CHART};
   }
 }
 
@@ -327,6 +335,22 @@ message RunDocumentChartRequest {
 message RunDocumentChartResponse {
   oneof outcome {
     QueryResult result = 1;
+    QueryError error = 2;
+  }
+}
+
+message ShowDocumentChartRequest {
+  string document_id = 1;
+  string chart_id = 2;
+  // As in RunDocumentChart.
+  repeated DashboardFilterValue chart_filters = 3;
+  // As in RunDocumentChart.
+  bool no_fixed_values = 4;
+}
+
+message ShowDocumentChartResponse {
+  oneof outcome {
+    ShownChart chart = 1;
     QueryError error = 2;
   }
 }

@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   recordOpened: vi.fn(() => Promise.resolve({})),
   updateDocument: vi.fn(),
   createDocument: vi.fn(),
+  listTags: vi.fn(() => Promise.resolve({ tags: [] as object[] })),
 }));
 vi.mock('../../api/clients', () => ({ chartClient: api, documentClient: api, folderClient: api, searchClient: api }));
 vi.mock('../../charts/EChart', () => ({
@@ -388,4 +389,43 @@ test('Save as copies the document whole, under a new name', async () => {
     folderId: 'f',
     input: { name: 'Why refunds rose (copy)', blocks: [{ id: 't1' }, { id: 'row-a' }] },
   });
+});
+
+test('Settings shows the tags and who made it, with which AI app', async () => {
+  api.getDocument.mockResolvedValue({ document: document([], { tags: ['refunds', 'December'] }) });
+  open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  const panel = await screen.findByRole('dialog', { name: 'Settings' });
+  const tags = within(panel).getByRole('group', { name: 'Tags' });
+  expect(within(tags).getByText('refunds')).toBeTruthy();
+  expect(within(tags).getByText('December')).toBeTruthy();
+  expect(within(panel).getByText('Ada Lovelace, with Claude')).toBeTruthy();
+  // They change only while editing.
+  expect(within(panel).queryByRole('combobox')).toBeNull();
+  expect(within(panel).getByText(/Edit the document to change them/)).toBeTruthy();
+  // They don't show on the page.
+  expect(screen.getAllByText('December')).toHaveLength(1);
+});
+
+test('tags are written in Settings while editing, as they’re written elsewhere, and saved with the document', async () => {
+  api.listTags.mockResolvedValue({ tags: [{ name: 'Refunds', documents: 3 }] });
+  const blocks = [text('t1', 'Some text.')];
+  await edit(blocks);
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  const panel = await screen.findByRole('dialog', { name: 'Settings' });
+  const input = within(panel).getByRole('combobox', { name: 'Tags' });
+  await waitFor(() => expect(api.listTags).toHaveBeenCalled());
+  fireEvent.focus(input);
+  fireEvent.click(input);
+  for (const tag of ['refunds', 'Holidays', 'holidays']) {
+    fireEvent.change(input, { target: { value: tag } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+  }
+  expect(input.getAttribute('maxlength')).toBe('40');
+  fireEvent.click(within(panel).getByRole('button', { name: 'Close settings' }));
+
+  api.updateDocument.mockResolvedValue({ document: document(blocks, { tags: ['Refunds', 'Holidays'], version: 4n }) });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.updateDocument).toHaveBeenCalled());
+  expect(api.updateDocument.mock.calls[0]![0]).toMatchObject({ input: { tags: ['Refunds', 'Holidays'] } });
 });

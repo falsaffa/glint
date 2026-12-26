@@ -60,6 +60,9 @@ const (
 	// DocumentServiceRunDocumentChartProcedure is the fully-qualified name of the DocumentService's
 	// RunDocumentChart RPC.
 	DocumentServiceRunDocumentChartProcedure = "/glint.v1.DocumentService/RunDocumentChart"
+	// DocumentServiceShowDocumentChartProcedure is the fully-qualified name of the DocumentService's
+	// ShowDocumentChart RPC.
+	DocumentServiceShowDocumentChartProcedure = "/glint.v1.DocumentService/ShowDocumentChart"
 )
 
 // DocumentServiceClient is a client for the glint.v1.DocumentService service.
@@ -98,6 +101,11 @@ type DocumentServiceClient interface {
 	// server has and the chart's fixed values, or with other values for its
 	// filters, and returns its rows. Abandoning the call cancels it.
 	RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error)
+	// ShowDocumentChart shows the user one of a saved document's charts, drawn
+	// by Glint in the conversation, with its fixed values or others for its
+	// filters. Use it whenever they'd want to see one, instead of drawing it
+	// yourself. To only read the chart's values, use RunDocumentChart.
+	ShowDocumentChart(context.Context, *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error)
 }
 
 // NewDocumentServiceClient constructs a client for the glint.v1.DocumentService service. By
@@ -165,6 +173,12 @@ func NewDocumentServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(documentServiceMethods.ByName("RunDocumentChart")),
 			connect.WithClientOptions(opts...),
 		),
+		showDocumentChart: connect.NewClient[v1.ShowDocumentChartRequest, v1.ShowDocumentChartResponse](
+			httpClient,
+			baseURL+DocumentServiceShowDocumentChartProcedure,
+			connect.WithSchema(documentServiceMethods.ByName("ShowDocumentChart")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -179,6 +193,7 @@ type documentServiceClient struct {
 	setDocumentGrants *connect.Client[v1.SetDocumentGrantsRequest, v1.SetDocumentGrantsResponse]
 	deleteDocument    *connect.Client[v1.DeleteDocumentRequest, v1.DeleteDocumentResponse]
 	runDocumentChart  *connect.Client[v1.RunDocumentChartRequest, v1.RunDocumentChartResponse]
+	showDocumentChart *connect.Client[v1.ShowDocumentChartRequest, v1.ShowDocumentChartResponse]
 }
 
 // GetDocument calls glint.v1.DocumentService.GetDocument.
@@ -226,6 +241,11 @@ func (c *documentServiceClient) RunDocumentChart(ctx context.Context, req *conne
 	return c.runDocumentChart.CallUnary(ctx, req)
 }
 
+// ShowDocumentChart calls glint.v1.DocumentService.ShowDocumentChart.
+func (c *documentServiceClient) ShowDocumentChart(ctx context.Context, req *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error) {
+	return c.showDocumentChart.CallUnary(ctx, req)
+}
+
 // DocumentServiceHandler is an implementation of the glint.v1.DocumentService service.
 type DocumentServiceHandler interface {
 	// GetDocument returns a document's text, charts, and link cards, but no data.
@@ -262,6 +282,11 @@ type DocumentServiceHandler interface {
 	// server has and the chart's fixed values, or with other values for its
 	// filters, and returns its rows. Abandoning the call cancels it.
 	RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error)
+	// ShowDocumentChart shows the user one of a saved document's charts, drawn
+	// by Glint in the conversation, with its fixed values or others for its
+	// filters. Use it whenever they'd want to see one, instead of drawing it
+	// yourself. To only read the chart's values, use RunDocumentChart.
+	ShowDocumentChart(context.Context, *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error)
 }
 
 // NewDocumentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -325,6 +350,12 @@ func NewDocumentServiceHandler(svc DocumentServiceHandler, opts ...connect.Handl
 		connect.WithSchema(documentServiceMethods.ByName("RunDocumentChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	documentServiceShowDocumentChartHandler := connect.NewUnaryHandler(
+		DocumentServiceShowDocumentChartProcedure,
+		svc.ShowDocumentChart,
+		connect.WithSchema(documentServiceMethods.ByName("ShowDocumentChart")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.DocumentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DocumentServiceGetDocumentProcedure:
@@ -345,6 +376,8 @@ func NewDocumentServiceHandler(svc DocumentServiceHandler, opts ...connect.Handl
 			documentServiceDeleteDocumentHandler.ServeHTTP(w, r)
 		case DocumentServiceRunDocumentChartProcedure:
 			documentServiceRunDocumentChartHandler.ServeHTTP(w, r)
+		case DocumentServiceShowDocumentChartProcedure:
+			documentServiceShowDocumentChartHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -388,4 +421,8 @@ func (UnimplementedDocumentServiceHandler) DeleteDocument(context.Context, *conn
 
 func (UnimplementedDocumentServiceHandler) RunDocumentChart(context.Context, *connect.Request[v1.RunDocumentChartRequest]) (*connect.Response[v1.RunDocumentChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.RunDocumentChart is not implemented"))
+}
+
+func (UnimplementedDocumentServiceHandler) ShowDocumentChart(context.Context, *connect.Request[v1.ShowDocumentChartRequest]) (*connect.Response[v1.ShowDocumentChartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.DocumentService.ShowDocumentChart is not implemented"))
 }

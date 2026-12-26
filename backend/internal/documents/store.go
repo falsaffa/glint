@@ -356,7 +356,7 @@ func (s *Store) Chart(ctx context.Context, documentID, chartID string) (InDocume
 	return c, err
 }
 
-func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Document, error) {
+func (s *Store) Create(ctx context.Context, userID, folderID, app string, in Input) (Document, error) {
 	var d Document
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the folder from going away meanwhile.
@@ -365,9 +365,9 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		}
 		var id string
 		err := tx.QueryRow(ctx, `
-			INSERT INTO documents (folder_id, name, description, tags, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $5) RETURNING id`,
-			folderID, in.Name, in.Description, nonNil(in.Tags), userID).Scan(&id)
+			INSERT INTO documents (folder_id, name, description, tags, created_by, created_with, updated_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $5) RETURNING id`,
+			folderID, in.Name, in.Description, nonNil(in.Tags), userID, app).Scan(&id)
 		if err != nil {
 			return err
 		}

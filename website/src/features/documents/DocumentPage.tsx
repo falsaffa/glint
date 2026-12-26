@@ -5,6 +5,8 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { documentClient } from '../../api/clients';
 import { BackToFolder } from '../../components/BackLink';
+import { HeaderIconButton } from '../../components/HeaderIconButton';
+import { CogIcon } from '../../components/icons';
 import { LeaveGuard } from '../../components/LeaveGuard';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
@@ -42,6 +44,7 @@ import {
 import { FigureRow, PageContext, rowWidth, textWidth } from './FigureRow';
 import { LinkCard } from './LinkCard';
 import { RunQueue } from './runQueue';
+import { SettingsPanel } from './SettingsPanel';
 
 // Only documents with text need it.
 const Markdown = lazy(() => import('../../components/Markdown'));
@@ -56,7 +59,7 @@ const backRoom = 8;
 
 const changedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-type Dialog = 'discard' | 'conflict' | 'copy' | null;
+type Dialog = 'discard' | 'conflict' | 'copy' | 'settings' | null;
 
 /** The title as it reads, as Title of order 2, so that it stays put when written in place. */
 const titleType = {
@@ -245,6 +248,7 @@ export function DocumentPage() {
           canEdit={canEdit}
           onEdit={() => dispatch(editStarted())}
           onCopy={() => setDialog('copy')}
+          onSettings={() => setDialog('settings')}
         />
         {saveError && (
           <Alert
@@ -328,6 +332,9 @@ export function DocumentPage() {
           </Modal>
         )}
         {dialog === 'copy' && <SaveAsDialog document={shown} onClose={close} />}
+        {dialog === 'settings' && (
+          <SettingsPanel document={shown} editing={draft !== null} canEdit={canEdit} onClose={close} />
+        )}
       </Stack>
     </PageContext>
   );
@@ -340,10 +347,11 @@ interface HeaderProps {
   canEdit: boolean;
   onEdit: () => void;
   onCopy: () => void;
+  onSettings: () => void;
 }
 
 /** The title, the lede, who made it, and when it changed. Editing writes them in place. */
-function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy }: HeaderProps) {
+function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy, onSettings }: HeaderProps) {
   const dispatch = useAppDispatch();
   const role = useRole();
   const byline = [
@@ -380,6 +388,7 @@ function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy }: Heade
         <Group gap="xs" wrap="nowrap">
           <BookmarkButton target={{ kind: 'document', id: d.id, name: d.name }} />
           <ShareButton item={{ kind: 'document', id: d.id, name: d.name }} />
+          <HeaderIconButton label="Settings" icon={CogIcon} onClick={onSettings} />
           {!editing && (
             <>
               <Tooltip label="You can only read this document." disabled={canEdit}>

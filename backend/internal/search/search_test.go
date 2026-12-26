@@ -311,6 +311,79 @@ func TestFilters(t *testing.T) {
 	}
 }
 
+func (f *fixture) tag(document string, tags ...string) {
+	f.t.Helper()
+	f.exec(`UPDATE documents SET tags = $2 WHERE id = $1`, document, tags)
+}
+
+func (f *fixture) tags(ctx context.Context) []string {
+	f.t.Helper()
+	res, err := f.service.ListTags(ctx, connect.NewRequest(&glintv1.ListTagsRequest{}))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	var out []string
+	for _, t := range res.Msg.Tags {
+		out = append(out, fmt.Sprintf("%s %d", t.Name, t.Documents))
+	}
+	return out
+}
+
+func TestTags(t *testing.T) {
+	f := newFixture(t)
+	shared := f.folder("", "Shared", f.ada)
+	f.grant(shared, f.ada)
+	f.grant(shared, f.ben)
+	f.tag(f.document(shared, "Refunds in March", f.ada), "Refunds", "Finance")
+	f.tag(f.document(shared, "Why customers leave", f.ben), "churn", "refunds")
+	f.tag(f.document(shared, "Spring refunds", f.ben), "refunds")
+	// Ben can't see this one, nor learn what it's about from its tags.
+	f.tag(f.document(f.finance, "Layoffs", f.ada), "Layoffs", "refunds")
+	f.chart(shared, "Churn by month", "", f.ada)
+	f.dashboard(shared, "Finance overview", f.ada)
+	// Kept apart, since these were made at almost the same time.
+	for i, name := range []string{"Refunds in March", "Why customers leave", "Spring refunds"} {
+		f.exec(`UPDATE documents SET updated_at = now() + $1 WHERE name = $2`, time.Duration(i+1)*time.Hour, name)
+	}
+
+	// The way most write it, the most used first.
+	if got, want := f.tags(f.ada), []string{"refunds 4", "churn 1", "Finance 1", "Layoffs 1"}; !slices.Equal(got, want) {
+		t.Errorf("Ada's tags: got %q, want %q", got, want)
+	}
+	if got, want := f.tags(f.ben), []string{"refunds 3", "churn 1", "Finance 1"}; !slices.Equal(got, want) {
+		t.Errorf("Ben's tags: got %q, want %q", got, want)
+	}
+
+	// Only documents with every tag, whatever their case.
+	f.want(f.ben, &glintv1.SearchRequest{Tags: []string{"REFUNDS"}}, "Spring refunds", "Why customers leave", "Refunds in March")
+	f.want(f.ben, &glintv1.SearchRequest{Tags: []string{"refunds", "Churn"}}, "Why customers leave")
+	f.want(f.ben, &glintv1.SearchRequest{Tags: []string{"layoffs"}})
+	f.want(f.ben, &glintv1.SearchRequest{Query: "spring", Tags: []string{"refunds"}}, "Spring refunds")
+	f.want(f.ben, &glintv1.SearchRequest{Tags: []string{"churn"}, Kinds: []glintv1.SearchKind{chartKind}})
+	f.want(f.ben, &glintv1.SearchRequest{Tags: []string{"churn"}, Kinds: []glintv1.SearchKind{chartKind, documentKind}}, "Why customers leave")
+
+	// A tag matches as a description does: after the name, and it says which.
+	results := f.want(f.ben, &glintv1.SearchRequest{Query: "churn"}, "Churn by month", "Why customers leave")
+	if got := results[1]; got.TagMatch != "churn" || got.DescriptionMatch != "" || !slices.Equal(got.MatchedText, []string{"churn"}) {
+		t.Errorf("a tag's match: %v", got)
+	}
+	if got := results[0]; got.TagMatch != "" {
+		t.Errorf("a match in the name says no tag: %v", got)
+	}
+	results = f.want(f.ben, &glintv1.SearchRequest{Query: "finance"}, "Finance overview", "Refunds in March")
+	if got := results[1].TagMatch; got != "Finance" {
+		t.Errorf("a tag matched as it's written: %q", got)
+	}
+
+	for _, req := range []*glintv1.SearchRequest{
+		{Tags: slices.Repeat([]string{"a"}, 21)}, {Tags: []string{string(slices.Repeat([]rune{'é'}, 41))}},
+	} {
+		if _, err := f.service.Search(f.ada, connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%v: %v", req, err)
+		}
+	}
+}
+
 func (f *fixture) creators(ctx context.Context) []string {
 	f.t.Helper()
 	res, err := f.service.ListCreators(ctx, connect.NewRequest(&glintv1.ListCreatorsRequest{}))
