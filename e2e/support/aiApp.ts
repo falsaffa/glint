@@ -25,9 +25,9 @@ interface Tool {
 
 /**
  * An AI app connected to Glint as whoever is signed in with request, and what it does over MCP. It may
- * only read, unless it's also allowed to remember.
+ * only read, unless it's also allowed to remember, or for an admin's, to review context.
  */
-export async function connectAIApp(request: APIRequestContext, { remember = false } = {}) {
+export async function connectAIApp(request: APIRequestContext, { remember = false, review = false } = {}) {
   const redirectUri = 'http://localhost:4199/callback';
   const verifier = randomBytes(32).toString('base64url');
   const { redirectUrl } = await call<{ redirectUrl: string }>(request, 'AppService/Authorize', {
@@ -35,13 +35,14 @@ export async function connectAIApp(request: APIRequestContext, { remember = fals
       responseType: 'code',
       clientId: 'glint-mcp',
       redirectUri,
-      scope: remember ? 'read remember' : 'read',
+      scope: ['read', ...(remember ? ['remember'] : []), ...(review ? ['review'] : [])].join(' '),
       state: 'the-state',
       codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
       codeChallengeMethod: 'S256',
     },
     allow: true,
     remember,
+    review,
   });
   const code = new URL(redirectUrl).searchParams.get('code')!;
   const tokens = await request.post(`${glintURL}/apps/token`, {

@@ -25,7 +25,8 @@ const (
 	scopeRead     = appauth.ScopeRead
 	scopeChange   = appauth.ScopeChange
 	scopeRemember = appauth.ScopeRemember
-	allScopes     = scopeRead + " " + scopeChange + " " + scopeRemember
+	scopeReview   = appauth.ScopeReview
+	allScopes     = scopeRead + " " + scopeChange + " " + scopeRemember + " " + scopeReview
 )
 
 const (
@@ -83,6 +84,10 @@ func (a *access) require(next http.Handler) http.Handler {
 			from := audit.OriginOf(r.Context())
 			if from.App = token.App; from.App == "" {
 				from.App = "An AI app"
+			}
+			// Someone who's no longer an admin has apps that no longer review.
+			if token.User.Role != auth.RoleAdmin {
+				info.Scopes = slices.DeleteFunc(slices.Clone(info.Scopes), func(scope string) bool { return scope == scopeReview })
 			}
 			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User, appKey: token.App, originKey: from}
 			if token.Local {

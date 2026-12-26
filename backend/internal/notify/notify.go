@@ -58,6 +58,13 @@ type Event struct {
 // never saved without the other. Someone who's no longer an Admin can't read
 // it later.
 func Admins(ctx context.Context, tx pgx.Tx, by Actor, e Event) error {
+	return EveryAdmin(ctx, tx, by.ID, e)
+}
+
+// EveryAdmin tells every active Admin except one, or nobody if that's empty. It's
+// for what the person who did it should hear of too, since something may have
+// done it in their name. Call it as Admins.
+func EveryAdmin(ctx context.Context, tx pgx.Tx, exceptID string, e Event) error {
 	toThem := e.ToThem
 	if toThem == "" {
 		toThem = e.Title
@@ -67,7 +74,7 @@ func Admins(ctx context.Context, tx pgx.Tx, by Actor, e Event) error {
 		SELECT id, true, CASE WHEN $5 = 'user' AND id::text = $6 THEN $3 ELSE $2 END, $4, $5, nullif($6, '')::uuid
 		FROM users WHERE role = 'admin' AND deactivated_at IS NULL AND id::text <> $1
 		ORDER BY id`,
-		by.ID, e.Title, toThem, e.Detail, string(e.Target.Kind), e.Target.ID)
+		exceptID, e.Title, toThem, e.Detail, string(e.Target.Kind), e.Target.ID)
 	if err != nil {
 		return fmt.Errorf("notify admins: %w", err)
 	}

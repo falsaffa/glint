@@ -48,6 +48,8 @@ export function AuthorizePage() {
   const [app, setApp] = useState<DescribeAuthorizationResponse | { problem: string } | null>(null);
   const [change, setChange] = useState(true);
   const [remember, setRemember] = useState(true);
+  // What it decides is for everyone, so it's never allowed by overlooking it.
+  const [review, setReview] = useState(false);
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -59,7 +61,7 @@ export function AuthorizePage() {
     setBusy(allow ? 'allow' : 'deny');
     setProblem(null);
     try {
-      const res = await appClient.authorize({ request, allow, change, remember });
+      const res = await appClient.authorize({ request, allow, change, remember, review });
       // Back to the app, which may be on this computer.
       window.location.assign(res.redirectUrl);
     } catch (failure) {
@@ -116,6 +118,14 @@ export function AuthorizePage() {
             onChange={(e) => setChange(e.currentTarget.checked)}
             label="Make changes"
             description="Create, edit, and delete charts, dashboards, and folders, and add connections"
+          />
+        )}
+        {app.asksToReview && (
+          <Checkbox
+            checked={review}
+            onChange={(e) => setReview(e.currentTarget.checked)}
+            label="Review context for everyone"
+            description="Approve and decline suggestions, and go through missing words. Every connected AI app uses what you approve."
           />
         )}
       </Stack>

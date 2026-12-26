@@ -112,8 +112,8 @@ export function SuggestionPage() {
         <Group>
           {isAdmin && (
             <>
-              <Button color={removes ? 'red' : undefined} loading={busy === 'approve'} onClick={() => void act('approve')}>
-                {removes ? 'Approve and remove' : 'Approve'}
+              <Button loading={busy === 'approve'} onClick={() => void act('approve')}>
+                {removes ? 'Approve and archive' : 'Approve'}
               </Button>
               {!removes && (
                 <Button component={Link} to={`${suggestionPath(suggestionId)}/edit`} variant="default">
@@ -146,8 +146,8 @@ export function SuggestionPage() {
 /** What became of a suggestion, or what it waits for. */
 function Outcome({ opened: { suggestion } }: { opened: GetSuggestionResponse }) {
   const isAdmin = useRole() === 'admin';
-  const { status, decidedBy, decidedAt, answer, entryId } = suggestion!;
-  const by = `${decidedBy || 'An admin'} · ${writtenDate(decidedAt)}`;
+  const { status, decidedBy, decidedAt, decidedApp, answer, entryId } = suggestion!;
+  const by = `${whose({ suggestedBy: decidedBy || 'An admin', app: decidedApp })} · ${writtenDate(decidedAt)}`;
   switch (status) {
     case SuggestionStatus.OPEN:
       return isAdmin ? null : <Callout kind="info" title="Waiting for an admin">Glint tells you when one decides.</Callout>;

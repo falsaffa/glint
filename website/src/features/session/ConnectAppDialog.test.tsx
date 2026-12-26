@@ -1,12 +1,15 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { Role } from '../../gen/glint/v1/session_pb';
+import { createStore } from '../../store';
 import { renderRoutes } from '../../test-utils';
 import { reachableFromCloud } from './appSetup';
+import { fetchCurrentUser } from './sessionSlice';
 import { UserMenu } from './UserMenu';
 
-const api = vi.hoisted(() => ({ getAppSetup: vi.fn(), listConnectedApps: vi.fn(), disconnectApp: vi.fn() }));
+const api = vi.hoisted(() => ({ getCurrentUser: vi.fn(), getAppSetup: vi.fn(), listConnectedApps: vi.fn(), disconnectApp: vi.fn() }));
 vi.mock('../../api/clients', () => ({ appClient: api, sessionClient: api }));
 
 beforeEach(() => {
@@ -19,7 +22,10 @@ beforeEach(() => {
   api.disconnectApp.mockReset().mockResolvedValue({});
 });
 
-async function open() {
+async function open(role = Role.EDITOR) {
+  const store = createStore();
+  api.getCurrentUser.mockResolvedValue({ user: { id: '1', name: 'Tess Ting', email: '', role } });
+  await store.dispatch(fetchCurrentUser());
   renderRoutes(
     [
       {
@@ -28,6 +34,7 @@ async function open() {
       },
     ],
     '/',
+    store,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Tess Ting' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Connect AI apps (MCP)' }));
@@ -48,9 +55,23 @@ test('the commands ask for what’s ticked, which is to read and remember at fir
   expect(screen.getByText(/Leave “Make changes” ticked/)).toBeTruthy();
 });
 
+test('only admins can ask for an app to review context, which starts unticked', async () => {
+  await open();
+  await screen.findByText(/"scopes":"read remember"/);
+  expect(screen.queryByRole('checkbox', { name: /Review context/ })).toBeNull();
+  cleanup();
+
+  await open(Role.ADMIN);
+  await screen.findByText(/"scopes":"read remember"/);
+  expect(screen.queryByText(/Tick “Review context for everyone”/)).toBeNull();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Review context for everyone' }));
+  expect(screen.getByText(/"scopes":"read remember review"/)).toBeTruthy();
+  expect(screen.getByText(/Tick “Review context for everyone”\./)).toBeTruthy();
+});
+
 test('lists the connected apps with what each can’t do, and disconnects one', async () => {
   const local = { id: 'g1', name: 'Claude Code', clientId: 'glint-mcp', canChange: false, canRemember: false, connectedAt: timestampFromMs(0) };
-  const claude = { ...local, id: 'g2', name: 'Claude', clientId: 'https://claude.ai/oauth/x', canChange: true, canRemember: true };
+  const claude = { ...local, id: 'g2', name: 'Claude', clientId: 'https://claude.ai/oauth/x', canChange: true, canRemember: true, canReview: true };
   api.listConnectedApps.mockResolvedValue({ apps: [local, claude] });
   await open();
   expect(await screen.findByRole('heading', { name: 'Connected apps 2' })).toBeTruthy();
@@ -59,6 +80,7 @@ test('lists the connected apps with what each can’t do, and disconnects one', 
   expect(within(first!).getByText('Can’t remember')).toBeTruthy();
   expect(within(first!).getByText('Can’t make changes')).toBeTruthy();
   expect(second!.textContent).toContain('claude.ai');
+  expect(within(second!).getByText('Read, make changes, remember, and review context')).toBeTruthy();
   expect(within(second!).queryByText(/^Can’t/)).toBeNull();
   expect(screen.getByText(/disconnect it, then connect it again with the steps below/)).toBeTruthy();
 

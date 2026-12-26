@@ -18,11 +18,14 @@ function placeOf({ clientId }: ConnectedApp) {
 }
 
 /** What an app may do, in a few words. */
-function may({ canChange, canRemember }: ConnectedApp) {
-  if (canChange && canRemember) {
-    return 'Read, make changes, and remember';
-  }
-  return canChange ? 'Read and make changes' : canRemember ? 'Read and remember' : 'Read';
+function may({ canChange, canRemember, canReview }: ConnectedApp) {
+  const list = [
+    'Read',
+    ...(canChange ? ['make changes'] : []),
+    ...(canRemember ? ['remember'] : []),
+    ...(canReview ? ['review context'] : []),
+  ];
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(list);
 }
 
 /** What it wasn't allowed, which people may not know they left out. */

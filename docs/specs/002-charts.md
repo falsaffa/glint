@@ -134,7 +134,7 @@ interface YAxis {
   label?: string;
   position?: 'left' | 'right';
   scale?: 'linear' | 'log';
-  min?: number;                                     // default: zero if the axis has bars
+  min?: number;                                     // default: zero, or lower for negative values
   max?: number;
   format?: Format;
   gridLines?: boolean;
@@ -228,6 +228,7 @@ A wrong chart is worse than no chart, so Glint never sums, drops, or fills in ro
 
 - Charts follow Glint's light or dark mode, unless the config sets colors.
 - The default palette is Glint's, or the organization's own if an admin has set one: see [012](012-chart-colors.md).
+- Y axes include zero, whether they have bars or lines, so a small change doesn't look large. Setting an axis's minimum overrides this. A log scale can't show zero, so it fits the values.
 - Glint's palette stays distinguishable for people with color blindness, in both modes.
 - The first 8 series or slices get their own color, or more if an admin added [chart colors](012-chart-colors.md). Any beyond that are gray, with a warning, unless the config sets colors.
 - The legend appears when there's more than one series.
