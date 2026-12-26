@@ -2,7 +2,7 @@ import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
 import { clickSwitch } from '../support/switches.ts';
-import { barColor, expect, samples, test } from '../support/test.ts';
+import { barColor, expect, lineColor, samples, test } from '../support/test.ts';
 
 test('Analyze shows the numbers behind a chart, and draws those that are switched on', async ({ page, data }) => {
   const chart = await data.chart('Daily sales', samples.daily);
@@ -113,6 +113,51 @@ test('lines kept on a chart show when it opens again, and on a dashboard, until 
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();
   await expectDrawn(page.getByRole('img', without), barColor);
+});
+
+test('two series each have a trend line, in their own color or another', async ({ page, data }) => {
+  const chart = await data.chart('Sales and returns', {
+    sql: `SELECT day, sales, round(sales / 4) AS returns FROM (${samples.daily.sql}) AS daily ORDER BY day`,
+    config: {
+      ...samples.daily.config,
+      series: [
+        { type: 'bar', column: 'sales', color: barColor },
+        { type: 'bar', column: 'returns', color: lineColor },
+      ],
+    },
+  });
+  const both = { name: /It shows the trend line of sales, and the trend line of returns\.$/ };
+  await page.goto(`/charts/${chart.id}`);
+  await expectDrawn(page.getByRole('img', { name: /bar chart of sales, returns by day/ }), barColor);
+  await page.getByRole('tab', { name: 'Analyze' }).click();
+
+  // Keeping the lines and leaving out the last value come before everything else.
+  const panel = page.getByRole('tabpanel', { name: 'Analyze' });
+  await expect(panel.getByRole('table', { name: 'Summary' })).toBeVisible();
+  await expect(panel.getByRole('switch').nth(0)).toHaveAccessibleName(/^Keep on the chart/);
+  await expect(panel.getByRole('switch').nth(1)).toHaveAccessibleName(/^Leave out the last value/);
+
+  await clickSwitch(page, 'Trend line');
+  await panel.getByRole('switch', { name: /^Keep on the chart/ }).click();
+  await panel.getByRole('combobox', { name: 'Series' }).click();
+  await page.getByRole('option', { name: 'returns' }).click();
+  await expect(panel.getByText('There are also lines on sales.')).toBeVisible();
+  await expect(panel.getByRole('switch', { name: 'Trend line', exact: true })).not.toBeChecked();
+  await clickSwitch(page, 'Trend line');
+  await expect(page.getByRole('img', both)).toBeVisible();
+
+  // This one gets a color of its own, and a solid line.
+  const blue = '#1111ff';
+  await panel.getByRole('button', { name: 'Color and style of Trend line' }).click();
+  const look = page.getByRole('dialog', { name: 'Color and style of Trend line' });
+  await look.getByText('Solid', { exact: true }).click();
+  await look.getByRole('textbox', { name: 'Color' }).fill(blue);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+  await page.reload();
+  await expectDrawn(page.getByRole('img', both), barColor);
+  await expectDrawn(page.getByRole('img', both), blue);
 });
 
 test('a chart that can’t draw the lines it keeps has no warning on a dashboard', async ({ page, data }) => {

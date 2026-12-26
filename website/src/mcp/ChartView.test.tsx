@@ -174,8 +174,25 @@ describe('lines kept from Analyze', () => {
   test('are drawn from the server’s answer', async () => {
     const analysis = testEngine({ config, data, choices: {} });
     await opened();
-    give(answer({ ...kept, analysis }));
+    give(answer({ ...kept, analysis: [analysis] }));
     expect(await screen.findByRole('img', { name: /It shows the average/ })).toBeTruthy();
+  });
+
+  test('are drawn in conversations from before there could be several', async () => {
+    await opened();
+    give(answer({ ...kept, analysis: testEngine({ config, data, choices: {} }) }));
+    expect(await screen.findByRole('img', { name: /It shows the average/ })).toBeTruthy();
+  });
+
+  test('are drawn on each series, from its own answer', async () => {
+    const two: SeriesChartConfig = {
+      ...config,
+      series: [...config.series, { type: 'line', column: 'sales', name: 'again' }],
+      analysis: { series: 0, show: ['average'], others: [{ series: 1, show: ['trend'] }] },
+    };
+    await opened();
+    give(answer({ ...kept, config: two, analysis: [0, 1].map((series) => testEngine({ config: two, data, choices: { series } })) }));
+    expect(await screen.findByRole('img', { name: /It shows the average of sales, and the trend line of again\.$/ })).toBeTruthy();
   });
 
   test('are left out without a warning if it didn’t come', async () => {

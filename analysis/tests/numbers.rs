@@ -181,3 +181,35 @@ fn says_why_there_is_nothing() {
     assert_eq!(ask(json!([["1", "1"]]), json!({ "series": 4 })).problem, Some(Problem::Series));
     assert_eq!(chart(json!({ "column": "z" }), json!([["1", "1"]]), json!(null), false).problem, Some(Problem::Column));
 }
+
+#[test]
+fn each_series_has_the_choices_that_the_chart_keeps_for_it() {
+    let ask = |choices: Value| {
+        let request = json!({
+            "config": {
+                "type": "series",
+                "x": { "column": "x" },
+                "series": [{ "column": "y" }, { "column": "y", "splitBy": { "column": "shop" } }, { "column": "y" }],
+                "analysis": {
+                    "series": 0, "confidence": 90, "percentiles": [10], "leaveOutLast": true, "show": ["trend"],
+                    "others": [
+                        { "series": 1, "group": "B", "percentiles": [25], "show": ["trend"] },
+                        { "series": 1, "group": "A", "confidence": 99, "show": ["trend"] },
+                    ],
+                },
+            },
+            "columns": [{ "name": "x" }, { "name": "y" }, { "name": "shop" }],
+            "rows": [["1", "1", "A"], ["2", "2", "B"], ["3", "3", "A"], ["4", "4", "B"]],
+            "choices": choices,
+        });
+        let used = analyze(&serde_json::from_value(request).unwrap()).settings.unwrap();
+        assert!(used.leave_out_last);
+        (used.series, used.group, used.confidence, used.percentiles)
+    };
+    let group = |name: &str| Some(name.to_string());
+    assert_eq!(ask(json!({})), (0, None, 90, vec![10.0]));
+    assert_eq!(ask(json!({ "series": 1 })), (1, group("B"), 95, vec![25.0]));
+    assert_eq!(ask(json!({ "series": 1, "group": "A" })), (1, group("A"), 99, vec![]));
+    // Without any of its own, it has the first's.
+    assert_eq!(ask(json!({ "series": 2 })), (2, None, 90, vec![10.0]));
+}

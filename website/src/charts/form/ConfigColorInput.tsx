@@ -8,6 +8,7 @@ import { configColor } from '../theme';
 interface Props extends Pick<ColorInputProps, 'label' | 'description' | 'error' | 'size' | 'placeholder'> {
   value: string;
   onChange: (value: string) => void;
+  'data-path'?: string;
 }
 
 /**
