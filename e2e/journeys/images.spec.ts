@@ -2,7 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { connectAIApp } from '../support/aiApp.ts';
 import { call } from '../support/api.ts';
-import { dropFiles, gif, heic, loaded, pasteFiles, png, svg, type TestFile } from '../support/images.ts';
+import { dragFilesOver, dropFiles, gif, heic, loaded, pasteFiles, png, svg, type TestFile } from '../support/images.ts';
 import { chooseFromMenu } from '../support/menu.ts';
 import { glintURL, imageBucket, viewer } from '../support/settings.ts';
 import { expect, madeUpWord, test, type Data } from '../support/test.ts';
@@ -123,6 +123,50 @@ test('images are dropped, pasted, or picked into a document, described, and read
   for (const name of ['dot', 'bars', 'Screenshot 2026-12-26 at 10.00.00', 'Our stores on a map of the north']) {
     await expect.poll(() => loaded(page.getByRole('img', { name, exact: true }))).toBe(true);
   }
+});
+
+test('images let go below the text go at the end of the document, which a line shows while dragging', async ({
+  page,
+  data,
+  request,
+}) => {
+  await travel(request, 'through Glint');
+  const first = await upload(request, (await makeDocument(request, data, 'Elsewhere')).id, png('first.png', 40, 30));
+  const document = await makeDocument(request, data, 'At the end', [
+    { text: { markdown: 'Start' } },
+    imageRow({ id: first.id, description: 'First' }),
+    { text: { markdown: 'Last words' } },
+  ]);
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  // The cursor is elsewhere, at the start, which doesn't matter.
+  await page.getByText('Start', { exact: true }).click();
+  await page.keyboard.press('Home');
+
+  const below = page.getByTestId('below-the-text');
+  const dragging = await dragFilesOver(below, png('end.png', 60, 40));
+  await expect(below).toHaveAttribute('data-dropping', 'true');
+  await dragging.drop();
+  await expect(below).not.toHaveAttribute('data-dropping');
+  await expect.poll(() => loaded(page.getByRole('img', { name: 'end' }))).toBe(true);
+  // A second goes after it.
+  await dropFiles(below, png('after.png', 60, 40));
+  await expect(page.getByRole('img', { name: 'after' })).toBeVisible();
+  await expect(page.getByRole('status', { name: /^Uploading/ })).toHaveCount(0);
+  await save(page);
+
+  const { document: saved } = await call<{ document: { blocks: { text?: { markdown: string }; row?: { figures: { image: SavedImage }[] } }[] } }>(
+    request,
+    'DocumentService/GetDocument',
+    { id: document.id },
+  );
+  expect(saved.blocks.map((b) => b.text?.markdown ?? b.row!.figures[0]!.image.description)).toEqual([
+    'Start',
+    'First',
+    'Last words',
+    'end',
+    'after',
+  ]);
 });
 
 test('an image is shown only to those who can open its document, and not once it’s taken out', async ({

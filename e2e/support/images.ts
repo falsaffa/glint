@@ -92,8 +92,8 @@ type InPage = { name: string; type: string; bytes: number[] };
 const inPage = (files: TestFile[]): InPage[] =>
   files.map((f) => ({ name: f.name, type: f.mimeType, bytes: [...f.buffer] }));
 
-/** Drops files onto the middle of an element, as dragging them from the desktop does. */
-export async function dropFiles(target: Locator, ...files: TestFile[]) {
+/** Drags files over the middle of an element, as from the desktop, without letting go. */
+export async function dragFilesOver(target: Locator, ...files: TestFile[]) {
   const box = (await target.boundingBox())!;
   const transfer = await target.page().evaluateHandle((files: InPage[]) => {
     const data = new DataTransfer();
@@ -103,9 +103,15 @@ export async function dropFiles(target: Locator, ...files: TestFile[]) {
     return data;
   }, inPage(files));
   const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
-  for (const type of ['dragenter', 'dragover', 'drop']) {
+  for (const type of ['dragenter', 'dragover']) {
     await target.dispatchEvent(type, { dataTransfer: transfer, ...at });
   }
+  return { drop: () => target.dispatchEvent('drop', { dataTransfer: transfer, ...at }) };
+}
+
+/** Drops files onto the middle of an element, as dragging them from the desktop does. */
+export async function dropFiles(target: Locator, ...files: TestFile[]) {
+  await (await dragFilesOver(target, ...files)).drop();
 }
 
 /** Pastes files into what has the keyboard, as pasting a copied image or screenshot does. */

@@ -259,6 +259,24 @@
   cursor: text;
 }
 
+/* Where image files dragged below the text will go: after the last block, as .glint-drop-line shows for a chart. */
+.glint-editor-tail[data-dropping] {
+  position: relative;
+}
+
+.glint-editor-tail[data-dropping]::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: min(1040px, 100%);
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--mantine-primary-color-filled);
+  pointer-events: none;
+}
+
 /* A chart's own tools, on its top edge at the right, as a block's are. */
 .glint-figure-tools {
   position: absolute;

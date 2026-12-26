@@ -199,7 +199,11 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   /** Where picked images go: beside the one in a row, or where the cursor is, and the slash to take out. */
   const picking = useRef<{ besideRow: string | null; slash: number | null }>({ besideRow: null, slash: null });
   /** Adds image files, read when they're dropped or pasted, since the editor's handlers are made once. */
-  const addImagesRef = useRef<(files: File[], besideRow: string | null, slash: number | null) => void>(() => {});
+  const addImagesRef = useRef<(files: File[], besideRow: string | null, slash: number | null, atEnd?: boolean) => void>(
+    () => {},
+  );
+  /** Whether image files are being dragged over the space below the text, which puts them at the end. */
+  const [droppingAtEnd, setDroppingAtEnd] = useState(false);
 
   const editor = useEditor({
     extensions,
@@ -222,10 +226,14 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
           return false;
         }
         event.preventDefault();
+        // Let go below the last block, they go at the end, as below the text.
+        const last = view.dom.lastElementChild?.getBoundingClientRect();
         const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-        if (at) {
-          view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+        if (!at || (last && event.clientY > last.bottom)) {
+          addImagesRef.current(files, null, null, true);
+          return true;
         }
+        view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
         addImagesRef.current(files, null, null);
         return true;
       },
@@ -263,7 +271,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
    * row, if one's given, or each in a row of its own where the cursor is, one
    * after another. A file that isn't an image Glint keeps is left out, saying why.
    */
-  const addImages = async (files: File[], besideRow: string | null, slash: number | null) => {
+  const addImages = async (files: File[], besideRow: string | null, slash: number | null, atEnd = false) => {
     const how = store.getState().document.imageUploads;
     if (!editor) {
       return;
@@ -287,11 +295,14 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
       addFigureBeside(editor, pos, figures.shift()!);
     }
     if (figures.length > 0) {
+      if (atEnd) {
+        writeAtEnd(editor);
+      }
       insertRows(editor, figures.map(rowOf), slash);
     }
   };
   useEffect(() => {
-    addImagesRef.current = (files, besideRow, slash) => void addImages(files, besideRow, slash);
+    addImagesRef.current = (files, besideRow, slash, atEnd) => void addImages(files, besideRow, slash, atEnd);
   });
 
   // Files let go anywhere else on the page don't open in its place, which would lose what's written.
@@ -506,13 +517,31 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
         */}
         <EditorContent editor={editor} />
         {/* Clicking below the last block writes on a line at the end, as in any editor. */}
+        {/* Image files let go there go at the end too. */}
         <Box
           className="glint-editor-tail"
           data-testid="below-the-text"
+          data-dropping={droppingAtEnd || undefined}
           onMouseDown={(event) => {
             event.preventDefault();
             if (editor) {
               writeAtEnd(editor);
+            }
+          }}
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes('Files')) {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              setDroppingAtEnd(true);
+            }
+          }}
+          onDragLeave={() => setDroppingAtEnd(false)}
+          onDrop={(event) => {
+            setDroppingAtEnd(false);
+            const files = filesOf(event.dataTransfer);
+            if (files.length > 0) {
+              event.preventDefault();
+              addImagesRef.current(files, null, null, true);
             }
           }}
         />
