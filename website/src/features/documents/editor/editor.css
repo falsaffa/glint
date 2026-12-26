@@ -292,6 +292,15 @@
   opacity: 1;
   pointer-events: auto;
 }
+/*
+ * A click on a block's or a figure's tool is the tool's. Tiptap leaves events on
+ * a button to it, but not those on what's inside, such as its icon, which
+ * ProseMirror takes to select the block. That can scroll the page under the
+ * pointer, so the click misses the button.
+ */
+:where(.glint-block-tools, .glint-figure-tools) button * {
+  pointer-events: none;
+}
 .glint-figure[data-dragging] {
   opacity: 0.5;
 }
@@ -386,13 +395,14 @@
 /*
  * While its figure's row is selected, as it is once Caption is clicked, the
  * document hides its own cursor and selection for everything inside it, with
- * ProseMirror-hideselection. A caption is an editor of its own, so it shows
- * where it's being written and what's selected in it anyway.
+ * ProseMirror-hideselection. A caption is an editor of its own, so while it's
+ * being written it shows where, and what's selected in it, anyway. A caption
+ * that isn't being written stays hidden in the block's own selection.
  */
-.ProseMirror-hideselection .glint-caption-text {
+.ProseMirror-hideselection .glint-caption-text:focus {
   caret-color: auto;
 }
-.ProseMirror-hideselection .glint-caption-text *::selection {
+.ProseMirror-hideselection .glint-caption-text:focus *::selection {
   background: Highlight;
 }
 .glint-caption .glint-caption-text p {

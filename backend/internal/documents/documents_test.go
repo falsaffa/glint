@@ -429,6 +429,79 @@ func TestLinkCardsShowOnlyWhatTheReaderCanOpen(t *testing.T) {
 	}
 }
 
+func captioned(block *glintv1.DocumentBlock, caption string) *glintv1.DocumentBlock {
+	block.GetLink().Caption = caption
+	return block
+}
+
+// A link card's caption is the document's own words, so a reader who can't
+// open what it points to still reads it, and can change it.
+func TestLinkCardsHaveCaptions(t *testing.T) {
+	f := newFixture(t)
+	ada := f.as(t, "ada", auth.RoleAdmin)
+	ben := f.as(t, "ben", auth.RoleEditor)
+	adaFolder := f.myFolder(t, ada)
+	made, err := f.charts.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: adaFolder, Input: &glintv1.ChartInput{
+		Name: "Secret revenue", Sql: "SELECT 1", Config: config,
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := f.create(t, ada, adaFolder, &glintv1.DocumentInput{Name: "Last year's sale"})
+	d := f.create(t, ada, adaFolder, &glintv1.DocumentInput{Name: "Why refunds rose", Blocks: []*glintv1.DocumentBlock{
+		captioned(link(glintv1.LinkKind_LINK_KIND_CHART, made.Msg.Chart.Id), " Revenue fell **after** the hailstorm. "),
+		captioned(link(glintv1.LinkKind_LINK_KIND_DOCUMENT, other.Id), "For comparison."),
+		link(glintv1.LinkKind_LINK_KIND_DOCUMENT, other.Id),
+	}})
+	if got := []string{d.Blocks[0].GetLink().Caption, d.Blocks[1].GetLink().Caption, d.Blocks[2].GetLink().Caption}; !slices.Equal(got, []string{"Revenue fell **after** the hailstorm.", "For comparison.", ""}) {
+		t.Errorf("the captions were saved as %q", got)
+	}
+
+	// Search finds the document by a card's caption.
+	found, err := f.search.Search(ada, connect.NewRequest(&glintv1.SearchRequest{Query: "hailstorm"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Msg.Results) != 1 || found.Msg.Results[0].Id != d.Id || !strings.Contains(found.Msg.Results[0].TextMatch, "hailstorm") {
+		t.Errorf("searching a caption found %v", found.Msg.Results)
+	}
+
+	// Ben can't open the chart, but reads the caption under its card, and changes it.
+	_, err = f.SetDocumentGrants(ada, connect.NewRequest(&glintv1.SetDocumentGrantsRequest{DocumentId: d.Id, Grants: []*glintv1.FolderGrant{{
+		Principal: &glintv1.Principal{Who: &glintv1.Principal_UserId{UserId: auth.CurrentUser(ben).ID}},
+		Level:     glintv1.FolderAccess_FOLDER_ACCESS_EDITOR,
+	}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen, err := f.get(ben, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := seen.Blocks[0].GetLink()
+	if card.Target.State != glintv1.LinkState_LINK_STATE_NO_ACCESS || card.Caption != "Revenue fell **after** the hailstorm." {
+		t.Errorf("Ben sees the card as %v, captioned %q", card.Target.State, card.Caption)
+	}
+	card.Caption = "Revenue fell after the storm."
+	saved, err := f.update(ben, seen, &glintv1.DocumentInput{Name: seen.Name, Blocks: seen.Blocks})
+	if err != nil {
+		t.Fatalf("Ben changing a caption gave %v", err)
+	}
+	if got := saved.Blocks[0].GetLink().Caption; got != "Revenue fell after the storm." {
+		t.Errorf("Ben's caption was saved as %q", got)
+	}
+
+	// A caption is one paragraph, of at most 1,000 characters, as a chart's is.
+	for name, caption := range map[string]string{"two paragraphs": "One.\n\nTwo.", "1,001 characters": strings.Repeat("a", 1_001)} {
+		_, err := f.update(ada, saved, &glintv1.DocumentInput{Name: saved.Name, Blocks: []*glintv1.DocumentBlock{
+			captioned(link(glintv1.LinkKind_LINK_KIND_DOCUMENT, other.Id), caption),
+		}})
+		if code(err) != connect.CodeInvalidArgument {
+			t.Errorf("a caption of %s gave %v", name, err)
+		}
+	}
+}
+
 func chartLink(id string, values ...*glintv1.DashboardFilterValue) *glintv1.DocumentBlock {
 	return &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Link{Link: &glintv1.LinkCard{
 		Kind: glintv1.LinkKind_LINK_KIND_CHART, TargetId: id, FixedValues: values,

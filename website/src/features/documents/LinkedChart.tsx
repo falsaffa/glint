@@ -1,5 +1,5 @@
 import { Anchor, Badge, Box, Group, Paper, Text, Tooltip } from '@mantine/core';
-import { use, useCallback, useEffect, useMemo, useRef } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { LinkIcon } from '../../components/icons';
@@ -9,6 +9,7 @@ import { savedTextOptions } from '../filters/options';
 import { encodeChoice } from '../filters/value';
 import type { ChartFilter } from '../query/querySlice';
 import { chartRunDropped, fixedInWords, valuesStillUsed, type FixedValue, type LinkBlock } from './documentSlice';
+import { openBelow } from './FigureCaption';
 import { PageContext } from './FigureRow';
 import { ValueChips } from './ValueChips';
 
@@ -29,15 +30,19 @@ function chartAddress(chartId: string, values: FixedValue[]) {
  * with the reader's own access and the values chosen for it here. It's marked
  * as linked, so that readers can tell it from the document's own charts: it
  * changes when the chart does, and it's gone if the chart is deleted.
- * While editing, its filters are chosen above it.
+ * While editing, its filters are chosen above it. Its caption, if it has
+ * one, is inside its border, below it.
  */
 export function LinkedChart({
   block,
   onValues,
+  caption,
 }: {
   block: LinkBlock;
   /** While editing: the values chosen for its filters. Reading, they can't change. */
   onValues?: (values: FixedValue[]) => void;
+  /** Its caption, drawn below it, or null when it has none. */
+  caption: ReactNode;
 }) {
   const dispatch = useAppDispatch();
   const { onNear } = use(PageContext);
@@ -84,8 +89,20 @@ export function LinkedChart({
 
   const where = shown.folderName ? `from ${shown.folderName}` : 'from elsewhere in Glint';
   return (
-    <Box component="figure" ref={box} m={0} aria-label={shown.name} data-link-id={id}>
-      <Paper withBorder p="sm" h={linkedHeight} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <Box
+      component="figure"
+      ref={box}
+      m={0}
+      aria-label={shown.name}
+      data-link-id={id}
+      data-captioned={caption !== null || undefined}
+    >
+      <Paper
+        withBorder
+        p="sm"
+        h={linkedHeight}
+        style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', ...(caption !== null && openBelow) }}
+      >
         <Group gap="xs" wrap="nowrap" justify="space-between">
           {onValues ? (
             <Text fw={600} size="sm" truncate="end" title={shown.name}>
@@ -157,6 +174,7 @@ export function LinkedChart({
           </Box>
         </Box>
       </Paper>
+      {caption}
     </Box>
   );
 }

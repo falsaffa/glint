@@ -1027,6 +1027,90 @@ test('a caption is turned on and off from its figure’s tools, and reads inside
   await expect(byMonth.locator('figcaption strong')).toHaveText('May');
 });
 
+test('a link card’s caption is turned on from its tools, reads inside its border, and the card opens as one piece with it', async ({
+  page,
+  data,
+  request,
+}) => {
+  const chartName = `Orders in ${madeUpWord()}`;
+  const { chart: saved } = await call<{ chart: { id: string } }>(request, 'ChartService/CreateChart', {
+    folderId: data.folder.id,
+    input: { name: chartName, connectionId: data.connectionId, sql: regionsSQL, config: JSON.stringify(samples.table.config) },
+  });
+  const other = await makeDocument(request, data, `Last year ${madeUpWord()}`, {});
+  const document = await makeDocument(request, data, 'Linked captions', {
+    blocks: [
+      text('What came before.'),
+      { link: { kind: 'LINK_KIND_DOCUMENT', targetId: other.id, caption: `As **before**: see [the orders](/charts/${saved.id}).` } },
+      { link: { kind: 'LINK_KIND_CHART', targetId: saved.id } },
+    ],
+  });
+  await page.goto(`/documents/${document.id}`);
+  const card = page.getByRole('figure', { name: /As before/ });
+  const linked = page.getByRole('figure', { name: chartName });
+
+  // Read, the caption is inside the card's border, which runs on around it.
+  const box = card.locator('.mantine-Paper-root').first();
+  const caption = card.locator('figcaption');
+  await expect(caption.locator('strong')).toHaveText('before');
+  const [above, below] = await placesOf([box, caption]);
+  expect(below!.x).toBe(above!.x);
+  expect(below!.width).toBe(above!.width);
+  expect(Math.abs(below!.y - (above!.y + above!.height))).toBeLessThan(1);
+  const edges = await Promise.all(
+    [box, caption].map((l) =>
+      l.evaluate((e) => {
+        const style = getComputedStyle(e);
+        return { color: style.borderLeftColor, top: style.borderTopWidth, bottom: style.borderBottomWidth };
+      }),
+    ),
+  );
+  expect(edges[1]!.color).toBe(edges[0]!.color);
+  expect(edges[0]!.bottom).toBe('0px');
+  expect(edges[1]!.top).toBe('0px');
+  await expect(linked.locator('figcaption')).toHaveCount(0);
+
+  // The card and its caption lift as one, and open the document from anywhere but the caption's own link.
+  await box.hover();
+  await expect.poll(() => card.evaluate((e) => getComputedStyle(e).transform)).not.toBe('none');
+  await expect(card.getByRole('link', { name: other.name })).toBeVisible();
+  await caption.getByRole('link', { name: 'the orders' }).click();
+  await expect(page).toHaveURL(new RegExp(`/charts/${saved.id}$`));
+  await page.goBack();
+  await card.getByText(`In ${data.folder.name}`).click();
+  await expect(page).toHaveURL(new RegExp(`/documents/${other.id}$`));
+  await page.goBack();
+
+  // Editing, a linked chart's Caption turns one on, ready to write in, inside its border.
+  await edit(page);
+  await linked.hover();
+  const chartCaption = page.getByRole('button', { name: `Caption for ${chartName}` });
+  await expect(chartCaption).toHaveAttribute('aria-pressed', 'false');
+  await chartCaption.click();
+  await expect(linked.getByRole('textbox', { name: 'Caption' })).toBeFocused();
+  await page.keyboard.type('Orders by **region**.');
+  await expect(linked.locator('figcaption').getByRole('textbox', { name: 'Caption' })).toBeVisible();
+
+  // Off, a card's words go, and Undo brings them back.
+  await card.hover();
+  const cardCaption = page.getByRole('button', { name: `Caption for ${other.name}` });
+  await expect(cardCaption).toHaveAttribute('aria-pressed', 'true');
+  await cardCaption.click();
+  await expect(page.locator('figcaption')).toHaveCount(1);
+  await page.locator('.glint-editor-bar').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('figcaption')).toHaveCount(2);
+  await expect(cardCaption).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Document text' })).toHaveCount(0);
+  const { blocks } = await blocksOf(request, document.id);
+  expect(blocks.slice(1).map((b) => (b.link as { caption?: string }).caption ?? '')).toEqual([
+    `As **before**: see [the orders](/charts/${saved.id}).`,
+    'Orders by **region**.',
+  ]);
+  await expect(linked.locator('figcaption strong')).toHaveText('region');
+});
+
 test('a caption shows where it’s being written and what’s selected in it, though its row is selected', async ({
   page,
   data,
@@ -1069,6 +1153,10 @@ test('a caption shows where it’s being written and what’s selected in it, th
   const again = await seen(other);
   expect(again.caret).not.toBe(hidden);
   expect(again.selection).not.toBe(hidden);
+
+  // One that isn't being written stays hidden in its row's selection, as the rest of the row does.
+  await expect(page.locator('.ProseMirror-hideselection')).toHaveCount(1);
+  expect((await seen(written)).selection).toBe(hidden);
 });
 
 test('a chart on the Query page, or a dashboard’s opened chart, is added to a document with the values its filters have there', async ({

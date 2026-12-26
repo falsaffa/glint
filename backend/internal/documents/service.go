@@ -73,7 +73,7 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 		case LinkBlock:
 			t := targets[b.ID]
 			block.Content = &glintv1.DocumentBlock_Link{Link: &glintv1.LinkCard{
-				Kind: linkKindsToProto[b.Link.Kind], TargetId: b.Link.TargetID,
+				Kind: linkKindsToProto[b.Link.Kind], TargetId: b.Link.TargetID, Caption: b.Link.Caption,
 				Target: &glintv1.LinkTarget{
 					State: targetStates[t.State], Name: t.Name, Description: t.Description, FolderName: t.FolderName, ChartType: t.ChartType,
 					Config: t.Config, Filters: charts.FiltersToProto(t.Filters), ConnectionId: t.ConnectionID,

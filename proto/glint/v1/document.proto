@@ -151,8 +151,8 @@ message DocumentText {
   string markdown = 1;
 }
 
-// DocumentTable is a table in a document, between its text. Its text counts
-// toward the document's 100,000 characters.
+// DocumentTable is a table between a document's text, which counts toward
+// its 100,000 characters.
 message DocumentTable {
   // Whether the first row is a header, drawn shaded.
   bool header_row = 1;
@@ -264,6 +264,8 @@ message LinkCard {
   // Readers can't change them. Empty for a caller who can't open the chart,
   // and then kept as they are when the caller saves.
   repeated DashboardFilterValue fixed_values = 4;
+  // As a chart's caption.
+  string caption = 5;
 }
 
 enum LinkKind {

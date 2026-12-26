@@ -188,6 +188,26 @@
 }
 
 /*
+ * A card that opens something, with links of its own in it, such as a link card
+ * in a document with its caption. Links can't hold links, so the card opens the
+ * item when it's clicked, and its name is the link that the keyboard reaches.
+ * Focus on any link in it lifts it, as a row's does, and the name is in the
+ * text's color, as a row's is.
+ */
+.glint-lift-card {
+  cursor: pointer;
+  border-radius: var(--mantine-radius-default);
+}
+.glint-lift-card:has(:focus-visible) {
+  box-shadow: var(--glint-lift-shadow);
+  transform: translateY(var(--glint-lift-rise));
+}
+.glint-lift-card .glint-lift-card-name {
+  color: var(--mantine-color-text);
+  text-decoration: none;
+}
+
+/*
  * A link in a row that lifts is the row's name. The whole row is what you
  * click, so the name is in the text's color, not a link's, and stays so on hover,
  * without an underline.
@@ -273,7 +293,8 @@
   .glint-lift-row {
     transition-duration: 0ms;
   }
-  .glint-split {
+  .glint-split,
+  .glint-lift-card {
     transform: none !important;
   }
 }

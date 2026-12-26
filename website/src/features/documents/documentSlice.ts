@@ -285,6 +285,8 @@ export type Block =
        * kept with the link. Empty for a reader who can't open the chart.
        */
       fixedValues: FixedValue[];
+      /** Below the card or the chart, as a chart's caption is. The document's own words, so every reader has it. */
+      caption: string;
     };
 
 export interface Document {
@@ -438,7 +440,7 @@ function blockFromMessage(b: DocumentBlock): Block[] {
       ];
     }
     case 'link': {
-      const { kind, targetId, target, fixedValues } = b.content.value;
+      const { kind, targetId, target, fixedValues, caption } = b.content.value;
       const shown = linkKinds[kind];
       if (!shown) {
         return [];
@@ -460,6 +462,7 @@ function blockFromMessage(b: DocumentBlock): Block[] {
             connectionId: target?.connectionId || null,
           },
           fixedValues: fixedFromMessage(fixedValues),
+          caption,
         },
       ];
     }
@@ -597,7 +600,12 @@ function blockToInput(b: Block) {
         id: b.id,
         content: {
           case: 'link' as const,
-          value: { kind: linkKindsToProto[b.target], targetId: b.targetId, fixedValues: fixedToInput(b.fixedValues) },
+          value: {
+            kind: linkKindsToProto[b.target],
+            targetId: b.targetId,
+            fixedValues: fixedToInput(b.fixedValues),
+            caption: b.caption,
+          },
         },
       };
   }
