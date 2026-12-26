@@ -27,11 +27,18 @@ type outbox struct {
 	mu   sync.Mutex
 	sent []email.Message
 	fail bool
+	// off is when no Admin has set up email.
+	off bool
 }
+
+func (o *outbox) IsSetUp(context.Context) (bool, error) { return !o.off, nil }
 
 func (o *outbox) Send(_ context.Context, m email.Message) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.off {
+		return email.ErrNotSetUp
+	}
 	if o.fail {
 		return errors.New("mail server is down")
 	}
@@ -341,9 +348,9 @@ func TestInvitationsAreChecked(t *testing.T) {
 
 func TestWithoutEmailAdminsCopyTheLink(t *testing.T) {
 	f := newFixture(t)
-	f.Email = nil
+	f.outbox.off = true
 	res := f.invite(t, "Ada", "ada@example.com", glintv1.Role_ROLE_EDITOR)
-	if res.Emailed || res.Link == "" || f.users(t).EmailConfigured {
+	if res.Emailed || res.EmailError != "" || res.Link == "" || f.users(t).EmailConfigured {
 		t.Fatalf("got %+v", res)
 	}
 	if _, err := f.ResendInvitation(f.admin, connect.NewRequest(&glintv1.ResendInvitationRequest{Id: res.Invitation.Id})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -351,8 +358,7 @@ func TestWithoutEmailAdminsCopyTheLink(t *testing.T) {
 	}
 
 	// When sending fails, the invitation is still made.
-	f.Email = f.outbox
-	f.outbox.fail = true
+	f.outbox.off, f.outbox.fail = false, true
 	res = f.invite(t, "Ben", "ben@example.com", glintv1.Role_ROLE_EDITOR)
 	if res.Emailed || res.EmailError == "" || res.Link == "" {
 		t.Fatalf("got %+v", res)

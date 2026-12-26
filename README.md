@@ -39,6 +39,23 @@ With SCIM, the identity provider deactivates people in Glint when it takes Glint
 
 The provider manages the people it assigns Glint to who have a Glint account, matched by email, and Settings › Users marks them. By default, new people still need an invitation. To let the provider add them, tick **Add the people it assigns Glint to**, and choose whether they're Viewers or Editors. They sign in with the provider, with no invitation, as long as it says who they are in a way Glint can trust: `externalId` is their subject there, as with Okta, or their email is verified. Microsoft Entra does neither by default, so give the people it adds a sign-in link from Settings › Users the first time, and they link Entra on their Account page. If the provider reactivates someone, Glint reactivates them only if SCIM was what deactivated them. SCIM never deactivates the last active Admin.
 
+## Set up email
+
+Glint emails invitations, and links to add a way to sign in, through your own mail server or email service. An Admin sets it up in **Settings › Email**, with no restart. Until then, Admins copy those links and send them another way.
+
+Saving sends the Admin a test email, and nothing is saved if the mail server refuses it. The password is kept encrypted, and never shown again.
+
+| Email account | What to enter |
+|---|---|
+| An email service, such as Amazon SES, Postmark, or Resend | The SMTP server, username, and password it gives you, and a From address you've verified there |
+| Gmail or Google Workspace | `smtp.gmail.com`, STARTTLS, port 587, your address as the username, and an [app password](https://support.google.com/accounts/answer/185833), which needs 2-Step Verification |
+| Google Workspace's [SMTP relay](https://knowledge.workspace.google.com/admin/gmail/advanced/route-outgoing-smtp-relay-messages-through-google) | `smtp-relay.gmail.com`, STARTTLS, and port 587. A Workspace admin turns it on first. Leave the username empty if it lets Glint in by its IP address |
+| Your own mail server | Its name, which must match its certificate. If the certificate is from your own authority, the machine Glint runs on has to trust it |
+
+Mailboxes on Microsoft 365 aren't supported, since Microsoft is [turning off passwords for SMTP](https://techcommunity.microsoft.com/blog/exchange/reminder-smtp-auth-basic-authentication-will-be-disabled-by-default-soon/4583078). Use an email service instead.
+
+A Glint with `GLINT_EMAIL`, `GLINT_EMAIL_PASSWORD`, or `GLINT_EMAIL_FROM` set won't start until they're removed. `GLINT_EMAIL=log`, which writes emails to the log instead, is only for development.
+
 ## Behind a proxy
 
 Admins can see who did what in **Settings › Audit log**, with the IP address it came from. If Glint is behind a proxy or load balancer, set `GLINT_TRUSTED_PROXIES` to its addresses or ranges, separated by commas, such as `10.0.0.0/8`. Glint then takes the address from the proxy's `X-Forwarded-For`. Without it, every entry has the proxy's own address.

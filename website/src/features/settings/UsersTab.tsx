@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Button,
   CopyButton,
@@ -19,7 +20,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { identityProviderClient, settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
@@ -123,8 +124,11 @@ export function UsersTab() {
       </Group>
       {!state.emailConfigured && (
         <Alert color="blue" title="Email isn't set up">
-          Glint can't email invitations, so copy each invitation's link and send it yourself. Set GLINT_EMAIL to send
-          them.
+          Glint can't email invitations, so copy each invitation's link and send it yourself. To have Glint send them,{' '}
+          <Anchor component={Link} to="/settings/email" inherit>
+            set up email
+          </Anchor>
+          .
         </Alert>
       )}
       {actionError && (

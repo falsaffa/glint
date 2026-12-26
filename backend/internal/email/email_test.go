@@ -12,37 +12,6 @@ import (
 	"testing"
 )
 
-func TestParse(t *testing.T) {
-	for _, value := range []string{"", "log"} {
-		if _, err := Parse(value, "", ""); err != nil {
-			t.Errorf("%q: %v", value, err)
-		}
-	}
-	if s, _ := Parse("", "", ""); s != nil {
-		t.Error("unset should send nothing")
-	}
-	s, err := Parse("smtps://glint@mail.example.com", "pw", "Glint <glint@example.com>")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := s.(*SMTP); got.Port != "465" || !got.Implicit || got.Username != "glint" || got.Password != "pw" || got.From.Address != "glint@example.com" {
-		t.Fatalf("got %+v", got)
-	}
-	if got, _ := Parse("smtp://mail.example.com", "", "glint@example.com"); got.(*SMTP).Port != "587" {
-		t.Fatalf("got %+v", got)
-	}
-	for _, bad := range []struct{ value, from string }{
-		{"http://mail.example.com", "glint@example.com"},
-		{"smtp://glint:pw@mail.example.com", "glint@example.com"},
-		{"smtp://mail.example.com", ""},
-		{"smtp://", "glint@example.com"},
-	} {
-		if _, err := Parse(bad.value, "", bad.from); err == nil {
-			t.Errorf("%v: no error", bad)
-		}
-	}
-}
-
 func TestLogWritesTheEmailAsItIs(t *testing.T) {
 	var out bytes.Buffer
 	text := "Open this link:\n\nhttps://glint.example.com/invite/abc\n\nIf you weren't expecting this, ignore it.\n"
@@ -59,7 +28,7 @@ func TestLogWritesTheEmailAsItIs(t *testing.T) {
 
 func TestComposeHasBothParts(t *testing.T) {
 	m := Message{To: mail.Address{Name: "Ada Lovelace", Address: "ada@example.com"}, Subject: "You're invited — welcome", Text: "plain", HTML: "<p>html</p>"}
-	raw, err := compose(mail.Address{Name: "Glint", Address: "glint@example.com"}, m)
+	raw, err := compose(mail.Address{Name: "Glint", Address: "glint@example.com"}, &mail.Address{Address: "help@example.com"}, m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +37,7 @@ func TestComposeHasBothParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	subject, _ := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
-	if subject != m.Subject || msg.Header.Get("To") != `"Ada Lovelace" <ada@example.com>` {
+	if subject != m.Subject || msg.Header.Get("To") != `"Ada Lovelace" <ada@example.com>` || msg.Header.Get("Reply-To") != "<help@example.com>" {
 		t.Fatalf("got %v", msg.Header)
 	}
 	_, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
@@ -96,7 +65,7 @@ func TestComposeHasBothParts(t *testing.T) {
 
 func TestComposeRefusesLineBreaksInHeaders(t *testing.T) {
 	m := Message{To: mail.Address{Address: "ada@example.com"}, Subject: "Hi\r\nBcc: eve@example.com"}
-	raw, err := compose(mail.Address{Address: "glint@example.com"}, m)
+	raw, err := compose(mail.Address{Address: "glint@example.com"}, nil, m)
 	// The subject is encoded, so it can't add a header.
 	if err == nil && bytes.Contains(raw, []byte("\r\nBcc:")) {
 		t.Fatalf("got %s", raw)

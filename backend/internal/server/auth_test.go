@@ -153,7 +153,12 @@ func newApp(t *testing.T) *app {
 	providers := addProvider(t, pool, provider)
 	a := auth.New(auth.NewStore(pool), base, providers)
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
+	box, err := secret.NewBox("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
 	services := server.Services{
+		Email:             &email.Service{Mailer: email.NewMailer(email.NewStore(pool, box), base, false), BaseURL: base},
 		IdentityProviders: &idp.Service{Store: providers, BaseURL: base},
 		Settings:          &settings.Service{Store: settings.NewStore(pool), Email: sentNowhere{}, BaseURL: base, SignInLinks: a.Store()},
 		AuditLog:          &auditlog.Service{Store: auditlog.NewStore(pool, log)},
@@ -167,6 +172,8 @@ func newApp(t *testing.T) *app {
 
 // sentNowhere stands for a mail server.
 type sentNowhere struct{}
+
+func (sentNowhere) IsSetUp(context.Context) (bool, error) { return true, nil }
 
 func (sentNowhere) Send(context.Context, email.Message) error { return nil }
 

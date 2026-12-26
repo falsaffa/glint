@@ -1,11 +1,12 @@
-// Package email sends Glint's email, or writes it to the log in development.
+// Package email sends Glint's email through the mail server that Admins set up
+// in Settings › Email, or writes it to the log in development. See
+// docs/specs/20261226125459-email.md.
 package email
 
 import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -13,11 +14,8 @@ import (
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
-	"net"
 	"net/mail"
-	"net/smtp"
 	"net/textproto"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -57,109 +55,8 @@ func (l Log) Send(_ context.Context, m Message) error {
 	return err
 }
 
-// SMTP sends email through a mail server.
-type SMTP struct {
-	// Host and Port are the server's address.
-	Host string
-	Port string
-	// Implicit is true for smtps://, which uses TLS from the start. Otherwise
-	// the server must offer STARTTLS.
-	Implicit bool
-	Username string
-	Password string
-	From     mail.Address
-}
-
-// Parse reads GLINT_EMAIL. "log" writes email to the log, an smtp:// or
-// smtps:// URL sends it, and "" means Glint sends no email, which is a nil
-// Sender. The password and the From address come separately.
-func Parse(value, password, from string) (Sender, error) {
-	switch value {
-	case "":
-		return nil, nil
-	case "log":
-		return Log{}, nil
-	}
-	u, err := url.Parse(value)
-	if err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Hostname() == "" {
-		return nil, errors.New("GLINT_EMAIL must be log, or an smtp:// or smtps:// URL such as smtps://user@mail.example.com:465")
-	}
-	if _, set := u.User.Password(); set {
-		return nil, errors.New("GLINT_EMAIL must not hold the password: put it in GLINT_EMAIL_PASSWORD")
-	}
-	sender, err := mail.ParseAddress(from)
-	if err != nil {
-		return nil, errors.New("GLINT_EMAIL_FROM must be the address Glint's email comes from, such as Glint <glint@example.com>")
-	}
-	s := &SMTP{Host: u.Hostname(), Port: u.Port(), Implicit: u.Scheme == "smtps", Username: u.User.Username(), Password: password, From: *sender}
-	if s.Port == "" {
-		s.Port = "587"
-		if s.Implicit {
-			s.Port = "465"
-		}
-	}
-	return s, nil
-}
-
-func (s *SMTP) Send(ctx context.Context, m Message) error {
-	body, err := compose(s.From, m)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	dialer := &net.Dialer{}
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(s.Host, s.Port))
-	if err != nil {
-		return fmt.Errorf("connect to the mail server: %w", err)
-	}
-	defer conn.Close()
-	if deadline, ok := ctx.Deadline(); ok {
-		conn.SetDeadline(deadline)
-	}
-	tlsConfig := &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
-	if s.Implicit {
-		conn = tls.Client(conn, tlsConfig)
-	}
-	client, err := smtp.NewClient(conn, s.Host)
-	if err != nil {
-		return fmt.Errorf("talk to the mail server: %w", err)
-	}
-	defer client.Close()
-	if !s.Implicit {
-		if ok, _ := client.Extension("STARTTLS"); !ok {
-			return errors.New("the mail server doesn't offer STARTTLS, so email would go unencrypted: use smtps:// or a server that does")
-		}
-		if err := client.StartTLS(tlsConfig); err != nil {
-			return fmt.Errorf("start TLS with the mail server: %w", err)
-		}
-	}
-	if s.Username != "" {
-		if err := client.Auth(smtp.PlainAuth("", s.Username, s.Password, s.Host)); err != nil {
-			return fmt.Errorf("sign in to the mail server: %w", err)
-		}
-	}
-	if err := client.Mail(s.From.Address); err != nil {
-		return fmt.Errorf("send email: %w", err)
-	}
-	if err := client.Rcpt(m.To.Address); err != nil {
-		return fmt.Errorf("send email: %w", err)
-	}
-	w, err := client.Data()
-	if err != nil {
-		return fmt.Errorf("send email: %w", err)
-	}
-	if _, err := w.Write(body); err != nil {
-		return fmt.Errorf("send email: %w", err)
-	}
-	if err := w.Close(); err != nil {
-		return fmt.Errorf("send email: %w", err)
-	}
-	return client.Quit()
-}
-
 // compose writes a message with plain text and HTML parts.
-func compose(from mail.Address, m Message) ([]byte, error) {
+func compose(from mail.Address, replyTo *mail.Address, m Message) ([]byte, error) {
 	var buf bytes.Buffer
 	parts := multipart.NewWriter(&buf)
 	domain := "glint"
@@ -174,6 +71,9 @@ func compose(from mail.Address, m Message) ([]byte, error) {
 		"Message-ID: <" + strings.ToLower(rand.Text()) + "@" + domain + ">",
 		"MIME-Version: 1.0",
 		"Content-Type: multipart/alternative; boundary=" + parts.Boundary(),
+	}
+	if replyTo != nil {
+		headers = append(headers, "Reply-To: "+replyTo.String())
 	}
 	for _, h := range headers {
 		if strings.ContainsAny(h, "\r\n") {

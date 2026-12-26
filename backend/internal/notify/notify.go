@@ -25,6 +25,8 @@ const (
 	Suggestion Kind = "suggestion"
 	// AuditLog opens Settings › Audit log, and never has an ID.
 	AuditLog Kind = "audit_log"
+	// Email opens Settings › Email, and never has an ID.
+	Email Kind = "email"
 )
 
 // Target is what clicking a notification opens.
