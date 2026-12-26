@@ -4,13 +4,8 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import {
-  DocumentSchema,
-  LinkKind,
-  LinkState,
-  type DocumentBlock,
-  type DocumentChart,
-} from '../../gen/glint/v1/document_pb';
+import { DocumentSchema } from '../../gen/glint/v1/document_pb';
+import { LinkKind, LinkState, type DocumentBlock, type DocumentChart } from '../../gen/glint/v1/document_content_pb';
 import { FilterKind } from '../../gen/glint/v1/filter_pb';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import { renderRoutes } from '../../test-utils';

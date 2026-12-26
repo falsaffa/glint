@@ -1,5 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 
+import { sameAttachment } from './attachments';
 import {
   ContextStatus,
   ContextType,
@@ -148,6 +149,7 @@ export function changesFrom(before: ContextInput | undefined, after: ContextInpu
     !sameList(before.charts, after.charts, sameChart) && 'the charts',
     !sameList(before.tables, after.tables, (a, b) => a.connectionId === b.connectionId && a.table === b.table) &&
       'the tables',
+    !sameList(before.attachments, after.attachments, sameAttachment) && 'the attachments',
   ].filter((what) => what !== false);
   if (changed.length === 0) {
     return 'Saved it without a change you can see';

@@ -1,5 +1,5 @@
 import { Box, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
-import { useHotkeys, useMediaQuery } from '@mantine/hooks';
+import { useHotkeys } from '@mantine/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
@@ -28,8 +28,6 @@ import {
   editCancelled,
   editStarted,
   hasDocumentChanges,
-  uploadsIn,
-  isLinkedChart,
   isSavedAsIs,
   openDocument,
   runDocumentChart,
@@ -38,24 +36,19 @@ import {
   runUnsavedChart,
   saveDocument,
   toInput,
+  waitingForImages,
   withoutPending,
   type Block,
   type Document,
 } from './documentSlice';
-import { DocumentTable } from './DocumentTable';
-import { FigureRow, PageContext, rowWidth, textWidth } from './FigureRow';
-import { LinkCard } from './LinkCard';
+import { DocumentBody, useNarrow } from './DocumentBody';
+import { PageContext, textWidth } from './FigureRow';
 import { RunQueue } from './runQueue';
 import { SettingsPanel } from './SettingsPanel';
 import { Callout } from '../../components/Callout';
 
-// Only documents with text need it.
-const Markdown = lazy(() => import('../../components/Markdown'));
 // Only writing needs it, and it's large.
 const DocumentEditor = lazy(() => import('./editor/DocumentEditor'));
-
-/** Below this, rows stack: each figure takes the full width. */
-const stackBelow = 768;
 
 /** The room between the back arrow and the title, when the arrow hangs in the margin. */
 const backRoom = 8;
@@ -102,14 +95,8 @@ export function DocumentPage() {
   const state = useAppSelector((s) => s.document);
   const changed = useAppSelector((s) => hasDocumentChanges(s.document));
   /** Why it can't be saved yet: an image is still uploading, or didn't upload. */
-  const waiting = useAppSelector((s) => {
-    const keys = s.document.draft ? uploadsIn(s.document.draft.blocks) : [];
-    if (keys.some((k) => s.document.uploads[k]?.kind === 'sending')) {
-      return 'Wait for the images to finish uploading.';
-    }
-    return keys.length > 0 ? 'An image didn’t upload. Try again, or remove it.' : null;
-  });
-  const narrow = useMediaQuery(`(max-width: ${stackBelow - 1}px)`) ?? false;
+  const waiting = useAppSelector((s) => waitingForImages(s.document));
+  const narrow = useNarrow();
   useRecordOpened(SearchKind.DOCUMENT, state.saved?.id === documentId ? documentId : null);
   const visit = useRef<{ queue: RunQueue; runs: Set<{ abort: () => void }> } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -280,7 +267,7 @@ export function DocumentPage() {
         )}
         {draft ? (
           // Until the editor has loaded, the document shows as it reads, so nothing moves.
-          <Suspense fallback={<Body blocks={withoutPending(draft.blocks)} narrow={narrow} onNear={near} />}>
+          <Suspense fallback={<DocumentBody blocks={withoutPending(draft.blocks)} narrow={narrow} onNear={near} />}>
             <DocumentEditor
               documentId={documentId}
               blocks={withoutPending(draft.blocks)}
@@ -296,7 +283,7 @@ export function DocumentPage() {
           </Card>
         ) : (
           // A new visit draws its charts anew, so each one asks to run again as it comes near.
-          <Body key={location.key} blocks={saved.blocks} narrow={narrow} onNear={near} opens={opens} />
+          <DocumentBody key={location.key} blocks={saved.blocks} narrow={narrow} onNear={near} opens={opens} />
         )}
 
         <LeaveGuard
@@ -448,60 +435,6 @@ function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy, onSetti
       )}
     </Box>
   );
-}
-
-const inText = (block: Block | undefined) => block?.kind === 'text' || block?.kind === 'table';
-
-/**
- * The blocks as they read. A table is part of the text around it, so it's as
- * far from that text as a paragraph is, as in the editor, where it's written
- * among the text.
- */
-function Body({ blocks, ...rest }: { blocks: Block[] } & Omit<BlockProps, 'block' | 'mt'>) {
-  return (
-    <Stack align="center" gap="lg" w="100%">
-      {blocks.map((block, i) => {
-        const before = blocks[i - 1];
-        const tight = inText(block) && inText(before) && (block.kind === 'table' || before!.kind === 'table');
-        // As far as one paragraph is from the next, in design/text.css.
-        const mt = tight ? 'calc(12px - var(--mantine-spacing-lg))' : undefined;
-        return <BlockView key={block.id} block={block} mt={mt} {...rest} />;
-      })}
-    </Stack>
-  );
-}
-
-interface BlockProps {
-  block: Block;
-  /** Closer to the block before than blocks are. */
-  mt?: string;
-  narrow: boolean;
-  onNear: (chartId: string) => void;
-  /** Where a chart's title goes, to open it in the chart editor, if it does. */
-  opens?: (chartId: string) => string;
-}
-
-function BlockView({ block, mt, narrow, onNear, opens }: BlockProps) {
-  if (block.kind === 'text') {
-    return (
-      <Box w="100%" maw={textWidth} mt={mt}>
-        <Suspense fallback={<Loader size="xs" aria-label="Loading text" />}>
-          <Markdown text={block.markdown} fullWidthTables />
-        </Suspense>
-      </Box>
-    );
-  }
-  if (block.kind === 'table') {
-    return <DocumentTable block={block} mt={mt} />;
-  }
-  if (block.kind === 'link') {
-    return (
-      <Box w="100%" maw={isLinkedChart(block) ? rowWidth : textWidth}>
-        <LinkCard block={block} />
-      </Box>
-    );
-  }
-  return <FigureRow block={block} narrow={narrow} onNear={onNear} opens={opens} />;
 }
 
 /**

@@ -63,7 +63,16 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 		CreatedBy: d.CreatedBy, CreatedWith: d.CreatedWith, CreatedAt: timestamppb.New(d.CreatedAt),
 		UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
 	}
-	for _, b := range d.Blocks {
+	out.Blocks = BlocksToProto(d.Blocks, targets)
+	return out
+}
+
+// BlocksToProto writes a document's body for the API, without whether the
+// caller can query its charts. targets are what they may see of each link
+// card's item, from Targets.
+func BlocksToProto(blocks []Block, targets map[string]Target) []*glintv1.DocumentBlock {
+	var out []*glintv1.DocumentBlock
+	for _, b := range blocks {
 		block := &glintv1.DocumentBlock{Id: b.ID}
 		switch b.Kind {
 		case TextBlock:
@@ -81,7 +90,7 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 			}}
 			// Values can say what a chart is about, so only those who can open it see them.
 			if t.State == TargetOpen {
-				block.GetLink().FixedValues = fixedToProto(b.Link.FixedValues)
+				block.GetLink().FixedValues = FixedToProto(b.Link.FixedValues)
 			}
 		case RowBlock:
 			row := &glintv1.FigureRow{Height: b.Row.Height, Split: b.Row.Split, Wide: b.Row.Wide}
@@ -95,7 +104,7 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 			}
 			block.Content = &glintv1.DocumentBlock_Row{Row: row}
 		}
-		out.Blocks = append(out.Blocks, block)
+		out = append(out, block)
 	}
 	return out
 }
@@ -128,7 +137,7 @@ func imageToProto(img Image) *glintv1.DocumentImage {
 func chartToProto(c Chart) *glintv1.DocumentChart {
 	return &glintv1.DocumentChart{
 		Id: c.ID, Title: c.Title, Description: c.Description, Caption: c.Caption, ConnectionId: c.ConnectionID, Sql: c.SQL,
-		Config: c.Config, Filters: charts.FiltersToProto(c.Filters), FixedValues: fixedToProto(c.FixedValues),
+		Config: c.Config, Filters: charts.FiltersToProto(c.Filters), FixedValues: FixedToProto(c.FixedValues),
 	}
 }
 
@@ -224,11 +233,9 @@ func (s *Service) GetDocument(ctx context.Context, req *connect.Request[glintv1.
 	if err != nil {
 		return nil, fail("present document", err)
 	}
-	uploads := &glintv1.ImageUploads{Available: s.Images.Available()}
-	if uploads.Available {
-		if uploads.ThroughGlint, err = s.Images.ThroughGlint(ctx); err != nil {
-			return nil, fail("get document", err)
-		}
+	uploads, err := s.Images.Uploads(ctx)
+	if err != nil {
+		return nil, fail("get document", err)
 	}
 	return connect.NewResponse(&glintv1.GetDocumentResponse{Document: out, ImageUploads: uploads}), nil
 }
@@ -259,7 +266,7 @@ func (s *Service) copyImages(ctx context.Context, documentID string, in Input) e
 
 func (s *Service) CreateDocument(ctx context.Context, req *connect.Request[glintv1.CreateDocumentRequest]) (*connect.Response[glintv1.CreateDocumentResponse], error) {
 	const action = "create document"
-	in, err := checkInput(req.Msg.Input)
+	in, err := CheckInput(req.Msg.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +279,7 @@ func (s *Service) CreateDocument(ctx context.Context, req *connect.Request[glint
 	if err := s.requireQuery(ctx, nil, in); err != nil {
 		return nil, fail(action, err)
 	}
-	if err := s.Store.checkLinks(ctx, nil, in); err != nil {
+	if err := s.Store.CheckLinks(ctx, nil, in.Blocks); err != nil {
 		return nil, fail(action, err)
 	}
 	if err := s.copyImages(ctx, "", in); err != nil {
@@ -292,7 +299,7 @@ func (s *Service) CreateDocument(ctx context.Context, req *connect.Request[glint
 
 func (s *Service) UpdateDocument(ctx context.Context, req *connect.Request[glintv1.UpdateDocumentRequest]) (*connect.Response[glintv1.UpdateDocumentResponse], error) {
 	const action = "update document"
-	in, err := checkInput(req.Msg.Input)
+	in, err := CheckInput(req.Msg.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +316,7 @@ func (s *Service) UpdateDocument(ctx context.Context, req *connect.Request[glint
 	if err := s.requireQuery(ctx, &old, in); err != nil {
 		return nil, fail(action, err)
 	}
-	if err := s.Store.checkLinks(ctx, &old, in); err != nil {
+	if err := s.Store.CheckLinks(ctx, old.Blocks, in.Blocks); err != nil {
 		return nil, fail(action, err)
 	}
 	// Only an editor makes copies for it.
@@ -423,6 +430,10 @@ func (s *Service) FinishDocumentImage(ctx context.Context, req *connect.Request[
 func (s *Service) UploadDocumentImage(ctx context.Context, req *connect.Request[glintv1.UploadDocumentImageRequest]) (*connect.Response[glintv1.UploadDocumentImageResponse], error) {
 	if len(req.Msg.Data) > MaxUpload {
 		return nil, invalid(fmt.Sprintf("Send an image of at most %d MB this way. People can add larger ones on the website.", MaxUpload>>20))
+	}
+	// Only the website adds images to anything else.
+	if req.Msg.DocumentId == "" {
+		return nil, fail("upload image", images.ErrDocumentNotFound)
 	}
 	img, err := s.Images.Upload(ctx, req.Msg.DocumentId, req.Msg.FileName, bytes.NewReader(req.Msg.Data), int64(len(req.Msg.Data)))
 	if err != nil {

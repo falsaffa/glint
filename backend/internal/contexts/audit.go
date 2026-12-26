@@ -49,7 +49,7 @@ func recordUpdate(ctx context.Context, tx pgx.Tx, by saving, id string, version 
 		data []byte
 		was  Content
 	)
-	if err := tx.QueryRow(ctx, `SELECT content FROM context_versions WHERE entry_id = $1 AND version = $2`, id, version).Scan(&data); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT `+withoutHeld("content")+` FROM context_versions WHERE entry_id = $1 AND version = $2`, id, version).Scan(&data); err != nil {
 		return err
 	}
 	if err := json.Unmarshal(data, &was); err != nil {
@@ -71,6 +71,7 @@ func recordUpdate(ctx context.Context, tx pgx.Tx, by saving, id string, version 
 		{"where it applies", func(to *Content) { to.Everywhere, to.Connections = c.Everywhere, c.Connections }},
 		{"condition", func(to *Content) { to.Segments = c.Segments }},
 		{"chart", func(to *Content) { to.Charts = c.Charts }},
+		{"attachments", func(to *Content) { to.Attachments = c.Attachments }},
 		{"tables", func(to *Content) { to.Tables = c.Tables }},
 	} {
 		next := was

@@ -6,7 +6,7 @@ import type { AnalyzeSettings } from '../../charts/analyze/analysis';
 import type { DistributionChartConfig } from '../../charts/config';
 import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
-import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
+import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_content_pb';
 import type { FilterTarget, FilterValue } from '../../gen/glint/v1/filter_pb';
 import { grainFromProto, utf16Positions, type Grain } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
@@ -159,7 +159,7 @@ export interface OwnedChartEditing {
 interface QueryState {
   /** Set while the editor is changing a dashboard's or a document's chart. */
   editing: OwnedChartEditing | null;
-  /** Whether the editor has a metric's chart, which is saved with the metric. */
+  /** Whether the editor has a context entry's chart, such as a metric's, which is saved with the entry. */
   forMetric: boolean;
   /** Empty until the chart has a name. */
   name: string;
@@ -494,13 +494,29 @@ const querySlice = createSlice({
       view: 'chart' as const,
       runOnOpen: true,
     }),
-    /** Shows a metric's chart in the editor, or a new one for it. It has no name of its own, and is saved with the metric. */
+    /**
+     * Shows a context entry's chart in the editor, or a new one for it, which is
+     * saved with the entry. Only one on an attached dashboard has a name of its own.
+     */
     metricChartOpened: (
       _state,
-      { payload }: PayloadAction<{ connectionId: string; sql: string; draft: ChartDraft | null; filters: ChartFilter[] }>,
+      {
+        payload,
+      }: PayloadAction<{
+        connectionId: string;
+        sql: string;
+        draft: ChartDraft | null;
+        filters: ChartFilter[];
+        name?: string;
+        description?: string;
+        /** Values for its filters to start with, such as those that a document shows it with. */
+        values?: Record<string, FilterChoice>;
+      }>,
     ) => ({
       ...initialState,
       forMetric: true,
+      name: payload.name ?? '',
+      description: payload.description ?? '',
       connectionId: payload.connectionId,
       sql: payload.sql,
       chart: payload.draft,
@@ -510,6 +526,7 @@ const querySlice = createSlice({
         ...noFilters,
         list: payload.filters.map((f) => ({ ...f, targets: [...f.targets] })),
         order: payload.filters.map((f) => f.id),
+        values: { ...payload.values },
       },
     }),
     /**

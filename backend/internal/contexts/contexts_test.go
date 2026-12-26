@@ -18,11 +18,14 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/contexts"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
@@ -78,7 +81,11 @@ func newFixture(t *testing.T) *fixture {
 		Store: connections.NewStore(pool, box, nil), Limits: source.Limits{Duration: 5 * time.Second, Rows: 100, Bytes: 1 << 20},
 	}
 	site, _ := url.Parse("http://glint.test")
-	f := &fixture{Service: &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}, t: t, pool: pool, source: conn}
+	log := audittest.Writer(t, pool)
+	f := &fixture{Service: &contexts.Service{
+		Store: contexts.NewStore(pool), Connections: conns, Charts: charts.NewStore(pool, log), Dashboards: dashboards.NewStore(pool, log),
+		Documents: documents.NewStore(pool, log), BaseURL: site,
+	}, t: t, pool: pool, source: conn}
 	conns.Context = f.Service
 	user := func(name string, role auth.Role) context.Context {
 		id, err := auth.NewStore(pool).AddUser(ctx, auth.Identity{Issuer: "test", Subject: name, Email: name + "@example.com", Name: name}, role)

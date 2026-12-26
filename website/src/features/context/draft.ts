@@ -4,6 +4,7 @@ import type { Chart } from '../../gen/glint/v1/chart_pb';
 import { ContextType, type ContextInput, type ContextInputSchema } from '../../gen/glint/v1/context_pb';
 import type { ChartFilter } from '../query/querySlice';
 import { kindFromProto, kindToProto } from '../filters/value';
+import { contentToSend, kindOf, type AttachmentDraft } from './attachments';
 import type { EntryType } from './entries';
 
 /** An entry while it's edited. It keeps what other types need, in case the type is changed back. */
@@ -18,6 +19,7 @@ export interface EntryDraft {
   segments: SegmentDraft[];
   charts: ChartDraft[];
   tables: TableRef[];
+  attachments: AttachmentDraft[];
 }
 
 /** A segment's condition. Its key tells it from others while its connection changes. */
@@ -55,6 +57,7 @@ export const emptyDraft = (): EntryDraft => ({
   segments: [],
   charts: [],
   tables: [],
+  attachments: [],
 });
 
 type StoredFilter = ContextInput['charts'][number]['filters'][number];
@@ -78,6 +81,15 @@ export const draftFrom = (entry: ContextInput): EntryDraft => ({
     addsUp,
   })),
   tables: entry.tables.map(({ connectionId, table }) => ({ connectionId, table })),
+  attachments: entry.attachments.map((attachment) => ({
+    key: newKey(),
+    id: attachment.id,
+    kind: kindOf(attachment),
+    name: attachment.name,
+    description: attachment.description,
+    titles: [...(attachment.outline?.charts ?? [])],
+    content: null,
+  })),
 });
 
 /** A metric that starts from a copy of a saved chart. */
@@ -105,7 +117,7 @@ type SavedChart = Pick<Chart, 'name' | 'description' | 'connectionId' | 'sql' | 
 
 /** What saving sends: only what the chosen type has. The server checks it, and says what's missing. */
 export function toInput(draft: EntryDraft) {
-  const { type, name, otherNames, meaning, connectionIds, segments, charts, tables } = draft;
+  const { type, name, otherNames, meaning, connectionIds, segments, charts, tables, attachments } = draft;
   const everywhere = draft.everywhere === true;
   const connections = everywhere ? [] : connectionIds;
   return {
@@ -132,6 +144,13 @@ export function toInput(draft: EntryDraft) {
     // A note's tables go with the connections it applies to.
     tables:
       type === ContextType.NOTE ? tables.filter((t) => everywhere || connections.includes(t.connectionId)) : [],
+    // Every type has them. One without its content stays as it's saved.
+    attachments: attachments.map(({ id, name, description, content }) => ({
+      id,
+      name: name.trim(),
+      description: description.trim(),
+      ...(content && { content: contentToSend(content) }),
+    })),
   } satisfies MessageInitShape<typeof ContextInputSchema>;
 }
 

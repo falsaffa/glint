@@ -19,7 +19,9 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/documents"
 	"github.com/falsaffa/glint/backend/internal/filters"
+	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/notify"
 	"github.com/falsaffa/glint/backend/internal/search"
 )
@@ -38,6 +40,12 @@ const (
 type Service struct {
 	Store       *Store
 	Connections *connections.Service
+	// Charts, Dashboards, and Documents open what someone attaches a copy of.
+	Charts     ChartGetter
+	Dashboards DashboardGetter
+	Documents  DocumentGetter
+	// Images are the pictures in documents.
+	Images *images.Images
 	// BaseURL is Glint's address, for links to its pages.
 	BaseURL *url.URL
 }
@@ -108,6 +116,9 @@ func (v viewer) content(c Content) (out *glintv1.ContextInput, hidden bool) {
 			out.Tables = append(out.Tables, &glintv1.ContextTable{ConnectionId: t.ConnectionID, Table: t.String()})
 		}
 	}
+	for _, a := range c.Attachments {
+		out.Attachments = append(out.Attachments, v.attachment(a))
+	}
 	return out, hidden
 }
 
@@ -146,7 +157,7 @@ func (v viewer) summary(e Entry) *glintv1.ContextSummary {
 		Id: e.ID, Type: typeToProto(e.Type), Name: e.Name, OtherNames: e.OtherNames, Meaning: e.Meaning,
 		Everywhere: e.Everywhere, ConnectionIds: e.Connections, NeedsAttention: v.needsAttention(e),
 		ChangeSuggested: e.Suggested, Status: statuses[e.Status], Owner: e.Owner, Mine: e.OwnerID == v.userID, OverruledBy: e.overruledBy(),
-		ArchivedAt: timeToProto(e.ArchivedAt), ArchivedBy: e.ArchivedBy,
+		ArchivedAt: timeToProto(e.ArchivedAt), ArchivedBy: e.ArchivedBy, Attachments: int32(len(e.Attachments)),
 	}
 	for _, seg := range e.Segments {
 		if seg.ConnectionID != "" {
@@ -172,6 +183,11 @@ func (v viewer) needsAttention(e Entry) []string {
 	}
 	if slices.ContainsFunc(e.Charts, func(c Chart) bool { return c.ConnectionID == "" }) {
 		out = append(out, "A chart's connection was deleted. Choose another for it, or remove it.")
+	}
+	for _, a := range e.Attachments {
+		if slices.ContainsFunc(a.Connections, v.gone) {
+			out = append(out, fmt.Sprintf("A database that the attached “%s” uses was deleted. Edit it to choose another, or remove it.", a.Name))
+		}
 	}
 	for _, t := range e.Gone {
 		if v.canQuery(t.ConnectionID) {
@@ -201,6 +217,13 @@ func (v viewer) connections(list []Entry) []*glintv1.ContextConnection {
 		if e.Type == Note {
 			for _, t := range e.Tables {
 				add(t.ConnectionID)
+			}
+		}
+		for _, a := range e.Attachments {
+			for _, id := range a.Connections {
+				if !v.gone(id) {
+					add(id)
+				}
 			}
 		}
 	}
@@ -346,6 +369,9 @@ func (s *Service) CreateContext(ctx context.Context, req *connect.Request[glintv
 		if from.OwnerID == "" {
 			return nil, invalid("This is the organization's already.")
 		}
+		if err := s.Store.fill(ctx, &from); err != nil {
+			return nil, fail(action, err)
+		}
 	}
 	entry, err := s.save(ctx, req.Msg.Input, from.Content, req.Msg.Reason, func(by saving, c Content) (string, error) {
 		return s.Store.Create(ctx, by, c, from.ID)
@@ -371,6 +397,9 @@ func (s *Service) UpdateContext(ctx context.Context, req *connect.Request[glintv
 	// Before its SQL runs. The store checks again.
 	if old.Version != req.Msg.Version {
 		return nil, fail(action, ErrConflict)
+	}
+	if err := s.Store.fill(ctx, &old); err != nil {
+		return nil, fail(action, err)
 	}
 	entry, err := s.save(ctx, req.Msg.Input, old.Content, req.Msg.Reason, func(by saving, c Content) (string, error) {
 		return old.ID, s.Store.Update(ctx, by, old.ID, req.Msg.Version, c)
@@ -400,6 +429,9 @@ func (s *Service) SaveContext(ctx context.Context, req *connect.Request[glintv1.
 		}
 		if old.Version != req.Msg.Version {
 			return nil, errVersion(old, req.Msg.Version)
+		}
+		if err := s.Store.fill(ctx, &old); err != nil {
+			return nil, fail(action, err)
 		}
 		if status == Inferred && old.Status == Confirmed {
 			return nil, auth.Tell(connect.CodeFailedPrecondition, "The user confirmed this entry, so ask them before changing it. If they agree, save it as confirmed.")
@@ -707,6 +739,9 @@ func fail(action string, err error) error {
 		already *connect.Error
 		taken   *TakenError
 	)
+	if code, message, ok := images.Explain(err); ok {
+		return auth.Tell(code, message)
+	}
 	switch {
 	case errors.As(err, &already):
 		return already
@@ -729,6 +764,10 @@ func fail(action string, err error) error {
 		return auth.Tell(connect.CodeFailedPrecondition, "You have 100 suggestions waiting, which is the most Glint keeps. Ask an admin to look at them first.")
 	case errors.Is(err, ErrNoConnection), errors.Is(err, connections.ErrNotFound):
 		return auth.Tell(connect.CodeFailedPrecondition, "This database connection doesn't exist any more. Choose another.")
+	case errors.Is(err, documents.ErrLinkGone):
+		return auth.Tell(connect.CodeFailedPrecondition, "A link card in an attached document points to something that was deleted. Remove the card, or link it to something else.")
+	case errors.Is(err, documents.ErrLinkDenied):
+		return auth.Tell(connect.CodePermissionDenied, "A link card in an attached document points to something you can't open, or that doesn't exist. Link only to what you can open.")
 	case errors.Is(err, ErrOwnFull):
 		return auth.Tell(connect.CodeFailedPrecondition, "You have 200 entries of your own, which is the most Glint keeps. Archive some that aren't needed.")
 	case errors.Is(err, ErrFull):

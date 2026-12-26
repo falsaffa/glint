@@ -2,12 +2,12 @@
 // @generated from file glint/v1/document.proto (package glint.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { DashboardFilterValue } from "./dashboard_pb";
-import { file_glint_v1_dashboard } from "./dashboard_pb";
-import type { ChartFilter } from "./filter_pb";
-import { file_glint_v1_filter } from "./filter_pb";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { DashboardFilterValue } from "./dashboard_content_pb";
+import { file_glint_v1_dashboard_content } from "./dashboard_content_pb";
+import type { DocumentBlock, DocumentImage, ImageUploads } from "./document_content_pb";
+import { file_glint_v1_document_content } from "./document_content_pb";
 import type { FolderAccess, FolderGrant, ItemSharing } from "./folder_pb";
 import { file_glint_v1_folder } from "./folder_pb";
 import { file_glint_v1_mcp } from "./mcp_pb";
@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/document.proto.
  */
 export const file_glint_v1_document: GenFile = /*@__PURE__*/
-  fileDesc("ChdnbGludC92MS9kb2N1bWVudC5wcm90bxIIZ2xpbnQudjEijwMKCERvY3VtZW50EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEgwKBHRhZ3MYBiADKAkSJwoGYmxvY2tzGAcgAygLMhcuZ2xpbnQudjEuRG9jdW1lbnRCbG9jaxIPCgd2ZXJzaW9uGAggASgDEhIKCmNyZWF0ZWRfYnkYCSABKAkSFAoMY3JlYXRlZF93aXRoGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnVwZGF0ZWRfYnkYDCABKAkSLgoKdXBkYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJgoGYWNjZXNzGA4gASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEi0KDWZvbGRlcl9hY2Nlc3MYDyABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3NKBAgFEAYiwAEKDURvY3VtZW50QmxvY2sSCgoCaWQYASABKAkSJgoEdGV4dBgCIAEoCzIWLmdsaW50LnYxLkRvY3VtZW50VGV4dEgAEiIKA3JvdxgDIAEoCzITLmdsaW50LnYxLkZpZ3VyZVJvd0gAEiIKBGxpbmsYBCABKAsyEi5nbGludC52MS5MaW5rQ2FyZEgAEigKBXRhYmxlGAUgASgLMhcuZ2xpbnQudjEuRG9jdW1lbnRUYWJsZUgAQgkKB2NvbnRlbnQiIAoMRG9jdW1lbnRUZXh0EhAKCG1hcmtkb3duGAEgASgJImQKDURvY3VtZW50VGFibGUSEgoKaGVhZGVyX3JvdxgBIAEoCBIVCg1oZWFkZXJfY29sdW1uGAIgASgIEigKBHJvd3MYAyADKAsyGi5nbGludC52MS5Eb2N1bWVudFRhYmxlUm93Ij4KEERvY3VtZW50VGFibGVSb3cSKgoFY2VsbHMYASADKAsyGy5nbGludC52MS5Eb2N1bWVudFRhYmxlQ2VsbCJKChFEb2N1bWVudFRhYmxlQ2VsbBIQCghtYXJrZG93bhgBIAEoCRIjCgVhbGlnbhgCIAEoDjIULmdsaW50LnYxLlRhYmxlQWxpZ24iWwoJRmlndXJlUm93Eg4KBmhlaWdodBgBIAEoBRINCgVzcGxpdBgCIAEoBRIhCgdmaWd1cmVzGAMgAygLMhAuZ2xpbnQudjEuRmlndXJlEgwKBHdpZGUYBCABKAgiZwoGRmlndXJlEigKBWNoYXJ0GAEgASgLMhcuZ2xpbnQudjEuRG9jdW1lbnRDaGFydEgAEigKBWltYWdlGAIgASgLMhcuZ2xpbnQudjEuRG9jdW1lbnRJbWFnZUgAQgkKB2NvbnRlbnQihQEKDURvY3VtZW50SW1hZ2USCgoCaWQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSDwoHY2FwdGlvbhgDIAEoCRINCgV3aWR0aBgEIAEoBRIOCgZoZWlnaHQYBSABKAUSDAoEc2l6ZRgGIAEoAxIVCg1uYW1lZF9ieV9maWxlGAcgASgIIoECCg1Eb2N1bWVudENoYXJ0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg8KB2NhcHRpb24YBCABKAkSFQoNY29ubmVjdGlvbl9pZBgFIAEoCRILCgNzcWwYBiABKAkSFAoGY29uZmlnGAcgASgJQgSItRgBEiYKB2ZpbHRlcnMYCCADKAsyFS5nbGludC52MS5DaGFydEZpbHRlchI0CgxmaXhlZF92YWx1ZXMYCSADKAsyHi5nbGludC52MS5EYXNoYm9hcmRGaWx0ZXJWYWx1ZRIXCgljYW5fcXVlcnkYCiABKAhCBJC1GAEisgEKCExpbmtDYXJkEiAKBGtpbmQYASABKA4yEi5nbGludC52MS5MaW5rS2luZBIRCgl0YXJnZXRfaWQYAiABKAkSKgoGdGFyZ2V0GAMgASgLMhQuZ2xpbnQudjEuTGlua1RhcmdldEIEkLUYARI0CgxmaXhlZF92YWx1ZXMYBCADKAsyHi5nbGludC52MS5EYXNoYm9hcmRGaWx0ZXJWYWx1ZRIPCgdjYXB0aW9uGAUgASgJItEBCgpMaW5rVGFyZ2V0EiIKBXN0YXRlGAEgASgOMhMuZ2xpbnQudjEuTGlua1N0YXRlEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEwoLZm9sZGVyX25hbWUYBCABKAkSEgoKY2hhcnRfdHlwZRgFIAEoCRIUCgZjb25maWcYBiABKAlCBIi1GAESJgoHZmlsdGVycxgHIAMoCzIVLmdsaW50LnYxLkNoYXJ0RmlsdGVyEhUKDWNvbm5lY3Rpb25faWQYCCABKAkiwQEKD0RvY3VtZW50U3VtbWFyeRIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRITCgtjaGFydF9jb3VudBgFIAEoBRISCgp1cGRhdGVkX2J5GAYgASgJEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2ltYWdlX2NvdW50GAggASgFIm8KDURvY3VtZW50SW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgR0YWdzGAQgAygJEicKBmJsb2NrcxgFIAMoCzIXLmdsaW50LnYxLkRvY3VtZW50QmxvY2tKBAgDEAQiIAoSR2V0RG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJImoKE0dldERvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5nbGludC52MS5Eb2N1bWVudBItCg1pbWFnZV91cGxvYWRzGAIgASgLMhYuZ2xpbnQudjEuSW1hZ2VVcGxvYWRzIjgKDEltYWdlVXBsb2FkcxIRCglhdmFpbGFibGUYASABKAgSFQoNdGhyb3VnaF9nbGludBgCIAEoCCJDChlTdGFydERvY3VtZW50SW1hZ2VSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhEKCWZpbGVfbmFtZRgCIAEoCSJCChpTdGFydERvY3VtZW50SW1hZ2VSZXNwb25zZRIQCghpbWFnZV9pZBgBIAEoCRISCgp1cGxvYWRfdXJsGAIgASgJIkMKGkZpbmlzaERvY3VtZW50SW1hZ2VSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhAKCGltYWdlX2lkGAIgASgJIlsKG0ZpbmlzaERvY3VtZW50SW1hZ2VSZXNwb25zZRImCgVpbWFnZRgBIAEoCzIXLmdsaW50LnYxLkRvY3VtZW50SW1hZ2USFAoMaGFzX2xvY2F0aW9uGAIgASgIIlIKGlVwbG9hZERvY3VtZW50SW1hZ2VSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhEKCWZpbGVfbmFtZRgCIAEoCRIMCgRkYXRhGAMgASgMIlsKG1VwbG9hZERvY3VtZW50SW1hZ2VSZXNwb25zZRImCgVpbWFnZRgBIAEoCzIXLmdsaW50LnYxLkRvY3VtZW50SW1hZ2USFAoMaGFzX2xvY2F0aW9uGAIgASgIIlIKFUNyZWF0ZURvY3VtZW50UmVxdWVzdBIRCglmb2xkZXJfaWQYASABKAkSJgoFaW5wdXQYAiABKAsyFy5nbGludC52MS5Eb2N1bWVudElucHV0Ij4KFkNyZWF0ZURvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5nbGludC52MS5Eb2N1bWVudCJvChVVcGRhdGVEb2N1bWVudFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxImCgVpbnB1dBgDIAEoCzIXLmdsaW50LnYxLkRvY3VtZW50SW5wdXQSEQoJb3ZlcndyaXRlGAQgASgIIj4KFlVwZGF0ZURvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5nbGludC52MS5Eb2N1bWVudCIxChVSZW5hbWVEb2N1bWVudFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCSI+ChZSZW5hbWVEb2N1bWVudFJlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuZ2xpbnQudjEuRG9jdW1lbnQiNAoTTW92ZURvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkiPAoUTW92ZURvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5nbGludC52MS5Eb2N1bWVudCIjChVEZWxldGVEb2N1bWVudFJlcXVlc3QSCgoCaWQYASABKAkiGAoWRGVsZXRlRG9jdW1lbnRSZXNwb25zZSIvChhHZXREb2N1bWVudEdyYW50c1JlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkiQwoZR2V0RG9jdW1lbnRHcmFudHNSZXNwb25zZRImCgdzaGFyaW5nGAEgASgLMhUuZ2xpbnQudjEuSXRlbVNoYXJpbmciVgoYU2V0RG9jdW1lbnRHcmFudHNSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEiUKBmdyYW50cxgCIAMoCzIVLmdsaW50LnYxLkZvbGRlckdyYW50IhsKGVNldERvY3VtZW50R3JhbnRzUmVzcG9uc2UikAEKF1J1bkRvY3VtZW50Q2hhcnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhAKCGNoYXJ0X2lkGAIgASgJEjUKDWNoYXJ0X2ZpbHRlcnMYAyADKAsyHi5nbGludC52MS5EYXNoYm9hcmRGaWx0ZXJWYWx1ZRIXCg9ub19maXhlZF92YWx1ZXMYBCABKAgidQoYUnVuRG9jdW1lbnRDaGFydFJlc3BvbnNlEicKBnJlc3VsdBgBIAEoCzIVLmdsaW50LnYxLlF1ZXJ5UmVzdWx0SAASJQoFZXJyb3IYAiABKAsyFC5nbGludC52MS5RdWVyeUVycm9ySABCCQoHb3V0Y29tZSKRAQoYU2hvd0RvY3VtZW50Q2hhcnRSZXF1ZXN0EhMKC2RvY3VtZW50X2lkGAEgASgJEhAKCGNoYXJ0X2lkGAIgASgJEjUKDWNoYXJ0X2ZpbHRlcnMYAyADKAsyHi5nbGludC52MS5EYXNoYm9hcmRGaWx0ZXJWYWx1ZRIXCg9ub19maXhlZF92YWx1ZXMYBCABKAgidAoZU2hvd0RvY3VtZW50Q2hhcnRSZXNwb25zZRIlCgVjaGFydBgBIAEoCzIULmdsaW50LnYxLlNob3duQ2hhcnRIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lKm4KClRhYmxlQWxpZ24SGwoXVEFCTEVfQUxJR05fVU5TUEVDSUZJRUQQABIUChBUQUJMRV9BTElHTl9MRUZUEAESFgoSVEFCTEVfQUxJR05fQ0VOVEVSEAISFQoRVEFCTEVfQUxJR05fUklHSFQQAyprCghMaW5rS2luZBIZChVMSU5LX0tJTkRfVU5TUEVDSUZJRUQQABITCg9MSU5LX0tJTkRfQ0hBUlQQARIXChNMSU5LX0tJTkRfREFTSEJPQVJEEAISFgoSTElOS19LSU5EX0RPQ1VNRU5UEAMqbgoJTGlua1N0YXRlEhoKFkxJTktfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9MSU5LX1NUQVRFX09QRU4QARIYChRMSU5LX1NUQVRFX05PX0FDQ0VTUxACEhYKEkxJTktfU1RBVEVfREVMRVRFRBADMrkLCg9Eb2N1bWVudFNlcnZpY2USUgoLR2V0RG9jdW1lbnQSHC5nbGludC52MS5HZXREb2N1bWVudFJlcXVlc3QaHS5nbGludC52MS5HZXREb2N1bWVudFJlc3BvbnNlIgaKtRgCCAESWwoOQ3JlYXRlRG9jdW1lbnQSHy5nbGludC52MS5DcmVhdGVEb2N1bWVudFJlcXVlc3QaIC5nbGludC52MS5DcmVhdGVEb2N1bWVudFJlc3BvbnNlIgaKtRgCCAISWwoOVXBkYXRlRG9jdW1lbnQSHy5nbGludC52MS5VcGRhdGVEb2N1bWVudFJlcXVlc3QaIC5nbGludC52MS5VcGRhdGVEb2N1bWVudFJlc3BvbnNlIgaKtRgCCAMSWwoOUmVuYW1lRG9jdW1lbnQSHy5nbGludC52MS5SZW5hbWVEb2N1bWVudFJlcXVlc3QaIC5nbGludC52MS5SZW5hbWVEb2N1bWVudFJlc3BvbnNlIgaKtRgCCAMSVQoMTW92ZURvY3VtZW50Eh0uZ2xpbnQudjEuTW92ZURvY3VtZW50UmVxdWVzdBoeLmdsaW50LnYxLk1vdmVEb2N1bWVudFJlc3BvbnNlIgaKtRgCCAMSZAoRR2V0RG9jdW1lbnRHcmFudHMSIi5nbGludC52MS5HZXREb2N1bWVudEdyYW50c1JlcXVlc3QaIy5nbGludC52MS5HZXREb2N1bWVudEdyYW50c1Jlc3BvbnNlIgaKtRgCCAESjgEKEVNldERvY3VtZW50R3JhbnRzEiIuZ2xpbnQudjEuU2V0RG9jdW1lbnRHcmFudHNSZXF1ZXN0GiMuZ2xpbnQudjEuU2V0RG9jdW1lbnRHcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuElsKDkRlbGV0ZURvY3VtZW50Eh8uZ2xpbnQudjEuRGVsZXRlRG9jdW1lbnRSZXF1ZXN0GiAuZ2xpbnQudjEuRGVsZXRlRG9jdW1lbnRSZXNwb25zZSIGirUYAggDEmEKEFJ1bkRvY3VtZW50Q2hhcnQSIS5nbGludC52MS5SdW5Eb2N1bWVudENoYXJ0UmVxdWVzdBoiLmdsaW50LnYxLlJ1bkRvY3VtZW50Q2hhcnRSZXNwb25zZSIGirUYAggBEmYKEVNob3dEb2N1bWVudENoYXJ0EiIuZ2xpbnQudjEuU2hvd0RvY3VtZW50Q2hhcnRSZXF1ZXN0GiMuZ2xpbnQudjEuU2hvd0RvY3VtZW50Q2hhcnRSZXNwb25zZSIIirUYBBgBCAESqQEKElN0YXJ0RG9jdW1lbnRJbWFnZRIjLmdsaW50LnYxLlN0YXJ0RG9jdW1lbnRJbWFnZVJlcXVlc3QaJC5nbGludC52MS5TdGFydERvY3VtZW50SW1hZ2VSZXNwb25zZSJIirUYRBJCQUkgYXBwcyBjYW4ndCBzZW5kIGEgZmlsZSB0byBhIGxpbms6IHRoZXkgdXNlIFVwbG9hZERvY3VtZW50SW1hZ2UuEqwBChNGaW5pc2hEb2N1bWVudEltYWdlEiQuZ2xpbnQudjEuRmluaXNoRG9jdW1lbnRJbWFnZVJlcXVlc3QaJS5nbGludC52MS5GaW5pc2hEb2N1bWVudEltYWdlUmVzcG9uc2UiSIq1GEQSQkFJIGFwcHMgY2FuJ3Qgc2VuZCBhIGZpbGUgdG8gYSBsaW5rOiB0aGV5IHVzZSBVcGxvYWREb2N1bWVudEltYWdlLhJqChNVcGxvYWREb2N1bWVudEltYWdlEiQuZ2xpbnQudjEuVXBsb2FkRG9jdW1lbnRJbWFnZVJlcXVlc3QaJS5nbGludC52MS5VcGxvYWREb2N1bWVudEltYWdlUmVzcG9uc2UiBoq1GAIIAkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_dashboard, file_glint_v1_filter, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_glint_v1_shown_chart, file_google_protobuf_timestamp]);
+  fileDesc("ChdnbGludC92MS9kb2N1bWVudC5wcm90bxIIZ2xpbnQudjEijwMKCERvY3VtZW50EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEgwKBHRhZ3MYBiADKAkSJwoGYmxvY2tzGAcgAygLMhcuZ2xpbnQudjEuRG9jdW1lbnRCbG9jaxIPCgd2ZXJzaW9uGAggASgDEhIKCmNyZWF0ZWRfYnkYCSABKAkSFAoMY3JlYXRlZF93aXRoGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnVwZGF0ZWRfYnkYDCABKAkSLgoKdXBkYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJgoGYWNjZXNzGA4gASgOMhYuZ2xpbnQudjEuRm9sZGVyQWNjZXNzEi0KDWZvbGRlcl9hY2Nlc3MYDyABKA4yFi5nbGludC52MS5Gb2xkZXJBY2Nlc3NKBAgFEAYiwQEKD0RvY3VtZW50U3VtbWFyeRIKCgJpZBgBIAEoCRIRCglmb2xkZXJfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRITCgtjaGFydF9jb3VudBgFIAEoBRISCgp1cGRhdGVkX2J5GAYgASgJEi4KCnVwZGF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2ltYWdlX2NvdW50GAggASgFIm8KDURvY3VtZW50SW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgR0YWdzGAQgAygJEicKBmJsb2NrcxgFIAMoCzIXLmdsaW50LnYxLkRvY3VtZW50QmxvY2tKBAgDEAQiIAoSR2V0RG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJImoKE0dldERvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5nbGludC52MS5Eb2N1bWVudBItCg1pbWFnZV91cGxvYWRzGAIgASgLMhYuZ2xpbnQudjEuSW1hZ2VVcGxvYWRzIkMKGVN0YXJ0RG9jdW1lbnRJbWFnZVJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEQoJZmlsZV9uYW1lGAIgASgJIkIKGlN0YXJ0RG9jdW1lbnRJbWFnZVJlc3BvbnNlEhAKCGltYWdlX2lkGAEgASgJEhIKCnVwbG9hZF91cmwYAiABKAkiQwoaRmluaXNoRG9jdW1lbnRJbWFnZVJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEAoIaW1hZ2VfaWQYAiABKAkiWwobRmluaXNoRG9jdW1lbnRJbWFnZVJlc3BvbnNlEiYKBWltYWdlGAEgASgLMhcuZ2xpbnQudjEuRG9jdW1lbnRJbWFnZRIUCgxoYXNfbG9jYXRpb24YAiABKAgiUgoaVXBsb2FkRG9jdW1lbnRJbWFnZVJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEQoJZmlsZV9uYW1lGAIgASgJEgwKBGRhdGEYAyABKAwiWwobVXBsb2FkRG9jdW1lbnRJbWFnZVJlc3BvbnNlEiYKBWltYWdlGAEgASgLMhcuZ2xpbnQudjEuRG9jdW1lbnRJbWFnZRIUCgxoYXNfbG9jYXRpb24YAiABKAgiUgoVQ3JlYXRlRG9jdW1lbnRSZXF1ZXN0EhEKCWZvbGRlcl9pZBgBIAEoCRImCgVpbnB1dBgCIAEoCzIXLmdsaW50LnYxLkRvY3VtZW50SW5wdXQiPgoWQ3JlYXRlRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmdsaW50LnYxLkRvY3VtZW50Im8KFVVwZGF0ZURvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDEiYKBWlucHV0GAMgASgLMhcuZ2xpbnQudjEuRG9jdW1lbnRJbnB1dBIRCglvdmVyd3JpdGUYBCABKAgiPgoWVXBkYXRlRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmdsaW50LnYxLkRvY3VtZW50IjEKFVJlbmFtZURvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIj4KFlJlbmFtZURvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5nbGludC52MS5Eb2N1bWVudCI0ChNNb3ZlRG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCWZvbGRlcl9pZBgCIAEoCSI8ChRNb3ZlRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmdsaW50LnYxLkRvY3VtZW50IiMKFURlbGV0ZURvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCSIYChZEZWxldGVEb2N1bWVudFJlc3BvbnNlIi8KGEdldERvY3VtZW50R3JhbnRzUmVxdWVzdBITCgtkb2N1bWVudF9pZBgBIAEoCSJDChlHZXREb2N1bWVudEdyYW50c1Jlc3BvbnNlEiYKB3NoYXJpbmcYASABKAsyFS5nbGludC52MS5JdGVtU2hhcmluZyJWChhTZXREb2N1bWVudEdyYW50c1JlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSJQoGZ3JhbnRzGAIgAygLMhUuZ2xpbnQudjEuRm9sZGVyR3JhbnQiGwoZU2V0RG9jdW1lbnRHcmFudHNSZXNwb25zZSKQAQoXUnVuRG9jdW1lbnRDaGFydFJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEAoIY2hhcnRfaWQYAiABKAkSNQoNY2hhcnRfZmlsdGVycxgDIAMoCzIeLmdsaW50LnYxLkRhc2hib2FyZEZpbHRlclZhbHVlEhcKD25vX2ZpeGVkX3ZhbHVlcxgEIAEoCCJ1ChhSdW5Eb2N1bWVudENoYXJ0UmVzcG9uc2USJwoGcmVzdWx0GAEgASgLMhUuZ2xpbnQudjEuUXVlcnlSZXN1bHRIABIlCgVlcnJvchgCIAEoCzIULmdsaW50LnYxLlF1ZXJ5RXJyb3JIAEIJCgdvdXRjb21lIpEBChhTaG93RG9jdW1lbnRDaGFydFJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSEAoIY2hhcnRfaWQYAiABKAkSNQoNY2hhcnRfZmlsdGVycxgDIAMoCzIeLmdsaW50LnYxLkRhc2hib2FyZEZpbHRlclZhbHVlEhcKD25vX2ZpeGVkX3ZhbHVlcxgEIAEoCCJ0ChlTaG93RG9jdW1lbnRDaGFydFJlc3BvbnNlEiUKBWNoYXJ0GAEgASgLMhQuZ2xpbnQudjEuU2hvd25DaGFydEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAQgkKB291dGNvbWUyuQsKD0RvY3VtZW50U2VydmljZRJSCgtHZXREb2N1bWVudBIcLmdsaW50LnYxLkdldERvY3VtZW50UmVxdWVzdBodLmdsaW50LnYxLkdldERvY3VtZW50UmVzcG9uc2UiBoq1GAIIARJbCg5DcmVhdGVEb2N1bWVudBIfLmdsaW50LnYxLkNyZWF0ZURvY3VtZW50UmVxdWVzdBogLmdsaW50LnYxLkNyZWF0ZURvY3VtZW50UmVzcG9uc2UiBoq1GAIIAhJbCg5VcGRhdGVEb2N1bWVudBIfLmdsaW50LnYxLlVwZGF0ZURvY3VtZW50UmVxdWVzdBogLmdsaW50LnYxLlVwZGF0ZURvY3VtZW50UmVzcG9uc2UiBoq1GAIIAxJbCg5SZW5hbWVEb2N1bWVudBIfLmdsaW50LnYxLlJlbmFtZURvY3VtZW50UmVxdWVzdBogLmdsaW50LnYxLlJlbmFtZURvY3VtZW50UmVzcG9uc2UiBoq1GAIIAxJVCgxNb3ZlRG9jdW1lbnQSHS5nbGludC52MS5Nb3ZlRG9jdW1lbnRSZXF1ZXN0Gh4uZ2xpbnQudjEuTW92ZURvY3VtZW50UmVzcG9uc2UiBoq1GAIIAxJkChFHZXREb2N1bWVudEdyYW50cxIiLmdsaW50LnYxLkdldERvY3VtZW50R3JhbnRzUmVxdWVzdBojLmdsaW50LnYxLkdldERvY3VtZW50R3JhbnRzUmVzcG9uc2UiBoq1GAIIARKOAQoRU2V0RG9jdW1lbnRHcmFudHMSIi5nbGludC52MS5TZXREb2N1bWVudEdyYW50c1JlcXVlc3QaIy5nbGludC52MS5TZXREb2N1bWVudEdyYW50c1Jlc3BvbnNlIjCKtRgsEipPbmx5IHBlb3BsZSBkZWNpZGUgd2hvIGhhcyBhY2Nlc3MgdG8gd2hhdC4SWwoORGVsZXRlRG9jdW1lbnQSHy5nbGludC52MS5EZWxldGVEb2N1bWVudFJlcXVlc3QaIC5nbGludC52MS5EZWxldGVEb2N1bWVudFJlc3BvbnNlIgaKtRgCCAMSYQoQUnVuRG9jdW1lbnRDaGFydBIhLmdsaW50LnYxLlJ1bkRvY3VtZW50Q2hhcnRSZXF1ZXN0GiIuZ2xpbnQudjEuUnVuRG9jdW1lbnRDaGFydFJlc3BvbnNlIgaKtRgCCAESZgoRU2hvd0RvY3VtZW50Q2hhcnQSIi5nbGludC52MS5TaG93RG9jdW1lbnRDaGFydFJlcXVlc3QaIy5nbGludC52MS5TaG93RG9jdW1lbnRDaGFydFJlc3BvbnNlIgiKtRgEGAEIARKpAQoSU3RhcnREb2N1bWVudEltYWdlEiMuZ2xpbnQudjEuU3RhcnREb2N1bWVudEltYWdlUmVxdWVzdBokLmdsaW50LnYxLlN0YXJ0RG9jdW1lbnRJbWFnZVJlc3BvbnNlIkiKtRhEEkJBSSBhcHBzIGNhbid0IHNlbmQgYSBmaWxlIHRvIGEgbGluazogdGhleSB1c2UgVXBsb2FkRG9jdW1lbnRJbWFnZS4SrAEKE0ZpbmlzaERvY3VtZW50SW1hZ2USJC5nbGludC52MS5GaW5pc2hEb2N1bWVudEltYWdlUmVxdWVzdBolLmdsaW50LnYxLkZpbmlzaERvY3VtZW50SW1hZ2VSZXNwb25zZSJIirUYRBJCQUkgYXBwcyBjYW4ndCBzZW5kIGEgZmlsZSB0byBhIGxpbms6IHRoZXkgdXNlIFVwbG9hZERvY3VtZW50SW1hZ2UuEmoKE1VwbG9hZERvY3VtZW50SW1hZ2USJC5nbGludC52MS5VcGxvYWREb2N1bWVudEltYWdlUmVxdWVzdBolLmdsaW50LnYxLlVwbG9hZERvY3VtZW50SW1hZ2VSZXNwb25zZSIGirUYAggCQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_dashboard_content, file_glint_v1_document_content, file_glint_v1_folder, file_glint_v1_mcp, file_glint_v1_query, file_glint_v1_shown_chart, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.Document
@@ -123,501 +123,6 @@ export const DocumentSchema: GenMessage<Document> = /*@__PURE__*/
   messageDesc(file_glint_v1_document, 0);
 
 /**
- * DocumentBlock is one part of a document's body.
- *
- * @generated from message glint.v1.DocumentBlock
- */
-export type DocumentBlock = Message<"glint.v1.DocumentBlock"> & {
-  /**
-   * None when it's new. One that isn't already the document's is replaced.
-   *
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from oneof glint.v1.DocumentBlock.content
-   */
-  content: {
-    /**
-     * @generated from field: glint.v1.DocumentText text = 2;
-     */
-    value: DocumentText;
-    case: "text";
-  } | {
-    /**
-     * @generated from field: glint.v1.FigureRow row = 3;
-     */
-    value: FigureRow;
-    case: "row";
-  } | {
-    /**
-     * @generated from field: glint.v1.LinkCard link = 4;
-     */
-    value: LinkCard;
-    case: "link";
-  } | {
-    /**
-     * @generated from field: glint.v1.DocumentTable table = 5;
-     */
-    value: DocumentTable;
-    case: "table";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message glint.v1.DocumentBlock.
- * Use `create(DocumentBlockSchema)` to create a new message.
- */
-export const DocumentBlockSchema: GenMessage<DocumentBlock> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 1);
-
-/**
- * DocumentText is text in a document.
- *
- * @generated from message glint.v1.DocumentText
- */
-export type DocumentText = Message<"glint.v1.DocumentText"> & {
-  /**
-   * GitHub's Markdown, at most 20,000 characters: headings, lists, checklists,
-   * code, quotes, and links. HTML and images aren't shown. "#" is the largest
-   * heading inside the document, one step below its name. A table here always
-   * has one header row and aligns whole columns: write a DocumentTable block
-   * instead for a header column, no header row, or cells aligned on their own.
-   *
-   * @generated from field: string markdown = 1;
-   */
-  markdown: string;
-};
-
-/**
- * Describes the message glint.v1.DocumentText.
- * Use `create(DocumentTextSchema)` to create a new message.
- */
-export const DocumentTextSchema: GenMessage<DocumentText> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 2);
-
-/**
- * DocumentTable is a table between a document's text, which counts toward
- * its 100,000 characters.
- *
- * @generated from message glint.v1.DocumentTable
- */
-export type DocumentTable = Message<"glint.v1.DocumentTable"> & {
-  /**
-   * Whether the first row is a header, drawn shaded.
-   *
-   * @generated from field: bool header_row = 1;
-   */
-  headerRow: boolean;
-
-  /**
-   * Whether the first column is a header, drawn shaded. Both can be.
-   *
-   * @generated from field: bool header_column = 2;
-   */
-  headerColumn: boolean;
-
-  /**
-   * From top to bottom: 1 to 100, each with the same number of cells, 1 to 20.
-   *
-   * @generated from field: repeated glint.v1.DocumentTableRow rows = 3;
-   */
-  rows: DocumentTableRow[];
-};
-
-/**
- * Describes the message glint.v1.DocumentTable.
- * Use `create(DocumentTableSchema)` to create a new message.
- */
-export const DocumentTableSchema: GenMessage<DocumentTable> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 3);
-
-/**
- * @generated from message glint.v1.DocumentTableRow
- */
-export type DocumentTableRow = Message<"glint.v1.DocumentTableRow"> & {
-  /**
-   * From left to right.
-   *
-   * @generated from field: repeated glint.v1.DocumentTableCell cells = 1;
-   */
-  cells: DocumentTableCell[];
-};
-
-/**
- * Describes the message glint.v1.DocumentTableRow.
- * Use `create(DocumentTableRowSchema)` to create a new message.
- */
-export const DocumentTableRowSchema: GenMessage<DocumentTableRow> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 4);
-
-/**
- * @generated from message glint.v1.DocumentTableCell
- */
-export type DocumentTableCell = Message<"glint.v1.DocumentTableCell"> & {
-  /**
-   * One line of Markdown, at most 2,000 characters: only bold, italic,
-   * strikethrough, code, and links are shown. Empty for an empty cell.
-   *
-   * @generated from field: string markdown = 1;
-   */
-  markdown: string;
-
-  /**
-   * @generated from field: glint.v1.TableAlign align = 2;
-   */
-  align: TableAlign;
-};
-
-/**
- * Describes the message glint.v1.DocumentTableCell.
- * Use `create(DocumentTableCellSchema)` to create a new message.
- */
-export const DocumentTableCellSchema: GenMessage<DocumentTableCell> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 5);
-
-/**
- * FigureRow is one or two figures side by side.
- *
- * @generated from message glint.v1.FigureRow
- */
-export type FigureRow = Message<"glint.v1.FigureRow"> & {
-  /**
-   * In pixels: 200 to 800, in steps of 40. 360 is usual. Unused by an image
-   * alone in its row.
-   *
-   * @generated from field: int32 height = 1;
-   */
-  height: number;
-
-  /**
-   * How much of the width the left figure takes when there are two, in
-   * twelfths: 3 to 9. 6 is half and half. Kept as it is with one figure.
-   *
-   * @generated from field: int32 split = 2;
-   */
-  split: number;
-
-  /**
-   * One or two, from left to right.
-   *
-   * @generated from field: repeated glint.v1.Figure figures = 3;
-   */
-  figures: Figure[];
-
-  /**
-   * Whether an image alone in the row is as wide as the row, not the text.
-   *
-   * @generated from field: bool wide = 4;
-   */
-  wide: boolean;
-};
-
-/**
- * Describes the message glint.v1.FigureRow.
- * Use `create(FigureRowSchema)` to create a new message.
- */
-export const FigureRowSchema: GenMessage<FigureRow> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 6);
-
-/**
- * Figure is what a row shows: a chart or an image.
- *
- * @generated from message glint.v1.Figure
- */
-export type Figure = Message<"glint.v1.Figure"> & {
-  /**
-   * @generated from oneof glint.v1.Figure.content
-   */
-  content: {
-    /**
-     * @generated from field: glint.v1.DocumentChart chart = 1;
-     */
-    value: DocumentChart;
-    case: "chart";
-  } | {
-    /**
-     * @generated from field: glint.v1.DocumentImage image = 2;
-     */
-    value: DocumentImage;
-    case: "image";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message glint.v1.Figure.
- * Use `create(FigureSchema)` to create a new message.
- */
-export const FigureSchema: GenMessage<Figure> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 7);
-
-/**
- * DocumentImage is a picture in a document, such as a screenshot.
- *
- * @generated from message glint.v1.DocumentImage
- */
-export type DocumentImage = Message<"glint.v1.DocumentImage"> & {
-  /**
-   * From UploadDocumentImage.
-   *
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * What it shows, for people who can't see it: at most 1,000 characters.
-   *
-   * @generated from field: string description = 2;
-   */
-  description: string;
-
-  /**
-   * As a chart's caption.
-   *
-   * @generated from field: string caption = 3;
-   */
-  caption: string;
-
-  /**
-   * These are ignored when saving. Its size, in pixels and bytes.
-   *
-   * @generated from field: int32 width = 4;
-   */
-  width: number;
-
-  /**
-   * @generated from field: int32 height = 5;
-   */
-  height: number;
-
-  /**
-   * @generated from field: int64 size = 6;
-   */
-  size: bigint;
-
-  /**
-   * Whether the description is still the file's name.
-   *
-   * @generated from field: bool named_by_file = 7;
-   */
-  namedByFile: boolean;
-};
-
-/**
- * Describes the message glint.v1.DocumentImage.
- * Use `create(DocumentImageSchema)` to create a new message.
- */
-export const DocumentImageSchema: GenMessage<DocumentImage> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 8);
-
-/**
- * @generated from message glint.v1.DocumentChart
- */
-export type DocumentChart = Message<"glint.v1.DocumentChart"> & {
-  /**
-   * A chart being added has no id. Ids that aren't the document's own are
-   * replaced, so a copy never shares one.
-   *
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: string title = 2;
-   */
-  title: string;
-
-  /**
-   * @generated from field: string description = 3;
-   */
-  description: string;
-
-  /**
-   * Under the chart: what it shows, in one paragraph of at most 1,000
-   * characters. Only bold, italic, code, and links are shown.
-   *
-   * @generated from field: string caption = 4;
-   */
-  caption: string;
-
-  /**
-   * Empty if its connection was deleted.
-   *
-   * @generated from field: string connection_id = 5;
-   */
-  connectionId: string;
-
-  /**
-   * Empty for Viewers, who never get a chart's SQL.
-   *
-   * @generated from field: string sql = 6;
-   */
-  sql: string;
-
-  /**
-   * The chart config as JSON, in any version from 1 to the latest.
-   *
-   * @generated from field: string config = 7;
-   */
-  config: string;
-
-  /**
-   * Names for conditions in its SQL whose values can change, as a saved
-   * chart's are. A copy of a saved chart keeps them.
-   *
-   * @generated from field: repeated glint.v1.ChartFilter filters = 8;
-   */
-  filters: ChartFilter[];
-
-  /**
-   * Values for its filters, each named by its filter_id, that the chart is
-   * always shown with. They're part of what the document says, and readers
-   * can't change them. A filter without one runs as its SQL says.
-   *
-   * @generated from field: repeated glint.v1.DashboardFilterValue fixed_values = 9;
-   */
-  fixedValues: DashboardFilterValue[];
-
-  /**
-   * Whether the caller can query its connection, and so change its SQL.
-   * Ignored when saving.
-   *
-   * @generated from field: bool can_query = 10;
-   */
-  canQuery: boolean;
-};
-
-/**
- * Describes the message glint.v1.DocumentChart.
- * Use `create(DocumentChartSchema)` to create a new message.
- */
-export const DocumentChartSchema: GenMessage<DocumentChart> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 9);
-
-/**
- * LinkCard points to a saved chart, a dashboard, or another document. A
- * dashboard or document shows as a card. A chart is shown whole, run as it's
- * saved now, to each reader who can open it: unlike a document chart, it
- * changes when its owner changes it, and it's gone when it's deleted.
- *
- * @generated from message glint.v1.LinkCard
- */
-export type LinkCard = Message<"glint.v1.LinkCard"> & {
-  /**
-   * @generated from field: glint.v1.LinkKind kind = 1;
-   */
-  kind: LinkKind;
-
-  /**
-   * The item's id. Empty when it was deleted.
-   *
-   * @generated from field: string target_id = 2;
-   */
-  targetId: string;
-
-  /**
-   * What the caller may see of the item. Filled in by the server, and
-   * ignored when saving.
-   *
-   * @generated from field: glint.v1.LinkTarget target = 3;
-   */
-  target?: LinkTarget | undefined;
-
-  /**
-   * For a chart: values for its filters, each named by its filter_id, that
-   * it's always shown with here, as a document chart's fixed values are.
-   * Readers can't change them. Empty for a caller who can't open the chart,
-   * and then kept as they are when the caller saves.
-   *
-   * @generated from field: repeated glint.v1.DashboardFilterValue fixed_values = 4;
-   */
-  fixedValues: DashboardFilterValue[];
-
-  /**
-   * As a chart's caption.
-   *
-   * @generated from field: string caption = 5;
-   */
-  caption: string;
-};
-
-/**
- * Describes the message glint.v1.LinkCard.
- * Use `create(LinkCardSchema)` to create a new message.
- */
-export const LinkCardSchema: GenMessage<LinkCard> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 10);
-
-/**
- * LinkTarget is a link card's item, as the caller may see it.
- *
- * @generated from message glint.v1.LinkTarget
- */
-export type LinkTarget = Message<"glint.v1.LinkTarget"> & {
-  /**
-   * @generated from field: glint.v1.LinkState state = 1;
-   */
-  state: LinkState;
-
-  /**
-   * The rest is empty unless the state is open.
-   *
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * @generated from field: string description = 3;
-   */
-  description: string;
-
-  /**
-   * Empty when the item was shared with the caller on its own.
-   *
-   * @generated from field: string folder_name = 4;
-   */
-  folderName: string;
-
-  /**
-   * A chart's type, such as "line".
-   *
-   * @generated from field: string chart_type = 5;
-   */
-  chartType: string;
-
-  /**
-   * A chart's config as JSON, in any version from 1 to the latest, to draw
-   * it with. Its SQL is never sent: RunChart runs it.
-   *
-   * @generated from field: string config = 6;
-   */
-  config: string;
-
-  /**
-   * A chart's filters, to name its fixed values and to choose them.
-   *
-   * @generated from field: repeated glint.v1.ChartFilter filters = 7;
-   */
-  filters: ChartFilter[];
-
-  /**
-   * A chart's database connection, for its time zone. Empty if it was
-   * deleted, and then the chart can't run.
-   *
-   * @generated from field: string connection_id = 8;
-   */
-  connectionId: string;
-};
-
-/**
- * Describes the message glint.v1.LinkTarget.
- * Use `create(LinkTargetSchema)` to create a new message.
- */
-export const LinkTargetSchema: GenMessage<LinkTarget> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 11);
-
-/**
  * What a folder shows about a document.
  *
  * @generated from message glint.v1.DocumentSummary
@@ -671,7 +176,7 @@ export type DocumentSummary = Message<"glint.v1.DocumentSummary"> & {
  * Use `create(DocumentSummarySchema)` to create a new message.
  */
 export const DocumentSummarySchema: GenMessage<DocumentSummary> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 12);
+  messageDesc(file_glint_v1_document, 1);
 
 /**
  * What a document holds, as saved by CreateDocument and UpdateDocument.
@@ -710,7 +215,7 @@ export type DocumentInput = Message<"glint.v1.DocumentInput"> & {
  * Use `create(DocumentInputSchema)` to create a new message.
  */
 export const DocumentInputSchema: GenMessage<DocumentInput> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 13);
+  messageDesc(file_glint_v1_document, 2);
 
 /**
  * @generated from message glint.v1.GetDocumentRequest
@@ -727,7 +232,7 @@ export type GetDocumentRequest = Message<"glint.v1.GetDocumentRequest"> & {
  * Use `create(GetDocumentRequestSchema)` to create a new message.
  */
 export const GetDocumentRequestSchema: GenMessage<GetDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 14);
+  messageDesc(file_glint_v1_document, 3);
 
 /**
  * @generated from message glint.v1.GetDocumentResponse
@@ -751,42 +256,15 @@ export type GetDocumentResponse = Message<"glint.v1.GetDocumentResponse"> & {
  * Use `create(GetDocumentResponseSchema)` to create a new message.
  */
 export const GetDocumentResponseSchema: GenMessage<GetDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 15);
-
-/**
- * ImageUploads says whether and how the website adds images.
- *
- * @generated from message glint.v1.ImageUploads
- */
-export type ImageUploads = Message<"glint.v1.ImageUploads"> & {
-  /**
-   * Whether Glint has an image bucket. Without one, documents have no images.
-   *
-   * @generated from field: bool available = 1;
-   */
-  available: boolean;
-
-  /**
-   * Whether images go through Glint, to POST /images, rather than straight
-   * to the bucket with StartDocumentImage. An Admin chooses in Settings.
-   *
-   * @generated from field: bool through_glint = 2;
-   */
-  throughGlint: boolean;
-};
-
-/**
- * Describes the message glint.v1.ImageUploads.
- * Use `create(ImageUploadsSchema)` to create a new message.
- */
-export const ImageUploadsSchema: GenMessage<ImageUploads> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 16);
+  messageDesc(file_glint_v1_document, 4);
 
 /**
  * @generated from message glint.v1.StartDocumentImageRequest
  */
 export type StartDocumentImageRequest = Message<"glint.v1.StartDocumentImageRequest"> & {
   /**
+   * Empty for an image going into a context entry's copy of a document.
+   *
    * @generated from field: string document_id = 1;
    */
   documentId: string;
@@ -805,7 +283,7 @@ export type StartDocumentImageRequest = Message<"glint.v1.StartDocumentImageRequ
  * Use `create(StartDocumentImageRequestSchema)` to create a new message.
  */
 export const StartDocumentImageRequestSchema: GenMessage<StartDocumentImageRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 17);
+  messageDesc(file_glint_v1_document, 5);
 
 /**
  * @generated from message glint.v1.StartDocumentImageResponse
@@ -829,13 +307,15 @@ export type StartDocumentImageResponse = Message<"glint.v1.StartDocumentImageRes
  * Use `create(StartDocumentImageResponseSchema)` to create a new message.
  */
 export const StartDocumentImageResponseSchema: GenMessage<StartDocumentImageResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 18);
+  messageDesc(file_glint_v1_document, 6);
 
 /**
  * @generated from message glint.v1.FinishDocumentImageRequest
  */
 export type FinishDocumentImageRequest = Message<"glint.v1.FinishDocumentImageRequest"> & {
   /**
+   * As it was started with.
+   *
    * @generated from field: string document_id = 1;
    */
   documentId: string;
@@ -851,7 +331,7 @@ export type FinishDocumentImageRequest = Message<"glint.v1.FinishDocumentImageRe
  * Use `create(FinishDocumentImageRequestSchema)` to create a new message.
  */
 export const FinishDocumentImageRequestSchema: GenMessage<FinishDocumentImageRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 19);
+  messageDesc(file_glint_v1_document, 7);
 
 /**
  * @generated from message glint.v1.FinishDocumentImageResponse
@@ -876,7 +356,7 @@ export type FinishDocumentImageResponse = Message<"glint.v1.FinishDocumentImageR
  * Use `create(FinishDocumentImageResponseSchema)` to create a new message.
  */
 export const FinishDocumentImageResponseSchema: GenMessage<FinishDocumentImageResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 20);
+  messageDesc(file_glint_v1_document, 8);
 
 /**
  * @generated from message glint.v1.UploadDocumentImageRequest
@@ -907,7 +387,7 @@ export type UploadDocumentImageRequest = Message<"glint.v1.UploadDocumentImageRe
  * Use `create(UploadDocumentImageRequestSchema)` to create a new message.
  */
 export const UploadDocumentImageRequestSchema: GenMessage<UploadDocumentImageRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 21);
+  messageDesc(file_glint_v1_document, 9);
 
 /**
  * @generated from message glint.v1.UploadDocumentImageResponse
@@ -929,7 +409,7 @@ export type UploadDocumentImageResponse = Message<"glint.v1.UploadDocumentImageR
  * Use `create(UploadDocumentImageResponseSchema)` to create a new message.
  */
 export const UploadDocumentImageResponseSchema: GenMessage<UploadDocumentImageResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 22);
+  messageDesc(file_glint_v1_document, 10);
 
 /**
  * @generated from message glint.v1.CreateDocumentRequest
@@ -951,7 +431,7 @@ export type CreateDocumentRequest = Message<"glint.v1.CreateDocumentRequest"> & 
  * Use `create(CreateDocumentRequestSchema)` to create a new message.
  */
 export const CreateDocumentRequestSchema: GenMessage<CreateDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 23);
+  messageDesc(file_glint_v1_document, 11);
 
 /**
  * @generated from message glint.v1.CreateDocumentResponse
@@ -968,7 +448,7 @@ export type CreateDocumentResponse = Message<"glint.v1.CreateDocumentResponse"> 
  * Use `create(CreateDocumentResponseSchema)` to create a new message.
  */
 export const CreateDocumentResponseSchema: GenMessage<CreateDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 24);
+  messageDesc(file_glint_v1_document, 12);
 
 /**
  * @generated from message glint.v1.UpdateDocumentRequest
@@ -1005,7 +485,7 @@ export type UpdateDocumentRequest = Message<"glint.v1.UpdateDocumentRequest"> & 
  * Use `create(UpdateDocumentRequestSchema)` to create a new message.
  */
 export const UpdateDocumentRequestSchema: GenMessage<UpdateDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 25);
+  messageDesc(file_glint_v1_document, 13);
 
 /**
  * @generated from message glint.v1.UpdateDocumentResponse
@@ -1022,7 +502,7 @@ export type UpdateDocumentResponse = Message<"glint.v1.UpdateDocumentResponse"> 
  * Use `create(UpdateDocumentResponseSchema)` to create a new message.
  */
 export const UpdateDocumentResponseSchema: GenMessage<UpdateDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 26);
+  messageDesc(file_glint_v1_document, 14);
 
 /**
  * @generated from message glint.v1.RenameDocumentRequest
@@ -1044,7 +524,7 @@ export type RenameDocumentRequest = Message<"glint.v1.RenameDocumentRequest"> & 
  * Use `create(RenameDocumentRequestSchema)` to create a new message.
  */
 export const RenameDocumentRequestSchema: GenMessage<RenameDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 27);
+  messageDesc(file_glint_v1_document, 15);
 
 /**
  * @generated from message glint.v1.RenameDocumentResponse
@@ -1061,7 +541,7 @@ export type RenameDocumentResponse = Message<"glint.v1.RenameDocumentResponse"> 
  * Use `create(RenameDocumentResponseSchema)` to create a new message.
  */
 export const RenameDocumentResponseSchema: GenMessage<RenameDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 28);
+  messageDesc(file_glint_v1_document, 16);
 
 /**
  * @generated from message glint.v1.MoveDocumentRequest
@@ -1083,7 +563,7 @@ export type MoveDocumentRequest = Message<"glint.v1.MoveDocumentRequest"> & {
  * Use `create(MoveDocumentRequestSchema)` to create a new message.
  */
 export const MoveDocumentRequestSchema: GenMessage<MoveDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 29);
+  messageDesc(file_glint_v1_document, 17);
 
 /**
  * @generated from message glint.v1.MoveDocumentResponse
@@ -1100,7 +580,7 @@ export type MoveDocumentResponse = Message<"glint.v1.MoveDocumentResponse"> & {
  * Use `create(MoveDocumentResponseSchema)` to create a new message.
  */
 export const MoveDocumentResponseSchema: GenMessage<MoveDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 30);
+  messageDesc(file_glint_v1_document, 18);
 
 /**
  * @generated from message glint.v1.DeleteDocumentRequest
@@ -1117,7 +597,7 @@ export type DeleteDocumentRequest = Message<"glint.v1.DeleteDocumentRequest"> & 
  * Use `create(DeleteDocumentRequestSchema)` to create a new message.
  */
 export const DeleteDocumentRequestSchema: GenMessage<DeleteDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 31);
+  messageDesc(file_glint_v1_document, 19);
 
 /**
  * @generated from message glint.v1.DeleteDocumentResponse
@@ -1130,7 +610,7 @@ export type DeleteDocumentResponse = Message<"glint.v1.DeleteDocumentResponse"> 
  * Use `create(DeleteDocumentResponseSchema)` to create a new message.
  */
 export const DeleteDocumentResponseSchema: GenMessage<DeleteDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 32);
+  messageDesc(file_glint_v1_document, 20);
 
 /**
  * @generated from message glint.v1.GetDocumentGrantsRequest
@@ -1147,7 +627,7 @@ export type GetDocumentGrantsRequest = Message<"glint.v1.GetDocumentGrantsReques
  * Use `create(GetDocumentGrantsRequestSchema)` to create a new message.
  */
 export const GetDocumentGrantsRequestSchema: GenMessage<GetDocumentGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 33);
+  messageDesc(file_glint_v1_document, 21);
 
 /**
  * @generated from message glint.v1.GetDocumentGrantsResponse
@@ -1164,7 +644,7 @@ export type GetDocumentGrantsResponse = Message<"glint.v1.GetDocumentGrantsRespo
  * Use `create(GetDocumentGrantsResponseSchema)` to create a new message.
  */
 export const GetDocumentGrantsResponseSchema: GenMessage<GetDocumentGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 34);
+  messageDesc(file_glint_v1_document, 22);
 
 /**
  * @generated from message glint.v1.SetDocumentGrantsRequest
@@ -1188,7 +668,7 @@ export type SetDocumentGrantsRequest = Message<"glint.v1.SetDocumentGrantsReques
  * Use `create(SetDocumentGrantsRequestSchema)` to create a new message.
  */
 export const SetDocumentGrantsRequestSchema: GenMessage<SetDocumentGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 35);
+  messageDesc(file_glint_v1_document, 23);
 
 /**
  * @generated from message glint.v1.SetDocumentGrantsResponse
@@ -1201,7 +681,7 @@ export type SetDocumentGrantsResponse = Message<"glint.v1.SetDocumentGrantsRespo
  * Use `create(SetDocumentGrantsResponseSchema)` to create a new message.
  */
 export const SetDocumentGrantsResponseSchema: GenMessage<SetDocumentGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 36);
+  messageDesc(file_glint_v1_document, 24);
 
 /**
  * @generated from message glint.v1.RunDocumentChartRequest
@@ -1240,7 +720,7 @@ export type RunDocumentChartRequest = Message<"glint.v1.RunDocumentChartRequest"
  * Use `create(RunDocumentChartRequestSchema)` to create a new message.
  */
 export const RunDocumentChartRequestSchema: GenMessage<RunDocumentChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 37);
+  messageDesc(file_glint_v1_document, 25);
 
 /**
  * @generated from message glint.v1.RunDocumentChartResponse
@@ -1269,7 +749,7 @@ export type RunDocumentChartResponse = Message<"glint.v1.RunDocumentChartRespons
  * Use `create(RunDocumentChartResponseSchema)` to create a new message.
  */
 export const RunDocumentChartResponseSchema: GenMessage<RunDocumentChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 38);
+  messageDesc(file_glint_v1_document, 26);
 
 /**
  * @generated from message glint.v1.ShowDocumentChartRequest
@@ -1305,7 +785,7 @@ export type ShowDocumentChartRequest = Message<"glint.v1.ShowDocumentChartReques
  * Use `create(ShowDocumentChartRequestSchema)` to create a new message.
  */
 export const ShowDocumentChartRequestSchema: GenMessage<ShowDocumentChartRequest> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 39);
+  messageDesc(file_glint_v1_document, 27);
 
 /**
  * @generated from message glint.v1.ShowDocumentChartResponse
@@ -1334,108 +814,7 @@ export type ShowDocumentChartResponse = Message<"glint.v1.ShowDocumentChartRespo
  * Use `create(ShowDocumentChartResponseSchema)` to create a new message.
  */
 export const ShowDocumentChartResponseSchema: GenMessage<ShowDocumentChartResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_document, 40);
-
-/**
- * TableAlign is how a table cell's text lines up.
- *
- * @generated from enum glint.v1.TableAlign
- */
-export enum TableAlign {
-  /**
-   * On the left, as TABLE_ALIGN_LEFT.
-   *
-   * @generated from enum value: TABLE_ALIGN_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: TABLE_ALIGN_LEFT = 1;
-   */
-  LEFT = 1,
-
-  /**
-   * @generated from enum value: TABLE_ALIGN_CENTER = 2;
-   */
-  CENTER = 2,
-
-  /**
-   * @generated from enum value: TABLE_ALIGN_RIGHT = 3;
-   */
-  RIGHT = 3,
-}
-
-/**
- * Describes the enum glint.v1.TableAlign.
- */
-export const TableAlignSchema: GenEnum<TableAlign> = /*@__PURE__*/
-  enumDesc(file_glint_v1_document, 0);
-
-/**
- * @generated from enum glint.v1.LinkKind
- */
-export enum LinkKind {
-  /**
-   * @generated from enum value: LINK_KIND_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: LINK_KIND_CHART = 1;
-   */
-  CHART = 1,
-
-  /**
-   * @generated from enum value: LINK_KIND_DASHBOARD = 2;
-   */
-  DASHBOARD = 2,
-
-  /**
-   * @generated from enum value: LINK_KIND_DOCUMENT = 3;
-   */
-  DOCUMENT = 3,
-}
-
-/**
- * Describes the enum glint.v1.LinkKind.
- */
-export const LinkKindSchema: GenEnum<LinkKind> = /*@__PURE__*/
-  enumDesc(file_glint_v1_document, 1);
-
-/**
- * @generated from enum glint.v1.LinkState
- */
-export enum LinkState {
-  /**
-   * @generated from enum value: LINK_STATE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The caller can open it.
-   *
-   * @generated from enum value: LINK_STATE_OPEN = 1;
-   */
-  OPEN = 1,
-
-  /**
-   * It exists, but the caller can't open it.
-   *
-   * @generated from enum value: LINK_STATE_NO_ACCESS = 2;
-   */
-  NO_ACCESS = 2,
-
-  /**
-   * @generated from enum value: LINK_STATE_DELETED = 3;
-   */
-  DELETED = 3,
-}
-
-/**
- * Describes the enum glint.v1.LinkState.
- */
-export const LinkStateSchema: GenEnum<LinkState> = /*@__PURE__*/
-  enumDesc(file_glint_v1_document, 2);
+  messageDesc(file_glint_v1_document, 28);
 
 /**
  * DocumentService keeps documents: write-ups with a title, a description, and

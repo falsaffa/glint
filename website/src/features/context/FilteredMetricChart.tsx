@@ -23,8 +23,11 @@ export function writeConnectionToAddress(connectionId: string) {
   window.history.replaceState(window.history.state, '', url);
 }
 
-/** A metric's chart with its filters above it. Their values are in the address, as an AI app's link has them. */
-export function FilteredMetricChart({ chart }: { chart: ContextChart }) {
+/** What the page needs of a metric's chart, or of one that's attached to an entry. */
+type Shown = Pick<ContextChart, 'connectionId' | 'sql' | 'config' | 'filters'>;
+
+/** A metric's or an attached chart with its filters above it. Their values are in the address, as an AI app's link has them. */
+export function FilteredMetricChart({ chart }: { chart: Shown }) {
   const { connectionId, sql, config } = chart;
   const list = useMemo(() => filtersFrom(chart.filters), [chart]);
   const [values, setValues] = useState<Record<string, FilterChoice>>(() => {
@@ -87,7 +90,7 @@ export function FilteredMetricChart({ chart }: { chart: ContextChart }) {
 }
 
 interface MetricFilterProps {
-  chart: ContextChart;
+  chart: Shown;
   filter: ChartFilter;
   value: FilterChoice | null;
   /** Null until they're found. */

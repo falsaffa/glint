@@ -1,5 +1,5 @@
 import { useAppDispatch } from '../../store';
-import { PickChartDialog } from '../folders/PickChartDialog';
+import { PickItemDialog } from '../folders/PickItemDialog';
 import { copySavedChart } from './dashboardSlice';
 import type { GridBox } from './layout';
 
@@ -11,7 +11,8 @@ import type { GridBox } from './layout';
 export function CopyChartDialog({ box, onClose }: { box: GridBox | null; onClose: () => void }) {
   const dispatch = useAppDispatch();
   return (
-    <PickChartDialog
+    <PickItemDialog
+      kind="chart"
       title="Copy a saved chart"
       about="The dashboard gets its own copy, with its filters. Changing it won’t change the saved chart."
       onPick={async (chartId) => {

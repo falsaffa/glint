@@ -39,7 +39,8 @@ var typesFromProto = map[glintv1.ContextType]Type{
 // check tidies and checks what someone wants to save, and runs its SQL. old is
 // what's saved now, whose unchanged SQL isn't run again: a database that's
 // down shouldn't stop someone from correcting a meaning. What old has for
-// connections that they can't query, which they never saw, stays.
+// connections that they can't query, which they never saw, stays. Its
+// attachments have to be read in full.
 func (s *Service) check(ctx context.Context, v viewer, in *glintv1.ContextInput, old Content) (Content, error) {
 	c := Content{Type: typesFromProto[in.GetType()], Everywhere: in.GetEverywhere()}
 	if c.Type == "" {
@@ -146,7 +147,8 @@ func (s *Service) check(ctx context.Context, v viewer, in *glintv1.ContextInput,
 	}
 	c.Segments, c.Charts, c.Tables = append(c.Segments, kept.Segments...), append(c.Charts, kept.Charts...), append(c.Tables, kept.Tables...)
 	c.sort()
-	return c, nil
+	c.Attachments, err = s.checkAttachments(ctx, v, in.Attachments, old.Attachments)
+	return c, err
 }
 
 // unseen is what old has for connections that the user can't query, as far as

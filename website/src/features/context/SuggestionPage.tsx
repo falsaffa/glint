@@ -100,7 +100,12 @@ export function SuggestionPage() {
           This compares it with what it says now. Approving replaces that with what was suggested.
         </Callout>
       )}
-      <Compare now={waits || removes ? entry?.entry : undefined} next={input} names={namesOf(connections)} />
+      <Compare
+        now={waits || removes ? entry?.entry : undefined}
+        next={input}
+        names={namesOf(connections)}
+        holders={{ now: { contextId: entry?.id ?? '' }, next: { suggestionId } }}
+      />
       {moreHidden && (
         <Text size="sm" c="dimmed">
           It has more, for databases that you can’t query.
@@ -224,7 +229,7 @@ function AffectedCharts({ suggestionId }: { suggestionId: string }) {
               {chart.name || 'An untitled chart'}
             </Anchor>
             {chart.dashboard && ` on ${chart.dashboard}`}
-            {chart.where.case === 'contextId' && ', a metric'}
+            {chart.attachedTo ? `, attached to ${chart.attachedTo}` : chart.where.case === 'contextId' && ', a metric'}
           </List.Item>
         ))}
         {hidden > 0 && (

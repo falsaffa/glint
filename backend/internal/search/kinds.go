@@ -124,6 +124,8 @@ var notSearched = map[string]string{
 	"audit_sql":              "the audit log, read in Settings by admins only",
 	"bookmarks":              "each user's own list of things search already finds",
 	"chart_grants":           "who may see what, which is managed by sharing",
+	"context_attachments":    "examples kept with an entry, which search finds",
+	"context_images":         "which images an entry's documents have",
 	"context_charts":         "how a metric is worked out, for whoever can query its connection",
 	"context_connections":    "where context applies",
 	"context_lookups":        "words nobody has defined, which the Context page lists for admins",

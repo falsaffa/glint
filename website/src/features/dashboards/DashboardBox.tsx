@@ -28,12 +28,15 @@ export function openConfig(json: string): Checked<ChartConfig> {
 interface Props {
   chart: DashboardChart;
   run: ChartRun | undefined;
+  /** Why the user doesn't get to see it, in its place. */
+  hidden?: string;
   /** Where its title goes, to open it in the chart editor, outside edit mode. */
   to?: string;
   /** In edit mode: the handles that move and resize it, and what its buttons do. */
   editing?: {
     handles: Handles | null;
-    onEdit: () => void;
+    /** None if the user can't change it. */
+    onEdit?: () => void;
     onDuplicate: () => void;
     /** Why it can't be duplicated, if it can't. */
     duplicateBlocked: string | null;
@@ -44,7 +47,7 @@ interface Props {
 }
 
 /** One chart on a dashboard: its title, its description, and the chart, or why it isn't there. */
-export function DashboardBox({ chart, run, to, editing }: Props) {
+export function DashboardBox({ chart, run, hidden, to, editing }: Props) {
   const handles = editing?.handles;
   const config = useMemo(() => openConfig(chart.config), [chart.config]);
   return (
@@ -90,17 +93,19 @@ export function DashboardBox({ chart, run, to, editing }: Props) {
         </Text>
         {editing && (
           <Group gap={2} wrap="nowrap">
-            <Tooltip label="Edit chart" withinPortal>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="sm"
-                aria-label={`Edit ${chart.title}`}
-                onClick={editing.onEdit}
-              >
-                <PencilIcon size={14} />
-              </ActionIcon>
-            </Tooltip>
+            {editing.onEdit && (
+              <Tooltip label="Edit chart" withinPortal>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  aria-label={`Edit ${chart.title}`}
+                  onClick={editing.onEdit}
+                >
+                  <PencilIcon size={14} />
+                </ActionIcon>
+              </Tooltip>
+            )}
             <Tooltip label={editing.duplicateBlocked ?? 'Duplicate'} withinPortal>
               <ActionIcon
                 variant="subtle"
@@ -143,13 +148,21 @@ export function DashboardBox({ chart, run, to, editing }: Props) {
       {/* The chart takes the rest of the box, whatever the box's size. */}
       <Box pos="relative" flex={1} mt="xs" mih={0}>
         <Box pos="absolute" inset={0}>
-          <ChartBody
-            title={chart.title}
-            config={config}
-            run={run}
-            connectionId={chart.connectionId}
-            noDatabase="This chart’s database connection was deleted. Edit the dashboard to choose another."
-          />
+          {hidden ? (
+            <Center h="100%">
+              <Text size="sm" c="dimmed" ta="center">
+                {hidden}
+              </Text>
+            </Center>
+          ) : (
+            <ChartBody
+              title={chart.title}
+              config={config}
+              run={run}
+              connectionId={chart.connectionId}
+              noDatabase="This chart’s database connection was deleted. Edit the dashboard to choose another."
+            />
+          )}
         </Box>
       </Box>
       {handles && (

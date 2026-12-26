@@ -75,12 +75,12 @@ var linkKinds = map[string]access.Kind{LinkChart: access.Chart, LinkDashboard: a
 
 // Block is one part of a document's body. Only the fields of its kind are set.
 type Block struct {
-	ID       string // empty in an input for a new block
-	Kind     string
-	Markdown string
-	Row      Row
-	Link     Link
-	Table    Table
+	ID       string `json:"id"` // empty in an input for a new block
+	Kind     string `json:"kind"`
+	Markdown string `json:"markdown,omitempty"`
+	Row      Row    `json:"row,omitzero"`
+	Link     Link   `json:"link,omitzero"`
+	Table    Table  `json:"table,omitzero"`
 }
 
 // Table is a table between a document's text, as table_content keeps it.
@@ -101,43 +101,44 @@ type TableCell struct {
 
 // Row is one or two figures side by side.
 type Row struct {
-	Height  int32 // in pixels
-	Split   int32 // the left figure's share of the width, in twelfths
-	Figures []Figure
+	Height  int32    `json:"height"` // in pixels
+	Split   int32    `json:"split"`  // the left figure's share of the width, in twelfths
+	Figures []Figure `json:"figures"`
 	// Wide has an image alone in the row take the row's whole width.
-	Wide bool
+	Wide bool `json:"wide,omitempty"`
 }
 
 // Figure is what a row shows: a chart or an image, never both.
 type Figure struct {
-	Chart *Chart
-	Image *Image
+	Chart *Chart `json:"chart,omitempty"`
+	Image *Image `json:"image,omitempty"`
 }
 
 // Image is a picture saved into a document. Its bytes are in the image
 // bucket, and what's known about it in document_images, through
 // internal/images.
 type Image struct {
-	ID          string
-	Description string
-	Caption     string
-	// Ignored when saving: the upload set them.
-	Width, Height int32
-	Size          int64
-	FileName      string
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	Caption     string `json:"caption"`
+	// These are ignored when saving: the upload set them.
+	Width    int32  `json:"width"`
+	Height   int32  `json:"height"`
+	Size     int64  `json:"size"`
+	FileName string `json:"fileName"`
 }
 
 // Chart is a chart that belongs to one document.
 type Chart struct {
-	ID           string // empty in an input for a new chart
-	Title        string
-	Description  string
-	Caption      string
-	ConnectionID string // empty if it was deleted
-	SQL          string
-	Config       string // JSON
-	Filters      []charts.Filter
-	FixedValues  []FixedValue
+	ID           string          `json:"id"` // empty in an input for a new chart
+	Title        string          `json:"title,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	Caption      string          `json:"caption,omitempty"`
+	ConnectionID string          `json:"connectionId,omitempty"` // empty if it was deleted
+	SQL          string          `json:"sql,omitempty"`
+	Config       string          `json:"config,omitempty"` // JSON
+	Filters      []charts.Filter `json:"filters,omitempty"`
+	FixedValues  []FixedValue    `json:"fixedValues,omitempty"`
 }
 
 // FixedValue is a value for one of a chart's filters, kept with the document.
@@ -150,11 +151,11 @@ type FixedValue struct {
 
 // Link is what a link card points to. TargetID is empty once the item is deleted.
 type Link struct {
-	Kind     string
-	TargetID string
+	Kind     string `json:"kind"`
+	TargetID string `json:"targetId"`
 	// For a chart: the values it's shown with, as a document chart's are.
-	FixedValues []FixedValue
-	Caption     string
+	FixedValues []FixedValue `json:"fixedValues,omitempty"`
+	Caption     string       `json:"caption,omitempty"`
 }
 
 // pointsTo is what a link points to, without the values it's shown with.
@@ -590,7 +591,8 @@ func writeBody(ctx context.Context, tx pgx.Tx, userID, documentID string, ownBlo
 					placing[batch.Len()] = true
 					batch.Queue(`
 						UPDATE document_images SET document_id = $2, block_id = $3, slot = $4, description = $5, caption = $6
-						WHERE id = $1 AND (document_id = $2 OR document_id IS NULL AND uploaded_by = $7)
+						WHERE id = $1 AND (document_id = $2 OR document_id IS NULL AND uploaded_by = $7
+							AND NOT EXISTS (SELECT FROM context_images c WHERE c.image_id = document_images.id))
 							AND content_type IS NOT NULL AND marked_at IS NULL`,
 						f.Image.ID, documentID, id, slot, f.Image.Description, f.Image.Caption, userID)
 				}

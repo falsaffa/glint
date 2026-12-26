@@ -22,6 +22,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
@@ -124,6 +125,8 @@ type Content struct {
 	Charts      []Chart   `json:"charts,omitempty"`
 	// Tables are those a note names, a segment's, or those a metric's SQL reads.
 	Tables []Table `json:"tables,omitempty"`
+	// Attachments are in the order that people put them in.
+	Attachments []Attachment `json:"attachments,omitempty"`
 }
 
 // names are all the names it goes by.
@@ -242,7 +245,8 @@ type Store struct {
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 
-// List returns every entry that someone can read, by name.
+// List returns every entry that someone can read, by name. Neither it nor Get
+// reads what attachments hold, which fill does.
 func (s *Store) List(ctx context.Context, by Reader) ([]Entry, error) { return s.read(ctx, by, nil) }
 
 // Get returns the entries with these IDs that someone can read, in that order.
@@ -382,7 +386,59 @@ func load(ctx context.Context, q access.Querier, by Reader, ids []string) ([]Ent
 			}
 			return nil
 		})
+	if err != nil {
+		return nil, err
+	}
+	var a Attachment
+	err = each(`
+		SELECT entry_id::text, id::text, kind, name, description, titles, connection_ids, fingerprint FROM context_attachments
+		WHERE $1::uuid[] IS NULL OR entry_id = ANY($1::uuid[]) ORDER BY entry_id, position`,
+		&id, []any{&a.ID, &a.Kind, &a.Name, &a.Description, &a.Titles, &a.Connections, &a.Fingerprint}, func(e *Entry) error {
+			next := a
+			next.Titles, next.Connections = slices.Clone(a.Titles), slices.Clone(a.Connections)
+			e.Attachments = append(e.Attachments, next)
+			return nil
+		})
 	return list, err
+}
+
+// fill reads what an entry's attachments hold, which saving it again needs. It
+// says ErrConflict if they were changed since the entry was read.
+func (s *Store) fill(ctx context.Context, e *Entry) error {
+	if len(e.Attachments) == 0 {
+		return nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id::text, fingerprint, content FROM context_attachments WHERE entry_id = $1`, e.ID)
+	if err != nil {
+		return err
+	}
+	var (
+		id, fingerprint string
+		content         []byte
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&id, &fingerprint, &content}, func() error {
+		for i := range e.Attachments {
+			if a := &e.Attachments[i]; a.ID == id && a.Fingerprint == fingerprint {
+				a.Holds = &Held{}
+				return json.Unmarshal(content, a.Holds)
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(e.Attachments, func(a Attachment) bool { return a.Holds == nil }) {
+		return ErrConflict
+	}
+	return nil
+}
+
+// withoutHeld is SQL for an entry's content as JSON, without what its
+// attachments hold, which can be large.
+func withoutHeld(column string) string {
+	return `CASE WHEN ` + column + ` ? 'attachments' THEN jsonb_set(` + column + `, '{attachments}',
+		(SELECT jsonb_agg(a.one - 'content' ORDER BY a.at) FROM jsonb_array_elements(` + column + `->'attachments') WITH ORDINALITY a (one, at)))
+		ELSE ` + column + ` END`
 }
 
 // Create adds an entry, and returns its ID. from is someone's own entry that it
@@ -494,7 +550,7 @@ func update(ctx context.Context, tx pgx.Tx, by saving, id string, version int64,
 		WHERE id = $1`, id, c.Type, c.Name, notNil(c.OtherNames), c.Meaning, c.Everywhere, by.userID, by.savedAs()); err != nil {
 		return err
 	}
-	for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables"} {
+	for _, table := range []string{"context_connections", "context_segments", "context_charts", "context_tables", "context_attachments"} {
 		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE entry_id = $1`, id); err != nil {
 			return err
 		}
@@ -573,6 +629,22 @@ func write(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, 
 	for _, t := range c.Tables {
 		batch.Queue(`INSERT INTO context_tables (entry_id, connection_id, schema_name, table_name) VALUES ($1, $2, $3, $4)`,
 			id, t.ConnectionID, t.Schema, t.Name)
+	}
+	for i, a := range c.Attachments {
+		if a.Holds == nil {
+			return errors.New("an attachment was saved without being read in full")
+		}
+		held, err := json.Marshal(a.Holds)
+		if err != nil {
+			return err
+		}
+		batch.Queue(`
+			INSERT INTO context_attachments (entry_id, position, id, kind, name, description, titles, connection_ids, fingerprint, content)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)`,
+			id, i, a.ID, a.Kind, a.Name, a.Description, notNil(a.Titles), notNil(a.Connections), a.Fingerprint, string(held))
+	}
+	if err := images.Keep(ctx, tx, id, "", c.imageIDs()); err != nil {
+		return err
 	}
 	batch.Queue(`
 		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app, approved_app)
@@ -680,10 +752,11 @@ func (s *Store) Delete(ctx context.Context, by saving, id string) error {
 	})
 }
 
-// Versions returns an entry's history, the latest first.
+// Versions returns an entry's history, the latest first, without what
+// attachments hold.
 func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app, v.approved_app, v.event
+		SELECT v.version, `+withoutHeld("v.content")+`, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app, v.approved_app, v.event
 		FROM context_versions v LEFT JOIN users u ON u.id = v.saved_by LEFT JOIN users o ON o.id = v.suggested_by
 		WHERE v.entry_id = $1 ORDER BY v.version DESC`, id)
 	if err != nil {

@@ -200,8 +200,6 @@ func run(ctx context.Context) error {
 	}()
 	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits, Kept: connections.NewKept(cfg.CacheBytes)}
 	background.Go(func() { conns.Kept.KeepClean(syncCtx) })
-	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: cfg.BaseURL}
-	conns.Context = definitions
 
 	identityProviders := idp.NewStore(pool, box)
 	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, identityProviders)
@@ -222,12 +220,18 @@ func run(ctx context.Context) error {
 	admin.Images = pictures
 	background.Go(func() { pictures.KeepClean(syncCtx) })
 	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool, auditWriter)
+	dashboardStore, documentStore := dashboards.NewStore(pool, auditWriter), documents.NewStore(pool, auditWriter)
+	definitions := &contexts.Service{
+		Store: contexts.NewStore(pool), Connections: conns, BaseURL: cfg.BaseURL,
+		Charts: chartStore, Dashboards: dashboardStore, Documents: documentStore, Images: pictures,
+	}
+	conns.Context = definitions
 	services := server.Services{
 		Connections:       conns,
 		Folders:           &folders.Service{Store: folderStore},
 		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL, Context: definitions},
-		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL},
-		Documents:         &documents.Service{Store: documents.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL, Images: pictures},
+		Dashboards:        &dashboards.Service{Store: dashboardStore, Runner: conns, BaseURL: cfg.BaseURL},
+		Documents:         &documents.Service{Store: documentStore, Runner: conns, BaseURL: cfg.BaseURL, Images: pictures},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		Email:             &email.Service{Mailer: mailer, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),

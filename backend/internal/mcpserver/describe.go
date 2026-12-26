@@ -105,7 +105,7 @@ func (c comments) describeMessage(message protoreflect.MessageDescriptor, input 
 	properties := schema{}
 	for i := range message.Fields().Len() {
 		field := message.Fields().Get(i)
-		if input && serverFills(field) {
+		if input && serverFills(field) || notFromApps(field) {
 			continue
 		}
 		value := c.valueSchema(field, pointToFilterValues)
@@ -185,13 +185,21 @@ func (c comments) valueSchema(field protoreflect.FieldDescriptor, pointToFilterV
 func names(fields protoreflect.FieldDescriptors) string {
 	var out []string
 	for i := range fields.Len() {
-		out = append(out, string(fields.Get(i).Name()))
+		if !notFromApps(fields.Get(i)) {
+			out = append(out, string(fields.Get(i).Name()))
+		}
 	}
 	return strings.Join(out, ", ")
 }
 
 func serverFills(field protoreflect.FieldDescriptor) bool {
 	marked, _ := proto.GetExtension(field.Options(), glintv1.E_ServerFills).(bool)
+	return marked
+}
+
+// notFromApps says whether tools don't take a field, though the API does.
+func notFromApps(field protoreflect.FieldDescriptor) bool {
+	marked, _ := proto.GetExtension(field.Options(), glintv1.E_NotFromApps).(bool)
 	return marked
 }
 

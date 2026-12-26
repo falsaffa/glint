@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { dashboardClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import type { DashboardChart } from '../../gen/glint/v1/dashboard_pb';
+import type { DashboardChart } from '../../gen/glint/v1/dashboard_content_pb';
 import { openConfig } from '../dashboards/DashboardBox';
 import { FolderItems } from '../folders/FolderItems';
 import { chartKind } from '../folders/useCharts';
@@ -31,10 +31,13 @@ const titles: Record<CopyFrom, string> = {
  */
 export function CopyChartDialog({
   from,
+  canLink = true,
   onCopy,
   onClose,
 }: {
   from: CopyFrom;
+  /** Whether a chart can be linked to instead. */
+  canLink?: boolean;
   onCopy: (chart: DocumentChart) => void;
   onClose: () => void;
 }) {
@@ -83,7 +86,7 @@ export function CopyChartDialog({
       <Stack>
         <Text size="sm" c="dimmed">
           The document gets its own copy, with its filters. It won’t change when the original does, and stays if the
-          original is deleted. To show a chart as it is now instead, link to it.
+          original is deleted.{canLink && ' To show a chart as it is now instead, link to it.'}
         </Text>
         {failure && <Callout kind="error">{failure}</Callout>}
         {from === 'chart' ? (

@@ -441,6 +441,11 @@ function EntryRow({ entry, names, showOwner }: { entry: ContextSummary; names: C
             {entry.type === ContextType.METRIC ? 'Charts' : 'Conditions'} for {sqlFor}
           </Text>
         )}
+        {entry.attachments > 0 && (
+          <Text size="xs" c="dimmed">
+            {entry.attachments} attached
+          </Text>
+        )}
       </Table.Td>
       <Table.Td visibleFrom="sm">
         <Text size="sm" c="dimmed">

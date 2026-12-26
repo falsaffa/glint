@@ -123,8 +123,8 @@ func readStartsAs(v *glintv1.FilterValue, name string, kind filters.Kind) (json.
 	return data, err
 }
 
-// filtersToProto writes a dashboard's filters for the API.
-func filtersToProto(list []Filter) []*glintv1.DashboardFilter {
+// FiltersToProto writes a dashboard's filters for the API.
+func FiltersToProto(list []Filter) []*glintv1.DashboardFilter {
 	var out []*glintv1.DashboardFilter
 	for _, f := range list {
 		p := &glintv1.DashboardFilter{Id: f.ID, Name: f.Name, Kind: connections.KindToProto[f.Kind]}

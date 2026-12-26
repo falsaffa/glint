@@ -25,6 +25,7 @@ import { Callout } from '../../components/Callout';
 import { ContextEvent, ContextStatus, ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
+import { AttachedList } from './AttachedList';
 import { CountRows } from './CountRows';
 import {
   changesFrom,
@@ -206,6 +207,7 @@ export function ContextEntryPage() {
           It has more, for databases that you can’t query.
         </Text>
       )}
+      <AttachedList attachments={content.attachments} holder={{ contextId: entry.id }} />
       <History versions={versions} personal={personal} />
       {archiving && canChange && <ArchiveDialog entry={entry} onClose={() => setArchiving(false)} />}
       {archiving && !canChange && <SuggestArchivingDialog entry={entry} onClose={() => setArchiving(false)} />}

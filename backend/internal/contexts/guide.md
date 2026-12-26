@@ -10,6 +10,7 @@ Set up Glint's context for this organization, from the charts and dashboards tha
    - A metric for how a number is worked out, such as Sales, with a copy of the chart it came from: its SQL, config, and filters. Prefer a bar or line chart by date, with one date filter. Say whether its periods add up.
    - A glossary entry for a word that has no SQL.
    - A note for anything else that someone writing SQL has to know, such as amounts in cents.
+   Attach charts, dashboards, or documents that show what an entry means, if I say they would help. Each becomes a copy, so nothing that happens to the original changes it.
    For each, ask me if it's true everywhere or only of some connections, unless that's clear.
 7. Show me the drafts in plain words, and change them until I agree.
 8. Save each with suggest_context. In the reason, name the charts it came from, and what I said. Then give me the links: an admin approves each one, in Glint or through an app that may, and nothing changes before that.

@@ -421,3 +421,49 @@ test('an AI app adds an image to a document, then saves the document with it', a
   expect(refused.isError).toBe(true);
   expect(refused.content[0]!.text).toMatch(/SVG images aren.t accepted/);
 });
+
+test('an entry’s copy of a document has images of its own, for whoever can read the entry', async ({
+  page,
+  viewerPage,
+  data,
+  request,
+}) => {
+  await travel(request, 'through Glint');
+  const document = await makeDocument(request, data, 'Pictures');
+  const shop = await upload(request, document.id, png('shop.png', 300, 200));
+  await call(request, 'DocumentService/UpdateDocument', {
+    id: document.id,
+    version: 1,
+    input: { name: 'Pictures', blocks: [{ text: { markdown: 'Start' } }, imageRow({ id: shop.id, description: 'Our shop' })] },
+  });
+  const word = madeUpWord();
+  await page.goto('/context/new');
+  await page.getByText('Note', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Note' }).fill('What our shops look like.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  await page.getByRole('button', { name: 'Attach a document' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Attach a document' });
+  await dialog.getByText(data.folder.name).click();
+  await dialog.getByRole('button', { name: 'Pictures' }).click();
+
+  // Another image goes in before the entry is saved.
+  await page.getByRole('button', { name: 'Edit document Pictures' }).click();
+  await expect.poll(() => loaded(page.getByRole('img', { name: 'Our shop' }))).toBe(true);
+  await page.getByText('Start', { exact: true }).click();
+  await page.keyboard.press('End');
+  await pick(page, png('sign.png', 120, 80));
+  await expect.poll(() => loaded(page.getByRole('img', { name: 'sign' }))).toBe(true);
+  await page.getByRole('button', { name: 'Use this document' }).click();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+
+  // The original's images go with it, and the entry's stay, for people who couldn't open the original too.
+  await call(request, 'DocumentService/DeleteDocument', { id: document.id });
+  expect((await request.get(`${glintURL}/images/${shop.id}`)).status()).toBe(404);
+  await viewerPage.goto(page.url());
+  await viewerPage.getByRole('link', { name: 'Pictures' }).click();
+  for (const name of ['Our shop', 'sign']) {
+    await expect.poll(() => loaded(viewerPage.getByRole('img', { name }))).toBe(true);
+  }
+});

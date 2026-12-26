@@ -33,7 +33,7 @@ import { fromContent, markdownIO, toContent } from './blocks';
 import { ImageItem, LinkView, RowView } from './BlockViews';
 import { ChartActionsContext, type ChartActions } from './chartActions';
 import { textExtensions } from './extensions';
-import { GlintItems, targetKinds } from './GlintItems';
+import { GlintItems, linkable, linkableButCharts, targetKinds } from './GlintItems';
 import { LinkControl } from './LinkControl';
 import { LinkNode, RowNode } from './nodes';
 import { closeSlash, SlashMenu, slashKey, slashPlugin, slashQuery, type SlashChoice } from './SlashMenu';
@@ -166,6 +166,7 @@ function lineAt(editor: Editor | null, at: number | null = editor && emptyLineAt
 const plusRoom = 36;
 
 interface Props {
+  /** Empty for a context entry's copy of one, which is no document of its own. */
   documentId: string;
   /** The body to start from. */
   blocks: Block[];
@@ -173,6 +174,12 @@ interface Props {
   onWritten: (blocks: Block[]) => void;
   /** At the end of the toolbar, such as Cancel and Save. */
   actions: ReactNode;
+  /**
+   * For a context entry's copy of a document: opens one of its charts in the
+   * entry's own chart editor. A chart there is always the copy's own, so none
+   * can be linked to.
+   */
+  onOpenChart?: (chartId: string) => void;
 }
 
 /**
@@ -181,7 +188,8 @@ interface Props {
  * rows and link cards are blocks of the page between it. The toolbar takes the
  * header's place at the top of the window, so nothing on the page moves.
  */
-export default function DocumentEditor({ documentId, blocks, onWritten, actions }: Props) {
+export default function DocumentEditor({ documentId, blocks, onWritten, actions, onOpenChart }: Props) {
+  const linksCharts = !onOpenChart;
   const before = useRef(blocks);
   const [content] = useState(() => startingContent(blocks));
   /** The Insert menu, open at a line. */
@@ -323,6 +331,12 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
 
   const imagesOff = useAppSelector((s) => (s.document.imageUploads.available ? null : noImageBucket));
 
+  // Read when a chart is opened, so that a new one from the page doesn't make the actions anew.
+  const openChart = useRef<(chartId: string) => void>(() => {});
+  useEffect(() => {
+    openChart.current = onOpenChart ?? ((chartId) => void navigate(`/documents/${documentId}/charts/${chartId}`));
+  });
+
   const charts = useMemo<ChartActions>(
     () => ({
       documentId,
@@ -330,9 +344,9 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
       newChart: (besideRow, slash: number | null = null) => {
         const chart = pendingChart();
         putChart(chart, besideRow, slash);
-        void navigate(`/documents/${documentId}/charts/${chart.id}`);
+        openChart.current(chart.id);
       },
-      editChart: (chartId) => void navigate(`/documents/${documentId}/charts/${chartId}`),
+      editChart: (chartId) => openChart.current(chartId),
       copyChart: (from, besideRow, slash: number | null = null) => {
         openingDialog();
         setCopying({ from, besideRow, slash });
@@ -352,7 +366,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
     }),
     // putChart reads only the editor, which is the same for the editor's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [documentId, editor, navigate, imagesOff],
+    [documentId, editor, imagesOff],
   );
 
   const line = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? lineAt(e) : null) });
@@ -497,6 +511,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                 <Menu.Dropdown>
                   <InsertItems
                     charts={charts}
+                    linksCharts={linksCharts}
                     onLinkCard={() => {
                       openingDialog();
                       setLinking({ slash: null });
@@ -567,6 +582,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             <Menu.Dropdown>
               <InsertItems
                 charts={charts}
+                linksCharts={linksCharts}
                 editor={editor}
                 onChosen={() => setInserting(null)}
                 onLinkCard={() => {
@@ -584,7 +600,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             editor={editor}
             slash={slashing.slash}
             query={slashing.query}
-            choices={slashChoices(room, imagesOff)}
+            choices={slashChoices(room, imagesOff, linksCharts)}
             onChoose={(id) => {
               const text = textInserts.find((t) => t.id === id);
               if (text) {
@@ -626,6 +642,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
       {copying && (
         <CopyChartDialog
           from={copying.from}
+          canLink={linksCharts}
           onCopy={(chart) => {
             setCopying(null);
             putChart(chart, copying.besideRow, copying.slash);
@@ -639,6 +656,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
       {linking && (
         <LinkCardDialog
           documentId={documentId}
+          charts={linksCharts}
           onChoose={addLinkCard}
           onClose={() => {
             setLinking(null);
@@ -668,8 +686,11 @@ const textInserts: { id: string; label: string; words: string; put: (editor: Edi
   },
 ];
 
-/** What the slash menu offers, with room or not for another chart, and images on or off. */
-function slashChoices(room: boolean, imagesOff: string | null): SlashChoice[] {
+/** What a link can go to, in words. */
+const linkableWords = (charts: boolean) => (charts ? 'a chart, dashboard, or document' : 'a dashboard or document');
+
+/** What the slash menu offers, with room or not for another chart, images on or off, and links to charts or not. */
+function slashChoices(room: boolean, imagesOff: string | null, linksCharts: boolean): SlashChoice[] {
   const chart = 'Chart, the document’s own copy';
   return [
     ...textInserts.map(({ id, label, words }) => ({ id, label, words, group: 'Text' })),
@@ -695,7 +716,7 @@ function slashChoices(room: boolean, imagesOff: string | null): SlashChoice[] {
       group: 'Image, kept as it’s uploaded',
       disabledReason: imagesOff ?? undefined,
     },
-    { id: 'link', label: 'Link to a chart, dashboard, or document…', words: 'card', group: 'Link, shown as it is elsewhere' },
+    { id: 'link', label: `Link to ${linkableWords(linksCharts)}…`, words: 'card', group: 'Link, shown as it is elsewhere' },
   ];
 }
 
@@ -706,11 +727,13 @@ function slashChoices(room: boolean, imagesOff: string | null): SlashChoice[] {
  */
 function InsertItems({
   charts: actions,
+  linksCharts,
   editor,
   onChosen,
   onLinkCard,
 }: {
   charts: ChartActions;
+  linksCharts: boolean;
   /** At a line, the editor to put text in. */
   editor?: Editor | null;
   /** Called first, when an item is chosen. */
@@ -752,7 +775,7 @@ function InsertItems({
       <ImageItem onPick={pick(() => actions.pickImages(null))} />
       <Menu.Divider />
       <Menu.Label>Link, shown as it is elsewhere</Menu.Label>
-      <Menu.Item onClick={onLinkCard}>Link to a chart, dashboard, or document…</Menu.Item>
+      <Menu.Item onClick={onLinkCard}>Link to {linkableWords(linksCharts)}…</Menu.Item>
     </>
   );
 }
@@ -760,10 +783,13 @@ function InsertItems({
 /** Chooses what a link card points to. */
 function LinkCardDialog({
   documentId,
+  charts,
   onChoose,
   onClose,
 }: {
   documentId: string;
+  /** Whether charts can be linked to. */
+  charts: boolean;
   /** Adds the link, or says why it couldn't. */
   onChoose: (item: SearchResult) => Promise<string | null>;
   onClose: () => void;
@@ -779,11 +805,12 @@ function LinkCardDialog({
     setProblem(failed);
   };
   return (
-    <Modal opened onClose={onClose} title="Link to a chart, dashboard, or document">
+    <Modal opened onClose={onClose} title={`Link to ${linkableWords(charts)}`}>
       <Stack>
         <Text size="sm" c="dimmed">
-          A chart shows whole, as it’s saved now, with values you choose for its filters. A dashboard or document
-          shows as a card. Each reader sees it only if they can open it.
+          {charts && 'A chart shows whole, as it’s saved now, with values you choose for its filters. '}A dashboard or
+          document shows as a card. Each reader sees it only if they can open it.
+          {!charts && ' To show a chart here, copy it in.'}
         </Text>
         {problem && (
           <Callout kind="error" title="It couldn’t be linked">
@@ -793,14 +820,19 @@ function LinkCardDialog({
         <TextInput
           data-autofocus
           aria-label="Find"
-          placeholder="Find a chart, dashboard, or document"
+          placeholder={`Find ${linkableWords(charts)}`}
           value={text}
           onChange={(event) => setText(event.currentTarget.value)}
         />
         {adding ? (
           <Loader size="sm" aria-label="Adding the link" />
         ) : (
-          <GlintItems text={text} exclude={documentId} onChoose={choose} />
+          <GlintItems
+            text={text}
+            exclude={documentId}
+            offer={charts ? linkable : linkableButCharts}
+            onChoose={choose}
+          />
         )}
       </Stack>
     </Modal>

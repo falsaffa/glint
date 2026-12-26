@@ -198,6 +198,8 @@ message AffectedChart {
   string name = 4;
   // The dashboard's, for a chart on one.
   string dashboard = 5;
+  // The entry's name, for a chart that's attached to one.
+  string attached_to = 6;
 }
 
 message ApproveSuggestionRequest {

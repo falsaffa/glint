@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/dashboard_content.proto";
+import "glint/v1/document_content.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/mcp.proto";
 import "google/protobuf/timestamp.proto";
@@ -24,6 +26,11 @@ service ContextService {
   // it is, or run the metric with RunMetric. An entry can have none for a
   // connection, and its meaning still holds there.
   rpc GetContext(GetContextRequest) returns (GetContextResponse) {
+    option (mcp) = {effect: MCP_EFFECT_READS};
+  }
+  // GetContextAttachment opens a chart, dashboard, or document attached to an
+  // entry, with its SQL. It's an example, and not the definition itself.
+  rpc GetContextAttachment(GetContextAttachmentRequest) returns (GetContextAttachmentResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // ListContext returns every entry of the organization's, and the caller's own,
@@ -133,7 +140,7 @@ enum ContextStatus {
 // empty if that was deleted.
 message ContextSegment {
   string connection_id = 1;
-  // The table it's a condition on, such as "public.companies".
+  // Such as "public.companies".
   string table = 2;
   // What goes after WHERE.
   string condition = 3;
@@ -158,13 +165,82 @@ message ContextTable {
   string table = 2;
 }
 
+// ContextAttachment is a chart, dashboard, or document kept with an entry, as an
+// example of it. It's the entry's own copy: changing, moving, or deleting what
+// it was copied from does nothing to it.
+message ContextAttachment {
+  string id = 1;
+  // A new one's is the original's by default.
+  string name = 2;
+  string description = 3;
+  // What it holds. Unset keeps what it has.
+  oneof content {
+    string copy_chart_id = 4;
+    string copy_dashboard_id = 5;
+    string copy_document_id = 9;
+    // Only GetContextAttachment returns this, dashboard, and document.
+    AttachedChart chart = 6 [(not_from_apps) = true];
+    AttachedDashboard dashboard = 7 [(not_from_apps) = true];
+    AttachedDocument document = 10 [(not_from_apps) = true];
+  }
+  // What it holds, in short. Ignored when saving.
+  AttachmentOutline outline = 8 [(not_from_apps) = true];
+}
+
+// AttachmentKind is what an attachment holds.
+enum AttachmentKind {
+  ATTACHMENT_KIND_UNSPECIFIED = 0;
+  ATTACHMENT_KIND_CHART = 1;
+  ATTACHMENT_KIND_DASHBOARD = 2;
+  ATTACHMENT_KIND_DOCUMENT = 3;
+}
+
+message AttachmentOutline {
+  AttachmentKind kind = 1;
+  // The titles of a dashboard's or a document's charts.
+  repeated string charts = 2;
+  // The connections that its charts are on.
+  repeated string connection_ids = 3;
+  // Another one means that what it holds was changed.
+  string fingerprint = 4;
+}
+
+// AttachedChart has no SQL, config, or filters for those who can't query its
+// connection.
+message AttachedChart {
+  // Empty if it was deleted.
+  string connection_id = 1;
+  string sql = 2;
+  string config = 3 [(chart_config) = true];
+  repeated ChartFilter filters = 4;
+  // Whether the caller can query its connection. Ignored when saving.
+  bool can_query = 5;
+}
+
+// AttachedDashboard has its charts' titles for everyone, and the rest of each
+// for those who can query its connection. When saving, a chart that the caller
+// can't query keeps what it has.
+message AttachedDashboard {
+  repeated DashboardChart charts = 1;
+  repeated DashboardFilter filters = 2;
+  repeated DashboardText texts = 3;
+}
+
+// AttachedDocument has its text, its images, and its charts' titles and
+// captions for everyone, and the rest of each chart, with its fixed values, for
+// those who can query its connection. A saved chart that the document showed is
+// one of its own here, so no link card has one.
+message AttachedDocument {
+  repeated DocumentBlock blocks = 1;
+}
+
 message ContextInput {
   ContextType type = 1;
   string name = 2;
   repeated string other_names = 3;
   string meaning = 4;
-  // Whether it's true of the whole business, on every connection. Otherwise it
-  // applies only on connection_ids.
+  // Whether it's true of the whole business. Otherwise it applies only on
+  // connection_ids.
   bool everywhere = 5;
   repeated string connection_ids = 6;
   // For a segment, at most one for each connection.
@@ -173,6 +249,9 @@ message ContextInput {
   repeated ContextChart charts = 8;
   // For a note, the tables it's about, if any.
   repeated ContextTable tables = 9;
+  // Copies of charts, dashboards, and documents, as examples. One left out is
+  // removed, and one with only its id stays as it is.
+  repeated ContextAttachment attachments = 10;
 }
 
 message ContextEntry {
@@ -232,6 +311,9 @@ message ContextSummary {
   google.protobuf.Timestamp archived_at = 15;
   // Who archived it. Empty if they're gone.
   string archived_by = 16;
+  // How many charts, dashboards, and documents are attached to it. GetContext
+  // lists them.
+  int32 attachments = 17;
 }
 
 // ContextOverview is what to know about the organization before querying.
@@ -314,6 +396,23 @@ message GetContextResponse {
   repeated ContextEntry entries = 1;
   // The names of the connections in the entries above.
   repeated ContextConnection connections = 2;
+}
+
+message GetContextAttachmentRequest {
+  // The entry's.
+  string context_id = 1;
+  // The attachment's.
+  string id = 2;
+  // Instead of context_id, for a suggestion's.
+  string suggestion_id = 3;
+}
+
+message GetContextAttachmentResponse {
+  ContextAttachment attachment = 1;
+  // The names of its connections.
+  repeated ContextConnection connections = 2;
+  // How images can be added to a document while editing it.
+  ImageUploads image_uploads = 3 [(not_from_apps) = true];
 }
 
 message ListContextRequest {

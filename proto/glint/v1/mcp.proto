@@ -22,6 +22,9 @@ extend google.protobuf.FieldOptions {
   // Marks a field that the server fills in and ignores in requests. MCP tools
   // leave it out of what they take, though their results have it.
   bool server_fills = 50002;
+  // Leaves a field out of what MCP tools take, such as one that would make every
+  // tool's description much longer. Answers still have it.
+  bool not_from_apps = 50003;
 }
 
 message McpAccess {

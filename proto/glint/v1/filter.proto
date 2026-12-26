@@ -55,16 +55,14 @@ message FindFiltersResponse {
   string unreadable = 2;
 }
 
-// ChartFilter names conditions in a chart's SQL, whose value can then be
-// changed.
+// ChartFilter is conditions in a chart's SQL whose value can change.
 message ChartFilter {
-  // Chosen by whoever makes the filter: a UUID.
+  // A UUID that you choose.
   string id = 1;
   string name = 2;
-  // The conditions it changes, all of its kind, as FindFilters gives them in
-  // target.
+  // All of one kind, as FindFilters gives them in target.
   repeated string targets = 3;
-  // What its targets hold. Unspecified means dates.
+  // Unspecified means dates.
   FilterKind kind = 4;
 }
 

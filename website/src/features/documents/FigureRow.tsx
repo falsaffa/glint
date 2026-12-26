@@ -3,7 +3,7 @@ import { createContext, useRef, useState, type KeyboardEvent, type PointerEvent,
 
 import { ChartFigure } from './ChartFigure';
 import { holdStill } from './holdStill';
-import { figureId, isShown, rowHeights, splits, type Block, type FixedValue } from './documentSlice';
+import { figureId, isShown, rowHeights, splits, type Block, type DocumentChart, type FixedValue } from './documentSlice';
 import { ImageFigure } from './ImageFigure';
 import { heightFrom, nextHeight, nextSplit, splitFrom } from './rows';
 
@@ -18,6 +18,8 @@ export interface Page {
   narrow: boolean;
   /** A chart came near the screen, so it's time to run it. */
   onNear: (chartId: string) => void;
+  /** Why the user doesn't get to see a chart, which then says so in its place. A saved document's always show. */
+  hidden?: (chart: DocumentChart) => string | undefined;
 }
 
 export const PageContext = createContext<Page>({ narrow: false, onNear: () => {} });

@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import { ChartFilterValueSchema, type ChartFilterValue } from '../../gen/glint/v1/chart_pb';
-import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
+import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_content_pb';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import type { RootState } from '../../store';
 import { chartsOf } from '../documents/documentSlice';

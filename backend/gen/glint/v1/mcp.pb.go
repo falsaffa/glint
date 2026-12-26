@@ -304,6 +304,14 @@ var file_glint_v1_mcp_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "varint,50002,opt,name=server_fills",
 		Filename:      "glint/v1/mcp.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         50003,
+		Name:          "glint.v1.not_from_apps",
+		Tag:           "varint,50003,opt,name=not_from_apps",
+		Filename:      "glint/v1/mcp.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -326,6 +334,11 @@ var (
 	//
 	// optional bool server_fills = 50002;
 	E_ServerFills = &file_glint_v1_mcp_proto_extTypes[2]
+	// Leaves a field out of what MCP tools take, such as one that would make every
+	// tool's description much longer. Answers still have it.
+	//
+	// optional bool not_from_apps = 50003;
+	E_NotFromApps = &file_glint_v1_mcp_proto_extTypes[3]
 )
 
 var File_glint_v1_mcp_proto protoreflect.FileDescriptor
@@ -355,7 +368,8 @@ const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\x12MCP_EFFECT_CHANGES\x10\x03:G\n" +
 	"\x03mcp\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\v2\x13.glint.v1.McpAccessR\x03mcp:B\n" +
 	"\fchart_config\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\vchartConfig:B\n" +
-	"\fserver_fills\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\bR\vserverFillsB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\fserver_fills\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\bR\vserverFills:C\n" +
+	"\rnot_from_apps\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\vnotFromAppsB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_mcp_proto_rawDescOnce sync.Once
@@ -386,11 +400,12 @@ var file_glint_v1_mcp_proto_depIdxs = []int32{
 	4, // 3: glint.v1.mcp:extendee -> google.protobuf.MethodOptions
 	5, // 4: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
 	5, // 5: glint.v1.server_fills:extendee -> google.protobuf.FieldOptions
-	3, // 6: glint.v1.mcp:type_name -> glint.v1.McpAccess
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	6, // [6:7] is the sub-list for extension type_name
-	3, // [3:6] is the sub-list for extension extendee
+	5, // 6: glint.v1.not_from_apps:extendee -> google.protobuf.FieldOptions
+	3, // 7: glint.v1.mcp:type_name -> glint.v1.McpAccess
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	7, // [7:8] is the sub-list for extension type_name
+	3, // [3:7] is the sub-list for extension extendee
 	0, // [0:3] is the sub-list for field type_name
 }
 
@@ -410,7 +425,7 @@ func file_glint_v1_mcp_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_mcp_proto_rawDesc), len(file_glint_v1_mcp_proto_rawDesc)),
 			NumEnums:      3,
 			NumMessages:   1,
-			NumExtensions: 3,
+			NumExtensions: 4,
 			NumServices:   0,
 		},
 		GoTypes:           file_glint_v1_mcp_proto_goTypes,

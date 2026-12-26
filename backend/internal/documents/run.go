@@ -86,7 +86,7 @@ func (s *Service) run(ctx context.Context, action string, req *glintv1.RunDocume
 // filter is gone is left out, though saving never keeps one.
 func fixedValues(c Chart) []*glintv1.FilterValue {
 	var out []*glintv1.FilterValue
-	for _, v := range fixedToProto(c.FixedValues) {
+	for _, v := range FixedToProto(c.FixedValues) {
 		for _, f := range c.Filters {
 			if f.ID == v.FilterId {
 				out = append(out, &glintv1.FilterValue{Targets: f.Targets, Name: f.Name, Value: v.Value.Value})

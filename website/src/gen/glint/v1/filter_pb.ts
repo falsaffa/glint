@@ -127,14 +127,13 @@ export const FindFiltersResponseSchema: GenMessage<FindFiltersResponse> = /*@__P
   messageDesc(file_glint_v1_filter, 3);
 
 /**
- * ChartFilter names conditions in a chart's SQL, whose value can then be
- * changed.
+ * ChartFilter is conditions in a chart's SQL whose value can change.
  *
  * @generated from message glint.v1.ChartFilter
  */
 export type ChartFilter = Message<"glint.v1.ChartFilter"> & {
   /**
-   * Chosen by whoever makes the filter: a UUID.
+   * A UUID that you choose.
    *
    * @generated from field: string id = 1;
    */
@@ -146,15 +145,14 @@ export type ChartFilter = Message<"glint.v1.ChartFilter"> & {
   name: string;
 
   /**
-   * The conditions it changes, all of its kind, as FindFilters gives them in
-   * target.
+   * All of one kind, as FindFilters gives them in target.
    *
    * @generated from field: repeated string targets = 3;
    */
   targets: string[];
 
   /**
-   * What its targets hold. Unspecified means dates.
+   * Unspecified means dates.
    *
    * @generated from field: glint.v1.FilterKind kind = 4;
    */
