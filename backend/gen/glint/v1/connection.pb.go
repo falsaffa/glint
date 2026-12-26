@@ -74,13 +74,20 @@ func (ConnectionKind) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_connection_proto_rawDescGZIP(), []int{0}
 }
 
+// SslMode is how Glint uses SSL with a Postgres server. In every mode but
+// VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
+// server that asks for the password itself.
 type SslMode int32
 
 const (
 	SslMode_SSL_MODE_UNSPECIFIED SslMode = 0
-	SslMode_SSL_MODE_DISABLE     SslMode = 1
-	SslMode_SSL_MODE_PREFER      SslMode = 2
-	SslMode_SSL_MODE_REQUIRE     SslMode = 3
+	// Never uses SSL.
+	SslMode_SSL_MODE_DISABLE SslMode = 1
+	// Uses SSL if the server offers it, and goes without if not.
+	SslMode_SSL_MODE_PREFER SslMode = 2
+	// Always uses SSL. What the website starts a new connection with.
+	SslMode_SSL_MODE_REQUIRE SslMode = 3
+	// Always uses SSL, and checks the server's certificate.
 	SslMode_SSL_MODE_VERIFY_FULL SslMode = 4
 )
 
@@ -204,7 +211,9 @@ type Connection struct {
 	TimeZone string         `protobuf:"bytes,11,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	Kind     ConnectionKind `protobuf:"varint,12,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
 	// Set for BigQuery.
-	Bigquery      *BigQueryDetails `protobuf:"bytes,13,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	Bigquery *BigQueryDetails `protobuf:"bytes,13,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	// The most queries Glint runs at once on a Postgres database.
+	QueriesAtOnce uint32 `protobuf:"varint,14,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -328,6 +337,13 @@ func (x *Connection) GetBigquery() *BigQueryDetails {
 		return x.Bigquery
 	}
 	return nil
+}
+
+func (x *Connection) GetQueriesAtOnce() uint32 {
+	if x != nil {
+		return x.QueriesAtOnce
+	}
+	return 0
 }
 
 type BigQueryDetails struct {
@@ -469,14 +485,20 @@ type ConnectionInput struct {
 	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// When editing, leave empty to keep the stored password. That isn't allowed
 	// if the host, port, or SSL mode changes.
-	Password string  `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
-	SslMode  SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
+	Password string `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
+	// Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
+	// where SSL_MODE_PREFER goes without if the server doesn't offer it.
+	// SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
+	// one that works with a server that asks for the password itself, not a hash.
+	SslMode SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
 	// An IANA time zone. Empty means UTC.
 	TimeZone string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// Can't be changed when editing.
 	Kind ConnectionKind `protobuf:"varint,9,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
 	// For BigQuery.
-	Bigquery      *BigQueryInput `protobuf:"bytes,10,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	Bigquery *BigQueryInput `protobuf:"bytes,10,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
+	// For Postgres, up to 100. 0 means 8, or no change.
+	QueriesAtOnce uint32 `protobuf:"varint,11,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -581,6 +603,13 @@ func (x *ConnectionInput) GetBigquery() *BigQueryInput {
 	return nil
 }
 
+func (x *ConnectionInput) GetQueriesAtOnce() uint32 {
+	if x != nil {
+		return x.QueriesAtOnce
+	}
+	return 0
+}
+
 type TestConnectionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set when editing, so that an empty password means the stored one.
@@ -639,9 +668,12 @@ type TestConnectionResponse struct {
 	// Whether the database user is able to change data.
 	CanWrite bool `protobuf:"varint,1,opt,name=can_write,json=canWrite,proto3" json:"can_write,omitempty"`
 	// Whether a BigQuery service account can't see any datasets.
-	SeesNothing   bool `protobuf:"varint,2,opt,name=sees_nothing,json=seesNothing,proto3" json:"sees_nothing,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SeesNothing bool `protobuf:"varint,2,opt,name=sees_nothing,json=seesNothing,proto3" json:"sees_nothing,omitempty"`
+	// How many connections a Postgres database lets this user have open. Zero if
+	// it doesn't say.
+	MostConnections uint32 `protobuf:"varint,3,opt,name=most_connections,json=mostConnections,proto3" json:"most_connections,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TestConnectionResponse) Reset() {
@@ -686,6 +718,13 @@ func (x *TestConnectionResponse) GetSeesNothing() bool {
 		return x.SeesNothing
 	}
 	return false
+}
+
+func (x *TestConnectionResponse) GetMostConnections() uint32 {
+	if x != nil {
+		return x.MostConnections
+	}
+	return 0
 }
 
 type CreateConnectionRequest struct {
@@ -901,10 +940,15 @@ func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListConnectionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connections   []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Connections []*Connection          `protobuf:"bytes,1,rep,name=connections,proto3" json:"connections,omitempty"`
+	// For AI apps, what to know about the organization before querying.
+	Context *ContextOverview `protobuf:"bytes,2,opt,name=context,proto3" json:"context,omitempty"`
+	// Whether every query people run is recorded, for admins to see. Its
+	// results never are.
+	QueriesRecorded bool `protobuf:"varint,3,opt,name=queries_recorded,json=queriesRecorded,proto3" json:"queries_recorded,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListConnectionsResponse) Reset() {
@@ -942,6 +986,20 @@ func (x *ListConnectionsResponse) GetConnections() []*Connection {
 		return x.Connections
 	}
 	return nil
+}
+
+func (x *ListConnectionsResponse) GetContext() *ContextOverview {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+func (x *ListConnectionsResponse) GetQueriesRecorded() bool {
+	if x != nil {
+		return x.QueriesRecorded
+	}
+	return false
 }
 
 type UpdateConnectionRequest struct {
@@ -1302,7 +1360,7 @@ var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xcc\x03\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x03\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1320,7 +1378,8 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bsyncedAt\x12\x1b\n" +
 	"\ttime_zone\x18\v \x01(\tR\btimeZone\x12,\n" +
 	"\x04kind\x18\f \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x125\n" +
-	"\bbigquery\x18\r \x01(\v2\x19.glint.v1.BigQueryDetailsR\bbigquery\"|\n" +
+	"\bbigquery\x18\r \x01(\v2\x19.glint.v1.BigQueryDetailsR\bbigquery\x12&\n" +
+	"\x0fqueries_at_once\x18\x0e \x01(\rR\rqueriesAtOnce\"|\n" +
 	"\x0fBigQueryDetails\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12'\n" +
 	"\x0fservice_account\x18\x02 \x01(\tR\x0eserviceAccount\x12&\n" +
@@ -1329,7 +1388,7 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12.\n" +
 	"\x13service_account_key\x18\x02 \x01(\tR\x11serviceAccountKey\x12+\n" +
 	"\x0fmax_query_bytes\x18\x03 \x01(\x03H\x00R\rmaxQueryBytes\x88\x01\x01B\x12\n" +
-	"\x10_max_query_bytes\"\xcf\x02\n" +
+	"\x10_max_query_bytes\"\xf7\x02\n" +
 	"\x0fConnectionInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
@@ -1341,13 +1400,15 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\ttime_zone\x18\b \x01(\tR\btimeZone\x12,\n" +
 	"\x04kind\x18\t \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x123\n" +
 	"\bbigquery\x18\n" +
-	" \x01(\v2\x17.glint.v1.BigQueryInputR\bbigquery\"X\n" +
+	" \x01(\v2\x17.glint.v1.BigQueryInputR\bbigquery\x12&\n" +
+	"\x0fqueries_at_once\x18\v \x01(\rR\rqueriesAtOnce\"X\n" +
 	"\x15TestConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
-	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"X\n" +
+	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"\x83\x01\n" +
 	"\x16TestConnectionResponse\x12\x1b\n" +
 	"\tcan_write\x18\x01 \x01(\bR\bcanWrite\x12!\n" +
-	"\fsees_nothing\x18\x02 \x01(\bR\vseesNothing\"J\n" +
+	"\fsees_nothing\x18\x02 \x01(\bR\vseesNothing\x12)\n" +
+	"\x10most_connections\x18\x03 \x01(\rR\x0fmostConnections\"J\n" +
 	"\x17CreateConnectionRequest\x12/\n" +
 	"\x05input\x18\x01 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"P\n" +
 	"\x18CreateConnectionResponse\x124\n" +
@@ -1360,9 +1421,11 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x14.glint.v1.ConnectionR\n" +
 	"connection\"\x18\n" +
-	"\x16ListConnectionsRequest\"Q\n" +
+	"\x16ListConnectionsRequest\"\xb1\x01\n" +
 	"\x17ListConnectionsResponse\x126\n" +
-	"\vconnections\x18\x01 \x03(\v2\x14.glint.v1.ConnectionR\vconnections\"Z\n" +
+	"\vconnections\x18\x01 \x03(\v2\x14.glint.v1.ConnectionR\vconnections\x123\n" +
+	"\acontext\x18\x02 \x01(\v2\x19.glint.v1.ContextOverviewR\acontext\x12)\n" +
+	"\x10queries_recorded\x18\x03 \x01(\bR\x0fqueriesRecorded\"Z\n" +
 	"\x17UpdateConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x05input\x18\x02 \x01(\v2\x19.glint.v1.ConnectionInputR\x05input\"P\n" +
@@ -1450,7 +1513,8 @@ var file_glint_v1_connection_proto_goTypes = []any{
 	(*SetConnectionGrantsRequest)(nil),  // 21: glint.v1.SetConnectionGrantsRequest
 	(*SetConnectionGrantsResponse)(nil), // 22: glint.v1.SetConnectionGrantsResponse
 	(*timestamppb.Timestamp)(nil),       // 23: google.protobuf.Timestamp
-	(*Principal)(nil),                   // 24: glint.v1.Principal
+	(*ContextOverview)(nil),             // 24: glint.v1.ContextOverview
+	(*Principal)(nil),                   // 25: glint.v1.Principal
 }
 var file_glint_v1_connection_proto_depIdxs = []int32{
 	1,  // 0: glint.v1.Connection.ssl_mode:type_name -> glint.v1.SslMode
@@ -1466,31 +1530,32 @@ var file_glint_v1_connection_proto_depIdxs = []int32{
 	3,  // 10: glint.v1.CreateConnectionResponse.connection:type_name -> glint.v1.Connection
 	3,  // 11: glint.v1.GetConnectionResponse.connection:type_name -> glint.v1.Connection
 	3,  // 12: glint.v1.ListConnectionsResponse.connections:type_name -> glint.v1.Connection
-	6,  // 13: glint.v1.UpdateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
-	3,  // 14: glint.v1.UpdateConnectionResponse.connection:type_name -> glint.v1.Connection
-	24, // 15: glint.v1.GetConnectionGrantsResponse.principals:type_name -> glint.v1.Principal
-	24, // 16: glint.v1.SetConnectionGrantsRequest.principals:type_name -> glint.v1.Principal
-	7,  // 17: glint.v1.ConnectionService.TestConnection:input_type -> glint.v1.TestConnectionRequest
-	9,  // 18: glint.v1.ConnectionService.CreateConnection:input_type -> glint.v1.CreateConnectionRequest
-	11, // 19: glint.v1.ConnectionService.GetConnection:input_type -> glint.v1.GetConnectionRequest
-	13, // 20: glint.v1.ConnectionService.ListConnections:input_type -> glint.v1.ListConnectionsRequest
-	15, // 21: glint.v1.ConnectionService.UpdateConnection:input_type -> glint.v1.UpdateConnectionRequest
-	17, // 22: glint.v1.ConnectionService.DeleteConnection:input_type -> glint.v1.DeleteConnectionRequest
-	19, // 23: glint.v1.ConnectionService.GetConnectionGrants:input_type -> glint.v1.GetConnectionGrantsRequest
-	21, // 24: glint.v1.ConnectionService.SetConnectionGrants:input_type -> glint.v1.SetConnectionGrantsRequest
-	8,  // 25: glint.v1.ConnectionService.TestConnection:output_type -> glint.v1.TestConnectionResponse
-	10, // 26: glint.v1.ConnectionService.CreateConnection:output_type -> glint.v1.CreateConnectionResponse
-	12, // 27: glint.v1.ConnectionService.GetConnection:output_type -> glint.v1.GetConnectionResponse
-	14, // 28: glint.v1.ConnectionService.ListConnections:output_type -> glint.v1.ListConnectionsResponse
-	16, // 29: glint.v1.ConnectionService.UpdateConnection:output_type -> glint.v1.UpdateConnectionResponse
-	18, // 30: glint.v1.ConnectionService.DeleteConnection:output_type -> glint.v1.DeleteConnectionResponse
-	20, // 31: glint.v1.ConnectionService.GetConnectionGrants:output_type -> glint.v1.GetConnectionGrantsResponse
-	22, // 32: glint.v1.ConnectionService.SetConnectionGrants:output_type -> glint.v1.SetConnectionGrantsResponse
-	25, // [25:33] is the sub-list for method output_type
-	17, // [17:25] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	24, // 13: glint.v1.ListConnectionsResponse.context:type_name -> glint.v1.ContextOverview
+	6,  // 14: glint.v1.UpdateConnectionRequest.input:type_name -> glint.v1.ConnectionInput
+	3,  // 15: glint.v1.UpdateConnectionResponse.connection:type_name -> glint.v1.Connection
+	25, // 16: glint.v1.GetConnectionGrantsResponse.principals:type_name -> glint.v1.Principal
+	25, // 17: glint.v1.SetConnectionGrantsRequest.principals:type_name -> glint.v1.Principal
+	7,  // 18: glint.v1.ConnectionService.TestConnection:input_type -> glint.v1.TestConnectionRequest
+	9,  // 19: glint.v1.ConnectionService.CreateConnection:input_type -> glint.v1.CreateConnectionRequest
+	11, // 20: glint.v1.ConnectionService.GetConnection:input_type -> glint.v1.GetConnectionRequest
+	13, // 21: glint.v1.ConnectionService.ListConnections:input_type -> glint.v1.ListConnectionsRequest
+	15, // 22: glint.v1.ConnectionService.UpdateConnection:input_type -> glint.v1.UpdateConnectionRequest
+	17, // 23: glint.v1.ConnectionService.DeleteConnection:input_type -> glint.v1.DeleteConnectionRequest
+	19, // 24: glint.v1.ConnectionService.GetConnectionGrants:input_type -> glint.v1.GetConnectionGrantsRequest
+	21, // 25: glint.v1.ConnectionService.SetConnectionGrants:input_type -> glint.v1.SetConnectionGrantsRequest
+	8,  // 26: glint.v1.ConnectionService.TestConnection:output_type -> glint.v1.TestConnectionResponse
+	10, // 27: glint.v1.ConnectionService.CreateConnection:output_type -> glint.v1.CreateConnectionResponse
+	12, // 28: glint.v1.ConnectionService.GetConnection:output_type -> glint.v1.GetConnectionResponse
+	14, // 29: glint.v1.ConnectionService.ListConnections:output_type -> glint.v1.ListConnectionsResponse
+	16, // 30: glint.v1.ConnectionService.UpdateConnection:output_type -> glint.v1.UpdateConnectionResponse
+	18, // 31: glint.v1.ConnectionService.DeleteConnection:output_type -> glint.v1.DeleteConnectionResponse
+	20, // 32: glint.v1.ConnectionService.GetConnectionGrants:output_type -> glint.v1.GetConnectionGrantsResponse
+	22, // 33: glint.v1.ConnectionService.SetConnectionGrants:output_type -> glint.v1.SetConnectionGrantsResponse
+	26, // [26:34] is the sub-list for method output_type
+	18, // [18:26] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_connection_proto_init() }
@@ -1498,6 +1563,7 @@ func file_glint_v1_connection_proto_init() {
 	if File_glint_v1_connection_proto != nil {
 		return
 	}
+	file_glint_v1_context_proto_init()
 	file_glint_v1_folder_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_connection_proto_msgTypes[2].OneofWrappers = []any{}

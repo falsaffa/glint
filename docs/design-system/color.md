@@ -23,7 +23,7 @@ Glint has one color of its own, a violet, for what Glint itself does. Everything
 
 ## Rules
 
-- **Color carries meaning, never decoration.** If a color doesn't say one of the things above, use gray. The one exception is the home page's [backdrop](backdrop.md).
+- **Color carries meaning, never decoration.** If a color doesn't say one of the things above, use gray. The only exceptions are the home page's [backdrop](backdrop.md) and the Context page's [glow](glow.md).
 - **One main action per page** is drawn in Glint's color, filled. Others are default or quiet.
 - **Neutrals are Mantine's own** gray and dark. Charts draw their surfaces to match them, so changing them means changing the chart theme too.
 - **Text on a color reads.** White on Glint's filled shade is 5.6:1 in light mode and 4.7:1 in dark. Links on a dark page use a lighter shade, 3, at 5.8:1, since Mantine's shade 4 is too dark there.

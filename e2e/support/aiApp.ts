@@ -23,8 +23,11 @@ interface Tool {
   _meta?: { ui?: { resourceUri?: string } };
 }
 
-/** An AI app connected to Glint as whoever is signed in with request, and what it does over MCP. */
-export async function connectAIApp(request: APIRequestContext) {
+/**
+ * An AI app connected to Glint as whoever is signed in with request, and what it does over MCP. It may
+ * only read, unless it's also allowed to remember.
+ */
+export async function connectAIApp(request: APIRequestContext, { remember = false } = {}) {
   const redirectUri = 'http://localhost:4199/callback';
   const verifier = randomBytes(32).toString('base64url');
   const { redirectUrl } = await call<{ redirectUrl: string }>(request, 'AppService/Authorize', {
@@ -32,12 +35,13 @@ export async function connectAIApp(request: APIRequestContext) {
       responseType: 'code',
       clientId: 'glint-mcp',
       redirectUri,
-      scope: 'read',
+      scope: remember ? 'read remember' : 'read',
       state: 'the-state',
       codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
       codeChallengeMethod: 'S256',
     },
     allow: true,
+    remember,
   });
   const code = new URL(redirectUrl).searchParams.get('code')!;
   const tokens = await request.post(`${glintURL}/apps/token`, {
@@ -58,6 +62,7 @@ export async function connectAIApp(request: APIRequestContext) {
     return result;
   }
   return {
+    token,
     callTool: (name: string, args: object) => ask<ToolResult>('tools/call', { name, arguments: args }),
     /** The page that a tool's results are shown with. */
     viewOf: async (name: string) => {

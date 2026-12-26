@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 )
 
 // errLastWayIn means removing a way in would leave someone with none.
@@ -124,12 +125,24 @@ func (s *Store) removeWayIn(ctx context.Context, userID, table, id string) error
 		if _, err := tx.Exec(ctx, `SELECT FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE id = $1 AND user_id = $2`, id, userID)
+		// A passkey's name, or an identity's provider.
+		column, event := "name", audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_PASSKEY_REMOVED}
+		if table == "identities" {
+			column, event.Action = "issuer", glintv1.AuditAction_AUDIT_ACTION_IDENTITY_UNLINKED
+		}
+		var which string
+		err := tx.QueryRow(ctx, `DELETE FROM `+table+` WHERE id = $1 AND user_id = $2 RETURNING `+column, id, userID).Scan(&which)
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return pgx.ErrNoRows
+		if table == "identities" {
+			name, err := providerName(ctx, tx, which)
+			if err != nil {
+				return err
+			}
+			event.Target = audit.Target{Kind: audit.Provider, ID: which, Name: name}
+		} else {
+			event.Detail = which
 		}
 		var left bool
 		err = tx.QueryRow(ctx, `
@@ -141,7 +154,7 @@ func (s *Store) removeWayIn(ctx context.Context, userID, table, id string) error
 		if !left {
 			return errLastWayIn
 		}
-		return nil
+		return recordAsUser(ctx, tx, userID, event)
 	})
 }
 

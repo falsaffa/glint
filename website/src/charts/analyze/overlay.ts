@@ -1,6 +1,7 @@
-import { parseTime } from '../format';
+import { parseNumber, parseTime } from '../format';
 import type { ResolvedSeriesChart } from '../resolve';
-import type { Analysis, LineName, Place } from './analysis';
+import type { Analysis, LineName } from './analysis';
+import { percentileName, writeRSquared } from './words';
 
 /**
  * What an analysis adds to a chart, in the chart's own places along X, and
@@ -9,15 +10,16 @@ import type { Analysis, LineName, Place } from './analysis';
 export interface Overlay {
   /** The series it's about: an index into the chart's series. */
   series: number;
-  /** The expected range, in order of X. */
+  /** The range, in order of X. */
   band: { x: number; low: number; high: number }[];
-  /** Null unless it shows. It's clear when the values can be told to move. */
-  trend: { points: { x: number; y: number }[]; clear: boolean } | null;
-  /** Values outside their range. */
-  rings: { x: number; y: number; far: boolean }[];
-  lines: { label: string; value: number }[];
-  /** What the tooltip says about the value at a place. */
-  expected: Map<number, { low: number; high: number; place: Place }>;
+  /** Null unless it shows. */
+  trend: { points: { x: number; y: number }[]; label: string } | null;
+  /** Values outside the range. */
+  rings: { x: number; y: number }[];
+  /** Level lines, from the one whose label matters most. */
+  lines: { kind: 'average' | 'median' | 'percentile'; label: string; value: number }[];
+  /** The range at each place, for the tooltip. */
+  ranges: Map<number, { low: number; high: number }>;
 }
 
 /** The series an analysis is about: an index into the chart's series, or -1. */
@@ -31,14 +33,17 @@ export function analyzedSeries({ config, series }: ResolvedSeriesChart, { settin
 const isStacked = (chart: ResolvedSeriesChart, series: number) =>
   chart.series[series]?.config.stack !== undefined;
 
-/** Puts the parts of an analysis to show in their places on a chart. Null if there's nothing to draw. */
+/**
+ * Puts the parts of an analysis to show in their places on a chart, along with
+ * whichever percentiles it was asked for. Null if there's nothing to draw.
+ */
 export function makeOverlay(chart: ResolvedSeriesChart, analysis: Analysis, show: readonly LineName[]): Overlay | null {
   const series = analyzedSeries(chart, analysis);
-  const { summary, values, trend, change } = analysis;
+  const { summary, values } = analysis;
   if (series < 0 || !summary || isStacked(chart, series)) {
     return null;
   }
-  const placeOf = findPlaces(chart, series, analysis.step === 'hour');
+  const placeOf = findPlaces(chart);
   const placed = values
     .flatMap((value) => {
       const x = placeOf(value.at);
@@ -49,55 +54,46 @@ export function makeOverlay(chart: ResolvedSeriesChart, analysis: Analysis, show
   const log = chart.axes[chart.series[series]!.axis]!.scale === 'log';
   const floor = log ? summary.lowest.value : -Infinity;
 
-  const judged = placed.flatMap(({ x, low, high, place: side }) =>
-    low === null || high === null || side === null ? [] : [{ x, low, high, place: side }],
+  // Several values can be at one place, where the range and the trend are the same for each.
+  const ranges = new Map(
+    show.includes('range')
+      ? placed.flatMap(({ x, low, high }) => (low === null || high === null ? [] : [[x, { low, high }] as const]))
+      : [],
   );
-  const showBand = show.includes('range');
-  const level = placed.filter((value) => !log || value.trend > 0).map((value) => ({ x: value.x, y: value.trend }));
+  const heights = new Map(
+    show.includes('trend') ? placed.flatMap(({ x, trend }) => (trend === null || (log && trend <= 0) ? [] : [[x, trend] as const])) : [],
+  );
   const overlay: Overlay = {
     series,
-    band: showBand
-      ? judged.filter(({ high }) => high >= floor).map(({ x, low, high }) => ({ x, low: Math.max(low, floor), high }))
-      : [],
+    band: [...ranges].filter(([, { high }]) => high >= floor).map(([x, { low, high }]) => ({ x, low: Math.max(low, floor), high })),
     trend:
-      show.includes('trend') && trend && level.length > 1
-        ? { points: level, clear: change !== null || trend.direction === 'increasing' || trend.direction === 'decreasing' }
+      heights.size > 1
+        ? { points: [...heights].map(([x, y]) => ({ x, y })), label: `Trend, R² ${writeRSquared(analysis.trend?.rSquared ?? null)}` }
         : null,
     rings: show.includes('outside')
-      ? placed
-          // A date without a row has nothing to put a ring around.
-          .filter((value) => !value.filled && (value.place === 'above' || value.place === 'below'))
-          .map(({ x, value, far = false }) => ({ x, y: value, far }))
+      ? placed.filter(({ place }) => place === 'above' || place === 'below').map(({ x, value }) => ({ x, y: value }))
       : [],
     lines: [
-      ...(show.includes('average') ? [{ label: 'Average', value: summary.average }] : []),
-      ...(show.includes('median') ? [{ label: 'Median', value: summary.median }] : []),
+      ...(show.includes('average') ? [{ kind: 'average' as const, label: 'Average', value: summary.average }] : []),
+      ...(show.includes('median') ? [{ kind: 'median' as const, label: 'Median', value: summary.median }] : []),
+      ...summary.percentiles.map(({ percent, value }) => ({
+        kind: 'percentile' as const,
+        label: `${percentileName(percent)} percentile`,
+        value,
+      })),
     ].filter(({ value }) => !log || value > 0),
-    expected: new Map(showBand ? judged.map(({ x, ...expected }) => [x, expected]) : []),
+    ranges,
   };
-  const { band, rings, lines } = overlay;
-  return band.length > 1 || overlay.trend || rings.length > 0 || lines.length > 0 ? overlay : null;
+  const { band, trend, rings, lines } = overlay;
+  return band.length > 1 || trend || rings.length > 0 || lines.length > 0 ? overlay : null;
 }
 
-/** Finds the places of an analysis' dates along X, whichever way the chart arranges them. */
-function findPlaces({ x, series }: ResolvedSeriesChart, index: number, hourly: boolean): (date: string) => number | null {
-  const name = (time: number) => new Date(time).toISOString().slice(0, hourly ? 16 : 10);
-  const places = new Map<string, number>();
-  const add = (time: number | null, place: number) => {
-    if (time !== null && !places.has(name(time))) {
-      places.set(name(time), place);
-    }
-  };
+/** Finds where the chart puts what X holds, whichever way it arranges it. */
+function findPlaces({ x }: ResolvedSeriesChart): (at: string | null) => number | null {
   if (x.type === 'category') {
-    x.texts.forEach((text, i) => add(text === null ? null : parseTime(text), i));
-    return (date) => places.get(date) ?? null;
+    const places = new Map(x.texts.map((text, i) => [text, i]));
+    return (at) => places.get(at) ?? null;
   }
-  if (x.type === 'number') {
-    return () => null;
-  }
-  const own = series[index]!.points;
-  own.forEach((point) => add(point.x, point.x));
-  // Days may be written with a time, such as 05:00. A day without a row goes at the same time.
-  const offset = own[0] ? own[0].x - parseTime(name(own[0].x))! : 0;
-  return (date) => places.get(date) ?? (parseTime(date) ?? 0) + offset;
+  const parse = x.type === 'time' ? parseTime : parseNumber;
+  return (at) => (at === null ? null : parse(at));
 }

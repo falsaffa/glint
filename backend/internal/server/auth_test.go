@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -27,8 +28,12 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
+	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/email"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/scim"
 	"github.com/falsaffa/glint/backend/internal/secret"
@@ -122,6 +127,8 @@ type app struct {
 	provider  *fakeProvider
 	auth      *auth.Auth
 	providers *idp.Store
+	// log saves what's opened and run.
+	log *audit.Writer
 }
 
 func newApp(t *testing.T) *app {
@@ -141,20 +148,27 @@ func newApp(t *testing.T) *app {
 	// Passkeys need a host name, not an IP address.
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 	base := &url.URL{Scheme: "http", Host: net.JoinHostPort("localhost", port)}
+	log := audittest.Writer(t, pool)
 	provider := newFakeProvider(t)
 	providers := addProvider(t, pool, provider)
 	a := auth.New(auth.NewStore(pool), base, providers)
 	web := fstest.MapFS{"index.html": {Data: []byte("website")}}
 	services := server.Services{
 		IdentityProviders: &idp.Service{Store: providers, BaseURL: base},
-		Settings:          &settings.Service{Store: settings.NewStore(pool)},
+		Settings:          &settings.Service{Store: settings.NewStore(pool), Email: sentNowhere{}, BaseURL: base, SignInLinks: a.Store()},
+		AuditLog:          &auditlog.Service{Store: auditlog.NewStore(pool, log)},
 		SCIM:              scim.New(pool, providers, settings.NewStore(pool), base),
 	}
 	srv := server.New("", server.WithWebsite(server.API(a, services, ok, broken), http.NotFoundHandler(), web))
 	go srv.Serve(listener)
 	t.Cleanup(func() { srv.Close() })
-	return &app{url: base.String(), pool: pool, provider: provider, auth: a, providers: providers}
+	return &app{url: base.String(), pool: pool, provider: provider, auth: a, providers: providers, log: log}
 }
+
+// sentNowhere stands for a mail server.
+type sentNowhere struct{}
+
+func (sentNowhere) Send(context.Context, email.Message) error { return nil }
 
 // addProvider adds the fake provider as an Admin would, as acme.
 func addProvider(t *testing.T, pool *pgxpool.Pool, provider *fakeProvider) *idp.Store {

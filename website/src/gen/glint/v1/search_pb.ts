@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/search.proto.
  */
 export const file_glint_v1_search: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zZWFyY2gucHJvdG8SCGdsaW50LnYxIq8CCgxTZWFyY2hSZXN1bHQSIgoEa2luZBgBIAEoDjIULmdsaW50LnYxLlNlYXJjaEtpbmQSCgoCaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpjaGFydF90eXBlGAQgASgJEhMKC2ZvbGRlcl9wYXRoGAUgAygJEhIKCmNyZWF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGVzY3JpcHRpb25fbWF0Y2gYCCABKAkSEwoLY2hhcnRfbWF0Y2gYCSABKAkSGgoSbW9yZV9jaGFydF9tYXRjaGVzGAogASgFEhQKDG1hdGNoZWRfdGV4dBgLIAMoCRISCgp0ZXh0X21hdGNoGAwgASgJIloKDVNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSIwoFa2luZHMYAiADKA4yFC5nbGludC52MS5TZWFyY2hLaW5kEhUKDWNyZWF0ZWRfYnlfaWQYAyABKAkiSAoOU2VhcmNoUmVzcG9uc2USJwoHcmVzdWx0cxgBIAMoCzIWLmdsaW50LnYxLlNlYXJjaFJlc3VsdBINCgV0b3RhbBgCIAEoBSI3CgdDcmVhdG9yEg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCSIVChNMaXN0Q3JlYXRvcnNSZXF1ZXN0IjsKFExpc3RDcmVhdG9yc1Jlc3BvbnNlEiMKCGNyZWF0b3JzGAEgAygLMhEuZ2xpbnQudjEuQ3JlYXRvciIbChlMaXN0UmVjZW50bHlPcGVuZWRSZXF1ZXN0IkUKGkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlEicKB3Jlc3VsdHMYASADKAsyFi5nbGludC52MS5TZWFyY2hSZXN1bHQiRQoTUmVjb3JkT3BlbmVkUmVxdWVzdBIiCgRraW5kGAEgASgOMhQuZ2xpbnQudjEuU2VhcmNoS2luZBIKCgJpZBgCIAEoCSIWChRSZWNvcmRPcGVuZWRSZXNwb25zZSqNAQoKU2VhcmNoS2luZBIbChdTRUFSQ0hfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNFQVJDSF9LSU5EX0NIQVJUEAESGQoVU0VBUkNIX0tJTkRfREFTSEJPQVJEEAISFgoSU0VBUkNIX0tJTkRfRk9MREVSEAMSGAoUU0VBUkNIX0tJTkRfRE9DVU1FTlQQBDKQAwoNU2VhcmNoU2VydmljZRJDCgZTZWFyY2gSFy5nbGludC52MS5TZWFyY2hSZXF1ZXN0GhguZ2xpbnQudjEuU2VhcmNoUmVzcG9uc2UiBoq1GAIIARJVCgxMaXN0Q3JlYXRvcnMSHS5nbGludC52MS5MaXN0Q3JlYXRvcnNSZXF1ZXN0Gh4uZ2xpbnQudjEuTGlzdENyZWF0b3JzUmVzcG9uc2UiBoq1GAIIARJnChJMaXN0UmVjZW50bHlPcGVuZWQSIy5nbGludC52MS5MaXN0UmVjZW50bHlPcGVuZWRSZXF1ZXN0GiQuZ2xpbnQudjEuTGlzdFJlY2VudGx5T3BlbmVkUmVzcG9uc2UiBoq1GAIIARJ6CgxSZWNvcmRPcGVuZWQSHS5nbGludC52MS5SZWNvcmRPcGVuZWRSZXF1ZXN0Gh4uZ2xpbnQudjEuUmVjb3JkT3BlbmVkUmVzcG9uc2UiK4q1GCcSJUl0J3MgZm9yIHdoYXQgcGVvcGxlIG9wZW4gdGhlbXNlbHZlcy5COFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("ChVnbGludC92MS9zZWFyY2gucHJvdG8SCGdsaW50LnYxIq8CCgxTZWFyY2hSZXN1bHQSIgoEa2luZBgBIAEoDjIULmdsaW50LnYxLlNlYXJjaEtpbmQSCgoCaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpjaGFydF90eXBlGAQgASgJEhMKC2ZvbGRlcl9wYXRoGAUgAygJEhIKCmNyZWF0ZWRfYnkYBiABKAkSLgoKdXBkYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRZGVzY3JpcHRpb25fbWF0Y2gYCCABKAkSEwoLY2hhcnRfbWF0Y2gYCSABKAkSGgoSbW9yZV9jaGFydF9tYXRjaGVzGAogASgFEhQKDG1hdGNoZWRfdGV4dBgLIAMoCRISCgp0ZXh0X21hdGNoGAwgASgJIloKDVNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSIwoFa2luZHMYAiADKA4yFC5nbGludC52MS5TZWFyY2hLaW5kEhUKDWNyZWF0ZWRfYnlfaWQYAyABKAkiSAoOU2VhcmNoUmVzcG9uc2USJwoHcmVzdWx0cxgBIAMoCzIWLmdsaW50LnYxLlNlYXJjaFJlc3VsdBINCgV0b3RhbBgCIAEoBSI3CgdDcmVhdG9yEg8KB3VzZXJfaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCSIVChNMaXN0Q3JlYXRvcnNSZXF1ZXN0IjsKFExpc3RDcmVhdG9yc1Jlc3BvbnNlEiMKCGNyZWF0b3JzGAEgAygLMhEuZ2xpbnQudjEuQ3JlYXRvciIbChlMaXN0UmVjZW50bHlPcGVuZWRSZXF1ZXN0IkUKGkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlEicKB3Jlc3VsdHMYASADKAsyFi5nbGludC52MS5TZWFyY2hSZXN1bHQiRQoTUmVjb3JkT3BlbmVkUmVxdWVzdBIiCgRraW5kGAEgASgOMhQuZ2xpbnQudjEuU2VhcmNoS2luZBIKCgJpZBgCIAEoCSIWChRSZWNvcmRPcGVuZWRSZXNwb25zZSqmAQoKU2VhcmNoS2luZBIbChdTRUFSQ0hfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNFQVJDSF9LSU5EX0NIQVJUEAESGQoVU0VBUkNIX0tJTkRfREFTSEJPQVJEEAISFgoSU0VBUkNIX0tJTkRfRk9MREVSEAMSFwoTU0VBUkNIX0tJTkRfQ09OVEVYVBAEEhgKFFNFQVJDSF9LSU5EX0RPQ1VNRU5UEAUykAMKDVNlYXJjaFNlcnZpY2USQwoGU2VhcmNoEhcuZ2xpbnQudjEuU2VhcmNoUmVxdWVzdBoYLmdsaW50LnYxLlNlYXJjaFJlc3BvbnNlIgaKtRgCCAESVQoMTGlzdENyZWF0b3JzEh0uZ2xpbnQudjEuTGlzdENyZWF0b3JzUmVxdWVzdBoeLmdsaW50LnYxLkxpc3RDcmVhdG9yc1Jlc3BvbnNlIgaKtRgCCAESZwoSTGlzdFJlY2VudGx5T3BlbmVkEiMuZ2xpbnQudjEuTGlzdFJlY2VudGx5T3BlbmVkUmVxdWVzdBokLmdsaW50LnYxLkxpc3RSZWNlbnRseU9wZW5lZFJlc3BvbnNlIgaKtRgCCAESegoMUmVjb3JkT3BlbmVkEh0uZ2xpbnQudjEuUmVjb3JkT3BlbmVkUmVxdWVzdBoeLmdsaW50LnYxLlJlY29yZE9wZW5lZFJlc3BvbnNlIiuKtRgnEiVJdCdzIGZvciB3aGF0IHBlb3BsZSBvcGVuIHRoZW1zZWx2ZXMuQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.SearchResult
@@ -25,7 +25,7 @@ export type SearchResult = Message<"glint.v1.SearchResult"> & {
   kind: SearchKind;
 
   /**
-   * The chart's, dashboard's, document's, or folder's ID.
+   * The chart's, dashboard's, document's, folder's, or context entry's ID.
    *
    * @generated from field: string id = 2;
    */
@@ -71,7 +71,7 @@ export type SearchResult = Message<"glint.v1.SearchResult"> & {
 
   /**
    * The title of the chart on a dashboard or in a document that matched
-   * best, if its name didn't.
+   * best, if its name didn't. For context, the other name that matched.
    *
    * @generated from field: string chart_match = 9;
    */
@@ -324,9 +324,14 @@ export enum SearchKind {
   FOLDER = 3,
 
   /**
-   * @generated from enum value: SEARCH_KIND_DOCUMENT = 4;
+   * @generated from enum value: SEARCH_KIND_CONTEXT = 4;
    */
-  DOCUMENT = 4,
+  CONTEXT = 4,
+
+  /**
+   * @generated from enum value: SEARCH_KIND_DOCUMENT = 5;
+   */
+  DOCUMENT = 5,
 }
 
 /**
@@ -344,8 +349,9 @@ export const SearchKindSchema: GenEnum<SearchKind> = /*@__PURE__*/
 export const SearchService: GenService<{
   /**
    * Search finds folders, charts, dashboards, and documents by name,
-   * description, or folder, and dashboards and documents by the titles of
-   * their charts and by their text too. It allows for typos. The best matches come first. Without a query, it
+   * description, or folder, dashboards and documents by the titles of their
+   * charts and by their text too, and documents by their tags. It also finds
+   * context entries, for which FindContext is better. It allows for typos. The best matches come first. Without a query, it
    * returns what changed most recently.
    *
    * @generated from rpc glint.v1.SearchService.Search

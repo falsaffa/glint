@@ -2,7 +2,7 @@
 
 **Status:** Trying. See it on the home page, and at `/playground/design`, which shows every time of day.
 
-The home page has an abstract background: a sea of dots that rolls slowly away under the greeting, with a soft light over it. No other page has one.
+The home page has an abstract background: a sea of dots that rolls slowly away under the greeting, with a soft light over it. No other page has one. The Context page has a [glow](glow.md) instead.
 
 ## Why
 
@@ -25,7 +25,7 @@ The home page has an abstract background: a sea of dots that rolls slowly away u
 
 ## Rules
 
-- **Only on the home page.** This is the one exception to [color](color.md)'s rule that color is never decoration.
+- **Only on the home page.** This and the Context page's [glow](glow.md) are the only exceptions to [color](color.md)'s rule that color is never decoration.
 - **Text comes first.** The horizon is below the greeting and its saying, and the sea fades out before the lists. Only the main button, which has a solid surface, sits on it.
 - **It says nothing.** It's hidden from screen readers, and nothing depends on seeing it.
 - **It moves slowly, or not at all.** For anyone who asks their computer for less motion, it keeps still.

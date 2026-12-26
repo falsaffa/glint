@@ -10,6 +10,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 )
 
 const (
@@ -77,7 +80,10 @@ func (s *Store) CreateSetupLink(ctx context.Context) (string, error) {
 		_, err := tx.Exec(ctx, `
 			INSERT INTO sign_in_links (purpose, token_hash, expires_at) VALUES ('setup', $1, $2)`,
 			hash(token), time.Now().Add(SetupLinkDuration))
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_SETUP_LINK_CREATED})
 	})
 	if err != nil {
 		return "", fmt.Errorf("make setup link: %w", err)
@@ -98,7 +104,17 @@ func (s *Store) CreateSignInLink(ctx context.Context, userID, createdBy string) 
 			INSERT INTO sign_in_links (purpose, token_hash, user_id, created_by, expires_at)
 			VALUES ('sign_in', $1, $2, nullif($3, '')::uuid, $4)`,
 			hash(token), userID, createdBy, time.Now().Add(SignInLinkDuration))
-		return err
+		if err != nil {
+			return err
+		}
+		_, whose, err := asUser(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, audit.Event{
+			Action: glintv1.AuditAction_AUDIT_ACTION_SIGN_IN_LINK_CREATED,
+			Target: audit.Target{Kind: audit.User, ID: userID, Name: actorOf(whose).Name},
+		})
 	})
 	if err != nil {
 		return "", fmt.Errorf("make sign-in link: %w", err)
@@ -194,7 +210,10 @@ func (s *Store) setUp(ctx context.Context, token string, add func(pgx.Tx) (strin
 		if err != nil {
 			return err
 		}
-		return startSession(ctx, tx, userID, session)
+		if err := recordJoined(ctx, tx, userID, "Set up Glint, as its first Admin"); err != nil {
+			return err
+		}
+		return startSession(ctx, tx, userID, session, "With the setup link")
 	})
 	if err != nil {
 		return "", err
@@ -232,7 +251,7 @@ func (s *Store) signInWithLink(ctx context.Context, token, userID string, add fu
 		if err := add(tx, l.UserID); err != nil {
 			return err
 		}
-		return startSession(ctx, tx, l.UserID, session)
+		return startSession(ctx, tx, l.UserID, session, "With a sign-in link")
 	})
 	if err != nil {
 		return "", err
@@ -273,19 +292,34 @@ func (a *Auth) describeLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"purpose": l.Purpose, "name": l.Name, "email": l.Email})
 }
 
-// linkIdentity finishes linking a provider's identity to whoever is signed in,
-// and goes back to their Account page.
-func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider, id Identity) {
+// errNotTheirs means someone began linking an identity, and someone else's
+// browser came back with it.
+var errNotTheirs = errors.New("linking was begun by someone else")
+
+// linkIdentity finishes linking a provider's identity to whoever began it, by
+// their ID, and goes back to their Account page. They must still be signed in:
+// a callback that reaches anyone else's browser links nothing, or whoever sent
+// it there could sign in as them afterwards.
+func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider, id Identity, startedBy string) {
 	target := a.baseURL.JoinPath("account")
 	user, err := a.sessionUser(r)
+	if err == nil && (startedBy == "" || user.ID != startedBy) {
+		err = errNotTheirs
+	}
 	if err == nil {
 		err = pgx.BeginFunc(r.Context(), a.store.pool, func(tx pgx.Tx) error {
-			return addIdentity(r.Context(), tx, user.ID, id)
+			if err := addIdentity(r.Context(), tx, user.ID, id); err != nil {
+				return err
+			}
+			return recordLinked(r.Context(), tx, user.ID, id, "")
 		})
 	}
 	switch {
 	case errors.Is(err, ErrNoSession):
 		target.RawQuery = "link_error=signed_out"
+	case errors.Is(err, errNotTheirs):
+		slog.Warn("linking an identity refused", "provider", p.Name, "reason", "it was begun by someone else")
+		target.RawQuery = "link_error=another_account"
 	case errors.Is(err, ErrIdentityTaken):
 		target.RawQuery = "link_error=identity_taken"
 	case err != nil:
@@ -299,7 +333,7 @@ func (a *Auth) linkIdentity(w http.ResponseWriter, r *http.Request, p *provider,
 
 // sessionUser returns who is signed in, or ErrNoSession.
 func (a *Auth) sessionUser(r *http.Request) (User, error) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(a.cookieName(sessionCookie))
 	if err != nil {
 		return User{}, ErrNoSession
 	}

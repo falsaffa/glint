@@ -1,7 +1,7 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
@@ -111,6 +111,22 @@ test('the Connection tab shows the database’s schema', async () => {
   expect(screen.queryByRole('button', { name: 'Refresh schema' })).toBeNull();
 });
 
+test('by the database’s title, a quiet icon says when queries are recorded', async () => {
+  const { connections } = await api.listConnections();
+  renderPage('/query/c1');
+  expect(await screen.findByRole('combobox', { name: 'Database' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Admins can see the queries you run' })).toBeNull();
+  cleanup();
+
+  api.listConnections.mockResolvedValue({ connections, queriesRecorded: true });
+  renderPage('/query/c1');
+  const icon = await screen.findByRole('button', { name: 'Admins can see the queries you run' });
+  // The words show only when someone looks for them.
+  expect(screen.queryByText('Admins can see the queries you run')).toBeNull();
+  fireEvent.focus(icon);
+  expect(await screen.findByText('Admins can see the queries you run')).toBeTruthy();
+});
+
 test('searching marks what matches, and opens tables found by a column', async () => {
   const column = (name: string) => ({ name, type: 'text', primaryKey: false, comment: '', references: null });
   render(
@@ -183,6 +199,21 @@ test('tells null apart from empty text and warns about missing rows', async () =
   fireEvent.mouseEnter(warning.parentElement!);
   expect(await screen.findByText(/^Glint only loads the first 2 rows of this result\./)).toBeTruthy();
   expect(api.runQuery.mock.calls[0]![0]).toEqual({ connectionId: 'c1', sql: 'SELECT 1' });
+});
+
+test('says what’s defined about the tables that the SQL read, with links', async () => {
+  const defined = (id: string, name: string, conditionNotFound = false) => ({ id, name, meaning: `What ${name} means`, conditionNotFound });
+  const result = { case: 'result', value: { columns: [{ name: 'n', type: 'int8' }], rows: [], truncated: false, durationMs: 1n } };
+  api.runQuery.mockResolvedValueOnce({ outcome: result, context: [defined('e1', 'Customer', true), defined('e2', 'Net sales')] });
+  renderPage('/query/c1');
+  await run('SELECT count(*) FROM companies');
+  const hint = await screen.findByRole('note', { name: 'Context for these tables' });
+  expect(hint.textContent).toBe('Glint didn’t find the condition for Customer in this SQL. Also defined for these tables: Net sales.');
+  expect(screen.getByRole('link', { name: 'Customer' }).getAttribute('href')).toBe('/context/e1');
+
+  api.runQuery.mockResolvedValueOnce({ outcome: result, context: [] });
+  await run('SELECT 1');
+  await waitFor(() => expect(screen.queryByRole('note')).toBeNull());
 });
 
 test('shows where a query went wrong', async () => {

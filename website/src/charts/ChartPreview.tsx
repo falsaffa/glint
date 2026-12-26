@@ -18,13 +18,12 @@ interface Props {
   height: number | 'fill';
   /** What to draw of an analysis. Keep it the same between renders. */
   analyze?: AnalyzeSettings | null;
-  timeZone?: string;
   /** In the editor: highlights can be marked on a bar or line chart, which changes its config. */
   onChange?: (config: ChartConfig) => void;
 }
 
 /** Draws a chart that's being edited. While it has a problem, the last one that worked stays, faded. */
-export function ChartPreview({ checked: { drawable, problems }, height, analyze, timeZone, onChange }: Props) {
+export function ChartPreview({ checked: { drawable, problems }, height, analyze, onChange }: Props) {
   const [lastDrawn, setLastDrawn] = useState(drawable);
   if (drawable && drawable !== lastDrawn) {
     setLastDrawn(drawable);
@@ -41,12 +40,11 @@ export function ChartPreview({ checked: { drawable, problems }, height, analyze,
               data={lastDrawn.data}
               height={height}
               analyze={analyze}
-              timeZone={timeZone}
               // Only what's current can change.
               onChange={drawable ? onChange : null}
             />
           ) : (
-            <Chart {...lastDrawn} height={height} analyze={analyze} timeZone={timeZone} />
+            <Chart {...lastDrawn} height={height} analyze={analyze} />
           )}
         </Box>
       )}
@@ -78,13 +76,12 @@ interface MarkableProps {
   data: ChartData;
   height: number | 'fill';
   analyze?: AnalyzeSettings | null;
-  timeZone?: string;
   /** Null while the chart has a problem, which keeps it from being marked on. */
   onChange: ((config: ChartConfig) => void) | null;
 }
 
 /** A bar or line chart that highlights can be marked on, by dragging, or changed by clicking them. */
-function MarkableChart({ config, data, height, analyze, timeZone, onChange }: MarkableProps) {
+function MarkableChart({ config, data, height, analyze, onChange }: MarkableProps) {
   const [markingOn, setMarking] = useState(false);
   // While the chart has a problem, it can't be marked on.
   const marking = markingOn && onChange !== null;
@@ -194,7 +191,6 @@ function MarkableChart({ config, data, height, analyze, timeZone, onChange }: Ma
           data={data}
           height={height}
           analyze={analyze}
-          timeZone={timeZone}
           pointer={pointer}
           still={marking || editing !== null}
         />

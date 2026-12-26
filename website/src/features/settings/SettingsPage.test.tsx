@@ -126,11 +126,11 @@ test('is only for admins', async () => {
   expect(api.listUsers).not.toHaveBeenCalled();
 });
 
-test('has General, Users, Groups, Sign-in, Connections, Content, Charts, AI, and Status tabs, and opens General first', async () => {
+test('has General, Users, Groups, Sign-in, Connections, Content, Charts, AI, Audit log, and Status tabs, and opens General first', async () => {
   const { router } = await renderSettings('/settings');
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/general'));
   const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Sign-in', 'Connections', 'Content', 'Charts', 'AI', 'Status']);
+  expect(tabs).toEqual(['General', 'Users', 'Groups', 'Sign-in', 'Connections', 'Content', 'Charts', 'AI', 'Audit log', 'Status']);
   fireEvent.click(screen.getByRole('tab', { name: 'Status' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/settings/status'));
   expect(await screen.findByText('System status')).toBeTruthy();
@@ -159,6 +159,35 @@ test('General saves who can create top-level folders', async () => {
   fireEvent.click(await screen.findByRole('radio', { name: 'Admins only' }));
   await waitFor(() =>
     expect(api.updateGeneral).toHaveBeenCalledWith({ general: { topLevelFolders: TopLevelFolders.ADMINS } }),
+  );
+});
+
+test('General sets how long dashboards keep results, or that they don’t', async () => {
+  api.getGeneral.mockResolvedValue({ general: { topLevelFolders: TopLevelFolders.ADMINS, dashboardCacheMinutes: 15 } });
+  await renderSettings('/settings/general');
+  const amount = (await screen.findByRole('textbox', { name: 'How long to keep results' })) as HTMLInputElement;
+  const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+  expect([amount.value, save.disabled]).toEqual(['15', true]);
+
+  fireEvent.change(amount, { target: { value: '1441' } });
+  expect(screen.getByText('Choose from 1 to 1,440')).toBeTruthy();
+  expect(save.disabled).toBe(true);
+  fireEvent.change(amount, { target: { value: '30' } });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(api.updateGeneral).toHaveBeenLastCalledWith({
+      general: { topLevelFolders: TopLevelFolders.ADMINS, dashboardCacheMinutes: 30 },
+    }),
+  );
+  await waitFor(() => expect(save.disabled).toBe(true));
+
+  fireEvent.click(screen.getByRole('switch', { name: /Keep results for a while/ }));
+  expect(screen.queryByRole('textbox', { name: 'How long to keep results' })).toBeNull();
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(api.updateGeneral).toHaveBeenLastCalledWith({
+      general: { topLevelFolders: TopLevelFolders.ADMINS, dashboardCacheMinutes: 0 },
+    }),
   );
 });
 

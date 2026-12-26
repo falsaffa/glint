@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -15,8 +16,10 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
@@ -42,8 +45,7 @@ const (
 type Runner interface {
 	charts.TargetFinder
 	charts.ValueLister
-	charts.Clock
-	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
+	RunKept(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue, keep connections.Keep) (result *glintv1.QueryResult, ranAt time.Time, queryErr *glintv1.QueryError, err error)
 }
 
 // Service implements DashboardService.
@@ -59,6 +61,7 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 		Id: d.ID, FolderId: d.FolderID, Name: d.Name, Description: d.Description, Version: d.Version,
 		CreatedBy: d.CreatedBy, CreatedAt: timestamppb.New(d.CreatedAt),
 		UpdatedBy: d.UpdatedBy, UpdatedAt: timestamppb.New(d.UpdatedAt),
+		Settings: &glintv1.DashboardSettings{CacheMinutes: d.CacheMinutes}, DefaultCacheMinutes: d.DefaultCacheMinutes,
 	}
 	for _, c := range d.Charts {
 		out.Charts = append(out.Charts, &glintv1.DashboardChart{
@@ -154,13 +157,20 @@ func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glin
 	if err := s.checkTargets(ctx, in); err != nil {
 		return nil, fail("create dashboard", err)
 	}
+	var cacheMinutes *int32
+	if req.Msg.Settings != nil {
+		cacheMinutes = req.Msg.Settings.CacheMinutes
+	}
+	if err := CheckCacheMinutes(cacheMinutes); err != nil {
+		return nil, err
+	}
 	if !validID(req.Msg.FolderId) {
 		return nil, fail("create dashboard", folders.ErrNotFound)
 	}
 	if err := s.requireQuery(ctx, nil, in); err != nil {
 		return nil, fail("create dashboard", err)
 	}
-	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in)
+	d, err := s.Store.Create(ctx, auth.CurrentUser(ctx).ID, req.Msg.FolderId, in, cacheMinutes)
 	if err != nil {
 		return nil, fail("create dashboard", err)
 	}
@@ -217,12 +227,12 @@ func (s *Service) UpdateDashboardChart(ctx context.Context, req *connect.Request
 	}
 	userID := auth.CurrentUser(ctx).ID
 	// The chart as saved, which also checks that the user can see the dashboard.
-	was, _, err := s.Store.Chart(ctx, userID, req.Msg.DashboardId, c.ID)
+	was, err := s.Store.Chart(ctx, userID, req.Msg.DashboardId, c.ID)
 	if err != nil {
 		return nil, fail(action, err)
 	}
 	c.Place = was.Place
-	if err := s.requireQuery(ctx, &Dashboard{Charts: []Chart{was}}, Input{Charts: []Chart{c}}); err != nil {
+	if err := s.requireQuery(ctx, &Dashboard{Charts: []Chart{was.Chart}}, Input{Charts: []Chart{c}}); err != nil {
 		return nil, fail(action, err)
 	}
 	if err := s.checkTargets(ctx, Input{Charts: []Chart{c}}); err != nil {
@@ -237,6 +247,28 @@ func (s *Service) UpdateDashboardChart(ctx context.Context, req *connect.Request
 		return nil, fail("present dashboard", err)
 	}
 	return connect.NewResponse(&glintv1.UpdateDashboardChartResponse{Dashboard: out}), nil
+}
+
+func (s *Service) UpdateDashboardSettings(ctx context.Context, req *connect.Request[glintv1.UpdateDashboardSettingsRequest]) (*connect.Response[glintv1.UpdateDashboardSettingsResponse], error) {
+	const action = "update dashboard settings"
+	if req.Msg.Settings == nil {
+		return nil, invalid("Send the settings to save.")
+	}
+	if err := CheckCacheMinutes(req.Msg.Settings.CacheMinutes); err != nil {
+		return nil, err
+	}
+	if !validID(req.Msg.DashboardId) {
+		return nil, fail(action, ErrNotFound)
+	}
+	d, err := s.Store.SetCacheMinutes(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.Settings.CacheMinutes)
+	if err != nil {
+		return nil, fail(action, err)
+	}
+	out, err := s.present(ctx, d)
+	if err != nil {
+		return nil, fail("present dashboard", err)
+	}
+	return connect.NewResponse(&glintv1.UpdateDashboardSettingsResponse{Dashboard: out}), nil
 }
 
 func (s *Service) RenameDashboard(ctx context.Context, req *connect.Request[glintv1.RenameDashboardRequest]) (*connect.Response[glintv1.RenameDashboardResponse], error) {
@@ -287,50 +319,54 @@ func (s *Service) DeleteDashboard(ctx context.Context, req *connect.Request[glin
 }
 
 func (s *Service) RunDashboardChart(ctx context.Context, req *connect.Request[glintv1.RunDashboardChartRequest]) (*connect.Response[glintv1.RunDashboardChartResponse], error) {
-	_, result, queryErr, err := s.run(ctx, "run dashboard chart", req.Msg.DashboardId, req.Msg.ChartId, req.Msg.Filters, req.Msg.ChartFilters)
+	_, result, ranAt, queryErr, err := s.run(ctx, "run dashboard chart", req.Msg)
 	switch {
 	case err != nil:
 		return nil, err
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Error{Error: queryErr}}), nil
 	}
-	return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Result{Result: result}}), nil
+	return connect.NewResponse(&glintv1.RunDashboardChartResponse{Outcome: &glintv1.RunDashboardChartResponse_Result{Result: result}, RanAt: timestamppb.New(ranAt)}), nil
 }
 
 // run runs one of a dashboard's charts, for someone who can open the dashboard.
-// Its error is ready to return from the API.
-func (s *Service) run(ctx context.Context, action, dashboardID, chartID string, filters, chartFilters []*glintv1.DashboardFilterValue) (Chart, *glintv1.QueryResult, *glintv1.QueryError, error) {
-	if !validID(dashboardID) {
-		return Chart{}, nil, nil, fail(action, ErrNotFound)
+// ranAt is when the result's query ran. Its error is ready to return from the API.
+func (s *Service) run(ctx context.Context, action string, req *glintv1.RunDashboardChartRequest) (c OnDashboard, result *glintv1.QueryResult, ranAt time.Time, queryErr *glintv1.QueryError, err error) {
+	if !validID(req.DashboardId) {
+		return c, nil, ranAt, nil, fail(action, ErrNotFound)
 	}
-	if !validID(chartID) {
-		return Chart{}, nil, nil, fail(action, ErrChartNotFound)
+	if !validID(req.ChartId) {
+		return c, nil, ranAt, nil, fail(action, ErrChartNotFound)
 	}
-	c, dashboardFilters, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, dashboardID, chartID)
+	// This checks their access, every time, before any kept result.
+	c, err = s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.DashboardId, req.ChartId)
 	if err != nil {
-		return Chart{}, nil, nil, fail(action, err)
+		return c, nil, ranAt, nil, fail(action, err)
 	}
 	if c.ConnectionID == "" {
-		return Chart{}, nil, nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
+		return c, nil, ranAt, nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the dashboard to choose another.")
 	}
-	values, message := chartValues(c, dashboardFilters, filters)
-	if len(chartFilters) > 0 {
-		values, message = ownValues(c, chartFilters)
+	values, message := chartValues(c.Chart, c.DashboardFilters, req.Filters)
+	if len(req.ChartFilters) > 0 {
+		values, message = ownValues(c.Chart, req.ChartFilters)
 	}
 	if message != "" {
-		return c, nil, &glintv1.QueryError{Message: message}, nil
+		return c, nil, ranAt, &glintv1.QueryError{Message: message}, nil
 	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	result, ranAt, queryErr, err = s.Runner.RunKept(audit.ForContent(ctx, c.Dashboard, c.Title), c.ConnectionID, c.SQL, values,
+		connections.Keep{For: c.ID, Time: c.Keep, Refresh: req.Refresh})
 	if err != nil {
-		return Chart{}, nil, nil, fail(action, err)
+		return c, nil, ranAt, nil, fail(action, err)
 	}
-	return c, result, queryErr, nil
+	return c, result, ranAt, queryErr, nil
 }
 
 // ShowDashboardChart runs one of a dashboard's charts, for an AI app to draw.
 func (s *Service) ShowDashboardChart(ctx context.Context, req *connect.Request[glintv1.ShowDashboardChartRequest]) (*connect.Response[glintv1.ShowDashboardChartResponse], error) {
 	const action = "show dashboard chart"
-	c, result, queryErr, err := s.run(ctx, action, req.Msg.DashboardId, req.Msg.ChartId, req.Msg.Filters, nil)
+	c, result, ranAt, queryErr, err := s.run(ctx, action, &glintv1.RunDashboardChartRequest{
+		DashboardId: req.Msg.DashboardId, ChartId: req.Msg.ChartId, Filters: req.Msg.Filters, Refresh: req.Msg.Refresh,
+	})
 	switch {
 	case err != nil:
 		return nil, err
@@ -351,11 +387,11 @@ func (s *Service) ShowDashboardChart(ctx context.Context, req *connect.Request[g
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	shown, err := charts.Shown(ctx, s.Runner, c.ConnectionID, c.Title, c.Config, result, colors, link)
+	shown, err := charts.Shown(ctx, c.Title, c.Config, result, colors, link)
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	return connect.NewResponse(&glintv1.ShowDashboardChartResponse{Outcome: &glintv1.ShowDashboardChartResponse_Chart{Chart: shown}}), nil
+	return connect.NewResponse(&glintv1.ShowDashboardChartResponse{Outcome: &glintv1.ShowDashboardChartResponse_Chart{Chart: shown}, RanAt: timestamppb.New(ranAt)}), nil
 }
 
 func (s *Service) GetDashboardGrants(ctx context.Context, req *connect.Request[glintv1.GetDashboardGrantsRequest]) (*connect.Response[glintv1.GetDashboardGrantsResponse], error) {
@@ -640,7 +676,7 @@ func (s *Service) ListDashboardFilterValues(ctx context.Context, req *connect.Re
 	if !validID(req.Msg.ChartId) {
 		return nil, fail("list dashboard filter values", ErrChartNotFound)
 	}
-	c, _, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
+	c, err := s.Store.Chart(ctx, auth.CurrentUser(ctx).ID, req.Msg.DashboardId, req.Msg.ChartId)
 	if err != nil {
 		return nil, fail("list dashboard filter values", err)
 	}
@@ -650,7 +686,7 @@ func (s *Service) ListDashboardFilterValues(ctx context.Context, req *connect.Re
 	if !charts.HasTarget(c.Filters, req.Msg.Target) {
 		return nil, invalid("This chart doesn't have that filter any more. Open the dashboard again to see its filters.")
 	}
-	res, err := s.Runner.ListValues(ctx, c.ConnectionID, c.SQL, req.Msg.Target)
+	res, err := s.Runner.ListValues(audit.ForContent(ctx, c.Dashboard, c.Title), c.ConnectionID, c.SQL, req.Msg.Target)
 	if err != nil {
 		return nil, err
 	}

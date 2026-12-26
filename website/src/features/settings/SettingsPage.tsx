@@ -1,6 +1,7 @@
 import { Alert, Stack, Tabs, Title } from '@mantine/core';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 
+import { AuditLogTab } from '../audit/AuditLogTab';
 import { ConnectionFormPage } from '../connections/ConnectionFormPage';
 import { ConnectionsPage } from '../connections/ConnectionsPage';
 import { useIsAdmin } from '../session/useIsAdmin';
@@ -22,10 +23,11 @@ const tabs = [
   { value: 'content', label: 'Content' },
   { value: 'charts', label: 'Charts' },
   { value: 'ai', label: 'AI' },
+  { value: 'audit-log', label: 'Audit log' },
   { value: 'status', label: 'Status' },
 ];
 
-/** Settings, for admins: Glint's settings, users, groups, sign-in, connections, all content, chart colors, AI apps, and status. */
+/** Settings, for admins: Glint's settings, users, groups, sign-in, connections, all content, chart colors, AI apps, the audit log, and status. */
 export function SettingsPage() {
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
@@ -84,6 +86,9 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="ai" pt="md">
           <AITab />
+        </Tabs.Panel>
+        <Tabs.Panel value="audit-log" pt="md">
+          <AuditLogTab />
         </Tabs.Panel>
         <Tabs.Panel value="status" pt="md">
           <StatusCard />

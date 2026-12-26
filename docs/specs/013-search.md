@@ -4,13 +4,13 @@ Status: Built
 
 ## Goal
 
-People know roughly what something is called, not which folder it's in. Search finds any folder, chart, or dashboard they can see from a few letters of its name, even misspelled, from anywhere in Glint.
+People know roughly what something is called, not which folder it's in. Search finds any folder, chart, dashboard, or entry in [Context](20261224090028-context.md) they can see from a few letters of its name, even misspelled, from anywhere in Glint.
 
 Everything added to Glint later has to be searchable too, so forgetting to make it so fails a test.
 
 ## Terms
 
-- **Item:** something search can find. Today that's a folder, a chart, or a dashboard.
+- **Item:** something search can find. Today that's a folder, a chart, a dashboard, or an entry in Context.
 - **Kind:** which of those it is.
 
 ## Requirements

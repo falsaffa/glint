@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 )
 
 // This is what keeps MCP in step with the product: adding a method to proto/
@@ -110,10 +112,11 @@ func TestToolDescriptions(t *testing.T) {
 		}
 		total += len(text)
 	}
-	// AI apps read every tool before the conversation starts, so the whole
-	// list has to stay small.
+	// AI apps read every tool before the conversation starts, whichever ones it
+	// goes on to use, so the whole list has to stay small. Raise this only for
+	// something that's worth that to every conversation.
 	t.Logf("%d tools in %d KB", len(tools), total>>10)
-	if total > 80<<10 {
+	if total > 88<<10 {
 		t.Errorf("the tools take %d KB to describe", total>>10)
 	}
 }
@@ -279,9 +282,26 @@ func TestFilterValuesAreDescribedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := result.Content[0].(*mcp.TextContent).Text
-	for _, want := range []string{`"time"`, `"absolute"`, `"relative"`, `"text"`, `"number"`, `"boolean"`, `"any"`, "TimeBound is one end of a period."} {
+	for _, want := range []string{`"time"`, `"absolute"`, `"relative"`, `"text"`, `"number"`, `"boolean"`, `"any"`, "One end of a period."} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the filter value schema has no %s", want)
+		}
+	}
+}
+
+// The instructions and the guide name tools, which have to exist.
+func TestInstructionsNameRealTools(t *testing.T) {
+	tools, err := makeTools(http.NotFoundHandler())
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]bool{"get_chart_config_schema": true, "get_filter_value_schema": true, "names_only": true}
+	for _, tool := range tools {
+		known[tool.definition.Name] = true
+	}
+	for _, name := range regexp.MustCompile(`[a-z]+_[a-z_]+`).FindAllString(instructions+rememberInstructions+contexts.Guide, -1) {
+		if !known[name] {
+			t.Errorf("%s isn't a tool", name)
 		}
 	}
 }

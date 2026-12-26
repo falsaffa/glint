@@ -109,24 +109,25 @@ type ChartServiceClient interface {
 	// SetChartGrants replaces who a chart is shared with on its own. The caller
 	// can add, change, or remove only grants at or below their own access.
 	SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error)
-	// CountCharts counts the charts that use a connection, everyone's and those
-	// on dashboards included. For admins, who manage connections.
+	// CountCharts counts the charts that use a connection: everyone's, and those of
+	// dashboards and metrics. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
-	// what the SQL says. Abandoning the call cancels it. For what the values say,
-	// such as a trend or whether last week was different, use AnalyzeChart.
+	// what the SQL says. A filter of the kind time grain takes a unit instead,
+	// such as hour or week, and gives the chart by that. Abandoning the call
+	// cancels it. For averages, percentiles, or a trend line, use
+	// AnalyzeChart.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
-	// AnalyzeChart runs a saved bar or line chart as RunChart does, and works out
-	// what its values say: averages, trends, patterns, lasting changes, and which
-	// days, weeks, and months are outside what's expected. Use it for any question
-	// about these, or about whether something is different, instead of working
-	// them out from rows: most differences are chance, and it tests for that. The
-	// chart needs dates on X, with one value for each hour, day, week, or month.
-	// When reporting an answer, include its expected range, its confidence, and
-	// what the notes say was left out. If the latest period is different, the
-	// trend is for the values before it. If cannot_tell is set, say that it can't
-	// be told, and why. Glint doesn't know whether a change is good or bad, or what
-	// caused it.
+	// AnalyzeChart runs a saved bar or line chart as RunChart does, and returns
+	// the numbers behind it, as its Analyze tab shows: the average, median, and
+	// percentiles, a trend line with its R², and a range that about 95% of values
+	// like these fall in. Use it for these instead of working them out from rows.
+	// It draws no conclusions, and doesn't test whether a trend is real, so say
+	// what the numbers are and leave what they mean to the user, or say that it's
+	// your own reading. A low R² means that the trend line says little about the
+	// values, and with few values, chance alone gives a high one: compare it with
+	// r_squared_by_chance. Every value counts, even one for a day that isn't over,
+	// which can pull the trend down: leave_out_last_value leaves it out.
 	AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error)
 	// ShowChart shows the user a saved chart, drawn by Glint in the conversation,
 	// with values for its filters in place of what the SQL says. Use it whenever
@@ -402,24 +403,25 @@ type ChartServiceHandler interface {
 	// SetChartGrants replaces who a chart is shared with on its own. The caller
 	// can add, change, or remove only grants at or below their own access.
 	SetChartGrants(context.Context, *connect.Request[v1.SetChartGrantsRequest]) (*connect.Response[v1.SetChartGrantsResponse], error)
-	// CountCharts counts the charts that use a connection, everyone's and those
-	// on dashboards included. For admins, who manage connections.
+	// CountCharts counts the charts that use a connection: everyone's, and those of
+	// dashboards and metrics. For admins, who manage connections.
 	CountCharts(context.Context, *connect.Request[v1.CountChartsRequest]) (*connect.Response[v1.CountChartsResponse], error)
 	// RunChart runs a saved chart's SQL, with periods for its filters in place of
-	// what the SQL says. Abandoning the call cancels it. For what the values say,
-	// such as a trend or whether last week was different, use AnalyzeChart.
+	// what the SQL says. A filter of the kind time grain takes a unit instead,
+	// such as hour or week, and gives the chart by that. Abandoning the call
+	// cancels it. For averages, percentiles, or a trend line, use
+	// AnalyzeChart.
 	RunChart(context.Context, *connect.Request[v1.RunChartRequest]) (*connect.Response[v1.RunChartResponse], error)
-	// AnalyzeChart runs a saved bar or line chart as RunChart does, and works out
-	// what its values say: averages, trends, patterns, lasting changes, and which
-	// days, weeks, and months are outside what's expected. Use it for any question
-	// about these, or about whether something is different, instead of working
-	// them out from rows: most differences are chance, and it tests for that. The
-	// chart needs dates on X, with one value for each hour, day, week, or month.
-	// When reporting an answer, include its expected range, its confidence, and
-	// what the notes say was left out. If the latest period is different, the
-	// trend is for the values before it. If cannot_tell is set, say that it can't
-	// be told, and why. Glint doesn't know whether a change is good or bad, or what
-	// caused it.
+	// AnalyzeChart runs a saved bar or line chart as RunChart does, and returns
+	// the numbers behind it, as its Analyze tab shows: the average, median, and
+	// percentiles, a trend line with its R², and a range that about 95% of values
+	// like these fall in. Use it for these instead of working them out from rows.
+	// It draws no conclusions, and doesn't test whether a trend is real, so say
+	// what the numbers are and leave what they mean to the user, or say that it's
+	// your own reading. A low R² means that the trend line says little about the
+	// values, and with few values, chance alone gives a high one: compare it with
+	// r_squared_by_chance. Every value counts, even one for a day that isn't over,
+	// which can pull the trend down: leave_out_last_value leaves it out.
 	AnalyzeChart(context.Context, *connect.Request[v1.AnalyzeChartRequest]) (*connect.Response[v1.AnalyzeChartResponse], error)
 	// ShowChart shows the user a saved chart, drawn by Glint in the conversation,
 	// with values for its filters in place of what the SQL says. Use it whenever

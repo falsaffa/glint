@@ -9,12 +9,14 @@ export interface Connection {
   id: string;
   name: string;
   kind: 'postgres' | 'bigquery';
-  /** From here to sslMode, only Postgres has these. */
+  /** From here to queriesAtOnce, only Postgres has these. */
   host: string;
   port: number;
   database: string;
   username: string;
   sslMode: SslMode;
+  /** The most queries Glint runs at once. Zero for BigQuery, which has no such limit. */
+  queriesAtOnce: number;
   /** Set for BigQuery. */
   bigquery: { project: string; serviceAccount: string; /** Zero means no limit. */ maxQueryBytes: number } | null;
   /** The IANA time zone the data is in, which filters use for days and months. */
@@ -27,7 +29,7 @@ export interface Connection {
 
 function toConnection(message: ConnectionMessage): Connection {
   const { id, name, host, port, database, username, sslMode, timeZone, syncState, syncError, syncedAt } = message;
-  const { kind, bigquery } = message;
+  const { kind, bigquery, queriesAtOnce } = message;
   return {
     id,
     name,
@@ -37,6 +39,7 @@ function toConnection(message: ConnectionMessage): Connection {
     database,
     username,
     sslMode,
+    queriesAtOnce,
     bigquery: bigquery
       ? {
           project: bigquery.project,
@@ -59,15 +62,17 @@ function toConnection(message: ConnectionMessage): Connection {
 interface ConnectionsState {
   /** Null until the first load. */
   items: Connection[] | null;
+  /** Whether the audit log keeps the SQL that people run. */
+  queriesRecorded: boolean;
   error: string | null;
 }
 
-const initialState: ConnectionsState = { items: null, error: null };
+const initialState: ConnectionsState = { items: null, queriesRecorded: false, error: null };
 
 export const fetchConnections = createAsyncThunk('connections/fetch', async (_: void, api) => {
   try {
-    const { connections } = await connectionClient.listConnections({});
-    return connections.map(toConnection);
+    const { connections, queriesRecorded } = await connectionClient.listConnections({});
+    return { items: connections.map(toConnection), queriesRecorded };
   } catch (error) {
     return api.rejectWithValue(errorMessage(error));
   }
@@ -79,7 +84,7 @@ const connectionsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchConnections.fulfilled, (_state, { payload }) => ({ items: payload, error: null }))
+      .addCase(fetchConnections.fulfilled, (_state, { payload }) => ({ ...payload, error: null }))
       .addCase(fetchConnections.rejected, (state, { payload }) => {
         state.error = payload as string;
       });

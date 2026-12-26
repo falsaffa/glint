@@ -1,11 +1,18 @@
 import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
 
-/** What an AI app may do. Glint asks the person to agree to these. */
-export type Access = 'read' | 'change';
+/** What an AI app may do besides reading. Glint asks the person to agree to each. */
+export interface Access {
+  change: boolean;
+  remember: boolean;
+}
 
 type Setup = Pick<GetAppSetupResponse, 'mcpUrl' | 'clientId'>;
 
-const permissions = (access: Access) => (access === 'change' ? ['read', 'change'] : ['read']);
+export const permissions = ({ change, remember }: Access) => [
+  'read',
+  ...(change ? ['change'] : []),
+  ...(remember ? ['remember'] : []),
+];
 
 export function claudeCodeCommands({ mcpUrl, clientId }: Setup, access: Access) {
   const config = {

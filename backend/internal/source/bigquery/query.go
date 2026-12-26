@@ -264,6 +264,15 @@ func (cfg Config) Accepts(ctx context.Context, sql string) (bool, error) {
 	return kind == "SELECT", nil
 }
 
+// Check has BigQuery check a query without running it, which is free. Its error
+// says what's wrong, as Query's does.
+func (cfg Config) Check(ctx context.Context, sql string) error {
+	if _, err := cfg.dryRun(ctx, sql, nil); err != nil {
+		return cfg.queryError(err, sql, source.Limits{})
+	}
+	return nil
+}
+
 var paramTypes = map[source.Type]string{
 	source.Date: "DATE", source.Clock: "DATETIME", source.Moment: "TIMESTAMP",
 	source.Int16: "INT64", source.Int32: "INT64", source.Int64: "INT64",

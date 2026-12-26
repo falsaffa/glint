@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,17 +12,20 @@ import (
 	"strings"
 
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
 // What an access token allows.
 const (
-	scopeRead   = appauth.ScopeRead
-	scopeChange = appauth.ScopeChange
-	allScopes   = scopeRead + " " + scopeChange
+	scopeRead     = appauth.ScopeRead
+	scopeChange   = appauth.ScopeChange
+	scopeRemember = appauth.ScopeRemember
+	allScopes     = scopeRead + " " + scopeChange + " " + scopeRemember
 )
 
 const (
@@ -39,7 +43,8 @@ func Serves(path string) bool {
 		path == MetadataPath || strings.HasPrefix(path, MetadataPath+"/")
 }
 
-const userKey = "user"
+// What a token says besides its permissions.
+const userKey, appKey, unnamedKey, originKey = "user", "app", "unnamed", "origin"
 
 // access checks tokens, which Glint gave the app after the person approved it.
 type access struct {
@@ -56,14 +61,14 @@ func (a *access) metadata() http.Handler {
 		Resource:               a.at(Path),
 		ResourceName:           "Glint",
 		AuthorizationServers:   []string{a.apps.Issuer()},
-		ScopesSupported:        []string{scopeRead, scopeChange},
+		ScopesSupported:        strings.Fields(allScopes),
 		BearerMethodsSupported: []string{"header"},
 	})
 }
 
 // require rejects requests without a valid token, and says where to get one.
 func (a *access) require(next http.Handler) http.Handler {
-	verify := func(ctx context.Context, raw string, _ *http.Request) (*sdkauth.TokenInfo, error) {
+	verify := func(ctx context.Context, raw string, r *http.Request) (*sdkauth.TokenInfo, error) {
 		token, err := a.apps.Check(ctx, raw)
 		if errors.Is(err, appauth.ErrInvalidToken) {
 			return nil, sdkauth.ErrInvalidToken
@@ -74,7 +79,15 @@ func (a *access) require(next http.Handler) http.Handler {
 		}
 		info := &sdkauth.TokenInfo{Scopes: token.Scopes, Expiration: token.ExpiresAt}
 		if token.User != nil {
-			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User}
+			// For the audit log. Tool calls don't have the request's context.
+			from := audit.OriginOf(r.Context())
+			if from.App = token.App; from.App == "" {
+				from.App = "An AI app"
+			}
+			info.UserID, info.Extra = token.User.ID, map[string]any{userKey: *token.User, appKey: token.App, originKey: from}
+			if token.Local {
+				info.Extra[unnamedKey] = token.Connection
+			}
 		}
 		return info, nil
 	}
@@ -125,14 +138,46 @@ func whileEnabled(enabled func(context.Context) (bool, error), next http.Handler
 	})
 }
 
-func canChange(token *sdkauth.TokenInfo) bool {
-	return token != nil && slices.Contains(token.Scopes, scopeChange)
+// learnName keeps what an app on someone's own computer calls itself. It says
+// so when it starts, or with every request in newer versions of MCP.
+func (a *access) learnName(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		var info *mcp.Implementation
+		if params, ok := req.GetParams().(*mcp.InitializeParams); ok && params != nil {
+			info = params.ClientInfo
+		} else if says, ok := req.(interface{ ClientInfo() *mcp.Implementation }); ok {
+			info = says.ClientInfo()
+		}
+		if extra := req.GetExtra(); info != nil && extra != nil && extra.TokenInfo != nil {
+			connection, _ := extra.TokenInfo.Extra[unnamedKey].(string)
+			known, _ := extra.TokenInfo.Extra[appKey].(string)
+			name := cmp.Or(info.Title, info.Name)
+			if connection != "" && name != known {
+				if err := a.apps.Name(ctx, connection, name); err != nil {
+					slog.Warn("couldn't keep an app's name", "error", err)
+				}
+			}
+		}
+		return next(ctx, method, req)
+	}
 }
 
-func userOf(token *sdkauth.TokenInfo) (auth.User, bool) {
+func allows(token *sdkauth.TokenInfo, scope string) bool {
+	return token != nil && slices.Contains(token.Scopes, scope)
+}
+
+// userOf is whom a token acts as, and through which app.
+func userOf(token *sdkauth.TokenInfo) (user auth.User, app string, ok bool) {
 	if token == nil {
-		return auth.User{}, false
+		return auth.User{}, "", false
 	}
-	user, ok := token.Extra[userKey].(auth.User)
-	return user, ok && user.ID != ""
+	user, ok = token.Extra[userKey].(auth.User)
+	app, _ = token.Extra[appKey].(string)
+	return user, app, ok && user.ID != ""
+}
+
+// originOf is where a tool call came from, and the app that made it.
+func originOf(token *sdkauth.TokenInfo) audit.Origin {
+	from, _ := token.Extra[originKey].(audit.Origin)
+	return from
 }

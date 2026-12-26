@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/context.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "google/protobuf/timestamp.proto";
@@ -28,8 +29,8 @@ service ConnectionService {
   rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
-  // ListConnections returns the connections the caller can query. Admins can
-  // query them all.
+  // ListConnections returns the connections the caller can query, and the names
+  // of the organization's own definitions. Admins can query them all.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
@@ -64,11 +65,18 @@ enum ConnectionKind {
   CONNECTION_KIND_BIGQUERY = 2;
 }
 
+// SslMode is how Glint uses SSL with a Postgres server. In every mode but
+// VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
+// server that asks for the password itself.
 enum SslMode {
   SSL_MODE_UNSPECIFIED = 0;
+  // Never uses SSL.
   SSL_MODE_DISABLE = 1;
+  // Uses SSL if the server offers it, and goes without if not.
   SSL_MODE_PREFER = 2;
+  // Always uses SSL. What the website starts a new connection with.
   SSL_MODE_REQUIRE = 3;
+  // Always uses SSL, and checks the server's certificate.
   SSL_MODE_VERIFY_FULL = 4;
 }
 
@@ -100,6 +108,8 @@ message Connection {
   ConnectionKind kind = 12;
   // Set for BigQuery.
   BigQueryDetails bigquery = 13;
+  // The most queries Glint runs at once on a Postgres database.
+  uint32 queries_at_once = 14;
 }
 
 message BigQueryDetails {
@@ -133,6 +143,10 @@ message ConnectionInput {
   // When editing, leave empty to keep the stored password. That isn't allowed
   // if the host, port, or SSL mode changes.
   string password = 6;
+  // Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
+  // where SSL_MODE_PREFER goes without if the server doesn't offer it.
+  // SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
+  // one that works with a server that asks for the password itself, not a hash.
   SslMode ssl_mode = 7;
   // An IANA time zone. Empty means UTC.
   string time_zone = 8;
@@ -140,6 +154,8 @@ message ConnectionInput {
   ConnectionKind kind = 9;
   // For BigQuery.
   BigQueryInput bigquery = 10;
+  // For Postgres, up to 100. 0 means 8, or no change.
+  uint32 queries_at_once = 11;
 }
 
 message TestConnectionRequest {
@@ -153,6 +169,9 @@ message TestConnectionResponse {
   bool can_write = 1;
   // Whether a BigQuery service account can't see any datasets.
   bool sees_nothing = 2;
+  // How many connections a Postgres database lets this user have open. Zero if
+  // it doesn't say.
+  uint32 most_connections = 3;
 }
 
 message CreateConnectionRequest {
@@ -175,6 +194,11 @@ message ListConnectionsRequest {}
 
 message ListConnectionsResponse {
   repeated Connection connections = 1;
+  // For AI apps, what to know about the organization before querying.
+  ContextOverview context = 2;
+  // Whether every query people run is recorded, for admins to see. Its
+  // results never are.
+  bool queries_recorded = 3;
 }
 
 message UpdateConnectionRequest {

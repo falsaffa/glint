@@ -114,8 +114,18 @@ test('notifications are read as they are scrolled to, or all at once, and older 
   await colleagues.dispose();
 });
 
-test('only admins have the bell', async ({ viewerPage }) => {
+test('everyone has the bell, and only admins are told who has access', async ({ viewerPage, request, playwright }) => {
+  const theirs = await playwright.request.newContext();
+  const newcomer = madeUpWord();
+  const { id } = await join(request, theirs, newcomer, 'ROLE_VIEWER');
   await viewerPage.goto('/');
   await expect(viewerPage.getByRole('link', { name: 'Browse' })).toBeVisible();
-  await expect(viewerPage.getByRole('button', { name: /^Notifications/ })).toHaveCount(0);
+  const bell = viewerPage.getByRole('button', { name: /^Notifications/ });
+  await expect(bell).toHaveAccessibleName('Notifications');
+  await bell.click();
+  const panel = viewerPage.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel.getByText('No notifications yet')).toBeVisible();
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  await call(request, 'SettingsService/DeactivateUser', { id });
+  await theirs.dispose();
 });

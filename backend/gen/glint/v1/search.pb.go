@@ -31,7 +31,8 @@ const (
 	SearchKind_SEARCH_KIND_CHART       SearchKind = 1
 	SearchKind_SEARCH_KIND_DASHBOARD   SearchKind = 2
 	SearchKind_SEARCH_KIND_FOLDER      SearchKind = 3
-	SearchKind_SEARCH_KIND_DOCUMENT    SearchKind = 4
+	SearchKind_SEARCH_KIND_CONTEXT     SearchKind = 4
+	SearchKind_SEARCH_KIND_DOCUMENT    SearchKind = 5
 )
 
 // Enum value maps for SearchKind.
@@ -41,14 +42,16 @@ var (
 		1: "SEARCH_KIND_CHART",
 		2: "SEARCH_KIND_DASHBOARD",
 		3: "SEARCH_KIND_FOLDER",
-		4: "SEARCH_KIND_DOCUMENT",
+		4: "SEARCH_KIND_CONTEXT",
+		5: "SEARCH_KIND_DOCUMENT",
 	}
 	SearchKind_value = map[string]int32{
 		"SEARCH_KIND_UNSPECIFIED": 0,
 		"SEARCH_KIND_CHART":       1,
 		"SEARCH_KIND_DASHBOARD":   2,
 		"SEARCH_KIND_FOLDER":      3,
-		"SEARCH_KIND_DOCUMENT":    4,
+		"SEARCH_KIND_CONTEXT":     4,
+		"SEARCH_KIND_DOCUMENT":    5,
 	}
 )
 
@@ -82,7 +85,7 @@ func (SearchKind) EnumDescriptor() ([]byte, []int) {
 type SearchResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  SearchKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.SearchKind" json:"kind,omitempty"`
-	// The chart's, dashboard's, document's, or folder's ID.
+	// The chart's, dashboard's, document's, folder's, or context entry's ID.
 	Id   string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// A chart config's type, such as "series". Empty for anything else.
@@ -95,7 +98,7 @@ type SearchResult struct {
 	// The part of the description that matched, if the name didn't.
 	DescriptionMatch string `protobuf:"bytes,8,opt,name=description_match,json=descriptionMatch,proto3" json:"description_match,omitempty"`
 	// The title of the chart on a dashboard or in a document that matched
-	// best, if its name didn't.
+	// best, if its name didn't. For context, the other name that matched.
 	ChartMatch string `protobuf:"bytes,9,opt,name=chart_match,json=chartMatch,proto3" json:"chart_match,omitempty"`
 	// How many more of its charts matched.
 	MoreChartMatches int32 `protobuf:"varint,10,opt,name=more_chart_matches,json=moreChartMatches,proto3" json:"more_chart_matches,omitempty"`
@@ -697,14 +700,15 @@ const file_glint_v1_search_proto_rawDesc = "" +
 	"\x13RecordOpenedRequest\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.glint.v1.SearchKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x16\n" +
-	"\x14RecordOpenedResponse*\x8d\x01\n" +
+	"\x14RecordOpenedResponse*\xa6\x01\n" +
 	"\n" +
 	"SearchKind\x12\x1b\n" +
 	"\x17SEARCH_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11SEARCH_KIND_CHART\x10\x01\x12\x19\n" +
 	"\x15SEARCH_KIND_DASHBOARD\x10\x02\x12\x16\n" +
-	"\x12SEARCH_KIND_FOLDER\x10\x03\x12\x18\n" +
-	"\x14SEARCH_KIND_DOCUMENT\x10\x042\x90\x03\n" +
+	"\x12SEARCH_KIND_FOLDER\x10\x03\x12\x17\n" +
+	"\x13SEARCH_KIND_CONTEXT\x10\x04\x12\x18\n" +
+	"\x14SEARCH_KIND_DOCUMENT\x10\x052\x90\x03\n" +
 	"\rSearchService\x12C\n" +
 	"\x06Search\x12\x17.glint.v1.SearchRequest\x1a\x18.glint.v1.SearchResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12U\n" +
 	"\fListCreators\x12\x1d.glint.v1.ListCreatorsRequest\x1a\x1e.glint.v1.ListCreatorsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12g\n" +

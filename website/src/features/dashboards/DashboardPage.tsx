@@ -11,7 +11,6 @@ import {
   Textarea,
   TextInput,
   Title,
-  Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -20,10 +19,12 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { BackToFolder } from '../../components/BackLink';
+import { HeaderIconButton } from '../../components/HeaderIconButton';
+import { CogIcon, PencilIcon, RefreshIcon } from '../../components/icons';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { ShareButton } from '../folders/ShareButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
-import { kindNames, type Kind } from '../filters/value';
+import { filterNames, type Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { atLeast } from '../folders/foldersSlice';
 import { myFolderOf } from '../folders/tree';
@@ -37,6 +38,8 @@ import { DashboardBox } from './DashboardBox';
 import { DashboardFilterBar } from './DashboardFilterBar';
 import { DashboardGrid, type Handles } from './DashboardGrid';
 import { DashboardLeaveGuard } from './DashboardLeaveGuard';
+import { DashboardSettingsDialog } from './DashboardSettingsDialog';
+import { ResultsAge } from './ResultsAge';
 import {
   chartDuplicated,
   chartRemoved,
@@ -68,9 +71,9 @@ import {
 import { stackBelow, type GridBox } from './layout';
 import { TextSection } from './TextSection';
 
-type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | null;
+type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | 'settings' | null;
 
-/** A dashboard: its charts and text on the grid, each chart run afresh every time it opens, and changed in edit mode. */
+/** A dashboard: its charts and text on the grid, each chart run when it opens, and changed in edit mode. */
 export function DashboardPage() {
   const { dashboardId = '' } = useParams();
   const location = useLocation();
@@ -93,10 +96,11 @@ export function DashboardPage() {
   // Runs of the charts linked to a filter whose value changed.
   const rerunning = useRef(new Set<{ abort: () => void }>());
 
-  const run = () => {
+  /** Runs every chart. The server may have kept their results, which refresh doesn't settle for. */
+  const run = (refresh = false) => {
     const saved = store.getState().dashboard.saved;
     running.current?.abort();
-    running.current = saved ? dispatch(runCharts(saved)) : null;
+    running.current = saved ? dispatch(runCharts({ dashboard: saved, refresh })) : null;
   };
 
   /** Runs again the charts linked to a filter whose value changed, and only those. */
@@ -286,8 +290,9 @@ export function DashboardPage() {
 
   return (
     <Stack>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Group gap="xs" align="flex-start" wrap="nowrap" flex={1} miw={0}>
+      {/* As it's viewed, the buttons go below the name when there's no room beside it. */}
+      <Group justify="space-between" align="flex-start" wrap={draft ? 'nowrap' : 'wrap'}>
+        <Group gap="xs" align="flex-start" wrap="nowrap" flex={1} miw={draft ? 0 : 'min(100%, 320px)'}>
           <BackToFolder folderId={(draft ?? saved).folderId} />
           {draft ? (
             <Stack gap="xs" flex={1} maw={640}>
@@ -346,9 +351,9 @@ export function DashboardPage() {
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                {(['date', 'text', 'number', 'boolean'] as const).map((kind) => (
+                {(['date', 'text', 'number', 'boolean', 'grain'] as const).map((kind) => (
                   <Menu.Item key={kind} onClick={() => addFilter(kind)}>
-                    {kindNames[kind]} filter
+                    {filterNames[kind]}
                   </Menu.Item>
                 ))}
               </Menu.Dropdown>
@@ -367,22 +372,28 @@ export function DashboardPage() {
             </Button>
           </Group>
         ) : (
-          <Group gap="xs" wrap="nowrap">
-            <ShareButton item={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
-            <Button variant="default" onClick={run} disabled={saved.charts.length === 0}>
-              Refresh
-            </Button>
-            <Tooltip label={editBlocked ?? ''} disabled={!editBlocked}>
-              <Button
-                onClick={() => !editBlocked && dispatch(editStarted())}
-                data-disabled={!!editBlocked || undefined}
-                aria-disabled={!!editBlocked}
-                title={editBlocked ? undefined : 'Edit (E)'}
-                aria-keyshortcuts={editBlocked ? undefined : 'E'}
-              >
-                Edit
-              </Button>
-            </Tooltip>
+          <Group gap="xs">
+            <ResultsAge dashboard={saved} />
+            <Group gap={4} wrap="nowrap">
+              <ShareButton icon item={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
+              <HeaderIconButton
+                label="Refresh"
+                icon={RefreshIcon}
+                onClick={() => run(true)}
+                disabled={saved.charts.length === 0}
+              />
+              {atLeast(saved.access, 'editor') && (
+                <HeaderIconButton label="Settings" icon={CogIcon} onClick={() => setDialog('settings')} />
+              )}
+              <HeaderIconButton
+                label="Edit"
+                icon={PencilIcon}
+                primary
+                shortcut="E"
+                disabledReason={editBlocked ?? undefined}
+                onClick={() => dispatch(editStarted())}
+              />
+            </Group>
           </Group>
         )}
       </Group>
@@ -469,6 +480,7 @@ export function DashboardPage() {
         </Modal>
       )}
       {dialog === 'copy' && draft && <SaveAsDialog draft={draft} onClose={close} />}
+      {dialog === 'settings' && <DashboardSettingsDialog dashboard={saved} onClose={close} />}
       {dialog === 'pick' && <CopyChartDialog box={pickFor} onClose={close} />}
     </Stack>
   );
@@ -600,7 +612,12 @@ function SaveAsDialog({ draft, onClose }: { draft: Dashboard; onClose: () => voi
       initialName={`${draft.name} (copy)`.slice(0, 100)}
       onClose={onClose}
       onSubmit={async (folderId, name) => {
-        const { dashboard } = await dashboardClient.createDashboard({ folderId, input: { ...toInput(draft), name } });
+        const { cacheMinutes } = draft;
+        const { dashboard } = await dashboardClient.createDashboard({
+          folderId,
+          input: { ...toInput(draft), name },
+          ...(cacheMinutes !== null && { settings: { cacheMinutes } }),
+        });
         if (dashboard) {
           // The changes are in the copy now, so leaving the original isn't losing them.
           dispatch(editCancelled());

@@ -75,8 +75,12 @@ func (TopLevelFolders) EnumDescriptor() ([]byte, []int) {
 type General struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	TopLevelFolders TopLevelFolders        `protobuf:"varint,1,opt,name=top_level_folders,json=topLevelFolders,proto3,enum=glint.v1.TopLevelFolders" json:"top_level_folders,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// For how many minutes dashboards' results are kept, up to 1440, unless a
+	// dashboard's own settings say otherwise. 0 is not at all. Leaving it out of
+	// an update keeps what it is.
+	DashboardCacheMinutes *int32 `protobuf:"varint,2,opt,name=dashboard_cache_minutes,json=dashboardCacheMinutes,proto3,oneof" json:"dashboard_cache_minutes,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *General) Reset() {
@@ -114,6 +118,13 @@ func (x *General) GetTopLevelFolders() TopLevelFolders {
 		return x.TopLevelFolders
 	}
 	return TopLevelFolders_TOP_LEVEL_FOLDERS_UNSPECIFIED
+}
+
+func (x *General) GetDashboardCacheMinutes() int32 {
+	if x != nil && x.DashboardCacheMinutes != nil {
+		return *x.DashboardCacheMinutes
+	}
+	return 0
 }
 
 type GetGeneralRequest struct {
@@ -2646,9 +2657,11 @@ var File_glint_v1_settings_proto protoreflect.FileDescriptor
 
 const file_glint_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x17glint/v1/settings.proto\x12\bglint.v1\x1a\x1bglint/v1/chart_colors.proto\x1a\x12glint/v1/mcp.proto\x1a\x16glint/v1/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"P\n" +
+	"\x17glint/v1/settings.proto\x12\bglint.v1\x1a\x1bglint/v1/chart_colors.proto\x1a\x12glint/v1/mcp.proto\x1a\x16glint/v1/session.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa9\x01\n" +
 	"\aGeneral\x12E\n" +
-	"\x11top_level_folders\x18\x01 \x01(\x0e2\x19.glint.v1.TopLevelFoldersR\x0ftopLevelFolders\"\x13\n" +
+	"\x11top_level_folders\x18\x01 \x01(\x0e2\x19.glint.v1.TopLevelFoldersR\x0ftopLevelFolders\x12;\n" +
+	"\x17dashboard_cache_minutes\x18\x02 \x01(\x05H\x00R\x15dashboardCacheMinutes\x88\x01\x01B\x1a\n" +
+	"\x18_dashboard_cache_minutes\"\x13\n" +
 	"\x11GetGeneralRequest\"A\n" +
 	"\x12GetGeneralResponse\x12+\n" +
 	"\ageneral\x18\x01 \x01(\v2\x11.glint.v1.GeneralR\ageneral\"C\n" +
@@ -3005,6 +3018,7 @@ func file_glint_v1_settings_proto_init() {
 	file_glint_v1_chart_colors_proto_init()
 	file_glint_v1_mcp_proto_init()
 	file_glint_v1_session_proto_init()
+	file_glint_v1_settings_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

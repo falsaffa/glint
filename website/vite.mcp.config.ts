@@ -66,6 +66,8 @@ const oneFile: Plugin = {
 
 export default defineConfig({
   plugins: [withoutAnalysis, react(), oneFile],
+  // The website's icons, which an app's sandbox has no use for.
+  publicDir: false,
   build: {
     outDir: 'dist/mcp',
     emptyOutDir: true,

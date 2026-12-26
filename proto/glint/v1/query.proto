@@ -2,13 +2,14 @@ syntax = "proto3";
 
 package glint.v1;
 
+import "glint/v1/context.proto";
 import "glint/v1/filter.proto";
 import "glint/v1/mcp.proto";
 
 option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 
 // QueryService runs SQL on a customer database on the user's behalf. Results
-// are passed through and never stored.
+// are passed through and never kept.
 service QueryService {
   // RunQuery runs one read-only statement. Abandoning the call cancels it.
   rpc RunQuery(RunQueryRequest) returns (RunQueryResponse) {
@@ -29,6 +30,8 @@ message RunQueryResponse {
     QueryResult result = 1;
     QueryError error = 2;
   }
+  // Context for the tables that the SQL reads.
+  repeated ContextForTable context = 3;
 }
 
 message QueryResult {

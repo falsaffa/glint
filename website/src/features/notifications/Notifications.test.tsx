@@ -225,6 +225,7 @@ test('each kind leads to its own page, or its list if it is gone', () => {
   expect(notificationPath({ kind: 'dashboard', id: 'a' })).toBe('/dashboards/a');
   expect(notificationPath({ kind: 'folder', id: 'a' })).toBe('/browse/a');
   expect(notificationPath({ kind: 'chart', id: '' })).toBe('/browse');
+  expect(notificationPath({ kind: 'auditLog', id: '' })).toBe('/settings/audit-log');
 });
 
 test('says how long ago, then the day', () => {

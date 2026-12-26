@@ -20,6 +20,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/email"
 )
 
@@ -49,7 +50,7 @@ var topLevel = map[string]glintv1.TopLevelFolders{
 }
 
 func generalToProto(g General) *glintv1.General {
-	return &glintv1.General{TopLevelFolders: topLevel[g.TopLevelFolders]}
+	return &glintv1.General{TopLevelFolders: topLevel[g.TopLevelFolders], DashboardCacheMinutes: &g.DashboardCacheMinutes}
 }
 
 func refsToProto(refs []GroupRef) []*glintv1.GroupRef {
@@ -155,16 +156,21 @@ func (s *Service) UpdateGeneral(ctx context.Context, req *connect.Request[glintv
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	var g General
+	var folders string
 	for name, value := range topLevel {
 		if value == req.Msg.GetGeneral().GetTopLevelFolders() {
-			g.TopLevelFolders = name
+			folders = name
 		}
 	}
-	if g.TopLevelFolders == "" {
+	if folders == "" {
 		return nil, invalid("Choose who can create folders at the top level.")
 	}
-	if err := s.Store.SetGeneral(ctx, g); err != nil {
+	minutes := req.Msg.General.DashboardCacheMinutes
+	if err := dashboards.CheckCacheMinutes(minutes); err != nil {
+		return nil, err
+	}
+	g, err := s.Store.SetGeneral(ctx, folders, minutes)
+	if err != nil {
 		return nil, fail("save settings", err)
 	}
 	return connect.NewResponse(&glintv1.UpdateGeneralResponse{General: generalToProto(g)}), nil
@@ -347,7 +353,8 @@ func (s *Service) ResendInvitation(ctx context.Context, req *connect.Request[gli
 		return nil, fail("resend invitation", err)
 	}
 	token, tokenHash := newToken()
-	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration))
+	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration),
+		glintv1.AuditAction_AUDIT_ACTION_INVITATION_RESENT)
 	if err != nil {
 		return nil, fail("resend invitation", err)
 	}
@@ -367,7 +374,8 @@ func (s *Service) CreateInvitationLink(ctx context.Context, req *connect.Request
 		return nil, fail("make invitation link", err)
 	}
 	token, tokenHash := newToken()
-	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration))
+	invitation, err := s.Store.RenewInvitation(ctx, invitationID, tokenHash, time.Now().Add(InvitationDuration),
+		glintv1.AuditAction_AUDIT_ACTION_INVITATION_LINK_CREATED)
 	if err != nil {
 		return nil, fail("make invitation link", err)
 	}

@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"os/signal"
 	"sync"
@@ -23,12 +24,15 @@ import (
 	_ "time/tzdata"
 
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/bookmarks"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/config"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/content"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/documents"
@@ -89,6 +93,8 @@ func command(ctx context.Context, args []string) error {
 	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
 		return err
 	}
+	// The audit log says who made a link, and this is as much as Glint knows.
+	ctx = audit.WithActor(ctx, audit.Actor{Kind: audit.Command, Name: "The glint command"})
 	store := auth.NewStore(pool)
 	switch {
 	case args[0] == "setup-link" && len(args) == 1:
@@ -152,7 +158,21 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	store := connections.NewStore(pool, box)
+	// It saves what people open and run in the audit log. It goes on until the
+	// servers have stopped, so nothing they did last is lost.
+	auditWriter, err := audit.NewWriter(pool)
+	if err != nil {
+		return err
+	}
+	writerCtx, stopWriter := context.WithCancel(context.WithoutCancel(ctx))
+	var writing sync.WaitGroup
+	writing.Go(func() { auditWriter.Run(writerCtx) })
+	defer func() {
+		stopWriter()
+		writing.Wait()
+	}()
+
+	store := connections.NewStore(pool, box, auditWriter)
 	if cfg.BigQueryTestURL != "" {
 		slog.Warn("GLINT_BIGQUERY_TEST_URL is set, so BigQuery connections use a stand-in instead of Google")
 		store.BigQueryTestURL = cfg.BigQueryTestURL
@@ -171,7 +191,10 @@ func run(ctx context.Context) error {
 		stopSyncer()
 		background.Wait()
 	}()
-	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits}
+	conns := &connections.Service{Store: store, Syncer: syncer, Limits: cfg.QueryLimits, Kept: connections.NewKept(cfg.CacheBytes)}
+	background.Go(func() { conns.Kept.KeepClean(syncCtx) })
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: cfg.BaseURL}
+	conns.Context = definitions
 
 	identityProviders := idp.NewStore(pool, box)
 	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, identityProviders)
@@ -185,13 +208,15 @@ func run(ctx context.Context) error {
 	if cfg.Email == nil {
 		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
-	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool)
+	auditLog := auditlog.NewStore(pool, auditWriter)
+	background.Go(func() { auditLog.KeepClean(syncCtx) })
+	folderStore, chartStore := folders.NewStore(pool), charts.NewStore(pool, auditWriter)
 	services := server.Services{
 		Connections:       conns,
 		Folders:           &folders.Service{Store: folderStore},
-		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL},
-		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: cfg.BaseURL},
-		Documents:         &documents.Service{Store: documents.NewStore(pool), Runner: conns},
+		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL, Context: definitions},
+		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL},
+		Documents:         &documents.Service{Store: documents.NewStore(pool, auditWriter), Runner: conns},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
@@ -199,7 +224,9 @@ func run(ctx context.Context) error {
 		Content:           &content.Service{Folders: folderStore, Charts: chartStore},
 		Bookmarks:         &bookmarks.Service{Store: bookmarks.NewStore(pool)},
 		Search:            &search.Service{Store: search.NewStore(pool)},
+		Context:           definitions,
 		Notifications:     &notifications.Service{Store: notifications.NewStore(pool)},
+		AuditLog:          &auditlog.Service{Store: auditLog},
 	}
 	queueCheck := func(ctx context.Context) error {
 		_, err := q.JetStream.AccountInfo(ctx)
@@ -217,13 +244,20 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Browsers that reach Glint over HTTPS are told to never use plain HTTP.
+	secure := func(handler http.Handler, address *url.URL) http.Handler {
+		if address.Scheme == "https" {
+			return server.HTTPSOnly(handler)
+		}
+		return handler
+	}
 	servers := []*http.Server{
-		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), api),
-		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), mcp),
+		server.New(net.JoinHostPort(cfg.Host, cfg.RPCPort), secure(api, cfg.BaseURL), cfg.TrustedProxies...),
+		server.New(net.JoinHostPort(cfg.Host, cfg.MCPPort), secure(mcp, cfg.MCPURL), cfg.TrustedProxies...),
 	}
 	if cfg.WebDir != "" {
-		site := server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir))
-		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site))
+		site := secure(server.WithWebsite(api, mcp, os.DirFS(cfg.WebDir)), cfg.BaseURL)
+		servers = append(servers, server.New(net.JoinHostPort(cfg.Host, cfg.ClientPort), site, cfg.TrustedProxies...))
 	}
 	return serve(ctx, servers)
 }

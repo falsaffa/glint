@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -28,7 +29,6 @@ const (
 type Runner interface {
 	FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error)
 	Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error)
-	Clock
 	ValueLister
 }
 
@@ -134,7 +134,7 @@ func CheckTargets(ctx context.Context, finder TargetFinder, connectionID, sql st
 }
 
 // kindWords says what each kind of filter holds, in a message.
-var kindWords = map[filters.Kind]string{filters.Date: "dates", filters.Text: "text", filters.Number: "numbers", filters.Boolean: "true or false"}
+var kindWords = map[filters.Kind]string{filters.Date: "dates", filters.Text: "text", filters.Number: "numbers", filters.Boolean: "true or false", filters.Grain: "a time grain"}
 
 // missing returns the first filter with a condition that isn't in found.
 func missing(list []Filter, found filters.Result) (Filter, bool) {
@@ -194,7 +194,7 @@ func (s *Service) run(ctx context.Context, action, chartID string, in []*glintv1
 	if refused != "" {
 		return c, nil, &glintv1.QueryError{Message: refused}, nil
 	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	result, queryErr, err := s.Runner.Run(audit.ForContent(ctx, c.target(), ""), c.ConnectionID, c.SQL, values)
 	if err != nil {
 		return Chart{}, nil, nil, fail(action, err)
 	}
@@ -226,6 +226,8 @@ func (s *Service) filterValues(ctx context.Context, c Chart, in []*glintv1.Chart
 			value.Value = &glintv1.FilterValue_Number{Number: x.Number}
 		case *glintv1.ChartFilterValue_Boolean:
 			value.Value = &glintv1.FilterValue_Boolean{Boolean: x.Boolean}
+		case *glintv1.ChartFilterValue_Grain:
+			value.Value = &glintv1.FilterValue_Grain{Grain: x.Grain}
 		case *glintv1.ChartFilterValue_Any:
 			value.Value = &glintv1.FilterValue_Any{Any: x.Any}
 		default:
@@ -263,7 +265,7 @@ func (s *Service) ListChartFilterValues(ctx context.Context, req *connect.Reques
 	if !HasTarget(c.Filters, req.Msg.Target) {
 		return nil, invalid("This chart doesn't have that filter any more. Open the chart again to see its filters.")
 	}
-	res, err := s.Runner.ListValues(ctx, c.ConnectionID, c.SQL, req.Msg.Target)
+	res, err := s.Runner.ListValues(audit.ForContent(ctx, c.target(), ""), c.ConnectionID, c.SQL, req.Msg.Target)
 	if err != nil {
 		return nil, err
 	}

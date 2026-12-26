@@ -11,6 +11,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 )
 
 // SessionDuration is how long a session lasts after signing in.
@@ -80,6 +83,9 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 				if err := addIdentity(ctx, tx, userID, id); err != nil {
 					return err
 				}
+				if err := recordLinked(ctx, tx, userID, id, "The first time they signed in"); err != nil {
+					return err
+				}
 				userID, err = signInUser(ctx, tx, id)
 			}
 		}
@@ -94,7 +100,11 @@ func (s *Store) SignIn(ctx context.Context, id Identity) (string, error) {
 		if err != nil {
 			return err
 		}
-		return startSession(ctx, tx, userID, token)
+		name, err := providerName(ctx, tx, id.Issuer)
+		if err != nil {
+			return err
+		}
+		return startSession(ctx, tx, userID, token, "With "+name)
 	})
 	if errors.Is(err, ErrNotInvited) || errors.Is(err, ErrDeactivated) {
 		return "", err
@@ -153,7 +163,7 @@ func lockSignIn(ctx context.Context, tx pgx.Tx) error {
 	}
 	// Signing in is rare enough to be a good time to clear out old sessions,
 	// challenges, and links.
-	for _, table := range []string{"sessions", "passkey_challenges", "sign_in_links"} {
+	for _, table := range []string{"sessions", "passkey_challenges", "sign_in_attempts", "sign_in_links"} {
 		if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE expires_at <= now()`); err != nil {
 			return err
 		}
@@ -161,8 +171,9 @@ func lockSignIn(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// startSession saves a new session with token for the user.
-func startSession(ctx context.Context, tx pgx.Tx, userID, token string) error {
+// startSession saves a new session with token for the user. how says what they
+// signed in with, such as "With a passkey".
+func startSession(ctx context.Context, tx pgx.Tx, userID, token, how string) error {
 	if _, err := tx.Exec(ctx, `UPDATE users SET last_sign_in_at = now() WHERE id = $1`, userID); err != nil {
 		return err
 	}
@@ -170,7 +181,10 @@ func startSession(ctx context.Context, tx pgx.Tx, userID, token string) error {
 		INSERT INTO sessions (token_hash, user_id, expires_at)
 		VALUES ($1, $2, $3)`,
 		hash(token), userID, time.Now().Add(SessionDuration))
-	return err
+	if err != nil {
+		return err
+	}
+	return recordAsUser(ctx, tx, userID, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_SIGNED_IN, Detail: how})
 }
 
 // errNoAccount means an identity isn't anyone's way in.
@@ -182,8 +196,18 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
 	var (
 		userID      string
 		deactivated bool
+		before      User
 	)
 	err := tx.QueryRow(ctx, `
+		SELECT users.name, users.email FROM identities JOIN users ON users.id = identities.user_id
+		WHERE identities.issuer = $1 AND identities.subject = $2`, id.Issuer, id.Subject).Scan(&before.Name, &before.Email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errNoAccount
+	}
+	if err != nil {
+		return "", err
+	}
+	err = tx.QueryRow(ctx, `
 		WITH found AS (
 			UPDATE identities SET email = $3, last_used_at = now()
 			WHERE issuer = $1 AND subject = $2
@@ -202,7 +226,36 @@ func signInUser(ctx context.Context, tx pgx.Tx, id Identity) (string, error) {
 	case deactivated:
 		return "", ErrDeactivated
 	}
-	return userID, nil
+	return userID, recordDetails(ctx, tx, userID, before, id)
+}
+
+// recordDetails records that signing in with a provider changed a user's name
+// or email, if it did.
+func recordDetails(ctx context.Context, tx pgx.Tx, userID string, before User, id Identity) error {
+	changes := DetailsChanged(before.Name, before.Email, id.Name, id.Email)
+	if len(changes) == 0 {
+		return nil
+	}
+	name, err := providerName(ctx, tx, id.Issuer)
+	if err != nil {
+		return err
+	}
+	ctx, u, err := asUser(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	return audit.Record(ctx, tx, audit.Event{
+		Action: glintv1.AuditAction_AUDIT_ACTION_USER_DETAILS_CHANGED,
+		Target: audit.Target{Kind: audit.User, ID: userID, Name: actorOf(u).Name}, Detail: "From " + name, Changes: changes,
+	})
+}
+
+// DetailsChanged says how someone's name and email changed, for the audit log.
+func DetailsChanged(name, email, newName, newEmail string) []audit.Change {
+	return audit.Changed(
+		audit.Change{What: "Name", Before: name, After: newName},
+		audit.Change{What: "Email", Before: email, After: newEmail},
+	)
 }
 
 // AddUser makes an account without an invitation. Tests use it to set up
@@ -309,7 +362,18 @@ func (s *Store) UserByToken(ctx context.Context, token string) (User, error) {
 
 // SignOut ends a session.
 func (s *Store) SignOut(ctx context.Context, token string) error {
-	if _, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, hash(token)); err != nil {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var userID string
+		err := tx.QueryRow(ctx, `DELETE FROM sessions WHERE token_hash = $1 RETURNING user_id::text`, hash(token)).Scan(&userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return recordAsUser(ctx, tx, userID, audit.Event{Action: glintv1.AuditAction_AUDIT_ACTION_SIGNED_OUT})
+	})
+	if err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 	return nil

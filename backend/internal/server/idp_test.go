@@ -73,11 +73,7 @@ func TestAdminsAddIdentityProviders(t *testing.T) {
 	if status, location := a.loginStatus(t, "beta"); status != http.StatusFound || !strings.HasPrefix(location, beta.url+"/authorize") {
 		t.Fatalf("signing in: %d %s", status, location)
 	}
-	link, err := admin.Get(a.url + "/auth/oidc/beta/login?add")
-	if err != nil {
-		t.Fatal(err)
-	}
-	link.Body.Close()
+	a.link(t, admin, "beta")
 	list, err := providers.ListIdentityProviders(t.Context(), connect.NewRequest(&glintv1.ListIdentityProvidersRequest{}))
 	if err != nil {
 		t.Fatal(err)

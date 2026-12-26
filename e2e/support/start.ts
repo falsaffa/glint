@@ -33,7 +33,9 @@ CREATE DATABASE ${name};`,
 const provider = await startProvider();
 newDatabase('postgres-test', 'glint_e2e');
 newDatabase('source-oldest', 'glint_e2e_source');
-psql('source-oldest', 'glint_e2e_source', readFileSync(new URL('sample.sql', import.meta.url), 'utf8'));
+// `make answers` has a made-up company of its own.
+const sample = new URL(process.env.E2E_SAMPLE ?? 'sample.sql', import.meta.url);
+psql('source-oldest', 'glint_e2e_source', readFileSync(sample, 'utf8'));
 
 // Kept out of the test results, and shown if Glint stops by itself.
 const state = new URL('../.state/', import.meta.url).pathname;

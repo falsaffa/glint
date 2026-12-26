@@ -7,6 +7,9 @@ import { readServiceAccountKey } from './serviceAccountKey';
 const gigabyte = 2 ** 30;
 /** What a new BigQuery connection's queries can read. */
 const defaultGigabytes = 100;
+/** How many queries a new Postgres connection runs at once. */
+const defaultQueriesAtOnce = 8;
+export const mostQueriesAtOnce = 100;
 /** BigQuery charges for at least 10 MB. */
 const leastGigabytes = 0.01;
 
@@ -25,7 +28,9 @@ export function postgresValues(existing?: Connection) {
     database: existing?.database ?? '',
     username: existing?.username ?? '',
     password: '',
-    sslMode: String(existing?.sslMode || SslMode.PREFER),
+    // A new connection always uses SSL, unless an admin chooses otherwise.
+    sslMode: String(existing?.sslMode || SslMode.REQUIRE),
+    queriesAtOnce: (existing?.queriesAtOnce || defaultQueriesAtOnce) as number | string,
   };
 }
 
@@ -48,12 +53,14 @@ export type ConnectionForm = UseFormReturnType<FormValues>;
 export function validate(values: FormValues, existing?: Connection) {
   const name = values.name.trim() ? null : 'Enter a name';
   if (values.kind === 'postgres') {
+    const atOnce = Number(values.queriesAtOnce);
     return {
       name,
       host: values.host.trim() ? null : 'Enter a host',
       port: Number(values.port) >= 1 ? null : 'Enter a port',
       database: values.database ? null : 'Enter a database',
       username: values.username ? null : 'Enter a username',
+      queriesAtOnce: atOnce >= 1 && atOnce <= mostQueriesAtOnce ? null : `Enter a number from 1 to ${mostQueriesAtOnce}`,
     };
   }
   const key = readServiceAccountKey(values.serviceAccountKey);
@@ -73,7 +80,7 @@ export function validate(values: FormValues, existing?: Connection) {
 export function toInput(values: FormValues, existing?: Connection) {
   const { name, timeZone } = values;
   if (values.kind === 'postgres') {
-    const { host, port, database, username, password, sslMode } = values;
+    const { host, port, database, username, password, sslMode, queriesAtOnce } = values;
     return {
       name,
       timeZone,
@@ -84,6 +91,7 @@ export function toInput(values: FormValues, existing?: Connection) {
       username,
       password,
       sslMode: Number(sslMode) as SslMode,
+      queriesAtOnce: Number(queriesAtOnce),
     };
   }
   // A limit that wasn't edited stays exactly as it was.

@@ -4,6 +4,7 @@ import { useLocation } from 'react-router';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Brand } from '../../design/brand';
 import type { DescribeAuthorizationResponse } from '../../gen/glint/v1/app_pb';
 
 /** What an AI app put in the address, as OAuth names it. */
@@ -26,7 +27,10 @@ function Page({ children }: { children: React.ReactNode }) {
   return (
     <Center mih="100vh" p="md">
       <Card withBorder w="100%" maw={440} p="xl">
-        <Stack>{children}</Stack>
+        <Stack>
+          <Brand />
+          {children}
+        </Stack>
       </Card>
     </Center>
   );
@@ -42,6 +46,7 @@ export function AuthorizePage() {
   const request = useMemo(() => requestFrom(search), [search]);
   const [app, setApp] = useState<DescribeAuthorizationResponse | { problem: string } | null>(null);
   const [change, setChange] = useState(true);
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -53,7 +58,7 @@ export function AuthorizePage() {
     setBusy(allow ? 'allow' : 'deny');
     setProblem(null);
     try {
-      const res = await appClient.authorize({ request, allow, change });
+      const res = await appClient.authorize({ request, allow, change, remember });
       // Back to the app, which may be on this computer.
       window.location.assign(res.redirectUrl);
     } catch (failure) {
@@ -96,6 +101,14 @@ export function AuthorizePage() {
       )}
       <Stack gap="xs">
         <Checkbox checked disabled label="Read your charts, dashboards, and data" />
+        {app.asksToRemember && (
+          <Checkbox
+            checked={remember}
+            onChange={(e) => setRemember(e.currentTarget.checked)}
+            label="Remember what you tell it"
+            description="Keep what words mean to you and how you like your answers, and suggest it for everyone. Admins can see what it keeps."
+          />
+        )}
         {app.asksToChange && (
           <Checkbox
             checked={change}

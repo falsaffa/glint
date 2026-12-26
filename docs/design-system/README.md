@@ -14,13 +14,15 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 
 | Idea | Status | In short |
 |---|---|---|
+| [Brand](brand.md) | Trying | A star on a violet tile, with Glint's name always as text, and one loader everywhere: the star over a wave of dots. |
 | [Lift](lift.md) | Trying | What you're about to use comes off the page. |
 | [Corners](corners.md) | Trying | No sharp corners: every surface, even a highlight, is rounded. |
 | [Icon buttons](icon-buttons.md) | Trying | Lift over a soft, neutral background, and stay lifted while their menu is open. Toggles are filled when on, outlined when off, and say why when disabled. |
 | [Color](color.md) | Trying | One violet of Glint's own for what Glint does. Everything else is gray, and other colors each have one meaning. |
 | [Navigation](navigation.md) | Trying | The header in three parts: the name, the pages in a rounded track, and the user's own things apart on the right. |
 | [Notifications](notifications.md) | Trying | A bell beside your avatar. What's unread is tinted, with a dot, and fades to read once you've had it in view for a moment. |
-| [Backdrop](backdrop.md) | Trying | The home page alone has an abstract background: a sea of violet dots that rolls slowly under the greeting, and light that follows the time of day. |
+| [Backdrop](backdrop.md) | Trying | The home page has an abstract background: a sea of violet dots that rolls slowly under the greeting, and light that follows the time of day. |
+| [Glow](glow.md) | Trying | A colored light that drifts around the one thing to do on the Context page. |
 | [Type](type.md) | Trying | Inter, served with Glint, with semibold, slightly tight headings and figures that line up. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
@@ -31,4 +33,4 @@ These come up as Glint grows. Each becomes its own file when it's taken up.
 
 - Spacing and density: how tight tables, forms, and dashboards are.
 - Motion beyond lift: how dialogs, menus, and pages come and go.
-- Icons: Glint draws its own small pictures today, such as the chart pictures, and icon buttons use characters such as ⋯. See [icon buttons](icon-buttons.md).
+- Icons: besides its [mark](brand.md), Glint draws its own small pictures today, such as the chart pictures, and icon buttons use characters such as ⋯. See [icon buttons](icon-buttons.md).

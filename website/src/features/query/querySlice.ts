@@ -7,8 +7,8 @@ import type { DistributionChartConfig } from '../../charts/config';
 import { draftFromConfig, type ChartDraft } from '../../charts/draft';
 import type { ChartFilterValue } from '../../gen/glint/v1/chart_pb';
 import type { DashboardFilterValue } from '../../gen/glint/v1/dashboard_pb';
-import type { FilterValue } from '../../gen/glint/v1/filter_pb';
-import { utf16Positions } from '../filters/time';
+import type { FilterTarget, FilterValue } from '../../gen/glint/v1/filter_pb';
+import { grainFromProto, utf16Positions, type Grain } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 import type { Access } from '../folders/foldersSlice';
 import { targetInside, targetOutside } from './countInSql';
@@ -29,6 +29,15 @@ export interface QueryFailure {
   at: { line: number; column: number } | null;
 }
 
+/** Something the organization, or the user, has defined about a table that the SQL reads. */
+export interface TableContext {
+  id: string;
+  name: string;
+  meaning: string;
+  /** Whether it's a condition that Glint looked for in the SQL and didn't find. */
+  notFound: boolean;
+}
+
 type Outcome =
   | {
       kind: 'result';
@@ -37,6 +46,8 @@ type Outcome =
       /** The SQL that produced it, which may have changed since. */
       sql: string;
       result: QueryResult;
+      /** Only for SQL from the editor, not for a saved chart run as it is. */
+      context: TableContext[];
     }
   | { kind: 'failure'; failure: QueryFailure }
   | { kind: 'cancelled' };
@@ -96,6 +107,8 @@ export interface FoundTarget {
   /** The value the SQL has now. Null if Glint can't put it into words. */
   written: FilterChoice | null;
   writtenSql: string;
+  /** The units a time grain can be given. Empty for a condition. */
+  grains: Grain[];
   /** Where the conditions are in the SQL, in JavaScript string positions. */
   ranges: { from: number; to: number }[];
 }
@@ -146,6 +159,8 @@ export interface OwnedChartEditing {
 interface QueryState {
   /** Set while the editor is changing a dashboard's or a document's chart. */
   editing: OwnedChartEditing | null;
+  /** Whether the editor has a metric's chart, which is saved with the metric. */
+  forMetric: boolean;
   /** Empty until the chart has a name. */
   name: string;
   description: string;
@@ -179,6 +194,7 @@ interface QueryState {
 
 const initialState: QueryState = {
   editing: null,
+  forMetric: false,
   name: '',
   description: '',
   connectionId: null,
@@ -278,6 +294,17 @@ export const runQuery = createAsyncThunk(
     }
     try {
       const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
+      let context: TableContext[] = [];
+      const runFromEditor = async () => {
+        const answer = await queryClient.runQuery(request, { signal });
+        context = (answer.context ?? []).map(({ id, name, meaning, conditionNotFound }) => ({
+          id,
+          name,
+          meaning,
+          notFound: conditionNotFound,
+        }));
+        return answer;
+      };
       const { outcome } = chart
         ? await chartClient.runChart({ chartId: chart.id, filters: chart.filters }, { signal })
         : dashboardChart
@@ -286,6 +313,8 @@ export const runQuery = createAsyncThunk(
                 dashboardId: dashboardChart.dashboardId,
                 chartId: dashboardChart.chartId,
                 chartFilters: dashboardChart.filters,
+                // Run always asks the database, whatever the dashboard's kept results are.
+                refresh: true,
               },
               { signal },
             )
@@ -300,7 +329,7 @@ export const runQuery = createAsyncThunk(
                 },
                 { signal },
               )
-            : await queryClient.runQuery(request, { signal });
+            : await runFromEditor();
       if (outcome.case === 'result') {
         const { columns, rows, truncated, durationMs } = outcome.value;
         return {
@@ -313,6 +342,7 @@ export const runQuery = createAsyncThunk(
             truncated,
             durationMs: Number(durationMs),
           },
+          context,
         };
       }
       if (outcome.case === 'error') {
@@ -326,27 +356,29 @@ export const runQuery = createAsyncThunk(
   },
 );
 
+/** Reads the conditions that the server found in some SQL. */
+export function foundTargets(sql: string, targets: FilterTarget[]): FoundTarget[] {
+  const position = utf16Positions(sql);
+  return targets.map((t) => ({
+    target: t.target,
+    place: t.place,
+    column: t.column,
+    columnName: t.columnName,
+    kind: kindFromProto(t.kind),
+    written: writtenChoice(t),
+    writtenSql: t.writtenSql,
+    grains: (t.grainUnits ?? []).map(grainFromProto).filter((grain) => grain !== null),
+    ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
+  }));
+}
+
 /** Asks the server which conditions in the SQL a filter can change. */
 export const findFilters = createAsyncThunk(
   'query/findFilters',
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
-    const position = utf16Positions(sql);
     try {
-      const found = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
-      const { unreadable, targets } = found;
-      return {
-        unreadable,
-        targets: targets.map((t): FoundTarget => ({
-          target: t.target,
-          place: t.place,
-          column: t.column,
-          columnName: t.columnName,
-          kind: kindFromProto(t.kind),
-          written: writtenChoice(t),
-          writtenSql: t.writtenSql,
-          ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
-        })),
-      };
+      const { unreadable, targets } = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
+      return { unreadable, targets: foundTargets(sql, targets) };
     } catch (error) {
       if (signal.aborted) {
         throw error;
@@ -462,6 +494,24 @@ const querySlice = createSlice({
       view: 'chart' as const,
       runOnOpen: true,
     }),
+    /** Shows a metric's chart in the editor, or a new one for it. It has no name of its own, and is saved with the metric. */
+    metricChartOpened: (
+      _state,
+      { payload }: PayloadAction<{ connectionId: string; sql: string; draft: ChartDraft | null; filters: ChartFilter[] }>,
+    ) => ({
+      ...initialState,
+      forMetric: true,
+      connectionId: payload.connectionId,
+      sql: payload.sql,
+      chart: payload.draft,
+      view: payload.draft ? ('chart' as const) : ('table' as const),
+      runOnOpen: payload.sql !== '',
+      filters: {
+        ...noFilters,
+        list: payload.filters.map((f) => ({ ...f, targets: [...f.targets] })),
+        order: payload.filters.map((f) => f.id),
+      },
+    }),
     /**
      * Shows one of a dashboard's or a document's charts in the editor. Its
      * results from there come too, so it needn't run again.
@@ -504,7 +554,7 @@ const querySlice = createSlice({
         },
       };
       if (result && connectionId) {
-        state.outcome = { kind: 'result', id: owner.kind, sql, result };
+        state.outcome = { kind: 'result', id: owner.kind, sql, result, context: [] };
         state.ranOn = connectionId;
       }
       state.editing = {
@@ -661,6 +711,7 @@ export const {
   chartOpened,
   shownChartOpened,
   ownedChartOpened,
+  metricChartOpened,
   runRequested,
   chartSaved,
   changesDiscarded,

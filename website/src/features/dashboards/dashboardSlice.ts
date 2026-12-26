@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { timestampMs, type Timestamp } from '@bufbuild/protobuf/wkt';
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { Code, ConnectError } from '@connectrpc/connect';
 
@@ -89,13 +90,17 @@ export interface Dashboard {
   access: Access;
   /** The user's access to its folder. None means it was shared with them on its own, and folderId is empty. */
   folderAccess: Access;
+  /** For how many minutes its results are kept, or null for the default. Zero is not at all. */
+  cacheMinutes: number | null;
+  defaultCacheMinutes: number;
 }
 
-/** Where one chart's query is. Results are kept only while the dashboard is open. */
+/** Where one chart's query is. This page has results only while the dashboard is open. */
 export type ChartRun =
   | { kind: 'waiting' }
   | { kind: 'running' }
-  | { kind: 'result'; result: QueryResult }
+  /** ranAt is when the database was asked, which can be a while ago. Results from the chart editor have none. */
+  | { kind: 'result'; result: QueryResult; ranAt?: number }
   | { kind: 'failure'; message: string };
 
 export interface DashboardState {
@@ -294,6 +299,8 @@ export function fromMessage(d: DashboardMessage): Dashboard {
     })),
     access: accessFromProto(d.access),
     folderAccess: accessFromProto(d.folderAccess),
+    cacheMinutes: d.settings?.cacheMinutes ?? null,
+    defaultCacheMinutes: d.defaultCacheMinutes,
   };
 }
 
@@ -361,7 +368,7 @@ type Answer =
   | RunQueryResponse['outcome'];
 
 /** What a chart shows for the server's answer to its query. */
-export function toRun(outcome: Answer): ChartRun {
+export function toRun(outcome: Answer, ranAt?: Timestamp): ChartRun {
   if (outcome.case === 'result') {
     const { columns, rows, truncated, durationMs } = outcome.value;
     return {
@@ -372,6 +379,7 @@ export function toRun(outcome: Answer): ChartRun {
         truncated,
         durationMs: Number(durationMs),
       },
+      ranAt: ranAt && timestampMs(ranAt),
     };
   }
   if (outcome.case === 'error') {
@@ -438,29 +446,32 @@ export const runUnsavedChart = createAsyncThunk<void, string, { state: { dashboa
   },
 );
 
+type RunArgs = { dashboard: Dashboard; only?: string[]; refresh?: boolean };
+const runArgs = (arg: Dashboard | RunArgs): RunArgs => ('dashboard' in arg ? arg : { dashboard: arg });
+
 /**
  * Runs the saved dashboard's charts through the server, a few at a time. The
- * server reads each chart's SQL itself. Aborting the returned promise cancels
+ * server reads each chart's SQL itself, and may answer with a result it kept,
+ * unless refresh is set. Aborting the returned promise cancels
  * the queries still going.
  */
 export const runCharts = createAsyncThunk<
   void,
-  Dashboard | { dashboard: Dashboard; only: string[] },
+  Dashboard | RunArgs,
   { state: { dashboard: DashboardState } }
 >('dashboard/runCharts', async (arg, { dispatch, getState, signal }) => {
-  const dashboard = 'only' in arg ? arg.dashboard : arg;
-  const only = 'only' in arg ? new Set(arg.only) : null;
-  const queue = dashboard.charts.filter((chart) => chart.connectionId && (!only || only.has(chart.id)));
+  const { dashboard, only, refresh } = runArgs(arg);
+  const queue = dashboard.charts.filter((chart) => chart.connectionId && (!only || only.includes(chart.id)));
   const one = async (chartId: string) => {
     dispatch(chartRunStarted({ dashboardId: dashboard.id, chartId }));
     let run: ChartRun;
     try {
       const filters = chartValues(dashboard, getState().dashboard.values, chartId);
-      const { outcome } = await dashboardClient.runDashboardChart(
-        { dashboardId: dashboard.id, chartId, filters },
+      const { outcome, ranAt } = await dashboardClient.runDashboardChart(
+        { dashboardId: dashboard.id, chartId, filters, ...(refresh && { refresh }) },
         { signal },
       );
-      run = toRun(outcome);
+      run = toRun(outcome, ranAt);
     } catch (error) {
       run = { kind: 'failure', message: errorMessage(error) };
     }
@@ -489,6 +500,12 @@ const dashboardSlice = createSlice({
       state.saved = payload.dashboard;
       delete state.runs[payload.chartId];
       state.values = keepFitting(state.values, payload.dashboard.filters);
+    },
+    /** Its settings aren't part of what's edited, so they change on their own. */
+    dashboardSettingsSaved(state, { payload }: PayloadAction<{ id: string; cacheMinutes: number | null }>) {
+      if (state.saved?.id === payload.id) {
+        state.saved.cacheMinutes = payload.cacheMinutes;
+      }
     },
     editStarted(state) {
       state.draft = state.saved;
@@ -789,8 +806,7 @@ const dashboardSlice = createSlice({
         state.values = keepFitting(state.values, payload.filters);
       })
       .addCase(runCharts.pending, (state, { meta }) => {
-        const dashboard = 'only' in meta.arg ? meta.arg.dashboard : meta.arg;
-        const only = 'only' in meta.arg ? meta.arg.only : null;
+        const { dashboard, only } = runArgs(meta.arg);
         if (state.id !== dashboard.id) {
           return;
         }
@@ -804,6 +820,7 @@ const dashboardSlice = createSlice({
 
 export const {
   dashboardChartSaved,
+  dashboardSettingsSaved,
   dashboardFilterAdded,
   dashboardFilterRenamed,
   dashboardFilterStartsAs,

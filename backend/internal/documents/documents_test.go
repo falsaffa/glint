@@ -67,9 +67,9 @@ func newFixture(t *testing.T) *fixture {
 	}
 	r := &runner{}
 	return &fixture{
-		Service: &documents.Service{Store: documents.NewStore(pool), Runner: r},
+		Service: &documents.Service{Store: documents.NewStore(pool, nil), Runner: r},
 		runner:  r,
-		charts:  &charts.Service{Store: charts.NewStore(pool)},
+		charts:  &charts.Service{Store: charts.NewStore(pool, nil)},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		search:  &search.Service{Store: search.NewStore(pool)},
 		pool:    pool,

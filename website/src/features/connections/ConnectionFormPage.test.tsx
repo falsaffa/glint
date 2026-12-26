@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SslMode, SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { ConnectionFormPage } from './ConnectionFormPage';
 import { readServiceAccountKey } from './serviceAccountKey';
@@ -131,4 +131,85 @@ test.each([
 ])('refuses %.30s', (text, problem) => {
   const read = readServiceAccountKey(text);
   expect(read.ok ? '' : read.problem).toMatch(problem);
+});
+
+function addPostgres() {
+  renderRoutes([{ path: '*', element: <ConnectionFormPage /> }], '/connections/new');
+  type('Name', 'Shop');
+  type('Host', 'db.example.com');
+  type('Database', 'shop');
+  type('Username', 'glint_reader');
+}
+
+test('sets how many queries run at once on Postgres, from 1 to 100', async () => {
+  addPostgres();
+  const atOnce = screen.getByRole<HTMLInputElement>('textbox', { name: 'Queries at once' });
+  expect(atOnce.value).toBe('8');
+  type('Queries at once', '');
+  click('Add connection');
+  expect(screen.getByText('Enter a number from 1 to 100')).toBeTruthy();
+  expect(api.createConnection).not.toHaveBeenCalled();
+  type('Queries at once', '4');
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0].input.queriesAtOnce).toBe(4);
+});
+
+test('a new Postgres connection always uses SSL, unless another mode is chosen', async () => {
+  addPostgres();
+  const ssl = screen.getByRole<HTMLInputElement>('combobox', { name: 'SSL' });
+  expect(ssl.value).toBe('Require: always use SSL');
+  fireEvent.click(ssl);
+  const modes = within(screen.getByRole('listbox', { name: 'SSL', hidden: true })).getAllByRole('option', { hidden: true });
+  expect(modes.map((mode) => mode.textContent)).toEqual([
+    'Require: always use SSL',
+    "Verify: require SSL and check the server's certificate",
+    'Prefer: use SSL if the server supports it',
+    'Disable: never use SSL',
+  ]);
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0].input.sslMode).toBe(SslMode.REQUIRE);
+});
+
+test('editing a connection keeps the SSL mode it has', async () => {
+  const shop = {
+    id: 'c2',
+    name: 'Shop',
+    kind: ConnectionKind.POSTGRES,
+    host: 'db.example.com',
+    port: 5432,
+    database: 'shop',
+    username: 'glint_reader',
+    sslMode: SslMode.PREFER,
+    queriesAtOnce: 8,
+    timeZone: 'UTC',
+    syncState: SyncState.SUCCEEDED,
+    syncError: '',
+  };
+  api.listConnections.mockResolvedValue({ connections: [shop] });
+  renderRoutes([{ path: '/connections/:connectionId', element: <ConnectionFormPage /> }], '/connections/c2');
+  const ssl = await screen.findByRole<HTMLInputElement>('combobox', { name: 'SSL' });
+  expect(ssl.value).toBe('Prefer: use SSL if the server supports it');
+  click('Save changes');
+  await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+  expect(api.updateConnection.mock.calls[0]![0].input.sslMode).toBe(SslMode.PREFER);
+});
+
+test.each([
+  [5, false, 'This database lets glint_reader open 5 connections, and Glint may run 8 queries at once. Lower it to 5 or less.'],
+  [1, false, 'This database lets glint_reader open 1 connection, and Glint may run 8 queries at once. Lower it to 1.'],
+  [5, true, /Lower it to 5 or less. This user can change data./],
+  [8, true, "This user can change data. Glint won't, but a read-only user is safer."],
+])('when Postgres allows %i connections, and writing is %s, testing says so', async (mostConnections, canWrite, warning) => {
+  api.testConnection.mockResolvedValue({ canWrite, seesNothing: false, mostConnections });
+  addPostgres();
+  click('Test connection');
+  expect(await screen.findByText(warning)).toBeTruthy();
+});
+
+test('says that BigQuery has no limit on queries at once', () => {
+  addBigQuery();
+  expect(screen.queryByRole('textbox', { name: 'Queries at once' })).toBeNull();
+  expect(screen.getByText(/Not limited for BigQuery/)).toBeTruthy();
 });

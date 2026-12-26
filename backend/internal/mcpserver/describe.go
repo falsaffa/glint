@@ -109,16 +109,16 @@ func (c comments) describeMessage(message protoreflect.MessageDescriptor, pointT
 		}
 		text := c[field.FullName()]
 		if text == "" && field.Message() != nil {
-			text = c[field.Message().FullName()]
+			text = c.about(field.Message())
 		}
 		if isChartConfig(field) {
 			text = "The chart config, as get_chart_config_schema describes it."
 		}
-		if pointToFilterValues && isFilterValue(field) {
+		switch {
+		case pointToFilterValues && isFilterValue(field):
 			text = strings.TrimSpace(text + " A filter value, as " + filterValueTool + " describes it.")
-		}
-		if oneof := field.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
-			text = strings.TrimSpace(text + " Set only one of " + names(oneof.Fields()) + ".")
+		case field.Message() != nil:
+			text = strings.TrimSpace(text + oneOfNotes(field.Message()))
 		}
 		if text != "" {
 			value["description"] = text
@@ -126,6 +126,27 @@ func (c comments) describeMessage(message protoreflect.MessageDescriptor, pointT
 		properties[string(field.Name())] = value
 	}
 	return schema{"type": "object", "properties": properties, "additionalProperties": false}
+}
+
+// about is what a message is, without its name: "TimeRange is a period of time."
+// becomes "A period of time."
+func (c comments) about(message protoreflect.MessageDescriptor) string {
+	text := c[message.FullName()]
+	if rest, ok := strings.CutPrefix(text, string(message.Name())+" is "); ok && rest != "" {
+		return strings.ToUpper(rest[:1]) + rest[1:]
+	}
+	return text
+}
+
+// oneOfNotes says which of a message's fields can't be set together.
+func oneOfNotes(message protoreflect.MessageDescriptor) string {
+	out := ""
+	for i := range message.Oneofs().Len() {
+		if oneof := message.Oneofs().Get(i); !oneof.IsSynthetic() {
+			out += " Set only one of " + names(oneof.Fields()) + "."
+		}
+	}
+	return out
 }
 
 func (c comments) valueSchema(field protoreflect.FieldDescriptor, pointToFilterValues bool) schema {
@@ -138,7 +159,10 @@ func (c comments) valueSchema(field protoreflect.FieldDescriptor, pointToFilterV
 	case protoreflect.EnumKind:
 		var values []string
 		for i := range field.Enum().Values().Len() {
-			values = append(values, string(field.Enum().Values().Get(i).Name()))
+			// The first is the same as leaving the field out.
+			if value := field.Enum().Values().Get(i); value.Number() != 0 {
+				values = append(values, string(value.Name()))
+			}
 		}
 		return schema{"type": "string", "enum": values}
 	case protoreflect.BoolKind:

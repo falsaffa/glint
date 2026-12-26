@@ -1,5 +1,5 @@
-//! General statistics: distributions, least squares, and a fit that outliers
-//! barely move and that knows a good day is often followed by another.
+//! The statistics behind an analysis: percentiles, a straight line by least
+//! squares, and Student's t, which sets how wide a range is.
 
 const LANCZOS: [f64; 6] = [
     76.180_091_729_471_46,
@@ -65,11 +65,6 @@ pub fn t_chance(t: f64, df: f64) -> f64 {
     beta(df / 2.0, 0.5, df / (df + t * t))
 }
 
-/// How often chance alone gives an F at least this large.
-pub fn f_chance(f: f64, df1: f64, df2: f64) -> f64 {
-    if f <= 0.0 { 1.0 } else { beta(df2 / 2.0, df1 / 2.0, df2 / (df2 + df1 * f)) }
-}
-
 /// The t that chance alone passes this often. The opposite of `t_chance`.
 pub fn t_limit(chance: f64, df: f64) -> f64 {
     let (mut low, mut high) = (0.0, 1e4);
@@ -84,288 +79,92 @@ pub fn t_limit(chance: f64, df: f64) -> f64 {
     high
 }
 
-/// The value a share of the way through, between neighbors where it falls between them.
-pub fn quantile(values: &[f64], share: f64) -> f64 {
-    let mut sorted = values.to_vec();
-    sorted.sort_by(f64::total_cmp);
+/// The value a share of the way through sorted values, between neighbors where it
+/// falls between them. Postgres's percentile_cont does the same.
+pub fn quantile(sorted: &[f64], share: f64) -> f64 {
     let at = share * (sorted.len() - 1) as f64;
     let below = at.floor() as usize;
     let above = (below + 1).min(sorted.len() - 1);
     sorted[below] + (sorted[above] - sorted[below]) * (at - below as f64)
 }
 
-pub fn median(values: &[f64]) -> f64 {
-    quantile(values, 0.5)
+pub fn average(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len() as f64
 }
 
-/// One row of a design: only the columns that aren't zero, which are few.
-pub type Row = Vec<(usize, f64)>;
-
-pub fn dot(row: &Row, b: &[f64]) -> f64 {
-    row.iter().map(|&(column, value)| value * b[column]).sum()
-}
-
-/// A square matrix, row by row.
-#[derive(Clone)]
-pub struct Square {
-    pub size: usize,
-    cells: Vec<f64>,
-}
-
-impl Square {
-    pub fn new(size: usize) -> Self {
-        Square { size, cells: vec![0.0; size * size] }
-    }
-    pub fn at(&self, row: usize, column: usize) -> f64 {
-        self.cells[row * self.size + column]
-    }
-    pub fn add(&mut self, row: usize, column: usize, value: f64) {
-        self.cells[row * self.size + column] += value;
-    }
-
-    /// Inverts a symmetric matrix in place. A column that repeats others says
-    /// nothing, so it's zeroed, which leaves it out.
-    pub fn invert(&mut self) {
-        let n = self.size;
-        let scale: Vec<f64> = (0..n).map(|i| self.at(i, i).abs()).collect();
-        let mut dropped = vec![false; n];
-        for k in 0..n {
-            let pivot = self.at(k, k);
-            if pivot.abs() <= 1e-10 * scale[k] || pivot == 0.0 {
-                dropped[k] = true;
-                continue;
-            }
-            for i in 0..n {
-                if i == k || dropped[i] {
-                    continue;
-                }
-                let factor = self.at(i, k) / pivot;
-                if factor == 0.0 {
-                    continue;
-                }
-                for j in 0..n {
-                    if j != k {
-                        self.cells[i * n + j] -= factor * self.cells[k * n + j];
-                    }
-                }
-                self.cells[i * n + k] = -factor;
-            }
-            for j in 0..n {
-                if j != k {
-                    self.cells[k * n + j] /= pivot;
-                }
-            }
-            self.cells[k * n + k] = 1.0 / pivot;
-        }
-        for k in (0..n).filter(|&k| dropped[k]) {
-            for i in 0..n {
-                self.cells[i * n + k] = 0.0;
-                self.cells[k * n + i] = 0.0;
-            }
-        }
-    }
-
-    /// The value of x' M y.
-    pub fn between(&self, x: &Row, y: &Row) -> f64 {
-        x.iter().map(|&(i, a)| y.iter().map(|&(j, b)| a * b * self.at(i, j)).sum::<f64>()).sum()
-    }
-}
-
-/// Least squares, with a weight for each row if given. Returns the
-/// coefficients, and the matrix that their uncertainty comes from.
-pub fn least_squares(rows: &[Row], y: &[f64], weights: Option<&[f64]>, size: usize) -> (Vec<f64>, Square) {
-    let mut matrix = Square::new(size);
-    let mut right = vec![0.0; size];
-    for (i, row) in rows.iter().enumerate() {
-        let weight = weights.map_or(1.0, |w| w[i]);
-        if weight == 0.0 {
-            continue;
-        }
-        for &(a, left) in row {
-            right[a] += weight * left * y[i];
-            for &(b, value) in row {
-                matrix.add(a, b, weight * left * value);
-            }
-        }
-    }
-    matrix.invert();
-    let b = (0..size).map(|i| (0..size).map(|j| matrix.at(i, j) * right[j]).sum()).collect();
-    (b, matrix)
-}
-
-/// Weighted least squares that gives values far from the fit little weight or
-/// none: Huber's weights first, then Tukey's bisquare. Returns what's left of
-/// each value, and how far values usually are from the fit.
-pub fn robust(rows: &[Row], y: &[f64], size: usize, least: f64) -> (Vec<f64>, f64) {
-    let mut weights: Option<Vec<f64>> = None;
-    let mut left = vec![];
-    let mut scale = f64::INFINITY;
-    for round in 0..40 {
-        let (b, _) = least_squares(rows, y, weights.as_deref(), size);
-        left = rows.iter().zip(y).map(|(row, value)| value - dot(row, &b)).collect::<Vec<f64>>();
-        let mut far: Vec<f64> = left.iter().map(|e| e.abs()).collect();
-        far.sort_by(f64::total_cmp);
-        // A fit passes through about as many values as it has coefficients.
-        let next = (median(&far[(size - 1).min(far.len() - 1)..]) / 0.6745).max(least);
-        weights = Some(
-            left.iter()
-                .map(|e| {
-                    let u = e.abs() / next;
-                    if round < 8 {
-                        if u < 1.345 { 1.0 } else { 1.345 / u }
-                    } else if u < 4.685 {
-                        (1.0 - (u / 4.685).powi(2)).powi(2)
-                    } else {
-                        0.0
-                    }
-                })
-                .collect(),
-        );
-        let settled = round > 9 && (next - scale).abs() < 1e-6 * next;
-        scale = next;
-        if settled {
-            break;
-        }
-    }
-    (left, scale)
-}
-
-pub struct Fit {
-    pub b: Vec<f64>,
-    /// Times `variance`, how uncertain the coefficients are.
-    pub uncertainty: Square,
-    pub variance: f64,
-    /// How much of one value's surprise carries over to the next, from 0 to 1.
-    pub carry: f64,
-    /// How far a value usually is from what the fit expects.
+/// A straight line through values, sloped or level, and how far they are from it.
+pub struct Line {
+    pub slope: f64,
+    /// The average X, where the line passes through the average.
+    pub middle: f64,
+    average: f64,
+    count: f64,
+    /// How spread out X is: the sum of each one's squared distance from the middle. Zero for a level line.
+    width: f64,
+    /// How far values usually are from the line.
     pub spread: f64,
+    /// How many values there are beyond those it takes to draw the line.
     pub df: f64,
-    /// What the fit doesn't explain of each value.
-    pub left: Vec<f64>,
-    /// How well it fits, to compare fits of the same values.
-    pub likelihood: f64,
+    pub r_squared: Option<f64>,
 }
 
-/// Fits the values. Outliers are pulled in, so they barely count, and carry-over
-/// is allowed for. `slots` says when each value is, counted in steps, in order.
-pub fn fit(rows: &[Row], y: &[f64], slots: &[i64], size: usize, least: f64) -> Fit {
-    let (left, scale) = robust(rows, y, size, least);
-    let far = 3.0 * scale;
-    let tame: Vec<f64> = y.iter().zip(&left).map(|(value, e)| value - e + e.clamp(-far, far)).collect();
-    let (b, _) = least_squares(rows, &tame, None, size);
-    let e: Vec<f64> = rows.iter().zip(&tame).map(|(row, value)| value - dot(row, &b)).collect();
-    let (n, p) = (y.len() as f64, size as f64);
-
-    let mut together = 0.0;
-    let mut pairs = 0.0;
-    for i in 1..e.len() {
-        if slots[i] - slots[i - 1] == 1 {
-            together += e[i] * e[i - 1];
-            pairs += 1.0;
+impl Line {
+    /// The average, as a level line.
+    pub fn level(y: &[f64]) -> Line {
+        let average = average(y);
+        let df = y.len() as f64 - 1.0;
+        let left: f64 = y.iter().map(|v| (v - average).powi(2)).sum();
+        Line {
+            slope: 0.0,
+            middle: 0.0,
+            average,
+            count: y.len() as f64,
+            width: 0.0,
+            spread: (left / df.max(1.0)).sqrt(),
+            df,
+            r_squared: None,
         }
     }
-    let square = e.iter().map(|v| v * v).sum::<f64>();
-    let raw = if pairs > 0.0 && square > 0.0 { together / pairs * n / square } else { 0.0 };
-    // A fit follows its values a little, which hides some of the carry-over. This puts it back.
-    let carry = (raw + (p + (p + 2.0) * raw) / n).clamp(0.0, 0.95);
-    let fitted = with_carry(rows, &tame, slots, size, carry);
-    let floor = least * least;
-    let variance = fitted.2.max(floor);
-    Fit {
-        left: rows.iter().zip(y).map(|(row, value)| value - dot(row, &fitted.0)).collect(),
-        b: fitted.0,
-        uncertainty: fitted.1,
-        variance,
-        carry,
-        spread: (variance / (1.0 - carry * carry)).sqrt(),
-        df: (n - p).max(1.0),
-        likelihood: -n / 2.0 * variance.ln() + fitted.3,
+
+    pub fn at(&self, x: f64) -> f64 {
+        self.average + self.slope * (x - self.middle)
+    }
+
+    /// How uncertain one more value at X is, as a multiple of the spread. It's
+    /// over 1, since the line itself is uncertain too, most of all at its ends.
+    pub fn uncertainty(&self, x: f64) -> f64 {
+        let away = if self.width > 0.0 { (x - self.middle).powi(2) / self.width } else { 0.0 };
+        (1.0 + 1.0 / self.count + away).sqrt()
     }
 }
 
-/// Least squares when each value's surprise partly carries over to the next
-/// (Prais and Winsten). Across a gap of several steps, less carries over.
-pub fn with_carry(rows: &[Row], y: &[f64], slots: &[i64], size: usize, carry: f64) -> (Vec<f64>, Square, f64, f64) {
-    let mut own_rows: Vec<Row> = Vec::with_capacity(rows.len());
-    let mut own_y = Vec::with_capacity(y.len());
-    let mut volume = 0.0;
-    for i in 0..rows.len() {
-        let kept = if i == 0 || carry == 0.0 { 0.0 } else { carry.powi((slots[i] - slots[i - 1]).min(10_000) as i32) };
-        let shrink = ((1.0 - carry * carry) / (1.0 - kept * kept)).sqrt();
-        volume += shrink.ln();
-        if kept == 0.0 {
-            own_rows.push(rows[i].iter().map(|&(c, v)| (c, v * shrink)).collect());
-            own_y.push(y[i] * shrink);
-            continue;
-        }
-        let mut row: Row = rows[i].iter().map(|&(c, v)| (c, v * shrink)).collect();
-        for &(column, value) in &rows[i - 1] {
-            let less = value * kept * shrink;
-            match row.iter_mut().find(|(c, _)| *c == column) {
-                Some(cell) => cell.1 -= less,
-                None => row.push((column, -less)),
-            }
-        }
-        own_rows.push(row);
-        own_y.push((y[i] - kept * y[i - 1]) * shrink);
+/// The straight line that comes closest to the values, by least squares. None
+/// with fewer than two places on X.
+pub fn line(x: &[f64], y: &[f64]) -> Option<Line> {
+    let (middle, average) = (average(x), average(y));
+    let (mut width, mut together, mut height) = (0.0, 0.0, 0.0);
+    for (x, y) in x.iter().zip(y) {
+        let (x, y) = (x - middle, y - average);
+        width += x * x;
+        together += x * y;
+        height += y * y;
     }
-    let (b, uncertainty) = least_squares(&own_rows, &own_y, None, size);
-    let square: f64 = own_rows.iter().zip(&own_y).map(|(row, value)| (value - dot(row, &b)).powi(2)).sum();
-    let variance = square / (y.len() as f64 - size as f64).max(1.0);
-    (b, uncertainty, variance, volume)
-}
-
-/// How often chance alone would make these coefficients differ this much.
-pub fn together_chance(fit: &Fit, columns: &[usize]) -> f64 {
-    let k = columns.len();
-    let mut part = Square::new(k);
-    for i in 0..k {
-        for j in 0..k {
-            part.add(i, j, fit.uncertainty.at(columns[i], columns[j]));
-        }
+    if x.len() < 2 || x.iter().all(|v| *v == x[0]) {
+        return None;
     }
-    part.invert();
-    let row: Row = columns.iter().enumerate().map(|(i, &c)| (i, fit.b[c])).collect();
-    f_chance(part.between(&row, &row) / k as f64 / fit.variance, k as f64, fit.df)
-}
-
-/// How spread out values are, and how often extreme ones come: a low `df`
-/// means spiky data, whose range must be wider.
-#[derive(Clone, Copy, Debug)]
-pub struct Tails {
-    pub scale: f64,
-    pub df: f64,
-}
-
-/// Values that are no spikier than usual.
-const PLAIN: f64 = 200.0;
-
-/// Finds the Student's t that suits what's left of the values. It's called
-/// spiky only when that clearly fits better. `used` is how many coefficients
-/// the fit had.
-pub fn tails(left: &[f64], used: usize, least: f64) -> Tails {
-    let n = left.len() as f64;
-    let adjust = (n / (n - used as f64).max(1.0)).sqrt();
-    let plain = (left.iter().map(|e| e * e).sum::<f64>() / n).sqrt().max(least);
-    let mut best = Tails { scale: plain, df: PLAIN };
-    let mut best_likelihood = -n * plain.ln() - n / 2.0 - n * 0.5 * (2.0 * std::f64::consts::PI).ln() + 1.5;
-    let start = (median(&left.iter().map(|e| e.abs()).collect::<Vec<_>>()) / 0.6745).max(least);
-    for df in [3.0, 4.0, 5.0, 7.0, 10.0, 15.0, 30.0] {
-        let mut scale = start;
-        for _ in 0..30 {
-            let sum: f64 = left.iter().map(|e| (df + 1.0) * e * e / (df + e * e / (scale * scale))).sum();
-            scale = (sum / n).sqrt().max(least);
-        }
-        let shape =
-            ln_gamma((df + 1.0) / 2.0) - ln_gamma(df / 2.0) - 0.5 * (df * std::f64::consts::PI).ln() - scale.ln();
-        let likelihood =
-            n * shape - (df + 1.0) / 2.0 * left.iter().map(|e| (e * e / (df * scale * scale)).ln_1p()).sum::<f64>();
-        if likelihood > best_likelihood {
-            best_likelihood = likelihood;
-            best = Tails { scale, df };
-        }
-    }
-    Tails { scale: best.scale * adjust, df: best.df }
+    let slope = together / width;
+    let left: f64 = x.iter().zip(y).map(|(x, y)| (y - average - slope * (x - middle)).powi(2)).sum();
+    let df = x.len() as f64 - 2.0;
+    Some(Line {
+        slope,
+        middle,
+        average,
+        count: x.len() as f64,
+        width,
+        spread: (left / df.max(1.0)).sqrt(),
+        df,
+        r_squared: (!y.iter().all(|v| *v == y[0])).then(|| (together * together / (width * height)).min(1.0)),
+    })
 }
 
 #[cfg(test)]
@@ -373,98 +172,61 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
-    fn reference() -> Value {
-        serde_json::from_str(include_str!("../tests/reference.json")).unwrap()
-    }
-    fn numbers(value: &Value) -> Vec<f64> {
-        value.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect()
-    }
     fn close(ours: f64, theirs: f64) {
         assert!((ours - theirs).abs() <= 1e-7 * theirs.abs().max(1e-6), "{ours} should be {theirs}");
-    }
-    fn design(n: usize) -> Vec<Row> {
-        (0..n)
-            .map(|t| {
-                let mut row = vec![(0, 1.0), (1, (t as f64 - (n as f64 - 1.0) / 2.0) / n as f64)];
-                if t % 7 > 0 {
-                    row.push((1 + t % 7, 1.0));
-                }
-                row
-            })
-            .collect()
     }
 
     #[test]
     fn distributions_match_scipy() {
-        let r = reference();
-        for case in r["t"].as_array().unwrap() {
-            let c = numbers(case);
+        let reference: Value = serde_json::from_str(include_str!("../tests/reference.json")).unwrap();
+        let cases = |name: &str| -> Vec<Vec<f64>> { serde_json::from_value(reference[name].clone()).unwrap() };
+        for c in cases("t") {
             close(t_chance(c[0], c[1]), c[2]);
         }
-        for case in r["f"].as_array().unwrap() {
-            let c = numbers(case);
-            close(f_chance(c[0], c[1], c[2]), c[3]);
-        }
-        for case in r["t_quantile"].as_array().unwrap() {
-            let c = numbers(case);
+        for c in cases("t_quantile") {
             close(t_limit(c[0], c[1]), c[2]);
         }
     }
 
+    /// Speeds and stopping distances of 50 cars, which come with R.
     #[test]
-    fn fits_match_statsmodels() {
-        let r = reference();
-        let y = numbers(&r["y"]);
-        let rows = design(60);
-        let slots: Vec<i64> = (0..60).collect();
-        let check = |rows: &[Row], y: &[f64], slots: &[i64], carry: f64, theirs: &Value| {
-            let (b, uncertainty, variance, _) = with_carry(rows, y, slots, 8, carry);
-            for (i, (value, error)) in numbers(&theirs["b"]).iter().zip(numbers(&theirs["se"])).enumerate() {
-                close(b[i], *value);
-                close((variance * uncertainty.at(i, i)).sqrt(), error);
-            }
-        };
-        check(&rows, &y, &slots, 0.0, &r["ols"]);
-        check(&rows, &y, &slots, 0.4, &r["gls"]);
-        let kept: Vec<usize> = (0..60).filter(|i| ![5, 6, 30].contains(i)).collect();
-        check(
-            &kept.iter().map(|&i| rows[i].clone()).collect::<Vec<_>>(),
-            &kept.iter().map(|&i| y[i]).collect::<Vec<_>>(),
-            &kept.iter().map(|&i| i as i64).collect::<Vec<_>>(),
-            0.4,
-            &r["gls_gaps"],
-        );
+    fn a_line_and_its_range_match_r() {
+        let speed = [
+            4, 4, 7, 7, 8, 9, 10, 10, 10, 11, 11, 12, 12, 12, 12, 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 16, 16,
+            17, 17, 17, 18, 18, 18, 18, 19, 19, 19, 20, 20, 20, 20, 20, 22, 23, 24, 24, 24, 24, 25,
+        ]
+        .map(f64::from);
+        let distance = [
+            2, 10, 4, 22, 16, 10, 18, 26, 34, 17, 28, 14, 20, 24, 28, 26, 34, 34, 46, 26, 36, 60, 80, 20, 26, 54, 32,
+            40, 32, 40, 50, 42, 56, 76, 84, 36, 46, 68, 32, 48, 52, 56, 64, 66, 54, 70, 92, 93, 120, 85,
+        ]
+        .map(f64::from);
+        let line = line(&speed, &distance).unwrap();
+        let near = |ours: f64, theirs: f64| assert!((ours - theirs).abs() < 5e-5, "{ours} should be {theirs}");
+        // summary(lm(dist ~ speed, cars))
+        near(line.slope, 3.9324);
+        near(line.at(0.0), -17.5791);
+        near(line.r_squared.unwrap(), 0.6511);
+        assert!((line.spread - 15.38).abs() < 5e-3 && line.df == 48.0);
+        // predict(…, data.frame(speed = c(12, 19, 24)), interval = "prediction")
+        for (x, fit, low, high) in [
+            (12.0, 29.60981, -1.749529, 60.96915),
+            (19.0, 57.13667, 25.761756, 88.51159),
+            (24.0, 76.79872, 44.752478, 108.84496),
+        ] {
+            let reach = t_limit(0.05, line.df) * line.spread * line.uncertainty(x);
+            near(line.at(x), fit);
+            near(line.at(x) - reach, low);
+            near(line.at(x) + reach, high);
+        }
     }
 
     #[test]
-    fn tests_match_statsmodels() {
-        let r = reference();
-        let y = numbers(&r["y"]);
-        let (b, uncertainty, variance, _) = with_carry(&design(60), &y, &(0..60).collect::<Vec<_>>(), 8, 0.0);
-        let fit = Fit { b, uncertainty, variance, carry: 0.0, spread: 0.0, df: 52.0, left: vec![], likelihood: 0.0 };
-        close(
-            t_chance(fit.b[1] / (variance * fit.uncertainty.at(1, 1)).sqrt(), 52.0),
-            r["ols"]["slope_p"].as_f64().unwrap(),
-        );
-        close(together_chance(&fit, &[2, 3, 4, 5, 6, 7]), r["ols"]["week_p"].as_f64().unwrap());
-    }
-
-    #[test]
-    fn one_extreme_value_barely_moves_the_fit() {
-        let rows = design(60);
-        let slots: Vec<i64> = (0..60).collect();
-        let mut y: Vec<f64> = (0..60).map(|t| 100.0 + f64::from(t) + f64::from((t * 37) % 11)).collect();
-        let before = fit(&rows, &y, &slots, 8, 1e-9).b[1];
-        y[59] = 5000.0;
-        assert!((fit(&rows, &y, &slots, 8, 1e-9).b[1] - before).abs() < 5.0);
-    }
-
-    #[test]
-    fn a_column_that_repeats_another_is_left_out() {
-        let rows: Vec<Row> = (0..10).map(|i| vec![(0, 1.0), (1, 1.0), (2, f64::from(i))]).collect();
-        let y: Vec<f64> = (0..10).map(|i| 3.0 + 2.0 * f64::from(i)).collect();
-        let (b, _) = least_squares(&rows, &y, None, 3);
-        close(b[0] + b[1], 3.0);
-        close(b[2], 2.0);
+    fn a_line_needs_two_places() {
+        assert!(line(&[1.0], &[5.0]).is_none());
+        assert!(line(&[3.0, 3.0, 3.0], &[5.0, 6.0, 7.0]).is_none());
+        let two = line(&[1.0, 3.0], &[5.0, 9.0]).unwrap();
+        assert_eq!((two.slope, two.at(2.0), two.r_squared, two.spread), (2.0, 7.0, Some(1.0), 0.0));
+        assert_eq!(line(&[1.0, 2.0, 3.0], &[4.0, 4.0, 4.0]).unwrap().r_squared, None);
     }
 }

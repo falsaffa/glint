@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -26,9 +28,14 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/appauth"
+	"github.com/falsaffa/glint/backend/internal/audit"
+	"github.com/falsaffa/glint/backend/internal/audit/audittest"
+	"github.com/falsaffa/glint/backend/internal/auditlog"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
+	"github.com/falsaffa/glint/backend/internal/content"
+	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/documents"
@@ -39,6 +46,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/settings"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery/bigquerytest"
+	"github.com/falsaffa/glint/backend/internal/source/postgres"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 	"github.com/falsaffa/glint/backend/migrations"
 )
@@ -51,6 +59,9 @@ type mcpApp struct {
 	person       *http.Client
 	connectionID string
 	conns        *connections.Service
+	// password is the customer's database's.
+	password string
+	context  *contexts.Service
 }
 
 func listen(t *testing.T) (net.Listener, *url.URL) {
@@ -80,7 +91,8 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	if _, err := database.Migrate(ctx, pool, migrations.FS); err != nil {
 		t.Fatal(err)
 	}
-	conns, connectionID := newShop(t, pool)
+	log := audittest.Writer(t, pool)
+	conns, connectionID := newShop(t, pool, log)
 
 	siteListener, site := listen(t)
 	mcpListener, mcpURL := listen(t)
@@ -88,16 +100,22 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 		mcpURL = site
 	}
 	provider := newFakeProvider(t)
-	a := auth.New(auth.NewStore(pool), site, addProvider(t, pool, provider))
+	providers := addProvider(t, pool, provider)
+	a := auth.New(auth.NewStore(pool), site, providers)
 	store := settings.NewStore(pool)
+	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}
+	conns.Context = definitions
 	services := server.Services{
+		Context:     definitions,
 		Connections: conns,
 		Folders:     &folders.Service{Store: folders.NewStore(pool)},
-		Charts:      &charts.Service{Store: charts.NewStore(pool), Runner: conns, BaseURL: site},
-		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool), Runner: conns, BaseURL: site},
-		Documents:   &documents.Service{Store: documents.NewStore(pool), Runner: conns},
+		Charts:      &charts.Service{Store: charts.NewStore(pool, log), Runner: conns, BaseURL: site, Context: definitions},
+		Dashboards:  &dashboards.Service{Store: dashboards.NewStore(pool, log), Runner: conns, BaseURL: site},
+		Documents:   &documents.Service{Store: documents.NewStore(pool, log), Runner: conns},
 		Apps:        appauth.New(pool, site, mcpURL, nil, store.MCPEnabled),
 		Settings:    &settings.Service{Store: store},
+		Content:     &content.Service{Folders: folders.NewStore(pool), Charts: charts.NewStore(pool, log)},
+		AuditLog:    &auditlog.Service{Store: auditlog.NewStore(pool, log)},
 	}
 	if err := services.Settings.Store.SetMCPEnabled(ctx, true); err != nil {
 		t.Fatal(err)
@@ -115,9 +133,14 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 		t.Cleanup(func() { srv.Close() })
 	}
 	m := &mcpApp{
-		app: &app{url: site.String(), pool: pool, provider: provider, auth: a}, mcpURL: mcpURL.String(),
-		person: browser(t), connectionID: connectionID, conns: conns,
+		app: &app{url: site.String(), pool: pool, provider: provider, auth: a, providers: providers, log: log}, mcpURL: mcpURL.String(),
+		person: browser(t), connectionID: connectionID, conns: conns, context: definitions,
 	}
+	c, err := conns.Store.Get(ctx, connectionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.password = c.Source.(postgres.Config).Password
 	m.signIn(t, m.person)
 	return m
 }
@@ -126,7 +149,7 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 const chartView = "<!doctype html><title>Glint chart</title>"
 
 // newShop connects a customer's database with two orders in it.
-func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
+func newShop(t *testing.T, pool *pgxpool.Pool, log *audit.Writer) (*connections.Service, string) {
 	t.Helper()
 	ctx := auth.WithUser(t.Context(), auth.User{Role: auth.RoleAdmin})
 	address := testdb.NewSource(t)
@@ -148,7 +171,7 @@ func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := connections.NewStore(pool, box)
+	store := connections.NewStore(pool, box, log)
 	syncer, err := connections.NewSyncer(ctx, store, q.JetStream)
 	if err != nil {
 		t.Fatal(err)
@@ -159,6 +182,7 @@ func newShop(t *testing.T, pool *pgxpool.Pool) (*connections.Service, string) {
 	t.Cleanup(func() { stop(); <-done })
 	conns := &connections.Service{
 		Store: store, Syncer: syncer, Limits: source.Limits{Duration: 5 * time.Second, Rows: 1000, Bytes: 1 << 20},
+		Kept: connections.NewKept(1 << 20),
 	}
 
 	u, _ := url.Parse(address)
@@ -202,6 +226,7 @@ func (m *mcpApp) approve(t *testing.T, person *http.Client, request *glintv1.Aut
 	t.Helper()
 	res, err := glintv1connect.NewAppServiceClient(person, m.url).Authorize(t.Context(), connect.NewRequest(&glintv1.AuthorizeRequest{
 		Request: request, Allow: allow, Change: slices.Contains(strings.Fields(request.Scope), "change"),
+		Remember: slices.Contains(strings.Fields(request.Scope), "remember"),
 	}))
 	if err != nil {
 		return nil, err
@@ -448,10 +473,9 @@ func TestAIAppAnalyzesAChart(t *testing.T) {
 			folder = f["id"].(string)
 		}
 	}
-	// 90 days up to now, a little uneven, with half as much in the last 7 whole
-	// ones. Today isn't over.
-	const sql = `SELECT current_date - i AS day,
-			round((1000 + 80 * sin(i * i)) * CASE WHEN i BETWEEN 1 AND 7 THEN 0.5 ELSE 1 END) AS sales
+	// 90 days that rise by 10 a day, a little uneven, and then one far below them.
+	const sql = `SELECT date '2026-01-01' + i AS day,
+			CASE WHEN i = 90 THEN 100 ELSE round(1000 + 10 * i + 80 * sin(i * i)) END AS sales
 		FROM generate_series(0, 90) AS i ORDER BY 1`
 	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "Sales", "connection_id": m.connectionID, "sql": sql,
@@ -478,18 +502,18 @@ func TestAIAppAnalyzesAChart(t *testing.T) {
 		t.Errorf("apps aren't told to use it: %s", told)
 	}
 
-	got := ask(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "confidence_percent": 99})["analysis"].(map[string]any)
-	latest, _ := got["latest_period"].(map[string]any)
-	if got["confidence_percent"] != 99.0 || latest["comparison"] != "COMPARISON_LOWER_THAN_EXPECTED" ||
-		latest["values"] != 7.0 || latest["average"].(float64) >= latest["expected_low"].(float64) {
+	got := ask(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "confidence_percent": 99, "percentiles": []any{25, 75}})["analysis"].(map[string]any)
+	outside, _ := got["values_outside_range"].([]any)
+	if got["range"].(map[string]any)["meant_to_hold_percent"] != 99.0 || len(outside) != 1 || outside[0].(map[string]any)["at"] != "2026-04-01" ||
+		len(got["summary"].(map[string]any)["percentiles"].([]any)) != 2 {
 		t.Errorf("got %v", got)
 	}
-	today := false
-	for _, note := range got["notes"].([]any) {
-		today = today || note.(map[string]any)["kind"] == "ANALYSIS_NOTE_KIND_UNFINISHED_DATE_LEFT_OUT"
-	}
-	if !today {
-		t.Errorf("today isn't said to be left out: %v", got["notes"])
+	// Without the last day, the line is close to every value.
+	got = ask(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "leave_out_last_value": true})["analysis"].(map[string]any)
+	line := got["trend_line"].(map[string]any)
+	if slope := line["slope"].(float64); math.Abs(slope-10) > 1 || line["slope_per"] != "SLOPE_PER_DAY" || line["r_squared"].(float64) < 0.9 ||
+		got["notes"].([]any)[0].(map[string]any)["kind"] != "ANALYSIS_NOTE_KIND_LAST_VALUE_LEFT_OUT" {
+		t.Errorf("got %v", got)
 	}
 	if text, failed := use(t, reader, "analyze_chart", map[string]any{"chart_id": chart["id"], "confidence_percent": 50}); !failed || !strings.Contains(text, "90, 95, or 99") {
 		t.Errorf("got %v %s", failed, text)
@@ -602,7 +626,7 @@ func (m *mcpApp) status(t *testing.T, token string) int {
 	if res.StatusCode == http.StatusUnauthorized && !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata=") {
 		t.Error("a refusal should say where to get access")
 	}
-	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change"`) {
+	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change remember"`) {
 		t.Errorf("a refusal should name every permission: %s", res.Header.Get("WWW-Authenticate"))
 	}
 	return res.StatusCode
@@ -739,8 +763,8 @@ func TestAppsAskForEveryPermission(t *testing.T) {
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	_, err = client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.mcpURL + "/mcp", OAuthHandler: handler}, nil)
 	// In any order.
-	if got := strings.Fields(asked); len(got) != 2 || !slices.Contains(got, "read") || !slices.Contains(got, "change") {
-		t.Errorf("the app asked for %q, want both permissions (%v)", asked, err)
+	if got := strings.Fields(asked); len(got) != 3 || !slices.Contains(got, "read") || !slices.Contains(got, "change") || !slices.Contains(got, "remember") {
+		t.Errorf("the app asked for %q, want every permission (%v)", asked, err)
 	}
 }
 
@@ -967,7 +991,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 			with[tool.Name] = true
 		}
 	}
-	if len(with) != 3 || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
+	if len(with) != 4 || !with["show_metric"] || !with["show_chart"] || !with["show_new_chart"] || !with["show_dashboard_chart"] {
 		t.Errorf("tools with a view: %v", with)
 	}
 	read, err := ai.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: page})
@@ -990,20 +1014,19 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	}
 	// The page gets the whole chart, and the model only what it needs to talk about it.
 	var data struct {
-		Name     string
-		Config   map[string]any
-		Columns  []struct{ Name, Type string }
-		Rows     [][]*string
-		URL      string
-		TimeZone string
-		Colors   struct{ Light struct{ Palette []string } }
+		Name    string
+		Config  map[string]any
+		Columns []struct{ Name, Type string }
+		Rows    [][]*string
+		URL     string
+		Colors  struct{ Light struct{ Palette []string } }
 	}
 	text, _ := json.Marshal(res.Meta["glint/chart"])
 	if err := json.Unmarshal(text, &data); err != nil {
 		t.Fatal(err)
 	}
 	if data.Name != "Sales by region" || data.Config["type"] != "pie" || len(data.Columns) != 2 || len(data.Rows) != 2 ||
-		*data.Rows[0][1] != "10.50" || data.Rows[1][0] != nil || len(data.Colors.Light.Palette) != 8 || data.TimeZone == "" {
+		*data.Rows[0][1] != "10.50" || data.Rows[1][0] != nil || len(data.Colors.Light.Palette) != 8 {
 		t.Errorf("got %s", text)
 	}
 	answer := res.Content[0].(*mcp.TextContent).Text
@@ -1029,5 +1052,222 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	chart["sql"] = "DELETE FROM orders"
 	if text, failed := use(t, ai, "show_new_chart", chart); !failed {
 		t.Errorf("got %s", text)
+	}
+}
+
+// An answer from a dashboard can be from a while ago, so it says from when.
+func TestAIAppsAreToldHowOldADashboardsNumbersAre(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change")
+	folder := ""
+	for _, f := range ask(t, ai, "list_folders", nil)["folders"].([]any) {
+		if f := f.(map[string]any); f["my_folder"] == true {
+			folder = f["id"].(string)
+		}
+	}
+	dashboard := ask(t, ai, "create_dashboard", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Sales", "charts": []any{map[string]any{
+			"title": "By region", "connection_id": m.connectionID, "sql": "SELECT region, total, random() FROM orders ORDER BY id",
+			"config": map[string]any{
+				"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"},
+			},
+			"place": map[string]any{"column": 0, "row": 0, "width": 16, "height": 8},
+		}},
+	}})["dashboard"].(map[string]any)
+	in := func(refresh bool) map[string]any {
+		return map[string]any{"dashboard_id": dashboard["id"], "chart_id": dashboard["charts"].([]any)[0].(map[string]any)["id"], "refresh": refresh}
+	}
+	read := func(tool string, refresh bool) string {
+		t.Helper()
+		got := ask(t, ai, tool, in(refresh))
+		if at, err := time.Parse(time.RFC3339, fmt.Sprint(got["ran_at"])); err != nil || time.Since(at) > time.Minute {
+			t.Errorf("%s says it ran at %v", tool, got["ran_at"])
+		}
+		return fmt.Sprint(got["result"].(map[string]any)["rows"])
+	}
+	first := read("run_dashboard_chart", false)
+	if read("run_dashboard_chart", false) != first || read("show_dashboard_chart", false) != first {
+		t.Error("what was kept wasn't used")
+	}
+	if read("run_dashboard_chart", true) == first {
+		t.Error("refreshing got what was kept")
+	}
+
+	settings := ask(t, ai, "update_dashboard_settings", map[string]any{"dashboard_id": dashboard["id"], "settings": map[string]any{"cache_minutes": 0}})
+	if got := settings["dashboard"].(map[string]any)["settings"].(map[string]any)["cache_minutes"]; fmt.Sprint(got) != "0" {
+		t.Errorf("got settings %v", got)
+	}
+	if again := read("run_dashboard_chart", false); again == read("run_dashboard_chart", false) {
+		t.Error("it's still kept")
+	}
+}
+
+// Two people's apps have the same definitions, whichever way they ask.
+func TestAIAppsUseTheOrganizationsDefinitions(t *testing.T) {
+	m := newMCPApp(t)
+	var userID string
+	if err := m.pool.QueryRow(t.Context(), `SELECT id::text FROM users LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	admin := auth.WithUser(t.Context(), auth.User{ID: userID, Role: auth.RoleAdmin})
+	create := func(in *glintv1.ContextInput) {
+		t.Helper()
+		if _, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: in})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create(&glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_SEGMENT, Name: "Northern order", Meaning: "One from the North.", Everywhere: true,
+		Segments: []*glintv1.ContextSegment{{ConnectionId: m.connectionID, Table: "orders", Condition: "region = 'North'"}},
+	})
+	create(&glintv1.ContextInput{Type: glintv1.ContextType_CONTEXT_TYPE_GLOSSARY, Name: "ARR", Meaning: "Annual recurring revenue.", Everywhere: true})
+
+	ai := m.connectAI(t, "read")
+	if !strings.Contains(ai.InitializeResult().Instructions, "find_context") {
+		t.Error("the instructions don't mention find_context")
+	}
+	if list, _ := use(t, ai, "list_connections", nil); !strings.Contains(list, "Northern order") || !strings.Contains(list, "ARR") {
+		t.Errorf("got %s", list)
+	}
+	found := ask(t, ai, "find_context", map[string]any{"connection_id": m.connectionID, "words": []string{"northern orders", "churn"}})["found"].([]any)
+	order, churn := found[0].(map[string]any), found[1].(map[string]any)
+	if order["not_defined"] != nil || churn["not_defined"] != true {
+		t.Errorf("got %v", found)
+	}
+	id := order["entries"].([]any)[0].(map[string]any)["id"]
+	if text, _ := use(t, ai, "get_context", map[string]any{"ids": []any{id}}); !strings.Contains(text, "region = 'North'") {
+		t.Errorf("got %s", text)
+	}
+	if text, _ := use(t, ai, "get_schema", map[string]any{"connection_id": m.connectionID}); !strings.Contains(text, "Northern order") {
+		t.Errorf("got %s", text)
+	}
+	for sql, missing := range map[string]bool{
+		"SELECT sum(total) AS total FROM orders":                              true,
+		"SELECT sum(o.total) AS total FROM orders o WHERE 'North' = o.region": false,
+	} {
+		for tool, arguments := range map[string]map[string]any{
+			"run_query": {},
+			"show_new_chart": {"name": "Sales", "config": map[string]any{
+				"version": 1, "type": "table",
+			}},
+		} {
+			arguments["connection_id"], arguments["sql"] = m.connectionID, sql
+			text, failed := use(t, ai, tool, arguments)
+			if failed || !strings.Contains(text, "One from the North.") || strings.Contains(text, `"condition_not_found":true`) != missing {
+				t.Errorf("%s with %s: got %s", tool, sql, text)
+			}
+		}
+	}
+	// Approving is for people, on the website.
+	for _, name := range toolNames(t, m.connectAI(t, "read change")) {
+		if strings.HasSuffix(name, "_context") && name != "find_context" && name != "get_context" {
+			t.Errorf("an app has %s", name)
+		}
+	}
+}
+
+// A question that a metric answers is answered with its own chart.
+func TestAIAppsAnswerWithAMetric(t *testing.T) {
+	m := newMCPApp(t)
+	var userID string
+	if err := m.pool.QueryRow(t.Context(), `SELECT id::text FROM users LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	const sql = `SELECT day AS month, n AS sales FROM (VALUES ('2026-01-01'::date, 10), ('2026-02-01'::date, 20)) v (day, n) WHERE day >= '2026-01-01'`
+	admin := auth.WithUser(t.Context(), auth.User{ID: userID, Role: auth.RoleAdmin})
+	found, err := m.context.Connections.FindTargets(admin, m.connectionID, sql)
+	if err != nil || len(found.Targets) != 1 {
+		t.Fatalf("got %v, %v", found, err)
+	}
+	res, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: &glintv1.ContextInput{
+		Type: glintv1.ContextType_CONTEXT_TYPE_METRIC, Name: "Sales", Meaning: "Paid orders.", Everywhere: true,
+		Charts: []*glintv1.ContextChart{{
+			ConnectionId: m.connectionID, Sql: sql, AddsUp: true,
+			Config:  `{"version": 1, "type": "series", "x": {"column": "month"}, "series": [{"type": "bar", "column": "sales"}]}`,
+			Filters: []*glintv1.ChartFilter{{Id: "0b3c1f7e-5c1f-4b1c-9d57-0c1f6f0a7b11", Name: "Month", Targets: []string{found.Targets[0].Key}}},
+		}},
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai, id := m.connectAI(t, "read"), res.Msg.Entry.Id
+	period := map[string]any{"absolute": map[string]any{
+		"from": map[string]any{"value": "2026-01-01", "inclusive": true}, "to": map[string]any{"value": "2026-01-20"},
+	}}
+
+	shown, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "show_metric", Arguments: map[string]any{"id": id, "period": period}})
+	if err != nil || shown.IsError {
+		t.Fatalf("got %v, %v", shown, err)
+	}
+	text := shown.Content[0].(*mcp.TextContent).Text
+	for _, want := range []string{`"name":"Sales"`, "/context/" + id, `"meaning":"Paid orders."`, `"by":"month"`, `"total":"10"`, `"partly_counted":["2026-01-01"]`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s isn't in %s", want, text)
+		}
+	}
+	if page, _ := json.Marshal(shown.Meta["glint/chart"]); !strings.Contains(string(page), `"2026-01-01"`) {
+		t.Errorf("the page gets %s", page)
+	}
+
+	got := ask(t, ai, "run_metric", map[string]any{
+		"id": id, "compare": []any{map[string]any{"at": "2026-02-01", "value": "25"}}, "compare_total": "30",
+	})
+	compared := got["compared"].([]any)[0].(map[string]any)
+	if compared["difference"] != "5" || compared["difference_percent"] != "25.0" || got["compared_total"].(map[string]any)["difference"] != "0" {
+		t.Errorf("got %v", got)
+	}
+	if text, failed := use(t, ai, "run_metric", map[string]any{"id": id, "connection_id": "00000000-0000-0000-0000-000000000000"}); !failed || !strings.Contains(text, "doesn't exist") {
+		t.Errorf("got %s", text)
+	}
+}
+
+// Saving what the user says needs its own permission, and only suggests.
+func TestAppsThatMayRemember(t *testing.T) {
+	m := newMCPApp(t)
+	for scope, may := range map[string]bool{"read": false, "read change": false, "read remember": true} {
+		ai := m.connectAI(t, scope)
+		names := toolNames(t, ai)
+		for _, name := range []string{"save_context", "forget_context"} {
+			if slices.Contains(names, name) != may {
+				t.Errorf("with %q, an app has %v", scope, names)
+			}
+		}
+		if slices.Contains(names, "suggest_context") != may || slices.Contains(names, "create_chart") != (scope == "read change") {
+			t.Errorf("with %q, an app has %v", scope, names)
+		}
+		if says := ai.InitializeResult().Instructions; strings.Contains(says, "suggest_context") != may {
+			t.Errorf("with %q, the instructions are %s", scope, says)
+		}
+		prompt, err := ai.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "set_up_context"})
+		if (err == nil) != may {
+			t.Errorf("with %q, the guide gave %v", scope, err)
+		}
+		if may && !strings.Contains(prompt.Messages[0].Content.(*mcp.TextContent).Text, "Never choose for me") {
+			t.Errorf("got %v", prompt.Messages)
+		}
+	}
+	ai := m.connectAI(t, "read remember")
+	made := ask(t, ai, "suggest_context", map[string]any{
+		"input":  map[string]any{"type": "CONTEXT_TYPE_GLOSSARY", "name": "Churn", "meaning": "A canceled subscription.", "everywhere": true},
+		"reason": "The user said so.",
+	})
+	if link, _ := made["url"].(string); !strings.Contains(link, "/context/suggestions/") {
+		t.Errorf("got %v", made)
+	}
+	if found, _ := use(t, ai, "find_context", map[string]any{"words": []string{"churn"}}); !strings.Contains(found, `"not_defined":true`) {
+		t.Errorf("a suggestion is used already: %s", found)
+	}
+
+	// What the user said is there in their next conversation, with an app that only reads.
+	saved := ask(t, ai, "save_context", map[string]any{
+		"input":     map[string]any{"type": "CONTEXT_TYPE_PREFERENCE", "name": "Charts", "meaning": "Bars, not lines.", "everywhere": true},
+		"confirmed": true,
+	})
+	if text, _ := use(t, m.connectAI(t, "read"), "list_connections", nil); !strings.Contains(text, "Bars, not lines.") || !strings.Contains(text, `"CONTEXT_STATUS_CONFIRMED"`) {
+		t.Errorf("got %s", text)
+	}
+	ask(t, ai, "forget_context", map[string]any{"id": saved["entry"].(map[string]any)["id"]})
+	if text, _ := use(t, ai, "list_connections", nil); strings.Contains(text, "Bars") {
+		t.Errorf("it's still there: %s", text)
 	}
 }

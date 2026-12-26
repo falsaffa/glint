@@ -1,6 +1,6 @@
 // Package dashboards keeps dashboards: charts of their own, and text, placed on
 // a 32-column grid, in a folder. A dashboard's charts are copies, never links to
-// saved charts. Query results are never saved.
+// saved charts. Query results are never saved in the Glint database.
 package dashboards
 
 import (
@@ -14,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
@@ -78,6 +80,10 @@ type Dashboard struct {
 	CreatedAt   time.Time
 	UpdatedBy   string
 	UpdatedAt   time.Time
+	// CacheMinutes is how long its results are kept, or nil for the default.
+	CacheMinutes *int32
+	// DefaultCacheMinutes is an admin's choice, for dashboards without their own.
+	DefaultCacheMinutes int32
 }
 
 // Input is what a dashboard holds, as the user saves it.
@@ -94,10 +100,12 @@ type Input struct {
 // dashboard through its folder and its own grants, with access.Item.
 type Store struct {
 	pool *pgxpool.Pool
+	log  *audit.Writer
 }
 
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+// NewStore keeps dashboards in pool, and notes what people open in log.
+func NewStore(pool *pgxpool.Pool, log *audit.Writer) *Store {
+	return &Store{pool: pool, log: log}
 }
 
 func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
@@ -107,13 +115,14 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Dashboard, error) {
 	)
 	err := tx.QueryRow(ctx, `
 		SELECT d.id, d.folder_id, d.name, d.description, d.version,
-			coalesce(cu.name, ''), d.created_at, coalesce(uu.name, ''), d.updated_at, d.filters
+			coalesce(cu.name, ''), d.created_at, coalesce(uu.name, ''), d.updated_at, d.filters,
+			d.cache_minutes, (SELECT dashboard_cache_minutes FROM settings)
 		FROM dashboards d
 		LEFT JOIN users cu ON cu.id = d.created_by
 		LEFT JOIN users uu ON uu.id = d.updated_by
 		WHERE d.id = $1`, id).Scan(
 		&d.ID, &d.FolderID, &d.Name, &d.Description, &d.Version, &d.CreatedBy, &d.CreatedAt, &d.UpdatedBy, &d.UpdatedAt,
-		&filters)
+		&filters, &d.CacheMinutes, &d.DefaultCacheMinutes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Dashboard{}, ErrNotFound
 	}
@@ -228,28 +237,46 @@ func (s *Store) Get(ctx context.Context, userID, id string) (Dashboard, error) {
 		d, err = read(ctx, tx, id)
 		return err
 	})
+	if err == nil {
+		s.log.Opened(ctx, d.target(), "")
+	}
 	return d, err
 }
 
-// Chart returns one of a dashboard's charts, and the dashboard's filters.
-func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) (Chart, []Filter, error) {
-	var (
-		c       Chart
-		filters []Filter
-	)
+// OnDashboard is one of a dashboard's charts, and what running it needs of the
+// dashboard.
+type OnDashboard struct {
+	Chart
+	// DashboardFilters are the dashboard's.
+	DashboardFilters []Filter
+	// Dashboard is for the audit log.
+	Dashboard audit.Target
+	// Keep is how long its results are kept. Zero is not at all.
+	Keep time.Duration
+}
+
+// Chart returns one of a dashboard's charts.
+func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) (OnDashboard, error) {
+	c := OnDashboard{Dashboard: Dashboard{ID: dashboardID}.target()}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := open(ctx, tx, dashboardID, access.Viewer, " FOR SHARE"); err != nil {
 			return err
 		}
-		var data []byte
-		if err := tx.QueryRow(ctx, `SELECT filters FROM dashboards WHERE id = $1`, dashboardID).Scan(&data); err != nil {
+		var (
+			data    []byte
+			minutes int32
+		)
+		if err := tx.QueryRow(ctx, `
+			SELECT name, filters, coalesce(cache_minutes, (SELECT dashboard_cache_minutes FROM settings))
+			FROM dashboards WHERE id = $1`, dashboardID).Scan(&c.Dashboard.Name, &data, &minutes); err != nil {
 			return err
 		}
-		if err := json.Unmarshal(data, &filters); err != nil {
+		c.Keep = time.Duration(minutes) * time.Minute
+		if err := json.Unmarshal(data, &c.DashboardFilters); err != nil {
 			return err
 		}
 		var err error
-		c, err = scanChart(tx.QueryRow(ctx, `
+		c.Chart, err = scanChart(tx.QueryRow(ctx, `
 			SELECT `+chartColumns+`
 			FROM dashboard_charts WHERE dashboard_id = $1 AND id = $2`, dashboardID, chartID))
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -257,10 +284,13 @@ func (s *Store) Chart(ctx context.Context, userID, dashboardID, chartID string) 
 		}
 		return err
 	})
-	return c, filters, err
+	if err == nil {
+		s.log.Opened(ctx, c.Dashboard, "")
+	}
+	return c, err
 }
 
-func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (Dashboard, error) {
+func (s *Store) Create(ctx context.Context, userID, folderID string, in Input, cacheMinutes *int32) (Dashboard, error) {
 	var d Dashboard
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock keeps the folder from going away meanwhile.
@@ -269,8 +299,8 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		}
 		var id string
 		err := tx.QueryRow(ctx, `
-			INSERT INTO dashboards (folder_id, name, description, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $4) RETURNING id`, folderID, in.Name, in.Description, userID).Scan(&id)
+			INSERT INTO dashboards (folder_id, name, description, created_by, updated_by, cache_minutes)
+			VALUES ($1, $2, $3, $4, $4, $5) RETURNING id`, folderID, in.Name, in.Description, userID, cacheMinutes).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -284,8 +314,10 @@ func (s *Store) Create(ctx context.Context, userID, folderID string, in Input) (
 		if err := writeFilters(ctx, tx, id, ids, in.Filters); err != nil {
 			return err
 		}
-		d, err = read(ctx, tx, id)
-		return err
+		if d, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return folders.Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, d.target(), folderID)
 	})
 	return d, constraint(err)
 }
@@ -483,6 +515,15 @@ func (s *Store) Rename(ctx context.Context, userID, id, name string) (Dashboard,
 	})
 }
 
+// SetCacheMinutes changes how long a dashboard's results are kept, or with nil
+// follows the default. What's on it stays as it is, so its version does too.
+func (s *Store) SetCacheMinutes(ctx context.Context, userID, id string, minutes *int32) (Dashboard, error) {
+	return s.change(ctx, userID, id, func(tx pgx.Tx, _ opened) error {
+		_, err := tx.Exec(ctx, `UPDATE dashboards SET cache_minutes = $2 WHERE id = $1`, id, minutes)
+		return err
+	})
+}
+
 // Move puts a dashboard in another folder. Its contents stay as they are, so its version does too.
 func (s *Store) Move(ctx context.Context, userID, id, folderID string) (Dashboard, error) {
 	return s.change(ctx, userID, id, func(tx pgx.Tx, o opened) error {
@@ -504,11 +545,17 @@ func (s *Store) change(ctx context.Context, userID, id string, apply func(tx pgx
 		if err != nil {
 			return err
 		}
+		before, err := read(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if err := apply(tx, o); err != nil {
 			return err
 		}
-		d, err = read(ctx, tx, id)
-		return err
+		if d, err = read(ctx, tx, id); err != nil {
+			return err
+		}
+		return recordChange(ctx, tx, before, d)
 	})
 	return d, constraint(err)
 }
@@ -523,8 +570,11 @@ func (s *Store) Delete(ctx context.Context, userID, id string) error {
 		if err := o.needsFolder(); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM dashboards WHERE id = $1`, id)
-		return err
+		gone := Dashboard{ID: id}
+		if err := tx.QueryRow(ctx, `DELETE FROM dashboards WHERE id = $1 RETURNING name`, id).Scan(&gone.Name); err != nil {
+			return err
+		}
+		return folders.Record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, gone.target(), o.folderID)
 	})
 }
 

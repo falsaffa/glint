@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/charts"
 	"github.com/falsaffa/glint/backend/internal/connections"
 )
@@ -29,14 +30,14 @@ func (s *Service) RunDocumentChart(ctx context.Context, req *connect.Request[gli
 	if c.ConnectionID == "" {
 		return nil, tell(connect.CodeFailedPrecondition, "This chart's database connection was deleted. Edit the document to choose another.")
 	}
-	values := fixedValues(c)
+	values := fixedValues(c.Chart)
 	if len(req.Msg.ChartFilters) > 0 || req.Msg.NoFixedValues {
 		var message string
-		if values, message = chosenValues(c, req.Msg.ChartFilters); message != "" {
+		if values, message = chosenValues(c.Chart, req.Msg.ChartFilters); message != "" {
 			return connect.NewResponse(&glintv1.RunDocumentChartResponse{Outcome: &glintv1.RunDocumentChartResponse_Error{Error: &glintv1.QueryError{Message: message}}}), nil
 		}
 	}
-	result, queryErr, err := s.Runner.Run(ctx, c.ConnectionID, c.SQL, values)
+	result, queryErr, err := s.Runner.Run(audit.ForContent(ctx, c.Document, c.Title), c.ConnectionID, c.SQL, values)
 	switch {
 	case err != nil:
 		return nil, fail(action, err)

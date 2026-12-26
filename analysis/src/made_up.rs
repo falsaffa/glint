@@ -1,10 +1,8 @@
-//! Made-up charts whose truth is known, to measure how often the analysis is right.
+//! Made-up charts, to measure how many values a range holds.
 
 use serde_json::json;
 
-use crate::dates::{self, DAY, HOUR};
 use crate::request::Request;
-use crate::timeline::Step;
 
 /// Random numbers that are the same on every run.
 pub struct Chance(u32);
@@ -24,96 +22,72 @@ impl Chance {
     pub fn bell(&mut self) -> f64 {
         (-2.0 * (1.0 - self.even()).ln()).sqrt() * (2.0 * std::f64::consts::PI * self.even()).cos()
     }
-    /// Spiky: Student's t with 4 degrees of freedom, scaled to a spread of 1.
-    pub fn spiky(&mut self) -> f64 {
-        let square: f64 = (0..4).map(|_| self.bell().powi(2)).sum();
-        self.bell() / (square / 4.0).sqrt() / std::f64::consts::SQRT_2
-    }
-    /// How many things happen, when this many do on average.
-    pub fn count(&mut self, average: f64) -> f64 {
-        let (mut k, mut p) = (0.0, (-average).exp());
-        let mut sum = p;
-        let u = self.even();
-        while u > sum && k < 1000.0 {
-            k += 1.0;
-            p *= average / k;
-            sum += p;
-        }
-        k
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Noise {
-    /// Varies by an amount. Each surprise carries over to the next by this much.
-    Plain(f64),
-    /// Varies by a percentage.
-    Percentage(f64),
+pub enum Kind {
+    /// Each value varies by itself.
+    Ordinary,
+    /// Busy Saturdays and quiet Sundays.
+    Weekly,
+    /// A good day is often followed by another.
+    CarryOver,
+    /// Now and then, a value is far from the rest.
     Spiky,
-    /// Counts of things, with this many on average.
-    Count(f64),
-    /// Each value is the one before it, moved at random.
-    Wandering,
 }
 
-pub const DAILY: [f64; 7] = [0.0, -0.02, -0.03, 0.0, 0.08, 0.15, -0.18];
+pub const KINDS: [Kind; 4] = [Kind::Ordinary, Kind::Weekly, Kind::CarryOver, Kind::Spiky];
 
-/// Where charts start: a Monday, the first of a month.
-pub fn start() -> i64 {
-    dates::days(2026, 6, 1) * DAY
-}
+const WEEK: [f64; 7] = [0.0, -0.02, -0.03, 0.0, 0.08, 0.15, -0.18];
 
-/// Values around 1,000 that vary by 12%, with patterns where the step has them.
-pub fn values(chance: &mut Chance, noise: Noise, step: Step, count: usize) -> Vec<f64> {
+/// Values that rise from 1,000 by a tenth over 100 steps, and vary by 12%.
+pub fn values(chance: &mut Chance, kind: Kind, count: usize) -> Vec<f64> {
     let mut surprise = chance.bell();
-    let mut wandering = 1000.0;
     (0..count)
         .map(|i| {
-            let pattern = match step {
-                Step::Day => DAILY[i % 7],
-                Step::Hour => {
-                    let hour = (i % 24) as f64;
-                    0.5 * ((hour - 14.0) / 24.0 * 2.0 * std::f64::consts::PI).cos() + DAILY[i / 24 % 7]
-                }
-                Step::Month if count >= 36 => 0.15 * ((i % 12) as f64 / 6.0 * std::f64::consts::PI).sin(),
-                _ => 0.0,
-            };
-            match noise {
-                Noise::Plain(carry) => {
+            let (pattern, off) = match kind {
+                Kind::Ordinary => (0.0, chance.bell()),
+                Kind::Weekly => (WEEK[i % 7], chance.bell()),
+                Kind::CarryOver => {
                     if i > 0 {
-                        surprise = carry * surprise + (1.0 - carry * carry).sqrt() * chance.bell();
+                        surprise = 0.5 * surprise + 0.75_f64.sqrt() * chance.bell();
                     }
-                    1000.0 * (1.0 + pattern + 0.12 * surprise)
+                    (0.0, surprise)
                 }
-                Noise::Percentage(by) => 1000.0 * (pattern + by * chance.bell()).exp(),
-                Noise::Spiky => 1000.0 * (1.0 + pattern + 0.12 * chance.spiky()),
-                Noise::Count(average) => chance.count(average * (1.0 + pattern)),
-                Noise::Wandering => {
-                    wandering += 20.0 * chance.bell();
-                    wandering
+                Kind::Spiky => {
+                    // Student's t with 4 degrees of freedom, scaled to a spread of 1.
+                    let square: f64 = (0..4).map(|_| chance.bell().powi(2)).sum();
+                    (0.0, chance.bell() / (square / 4.0).sqrt() / std::f64::consts::SQRT_2)
                 }
-            }
+            };
+            1000.0 * (1.0 + i as f64 / 1000.0 + pattern + 0.12 * off)
         })
         .collect()
 }
 
-/// A line chart of the values. Those that are None have no row.
-pub fn request(step: Step, values: &[Option<f64>], confidence: u32) -> Request {
-    let rows: Vec<_> = values
-        .iter()
-        .enumerate()
-        .filter_map(|(i, value)| {
-            let time = step.after(start(), i as i64);
-            value.map(|v| json!([dates::write(time, step == Step::Hour).replace('T', " "), format!("{v:.4}")]))
-        })
-        .collect();
-    // Weekly and monthly charts leave out their first value, which may be cut short.
+/// A line chart of the values, one for each step from 0.
+pub fn request(values: &[f64], confidence: u32) -> Request {
+    let rows: Vec<_> = values.iter().enumerate().map(|(i, v)| json!([i.to_string(), v.to_string()])).collect();
     serde_json::from_value(json!({
         "config": { "version": 1, "type": "series", "x": { "column": "at" }, "series": [{ "type": "line", "column": "sales" }] },
-        "columns": [{ "name": "at", "type": "timestamp" }, { "name": "sales", "type": "numeric" }],
+        "columns": [{ "name": "at" }, { "name": "sales" }],
         "rows": rows,
-        "now": dates::write(step.after(start(), values.len() as i64) + HOUR, true),
         "choices": { "confidence": confidence },
     }))
     .expect("a request that fits")
+}
+
+/// The share of charts whose next value is in the range made from the values before it.
+pub fn holds(kind: Kind, count: usize, confidence: u32, charts: u32) -> f64 {
+    let held = (0..charts).filter(|&seed| {
+        let mut all = values(&mut Chance::new(seed), kind, count + 1);
+        let next = all.pop().unwrap_or_default();
+        let answer = crate::analysis::analyze(&request(&all, confidence));
+        let (Some(trend), Some(range)) = (answer.trend, answer.range) else { return false };
+        // The range reaches a little further where the next value is than in the middle.
+        let n = count as f64;
+        let wider = ((1.0 + 1.0 / n + ((n + 1.0) / 2.0).powi(2) / (n * (n * n - 1.0) / 12.0)) / (1.0 + 1.0 / n)).sqrt();
+        (next - trend.end - trend.slope).abs() <= range.width * wider
+    });
+    held.count() as f64 / f64::from(charts)
 }

@@ -20,11 +20,14 @@ type Service struct {
 }
 
 var kinds = map[notify.Kind]glintv1.NotificationTargetKind{
-	notify.User:      glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_USER,
-	notify.Group:     glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_GROUP,
-	notify.Chart:     glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_CHART,
-	notify.Dashboard: glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_DASHBOARD,
-	notify.Folder:    glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_FOLDER,
+	notify.User:       glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_USER,
+	notify.Group:      glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_GROUP,
+	notify.Chart:      glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_CHART,
+	notify.Dashboard:  glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_DASHBOARD,
+	notify.Folder:     glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_FOLDER,
+	notify.Context:    glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_CONTEXT,
+	notify.Suggestion: glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_SUGGESTION,
+	notify.AuditLog:   glintv1.NotificationTargetKind_NOTIFICATION_TARGET_KIND_AUDIT_LOG,
 }
 
 // maxIDs is far more than anyone can see at once.

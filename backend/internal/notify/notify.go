@@ -20,6 +20,11 @@ const (
 	Chart     Kind = "chart"
 	Dashboard Kind = "dashboard"
 	Folder    Kind = "folder"
+	Context   Kind = "context"
+	// Suggestion is a change to the organization's context that someone asked for.
+	Suggestion Kind = "suggestion"
+	// AuditLog opens Settings › Audit log, and never has an ID.
+	AuditLog Kind = "audit_log"
 )
 
 // Target is what clicking a notification opens.
@@ -63,6 +68,19 @@ func Admins(ctx context.Context, tx pgx.Tx, by Actor, e Event) error {
 		by.ID, e.Title, toThem, e.Detail, string(e.Target.Kind), e.Target.ID)
 	if err != nil {
 		return fmt.Errorf("notify admins: %w", err)
+	}
+	return nil
+}
+
+// One tells one person, unless they did it themselves or are gone. Call it in
+// the transaction that makes the change, as with Admins.
+func One(ctx context.Context, tx pgx.Tx, by Actor, userID string, e Event) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO notifications (user_id, for_admins, title, detail, target_kind, target_id)
+		SELECT id, false, $3, $4, $5, nullif($6, '')::uuid FROM users WHERE id::text = $2 AND id::text <> $1`,
+		by.ID, userID, e.Title, e.Detail, string(e.Target.Kind), e.Target.ID)
+	if err != nil {
+		return fmt.Errorf("notify someone: %w", err)
 	}
 	return nil
 }

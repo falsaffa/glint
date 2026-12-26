@@ -8,6 +8,7 @@ Read before starting work:
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
   - Name new specs by the time they were made, in UTC, never with the next serial number: `20261223153000-saved-views.md`, made with `make spec`. Several branches can then add specs at once without clashing. `001` to `013` keep their names, and `make lint` enforces the rest.
   - Refer to a spec by its title, linked to its file. Don't put a number in its heading.
+- `docs/releases/`: what's different in each version, and the pending notes for the next. See its README before writing one
 - `docs/design-system/`: how Glint looks, one idea per file, tried at `/playground/design`. Read it before changing the UI
 
 ## Commands
@@ -25,12 +26,15 @@ Read before starting work:
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
 | `make screenshots` | Check that charts look the same as in their screenshots, in Docker. `make screenshots-report` shows any that differ, and `make screenshots-update` replaces them |
 | `make scan` | Look for vulnerable dependencies and committed secrets. Needs the internet. Run it before a release |
-| `make check` | Run `make lint`, `make test`, `make e2e`, and `make screenshots` |
+| `make check` | Check that the branch has a release note, then run `make lint`, `make test`, `make e2e`, and `make screenshots` |
 | `make lint` | Formatting, types, and static checks |
 | `make generate` | Regenerate code and MCP tools after changing `proto/`, the chart config, or `analysis/` |
-| `make analysis-accuracy` | Measure how often the chart analysis is right, on made-up charts |
+| `make analysis-accuracy` | Measure how often Analyze's range holds the next value, on made-up charts |
+| `make answers` | Measure how much context helps Claude answer right, on a made-up company. It holds 100 conversations with Claude, so ask before running it. `ANSWERS_RUNS=1 ANSWERS_ONLY=customers,sales` runs fewer |
 | `make migration name=add_widgets` | Add a migration named by the current time |
 | `make spec name=saved-views` | Add a spec named by the current time |
+| `make release-note name=saved-views` | Add a pending release note named by the current time |
+| `make release version=0.1.0` | Combine the pending release notes into `docs/releases/0.1.0.md`. Only when asked |
 | `make image` | Build the Docker image |
 
 ## Layout
@@ -43,7 +47,7 @@ Read before starting work:
   - If a migration needs one from another branch, such as that branch's new table, recreate it after rebasing, so its time comes later. Without that it would run first on a new database, and fail.
 - `website/`: React app, organized by feature in `src/features/`. The chart engine is in `src/charts/`. `src/mcp/` is the page that shows a chart in an AI app, built on its own to `dist/mcp/chart.html`.
 - `analysis/`: the math behind Analyze, in Rust. `make generate` tests and compiles it in Docker to one WebAssembly file, which the server (`backend/internal/analysis`) and the website (`website/src/charts/analyze`) both run.
-- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, and `support/` starts Glint and holds the shared checks.
+- `e2e/`: tests in a real browser. `journeys/` has one file per area, `security/` checks what only a browser can, `visual/` has a screenshot of each kind of chart, `speed/` times a busy dashboard, `answers/` measures how much context helps, and `support/` starts Glint and holds the shared checks.
 - `schemas/`: the published JSON Schema for chart configs. Generated; don't edit.
 
 ## Ports
@@ -56,7 +60,7 @@ Read before starting work:
 - UI uses Mantine components only, except CodeMirror for code editors, Mantine's Tiptap editor for documents, and ECharts for charts. Style them through the theme in `website/src/design/`, following `docs/design-system/`.
 - Charts are described by the config in `website/src/charts/config.ts`. Only `compile.ts` and `EChart.tsx` may know about ECharts, and raw ECharts options are never accepted. After changing the config, run `make generate` and add the setting to the form in `website/src/charts/form/`; a test fails if a setting has no field.
 - Chart colors come from `useChartTheme`, which has the organization's own, never from `chartThemes` directly. A color from a config goes through `configColor`, since it can be `"positive"` or `"negative"`. See `docs/specs/012-chart-colors.md`.
-- Everything Glint says about a chart's numbers, such as a trend or an expected range, is worked out in `analysis/`, never again in Go or TypeScript. It gives no opinion: values are different, increasing, or decreasing, never good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the false alarms within the limits in `docs/specs/20261223142220-analyze-charts.md`.
+- Everything Glint says about a chart's numbers, such as a trend line or a range, is worked out in `analysis/`, never again in Go or TypeScript. It gives numbers and says how to read them, and draws no conclusions: never that values are increasing, unusual, or good or bad. After changing it, run `make generate` and `make analysis-accuracy`, and keep the ranges within the limits in `docs/specs/20261225115311-simpler-analyze.md`. When a chart can't draw a line from Analyze, only the Analyze tab says so: never warn on the chart.
 - Charts never sum, drop, or fill in data silently. Text from data or configs goes into text nodes or the canvas, never HTML.
 - `/playground/charts` and `/playground/design` are public, so they must never call the API.
 - Made-up chart data and examples live only in `website/src/charts/samples/`. The gallery at `/playground/charts`, the tests, and the screenshots all use them, and a test fails if a type of chart has no example.
@@ -69,12 +73,17 @@ Read before starting work:
 - Glint never stores passwords. People sign in with passkeys, through go-webauthn in `backend/internal/auth`, or with the OpenID Connect providers that Admins add in Settings › Sign-in (`backend/internal/idp`), whose client secrets are encrypted like connection passwords. They join by invitation, through SCIM from a provider an Admin lets add people, or as the first Admin with the setup link from `glint setup-link`. Providers deactivate people through SCIM (`backend/internal/scim`), whose tokens are stored only as hashes. It deactivates people only through the settings store, so the last-Admin rule holds.
 - Glint is the OAuth authorization server for AI apps (`backend/internal/appauth`): people approve an app at `/apps/authorize`, and its tokens are opaque and stored only as hashes. The website still uses session tokens.
 - All access to a customer's database goes through the Glint server, and only the packages in `backend/internal/source` connect to it. Nothing else may, least of all the browser, and no API may return a stored password.
+- A filter's value reaches SQL only as a parameter. The one exception is a time grain's unit, such as the month in `date_trunc('month', created_at)`: `backend/internal/filters` writes one of its own fixed words for it, never text from a request. A time grain is found and switched on like a filter, and Glint offers none where another unit could give a chart that's wrong without looking wrong. See `docs/specs/20261225152618-time-grain.md`.
 - Run users' SQL only with a `source.Database`'s `Query`, which keeps it read-only. Never use pgx's simple protocol (`PgConn.Exec`) for it.
+- Only so many queries run at once on a customer's database, however many people ask. Inside `backend/internal/connections`, read one only with the `Store`'s `query` or `readSchema`, which wait for their turn; a test fails otherwise. See `docs/specs/20261225143748-limit-database-queries.md`.
 - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 - To tell people something happened, call `backend/internal/notify` in the same transaction as the change. Anything that adds a user, or changes someone's role, groups, or whether they're active, must tell the admins. See `docs/specs/20261223191022-notifications.md`.
-- Never store or log rows from a customer's database.
+- Anything that changes something records it with `audit.Record` (`backend/internal/audit`) in the same transaction. Opening content and running queries must never wait for the audit log: they leave a note with an `audit.Writer`, which saves it in the background. Queries are noted where they run, in `connections.Service`. Every new API method goes in `backend/internal/auditlog/methods.go`, with what it records or why it doesn't, and every new action gets words in `website/src/features/audit/wording.tsx`. See `docs/specs/20261225123243-audit-log.md`.
+- Context is where the organization's definitions live (`backend/internal/contexts`, and `website/src/features/context`). A metric is stored with its own chart, never with a value. An entry's words are for everyone, and its SQL and tables only for those who can query their connection. An entry is the organization's, or one person's own (`owner_id`), which only they and their AI apps get; admins can read it on the website. Only admins change what holds for everyone, and only on the website: AI apps, an admin's too, can only suggest. Conditions are looked for in SQL only by `backend/internal/filters`, which stays silent when it isn't sure. Words that AI apps look up and nobody has defined are counted for admins, never with the question or its SQL. See `docs/specs/20261224090028-context.md`.
+- Glint isn't a data warehouse. Keep rows from a customer's database only for a purpose that helps the people using Glint, set out in a spec that says where they're kept and for how long, and never just because they pass through. So far that's one thing: dashboards' results, in memory, for at most 24 hours. See `docs/specs/20261225155221-cache-dashboard-results.md`. Never log rows, SQL, or filter values. The audit log keeps SQL and filter values, which can quote a row, in Glint's own database, and only while an Admin has **Record every query** on.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
 - Secrets come from 1Password. `dev.env` holds only `op://` references.
+- Every branch adds a release note, made with `make release-note`, or updates the pending one it continues. It says what's different for the people who use or run Glint, and is written for the public: no customers, people, or internal addresses. Changes they wouldn't notice are `internal`. See `docs/releases/README.md`.
 - Each build step gets its own branch. `make check` must pass before it's done. Everything runs locally: there's no CI, so don't add any without being asked.
 
 ## End-to-end tests

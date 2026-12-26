@@ -66,6 +66,15 @@ export function AddBesideIcon(props: IconProps) {
   );
 }
 
+/** An open book, for context: what the organization's words mean. */
+export function ContextIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20" />
+    </Icon>
+  );
+}
+
 export function FolderIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -357,6 +366,28 @@ export function CogIcon(props: IconProps) {
   );
 }
 
+/** An arrow going round, for getting the latest. */
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5" />
+      <path d="M20 4v4.5h-4.5" />
+    </Icon>
+  );
+}
+
+/** One dot joined to two others, for sharing something. */
+export function ShareIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="6" cy="12" r="2.75" />
+      <circle cx="17.5" cy="5.5" r="2.75" />
+      <circle cx="17.5" cy="18.5" r="2.75" />
+      <path d="M8.4 10.6l6.7-3.7M8.4 13.4l6.7 3.7" />
+    </Icon>
+  );
+}
+
 /** Two people, for what's shared with the user. */
 export function SharedIcon(props: IconProps) {
   return (
@@ -384,6 +415,16 @@ export function BellIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
       <path d="M10 20.5a2.3 2.3 0 0 0 4 0" />
+    </Icon>
+  );
+}
+
+/** A clock turned back, for the audit log. */
+export function HistoryIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5" />
+      <path d="M4 4v4.5h4.5M12 8v4.5l3 1.8" />
     </Icon>
   );
 }

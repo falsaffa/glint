@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -16,28 +15,19 @@ import (
 	"github.com/falsaffa/glint/backend/internal/analysis"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/chartcolors"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/folders"
 )
 
-// Clock knows the time where a connection's database is.
-type Clock interface {
-	// LocalNow is the time now on the clock of the connection's time zone.
-	LocalNow(ctx context.Context, connectionID string) (time.Time, error)
-}
-
 // Shown puts together what it takes to draw a chart outside the website, from
 // its config and what its query returned.
-func Shown(ctx context.Context, clock Clock, connectionID, name, config string, result *glintv1.QueryResult, colors chartcolors.Colors, link *url.URL) (*glintv1.ShownChart, error) {
-	now, err := clock.LocalNow(ctx, connectionID)
-	if err != nil {
-		return nil, err
-	}
+func Shown(ctx context.Context, name, config string, result *glintv1.QueryResult, colors chartcolors.Colors, link *url.URL) (*glintv1.ShownChart, error) {
 	out := &glintv1.ShownChart{
-		Name: name, Config: config, Result: result, Colors: colors.ToProto(), Url: link.String(), TimeZone: now.Location().String(),
+		Name: name, Config: config, Result: result, Colors: colors.ToProto(), Url: link.String(),
 	}
 	if keepsLines(config) {
 		// The choices come from the config, as when the website draws the chart.
-		answer, err := analysis.RunJSON(ctx, analysisRequest(config, result, now))
+		answer, err := analysis.RunJSON(ctx, AnalysisRequest(config, result))
 		if err != nil {
 			return nil, err
 		}
@@ -71,7 +61,7 @@ func (s *Service) ShowChart(ctx context.Context, req *connect.Request[glintv1.Sh
 		AddToAddress(values, f.FilterId, f)
 	}
 	link.RawQuery = values.Encode()
-	shown, err := s.shown(ctx, c.ConnectionID, c.Name, c.Config, result, link)
+	shown, err := s.shown(ctx, c.Name, c.Config, result, link)
 	if err != nil {
 		return nil, fail(action, err)
 	}
@@ -96,6 +86,11 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 		return nil, err
 	}
 	if err := s.requireOwnQuery(ctx, req.Msg.ConnectionId); err != nil {
+		if connect.CodeOf(err) == connect.CodePermissionDenied {
+			if err := s.Store.recordRefused(ctx, req.Msg.ConnectionId, req.Msg.Sql); err != nil {
+				return nil, fail(action, err)
+			}
+		}
 		return nil, fail(action, err)
 	}
 	result, queryErr, err := s.Runner.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, nil)
@@ -105,7 +100,7 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.ShowNewChartResponse{Outcome: &glintv1.ShowNewChartResponse_Error{Error: queryErr}}), nil
 	}
-	if err := checkColumns(req.Msg.Config, result); err != nil {
+	if err := CheckColumns(req.Msg.Config, result); err != nil {
 		return nil, err
 	}
 	in := Input{Name: name, ConnectionID: req.Msg.ConnectionId, SQL: req.Msg.Sql, Config: req.Msg.Config}
@@ -113,11 +108,14 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	shown, err := s.shown(ctx, in.ConnectionID, in.Name, in.Config, result, s.BaseURL.JoinPath("shown", id))
+	shown, err := s.shown(ctx, in.Name, in.Config, result, s.BaseURL.JoinPath("shown", id))
 	if err != nil {
 		return nil, fail(action, err)
 	}
-	return connect.NewResponse(&glintv1.ShowNewChartResponse{Outcome: &glintv1.ShowNewChartResponse_Chart{Chart: shown}}), nil
+	return connect.NewResponse(&glintv1.ShowNewChartResponse{
+		Outcome: &glintv1.ShowNewChartResponse_Chart{Chart: shown},
+		Context: connections.ContextForSQL(ctx, s.Context, in.ConnectionID, in.SQL),
+	}), nil
 }
 
 // GetShownChart opens a chart from its link, for whoever it was shown to.
@@ -144,12 +142,12 @@ func (s *Service) GetShownChart(ctx context.Context, req *connect.Request[glintv
 
 var errShownGone = tell(connect.CodeNotFound, "This link doesn't open a chart. Links to charts from an AI app work for 30 days, and only for the person the app showed them to.")
 
-func (s *Service) shown(ctx context.Context, connectionID, name, config string, result *glintv1.QueryResult, link *url.URL) (*glintv1.ShownChart, error) {
+func (s *Service) shown(ctx context.Context, name, config string, result *glintv1.QueryResult, link *url.URL) (*glintv1.ShownChart, error) {
 	colors, err := s.Store.Colors(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return Shown(ctx, s.Runner, connectionID, name, config, result, colors, link)
+	return Shown(ctx, name, config, result, colors, link)
 }
 
 // requireOwnQuery refuses someone who can't write SQL for a connection.
@@ -164,9 +162,9 @@ func (s *Service) requireOwnQuery(ctx context.Context, connectionID string) erro
 	return nil
 }
 
-// checkColumns refuses a chart that names a column its query didn't return. The
+// CheckColumns refuses a chart that names a column its query didn't return. The
 // website shows people the same as they edit, but an AI app never sees the chart.
-func checkColumns(config string, result *glintv1.QueryResult) error {
+func CheckColumns(config string, result *glintv1.QueryResult) error {
 	var chart any
 	if err := json.Unmarshal([]byte(config), &chart); err != nil {
 		return invalid("The chart config must be a JSON object.")

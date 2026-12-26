@@ -6,7 +6,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -33,18 +32,13 @@ func TestShowingASavedChart(t *testing.T) {
 	in.ConnectionId = f.connection(t, "Shop")
 	chart := f.create(t, ada, f.myFolder(t, ada), in)
 	f.runner.result = twoColumns()
-	london, err := time.LoadLocation("Europe/London")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.runner.now = time.Date(2026, 12, 23, 14, 5, 0, 0, london)
 
 	res, err := f.ShowChart(ada, connect.NewRequest(&glintv1.ShowChartRequest{ChartId: chart.Id}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	shown := res.Msg.GetChart()
-	if shown.GetName() != "Revenue" || shown.Config != chart.Config || len(shown.Result.Rows) != 1 || shown.TimeZone != "Europe/London" ||
+	if shown.GetName() != "Revenue" || shown.Config != chart.Config || len(shown.Result.Rows) != 1 ||
 		len(shown.Colors.Light.Palette) != 8 || shown.Analysis != "" || shown.Url != "https://glint.example/charts/"+chart.Id {
 		t.Errorf("got %+v", shown)
 	}
@@ -69,7 +63,6 @@ func TestAShownChartHasTheAnswerForItsLines(t *testing.T) {
 	chart := f.create(t, ada, f.myFolder(t, ada), in)
 	two, four, monday, tuesday := "2", "4", "2026-12-14", "2026-12-15"
 	f.runner.result = result([]analysis.Column{{Name: "x", Type: "date"}, {Name: "y", Type: "int4"}}, [][]*string{{&monday, &two}, {&tuesday, &four}})
-	f.runner.now = time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
 
 	res, err := f.ShowChart(ada, connect.NewRequest(&glintv1.ShowChartRequest{ChartId: chart.Id}))
 	if err != nil {
@@ -203,7 +196,7 @@ func TestANewChartIsCheckedBeforeItsKept(t *testing.T) {
 	}
 }
 
-// checkColumns knows these three settings. A new one that names a column fails
+// CheckColumns knows these three settings. A new one that names a column fails
 // here until it knows that too.
 func TestTheConfigNamesColumnsOnlyWhereTheyreChecked(t *testing.T) {
 	text, err := os.ReadFile("../../../schemas/chart-config.v1.json")
@@ -263,6 +256,7 @@ func TestFilterValuesInALink(t *testing.T) {
 	tests := map[string]*glintv1.FilterValue{
 		"any":                 {Value: &glintv1.FilterValue_Any{Any: &glintv1.AnyValue{}}},
 		"true":                {Value: &glintv1.FilterValue_Boolean{Boolean: &glintv1.BoolValue{Value: true}}},
+		"by-week":             {Value: &glintv1.FilterValue_Grain{Grain: &glintv1.TimeGrain{Unit: glintv1.GrainUnit_GRAIN_UNIT_WEEK}}},
 		`in:["a & b","<c>"]`:  {Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"a & b", "<c>"}}}},
 		`not-in:["x"]`:        {Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"x"}, Negated: true}}},
 		"n:[1,9.99)":          {Value: &glintv1.FilterValue_Number{Number: &glintv1.NumberRange{From: bound("1", true), To: bound("9.99", false)}}},

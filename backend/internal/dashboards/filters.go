@@ -115,7 +115,7 @@ func readStartsAs(v *glintv1.FilterValue, name string, kind filters.Kind) (json.
 	if err != nil {
 		return nil, err
 	}
-	if k, has := value.KindOf(); has && k != kind {
+	if k, has := value.KindOf(); (has && k != kind) || (!has && kind == filters.Grain) {
 		return nil, invalid(fmt.Sprintf("The dashboard filter “%s” starts as another kind of value.", name))
 	}
 	only := &glintv1.FilterValue{Value: v.Value}

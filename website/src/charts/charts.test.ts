@@ -17,7 +17,7 @@ import {
   type TreemapChartConfig,
   type ValueFormat,
 } from './config';
-import { formatTime, numberFormatter, parseNumber, parseTime } from './format';
+import { formatTime, numberFormatter, parseNumber, parseTime, timePatternFor } from './format';
 import { completeConfig, locatePath, locateSyntaxError } from './jsonAssist';
 import type { JsonSchema } from './jsonSchema';
 import {
@@ -112,6 +112,17 @@ describe('formatting', () => {
     expect(formatTime(parseTime('2026-12-20 23:30:00.5+03')!, pattern)).toBe('2026-12-20 23:30');
     expect(formatTime(parseTime('2026-12-20')!, '[Q]Q YYYY')).toBe('Q4 2026');
     expect(parseTime('infinity')).toBeNull();
+  });
+
+  test('writes times in no more detail than they have, and never two as one', () => {
+    const written = (...times: string[]) => {
+      const read = times.map((time) => parseTime(time)!);
+      return read.map((time) => formatTime(time, timePatternFor(read)));
+    };
+    expect(written('2026-01-01', '2026-02-01')).toEqual(['Jan 2026', 'Feb 2026']);
+    expect(written('2026-01-01 00:00:00', '2026-01-02 00:00:00')).toEqual(['Jan 1, 2026', 'Jan 2, 2026']);
+    expect(written('2026-01-01 09:00:00', '2026-01-01 10:00:00')).toEqual(['Jan 1, 2026 09:00', 'Jan 1, 2026 10:00']);
+    expect(written('2026-01-01 09:00:00', '2026-01-01 09:00:01')).toEqual(['Jan 1, 2026 09:00:00', 'Jan 1, 2026 09:00:01']);
   });
 });
 

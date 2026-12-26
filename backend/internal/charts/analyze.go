@@ -3,7 +3,6 @@ package charts
 import (
 	"context"
 	"encoding/json"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -15,20 +14,31 @@ import (
 // like a customer can have thousands.
 const maxListedSeries = 100
 
-// AnalyzeChart runs a saved chart and works out what its values say, with the
+// maxPercentiles is as many as a chart can keep.
+const maxPercentiles = 10
+
+// AnalyzeChart runs a saved chart and works out the numbers behind it, with the
 // same math as the website's Analyze tab. Neither the rows nor the answer are
 // kept.
 func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1.AnalyzeChartRequest]) (*connect.Response[glintv1.AnalyzeChartResponse], error) {
 	const action = "analyze chart"
-	choices := analysis.Choices{Group: req.Msg.Group, Confidence: int(req.Msg.ConfidencePercent)}
+	choices := analysis.Choices{
+		Group: req.Msg.Group, Confidence: int(req.Msg.ConfidencePercent),
+		Percentiles: req.Msg.Percentiles, LeaveOutLast: req.Msg.LeaveOutLastValue,
+	}
 	switch choices.Confidence {
 	case 0, 90, 95, 99:
 	default:
 		return nil, invalid("The confidence can be 90, 95, or 99.")
 	}
-	var known bool
-	if choices.MissingDates, known = analysis.MissingDatesFromProto(req.Msg.MissingDates); !known {
-		return nil, invalid("Dates without a row can be left out, or counted as 0.")
+	if len(choices.Percentiles) > maxPercentiles {
+		return nil, invalid("There can be up to 10 percentiles.")
+	}
+	for _, p := range choices.Percentiles {
+		// Written so that NaN isn't one either.
+		if !(p >= 0.1 && p <= 99.9) {
+			return nil, invalid("Percentiles can be from 0.1 to 99.9.")
+		}
 	}
 	if req.Msg.Series != nil {
 		if *req.Msg.Series < 0 {
@@ -45,11 +55,7 @@ func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.AnalyzeChartResponse{Outcome: &glintv1.AnalyzeChartResponse_Error{Error: queryErr}}), nil
 	}
-	now, err := s.Runner.LocalNow(ctx, c.ConnectionID)
-	if err != nil {
-		return nil, fail(action, err)
-	}
-	request := analysisRequest(c.Config, result, now)
+	request := AnalysisRequest(c.Config, result)
 	request.Choices = choices
 	answer, err := analysis.Run(ctx, request)
 	if err != nil {
@@ -71,11 +77,11 @@ func (s *Service) AnalyzeChart(ctx context.Context, req *connect.Request[glintv1
 	return connect.NewResponse(&glintv1.AnalyzeChartResponse{Outcome: &glintv1.AnalyzeChartResponse_Analysis{Analysis: out}}), nil
 }
 
-// analysisRequest asks about a chart and what its query returned, with whatever
+// AnalysisRequest asks about a chart and what its query returned, with whatever
 // choices the chart keeps.
-func analysisRequest(config string, result *glintv1.QueryResult, now time.Time) analysis.Request {
+func AnalysisRequest(config string, result *glintv1.QueryResult) analysis.Request {
 	request := analysis.Request{
-		Config: json.RawMessage(config), Truncated: result.Truncated, Now: now.Format("2006-01-02T15:04"),
+		Config: json.RawMessage(config), Truncated: result.Truncated,
 		Columns: make([]analysis.Column, len(result.Columns)), Rows: make([][]*string, len(result.Rows)),
 	}
 	for i, column := range result.Columns {

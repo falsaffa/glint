@@ -15,3 +15,6 @@ dist/
 # From `make screenshots`.
 /e2e/visual/report/
 /e2e/visual/results/
+
+# From `make answers`.
+/e2e/answers/results/

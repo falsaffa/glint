@@ -16,8 +16,8 @@ import (
 )
 
 // Value is what to use in place of what some targets' SQL says. It holds one
-// kind of value: Text, Number, or Bool when set, Any when true, and otherwise
-// the period in Range.
+// kind of value: Text, Number, Bool, or Grain when set, Any when true, and
+// otherwise the period in Range.
 type Value struct {
 	// Name is the filter's, for messages. It may be empty.
 	Name    string
@@ -26,6 +26,8 @@ type Value struct {
 	Text    *TextValues
 	Number  *NumberRange
 	Bool    *BoolValue
+	// Grain is the unit for a time grain.
+	Grain Unit
 	// Any means no condition at all: every target's conditions become TRUE.
 	Any bool
 }
@@ -41,6 +43,8 @@ func (v Value) KindOf() (Kind, bool) {
 		return Number, true
 	case v.Bool != nil:
 		return Boolean, true
+	case v.Grain != "":
+		return Grain, true
 	}
 	return Date, true
 }
@@ -54,7 +58,7 @@ func (v Value) filterName() string {
 }
 
 // kindWords says what values of a kind are, in a message.
-var kindWords = map[Kind]string{Date: "dates", Text: "text", Number: "numbers", Boolean: "true or false"}
+var kindWords = map[Kind]string{Date: "dates", Text: "text", Number: "numbers", Boolean: "true or false", Grain: "a unit of time"}
 
 // Error is a reason filters couldn't be applied, written for the user.
 type Error struct{ Message string }
@@ -126,8 +130,9 @@ const (
 
 // Apply rewrites sql so the targets named in values use the values' periods.
 // The SQL changes only where those targets' conditions are. Values become
-// parameters, never SQL. Relative periods are worked out from now in loc, and
-// tables must be what was given to Find.
+// parameters, never SQL, except a time grain's unit, which is one of a few
+// fixed words. Relative periods are worked out from now in loc, and tables
+// must be what was given to Find.
 func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.Time, loc *time.Location) (Applied, error) {
 	if len(values) == 0 {
 		return Applied{SQL: sql}, nil
@@ -171,7 +176,13 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 			if !ok {
 				return Applied{}, failf("A filter's conditions aren't in the SQL any more. Edit the filter, or put the conditions back.")
 			}
+			if t.Kind == Grain && kind != Grain {
+				return Applied{}, failf("%s can't change how %s is grouped in the %s. A time grain takes a unit of time, such as day or month.", v.filterName(), t.Column, t.Place)
+			}
 			if hasKind && t.Kind != kind {
+				if kind == Grain {
+					return Applied{}, failf("%s is a time grain, and what it changes on %s in the %s is a condition, which a unit of time can't change.", v.filterName(), t.Column, t.Place)
+				}
 				if kind == Date {
 					return Applied{}, failf("The conditions on %s in the %s aren't dates, so a period can't change them.", t.Column, t.Place)
 				}
@@ -181,6 +192,20 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 				return Applied{}, failf("Two filter values are for the conditions on %s in the %s.", t.Column, t.Place)
 			}
 			used[key] = true
+
+			if kind == Grain {
+				if !slices.Contains(t.Units, v.Grain) {
+					return Applied{}, failf("%s can't show %s by %s in the %s, because the SQL has only days there, with no time. Choose day, or longer.", v.filterName(), t.Column, v.Grain, t.Place)
+				}
+				word, ok := unitWords[dialect][v.Grain]
+				if !ok {
+					return Applied{}, failf("%s can't show %s by %s on this kind of database.", v.filterName(), t.Column, v.Grain)
+				}
+				for _, unit := range t.Conditions {
+					replacements = append(replacements, replacement{span: unit, text: word})
+				}
+				continue
+			}
 
 			// add makes p the next parameter, and gives its placeholder.
 			add := func(p Param) string {
@@ -346,6 +371,10 @@ func (v Value) Check() error {
 	name := v.filterName()
 	switch {
 	case v.Any:
+	case v.Grain != "":
+		if !slices.Contains(grainUnits, v.Grain) {
+			return failf("%s needs a unit of time, from second to year.", name)
+		}
 	case v.Text == nil && v.Number == nil && v.Bool == nil:
 		// A period is checked by working it out.
 		if _, _, err := v.Range.resolve(time.Now(), time.UTC); err != nil {
@@ -411,6 +440,52 @@ func (r Range) resolve(now time.Time, loc *time.Location) (from, to *end, err er
 	}
 	if to, err = bound(r.To); err != nil {
 		return nil, nil, err
+	}
+	return from, to, nil
+}
+
+// Edges are when a period starts and ends on t's column, as times on loc's
+// clock such as 2026-03-01T00:00:00: from is in the period, and to isn't. An
+// open end is empty. tables must be what was given to Find.
+func (t Target) Edges(r Range, tables Tables, now time.Time, loc *time.Location) (from, to string, err error) {
+	first, last, err := r.resolve(now, loc)
+	if err != nil {
+		return "", "", err
+	}
+	typ := t.typ
+	if t.Source != nil {
+		// BigQuery's names for these differ only in their capitals.
+		if name := strings.ToLower(tables[t.Source.Table][t.Source.Column]); name == "date" {
+			typ = source.Date
+		} else if isTimeType(name) || name == "datetime" {
+			typ = source.Moment
+		}
+	}
+	// day is whether e includes or leaves out a whole day. In a column of
+	// times, a date stands for its midnight.
+	edge := func(e *end, day, second bool) string {
+		at := e.param.t
+		if e.param.kind == moment {
+			at = at.In(loc)
+		}
+		switch {
+		case typ == source.Date || (typ == source.Unknown && e.param.kind == date):
+			y, m, d := at.Date()
+			at = time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+			if day {
+				at = at.AddDate(0, 0, 1)
+			}
+		case second && e.param.kind != date:
+			// Up to and including 23:59:59 is all of the day.
+			at = at.Add(time.Second)
+		}
+		return at.Format("2006-01-02T15:04:05")
+	}
+	if first != nil {
+		from = edge(first, !first.inclusive, false)
+	}
+	if last != nil {
+		to = edge(last, last.inclusive, last.inclusive)
 	}
 	return from, to, nil
 }

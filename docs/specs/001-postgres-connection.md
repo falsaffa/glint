@@ -24,6 +24,7 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 - Charts, dashboards, saved questions, and query history
 - Source databases other than Postgres. This pass needed version 14 or newer; Glint now supports Postgres 10 and newer
 - SSH tunnels and client certificates
+- A certificate authority of the organization's own. Verify checks a server's certificate against the authorities that Glint's machine trusts
 - Scheduled schema syncs
 - Roles and per-connection permissions. Every signed-in user can manage and query every connection.
 - Email/password sign-in, and managing users in the UI
@@ -46,6 +47,8 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 ### Connections
 
 - Fields: name, host, port, database, username, password, SSL mode.
+- The SSL modes are Require, which a new connection starts on, Verify, Prefer, and Disable. Require always uses SSL. Verify also checks the server's certificate, against the authorities that Glint's machine trusts. Prefer goes without SSL when the server doesn't offer it, and Disable never uses it.
+- A server chooses how a password is proved. Glint answers with a hash, as MD5 and SCRAM ask for, in every mode. It sends the password itself only in Verify, where it knows who the server is. In the other modes, whoever answers at the address could be someone in between, so Glint hangs up without sending it, and the error says to choose Verify or to have the server use `scram-sha-256`.
 - "Test connection" works before saving. Errors distinguish an unreachable host, bad credentials, a missing database, and an SSL failure.
 - Saving runs the same test, and a connection that fails it is not saved.
 - Passwords are encrypted with AES-256-GCM, using a key derived from the `GLINT_ENCRYPTION_KEY` environment variable. Glint refuses to start unless it has at least 32 characters.
@@ -78,7 +81,9 @@ In this spec, **Glint database** means Glint's own Postgres, and **source databa
 | Run time (`GLINT_QUERY_TIMEOUT`) | 30 seconds | Query is cancelled with a clear error |
 | Rows (`GLINT_QUERY_MAX_ROWS`) | 10,000 | Results are cut off and labelled as truncated |
 | Result size (`GLINT_QUERY_MAX_BYTES`) | 10 MB | Results are cut off and labelled as truncated |
+| [Dashboards' results](20261225155221-cache-dashboard-results.md) kept in memory, in all (`GLINT_CACHE_MAX_BYTES`) | 256 MB | Those used longest ago are dropped |
 
+- Only so many queries run at once on a database, 8 unless an admin changes it, and the others wait their turn. See [Limit Queries on a Database](20261225143748-limit-database-queries.md).
 - Cancelling in the UI also cancels the query in the source database.
 - Postgres errors are shown with their message and position, when available.
 - `bigint` and `numeric` values are sent as strings so the browser doesn't lose precision. Nulls are visually distinct from empty strings.

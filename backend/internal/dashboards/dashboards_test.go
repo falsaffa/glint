@@ -14,6 +14,7 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/charts"
+	"github.com/falsaffa/glint/backend/internal/connections"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
 	"github.com/falsaffa/glint/backend/internal/filters"
@@ -36,11 +37,15 @@ type fakeRunner struct{ runs, listed []run }
 type run struct {
 	connectionID, sql string
 	values            []*glintv1.FilterValue
+	keep              connections.Keep
 }
 
-func (r *fakeRunner) Run(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
-	r.runs = append(r.runs, run{connectionID, sql, values})
-	return &glintv1.QueryResult{}, nil, nil
+// ranAt is when every query of a fakeRunner ran.
+var ranAt = time.Date(2026, 12, 25, 9, 30, 0, 0, time.UTC)
+
+func (r *fakeRunner) RunKept(_ context.Context, connectionID, sql string, values []*glintv1.FilterValue, keep connections.Keep) (*glintv1.QueryResult, time.Time, *glintv1.QueryError, error) {
+	r.runs = append(r.runs, run{connectionID, sql, values, keep})
+	return &glintv1.QueryResult{}, ranAt, nil, nil
 }
 
 // ListValues offers two cities for any text target, and records what it was asked.
@@ -51,10 +56,6 @@ func (r *fakeRunner) ListValues(_ context.Context, connectionID, sql, target str
 
 func (r *fakeRunner) FindTargets(_ context.Context, _, sql string) (filters.Result, error) {
 	return filters.Find(filters.Postgres, sql, nil), nil
-}
-
-func (r *fakeRunner) LocalNow(context.Context, string) (time.Time, error) {
-	return time.Date(2026, 12, 23, 14, 5, 0, 0, time.UTC), nil
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -70,8 +71,8 @@ func newFixture(t *testing.T) *fixture {
 	}
 	runner := &fakeRunner{}
 	return &fixture{
-		Service: &dashboards.Service{Store: dashboards.NewStore(pool), Runner: runner, BaseURL: &url.URL{Scheme: "https", Host: "glint.example"}},
-		charts:  &charts.Service{Store: charts.NewStore(pool)},
+		Service: &dashboards.Service{Store: dashboards.NewStore(pool, nil), Runner: runner, BaseURL: &url.URL{Scheme: "https", Host: "glint.example"}},
+		charts:  &charts.Service{Store: charts.NewStore(pool, nil)},
 		folders: &folders.Service{Store: folders.NewStore(pool)},
 		pool:    pool,
 		runner:  runner,

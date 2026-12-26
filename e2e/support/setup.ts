@@ -59,7 +59,7 @@ async function setUpGlint() {
 
     // And links her own account there, to sign in with it too.
     await chooseFromMenu(page.getByRole('button', { name: new RegExp(admin.name) }), 'Account');
-    await page.getByRole('link', { name: `Link your ${identityProvider.name} account` }).click();
+    await page.getByRole('button', { name: `Link your ${identityProvider.name} account` }).click();
     await page.getByRole('link', { name: `Continue as ${admin.name}` }).click();
     await expect(page.getByText(`${admin.email} · last used`, { exact: false })).toBeVisible();
     await page.context().storageState({ path: adminSession });

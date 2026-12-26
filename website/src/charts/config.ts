@@ -211,18 +211,28 @@ const seriesChart = z
         confidence: z
           .literal([90, 95, 99])
           .optional()
-          .describe('How sure Glint has to be to call a value or a trend different, in percent. The default is 95.'),
+          .describe('About how much of the values the range holds, in percent. The default is 95.'),
+        percentiles: z
+          .array(z.number().min(0.1).max(99.9))
+          .min(1)
+          .max(10)
+          .optional()
+          .describe('Lines at percentiles, such as [25, 75]. The default is none.'),
+        leaveOutLast: z
+          .boolean()
+          .optional()
+          .describe("Leave the last value out of the numbers, such as for a day that isn't over. The default is false."),
         missingDates: z
           .enum(['skip', 'zero'])
           .optional()
-          .describe('Whether dates without a row are left out, or count as 0. The default is skip.'),
+          .describe('No longer does anything. Charts from before may have it.'),
         show: z
           .array(z.enum(['range', 'outside', 'trend', 'average', 'median']))
           .max(5)
-          .describe('The expected range as a band, rings around the values outside it, and lines for the trend, average, and median.'),
+          .describe('The range that most values are in, as a band around the trend line, rings around the values outside it, a straight trend line, and lines at the average and median.'),
       })
       .optional()
-      .describe('Lines that Glint works out from the values, for bars and lines over dates. Glint updates them with each new result.'),
+      .describe('Lines that Glint works out from the values of bars and lines. Glint updates them with each new result.'),
   })
   .superRefine((config, context) => {
     const problem = (path: (string | number)[], message: string) =>
@@ -273,13 +283,18 @@ const seriesChart = z
       }
     });
     if (config.analysis) {
-      const { series: index, group } = config.analysis;
+      const { series: index, group, percentiles } = config.analysis;
       const item = config.series[index];
       if (!item) {
         problem(['analysis', 'series'], `There is no series ${index}. The first is 0.`);
       } else if (group !== undefined && !item.splitBy) {
         problem(['analysis', 'group'], 'Only a split series has groups.');
       }
+      percentiles?.forEach((percent, i) => {
+        if (percentiles.indexOf(percent) !== i) {
+          problem(['analysis', 'percentiles', i], `${percent} is already in the list.`);
+        }
+      });
     }
     config.referenceLines?.forEach((line, i) => {
       checkAxis(line.axis, ['referenceLines', i, 'axis']);

@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
@@ -31,9 +32,13 @@ type Service struct {
 	Store  *Store
 	Syncer *Syncer
 	Limits source.Limits
+	// Kept has the results that are kept to be used again. Nil keeps none.
+	Kept *Kept
 	// Now is the time relative filters are worked out from, and which decides
 	// which dates aren't over. Nil means the clock.
 	Now func() time.Time
+	// Context goes to AI apps with schemas and results. Nil means there's none.
+	Context Context
 }
 
 var sslModes = map[glintv1.SslMode]string{
@@ -65,6 +70,7 @@ func toProto(c Connection) *glintv1.Connection {
 	case postgres.Config:
 		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_POSTGRES
 		out.Host, out.Port, out.Database, out.Username = cfg.Host, uint32(cfg.Port), cfg.Database, cfg.Username
+		out.QueriesAtOnce = uint32(cfg.MaxQueries)
 		for mode, name := range sslModes {
 			if name == cfg.SSLMode {
 				out.SslMode = mode
@@ -155,6 +161,9 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 		if stored != nil && !same {
 			return d, nil, errKindChanged
 		}
+		if in.GetQueriesAtOnce() != 0 {
+			return d, nil, invalid("Glint can't limit how many queries BigQuery runs at once. Leave that out.")
+		}
 		src, err = s.resolveBigQuery(in.GetBigquery(), old)
 	default:
 		err = invalid("Choose Postgres or BigQuery.")
@@ -163,6 +172,12 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 }
 
 var errKindChanged = invalid("A connection's kind can't change, because its charts' SQL is written for it. Add another connection instead.")
+
+const (
+	// defaultMaxQueries is about right for a server with 4 cores.
+	defaultMaxQueries = 8
+	mostMaxQueries    = 100
+)
 
 // resolvePostgres reads a Postgres input. old is what's stored, or empty.
 func resolvePostgres(in *glintv1.ConnectionInput, old postgres.Config) (source.Database, error) {
@@ -173,6 +188,8 @@ func resolvePostgres(in *glintv1.ConnectionInput, old postgres.Config) (source.D
 		Username: in.GetUsername(),
 		Password: in.GetPassword(),
 		SSLMode:  sslModes[in.GetSslMode()],
+
+		MaxQueries: cmp.Or(int(in.GetQueriesAtOnce()), old.MaxQueries, defaultMaxQueries),
 	}
 	switch {
 	case cfg.Host == "":
@@ -188,6 +205,8 @@ func resolvePostgres(in *glintv1.ConnectionInput, old postgres.Config) (source.D
 		return nil, invalid("Enter a username.")
 	case cfg.SSLMode == "":
 		return nil, invalid("Choose an SSL mode.")
+	case cfg.MaxQueries > mostMaxQueries:
+		return nil, invalid("Let between 1 and 100 queries run at once.")
 	}
 	if cfg.Password == "" {
 		// Otherwise someone could capture the password by pointing the
@@ -253,7 +272,9 @@ func (s *Service) TestConnection(ctx context.Context, req *connect.Request[glint
 	if err != nil {
 		return nil, fail("test connection", err)
 	}
-	return connect.NewResponse(&glintv1.TestConnectionResponse{CanWrite: report.CanWrite, SeesNothing: report.SeesNothing}), nil
+	return connect.NewResponse(&glintv1.TestConnectionResponse{
+		CanWrite: report.CanWrite, SeesNothing: report.SeesNothing, MostConnections: uint32(report.MostConnections),
+	}), nil
 }
 
 // save tests the connection, stores it with write, and starts a sync.
@@ -327,7 +348,7 @@ func (s *Service) GetConnection(ctx context.Context, req *connect.Request[glintv
 }
 
 func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv1.ListConnectionsRequest]) (*connect.Response[glintv1.ListConnectionsResponse], error) {
-	list, err := s.Store.List(ctx)
+	list, recorded, err := s.Store.List(ctx)
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
@@ -336,10 +357,15 @@ func (s *Service) ListConnections(ctx context.Context, _ *connect.Request[glintv
 	if err != nil {
 		return nil, fail("list connections", err)
 	}
-	res := &glintv1.ListConnectionsResponse{}
+	res := &glintv1.ListConnectionsResponse{QueriesRecorded: recorded}
 	for _, c := range list {
 		if all || ids[c.ID] {
 			res.Connections = append(res.Connections, toProto(c))
+		}
+	}
+	if s.Context != nil && auth.FromApp(ctx) {
+		if res.Context, err = s.Context.Overview(ctx); err != nil {
+			return nil, fail("list connections", err)
 		}
 	}
 	return connect.NewResponse(res), nil
@@ -387,6 +413,7 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 		return nil, fail("get schema", err)
 	}
 	res := &glintv1.GetSchemaResponse{}
+	var returned []filters.Table
 	for _, t := range tables {
 		if len(req.Msg.Tables) > 0 && !slices.Contains(req.Msg.Tables, t.Name) && !slices.Contains(req.Msg.Tables, t.Schema+"."+t.Name) {
 			continue
@@ -408,12 +435,19 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 			})
 		}
 		res.Tables = append(res.Tables, out)
+		returned = append(returned, filters.Table{Schema: t.Schema, Name: t.Name})
+	}
+	if s.Context != nil && auth.FromApp(ctx) && len(returned) > 0 {
+		if res.Context, err = s.Context.ForTables(ctx, conn.ID, returned); err != nil {
+			return nil, fail("get schema", err)
+		}
 	}
 	return connect.NewResponse(res), nil
 }
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
 		return nil, fail("run query", err)
 	}
 	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
@@ -423,46 +457,61 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 	case queryErr != nil:
 		return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: queryErr}}), nil
 	}
-	return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Result{Result: result}}), nil
+	return connect.NewResponse(&glintv1.RunQueryResponse{
+		Outcome: &glintv1.RunQueryResponse_Result{Result: result},
+		Context: ContextForSQL(ctx, s.Context, req.Msg.ConnectionId, req.Msg.Sql),
+	}), nil
 }
 
 // Run runs sql on a connection with filter values. The database's own
 // complaints, and filters that can't be applied, come back as a QueryError.
 // Other errors are ready to return from the API.
 func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue) (*glintv1.QueryResult, *glintv1.QueryError, error) {
+	result, _, queryErr, err := s.RunKept(ctx, connectionID, sql, values, Keep{})
+	return result, queryErr, err
+}
+
+// RunKept is Run for a result that may be kept, and used again. ranAt is when
+// the result's query ran. Whoever calls it checks that the person may see the
+// result, since a kept one is given without asking the database.
+func (s *Service) RunKept(ctx context.Context, connectionID, sql string, values []*glintv1.FilterValue, keep Keep) (result *glintv1.QueryResult, ranAt time.Time, queryErr *glintv1.QueryError, err error) {
 	conn, err := s.get(ctx, connectionID)
 	if err != nil {
-		return nil, nil, fail("run query", err)
+		return nil, time.Time{}, nil, fail("run query", err)
 	}
 	if strings.TrimSpace(sql) == "" {
-		return nil, nil, invalid("Enter a query.")
+		return nil, time.Time{}, nil, invalid("Enter a query.")
 	}
+	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql, Filters: values})
+	a := s.Kept.get(ctx, question{keep: keep, conn: conn, sql: sql, values: values}, s.now, func(ctx context.Context) answer {
+		return s.ask(ctx, conn, sql, values)
+	})
+	if a.shared {
+		running.KeptFrom(a.ranAt)
+	} else {
+		running.Waited(a.waited)
+	}
+	endQuery(ctx, running, len(a.result.GetRows()), a.err)
+	if a.err != nil {
+		queryErr, err = explain(a.err, values)
+		return nil, time.Time{}, queryErr, err
+	}
+	return a.result, a.ranAt, nil, nil
+}
+
+// ask asks the database.
+func (s *Service) ask(ctx context.Context, conn Connection, sql string, values []*glintv1.FilterValue) answer {
 	// A filter that can't be applied is explained like a query error, so the
 	// query never runs without it.
 	sql, params, err := s.applyFilters(ctx, conn, sql, values)
-	var result *source.Result
-	if err == nil {
-		result, err = conn.Source.Query(ctx, sql, params, s.Limits)
-	}
-	var (
-		queryErr  *source.QueryError
-		filterErr *filters.Error
-	)
-	if errors.As(err, &filterErr) {
-		queryErr = &source.QueryError{Message: filterErr.Message}
-	}
-	if queryErr != nil || errors.As(err, &queryErr) {
-		if name, ok := rejectedFilter(queryErr, values); ok {
-			queryErr.Message = fmt.Sprintf("The filter “%s” has a value its column can't hold: %s", name, queryErr.Message)
-		}
-		return nil, &glintv1.QueryError{
-			Message: queryErr.Message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position,
-		}, nil
-	}
 	if err != nil {
-		return nil, nil, fail("run query", err)
+		return answer{err: err}
 	}
-
+	asked := s.now()
+	result, waited, err := s.Store.query(ctx, conn, sql, params, s.Limits)
+	if err != nil {
+		return answer{err: err, waited: waited}
+	}
 	out := &glintv1.QueryResult{Truncated: result.Truncated, DurationMs: result.Duration.Milliseconds()}
 	for _, c := range result.Columns {
 		out.Columns = append(out.Columns, &glintv1.ResultColumn{Name: c.Name, Type: c.Type})
@@ -474,7 +523,27 @@ func (s *Service) Run(ctx context.Context, connectionID, sql string, values []*g
 		}
 		out.Rows = append(out.Rows, &glintv1.ResultRow{Values: values})
 	}
-	return out, nil, nil
+	return answer{result: out, ranAt: asked.Add(waited), waited: waited}
+}
+
+// explain turns why a query didn't work into a QueryError, if it's the
+// database's or a filter's, or else into an error to return from the API. It
+// leaves err as it is, since several people may have it.
+func explain(err error, values []*glintv1.FilterValue) (*glintv1.QueryError, error) {
+	var (
+		queryErr  *source.QueryError
+		filterErr *filters.Error
+	)
+	if errors.As(err, &filterErr) {
+		queryErr = &source.QueryError{Message: filterErr.Message}
+	} else if !errors.As(err, &queryErr) {
+		return nil, fail("run query", err)
+	}
+	message := queryErr.Message
+	if name, ok := rejectedFilter(queryErr, values); ok {
+		message = fmt.Sprintf("The filter “%s” has a value its column can't hold: %s", name, message)
+	}
+	return &glintv1.QueryError{Message: message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position}, nil
 }
 
 // rejectedFilter finds the text filter whose value Postgres refused, as it

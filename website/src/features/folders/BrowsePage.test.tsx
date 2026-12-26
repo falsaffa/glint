@@ -392,6 +392,24 @@ const row = (name: string) => within(screen.getByRole('table')).getByRole('link'
 const inTree = (name: string) =>
   within(screen.getByRole('navigation', { name: 'Folders' })).getByRole('link', { name });
 
+test.each([
+  ['admin' as const, true],
+  ['editor' as const, false],
+])('with role %s, a chart can become a metric: %s', async (role, offered) => {
+  charts.f = [chart('k1', 'Shares', 'f')];
+  const store = createStore();
+  store.dispatch(fetchCurrentUser.fulfilled({ id: 'u', email: 'c@example.com', name: 'Cy', role }, ''));
+  const { router } = renderRoutes([{ path: '/browse/:folderId?', element: <BrowsePage /> }, { path: '/context/new', element: null }], '/browse/f', store);
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Shares' }));
+  await screen.findByRole('menuitem', { name: 'Rename' });
+  const make = screen.queryByRole('menuitem', { name: 'Make this a metric' });
+  expect(make !== null).toBe(offered);
+  if (make) {
+    fireEvent.click(make);
+    await waitFor(() => expect(router.state.location).toMatchObject({ pathname: '/context/new', search: '?chart=k1' }));
+  }
+});
+
 test('drags a chart onto a folder in the list', async () => {
   charts.f = [chart('k1', 'Shares', 'f')];
   renderBrowse('/browse/f');

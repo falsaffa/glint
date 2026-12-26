@@ -10,6 +10,9 @@ const examples: [FilterChoice, string, string][] = [
   ],
   [{ kind: 'any' }, 'any', 'Any'],
   [{ kind: 'boolean', value: false }, 'false', 'False'],
+  [{ kind: 'grain', unit: 'week' }, 'by-week', 'Week'],
+  [{ kind: 'grain', unit: 'quarter' }, 'by-quarter', 'Quarter'],
+  [{ kind: 'grain', unit: 'second' }, 'by-second', 'Second'],
   [
     { kind: 'text', values: ['paid', 'a, "b"', 'c', 'd'], negated: false },
     'in:["paid","a, \\"b\\"","c","d"]',
@@ -33,7 +36,7 @@ test.each(examples)('%j is written as %s and described as %s', (choice, text, wo
 });
 
 test('values that aren’t values are ignored', () => {
-  for (const text of ['in:[]', 'in:[1]', 'in:nope', 'n:(,)', 'n:[abc,1]', 'n:[1;DROP,2]', 'maybe', '']) {
+  for (const text of ['in:[]', 'in:[1]', 'in:nope', 'n:(,)', 'n:[abc,1]', 'n:[1;DROP,2]', 'maybe', '', 'by-', 'by-decade']) {
     expect(decodeChoice(text)).toBeNull();
   }
 });
@@ -42,4 +45,10 @@ test('any fits every kind but dates, which have All time', () => {
   expect(fits({ kind: 'any' }, 'text')).toBe(true);
   expect(fits({ kind: 'any' }, 'date')).toBe(false);
   expect(fits({ kind: 'boolean', value: true }, 'number')).toBe(false);
+});
+
+test('a time grain takes only a unit, never any', () => {
+  expect(fits({ kind: 'grain', unit: 'day' }, 'grain')).toBe(true);
+  expect(fits({ kind: 'any' }, 'grain')).toBe(false);
+  expect(fits({ kind: 'grain', unit: 'day' }, 'date')).toBe(false);
 });

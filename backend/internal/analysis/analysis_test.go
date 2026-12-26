@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"sync"
@@ -77,7 +78,19 @@ func TestRequestsMatchTheFormat(t *testing.T) {
 }
 
 func TestStopsWhenNobodyWaits(t *testing.T) {
-	request := examples(t)[3].Request
+	// Enough rows to still be at it when the time is up.
+	rows := make([][]*string, 200_000)
+	for i := range rows {
+		x := fmt.Sprint(i)
+		rows[i] = []*string{&x, &x}
+	}
+	request, err := json.Marshal(Request{
+		Config:  json.RawMessage(`{"type":"series","x":{"column":"x"},"series":[{"type":"line","column":"y"}]}`),
+		Columns: []Column{{Name: "x"}, {Name: "y"}}, Rows: rows,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := run(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,72 @@
+/*
+ * The loader, a star over a wave of dots: see docs/design-system/brand.md. It's
+ * drawn by brand.tsx. Mantine's Loader gives its size and, inside a button, its
+ * color.
+ */
+
+:root,
+[data-mantine-color-scheme='light'] {
+  --glint-loader-dot: #8855e4;
+  --glint-loader-lit: #3d1a80;
+  --glint-loader-star: #8855e4;
+}
+[data-mantine-color-scheme='dark'] {
+  --glint-loader-dot: #8855e4;
+  --glint-loader-lit: #f3ebff;
+  --glint-loader-star: #fff;
+}
+
+.glint-loader {
+  /* A little wider than it's high, as it's drawn. */
+  width: calc(var(--loader-size) * 1.2);
+  height: var(--loader-size);
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+/* One color throughout, for a loader that's given one: on a button, that of the button's text. */
+.glint-loader-tinted {
+  --glint-loader-dot: var(--loader-color);
+  --glint-loader-lit: var(--loader-color);
+  --glint-loader-star: var(--loader-color);
+}
+
+.glint-loader-dot {
+  fill: var(--glint-loader-dot);
+}
+.glint-loader-star {
+  fill: var(--glint-loader-star);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glint-loader-dot {
+    animation: glint-loader-dot 1.8s ease-in-out infinite;
+  }
+  .glint-loader-star {
+    animation: glint-loader-star 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes glint-loader-dot {
+  0%,
+  36%,
+  100% {
+    transform: none;
+    fill: var(--glint-loader-dot);
+  }
+  14% {
+    transform: translateY(-9px);
+    fill: var(--glint-loader-lit);
+  }
+}
+@keyframes glint-loader-star {
+  0%,
+  12%,
+  70%,
+  100% {
+    transform: scale(0.8);
+  }
+  34% {
+    transform: scale(1.2);
+  }
+}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
 
@@ -296,5 +297,16 @@ func SetItemSharing(ctx context.Context, tx pgx.Tx, user auth.User, kind Kind, i
 	if err != nil {
 		return err
 	}
-	return SetItemGrants(ctx, tx, kind, id, user.ID, keep)
+	if err := SetItemGrants(ctx, tx, kind, id, user.ID, keep); err != nil {
+		return err
+	}
+	after, err := ItemGrants(ctx, tx, kind, id)
+	if err != nil {
+		return err
+	}
+	target, err := itemTarget(ctx, tx, kind, id)
+	if err != nil {
+		return err
+	}
+	return RecordSharing(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_SHARED, target, current, after, Level.Label)
 }

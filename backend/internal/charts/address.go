@@ -17,6 +17,7 @@ type filterValue interface {
 	GetNumber() *glintv1.NumberRange
 	GetBoolean() *glintv1.BoolValue
 	GetAny() *glintv1.AnyValue
+	GetGrain() *glintv1.TimeGrain
 }
 
 // AddToAddress puts a filter's value into a page's address, such as
@@ -32,6 +33,11 @@ func writeValue(value filterValue) string {
 	switch {
 	case value.GetAny() != nil:
 		return "any"
+	case value.GetGrain() != nil:
+		if value.GetGrain().Unit == glintv1.GrainUnit_GRAIN_UNIT_UNSPECIFIED {
+			return ""
+		}
+		return "by-" + strings.ToLower(strings.TrimPrefix(value.GetGrain().Unit.String(), "GRAIN_UNIT_"))
 	case value.GetBoolean() != nil:
 		return strconv.FormatBool(value.GetBoolean().Value)
 	case value.GetText() != nil:

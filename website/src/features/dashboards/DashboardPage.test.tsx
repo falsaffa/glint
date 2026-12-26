@@ -431,6 +431,24 @@ test('a new dashboard opens in edit mode', async () => {
   expect(await screen.findByRole('textbox', { name: 'Dashboard name' })).toBeTruthy();
 });
 
+test('each button at the top is an icon, and its tooltip says what it does', async () => {
+  api.getDashboard.mockResolvedValue(sales([chart('a', 'Revenue', 0, 0)]));
+  renderPage();
+  await screen.findByRole('button', { name: 'Edit' });
+  for (const [name, tooltip] of [
+    ['Share…', 'Share…'],
+    ['Refresh', 'Refresh'],
+    ['Settings', 'Settings'],
+    ['Edit', 'Edit (E)'],
+  ] as const) {
+    const button = screen.getByRole('button', { name });
+    expect(button.textContent).toBe('');
+    fireEvent.mouseEnter(button);
+    expect((await screen.findByRole('tooltip', { name: tooltip })).textContent).toBe(tooltip);
+    fireEvent.mouseLeave(button);
+  }
+});
+
 test('with Viewer access, Edit says why it’s off, and E does nothing', async () => {
   const viewing = sales([chart('a', 'Revenue', 0, 0)]);
   viewing.dashboard.access = FolderAccess.VIEWER;

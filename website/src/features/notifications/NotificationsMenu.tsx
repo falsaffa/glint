@@ -137,7 +137,8 @@ function Panel({ onOpen }: { onOpen: () => void }) {
             No notifications yet
           </Text>
           <Text size="xs" c="dimmed" ta="center">
-            Glint tells you here when someone joins, or another admin changes someone&apos;s access.
+            Glint tells you here when an admin answers your suggestions. Admins also hear about new ones, and when someone
+            joins or their access changes.
           </Text>
         </Stack>
       ) : (

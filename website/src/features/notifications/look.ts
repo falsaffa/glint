@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 
-import { ChartIcon, DashboardIcon, FolderIcon, PersonIcon, SharedIcon } from '../../components/icons';
+import { ChartIcon, ContextIcon, DashboardIcon, FolderIcon, HistoryIcon, PersonIcon, SharedIcon } from '../../components/icons';
 import type { NotificationTarget } from './notificationsSlice';
 
 const pages: Record<NotificationTarget['kind'], { icon: ComponentType; path: string; all: string }> = {
@@ -9,6 +9,9 @@ const pages: Record<NotificationTarget['kind'], { icon: ComponentType; path: str
   chart: { icon: ChartIcon, path: '/charts', all: '/browse' },
   dashboard: { icon: DashboardIcon, path: '/dashboards', all: '/browse' },
   folder: { icon: FolderIcon, path: '/browse', all: '/browse' },
+  context: { icon: ContextIcon, path: '/context', all: '/context' },
+  suggestion: { icon: ContextIcon, path: '/context/suggestions', all: '/context' },
+  auditLog: { icon: HistoryIcon, path: '/settings/audit-log', all: '/settings/audit-log' },
 };
 
 export const notificationIcon = ({ kind }: NotificationTarget) => pages[kind].icon;

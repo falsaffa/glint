@@ -49,10 +49,10 @@ test('a series’ value format applies to the tooltip without writing values on 
 
   await page.getByRole('tab', { name: 'Visualization' }).click();
   await page.getByRole('button', { name: 'Series', exact: true }).click();
-  await page.getByRole('button', { name: 'More settings' }).click();
-  await expect(page.getByRole('switch', { name: 'Write values on the chart' })).not.toBeChecked();
   await page.getByRole('combobox', { name: 'Value format' }).click();
   await page.getByRole('option', { name: 'Currency' }).click();
+  await page.getByRole('button', { name: 'More settings' }).click();
+  await expect(page.getByRole('switch', { name: 'Write values on the chart' })).not.toBeChecked();
   await point();
   await expect(dollars).toBeVisible();
 

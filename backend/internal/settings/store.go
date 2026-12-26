@@ -10,7 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
@@ -43,6 +46,9 @@ const (
 // General is Glint's own settings.
 type General struct {
 	TopLevelFolders string
+	// DashboardCacheMinutes is how long dashboards' results are kept, unless a
+	// dashboard has its own time. Zero is not at all.
+	DashboardCacheMinutes int32
 }
 
 // Account is a user, as admins see them.
@@ -89,18 +95,38 @@ func NewStore(pool *pgxpool.Pool) *Store {
 
 func (s *Store) General(ctx context.Context) (General, error) {
 	var g General
-	err := s.pool.QueryRow(ctx, `SELECT top_level_folders FROM settings`).Scan(&g.TopLevelFolders)
+	err := s.pool.QueryRow(ctx, `SELECT top_level_folders, dashboard_cache_minutes FROM settings`).Scan(&g.TopLevelFolders, &g.DashboardCacheMinutes)
 	if err != nil {
 		return General{}, fmt.Errorf("read settings: %w", err)
 	}
 	return g, nil
 }
 
-func (s *Store) SetGeneral(ctx context.Context, g General) error {
-	if _, err := s.pool.Exec(ctx, `UPDATE settings SET top_level_folders = $1`, g.TopLevelFolders); err != nil {
-		return fmt.Errorf("save settings: %w", err)
+// SetGeneral saves the general settings. Nil cacheMinutes stays as it is.
+func (s *Store) SetGeneral(ctx context.Context, topLevelFolders string, cacheMinutes *int32) (General, error) {
+	g := General{TopLevelFolders: topLevelFolders}
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var before General
+		if err := tx.QueryRow(ctx, `SELECT top_level_folders, dashboard_cache_minutes FROM settings FOR UPDATE`).Scan(&before.TopLevelFolders, &before.DashboardCacheMinutes); err != nil {
+			return err
+		}
+		g.DashboardCacheMinutes = before.DashboardCacheMinutes
+		if cacheMinutes != nil {
+			g.DashboardCacheMinutes = *cacheMinutes
+		}
+		if _, err := tx.Exec(ctx, `UPDATE settings SET top_level_folders = $1, dashboard_cache_minutes = $2`, g.TopLevelFolders, g.DashboardCacheMinutes); err != nil {
+			return err
+		}
+		return settingsChanged(ctx, tx, "General", audit.Change{
+			What: "Who can create folders at the top level", Before: whoMakesTopLevel[before.TopLevelFolders], After: whoMakesTopLevel[g.TopLevelFolders],
+		}, audit.Change{
+			What: "Keep dashboards' results", Before: dashboards.CacheLabel(before.DashboardCacheMinutes), After: dashboards.CacheLabel(g.DashboardCacheMinutes),
+		})
+	})
+	if err != nil {
+		return General{}, fmt.Errorf("save settings: %w", err)
 	}
-	return nil
+	return g, nil
 }
 
 // accountColumns reads a row of users, with the groups they're in.
@@ -186,6 +212,9 @@ func (s *Store) changeAccount(ctx context.Context, by notify.Actor, id string, s
 		}
 		out, err = scanAccount(tx.QueryRow(ctx, change+` WHERE id = $1 RETURNING `+accountColumns, append([]any{id}, args...)...))
 		if err != nil {
+			return err
+		}
+		if err := recordAccount(ctx, tx, current, out); err != nil {
 			return err
 		}
 		if e := event(current); e != nil {
@@ -284,14 +313,21 @@ func (s *Store) Invitations(ctx context.Context) ([]Invitation, error) {
 
 // Invitation returns an open invitation.
 func (s *Store) Invitation(ctx context.Context, id string) (Invitation, error) {
-	return scanInvitation(s.pool.QueryRow(ctx, `SELECT `+invitationColumns+invitationFrom+`
+	return openInvitation(ctx, s.pool, id)
+}
+
+func openInvitation(ctx context.Context, db interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}, id string) (Invitation, error) {
+	return scanInvitation(db.QueryRow(ctx, `SELECT `+invitationColumns+invitationFrom+`
 		WHERE invitations.id = $1 AND invitations.used_at IS NULL`, id))
 }
 
 // CreateInvitation saves an invitation, whose link lasts until expires.
 func (s *Store) CreateInvitation(ctx context.Context, i Invitation, groupIDs []string, invitedBy string, tokenHash []byte, expires time.Time) (Invitation, error) {
-	var id string
+	var out Invitation
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var id string
 		err := tx.QueryRow(ctx, `
 			INSERT INTO invitations (name, email, role, token_hash, expires_at, invited_by)
 			VALUES ($1, $2, $3, $4, $5, $6)
@@ -301,7 +337,16 @@ func (s *Store) CreateInvitation(ctx context.Context, i Invitation, groupIDs []s
 		if err != nil {
 			return err
 		}
-		return setInvitationGroups(ctx, tx, id, groupIDs)
+		if err := setInvitationGroups(ctx, tx, id, groupIDs); err != nil {
+			return err
+		}
+		if out, err = openInvitation(ctx, tx, id); err != nil {
+			return err
+		}
+		return recordInvitation(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_INVITATION_CREATED, out, audit.Changed(
+			audit.Change{What: "Role", After: out.Role.Label()},
+			audit.Change{What: "Groups", After: groupNames(out.Groups)},
+		)...)
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -310,12 +355,17 @@ func (s *Store) CreateInvitation(ctx context.Context, i Invitation, groupIDs []s
 	if err != nil {
 		return Invitation{}, fmt.Errorf("save invitation: %w", err)
 	}
-	return s.Invitation(ctx, id)
+	return out, nil
 }
 
 // UpdateInvitation changes the role and groups an open invitation gives.
 func (s *Store) UpdateInvitation(ctx context.Context, id string, role auth.Role, groupIDs []string) (Invitation, error) {
+	var out Invitation
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		before, err := openInvitation(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE invitations SET role = $2 WHERE id = $1 AND used_at IS NULL`, id, role)
 		if err != nil {
 			return err
@@ -323,12 +373,22 @@ func (s *Store) UpdateInvitation(ctx context.Context, id string, role auth.Role,
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return setInvitationGroups(ctx, tx, id, groupIDs)
+		if err := setInvitationGroups(ctx, tx, id, groupIDs); err != nil {
+			return err
+		}
+		if out, err = openInvitation(ctx, tx, id); err != nil {
+			return err
+		}
+		changes := audit.Changed(
+			audit.Change{What: "Role", Before: before.Role.Label(), After: out.Role.Label()},
+			audit.Change{What: "Groups", Before: groupNames(before.Groups), After: groupNames(out.Groups)},
+		)
+		if len(changes) == 0 {
+			return nil
+		}
+		return recordInvitation(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_INVITATION_CHANGED, out, changes...)
 	})
-	if err != nil {
-		return Invitation{}, err
-	}
-	return s.Invitation(ctx, id)
+	return out, err
 }
 
 func setInvitationGroups(ctx context.Context, tx pgx.Tx, id string, groupIDs []string) error {
@@ -363,26 +423,37 @@ func checkGroups(ctx context.Context, tx pgx.Tx, groupIDs []string) error {
 	return nil
 }
 
-// RenewInvitation gives an open invitation a new link, and the old one stops working.
-func (s *Store) RenewInvitation(ctx context.Context, id string, tokenHash []byte, expires time.Time) (Invitation, error) {
-	tag, err := s.pool.Exec(ctx, `UPDATE invitations SET token_hash = $2, expires_at = $3 WHERE id = $1 AND used_at IS NULL`, id, tokenHash, expires)
-	if err != nil {
-		return Invitation{}, fmt.Errorf("renew invitation: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return Invitation{}, ErrNotFound
-	}
-	return s.Invitation(ctx, id)
+// RenewInvitation gives an open invitation a new link, and the old one stops
+// working. why is what the audit log calls it.
+func (s *Store) RenewInvitation(ctx context.Context, id string, tokenHash []byte, expires time.Time, why audit.Action) (Invitation, error) {
+	var out Invitation
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE invitations SET token_hash = $2, expires_at = $3 WHERE id = $1 AND used_at IS NULL`, id, tokenHash, expires)
+		if err != nil {
+			return fmt.Errorf("renew invitation: %w", err)
+		}
+		if out, err = openInvitation(ctx, tx, id); err != nil {
+			return err
+		}
+		return recordInvitation(ctx, tx, why, out)
+	})
+	return out, err
 }
 
 // DeleteInvitation removes an open invitation.
 func (s *Store) DeleteInvitation(ctx context.Context, id string) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM invitations WHERE id = $1 AND used_at IS NULL`, id)
-	if err != nil {
-		return fmt.Errorf("delete invitation: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		gone, err := openInvitation(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM invitations WHERE id = $1 AND used_at IS NULL`, id)
+		if err != nil {
+			return fmt.Errorf("delete invitation: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return recordInvitation(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_INVITATION_REVOKED, gone)
+	})
 }

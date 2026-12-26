@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/mcp.proto.
  */
 export const file_glint_v1_mcp: GenFile = /*@__PURE__*/
-  fileDesc("ChJnbGludC92MS9tY3AucHJvdG8SCGdsaW50LnYxIncKCU1jcEFjY2VzcxIlCgZlZmZlY3QYASABKA4yEy5nbGludC52MS5NY3BFZmZlY3RIABIYCg5oaWRkZW5fYmVjYXVzZRgCIAEoCUgAEh8KBHZpZXcYAyABKA4yES5nbGludC52MS5NY3BWaWV3QggKBmFjY2Vzcyo3CgdNY3BWaWV3EhgKFE1DUF9WSUVXX1VOU1BFQ0lGSUVEEAASEgoOTUNQX1ZJRVdfQ0hBUlQQASpqCglNY3BFZmZlY3QSGgoWTUNQX0VGRkVDVF9VTlNQRUNJRklFRBAAEhQKEE1DUF9FRkZFQ1RfUkVBRFMQARITCg9NQ1BfRUZGRUNUX0FERFMQAhIWChJNQ1BfRUZGRUNUX0NIQU5HRVMQAzpHCgNtY3ASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgLMhMuZ2xpbnQudjEuTWNwQWNjZXNzUgNtY3A6QgoMY2hhcnRfY29uZmlnEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjRhgMgASgIUgtjaGFydENvbmZpZ0I4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("ChJnbGludC92MS9tY3AucHJvdG8SCGdsaW50LnYxIqQBCglNY3BBY2Nlc3MSJQoGZWZmZWN0GAEgASgOMhMuZ2xpbnQudjEuTWNwRWZmZWN0SAASGAoOaGlkZGVuX2JlY2F1c2UYAiABKAlIABIfCgR2aWV3GAMgASgOMhEuZ2xpbnQudjEuTWNwVmlldxIrCgpwZXJtaXNzaW9uGAQgASgOMhcuZ2xpbnQudjEuTWNwUGVybWlzc2lvbkIICgZhY2Nlc3MqTAoNTWNwUGVybWlzc2lvbhIeChpNQ1BfUEVSTUlTU0lPTl9VTlNQRUNJRklFRBAAEhsKF01DUF9QRVJNSVNTSU9OX1JFTUVNQkVSEAEqNwoHTWNwVmlldxIYChRNQ1BfVklFV19VTlNQRUNJRklFRBAAEhIKDk1DUF9WSUVXX0NIQVJUEAEqagoJTWNwRWZmZWN0EhoKFk1DUF9FRkZFQ1RfVU5TUEVDSUZJRUQQABIUChBNQ1BfRUZGRUNUX1JFQURTEAESEwoPTUNQX0VGRkVDVF9BRERTEAISFgoSTUNQX0VGRkVDVF9DSEFOR0VTEAM6RwoDbWNwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzITLmdsaW50LnYxLk1jcEFjY2Vzc1IDbWNwOkIKDGNoYXJ0X2NvbmZpZxIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY0YYDIAEoCFILY2hhcnRDb25maWdCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * @generated from message glint.v1.McpAccess
@@ -45,6 +45,14 @@ export type McpAccess = Message<"glint.v1.McpAccess"> & {
    * @generated from field: glint.v1.McpView view = 3;
    */
   view: McpView;
+
+  /**
+   * Which permission an app needs, if it isn't the one its effect says: read
+   * for what changes nothing, and change for the rest.
+   *
+   * @generated from field: glint.v1.McpPermission permission = 4;
+   */
+  permission: McpPermission;
 };
 
 /**
@@ -53,6 +61,29 @@ export type McpAccess = Message<"glint.v1.McpAccess"> & {
  */
 export const McpAccessSchema: GenMessage<McpAccess> = /*@__PURE__*/
   messageDesc(file_glint_v1_mcp, 0);
+
+/**
+ * @generated from enum glint.v1.McpPermission
+ */
+export enum McpPermission {
+  /**
+   * @generated from enum value: MCP_PERMISSION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Keeping what the user tells the app about their business and themselves.
+   *
+   * @generated from enum value: MCP_PERMISSION_REMEMBER = 1;
+   */
+  REMEMBER = 1,
+}
+
+/**
+ * Describes the enum glint.v1.McpPermission.
+ */
+export const McpPermissionSchema: GenEnum<McpPermission> = /*@__PURE__*/
+  enumDesc(file_glint_v1_mcp, 0);
 
 /**
  * @generated from enum glint.v1.McpView
@@ -75,7 +106,7 @@ export enum McpView {
  * Describes the enum glint.v1.McpView.
  */
 export const McpViewSchema: GenEnum<McpView> = /*@__PURE__*/
-  enumDesc(file_glint_v1_mcp, 0);
+  enumDesc(file_glint_v1_mcp, 1);
 
 /**
  * @generated from enum glint.v1.McpEffect
@@ -112,7 +143,7 @@ export enum McpEffect {
  * Describes the enum glint.v1.McpEffect.
  */
 export const McpEffectSchema: GenEnum<McpEffect> = /*@__PURE__*/
-  enumDesc(file_glint_v1_mcp, 1);
+  enumDesc(file_glint_v1_mcp, 2);
 
 /**
  * Every method must set this. A test fails if one doesn't.

@@ -32,6 +32,9 @@ const (
 	NotificationTargetKind_NOTIFICATION_TARGET_KIND_CHART       NotificationTargetKind = 3
 	NotificationTargetKind_NOTIFICATION_TARGET_KIND_DASHBOARD   NotificationTargetKind = 4
 	NotificationTargetKind_NOTIFICATION_TARGET_KIND_FOLDER      NotificationTargetKind = 5
+	NotificationTargetKind_NOTIFICATION_TARGET_KIND_CONTEXT     NotificationTargetKind = 6
+	NotificationTargetKind_NOTIFICATION_TARGET_KIND_SUGGESTION  NotificationTargetKind = 7
+	NotificationTargetKind_NOTIFICATION_TARGET_KIND_AUDIT_LOG   NotificationTargetKind = 8
 )
 
 // Enum value maps for NotificationTargetKind.
@@ -43,6 +46,9 @@ var (
 		3: "NOTIFICATION_TARGET_KIND_CHART",
 		4: "NOTIFICATION_TARGET_KIND_DASHBOARD",
 		5: "NOTIFICATION_TARGET_KIND_FOLDER",
+		6: "NOTIFICATION_TARGET_KIND_CONTEXT",
+		7: "NOTIFICATION_TARGET_KIND_SUGGESTION",
+		8: "NOTIFICATION_TARGET_KIND_AUDIT_LOG",
 	}
 	NotificationTargetKind_value = map[string]int32{
 		"NOTIFICATION_TARGET_KIND_UNSPECIFIED": 0,
@@ -51,6 +57,9 @@ var (
 		"NOTIFICATION_TARGET_KIND_CHART":       3,
 		"NOTIFICATION_TARGET_KIND_DASHBOARD":   4,
 		"NOTIFICATION_TARGET_KIND_FOLDER":      5,
+		"NOTIFICATION_TARGET_KIND_CONTEXT":     6,
+		"NOTIFICATION_TARGET_KIND_SUGGESTION":  7,
+		"NOTIFICATION_TARGET_KIND_AUDIT_LOG":   8,
 	}
 )
 
@@ -608,14 +617,17 @@ const file_glint_v1_notification_proto_rawDesc = "" +
 	"\x06unread\x18\x01 \x01(\rR\x06unread\"!\n" +
 	"\x1fMarkAllNotificationsReadRequest\":\n" +
 	" MarkAllNotificationsReadResponse\x12\x16\n" +
-	"\x06unread\x18\x01 \x01(\rR\x06unread*\xfa\x01\n" +
+	"\x06unread\x18\x01 \x01(\rR\x06unread*\xf1\x02\n" +
 	"\x16NotificationTargetKind\x12(\n" +
 	"$NOTIFICATION_TARGET_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dNOTIFICATION_TARGET_KIND_USER\x10\x01\x12\"\n" +
 	"\x1eNOTIFICATION_TARGET_KIND_GROUP\x10\x02\x12\"\n" +
 	"\x1eNOTIFICATION_TARGET_KIND_CHART\x10\x03\x12&\n" +
 	"\"NOTIFICATION_TARGET_KIND_DASHBOARD\x10\x04\x12#\n" +
-	"\x1fNOTIFICATION_TARGET_KIND_FOLDER\x10\x052\xa6\x05\n" +
+	"\x1fNOTIFICATION_TARGET_KIND_FOLDER\x10\x05\x12$\n" +
+	" NOTIFICATION_TARGET_KIND_CONTEXT\x10\x06\x12'\n" +
+	"#NOTIFICATION_TARGET_KIND_SUGGESTION\x10\a\x12&\n" +
+	"\"NOTIFICATION_TARGET_KIND_AUDIT_LOG\x10\b2\xa6\x05\n" +
 	"\x13NotificationService\x12\xb7\x01\n" +
 	"\x11ListNotifications\x12\".glint.v1.ListNotificationsRequest\x1a#.glint.v1.ListNotificationsResponse\"Y\x8a\xb5\x18U\x12SThey tell admins who joined and whose access changed, which only people administer.\x12\x9d\x01\n" +
 	"\x18CountUnreadNotifications\x12).glint.v1.CountUnreadNotificationsRequest\x1a*.glint.v1.CountUnreadNotificationsResponse\"*\x8a\xb5\x18&\x12$Reading notifications is for people.\x12\x94\x01\n" +

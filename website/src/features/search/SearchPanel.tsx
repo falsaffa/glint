@@ -16,7 +16,7 @@ import { createElement, useEffect, useRef, useState, type KeyboardEvent } from '
 import { Link, useNavigate } from 'react-router';
 
 import { SearchIcon } from '../../components/icons';
-import type { SearchResult } from '../../gen/glint/v1/search_pb';
+import { SearchKind, type SearchResult } from '../../gen/glint/v1/search_pb';
 import { CreatorFilter } from './CreatorFilter';
 import { kinds, type Kind } from './kinds';
 import { Marked } from './Marked';
@@ -96,7 +96,7 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
         variant="unstyled"
         size="lg"
         aria-label="Search"
-        placeholder="Search charts, dashboards, and folders"
+        placeholder="Search charts, dashboards, folders, and context"
         leftSection={<SearchIcon size={18} />}
         leftSectionWidth={48}
         maxLength={200}
@@ -238,7 +238,7 @@ function Result({ result }: { result: SearchResult }) {
         )}
         {chartMatch && (
           <Text component="span" display="block" size="xs" truncate>
-            Has the chart “
+            {kind === SearchKind.CONTEXT ? 'Also called “' : 'Has the chart “'}
             <Marked text={chartMatch} pieces={matchedText} />”{moreChartMatches > 0 && ` and ${moreChartMatches} more`}
           </Text>
         )}

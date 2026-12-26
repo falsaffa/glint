@@ -1,0 +1,297 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/filter.proto";
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// AuditService has the audit log: who did what in Glint. It's for admins only.
+service AuditService {
+  // ListAuditEvents returns entries, newest first, a page at a time.
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // GetAuditEvent returns one entry, with a query's SQL and filter values.
+  rpc GetAuditEvent(GetAuditEventRequest) returns (GetAuditEventResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // GetAuditSettings returns what the audit log keeps, and for how long.
+  rpc GetAuditSettings(GetAuditSettingsRequest) returns (GetAuditSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateAuditSettings changes what the audit log keeps, and for how long.
+  // Entries that are then too old are deleted.
+  rpc UpdateAuditSettings(UpdateAuditSettingsRequest) returns (UpdateAuditSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // CountOldAuditEvents counts the entries that keeping only some days would delete.
+  rpc CountOldAuditEvents(CountOldAuditEventsRequest) returns (CountOldAuditEventsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+}
+
+// What the log can be filtered by.
+enum AuditKind {
+  AUDIT_KIND_UNSPECIFIED = 0;
+  // Signing in and out, and ways to sign in.
+  AUDIT_KIND_SIGN_IN = 1;
+  // Users, invitations, and groups.
+  AUDIT_KIND_PEOPLE = 2;
+  // Charts, dashboards, folders, and context being made, changed, moved, and deleted.
+  AUDIT_KIND_CONTENT = 3;
+  // Charts, dashboards, and folders being opened.
+  AUDIT_KIND_OPENED = 4;
+  // Who can open or query what.
+  AUDIT_KIND_SHARING = 5;
+  AUDIT_KIND_CONNECTIONS = 6;
+  AUDIT_KIND_APPS = 7;
+  AUDIT_KIND_SETTINGS = 8;
+  AUDIT_KIND_QUERIES = 9;
+}
+
+// What happened. The database keeps these names, so never rename one.
+enum AuditAction {
+  AUDIT_ACTION_UNSPECIFIED = 0;
+
+  AUDIT_ACTION_SIGNED_IN = 1;
+  AUDIT_ACTION_SIGNED_OUT = 2;
+  AUDIT_ACTION_SIGN_IN_REFUSED = 3;
+  AUDIT_ACTION_PASSKEY_ADDED = 4;
+  AUDIT_ACTION_PASSKEY_REMOVED = 5;
+  // An account at an identity provider.
+  AUDIT_ACTION_IDENTITY_LINKED = 6;
+  AUDIT_ACTION_IDENTITY_UNLINKED = 7;
+  AUDIT_ACTION_SIGN_IN_LINK_CREATED = 8;
+  AUDIT_ACTION_SETUP_LINK_CREATED = 9;
+
+  AUDIT_ACTION_USER_JOINED = 20;
+  // By an identity provider.
+  AUDIT_ACTION_USER_ADDED = 21;
+  AUDIT_ACTION_USER_ROLE_CHANGED = 22;
+  AUDIT_ACTION_USER_GROUPS_CHANGED = 23;
+  // Their name or email.
+  AUDIT_ACTION_USER_DETAILS_CHANGED = 24;
+  AUDIT_ACTION_USER_DEACTIVATED = 25;
+  AUDIT_ACTION_USER_REACTIVATED = 26;
+  // An identity provider started or stopped managing them.
+  AUDIT_ACTION_USER_MANAGED = 27;
+  AUDIT_ACTION_USER_UNMANAGED = 28;
+  AUDIT_ACTION_INVITATION_CREATED = 29;
+  AUDIT_ACTION_INVITATION_CHANGED = 30;
+  AUDIT_ACTION_INVITATION_RESENT = 31;
+  AUDIT_ACTION_INVITATION_LINK_CREATED = 32;
+  AUDIT_ACTION_INVITATION_REVOKED = 33;
+  AUDIT_ACTION_GROUP_CREATED = 34;
+  AUDIT_ACTION_GROUP_RENAMED = 35;
+  AUDIT_ACTION_GROUP_DELETED = 36;
+  AUDIT_ACTION_GROUP_MEMBERS_CHANGED = 37;
+
+  // The target says whether it's a chart, a dashboard, a folder, or context.
+  AUDIT_ACTION_CONTENT_CREATED = 50;
+  AUDIT_ACTION_CONTENT_CHANGED = 51;
+  AUDIT_ACTION_CONTENT_RENAMED = 52;
+  AUDIT_ACTION_CONTENT_MOVED = 53;
+  AUDIT_ACTION_CONTENT_DELETED = 54;
+  AUDIT_ACTION_CONTENT_OPENED = 55;
+  AUDIT_ACTION_CONTENT_SHARED = 56;
+  // Someone suggested a change to the organization's context. Approving it is
+  // recorded as the change itself.
+  AUDIT_ACTION_CONTEXT_SUGGESTED = 57;
+  AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED = 58;
+  AUDIT_ACTION_CONTEXT_SUGGESTION_WITHDRAWN = 59;
+
+  AUDIT_ACTION_CONNECTION_CREATED = 70;
+  AUDIT_ACTION_CONNECTION_CHANGED = 71;
+  AUDIT_ACTION_CONNECTION_DELETED = 72;
+  AUDIT_ACTION_CONNECTION_SYNCED = 73;
+  // Who can query it changed.
+  AUDIT_ACTION_CONNECTION_SHARED = 74;
+
+  AUDIT_ACTION_APP_CONNECTED = 80;
+  AUDIT_ACTION_APP_DISCONNECTED = 81;
+
+  AUDIT_ACTION_SETTINGS_CHANGED = 90;
+  AUDIT_ACTION_PROVIDER_CREATED = 91;
+  AUDIT_ACTION_PROVIDER_CHANGED = 92;
+  AUDIT_ACTION_PROVIDER_DELETED = 93;
+  AUDIT_ACTION_SCIM_TOKEN_CREATED = 94;
+  AUDIT_ACTION_SCIM_CHANGED = 95;
+  AUDIT_ACTION_SCIM_TURNED_OFF = 96;
+  AUDIT_ACTION_AUDIT_TURNED_ON = 97;
+  AUDIT_ACTION_AUDIT_TURNED_OFF = 98;
+  AUDIT_ACTION_AUDIT_CHANGED = 99;
+
+  AUDIT_ACTION_QUERY_RUN = 110;
+  // A column's values were listed, for a filter to offer.
+  AUDIT_ACTION_VALUES_LISTED = 111;
+}
+
+enum AuditActorKind {
+  AUDIT_ACTOR_KIND_UNSPECIFIED = 0;
+  AUDIT_ACTOR_KIND_USER = 1;
+  AUDIT_ACTOR_KIND_IDENTITY_PROVIDER = 2;
+  // The glint command, on the server.
+  AUDIT_ACTOR_KIND_COMMAND = 3;
+  // Someone without an account, who tried to sign in.
+  AUDIT_ACTOR_KIND_UNKNOWN = 4;
+}
+
+// Who did it, as they were named then.
+message AuditActor {
+  AuditActorKind kind = 1;
+  string id = 2;
+  string name = 3;
+  string email = 4;
+}
+
+enum AuditTargetKind {
+  AUDIT_TARGET_KIND_UNSPECIFIED = 0;
+  AUDIT_TARGET_KIND_USER = 1;
+  AUDIT_TARGET_KIND_INVITATION = 2;
+  AUDIT_TARGET_KIND_GROUP = 3;
+  AUDIT_TARGET_KIND_CHART = 4;
+  AUDIT_TARGET_KIND_DASHBOARD = 5;
+  AUDIT_TARGET_KIND_FOLDER = 6;
+  AUDIT_TARGET_KIND_CONNECTION = 7;
+  AUDIT_TARGET_KIND_APP = 8;
+  AUDIT_TARGET_KIND_IDENTITY_PROVIDER = 9;
+  AUDIT_TARGET_KIND_SETTINGS = 10;
+  // An entry in the organization's context.
+  AUDIT_TARGET_KIND_CONTEXT = 11;
+  AUDIT_TARGET_KIND_DOCUMENT = 12;
+}
+
+// What it was done to, as it was named then.
+message AuditTarget {
+  AuditTargetKind kind = 1;
+  string id = 2;
+  string name = 3;
+}
+
+// One thing that changed. What, before, and after are written to be shown.
+message AuditChange {
+  string what = 1;
+  // Empty for something that was added.
+  string before = 2;
+  // Empty for something that was taken away.
+  string after = 3;
+}
+
+enum AuditOutcome {
+  AUDIT_OUTCOME_UNSPECIFIED = 0;
+  // It's still running, or was cut short by Glint stopping.
+  AUDIT_OUTCOME_STARTED = 1;
+  AUDIT_OUTCOME_WORKED = 2;
+  AUDIT_OUTCOME_FAILED = 3;
+  AUDIT_OUTCOME_CANCELLED = 4;
+  // They weren't allowed to query the connection, so it never ran.
+  AUDIT_OUTCOME_REFUSED = 5;
+}
+
+// A query that someone ran. The log never has its results.
+message AuditQuery {
+  AuditOutcome outcome = 1;
+  // The database's own code for what went wrong, such as 42P01.
+  string error_code = 2;
+  optional int32 rows = 3;
+  optional int64 duration_ms = 4;
+  // The chart or dashboard it was for. Its kind is unspecified for a query
+  // that isn't in one.
+  AuditTarget for = 5;
+  // The rest is only in GetAuditEvent.
+  string sql = 6;
+  repeated FilterValue filters = 7;
+  // When the database was asked, if this person got a result that was already
+  // kept or on its way for someone else. Unset when it was asked for them.
+  google.protobuf.Timestamp kept_from = 8;
+}
+
+// An entry in the log.
+message AuditEvent {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  AuditKind kind = 3;
+  AuditAction action = 4;
+  AuditActor actor = 5;
+  // The AI app that did it for them, through MCP. Empty if they did it themselves.
+  string app = 6;
+  AuditTarget target = 7;
+  // More about it, such as "With a passkey". May be empty.
+  string detail = 8;
+  repeated AuditChange changes = 9;
+  // Where it came from. Empty when it isn't known, as for the glint command.
+  string ip = 10;
+  // The browser's own description of itself, or the AI app's.
+  string browser = 11;
+  // Only for queries.
+  AuditQuery query = 12;
+}
+
+message ListAuditEventsRequest {
+  // Lists those older than the one with this ID. Empty starts at the newest.
+  string before = 1;
+  // Only what this user did. Empty is everyone.
+  string user_id = 2;
+  // With user_id, also what others did to them, such as sharing with them.
+  bool include_about = 3;
+  // Unspecified is every kind.
+  AuditKind kind = 4;
+  // From this moment, and up to but not including the other. Unset is no limit.
+  google.protobuf.Timestamp from = 5;
+  google.protobuf.Timestamp to = 6;
+  // Text in names, details, addresses, or SQL, whatever its case.
+  string search = 7;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  // Whether there are older ones.
+  bool more = 2;
+}
+
+message GetAuditEventRequest {
+  string id = 1;
+}
+
+message GetAuditEventResponse {
+  AuditEvent event = 1;
+  // Whether what it's about still exists, and the admin can open it.
+  bool can_open = 2;
+  // The same for the chart or dashboard a query was for.
+  bool can_open_query_for = 3;
+}
+
+message AuditSettings {
+  // Off records nothing. What was recorded stays until it's too old.
+  bool enabled = 1;
+  // Whether to also keep the SQL of every query people run.
+  bool record_queries = 2;
+  // How many days entries are kept, from 7 to 3650.
+  int32 keep_days = 3;
+}
+
+message GetAuditSettingsRequest {}
+
+message GetAuditSettingsResponse {
+  AuditSettings settings = 1;
+}
+
+message UpdateAuditSettingsRequest {
+  AuditSettings settings = 1;
+}
+
+message UpdateAuditSettingsResponse {
+  AuditSettings settings = 1;
+}
+
+message CountOldAuditEventsRequest {
+  // How many days would be kept.
+  int32 keep_days = 1;
+}
+
+message CountOldAuditEventsResponse {
+  int64 count = 1;
+}

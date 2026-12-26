@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
@@ -43,6 +44,10 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenSql: t.WrittenSQL,
 			Kind: KindToProto[t.Kind], Written: TimeRangeToProto(t.Written), WrittenText: TextValuesToProto(t.WrittenText),
 			WrittenNumber: NumberRangeToProto(t.WrittenNumber), WrittenBoolean: BoolValueToProto(t.WrittenBool),
+			WrittenGrain: GrainToProto(t.WrittenGrain),
+		}
+		for _, u := range t.Units {
+			out.GrainUnits = append(out.GrainUnits, grainsToProto[u])
 		}
 		for _, c := range t.Conditions {
 			out.Ranges = append(out.Ranges, &glintv1.TextRange{Start: chars(c.Start), End: chars(c.End)})
@@ -60,6 +65,7 @@ const MaxFilterValues = 500
 // services, which call ListValues with the SQL they saved.
 func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Sql, nil)
 		return nil, fail("list filter values", err)
 	}
 	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Target)
@@ -101,7 +107,12 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 		query, wait = bigQueryValuesSQL(*target.Source, MaxFilterValues+1), 15*time.Second
 	}
 	limits := source.Limits{Duration: wait, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
-	result, err := conn.Source.Query(ctx, query, nil, limits)
+	running := s.startQuery(ctx, conn, audit.Query{
+		Action: glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, SQL: query, Detail: target.Source.Table.Name + "." + target.Source.Column,
+	})
+	result, waited, err := s.Store.query(ctx, conn, query, nil, limits)
+	running.Waited(waited)
+	endQuery(ctx, running, result.Count(), err)
 	var queryErr *source.QueryError
 	if errors.As(err, &queryErr) {
 		return nil, tell(connect.CodeFailedPrecondition, "Glint couldn't read this column's values: "+queryErr.Message)
@@ -150,6 +161,7 @@ func charOffsets(s string) func(int) int32 {
 var KindToProto = map[filters.Kind]glintv1.FilterKind{
 	filters.Date: glintv1.FilterKind_FILTER_KIND_DATE, filters.Text: glintv1.FilterKind_FILTER_KIND_TEXT,
 	filters.Number: glintv1.FilterKind_FILTER_KIND_NUMBER, filters.Boolean: glintv1.FilterKind_FILTER_KIND_BOOLEAN,
+	filters.Grain: glintv1.FilterKind_FILTER_KIND_TIME_GRAIN,
 }
 
 // KindFromProto reads a filter kind from the API. Unspecified is a date, as
@@ -195,6 +207,23 @@ func BoolValueToProto(v *filters.BoolValue) *glintv1.BoolValue {
 		return nil
 	}
 	return &glintv1.BoolValue{Value: v.Value, OrEmpty: v.OrEmpty}
+}
+
+// GrainToProto writes a time grain's unit for the API. One Glint has no word
+// for stays nil.
+func GrainToProto(u filters.Unit) *glintv1.TimeGrain {
+	unit, ok := grainsToProto[u]
+	if !ok {
+		return nil
+	}
+	return &glintv1.TimeGrain{Unit: unit}
+}
+
+var grainsToProto = map[filters.Unit]glintv1.GrainUnit{
+	filters.Second: glintv1.GrainUnit_GRAIN_UNIT_SECOND, filters.Minute: glintv1.GrainUnit_GRAIN_UNIT_MINUTE,
+	filters.Hour: glintv1.GrainUnit_GRAIN_UNIT_HOUR, filters.Day: glintv1.GrainUnit_GRAIN_UNIT_DAY,
+	filters.Week: glintv1.GrainUnit_GRAIN_UNIT_WEEK, filters.Month: glintv1.GrainUnit_GRAIN_UNIT_MONTH,
+	filters.Quarter: glintv1.GrainUnit_GRAIN_UNIT_QUARTER, filters.Year: glintv1.GrainUnit_GRAIN_UNIT_YEAR,
 }
 
 var unitsToProto = map[filters.Unit]glintv1.TimeUnit{
@@ -416,6 +445,15 @@ func ValueFromProto(v *glintv1.FilterValue) (filters.Value, error) {
 		value.Number = &filters.NumberRange{From: bound(x.Number.GetFrom()), To: bound(x.Number.GetTo())}
 	case *glintv1.FilterValue_Boolean:
 		value.Bool = &filters.BoolValue{Value: x.Boolean.GetValue(), OrEmpty: x.Boolean.GetOrEmpty()}
+	case *glintv1.FilterValue_Grain:
+		for unit, p := range grainsToProto {
+			if p == x.Grain.GetUnit() {
+				value.Grain = unit
+			}
+		}
+		if value.Grain == "" {
+			return filters.Value{}, &filters.Error{Message: "A time grain needs a unit of time, from second to year."}
+		}
 	case *glintv1.FilterValue_Any:
 		value.Any = true
 	default:

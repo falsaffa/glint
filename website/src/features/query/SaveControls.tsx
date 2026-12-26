@@ -15,16 +15,18 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { newMetricPath } from '../context/entries';
 import { AddToDocumentDialog } from '../documents/AddToDocumentDialog';
 import { chartFromEditor } from '../documents/fromEditor';
 import { FolderPicker } from '../folders/FolderPicker';
 import { myFolderOf } from '../folders/tree';
 import { useFolders } from '../folders/useFolders';
+import { useRole } from '../session/useRole';
 import { hasChanges } from './changes';
 import { changesDiscarded, chartSaved } from './querySlice';
 import { readyToSave, savedFrom } from './saving';
@@ -47,6 +49,7 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
   const store = useAppStore();
   const saved = useAppSelector((state) => state.query.saved);
   const changed = useAppSelector(hasChanges);
+  const isAdmin = useRole() === 'admin';
   const blocked = useAppSelector((state) => {
     const ready = readyToSave(state, connectionId);
     return ready.ok ? null : ready.reason;
@@ -116,7 +119,17 @@ export default function SaveControls({ connectionId }: { connectionId: string | 
         <Button variant="default" disabled>
           Saved
         </Button>
-        {more(toDocument, 'default')}
+        {more(
+          <>
+            {toDocument}
+            {isAdmin && (
+              <Menu.Item component={Link} to={newMetricPath(saved.id)}>
+                Make this a metric
+              </Menu.Item>
+            )}
+          </>,
+          'default',
+        )}
       </Button.Group>
     );
   } else {

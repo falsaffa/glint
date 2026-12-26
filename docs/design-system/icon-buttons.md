@@ -41,6 +41,7 @@ A toggle, such as marking a favorite, turns something on or off rather than doin
 - **Every icon button lifts,** whatever its variant, except inside something that lifts itself, such as a row in Browse. There it only gains its background: see [lift](lift.md), one lift at a time.
 - **What opened a menu stays lifted while the menu is open,** and so does the row or card it's in.
 - **Toggles use `ToggleIconButton`,** never a bare `ActionIcon`. It takes `disabledReason` instead of `disabled`, so a disabled toggle can't be made without a reason.
+- **What's done to a whole page uses `HeaderIconButton`,** such as Share, Refresh, Settings, and Edit on a dashboard. They're quiet, except the page's main action, which is primary and comes last. A tooltip always names it, or says why it's off.
 - **Color carries meaning,** as [color](color.md) has it. Gray for ordinary actions, Glint's own color for the main one, and red for removing or deleting. Don't color an icon button for decoration.
 - **Gray icons are drawn in the text's color,** which is clearer than gray on a light page or a dark one.
 - **In dark mode, colored icons stay colored,** a little lighter, rather than turning white.
@@ -56,6 +57,7 @@ A toggle, such as marking a favorite, turns something on or off rather than doin
 - `website/src/components/ToggleIconButton.tsx` is the toggle:
   - It sets `aria-pressed`, and adds `glint-toggle`, whose SVG shapes lose their fill when off.
   - Given `disabledReason`, it sets `aria-disabled` and `data-disabled` rather than `disabled`, so its tooltip still shows.
+- `website/src/components/HeaderIconButton.tsx` is a button at the top of a page. Its label is its tooltip, which also shows on keyboard focus, and its name for screen readers.
 
 ## Still open
 

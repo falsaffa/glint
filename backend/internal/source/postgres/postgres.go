@@ -39,11 +39,27 @@ type Config struct {
 	Password string
 	// SSLMode is disable, prefer, require, or verify-full, as in libpq.
 	SSLMode string
+	// MaxQueries is how many queries Glint runs at once. Whoever calls Query
+	// sees to it.
+	MaxQueries int
 }
 
-// connect opens a connection. maxMessage caps the size of a single row, and
-// zero means no cap.
-func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error) {
+// verified is the one SSL mode that checks who the server is.
+const verified = "verify-full"
+
+// A server chooses how the password is proved, and one way is to ask for the
+// password itself. Whoever answers would then hold it, and in every mode but
+// verified that could be someone on the network in between, so Glint declines
+// there. Proving the password with a hash, as MD5 and SCRAM do, never hands
+// over the password itself.
+const (
+	anyButThePassword = "!password"
+	passwordRefused   = "require_auth check failed"
+)
+
+// settings turns cfg into what pgx connects with. maxMessage caps the size of
+// a single row, and zero means no cap.
+func settings(cfg Config, maxMessage int) (*pgx.ConnConfig, error) {
 	address := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(cfg.Username, cfg.Password),
@@ -59,6 +75,10 @@ func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error)
 	// The parser fills gaps from PG* variables and password files, which belong
 	// to Glint's own environment and must not reach a customer's server.
 	parsed.Password = cfg.Password
+	parsed.RequireAuth = anyButThePassword
+	if cfg.SSLMode == verified {
+		parsed.RequireAuth = ""
+	}
 	parsed.RuntimeParams = map[string]string{"application_name": "glint"}
 	parsed.ConnectTimeout = connectTimeout
 	parsed.MaxProtocolMessageBodyLen = maxMessage
@@ -66,7 +86,16 @@ func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error)
 	parsed.BuildContextWatcherHandler = func(conn *pgconn.PgConn) ctxwatch.Handler {
 		return &pgconn.CancelRequestContextWatcherHandler{Conn: conn, DeadlineDelay: cancelGracePeriod}
 	}
+	return parsed, nil
+}
 
+// connect opens a connection. maxMessage caps the size of a single row, and
+// zero means no cap.
+func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error) {
+	parsed, err := settings(cfg, maxMessage)
+	if err != nil {
+		return nil, err
+	}
 	connectCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
 	conn, err := pgx.ConnectConfig(connectCtx, parsed)
@@ -88,6 +117,12 @@ func explain(cfg Config, err error) error {
 		return source.NewConnectError(fmt.Sprintf(format, args...), err)
 	}
 
+	// Before anything the server says: in the prefer mode Glint tries twice, and
+	// the server can answer the two differently.
+	if strings.Contains(err.Error(), passwordRefused) {
+		return say("This server asks for the password itself, not proof of it, and Glint sends that only to a server whose certificate it has checked. Choose Verify for SSL, or have the server use scram-sha-256.")
+	}
+
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
@@ -97,6 +132,9 @@ func explain(cfg Config, err error) error {
 			return say("The server refused this user: %s", pgErr.Message)
 		case "3D000":
 			return say("There is no database named %q on this server.", cfg.Database)
+		// The server, the database, or the user has reached its limit.
+		case "53300":
+			return source.NewConnectError("This database has too many connections open. Try again in a moment.", fmt.Errorf("%w: %w", source.ErrFull, err))
 		}
 		return say("The server refused the connection: %s", pgErr.Message)
 	}
@@ -146,8 +184,20 @@ func (cfg Config) Test(ctx context.Context) (report source.Report, err error) {
 				WHERE c.relkind IN ('r', 'p')
 				AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
 				AND pg_catalog.has_table_privilege(c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
-			)`,
-	).Scan(&version, &report.CanWrite)
+			),
+			-- The least of the server's, the user's, and the database's limits.
+			-- LEAST skips those that are null, because there's none.
+			coalesce(LEAST(
+				current_setting('max_connections', true)::int - CASE WHEN r.rolsuper THEN 0 ELSE
+					coalesce(current_setting('superuser_reserved_connections', true)::int, 0) +
+					coalesce(current_setting('reserved_connections', true)::int, 0) END,
+				CASE WHEN NOT r.rolsuper AND r.rolconnlimit >= 0 THEN r.rolconnlimit END,
+				CASE WHEN NOT r.rolsuper AND d.datconnlimit >= 0 THEN d.datconnlimit END
+			), 0)
+		FROM (SELECT) one
+		LEFT JOIN pg_catalog.pg_roles r ON r.rolname = session_user
+		LEFT JOIN pg_catalog.pg_database d ON d.datname = current_database()`,
+	).Scan(&version, &report.CanWrite, &report.MostConnections)
 	if err != nil {
 		return report, source.NewConnectError("Glint connected, but couldn't read the server's settings.", err)
 	}

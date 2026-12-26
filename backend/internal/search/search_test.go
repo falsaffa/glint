@@ -24,6 +24,7 @@ const (
 	dashboardKind = glintv1.SearchKind_SEARCH_KIND_DASHBOARD
 	folderKind    = glintv1.SearchKind_SEARCH_KIND_FOLDER
 	documentKind  = glintv1.SearchKind_SEARCH_KIND_DOCUMENT
+	contextKind   = glintv1.SearchKind_SEARCH_KIND_CONTEXT
 )
 
 type fixture struct {
@@ -117,6 +118,12 @@ func (f *fixture) document(folder, name string, by context.Context, texts ...str
 	return d
 }
 
+func (f *fixture) context(name, meaning string, by context.Context, otherNames ...string) string {
+	f.t.Helper()
+	return f.insert(`INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by)
+		VALUES ('glossary', $1, $2, $3, true, $4) RETURNING id::text`, name, otherNames, meaning, id(by))
+}
+
 func (f *fixture) search(ctx context.Context, req *glintv1.SearchRequest) *glintv1.SearchResponse {
 	f.t.Helper()
 	res, err := f.service.Search(ctx, connect.NewRequest(req))
@@ -182,7 +189,7 @@ func TestEveryTableIsAccountedFor(t *testing.T) {
 }
 
 // Every kind in the API is found, by name and with a typo, and only by those
-// who can see it. A new kind fails here until it can be made and found.
+// who can see it, which for context is everyone. A new kind fails here until it can be made and found.
 func TestEveryKindIsFound(t *testing.T) {
 	f := newFixture(t)
 	make := map[glintv1.SearchKind]func(name string) string{
@@ -190,7 +197,9 @@ func TestEveryKindIsFound(t *testing.T) {
 		dashboardKind: func(name string) string { return f.dashboard(f.finance, name, f.ada) },
 		folderKind:    func(name string) string { return f.folder(f.finance, name, f.ada) },
 		documentKind:  func(name string) string { return f.document(f.finance, name, f.ada) },
+		contextKind:   func(name string) string { return f.context(name, "What Finance calls it.", f.ada, "Wallaby") },
 	}
+	seen := int32(0)
 	for number, name := range glintv1.SearchKind_name {
 		kind := glintv1.SearchKind(number)
 		if kind == glintv1.SearchKind_SEARCH_KIND_UNSPECIFIED {
@@ -208,13 +217,44 @@ func TestEveryKindIsFound(t *testing.T) {
 				t.Errorf("%s: %q found %v", name, query, res.Results)
 			}
 		}
-		if res := f.search(f.ben, &glintv1.SearchRequest{Query: "kangaroo"}); res.Total != 0 {
+		if kind == contextKind {
+			seen++
+		}
+		if res := f.search(f.ben, &glintv1.SearchRequest{Query: "kangaroo"}); res.Total != seen {
 			t.Errorf("%s: Ben found what he can't see: %v", name, res)
 		}
 	}
 	if len(f.search(f.ada, &glintv1.SearchRequest{Query: "kangaroo"}).Results) != len(glintv1.SearchKind_name)-1 {
 		t.Error("searching every kind missed some")
 	}
+}
+
+// Everyone finds context by its words. Its SQL isn't searched, since it's only
+// for those who can query the connection.
+func TestContextIsFoundByItsWords(t *testing.T) {
+	f := newFixture(t)
+	made := f.context("Customer", "A company that pays us now.", f.ada, "Client")
+	connection := f.insert(`INSERT INTO connections (id, name, kind, host, port, database_name, username, ssl_mode, secret_encrypted)
+		VALUES (gen_random_uuid(), 'Shop', 'postgres', 'h', 1, 'd', 'u', 'disable', '') RETURNING id::text`)
+	f.exec(`INSERT INTO context_segments (entry_id, position, connection_id, schema_name, table_name, condition)
+		VALUES ($1, 0, $2, 'public', 'companies', 'secret_column')`, made, connection)
+	for _, query := range []string{"customer", "client", "pays us"} {
+		if r := f.want(f.ben, &glintv1.SearchRequest{Query: query}, "Customer")[0]; r.Id != made || r.Kind != contextKind || len(r.FolderPath) != 0 {
+			t.Errorf("%q: got %v", query, r)
+		}
+	}
+	f.want(f.ada, &glintv1.SearchRequest{Query: "secret_column"})
+	f.want(f.ada, &glintv1.SearchRequest{Query: "companies"})
+}
+
+func TestAnOwnEntryIsFoundOnlyByItsOwner(t *testing.T) {
+	f := newFixture(t)
+	f.context("Customer", "A company that pays us now.", f.ada, "Client")
+	f.exec(`INSERT INTO context_entries (type, name, meaning, everywhere, created_by, owner_id, status)
+		VALUES ('glossary', 'Customer of mine', 'Whoever I sold to.', true, $1, $1, 'confirmed')`, id(f.ben))
+	f.want(f.ben, &glintv1.SearchRequest{Query: "customer"}, "Customer", "Customer of mine")
+	f.want(f.ada, &glintv1.SearchRequest{Query: "customer"}, "Customer")
+	f.want(f.ada, &glintv1.SearchRequest{Query: "whoever I sold"})
 }
 
 func TestResults(t *testing.T) {
