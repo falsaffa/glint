@@ -11,6 +11,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/analysis"
+	"github.com/falsaffa/glint/backend/internal/chartcolors"
 	"github.com/falsaffa/glint/backend/internal/charts"
 )
 
@@ -59,18 +60,54 @@ func TestAShownChartHasTheAnswerForItsLines(t *testing.T) {
 	ada := f.signIn(t, "ada")
 	in := input("Daily sales")
 	in.ConnectionId = f.connection(t, "Shop")
-	in.Config = `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"type": "line", "column": "y"}], "analysis": {"series": 0, "show": ["average"]}}`
+	in.Config = `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"type": "line", "column": "y"}, {"type": "line", "column": "z"}], "analysis": {"series": 0, "show": ["average"], "leaveOutLast": true, "others": [{"series": 1, "percentiles": [50], "show": []}]}}`
 	chart := f.create(t, ada, f.myFolder(t, ada), in)
 	two, four, monday, tuesday := "2", "4", "2026-12-14", "2026-12-15"
-	f.runner.result = result([]analysis.Column{{Name: "x", Type: "date"}, {Name: "y", Type: "int4"}}, [][]*string{{&monday, &two}, {&tuesday, &four}})
+	wednesday, nine := "2026-12-16", "9"
+	f.runner.result = result([]analysis.Column{{Name: "x", Type: "date"}, {Name: "y", Type: "int4"}, {Name: "z", Type: "int4"}},
+		[][]*string{{&monday, &two, &four}, {&tuesday, &four, &four}, {&wednesday, &nine, &nine}})
 
 	res, err := f.ShowChart(ada, connect.NewRequest(&glintv1.ShowChartRequest{ChartId: chart.Id}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var answer analysis.Analysis
-	if err := json.Unmarshal([]byte(res.Msg.GetChart().GetAnalysis()), &answer); err != nil || answer.Summary == nil || answer.Summary.Average != 3 {
-		t.Errorf("got %q, %v", res.Msg.GetChart().GetAnalysis(), err)
+	var answers []analysis.Analysis
+	if err := json.Unmarshal([]byte(res.Msg.GetChart().GetAnalysis()), &answers); err != nil || len(answers) != 2 {
+		t.Fatalf("got %q, %v", res.Msg.GetChart().GetAnalysis(), err)
+	}
+	// One for each series, in the config's order, and neither with the last value.
+	if first := answers[0].Summary; first == nil || first.Average != 3 || len(first.Percentiles) != 0 {
+		t.Errorf("the first series: got %+v", first)
+	}
+	if second := answers[1].Summary; second == nil || second.Average != 4 || len(second.Percentiles) != 1 || second.Percentiles[0].Value != 4 {
+		t.Errorf("the second series: got %+v", second)
+	}
+}
+
+func TestAShownChartHasAnAnswerForEachSeriesWithLines(t *testing.T) {
+	one, two := "1", "2"
+	rows := result([]analysis.Column{{Name: "x", Type: "int4"}, {Name: "y", Type: "int4"}}, [][]*string{{&one, &one}, {&two, &two}})
+	for kept, want := range map[string]int{
+		`{"series": 0, "percentiles": [25], "show": []}`:                                 1,
+		`{"series": 0, "show": [], "others": [{"series": 1, "show": ["trend"]}]}`:        2,
+		`{"series": 0, "show": []}`:                                                      0,
+		`{"series": 0, "show": [], "others": [{"series": 1, "show": []}]}`:               0,
+		`{"series": 7, "show": ["trend"], "others": [{"series": 1, "show": ["trend"]}]}`: 2,
+	} {
+		config := `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"type": "line", "column": "y"}, {"type": "bar", "column": "y"}], "analysis": ` + kept + `}`
+		shown, err := charts.Shown(t.Context(), "Sales", config, rows, chartcolors.Colors{}, &url.URL{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var answers []analysis.Analysis
+		if shown.Analysis != "" {
+			if err := json.Unmarshal([]byte(shown.Analysis), &answers); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(answers) != want {
+			t.Errorf("%s: got %d answers, want %d", kept, len(answers), want)
+		}
 	}
 }
 

@@ -32,8 +32,9 @@ type ShownChart struct {
 	Colors *ChartColors `protobuf:"bytes,4,opt,name=colors,proto3" json:"colors,omitempty"`
 	// Opens the chart in Glint.
 	Url string `protobuf:"bytes,5,opt,name=url,proto3" json:"url,omitempty"`
-	// For a chart that keeps lines from Analyze, the answer they're drawn from, as
-	// the JSON that the website's own analysis gives. Otherwise empty.
+	// For a chart that keeps lines from Analyze, the answers they're drawn from: a
+	// JSON list with what the website's own analysis gives for each series that the
+	// config's analysis names, in that order. Otherwise empty.
 	Analysis      string `protobuf:"bytes,6,opt,name=analysis,proto3" json:"analysis,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

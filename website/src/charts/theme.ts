@@ -1,4 +1,4 @@
-import { parseColor, toHex, withContrast } from './colors';
+import { mix, parseColor, toHex, withContrast } from './colors';
 import type {
   ResolvedAbTest,
   ResolvedDistribution,
@@ -160,6 +160,17 @@ export function separateModes(colors: ChartColors): ChartColors {
 export function configColor(color: string, theme: ChartTheme): string {
   const name = color.toLowerCase();
   return name === 'positive' || name === 'negative' ? theme[name] : color;
+}
+
+/** How much lighter than its series a line about it is, from 0 to 1. */
+const lighter = 0.3;
+/** The least contrast it keeps with the page. Some series' own colors have hardly more. */
+const leastLineContrast = 1.9;
+
+/** The color of a line about a series, such as its trend: the series' own, a little lighter, but never lost on the page. */
+export function lighterColor(color: string, theme: ChartTheme): string {
+  const parsed = parseColor(color);
+  return parsed ? toHex(withContrast(mix(parsed, [255, 255, 255], lighter), parseColor(theme.surface)!, leastLineContrast)) : color;
 }
 
 /** The first color a config gives, or else the theme's own for that place. */

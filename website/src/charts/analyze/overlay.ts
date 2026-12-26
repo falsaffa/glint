@@ -1,6 +1,6 @@
 import { parseNumber, parseTime } from '../format';
 import type { ResolvedSeriesChart } from '../resolve';
-import type { Analysis, LineName } from './analysis';
+import type { Analysis, LineName, LineStyles } from './analysis';
 import { percentileName, writeRSquared } from './words';
 
 /**
@@ -20,6 +20,7 @@ export interface Overlay {
   lines: { kind: 'average' | 'median' | 'percentile'; label: string; value: number }[];
   /** The range at each place, for the tooltip. */
   ranges: Map<number, { low: number; high: number }>;
+  styles: LineStyles;
 }
 
 /** The series an analysis is about: an index into the chart's series, or -1. */
@@ -37,7 +38,12 @@ const isStacked = (chart: ResolvedSeriesChart, series: number) =>
  * Puts the parts of an analysis to show in their places on a chart, along with
  * whichever percentiles it was asked for. Null if there's nothing to draw.
  */
-export function makeOverlay(chart: ResolvedSeriesChart, analysis: Analysis, show: readonly LineName[]): Overlay | null {
+export function makeOverlay(
+  chart: ResolvedSeriesChart,
+  analysis: Analysis,
+  show: readonly LineName[],
+  styles: LineStyles = {},
+): Overlay | null {
   const series = analyzedSeries(chart, analysis);
   const { summary, values } = analysis;
   if (series < 0 || !summary || isStacked(chart, series)) {
@@ -83,6 +89,7 @@ export function makeOverlay(chart: ResolvedSeriesChart, analysis: Analysis, show
       })),
     ].filter(({ value }) => !log || value > 0),
     ranges,
+    styles,
   };
   const { band, trend, rings, lines } = overlay;
   return band.length > 1 || trend || rings.length > 0 || lines.length > 0 ? overlay : null;

@@ -15,14 +15,27 @@ import {
   Title,
   Tooltip,
 } from '@mantine/core';
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 
 import { InfoIcon } from '../../components/icons';
-import type { ChartConfig, SeriesChartConfig } from '../config';
+import { useChartTheme } from '../ChartColorsProvider';
+import { mostAnalyzed, type ChartConfig, type SeriesChartConfig } from '../config';
 import { PercentilesInput } from '../PercentilesInput';
 import type { ChartData } from '../resolve';
-import { drawsAnything, lineNames, type Analysis, type AnalyzeSettings, type Confidence, type LineName } from './analysis';
-import { chosenSeries, listSeries, makeRequest } from './request';
+import {
+  allSeries,
+  drawsAnything,
+  eachSeries,
+  lineNames,
+  type Analysis,
+  type AnalyzeSettings,
+  type Confidence,
+  type LineName,
+  type SeriesLines,
+  type StyledLine,
+} from './analysis';
+import { LineStyleButton } from './LineStyleButton';
+import { chosenSeries, linesFor, listSeries, makeRequest, optionColor, settle, withLines } from './request';
 import { useAnalysis } from './useAnalysis';
 import { describe, describeProblem, stackedReason } from './words';
 
@@ -55,48 +68,91 @@ export function AnalyzePanel(props: Props) {
 }
 
 function SeriesPanel({ config, data, settings, onChange, keep }: Props & { config: SeriesChartConfig }) {
+  const theme = useChartTheme();
   const series = useMemo(() => listSeries(config, data), [config, data]);
-  const current = chosenSeries(series, settings);
-  const request = useMemo(() => makeRequest(config, data, settings), [config, data, settings]);
+  const each = useMemo(() => settle(eachSeries(settings), series), [settings, series]);
+  // Which series the numbers are about is only for looking, so it's not among the settings.
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = series.find(({ value }) => value === picked) ?? chosenSeries(series, each[0]!);
+  const lines = useMemo(() => (current ? linesFor(each, current) : each[0]!), [current, each]);
+  const { leaveOutLast } = settings;
+  const request = useMemo(() => makeRequest(config, data, { ...lines, leaveOutLast }), [config, data, lines, leaveOutLast]);
   const state = useAnalysis(request);
-  // Which series it's about goes with every change, so that it's kept with the rest.
-  const whole = { ...settings, series: current?.series ?? 0, group: current?.group ?? undefined };
-  const change = (some: Partial<AnalyzeSettings>) => onChange({ ...whole, ...some });
+
+  // Names of series go with every change, so that they're kept with the rest.
+  const whole = allSeries(each, leaveOutLast);
+  const change = (some: Partial<SeriesLines>) =>
+    onChange(allSeries(current ? withLines(each, current, { ...lines, ...some }) : [{ ...lines, ...some }], leaveOutLast));
+  const isStacked = (index: number) => config.series[index]?.stack !== undefined;
+  const drawn = each.some(drawsAnything);
+  const others = series.filter((option) => option !== current && !isStacked(option.series) && drawsAnything(linesFor(each, option)));
+  const works = state.status !== 'done' || state.analysis.problem === null;
 
   return (
     // Room for the focus rings at the edges.
     <Stack gap="lg" p={2} pr="sm">
+      <Stack gap="sm">
+        {/* Lines that a chart already keeps can always be taken off it. */}
+        {keep && (keep.on || (works && series.some((option) => !isStacked(option.series)))) && (
+          <Switch
+            size="sm"
+            label="Keep on the chart"
+            description={
+              keep.on || drawn
+                ? 'Shows these lines wherever the chart is, dashboards included.'
+                : 'Turn on a line first, to show it wherever the chart is.'
+            }
+            disabled={!keep.on && !drawn}
+            checked={keep.on}
+            onChange={(event) => keep.onChange(event.currentTarget.checked, whole)}
+          />
+        )}
+        <Switch
+          size="sm"
+          data-path="analysis.leaveOutLast"
+          label="Leave out the last value"
+          description={series.length > 1 ? 'Of every series. Such as today, while it isn’t over.' : 'Such as today, while it isn’t over.'}
+          checked={leaveOutLast ?? false}
+          onChange={(event) => onChange(allSeries(each, event.currentTarget.checked))}
+        />
+      </Stack>
       {series.length > 1 && (
         <Box data-path="analysis.group">
           <Select
             label="Series"
+            description={
+              others.length > 0
+                ? `There are also lines on ${new Intl.ListFormat('en').format(others.map(({ label }) => label))}.`
+                : 'Each can have lines of its own.'
+            }
             data-path="analysis.series"
             data={series.map(({ value, label }) => ({ value, label }))}
             value={current!.value}
             allowDeselect={false}
             searchable={series.length > 10}
-            onChange={(value) => {
-              const { series: index, group } = series.find((item) => item.value === value)!;
-              change({ series: index, group: group ?? undefined });
-            }}
+            onChange={setPicked}
           />
         </Box>
       )}
-      {state?.status === 'loading' && <Loader size="sm" aria-label="Loading the analysis" />}
-      {state?.status === 'failed' && (
+      {state.status === 'loading' && <Loader size="sm" aria-label="Loading the analysis" />}
+      {state.status === 'failed' && (
         <Alert color="red" title="The analysis didn’t work">
           <Button size="xs" variant="default" onClick={state.retry}>
             Try again
           </Button>
         </Alert>
       )}
-      {state?.status === 'done' && (
+      {state.status === 'done' && (
         <Numbers
+          // A color being typed is for the series it was typed for.
+          key={current?.value}
           analysis={state.analysis}
           config={config}
-          settings={settings}
+          lines={lines}
+          color={current ? optionColor(current, config, theme) : theme.extra}
+          path={lines === each[0] ? 'analysis' : 'analysis.others.*'}
+          full={!each.includes(lines) && each.length >= mostAnalyzed}
           onChange={change}
-          keep={keep && { on: keep.on, onChange: (on) => keep.onChange(on, whole) }}
         />
       )}
     </Stack>
@@ -106,133 +162,143 @@ function SeriesPanel({ config, data, settings, onChange, keep }: Props & { confi
 interface NumbersProps {
   analysis: Analysis;
   config: SeriesChartConfig;
-  settings: AnalyzeSettings;
-  onChange: (settings: Partial<AnalyzeSettings>) => void;
-  keep: { on: boolean; onChange: (on: boolean) => void } | null;
+  /** What's chosen for this series. */
+  lines: SeriesLines;
+  /** The color this series is drawn in. */
+  color: string;
+  /** Where these settings are in the config. */
+  path: string;
+  /** Whether as many other series have lines as can. */
+  full: boolean;
+  onChange: (lines: Partial<SeriesLines>) => void;
 }
 
-function Numbers({ analysis, config, settings, onChange, keep }: NumbersProps) {
+function Numbers({ analysis, config, lines, color, path, full, onChange }: NumbersProps) {
   const words = useMemo(() => describe(analysis, config), [analysis, config]);
   const used = analysis.settings;
-  const stacked = used !== null && config.series[used.series]?.stack !== undefined;
+  if (analysis.problem || !words || !used) {
+    return analysis.problem && <Text size="sm">{describeProblem(analysis.problem)}</Text>;
+  }
+  const stacked = config.series[used.series]?.stack !== undefined;
   /** A switch for a line, unless it can't be drawn. */
   const lineSwitch = (name: LineName, drawable = true): Toggle | null =>
-    stacked || !drawable
+    stacked || full || !drawable
       ? null
       : {
-          on: settings.show.includes(name),
+          path: `${path}.show.*`,
+          on: lines.show.includes(name),
           // In the same order, however they're turned on.
-          onChange: (on) => onChange({ show: lineNames.filter((other) => (other === name ? on : settings.show.includes(other))) }),
+          onChange: (on) => onChange({ show: lineNames.filter((other) => (other === name ? on : lines.show.includes(other))) }),
         };
+  /** A button for how a line looks, once it's drawn. */
+  const lineStyle = (line: StyledLine, name: string, on = lines.show.some((shown) => shown === line)) =>
+    on && !stacked ? (
+      <LineStyleButton
+        name={name}
+        path={`${path}.styles.${line}`}
+        seriesColor={color}
+        value={lines.styles?.[line]}
+        onChange={(style) => {
+          const styles = { ...lines.styles, [line]: style };
+          if (!style) {
+            delete styles[line];
+          }
+          onChange({ styles: Object.keys(styles).length > 0 ? styles : undefined });
+        }}
+      />
+    ) : null;
 
   return (
     <>
-      {analysis.problem && <Text size="sm">{describeProblem(analysis.problem)}</Text>}
-      {words && used && (
-        <>
-          <Section title="Lines">
-            {stacked && (
-              <Text size="sm" c="dimmed">
-                {stackedReason}
-              </Text>
-            )}
-            <LineRow name="Average" value={words.average} toggle={lineSwitch('average')} />
-            <LineRow name="Median" value={words.median} toggle={lineSwitch('median')} />
-            <PercentilesInput
-              label="Percentiles"
-              description="Such as 90, for the value that 90% are at or below."
-              data-path="analysis.percentiles.*"
-              value={used.percentiles}
-              onChange={(percentiles) => onChange({ percentiles })}
-            />
-            {words.percentiles.length > 0 && (
-              <Group gap="xs" role="list" aria-label="Values at the percentiles">
-                {words.percentiles.map((text) => (
-                  <Text key={text} size="sm" role="listitem">
-                    {text}
-                  </Text>
-                ))}
-              </Group>
-            )}
-          </Section>
-
-          <Section title="Trend line" info={<AboutRSquared />} toggle={lineSwitch('trend', analysis.trend !== null)}>
-            {words.trend.rows.length > 0 && <Pairs label="Trend line" pairs={words.trend.rows} />}
-            {words.trend.text.map((text) => (
-              <Text key={text} size="sm" c="dimmed">
-                {text}
-              </Text>
-            ))}
-          </Section>
-
-          <Section title="Range" info={<AboutRange />} toggle={lineSwitch('range', analysis.range !== null)}>
-            {words.range.rows.length > 0 && (
-              <>
-                <Group justify="space-between" wrap="nowrap">
-                  <Text size="sm" c="dimmed">
-                    Holds about
-                  </Text>
-                  <SegmentedControl
-                    aria-label="Holds about"
-                    data-path="analysis.confidence"
-                    size="xs"
-                    data={levels.map((level) => ({ value: String(level), label: `${level}%` }))}
-                    value={String(used.confidence)}
-                    onChange={(level) => onChange({ confidence: Number(level) as Confidence })}
-                  />
-                </Group>
-                <Pairs label="Range" pairs={words.range.rows} />
-              </>
-            )}
-            {words.range.text.map((text) => (
-              <Text key={text} size="sm" c="dimmed">
-                {text}
-              </Text>
-            ))}
-            {analysis.range && <LineRow name="Circle values outside it" toggle={lineSwitch('outside')} />}
-          </Section>
-
-          <Section title="Summary">
-            <Pairs label="Summary" pairs={words.summary} />
-            {words.notes.length > 0 && (
-              <List size="sm" c="dimmed" spacing={4} pr="xs">
-                {words.notes.map((note) => (
-                  <List.Item key={note}>{note}</List.Item>
-                ))}
-              </List>
-            )}
-            <Switch
-              size="sm"
-              data-path="analysis.leaveOutLast"
-              label="Leave out the last value"
-              description="Such as today, while it isn’t over."
-              checked={used.leaveOutLast}
-              onChange={(event) => onChange({ leaveOutLast: event.currentTarget.checked })}
-            />
-          </Section>
-        </>
-      )}
-
-      {/* Lines that a chart already keeps can always be taken off it. */}
-      {keep && (keep.on || (words && !stacked)) && (
-        <Switch
-          size="sm"
-          label="Keep on the chart"
-          description={
-            keep.on || drawsAnything(settings)
-              ? 'Shows these lines wherever the chart is, dashboards included.'
-              : 'Turn on a line first, to show it wherever the chart is.'
-          }
-          disabled={!keep.on && !drawsAnything(settings)}
-          checked={keep.on}
-          onChange={(event) => keep.onChange(event.currentTarget.checked)}
+      <Section title="Lines">
+        {(stacked || full) && (
+          <Text size="sm" c="dimmed">
+            {stacked ? stackedReason : `Up to ${mostAnalyzed} series can have lines. Take them off another one first.`}
+          </Text>
+        )}
+        <LineRow name="Average" value={words.average} toggle={lineSwitch('average')} look={lineStyle('average', 'Average')} />
+        <LineRow name="Median" value={words.median} toggle={lineSwitch('median')} look={lineStyle('median', 'Median')} />
+        <PercentilesInput
+          label="Percentiles"
+          description="Such as 90, for the value that 90% are at or below."
+          data-path={`${path}.percentiles.*`}
+          disabled={full}
+          value={used.percentiles}
+          onChange={(percentiles) => onChange({ percentiles })}
         />
-      )}
+        {words.percentiles.length > 0 && (
+          <Group gap="xs">
+            <Group gap="xs" role="list" aria-label="Values at the percentiles">
+              {words.percentiles.map((text) => (
+                <Text key={text} size="sm" role="listitem">
+                  {text}
+                </Text>
+              ))}
+            </Group>
+            {lineStyle('percentiles', 'Percentiles', true)}
+          </Group>
+        )}
+      </Section>
+
+      <Section
+        title="Trend line"
+        info={<AboutRSquared />}
+        toggle={lineSwitch('trend', analysis.trend !== null)}
+        look={analysis.trend && lineStyle('trend', 'Trend line')}
+      >
+        {words.trend.rows.length > 0 && <Pairs label="Trend line" pairs={words.trend.rows} />}
+        {words.trend.text.map((text) => (
+          <Text key={text} size="sm" c="dimmed">
+            {text}
+          </Text>
+        ))}
+      </Section>
+
+      <Section title="Range" info={<AboutRange />} toggle={lineSwitch('range', analysis.range !== null)}>
+        {words.range.rows.length > 0 && (
+          <>
+            <Group justify="space-between" wrap="nowrap">
+              <Text size="sm" c="dimmed">
+                Holds about
+              </Text>
+              <SegmentedControl
+                aria-label="Holds about"
+                data-path={`${path}.confidence`}
+                size="xs"
+                disabled={full}
+                data={levels.map((level) => ({ value: String(level), label: `${level}%` }))}
+                value={String(used.confidence)}
+                onChange={(level) => onChange({ confidence: Number(level) as Confidence })}
+              />
+            </Group>
+            <Pairs label="Range" pairs={words.range.rows} />
+          </>
+        )}
+        {words.range.text.map((text) => (
+          <Text key={text} size="sm" c="dimmed">
+            {text}
+          </Text>
+        ))}
+        {analysis.range && <LineRow name="Circle values outside it" toggle={lineSwitch('outside')} />}
+      </Section>
+
+      <Section title="Summary">
+        <Pairs label="Summary" pairs={words.summary} />
+        {words.notes.length > 0 && (
+          <List size="sm" c="dimmed" spacing={4} pr="xs">
+            {words.notes.map((note) => (
+              <List.Item key={note}>{note}</List.Item>
+            ))}
+          </List>
+        )}
+      </Section>
     </>
   );
 }
 
 interface Toggle {
+  /** Where it is in the config. */
+  path: string;
   on: boolean;
   onChange: (on: boolean) => void;
 }
@@ -243,10 +309,12 @@ interface SectionProps {
   info?: ReactNode;
   /** Draws what the section is about on the chart. Null if it can't be. */
   toggle?: Toggle | null;
+  /** Changes how it's drawn, once it is. */
+  look?: ReactNode;
   children: ReactNode;
 }
 
-function Section({ title, info, toggle, children }: SectionProps) {
+function Section({ title, info, toggle, look, children }: SectionProps) {
   return (
     <Stack component="section" aria-label={title} gap={6}>
       <Group gap={6} wrap="nowrap">
@@ -254,6 +322,7 @@ function Section({ title, info, toggle, children }: SectionProps) {
           {title}
         </Title>
         {info}
+        {look}
         {toggle && <LineSwitch {...toggle} aria-label={title} ml="auto" />}
       </Group>
       {children}
@@ -261,26 +330,21 @@ function Section({ title, info, toggle, children }: SectionProps) {
   );
 }
 
-function LineSwitch({ on, onChange, ...rest }: Toggle & { id?: string; 'aria-label'?: string; ml?: 'auto' }) {
-  return (
-    <Switch
-      {...rest}
-      size="sm"
-      data-path="analysis.show.*"
-      checked={on}
-      onChange={(event) => onChange(event.currentTarget.checked)}
-    />
-  );
+function LineSwitch({ path, on, onChange, ...rest }: Toggle & { id?: string; 'aria-label'?: string; ml?: 'auto' }) {
+  return <Switch {...rest} size="sm" data-path={path} checked={on} onChange={(event) => onChange(event.currentTarget.checked)} />;
 }
 
-/** A line's name and value, with a switch that draws it. */
-function LineRow({ name, value, toggle }: { name: string; value?: string; toggle: Toggle | null }) {
+/** A line's name and value, with a switch that draws it, and how it looks once it's drawn. */
+function LineRow({ name, value, toggle, look }: { name: string; value?: string; toggle: Toggle | null; look?: ReactNode }) {
   const id = useId();
   return (
     <Group gap="sm" wrap="nowrap">
-      <Text size="sm" c="dimmed" flex={1} {...(toggle && { component: 'label', htmlFor: id })}>
-        {name}
-      </Text>
+      <Group gap={6} wrap="nowrap" flex={1}>
+        <Text size="sm" c="dimmed" {...(toggle && { component: 'label', htmlFor: id })}>
+          {name}
+        </Text>
+        {look}
+      </Group>
       {value !== undefined && <Text size="sm">{value}</Text>}
       {toggle && <LineSwitch {...toggle} id={id} />}
     </Group>

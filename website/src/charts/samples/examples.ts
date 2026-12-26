@@ -225,6 +225,28 @@ export const examples: Example[] = [
     },
   },
   {
+    id: 'two-trend-lines',
+    name: 'Two trend lines',
+    about: 'Lines kept from Analyze on two series, each in its color.',
+    data: sampleData,
+    config: {
+      version: 1,
+      type: 'series',
+      title: { text: 'New and returning customers' },
+      x: { column: 'week' },
+      series: [
+        { type: 'line', column: 'new_customers', name: 'New' },
+        { type: 'line', column: 'returning_customers', name: 'Returning' },
+      ],
+      analysis: {
+        series: 0,
+        show: ['trend', 'average'],
+        styles: { average: { style: 'dashed' } },
+        others: [{ series: 1, percentiles: [90], show: ['range', 'trend'] }],
+      },
+    },
+  },
+  {
     id: 'number',
     name: 'Number',
     about: 'One value that matters, large.',

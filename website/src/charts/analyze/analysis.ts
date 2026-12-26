@@ -1,4 +1,4 @@
-import type { ChartConfig } from '../config';
+import type { ChartConfig, SeriesChartConfig } from '../config';
 import type { ChartData } from '../resolve';
 
 /*
@@ -26,16 +26,42 @@ export interface Choices {
 export const lineNames = ['range', 'outside', 'trend', 'average', 'median'] as const;
 export type LineName = (typeof lineNames)[number];
 
-/** Everything chosen under Analyze. */
-export interface AnalyzeSettings extends Choices {
+/** How the lines look, where that differs from the default: their series' color, a little lighter, and dotted. */
+export type LineStyles = NonNullable<NonNullable<SeriesChartConfig['analysis']>['styles']>;
+export type LineStyle = NonNullable<LineStyles[keyof LineStyles]>;
+export type StyledLine = keyof LineStyles;
+
+/** What's chosen for one series. */
+export interface SeriesLines extends Omit<Choices, 'leaveOutLast'> {
   show: LineName[];
+  styles?: LineStyles;
+}
+
+/** Everything chosen under Analyze: for one series, and any others with lines. */
+export interface AnalyzeSettings extends SeriesLines {
+  /** For every series, since it's about where the chart ends. */
+  leaveOutLast?: boolean;
+  others?: SeriesLines[];
 }
 
 /** Nothing is drawn until someone asks for it. The panel has the numbers either way. */
 export const firstSettings: AnalyzeSettings = { show: [] };
 
-/** Whether settings draw anything. */
-export const drawsAnything = ({ show, percentiles = [] }: AnalyzeSettings) => show.length > 0 || percentiles.length > 0;
+/** Whether any line is chosen for a series. */
+export const drawsAnything = ({ show, percentiles = [] }: SeriesLines) => show.length > 0 || percentiles.length > 0;
+
+/** What's chosen for each series, one by one. */
+export function eachSeries({ others = [], ...first }: AnalyzeSettings): SeriesLines[] {
+  delete first.leaveOutLast;
+  return [first, ...others];
+}
+
+/** Puts back together what eachSeries took apart. A series with nothing chosen is left out, unless it's the only one. */
+export function allSeries(each: SeriesLines[], leaveOutLast: boolean | undefined): AnalyzeSettings {
+  const chosen = each.filter((lines) => drawsAnything(lines) || (lines.confidence ?? 95) !== 95 || lines.styles);
+  const [first = each[0] ?? firstSettings, ...others] = chosen;
+  return { ...first, ...(leaveOutLast && { leaveOutLast }), ...(others.length > 0 && { others }) };
+}
 
 export interface AnalysisRequest {
   config: ChartConfig;

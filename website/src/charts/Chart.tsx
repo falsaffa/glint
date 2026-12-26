@@ -2,11 +2,11 @@ import { Alert, Box, List, Stack } from '@mantine/core';
 import { memo, useMemo } from 'react';
 
 import { AbTestChart } from './AbTestChart';
-import { drawsAnything, type AnalyzeSettings } from './analyze/analysis';
+import { drawsAnything, eachSeries, type AnalyzeSettings } from './analyze/analysis';
 import { keptSettings } from './analyze/kept';
 import { makeOverlay, type Overlay } from './analyze/overlay';
-import { makeRequest } from './analyze/request';
-import { useAnalysis } from './analyze/useAnalysis';
+import { listSeries, makeRequest, settle } from './analyze/request';
+import { useAnalyses } from './analyze/useAnalysis';
 import { useChartTheme } from './ChartColorsProvider';
 import { compileChart, placeOnChart, type ChartPlace } from './compile';
 import type { ChartConfig } from './config';
@@ -59,26 +59,32 @@ export const Chart = memo(function Chart({
   // The lines appear once they're worked out. Until then, and if they can't be, the chart is
   // drawn without them. Only Analyze says why: a warning here would take the chart's room.
   const settings = analyze ?? keptSettings(config);
-  const { show } = settings ?? {};
   const exactly = !analyze;
-  const request = useMemo(() => {
-    if (!settings || config.type !== 'series' || !drawsAnything(settings)) {
-      return null;
+  // The series with lines, and what to ask about each.
+  const lines = useMemo(() => {
+    if (!settings || config.type !== 'series' || !eachSeries(settings).some(drawsAnything)) {
+      return [];
     }
-    return makeRequest(config, data, settings, exactly);
+    const each = exactly ? eachSeries(settings) : settle(eachSeries(settings), listSeries(config, data));
+    return each.filter(drawsAnything).map((chosen) => ({
+      chosen,
+      request: makeRequest(config, data, { ...chosen, leaveOutLast: settings.leaveOutLast }, true),
+    }));
   }, [config, data, settings, exactly]);
-  const state = useAnalysis(request);
-  const analysis = state?.status === 'done' ? state.analysis : null;
-  const overlay = useMemo(
+  const answers = useAnalyses(useMemo(() => lines.map(({ request }) => request), [lines]));
+  const overlays = useMemo(
     () =>
-      analysis && show && resolved.ok && resolved.value.type === 'series'
-        ? makeOverlay(resolved.value, analysis, show)
-        : null,
-    [analysis, show, resolved],
+      lines.flatMap(({ chosen }, i) => {
+        const answer = answers[i];
+        return answer?.status === 'done' && resolved.ok && resolved.value.type === 'series'
+          ? (makeOverlay(resolved.value, answer.analysis, chosen.show, chosen.styles) ?? [])
+          : [];
+      }),
+    [lines, answers, resolved],
   );
   const option = useMemo(
-    () => (resolved.ok && isDrawn(resolved.value) ? compileChart(resolved.value, theme, overlay) : null),
-    [resolved, theme, overlay],
+    () => (resolved.ok && isDrawn(resolved.value) ? compileChart(resolved.value, theme, overlays) : null),
+    [resolved, theme, overlays],
   );
   const handlers = useMemo((): PointerHandlers | undefined => {
     if (!pointer || !resolved.ok || resolved.value.type !== 'series') {
@@ -126,7 +132,7 @@ export const Chart = memo(function Chart({
           ) : chart.type === 'number' ? (
             <NumberChart chart={chart} />
           ) : (
-            <LazyEChart option={option!} label={describe(chart, overlay)} pointer={handlers} still={still} />
+            <LazyEChart option={option!} label={describe(chart, overlays)} pointer={handlers} still={still} />
           )}
         </Box>
       </Box>
@@ -154,7 +160,7 @@ export function ChartProblems({ problems }: { problems: Problem[] }) {
   );
 }
 
-function describe(chart: DrawnChart, overlay: Overlay | null): string {
+function describe(chart: DrawnChart, overlays: Overlay[]): string {
   const title = chart.config.title ? `${chart.config.title.text}. ` : '';
   if (chart.type === 'pie') {
     const { config, slices } = chart;
@@ -187,16 +193,17 @@ function describe(chart: DrawnChart, overlay: Overlay | null): string {
   const types = [...new Set(config.series.map((item) => item.type))].join(' and ');
   const names = series.map((item) => item.name).join(', ');
   const size = x.type === 'category' ? `${x.labels.length} categories` : `values over ${x.type}`;
-  const lines = overlay
-    ? [
-        overlay.band.length > 0 && 'range',
-        overlay.trend && 'trend line',
-        ...overlay.lines.map(({ label }) => label.toLowerCase()),
-      ].filter((line) => !!line)
-    : [];
-  // An overlay is about one series, which only needs naming if there are others.
-  const whose = overlay && series.length > 1 ? ` of ${series[overlay.series]!.name}` : '';
-  const added = lines.length > 0 ? ` It shows the ${new Intl.ListFormat('en').format(lines as string[])}${whose}.` : '';
+  const shown = overlays.flatMap((overlay) => {
+    const lines = [
+      overlay.band.length > 0 && 'range',
+      overlay.trend && 'trend line',
+      ...overlay.lines.map(({ label }) => label.toLowerCase()),
+    ].filter((line) => !!line);
+    // An overlay is about one series, which only needs naming if there are others.
+    const whose = series.length > 1 ? ` of ${series[overlay.series]!.name}` : '';
+    return lines.length > 0 ? `the ${new Intl.ListFormat('en').format(lines as string[])}${whose}` : [];
+  });
+  const added = shown.length > 0 ? ` It shows ${shown.join(', and ')}.` : '';
   return `${title}A ${types} chart of ${names} by ${config.x.label ?? config.x.column}, with ${size}.${added}${highlighted(chart)}`;
 }
 

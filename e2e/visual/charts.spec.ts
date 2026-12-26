@@ -17,6 +17,7 @@ const examples = {
   'Highlights on bars': 'series',
   'Daily sales': 'series',
   'Daily sales with lines': 'series',
+  'Two trend lines': 'series',
   Number: 'number',
   'Number against another': 'number',
   'Number against the one before': 'number',
