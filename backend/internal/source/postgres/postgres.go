@@ -44,9 +44,22 @@ type Config struct {
 	MaxQueries int
 }
 
-// connect opens a connection. maxMessage caps the size of a single row, and
-// zero means no cap.
-func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error) {
+// verified is the one SSL mode that checks who the server is.
+const verified = "verify-full"
+
+// A server chooses how the password is proved, and one way is to ask for the
+// password itself. Whoever answers would then hold it, and in every mode but
+// verified that could be someone on the network in between, so Glint declines
+// there. Proving the password with a hash, as MD5 and SCRAM do, never hands
+// over the password itself.
+const (
+	anyButThePassword = "!password"
+	passwordRefused   = "require_auth check failed"
+)
+
+// settings turns cfg into what pgx connects with. maxMessage caps the size of
+// a single row, and zero means no cap.
+func settings(cfg Config, maxMessage int) (*pgx.ConnConfig, error) {
 	address := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(cfg.Username, cfg.Password),
@@ -62,6 +75,10 @@ func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error)
 	// The parser fills gaps from PG* variables and password files, which belong
 	// to Glint's own environment and must not reach a customer's server.
 	parsed.Password = cfg.Password
+	parsed.RequireAuth = anyButThePassword
+	if cfg.SSLMode == verified {
+		parsed.RequireAuth = ""
+	}
 	parsed.RuntimeParams = map[string]string{"application_name": "glint"}
 	parsed.ConnectTimeout = connectTimeout
 	parsed.MaxProtocolMessageBodyLen = maxMessage
@@ -69,7 +86,16 @@ func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error)
 	parsed.BuildContextWatcherHandler = func(conn *pgconn.PgConn) ctxwatch.Handler {
 		return &pgconn.CancelRequestContextWatcherHandler{Conn: conn, DeadlineDelay: cancelGracePeriod}
 	}
+	return parsed, nil
+}
 
+// connect opens a connection. maxMessage caps the size of a single row, and
+// zero means no cap.
+func connect(ctx context.Context, cfg Config, maxMessage int) (*pgx.Conn, error) {
+	parsed, err := settings(cfg, maxMessage)
+	if err != nil {
+		return nil, err
+	}
 	connectCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
 	conn, err := pgx.ConnectConfig(connectCtx, parsed)
@@ -89,6 +115,12 @@ func closeConn(conn *pgx.Conn) {
 func explain(cfg Config, err error) error {
 	say := func(format string, args ...any) error {
 		return source.NewConnectError(fmt.Sprintf(format, args...), err)
+	}
+
+	// Before anything the server says: in the prefer mode Glint tries twice, and
+	// the server can answer the two differently.
+	if strings.Contains(err.Error(), passwordRefused) {
+		return say("This server asks for the password itself, not proof of it, and Glint sends that only to a server whose certificate it has checked. Choose Verify for SSL, or have the server use scram-sha-256.")
 	}
 
 	var pgErr *pgconn.PgError

@@ -65,11 +65,18 @@ enum ConnectionKind {
   CONNECTION_KIND_BIGQUERY = 2;
 }
 
+// SslMode is how Glint uses SSL with a Postgres server. In every mode but
+// VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
+// server that asks for the password itself.
 enum SslMode {
   SSL_MODE_UNSPECIFIED = 0;
+  // Never uses SSL.
   SSL_MODE_DISABLE = 1;
+  // Uses SSL if the server offers it, and goes without if not.
   SSL_MODE_PREFER = 2;
+  // Always uses SSL. What the website starts a new connection with.
   SSL_MODE_REQUIRE = 3;
+  // Always uses SSL, and checks the server's certificate.
   SSL_MODE_VERIFY_FULL = 4;
 }
 
@@ -136,6 +143,10 @@ message ConnectionInput {
   // When editing, leave empty to keep the stored password. That isn't allowed
   // if the host, port, or SSL mode changes.
   string password = 6;
+  // Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
+  // where SSL_MODE_PREFER goes without if the server doesn't offer it.
+  // SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
+  // one that works with a server that asks for the password itself, not a hash.
   SslMode ssl_mode = 7;
   // An IANA time zone. Empty means UTC.
   string time_zone = 8;

@@ -4,9 +4,9 @@ import { SslMode } from '../../gen/glint/v1/connection_pb';
 import { mostQueriesAtOnce, type ConnectionForm } from './connectionForm';
 
 const sslModes = [
-  { value: String(SslMode.PREFER), label: 'Prefer: use SSL if the server supports it' },
   { value: String(SslMode.REQUIRE), label: 'Require: always use SSL' },
   { value: String(SslMode.VERIFY_FULL), label: "Verify: require SSL and check the server's certificate" },
+  { value: String(SslMode.PREFER), label: 'Prefer: use SSL if the server supports it' },
   { value: String(SslMode.DISABLE), label: 'Disable: never use SSL' },
 ];
 
