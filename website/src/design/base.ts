@@ -1,4 +1,6 @@
-import type { MantineColorsTuple, MantineThemeOverride } from '@mantine/core';
+import { Loader, type MantineColorsTuple, type MantineThemeOverride } from '@mantine/core';
+
+import { BrandLoader, loaderClasses } from './brand';
 
 /**
  * Glint's primary color: a violet, between Mantine's violet and grape. It's the
@@ -23,8 +25,8 @@ const glint: MantineColorsTuple = [
 const sans = "'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 /**
- * Glint's color and type, without its rules for components, which theme.ts
- * adds. The page that draws charts in AI apps, in src/mcp, uses only this.
+ * Glint's color, type, and loader, without its rules for other components, which
+ * theme.ts adds. The page that draws charts in AI apps, in src/mcp, uses only this.
  */
 export const baseTheme = {
   colors: { glint },
@@ -42,5 +44,12 @@ export const baseTheme = {
       h5: { fontSize: '0.875rem', lineHeight: '1.45' },
       h6: { fontSize: '0.75rem', lineHeight: '1.5' },
     },
+  },
+  components: {
+    // Also what Mantine shows in a button or an input that's loading. See docs/design-system/brand.md.
+    Loader: Loader.extend({
+      defaultProps: { loaders: { ...Loader.defaultLoaders, glint: BrandLoader }, type: 'glint' },
+      classNames: (_theme, props) => ({ root: loaderClasses(props) }),
+    }),
   },
 } satisfies MantineThemeOverride;

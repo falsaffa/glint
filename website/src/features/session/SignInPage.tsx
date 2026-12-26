@@ -1,8 +1,9 @@
-import { Alert, Button, Card, Center, Code, Loader, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Card, Center, Code, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { passkeyMessage, signInWithPasskey } from '../../api/passkeys';
 import { isSetUp, listSignInProviders, signInUrl, type SignInProvider } from '../../api/signIn';
+import { Brand, Mark } from '../../design/brand';
 
 const errorMessages: Record<string, string> = {
   denied: "Your account doesn't have access to Glint. Ask your administrator to add you.",
@@ -66,6 +67,7 @@ export function SignInPage() {
       <Center mih="100vh" p="md">
         <Card withBorder w="100%" maw={420} p="xl">
           <Stack>
+            <Brand />
             <Title order={1} size="h2">
               Glint isn&apos;t set up yet
             </Title>
@@ -86,12 +88,15 @@ export function SignInPage() {
     <Center mih="100vh" p="md">
       <Card withBorder w="100%" maw={380} p="xl">
         <Stack>
-          <div>
-            <Title order={1} size="h2">
-              Glint
-            </Title>
-            <Text c="dimmed">Sign in to continue</Text>
-          </div>
+          <Group gap="sm" wrap="nowrap">
+            <Mark size={44} />
+            <div>
+              <Title order={1} size="h2">
+                Glint
+              </Title>
+              <Text c="dimmed">Sign in to continue</Text>
+            </div>
+          </Group>
           {error === 'not_invited' ? (
             <Alert color="red" title="You haven't been invited">
               Glint is invitation only. If you have an invitation, open its link to join. If not, ask an admin to

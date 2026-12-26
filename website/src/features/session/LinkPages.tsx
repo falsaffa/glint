@@ -11,6 +11,7 @@ import {
   type InvitationInfo,
 } from '../../api/passkeys';
 import { listSignInProviders, signInUrl, type SignInProvider } from '../../api/signIn';
+import { Brand } from '../../design/brand';
 
 // These pages work without a session. They call only /auth/, never the API.
 
@@ -20,6 +21,7 @@ function LinkCard({ title, children }: { title: string; children: ReactNode }) {
     <Center mih="100vh" p="md">
       <Card withBorder w="100%" maw={420} p="xl">
         <Stack>
+          <Brand />
           <Title order={1} size="h2">
             {title}
           </Title>

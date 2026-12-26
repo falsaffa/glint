@@ -39,6 +39,7 @@ export const theme = createTheme({
     xl: 'var(--glint-shadow-floating)',
   },
   components: {
+    ...baseTheme.components,
     Button: Button.extend({
       classNames: (_theme, props) => ({ root: lifts(props.variant) }),
     }),

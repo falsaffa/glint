@@ -8,7 +8,7 @@ The header has three parts, each with its own job: Glint's name on the left, the
 
 | Part | Holds | Looks |
 |---|---|---|
-| Left | Glint's mark and name, which go home. | The mark, a four-pointed star on Glint's color, beside the name in semibold. It's plain text on the page until it's hovered, when it lifts as a pill, to show it's a link. |
+| Left | Glint's mark and name, which go home. | The [mark](brand.md), a four-pointed star on a violet tile, beside the name in semibold. It's plain text on the page until it's hovered, when it lifts as a pill, to show it's a link. |
 | Middle | Where you can go: Home, Bookmarks, Browse, Context, and Settings for admins, then search, which finds anything in them. | A rounded track, centered on the page. The page you're on sits in it as a solid chip, as the chosen segment of a segmented control does. The others are muted text, and darken on hover. The whole track lifts on hover. |
 | Right | What's yours or what you start: New, then the bell, for admins, then your avatar and its menu. | New is a pill in Glint's color, the one filled button in the header. The bell is a quiet icon, with a count of what's unread: see [notifications](notifications.md). The avatar is last, at the far edge. |
 
@@ -42,4 +42,3 @@ The header has three parts, each with its own job: Glint's name on the left, the
 - **Narrow windows.** Below about 660 pixels, as on a phone, three parts don't fit in one row. The pages could move into a menu there.
 - **The search box's place.** It's last for now, and may move or grow once it's been used for a while.
 - **More pages.** The track suits a handful of pages. If Glint grows past five or six, they'd need grouping.
-- **The mark.** The star is a placeholder until Glint has a real logo.
