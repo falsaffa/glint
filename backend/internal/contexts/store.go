@@ -175,6 +175,10 @@ type Entry struct {
 	Gone []Table
 	// Suggested is whether a suggestion about it waits for an admin.
 	Suggested bool
+	// ArchivedAt is nil while it's in use. ArchivedBy is a name, or empty if
+	// they're gone.
+	ArchivedAt *time.Time
+	ArchivedBy string
 }
 
 // overruledOn says whether the organization's entry is used instead on a
@@ -198,6 +202,10 @@ type Version struct {
 	// SuggestedBy is whose suggestion it was, if an admin approved someone's.
 	SuggestedBy string
 	App         string
+	// ApprovedApp is the AI app they approved it through, or empty.
+	ApprovedApp string
+	// Event is what it was saved for: "saved", "archived", or "restored".
+	Event string
 }
 
 // saving is who saves a version of an entry, and why.
@@ -207,6 +215,8 @@ type saving struct {
 	actor notify.Actor
 	// suggestedBy is the ID of whoever's suggestion it was, or empty.
 	suggestedBy, app string
+	// approvedApp is the AI app that an admin approved it through, or empty.
+	approvedApp string
 	// detail is more for the audit log, such as whose suggestion it was.
 	detail string
 	// owner and status are for someone's own entry. The organization's have none.
@@ -220,6 +230,8 @@ type Reader struct {
 	UserID string
 	// Everyones also gets everyone else's own, for an admin on the website.
 	Everyones bool
+	// Archived also gets those that were archived, for the website.
+	Archived bool
 }
 
 // Store keeps the organization's context in the Glint database. It checks no
@@ -277,19 +289,21 @@ func load(ctx context.Context, q access.Querier, by Reader, ids []string) ([]Ent
 		SELECT e.id::text, e.type, e.name, e.other_names, e.meaning, e.everywhere, e.version, coalesce(u.name, ''), e.updated_at,
 			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id ORDER BY 1),
 			EXISTS (SELECT 1 FROM context_suggestions s WHERE s.entry_id = e.id AND s.status = 'open'),
-			coalesce(o.id::text, ''), coalesce(o.name, ''), e.status
+			coalesce(o.id::text, ''), coalesce(o.name, ''), e.status, e.archived_at, coalesce(a.name, '')
 		FROM context_entries e
 		LEFT JOIN users u ON u.id = e.updated_by
 		LEFT JOIN users o ON o.id = e.owner_id
+		LEFT JOIN users a ON a.id = e.archived_by
 		WHERE ($1::uuid[] IS NULL OR e.id = ANY($1::uuid[])) AND (e.owner_id IS NULL OR e.owner_id::text = $2 OR $3)
-		ORDER BY lower(e.name), e.owner_id IS NOT NULL, lower(o.name), e.id`, ids, by.UserID, by.Everyones)
+			AND (e.archived_at IS NULL OR $4)
+		ORDER BY lower(e.name), e.owner_id IS NOT NULL, lower(o.name), e.id`, ids, by.UserID, by.Everyones, by.Archived)
 	if err != nil {
 		return nil, err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Entry, error) {
 		var e Entry
 		err := row.Scan(&e.ID, &e.Type, &e.Name, &e.OtherNames, &e.Meaning, &e.Everywhere, &e.Version, &e.UpdatedBy, &e.UpdatedAt, &e.Connections, &e.Suggested,
-			&e.OwnerID, &e.Owner, &e.Status)
+			&e.OwnerID, &e.Owner, &e.Status, &e.ArchivedAt, &e.ArchivedBy)
 		return e, err
 	})
 	if err != nil {
@@ -302,7 +316,7 @@ func load(ctx context.Context, q access.Querier, by Reader, ids []string) ([]Ent
 		}
 		for i := range list {
 			for _, o := range organizations {
-				if e := &list[i]; e.OwnerID != "" && e.Type != Preference && e.Type.like(o.Type) && e.meets(o.Content) && e.sharesName(o.Content) {
+				if e := &list[i]; e.OwnerID != "" && e.ArchivedAt == nil && e.Type != Preference && e.Type.like(o.Type) && e.meets(o.Content) && e.sharesName(o.Content) {
 					e.overrulers = append(e.overrulers, o)
 				}
 			}
@@ -372,7 +386,7 @@ func load(ctx context.Context, q access.Querier, by Reader, ids []string) ([]Ent
 }
 
 // Create adds an entry, and returns its ID. from is someone's own entry that it
-// came from, which goes, or empty.
+// came from, which is archived, or empty.
 func (s *Store) Create(ctx context.Context, by saving, c Content, from string) (id string, err error) {
 	err = s.locked(ctx, func(tx pgx.Tx) error {
 		if id, err = create(ctx, tx, by, c); err != nil {
@@ -386,12 +400,15 @@ func (s *Store) Create(ctx context.Context, by saving, c Content, from string) (
 		}
 		var ownerID, owner, name string
 		err := tx.QueryRow(ctx, `
-			DELETE FROM context_entries e USING users u WHERE e.id = $1 AND u.id = e.owner_id
-			RETURNING u.id::text, u.name, e.name`, from).Scan(&ownerID, &owner, &name)
+			SELECT u.id::text, u.name, e.name FROM context_entries e JOIN users u ON u.id = e.owner_id
+			WHERE e.id = $1 AND e.archived_at IS NULL`, from).Scan(&ownerID, &owner, &name)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
+			return err
+		}
+		if _, err := archiveShared(ctx, tx, by.userID, ownerID, from); err != nil {
 			return err
 		}
 		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_CREATED, aboutEntry(id, c.Name), ownerID, "From "+owner+"'s own"); err != nil {
@@ -407,7 +424,17 @@ func (s *Store) Create(ctx context.Context, by saving, c Content, from string) (
 }
 
 // ownRemoved says what became of someone's own entry.
-const ownRemoved = "It's the organization's now, so your own was removed."
+const ownRemoved = "It's the organization's now, so your own was archived."
+
+// archiveShared archives someone's own entry that became the organization's,
+// and says whether it was still in use.
+func archiveShared(ctx context.Context, tx pgx.Tx, userID, ownerID, id string) (bool, error) {
+	err := archive(ctx, tx, saving{userID: userID, owner: ownerID, reason: "It's the organization's now"}, id, nil)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 // savedAs is the status that an entry gets.
 func (by saving) savedAs() Status {
@@ -417,19 +444,28 @@ func (by saving) savedAs() Status {
 	return by.status
 }
 
+// checkRoom refuses one more entry in use than the most there can be, for the
+// organization, or for a person.
+func checkRoom(ctx context.Context, tx pgx.Tx, owner string) error {
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries WHERE coalesce(owner_id::text, '') = $1 AND archived_at IS NULL`, owner).Scan(&count); err != nil {
+		return err
+	}
+	switch {
+	case owner == "" && count >= maxEntries:
+		return ErrFull
+	case owner != "" && count >= maxOwned:
+		return ErrOwnFull
+	}
+	return nil
+}
+
 func create(ctx context.Context, tx pgx.Tx, by saving, c Content) (id string, err error) {
 	if err := checkNames(ctx, tx, by.owner, "", c); err != nil {
 		return "", err
 	}
-	var count int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM context_entries WHERE coalesce(owner_id::text, '') = $1`, by.owner).Scan(&count); err != nil {
+	if err := checkRoom(ctx, tx, by.owner); err != nil {
 		return "", err
-	}
-	switch {
-	case by.owner == "" && count >= maxEntries:
-		return "", ErrFull
-	case by.owner != "" && count >= maxOwned:
-		return "", ErrOwnFull
 	}
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO context_entries (type, name, other_names, meaning, everywhere, created_by, updated_by, owner_id, status)
@@ -482,21 +518,12 @@ func (s *Store) Confirm(ctx context.Context, owner, id string, version int64) er
 	})
 }
 
-// Forget deletes someone's own entry and its history.
-func (s *Store) Forget(ctx context.Context, owner, id string) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id = $2`, id, owner)
-	if err == nil && tag.RowsAffected() == 0 {
-		err = ErrNotFound
-	}
-	return err
-}
-
 // lockVersion keeps an entry as it is until the transaction ends. It refuses if
 // this isn't the latest version. owner is whose it has to be, or empty for the
 // organization's.
 func lockVersion(ctx context.Context, tx pgx.Tx, owner, id string, version int64) error {
 	var current int64
-	err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 AND coalesce(owner_id::text, '') = $2 FOR UPDATE`, id, owner).Scan(&current)
+	err := tx.QueryRow(ctx, `SELECT version FROM context_entries WHERE id = $1 AND coalesce(owner_id::text, '') = $2 AND archived_at IS NULL FOR UPDATE`, id, owner).Scan(&current)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return ErrNotFound
@@ -548,9 +575,9 @@ func write(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, 
 			id, t.ConnectionID, t.Schema, t.Name)
 	}
 	batch.Queue(`
-		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app)
-		VALUES ($1, $2, $3::jsonb, $4, $5, nullif($6, '')::uuid, $7)`,
-		id, version, string(content), by.reason, by.userID, by.suggestedBy, by.app)
+		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app, approved_app)
+		VALUES ($1, $2, $3::jsonb, $4, $5, nullif($6, '')::uuid, $7, $8)`,
+		id, version, string(content), by.reason, by.userID, by.suggestedBy, by.app, by.approvedApp)
 	return tx.SendBatch(ctx, batch).Close()
 }
 
@@ -597,7 +624,7 @@ func named(ctx context.Context, q access.Querier, owner string) ([]Entry, error)
 	rows, err := q.Query(ctx, `
 		SELECT e.id::text, coalesce(e.owner_id::text, ''), e.type, e.name, e.other_names, e.everywhere,
 			ARRAY(SELECT c.connection_id::text FROM context_connections c WHERE c.entry_id = e.id)
-		FROM context_entries e WHERE e.owner_id IS NULL OR e.owner_id::text = $1
+		FROM context_entries e WHERE (e.owner_id IS NULL OR e.owner_id::text = $1) AND e.archived_at IS NULL
 		ORDER BY e.owner_id IS NOT NULL, lower(e.name), e.id`, owner)
 	if err != nil {
 		return nil, err
@@ -614,57 +641,49 @@ func sameName(name string) string {
 	return strings.ToLower(strings.Join(strings.Fields(norm.NFKC.String(name)), " "))
 }
 
-// Delete removes an entry of the organization's, its history, and the suggestions about it, whose
-// owners are told.
-func (s *Store) Delete(ctx context.Context, by notify.Actor, id string) error {
-	return s.locked(ctx, func(tx pgx.Tx) error { return remove(ctx, tx, by, id, nil) })
-}
-
-// remove deletes an entry. as is the suggestion to, whose owner is told apart,
-// or nil.
-func remove(ctx context.Context, tx pgx.Tx, by notify.Actor, id string, as *Suggestion) error {
-	var except, about, detail string
-	if as != nil {
-		except, about, detail = as.ID, as.SuggesterID, as.from()
-	}
-	rows, err := tx.Query(ctx, `
-		SELECT DISTINCT suggested_by::text, e.name FROM context_suggestions s JOIN context_entries e ON e.id = s.entry_id
-		WHERE s.entry_id = $1 AND s.status = 'open' AND s.id::text <> $2 AND s.suggested_by IS NOT NULL`, id, except)
-	if err != nil {
-		return err
-	}
-	type owner struct{ ID, Name string }
-	owners, err := pgx.CollectRows(rows, pgx.RowToStructByPos[owner])
-	if err != nil {
-		return err
-	}
-	var name string
-	err = tx.QueryRow(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id IS NULL RETURNING name`, id).Scan(&name)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, aboutEntry(id, name), about, detail); err != nil {
-		return err
-	}
-	for _, o := range owners {
-		if err := notify.One(ctx, tx, by, o.ID, notify.Event{
-			Title:  fmt.Sprintf("%s deleted %s", by.Name, o.Name),
-			Detail: "Your suggestion about it went too.",
-			Target: notify.Target{Kind: notify.Context},
-		}); err != nil {
+// Delete deletes an entry for good, with its history and the suggestions about
+// it. Those still waiting are closed when an entry is archived. If this one
+// wasn't, whoever made them is told.
+func (s *Store) Delete(ctx context.Context, by saving, id string) error {
+	return s.locked(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT DISTINCT suggested_by::text FROM context_suggestions
+			WHERE entry_id = $1 AND status = 'open' AND suggested_by IS NOT NULL`, id)
+		if err != nil {
 			return err
 		}
-	}
-	return nil
+		owners, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		var name string
+		err = tx.QueryRow(ctx, `DELETE FROM context_entries WHERE id = $1 AND coalesce(owner_id::text, '') = $2 RETURNING name`, id, by.owner).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil || by.owner != "" {
+			return err
+		}
+		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTENT_DELETED, aboutEntry(id, name), ""); err != nil {
+			return err
+		}
+		for _, owner := range owners {
+			if err := notify.One(ctx, tx, by.actor, owner, notify.Event{
+				Title:  fmt.Sprintf("%s deleted %s", by.actor.Name, name),
+				Detail: "Your suggestion about it went too.",
+				Target: notify.Target{Kind: notify.Context},
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Versions returns an entry's history, the latest first.
 func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app
+		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app, v.approved_app, v.event
 		FROM context_versions v LEFT JOIN users u ON u.id = v.saved_by LEFT JOIN users o ON o.id = v.suggested_by
 		WHERE v.entry_id = $1 ORDER BY v.version DESC`, id)
 	if err != nil {
@@ -675,7 +694,7 @@ func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 			v       Version
 			content []byte
 		)
-		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt, &v.SuggestedBy, &v.App); err != nil {
+		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt, &v.SuggestedBy, &v.App, &v.ApprovedApp, &v.Event); err != nil {
 			return v, err
 		}
 		return v, json.Unmarshal(content, &v.Content)

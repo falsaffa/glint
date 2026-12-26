@@ -48,6 +48,12 @@ const (
 	// ContextServiceUpdateContextProcedure is the fully-qualified name of the ContextService's
 	// UpdateContext RPC.
 	ContextServiceUpdateContextProcedure = "/glint.v1.ContextService/UpdateContext"
+	// ContextServiceArchiveContextProcedure is the fully-qualified name of the ContextService's
+	// ArchiveContext RPC.
+	ContextServiceArchiveContextProcedure = "/glint.v1.ContextService/ArchiveContext"
+	// ContextServiceRestoreContextProcedure is the fully-qualified name of the ContextService's
+	// RestoreContext RPC.
+	ContextServiceRestoreContextProcedure = "/glint.v1.ContextService/RestoreContext"
 	// ContextServiceDeleteContextProcedure is the fully-qualified name of the ContextService's
 	// DeleteContext RPC.
 	ContextServiceDeleteContextProcedure = "/glint.v1.ContextService/DeleteContext"
@@ -84,14 +90,22 @@ type ContextServiceClient interface {
 	// it is, or run the metric with RunMetric. An entry can have none for a
 	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
-	// ListContext returns every entry of the organization's, and the caller's own.
+	// ListContext returns every entry of the organization's, and the caller's own,
+	// with those that were archived apart.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
 	// CreateContext adds an entry to the organization's. For admins.
 	CreateContext(context.Context, *connect.Request[v1.CreateContextRequest]) (*connect.Response[v1.CreateContextResponse], error)
 	// UpdateContext replaces an entry of the organization's. For admins.
 	UpdateContext(context.Context, *connect.Request[v1.UpdateContextRequest]) (*connect.Response[v1.UpdateContextResponse], error)
-	// DeleteContext deletes an entry of the organization's, and its history. For
-	// admins.
+	// ArchiveContext takes an entry out of use, and keeps its history. The
+	// organization's are for admins, and someone's own for them.
+	ArchiveContext(context.Context, *connect.Request[v1.ArchiveContextRequest]) (*connect.Response[v1.ArchiveContextResponse], error)
+	// RestoreContext puts an archived entry back as it was. The organization's are
+	// for admins, and someone's own for them.
+	RestoreContext(context.Context, *connect.Request[v1.RestoreContextRequest]) (*connect.Response[v1.RestoreContextResponse], error)
+	// DeleteContext deletes an entry for good, and its history. The website asks
+	// for it only once an entry is archived. The organization's are for admins,
+	// and someone's own for them.
 	DeleteContext(context.Context, *connect.Request[v1.DeleteContextRequest]) (*connect.Response[v1.DeleteContextResponse], error)
 	// SaveContext adds or changes an entry of the user's own, which only they and
 	// their AI apps use. Use it when the user explains what something means,
@@ -99,16 +113,19 @@ type ContextServiceClient interface {
 	// line what you saved. For the organization's entries, use SuggestContext.
 	// Save definitions, never data: no names, emails, or rows from a database.
 	SaveContext(context.Context, *connect.Request[v1.SaveContextRequest]) (*connect.Response[v1.SaveContextResponse], error)
-	// ForgetContext deletes an entry of the user's own, and its history.
+	// ForgetContext archives an entry of the user's own, so that nothing uses it.
+	// Its history is kept. Only the user can restore it or delete it for good, on
+	// Glint's website, so tell them if they want it gone.
 	ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error)
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
 	// ListMissingContext returns the words that AI apps looked up and the
-	// organization hasn't defined, those that most people looked up first. For
-	// admins.
+	// organization hasn't defined, those that most people looked up first. Ask the
+	// user what each means. To define one, or to add it to another entry's other
+	// names, use SuggestContext, then ApproveSuggestion. For admins.
 	ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error)
-	// DismissMissingWord says that a word needs no definition, so that it isn't
-	// listed again. For admins.
+	// DismissMissingWord says that a word needs no definition, so that it's never
+	// listed again. Only call this once the user has said so. For admins.
 	DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
 	// the table's.
@@ -154,6 +171,18 @@ func NewContextServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ContextServiceUpdateContextProcedure,
 			connect.WithSchema(contextServiceMethods.ByName("UpdateContext")),
+			connect.WithClientOptions(opts...),
+		),
+		archiveContext: connect.NewClient[v1.ArchiveContextRequest, v1.ArchiveContextResponse](
+			httpClient,
+			baseURL+ContextServiceArchiveContextProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("ArchiveContext")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreContext: connect.NewClient[v1.RestoreContextRequest, v1.RestoreContextResponse](
+			httpClient,
+			baseURL+ContextServiceRestoreContextProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("RestoreContext")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteContext: connect.NewClient[v1.DeleteContextRequest, v1.DeleteContextResponse](
@@ -208,6 +237,8 @@ type contextServiceClient struct {
 	listContext         *connect.Client[v1.ListContextRequest, v1.ListContextResponse]
 	createContext       *connect.Client[v1.CreateContextRequest, v1.CreateContextResponse]
 	updateContext       *connect.Client[v1.UpdateContextRequest, v1.UpdateContextResponse]
+	archiveContext      *connect.Client[v1.ArchiveContextRequest, v1.ArchiveContextResponse]
+	restoreContext      *connect.Client[v1.RestoreContextRequest, v1.RestoreContextResponse]
 	deleteContext       *connect.Client[v1.DeleteContextRequest, v1.DeleteContextResponse]
 	saveContext         *connect.Client[v1.SaveContextRequest, v1.SaveContextResponse]
 	forgetContext       *connect.Client[v1.ForgetContextRequest, v1.ForgetContextResponse]
@@ -240,6 +271,16 @@ func (c *contextServiceClient) CreateContext(ctx context.Context, req *connect.R
 // UpdateContext calls glint.v1.ContextService.UpdateContext.
 func (c *contextServiceClient) UpdateContext(ctx context.Context, req *connect.Request[v1.UpdateContextRequest]) (*connect.Response[v1.UpdateContextResponse], error) {
 	return c.updateContext.CallUnary(ctx, req)
+}
+
+// ArchiveContext calls glint.v1.ContextService.ArchiveContext.
+func (c *contextServiceClient) ArchiveContext(ctx context.Context, req *connect.Request[v1.ArchiveContextRequest]) (*connect.Response[v1.ArchiveContextResponse], error) {
+	return c.archiveContext.CallUnary(ctx, req)
+}
+
+// RestoreContext calls glint.v1.ContextService.RestoreContext.
+func (c *contextServiceClient) RestoreContext(ctx context.Context, req *connect.Request[v1.RestoreContextRequest]) (*connect.Response[v1.RestoreContextResponse], error) {
+	return c.restoreContext.CallUnary(ctx, req)
 }
 
 // DeleteContext calls glint.v1.ContextService.DeleteContext.
@@ -290,14 +331,22 @@ type ContextServiceHandler interface {
 	// it is, or run the metric with RunMetric. An entry can have none for a
 	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
-	// ListContext returns every entry of the organization's, and the caller's own.
+	// ListContext returns every entry of the organization's, and the caller's own,
+	// with those that were archived apart.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
 	// CreateContext adds an entry to the organization's. For admins.
 	CreateContext(context.Context, *connect.Request[v1.CreateContextRequest]) (*connect.Response[v1.CreateContextResponse], error)
 	// UpdateContext replaces an entry of the organization's. For admins.
 	UpdateContext(context.Context, *connect.Request[v1.UpdateContextRequest]) (*connect.Response[v1.UpdateContextResponse], error)
-	// DeleteContext deletes an entry of the organization's, and its history. For
-	// admins.
+	// ArchiveContext takes an entry out of use, and keeps its history. The
+	// organization's are for admins, and someone's own for them.
+	ArchiveContext(context.Context, *connect.Request[v1.ArchiveContextRequest]) (*connect.Response[v1.ArchiveContextResponse], error)
+	// RestoreContext puts an archived entry back as it was. The organization's are
+	// for admins, and someone's own for them.
+	RestoreContext(context.Context, *connect.Request[v1.RestoreContextRequest]) (*connect.Response[v1.RestoreContextResponse], error)
+	// DeleteContext deletes an entry for good, and its history. The website asks
+	// for it only once an entry is archived. The organization's are for admins,
+	// and someone's own for them.
 	DeleteContext(context.Context, *connect.Request[v1.DeleteContextRequest]) (*connect.Response[v1.DeleteContextResponse], error)
 	// SaveContext adds or changes an entry of the user's own, which only they and
 	// their AI apps use. Use it when the user explains what something means,
@@ -305,16 +354,19 @@ type ContextServiceHandler interface {
 	// line what you saved. For the organization's entries, use SuggestContext.
 	// Save definitions, never data: no names, emails, or rows from a database.
 	SaveContext(context.Context, *connect.Request[v1.SaveContextRequest]) (*connect.Response[v1.SaveContextResponse], error)
-	// ForgetContext deletes an entry of the user's own, and its history.
+	// ForgetContext archives an entry of the user's own, so that nothing uses it.
+	// Its history is kept. Only the user can restore it or delete it for good, on
+	// Glint's website, so tell them if they want it gone.
 	ForgetContext(context.Context, *connect.Request[v1.ForgetContextRequest]) (*connect.Response[v1.ForgetContextResponse], error)
 	// ListContextVersions returns an entry's history, the latest first.
 	ListContextVersions(context.Context, *connect.Request[v1.ListContextVersionsRequest]) (*connect.Response[v1.ListContextVersionsResponse], error)
 	// ListMissingContext returns the words that AI apps looked up and the
-	// organization hasn't defined, those that most people looked up first. For
-	// admins.
+	// organization hasn't defined, those that most people looked up first. Ask the
+	// user what each means. To define one, or to add it to another entry's other
+	// names, use SuggestContext, then ApproveSuggestion. For admins.
 	ListMissingContext(context.Context, *connect.Request[v1.ListMissingContextRequest]) (*connect.Response[v1.ListMissingContextResponse], error)
-	// DismissMissingWord says that a word needs no definition, so that it isn't
-	// listed again. For admins.
+	// DismissMissingWord says that a word needs no definition, so that it's never
+	// listed again. Only call this once the user has said so. For admins.
 	DismissMissingWord(context.Context, *connect.Request[v1.DismissMissingWordRequest]) (*connect.Response[v1.DismissMissingWordResponse], error)
 	// CountSegment counts the rows that a segment's condition matches, and all of
 	// the table's.
@@ -356,6 +408,18 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 		ContextServiceUpdateContextProcedure,
 		svc.UpdateContext,
 		connect.WithSchema(contextServiceMethods.ByName("UpdateContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contextServiceArchiveContextHandler := connect.NewUnaryHandler(
+		ContextServiceArchiveContextProcedure,
+		svc.ArchiveContext,
+		connect.WithSchema(contextServiceMethods.ByName("ArchiveContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contextServiceRestoreContextHandler := connect.NewUnaryHandler(
+		ContextServiceRestoreContextProcedure,
+		svc.RestoreContext,
+		connect.WithSchema(contextServiceMethods.ByName("RestoreContext")),
 		connect.WithHandlerOptions(opts...),
 	)
 	contextServiceDeleteContextHandler := connect.NewUnaryHandler(
@@ -412,6 +476,10 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 			contextServiceCreateContextHandler.ServeHTTP(w, r)
 		case ContextServiceUpdateContextProcedure:
 			contextServiceUpdateContextHandler.ServeHTTP(w, r)
+		case ContextServiceArchiveContextProcedure:
+			contextServiceArchiveContextHandler.ServeHTTP(w, r)
+		case ContextServiceRestoreContextProcedure:
+			contextServiceRestoreContextHandler.ServeHTTP(w, r)
 		case ContextServiceDeleteContextProcedure:
 			contextServiceDeleteContextHandler.ServeHTTP(w, r)
 		case ContextServiceSaveContextProcedure:
@@ -453,6 +521,14 @@ func (UnimplementedContextServiceHandler) CreateContext(context.Context, *connec
 
 func (UnimplementedContextServiceHandler) UpdateContext(context.Context, *connect.Request[v1.UpdateContextRequest]) (*connect.Response[v1.UpdateContextResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.UpdateContext is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) ArchiveContext(context.Context, *connect.Request[v1.ArchiveContextRequest]) (*connect.Response[v1.ArchiveContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.ArchiveContext is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) RestoreContext(context.Context, *connect.Request[v1.RestoreContextRequest]) (*connect.Response[v1.RestoreContextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.RestoreContext is not implemented"))
 }
 
 func (UnimplementedContextServiceHandler) DeleteContext(context.Context, *connect.Request[v1.DeleteContextRequest]) (*connect.Response[v1.DeleteContextResponse], error) {

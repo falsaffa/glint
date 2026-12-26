@@ -78,7 +78,8 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_CONTEXT,
 		tables: []string{"context_entries"},
 		query: `SELECT id, name, meaning AS description, NULL::uuid AS access_in, NULL::uuid AS folder_id, created_by, updated_at,
-			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, owner_id FROM context_entries`,
+			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, owner_id FROM context_entries
+			WHERE archived_at IS NULL`,
 		everyone: true,
 		owned:    true,
 	},

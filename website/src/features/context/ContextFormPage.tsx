@@ -183,6 +183,9 @@ async function find(id: string, signal: AbortSignal) {
   if (!found) {
     throw new Missing('This entry doesn’t exist any more. Someone may have deleted it.');
   }
+  if (found.archivedAt) {
+    throw new Missing('This entry is archived. Restore it on its page to change it.');
+  }
   const { moreHidden } = found;
   return { found, common: { startsAs: draftFrom(found.entry!), names: namesOf(connections), moreHidden, back: `/context/${id}` } };
 }

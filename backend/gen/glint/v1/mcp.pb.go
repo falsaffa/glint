@@ -28,6 +28,9 @@ const (
 	McpPermission_MCP_PERMISSION_UNSPECIFIED McpPermission = 0
 	// Keeping what the user tells the app about their business and themselves.
 	McpPermission_MCP_PERMISSION_REMEMBER McpPermission = 1
+	// Deciding what the organization's context says for everyone. Only admins can
+	// give it, and it counts only while they're one.
+	McpPermission_MCP_PERMISSION_REVIEW McpPermission = 2
 )
 
 // Enum value maps for McpPermission.
@@ -35,10 +38,12 @@ var (
 	McpPermission_name = map[int32]string{
 		0: "MCP_PERMISSION_UNSPECIFIED",
 		1: "MCP_PERMISSION_REMEMBER",
+		2: "MCP_PERMISSION_REVIEW",
 	}
 	McpPermission_value = map[string]int32{
 		"MCP_PERMISSION_UNSPECIFIED": 0,
 		"MCP_PERMISSION_REMEMBER":    1,
+		"MCP_PERMISSION_REVIEW":      2,
 	}
 )
 
@@ -322,10 +327,11 @@ const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\n" +
 	"permission\x18\x04 \x01(\x0e2\x17.glint.v1.McpPermissionR\n" +
 	"permissionB\b\n" +
-	"\x06access*L\n" +
+	"\x06access*g\n" +
 	"\rMcpPermission\x12\x1e\n" +
 	"\x1aMCP_PERMISSION_UNSPECIFIED\x10\x00\x12\x1b\n" +
-	"\x17MCP_PERMISSION_REMEMBER\x10\x01*7\n" +
+	"\x17MCP_PERMISSION_REMEMBER\x10\x01\x12\x19\n" +
+	"\x15MCP_PERMISSION_REVIEW\x10\x02*7\n" +
 	"\aMcpView\x12\x18\n" +
 	"\x14MCP_VIEW_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eMCP_VIEW_CHART\x10\x01*j\n" +

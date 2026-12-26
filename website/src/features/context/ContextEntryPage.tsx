@@ -22,7 +22,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
-import { ContextStatus, ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
+import { ContextEvent, ContextStatus, ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
 import { CountRows } from './CountRows';
@@ -56,8 +56,8 @@ export function ContextEntryPage() {
   const isAdmin = useRole() === 'admin';
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  /** Goes up to open it again, after it's confirmed. */
+  const [archiving, setArchiving] = useState(false);
+  /** Goes up to open it again, after it's confirmed or restored. */
   const [round, setRound] = useState(0);
   // For the charts' time zones.
 
@@ -103,6 +103,7 @@ export function ContextEntryPage() {
   const personal = isOwn(entry);
   /** Whether the user changes it, rather than suggests a change. */
   const canChange = personal ? entry.mine : isAdmin;
+  const archived = entry.archivedAt !== undefined;
   return (
     <Stack maw={820} mx="auto" gap="lg">
       {/* In a narrow window, the buttons go below. */}
@@ -122,6 +123,11 @@ export function ContextEntryPage() {
                   {statusLabels[entry.status]}
                 </Badge>
               )}
+              {archived && (
+                <Badge variant="outline" color="gray" tt="none">
+                  Archived
+                </Badge>
+              )}
               {entry.changeSuggested && (
                 <Badge variant="outline" tt="none">
                   Change suggested
@@ -136,24 +142,32 @@ export function ContextEntryPage() {
           </div>
         </Group>
         <Group gap="xs" justify="flex-end">
-          {(canChange || !personal) && (
+          {!archived && (canChange || !personal) && (
             <>
-              <Button variant="subtle" color="red" onClick={() => setDeleting(true)}>
-                {canChange ? 'Delete' : 'Suggest removing'}
+              <Button variant="subtle" color="gray" onClick={() => setArchiving(true)}>
+                {canChange ? 'Archive' : 'Suggest archiving'}
               </Button>
               <Button component={Link} to={`/context/${entry.id}/edit`} variant="default">
                 {canChange ? 'Edit' : 'Suggest a change'}
               </Button>
             </>
           )}
-          {personal && !entry.overruledBy && (isAdmin || entry.status === ContextStatus.CONFIRMED) && (
+          {personal && !archived && !entry.overruledBy && (isAdmin || entry.status === ContextStatus.CONFIRMED) && (
             <Button component={Link} to={shareOwnPath(entry.id)} variant="default">
               {isAdmin ? 'Add for everyone' : 'Suggest for everyone'}
             </Button>
           )}
         </Group>
       </Group>
-      {canChange && entry.status === ContextStatus.INFERRED && (
+      {archived && (
+        <Archived
+          entry={entry}
+          through={personal ? versions[0]?.app : versions[0]?.approvedApp}
+          canChange={canChange}
+          onRestored={() => setRound(round + 1)}
+        />
+      )}
+      {canChange && !archived && entry.status === ContextStatus.INFERRED && (
         <Confirm entry={entry} onConfirmed={() => setRound(round + 1)} />
       )}
       {entry.overruledBy && (
@@ -193,8 +207,8 @@ export function ContextEntryPage() {
         </Text>
       )}
       <History versions={versions} personal={personal} />
-      {deleting && canChange && <DeleteDialog entry={entry} onClose={() => setDeleting(false)} />}
-      {deleting && !canChange && <SuggestRemovingDialog entry={entry} onClose={() => setDeleting(false)} />}
+      {archiving && canChange && <ArchiveDialog entry={entry} onClose={() => setArchiving(false)} />}
+      {archiving && !canChange && <SuggestArchivingDialog entry={entry} onClose={() => setArchiving(false)} />}
     </Stack>
   );
 }
@@ -260,15 +274,21 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
   );
 }
 
+/** What a version says when it isn't what it changed. */
+const happened: Partial<Record<ContextEvent, string>> = {
+  [ContextEvent.ARCHIVED]: 'Archived it',
+  [ContextEvent.RESTORED]: 'Restored it',
+};
+
 function History({ versions, personal }: { versions: ContextVersion[]; personal: boolean }) {
   return (
     <Stack gap="sm">
       <Title order={4}>History</Title>
       <Timeline bulletSize={14} lineWidth={2} aria-label="History">
-        {versions.map(({ version, entry, reason, savedBy, savedAt, suggestedBy, app }, i) => {
+        {versions.map(({ version, entry, reason, savedBy, savedAt, suggestedBy, app, approvedApp, event }, i) => {
           const before = versions[i + 1]?.entry;
           return (
-            <Timeline.Item key={String(version)} title={<Text size="sm">{changesFrom(before, entry!)}</Text>}>
+            <Timeline.Item key={String(version)} title={<Text size="sm">{happened[event] ?? changesFrom(before, entry!)}</Text>}>
               {reason && <Text size="sm">“{reason}”</Text>}
               {before && before.meaning !== entry!.meaning && (
                 <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
@@ -279,7 +299,7 @@ function History({ versions, personal }: { versions: ContextVersion[]; personal:
                 {personal
                   ? whose({ suggestedBy: savedBy, app })
                   : suggestedBy || app
-                  ? `Suggested by ${whose({ suggestedBy, app })} · approved by ${savedBy || 'someone who left'}`
+                  ? `Suggested by ${whose({ suggestedBy, app })} · approved by ${whose({ suggestedBy: savedBy || 'someone who left', app: approvedApp })}`
                   : savedBy || 'Someone who left'}{' '}
                 · {writtenDate(savedAt)}
               </Text>
@@ -308,7 +328,7 @@ function Confirm({ entry, onConfirmed }: { entry: ContextEntry; onConfirmed: () 
   return (
     <Alert title="Is this right?">
       <Stack gap="sm" align="flex-start">
-        <Text size="sm">An AI app worked this out from what you said. Confirm it, edit it, or delete it.</Text>
+        <Text size="sm">An AI app worked this out from what you said. Confirm it, edit it, or archive it.</Text>
         {failure && (
           <Text size="sm" c="red">
             {failure}
@@ -353,8 +373,8 @@ function Waiting({ entryId }: { entryId: string }) {
   );
 }
 
-/** Asks admins to delete an entry, for everyone else. */
-function SuggestRemovingDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => void }) {
+/** Asks admins to archive an entry, for everyone else. */
+function SuggestArchivingDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => void }) {
   const navigate = useNavigate();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -370,7 +390,7 @@ function SuggestRemovingDialog({ entry, onClose }: { entry: ContextEntry; onClos
     }
   };
   return (
-    <Modal opened onClose={onClose} title={`Suggest removing ${entry.entry!.name}?`}>
+    <Modal opened onClose={onClose} title={`Suggest archiving ${entry.entry!.name}?`}>
       <Stack>
         <Textarea
           label="Why"
@@ -387,7 +407,7 @@ function SuggestRemovingDialog({ entry, onClose }: { entry: ContextEntry; onClos
             Cancel
           </Button>
           <Button loading={busy} disabled={!reason.trim()} onClick={() => void suggest()}>
-            Suggest removing it
+            Suggest archiving it
           </Button>
         </Group>
       </Stack>
@@ -395,14 +415,65 @@ function SuggestRemovingDialog({ entry, onClose }: { entry: ContextEntry; onClos
   );
 }
 
-function DeleteDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => void }) {
-  const navigate = useNavigate();
+/** Says that an entry is out of use, for whoever opens it from a link, and brings it back. */
+interface ArchivedProps {
+  entry: ContextEntry;
+  /** The AI app it was archived through, if any. */
+  through?: string;
+  canChange: boolean;
+  onRestored: () => void;
+}
+
+function Archived({ entry, through = '', canChange, onRestored }: ArchivedProps) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const remove = async () => {
+  const [deleting, setDeleting] = useState(false);
+  const restore = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await contextClient.restoreContext({ id: entry.id });
+      onRestored();
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setBusy(false);
+    }
+  };
+  return (
+    <Alert color="gray" title={`Archived by ${whose({ suggestedBy: entry.archivedBy || 'someone who left', app: through })} · ${writtenDate(entry.archivedAt)}`}>
+      <Stack gap="sm" align="flex-start">
+        <Text size="sm">AI apps don’t use it, and its name is free for another entry. This is what it said.</Text>
+        {failure && (
+          <Text size="sm" c="red">
+            {failure}
+          </Text>
+        )}
+        {canChange && (
+          <Group gap="xs">
+            <Button size="xs" loading={busy} onClick={() => void restore()}>
+              Restore
+            </Button>
+            <Button size="xs" variant="subtle" color="red" onClick={() => setDeleting(true)}>
+              Delete for good
+            </Button>
+          </Group>
+        )}
+      </Stack>
+      {deleting && <DeleteDialog entry={entry} onClose={() => setDeleting(false)} />}
+    </Alert>
+  );
+}
+
+/** Takes an entry out of use. */
+function ArchiveDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const archive = async () => {
     setBusy(true);
     try {
-      await (isOwn(entry) ? contextClient.forgetContext({ id: entry.id }) : contextClient.deleteContext({ id: entry.id }));
+      await contextClient.archiveContext({ id: entry.id, reason });
       await navigate(listPath(entry));
     } catch (error) {
       setFailure(errorMessage(error));
@@ -410,20 +481,62 @@ function DeleteDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => 
     }
   };
   return (
-    <Modal opened onClose={onClose} title={`Delete ${entry.entry!.name}?`}>
+    <Modal opened onClose={onClose} title={`Archive ${entry.entry!.name}?`}>
       <Stack>
         <Text size="sm">
           {isOwn(entry)
-            ? 'Its history goes too, and your AI apps stop using it.'
-            : 'Its history goes too, and AI apps stop using it. Charts that already follow it don’t change.'}
+            ? 'Your AI apps stop using it. Its history is kept, and you can restore it.'
+            : 'AI apps stop using it. Its history is kept, and you can restore it. Charts that already follow it don’t change.'}
         </Text>
+        <Textarea
+          label="Why"
+          description="Optional. It’s kept in the history"
+          value={reason}
+          onChange={(event) => setReason(event.currentTarget.value)}
+          autosize
+          minRows={2}
+          data-autofocus
+        />
+        {failure && <Alert color="red">{failure}</Alert>}
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={busy} onClick={() => void archive()}>
+            Archive entry
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+/** Deletes an archived entry, which can't be undone. */
+function DeleteDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await contextClient.deleteContext({ id: entry.id });
+      await navigate(listPath(entry));
+    } catch (error) {
+      setFailure(errorMessage(error));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal opened onClose={onClose} title={`Delete ${entry.entry!.name} for good?`}>
+      <Stack>
+        <Text size="sm">Its history goes too, and nobody can bring it back.</Text>
         {failure && <Alert color="red">{failure}</Alert>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
           <Button color="red" loading={busy} onClick={() => void remove()}>
-            Delete entry
+            Delete for good
           </Button>
         </Group>
       </Stack>

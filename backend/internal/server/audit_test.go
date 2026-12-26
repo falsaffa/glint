@@ -471,15 +471,7 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 // The organization's context is recorded, and people's own isn't.
 func recordsContext(t *testing.T, seen map[string]bool) {
 	m := newMCPApp(t)
-	m.join(t, "Ben", "ben@example.com", "editor")
-	benClient := browser(t)
-	m.signIn(t, benClient)
-	ben, err := m.currentUser(t, benClient)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.exec(t, `UPDATE users SET name = 'Ben' WHERE id = $1`, ben.Id)
-	m.exec(t, `UPDATE users SET name = 'Ada' WHERE id <> $1`, ben.Id)
+	benClient := m.adaAndBen(t)
 	m.exec(t, `UPDATE settings SET audit_queries = true`)
 	m.exec(t, `DELETE FROM audit_events`)
 	log := m.follow(seen)
@@ -520,7 +512,11 @@ func recordsContext(t *testing.T, seen map[string]bool) {
 		"Ben: context_suggested context Lost customers [To change it]", "Ada: context_suggestion_declined context Lost customers [Suggested by Ben]",
 		"Ben: context_suggested context Lost customers [To change it]", "Ben: context_suggestion_withdrawn context Lost customers",
 		"Ben: context_suggested context Lost customers [To change it]", "Ada: content_changed context Lost customers [Changed meaning. Suggested by Ben]",
-		"Ben: context_suggested context Lost customers [To remove it]", "Ada: content_deleted context Lost customers [Suggested by Ben]")
+		"Ben: context_suggested context Lost customers [To archive it]", "Ada: content_archived context Lost customers [Suggested by Ben]")
+	must(t, api.RestoreContext, &glintv1.RestoreContextRequest{Id: e.Id})
+	must(t, api.ArchiveContext, &glintv1.ArchiveContextRequest{Id: e.Id, Reason: "Never used"})
+	must(t, api.DeleteContext, &glintv1.DeleteContextRequest{Id: e.Id})
+	log.want(t, "Ada: content_restored context Lost customers", "Ada: content_archived context Lost customers", "Ada: content_deleted context Lost customers")
 
 	// Counting a segment's rows runs SQL that someone wrote.
 	count := &glintv1.CountSegmentRequest{Segment: &glintv1.ContextSegment{ConnectionId: m.connectionID, Table: "public.orders", Condition: "total > 5"}}

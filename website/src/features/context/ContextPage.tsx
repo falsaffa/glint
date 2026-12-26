@@ -1,4 +1,4 @@
-import { Alert, Badge, Box, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Box, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -26,6 +26,7 @@ import {
 import { GuideDialog } from './GuideDialog';
 import { MissingList } from './MissingList';
 import { SuggestionList } from './SuggestionList';
+import { dayOf } from './suggestions';
 
 /**
  * What the organization's words mean, at /context, for everyone. Admins add and
@@ -35,6 +36,7 @@ import { SuggestionList } from './SuggestionList';
 export function ContextPage() {
   const isAdmin = useRole() === 'admin';
   const [entries, setEntries] = useState<ContextSummary[] | null>(null);
+  const [archived, setArchived] = useState<ContextSummary[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [missing, setMissing] = useState<MissingWord[]>([]);
   /** Goes up to load everything again, after a word was dealt with. */
@@ -53,8 +55,9 @@ export function ContextPage() {
       suggestionClient.listSuggestions({}, { signal }),
       isAdmin ? contextClient.listMissingContext({}, { signal }) : null,
     ]).then(
-      ([{ entries, connections }, { suggestions }, missing]) => {
+      ([{ entries, archived, connections }, { suggestions }, missing]) => {
         setEntries(entries);
+        setArchived(archived);
         setNames(namesOf([...connections, ...(missing?.connections ?? [])]));
         setSuggestions(suggestions);
         setMissing(missing?.words ?? []);
@@ -184,6 +187,12 @@ export function ContextPage() {
             )}
             {view === 'organization' && !empty && <EntryList entries={organizations} names={names} text={text} />}
             {view === 'mine' && <Mine entries={mine} names={names} text={text} />}
+            {((view === 'organization' && isAdmin) || view === 'mine') && (
+              <ArchivedList
+                key={view}
+                entries={archived.filter((entry) => isOwn(entry) === (view === 'mine') && hasWords([entry.name, ...entry.otherNames, entry.meaning], text))}
+              />
+            )}
             {view === 'everyones' && isAdmin && <Everyones text={text} />}
             {view === 'missing' && isAdmin && (
               <MissingList
@@ -224,6 +233,47 @@ function Mine({ entries, names, text }: { entries: ContextSummary[]; names: Conn
         <EntryList entries={entries} names={names} text={text} />
       )}
     </>
+  );
+}
+
+/** Entries that were taken out of use, below the rest until someone asks for them. Each opens to be restored. */
+function ArchivedList({ entries }: { entries: ContextSummary[] }) {
+  const [shown, setShown] = useState(false);
+  if (entries.length === 0) {
+    return null;
+  }
+  return (
+    <Stack gap="sm" align="flex-start">
+      <Button variant="subtle" color="gray" size="xs" aria-expanded={shown} onClick={() => setShown(!shown)}>
+        {shown ? 'Hide archived' : `See archived (${entries.length})`}
+      </Button>
+      {shown && (
+        <Paper withBorder radius="md" p={6} w="100%">
+          <Table verticalSpacing="sm" aria-label="Archived">
+            <Table.Tbody>
+              {entries.map((entry) => (
+                <Table.Tr key={entry.id} className="glint-lift-row">
+                  <Table.Td p={0}>
+                    <UnstyledButton component={Link} to={`/context/${entry.id}`} display="block" p="sm">
+                      <Text size="sm" fw={600} style={{ overflowWrap: 'anywhere' }}>
+                        {entry.name}
+                      </Text>
+                      <Text size="sm" lineClamp={2} style={{ overflowWrap: 'anywhere' }}>
+                        {entry.meaning}
+                      </Text>
+                      <Text size="xs" c="dimmed">
+                        {entryTypes[entry.type as EntryType]?.label} · Archived by {entry.archivedBy || 'someone who left'} ·{' '}
+                        {dayOf(entry.archivedAt)}
+                      </Text>
+                    </UnstyledButton>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
+      )}
+    </Stack>
   );
 }
 

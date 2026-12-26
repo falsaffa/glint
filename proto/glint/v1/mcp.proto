@@ -39,6 +39,9 @@ enum McpPermission {
   MCP_PERMISSION_UNSPECIFIED = 0;
   // Keeping what the user tells the app about their business and themselves.
   MCP_PERMISSION_REMEMBER = 1;
+  // Deciding what the organization's context says for everyone. Only admins can
+  // give it, and it counts only while they're one.
+  MCP_PERMISSION_REVIEW = 2;
 }
 
 enum McpView {
