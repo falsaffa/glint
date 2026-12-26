@@ -5,7 +5,7 @@ import type { Block } from '../documentSlice';
 export const rowNode = 'glintRow';
 export const linkNode = 'glintLink';
 
-type Kind = Exclude<Block['kind'], 'text'>;
+type Kind = Exclude<Block['kind'], 'text' | 'table'>;
 
 const newId = () => crypto.randomUUID();
 
@@ -26,6 +26,8 @@ export function blockName(block: Block): string {
       return block.shown.state === 'open' ? block.shown.name : `Link to a ${block.target}`;
     case 'text':
       return 'Text';
+    case 'table':
+      return 'Table';
   }
 }
 

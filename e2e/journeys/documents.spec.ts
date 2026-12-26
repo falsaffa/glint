@@ -209,11 +209,19 @@ test('a document shared on its own opens from Shared with me, and its charts run
 /** A document's blocks as the server has them. */
 async function blocksOf(request: APIRequestContext, id: string) {
   const { document } = await call<{
-    document: { version: string; blocks: { id: string; text?: { markdown: string }; row?: Row; link?: object }[] };
+    document: {
+      version: string;
+      blocks: { id: string; text?: { markdown: string }; row?: Row; link?: object; table?: Table }[];
+    };
   }>(request, 'DocumentService/GetDocument', { id });
   return document;
 }
 type Row = { figures: { chart: { id: string; title: string } }[] };
+type Table = {
+  headerRow?: boolean;
+  headerColumn?: boolean;
+  rows: { cells: { markdown?: string; align?: string }[] }[];
+};
 
 /** Starts writing the open document, once the editor has loaded. */
 async function edit(page: Page) {
@@ -282,9 +290,14 @@ test('a document is written where it reads, nothing moving, and keeps what was w
   await expect(page.getByRole('heading', { name: 'Why', level: 4 })).toBeVisible();
   const saved = await blocksOf(request, document.id);
   expect(saved.blocks[0]!.text!.markdown).toBe(
-    `# What happened\n\nRefunds rose on **December 14**.\n\n## Why\n\nThe *sale* ran **all day**\n\n- [x] Checked the orders\n\n> It was the sale.\n\n${table}`,
+    `# What happened\n\nRefunds rose on **December 14**.\n\n## Why\n\nThe *sale* ran **all day**\n\n- [x] Checked the orders\n\n> It was the sale.`,
   );
-  expect(saved.blocks[1]!.row!.figures[0]!.chart.title).toBe('By month');
+  // A table written in Markdown is kept as a table of its own, which holds more than Markdown can.
+  expect(saved.blocks[1]!.table).toEqual({
+    headerRow: true,
+    rows: [{ cells: [{ markdown: 'Day' }, { markdown: 'Refunds' }] }, { cells: [{ markdown: '14' }, { markdown: '40' }] }],
+  });
+  expect(saved.blocks[2]!.row!.figures[0]!.chart.title).toBe('By month');
 });
 
 test('a table is as wide as the text, read, written, or put in from the toolbar', async ({ page, data, request }) => {
@@ -308,6 +321,133 @@ test('a table is as wide as the text, read, written, or put in from the toolbar'
   await page.getByRole('dialog', { name: 'Table' }).getByRole('button', { name: 'Insert 3 × 2 table' }).click();
   await expect(body.getByRole('table')).toHaveCount(2);
   await expect.poll(() => widthOf(body.getByRole('table').nth(1))).toBeCloseTo(width, 0);
+});
+
+test('a table’s header row and column, and how each cell lines up, are set from its menu, kept, and read as written', async ({
+  page,
+  data,
+  request,
+}) => {
+  const document = await makeDocument(request, data, `Cities ${madeUpWord()}`, { blocks: [text('Intro')] });
+  await page.goto(`/documents/${document.id}`);
+  await edit(page);
+  const body = page.getByRole('textbox', { name: 'Document text' });
+
+  // The slash finds a table by what's typed after it.
+  await page.getByText('Intro', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/tab');
+  const insert = page.getByRole('listbox', { name: 'Insert' });
+  await expect(insert.getByRole('option')).toHaveText(['Table']);
+  await page.keyboard.press('Enter');
+  await expect(insert).toHaveCount(0);
+  await expect(body.getByRole('table')).toHaveCount(1);
+  const cells = ['City', 'Sales', 'Note', 'York', '12', 'wet', 'Leeds', '9', 'dry'];
+  for (const [i, cell] of cells.entries()) {
+    await page.keyboard.type(cell);
+    if (i < cells.length - 1) {
+      await page.keyboard.press('Tab');
+    }
+  }
+  await expect(body).not.toContainText('/tab');
+
+  // A new table has a header row, and its menu adds a header column beside it.
+  const options = page.getByRole('button', { name: 'Table options' });
+  await options.click();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Header row' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Header column' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('menuitemcheckbox', { name: 'Header column' }).click();
+
+  /** Lines up the cell with the text, its column, or its row, from the table's menu. */
+  const align = async (text: string, scope: string, how: string) => {
+    await body.getByText(text, { exact: true }).click();
+    await options.click();
+    // With the keyboard, as the pointer crosses the other ways to align on its way to a choice.
+    await page.getByRole('menuitem', { name: scope }).press('ArrowRight');
+    const choice = page.getByRole('menuitemradio', { name: how });
+    await choice.press('Enter');
+    await expect(choice).toHaveCount(0);
+  };
+  await align('12', 'Align column', 'Right');
+  await align('Leeds', 'Align row', 'Center');
+  await align('wet', 'Align cell', 'Left');
+
+  // Below the table, the slash's arrows choose a quote, then a code block.
+  await page.getByTestId('below-the-text').click();
+  await page.keyboard.type('/');
+  await expect(insert.getByRole('option', { name: 'Table' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(insert.getByRole('option', { name: 'Quote' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Said twice.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/code');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('select 1');
+  await expect(body.locator('blockquote')).toHaveText('Said twice.');
+  await expect(body.locator('pre')).toHaveText('select 1');
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(body).toHaveCount(0);
+  const saved = await blocksOf(request, document.id);
+  expect(saved.blocks.map((b) => Object.keys(b).find((k) => k !== 'id'))).toEqual(['text', 'table', 'text']);
+  expect(saved.blocks[1]!.table).toEqual({
+    headerRow: true,
+    headerColumn: true,
+    rows: [
+      { cells: [{ markdown: 'City' }, { markdown: 'Sales', align: 'TABLE_ALIGN_RIGHT' }, { markdown: 'Note' }] },
+      { cells: [{ markdown: 'York' }, { markdown: '12', align: 'TABLE_ALIGN_RIGHT' }, { markdown: 'wet', align: 'TABLE_ALIGN_LEFT' }] },
+      {
+        cells: [
+          { markdown: 'Leeds', align: 'TABLE_ALIGN_CENTER' },
+          { markdown: '9', align: 'TABLE_ALIGN_CENTER' },
+          { markdown: 'dry', align: 'TABLE_ALIGN_CENTER' },
+        ],
+      },
+    ],
+  });
+  expect(saved.blocks[2]!.text!.markdown).toContain('> Said twice.');
+  expect(saved.blocks[2]!.text!.markdown).toContain('select 1');
+
+  // Read, it's framed, its headers shaded and named for what they head, and each cell lines up as it was set.
+  const table = page.getByRole('table');
+  await expect(table.getByRole('columnheader')).toHaveText(['City', 'Sales', 'Note']);
+  await expect(table.getByRole('rowheader')).toHaveText(['York', 'Leeds']);
+  await expect(table).toHaveCSS('border-top-width', '1px');
+  const shade = (locator: Locator) => locator.evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await shade(table.getByRole('columnheader', { name: 'City' }))).not.toBe(
+    await shade(table.getByRole('cell', { name: '12' })),
+  );
+  expect(await shade(table.getByRole('rowheader', { name: 'York' }))).toBe(
+    await shade(table.getByRole('columnheader', { name: 'City' })),
+  );
+  await expect(table.getByRole('cell', { name: '12' })).toHaveCSS('text-align', 'right');
+  await expect(table.getByRole('rowheader', { name: 'Leeds' })).toHaveCSS('text-align', 'center');
+  await expect(table.getByRole('cell', { name: 'wet' })).toHaveCSS('text-align', 'left');
+
+  // Written again, nothing moves below the text's first line, where an empty description's box comes in.
+  const watched = [page.getByText('Intro', { exact: true }), table.getByText('City'), table.getByText('dry')];
+  const fromIntro = async () => {
+    const [intro, ...rest] = await placesOf(watched);
+    return rest.map((box) => ({ x: box.x - intro!.x, y: box.y - intro!.y }));
+  };
+  const reading = await fromIntro();
+  await edit(page);
+  const editing = await fromIntro();
+  editing.forEach((box, i) => {
+    expect(Math.abs(box.x - reading[i]!.x), `left of ${i}`).toBeLessThan(1);
+    expect(Math.abs(box.y - reading[i]!.y), `top of ${i}`).toBeLessThan(1);
+  });
+  await body.getByText('dry', { exact: true }).click();
+  await options.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Header row' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(body).toHaveCount(0);
+  await expect(table.getByRole('columnheader')).toHaveCount(0);
+  await expect(table.getByRole('rowheader')).toHaveText(['City', 'York', 'Leeds']);
+  expect((await blocksOf(request, document.id)).blocks[1]!.table).toMatchObject({ headerColumn: true });
 });
 
 /** Pastes into what has the keyboard, as copying from another app does. */
@@ -358,18 +498,17 @@ test('rows and link cards are put in, moved, copied, and taken out with the keyb
   await page.goto(`/documents/${document.id}`);
   await edit(page);
 
-  // A slash on an empty line opens the Insert menu there.
+  // A slash on an empty line opens the Insert menu there, and what's typed after it finds what to insert.
   await page.getByText('Last', { exact: true }).click();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/');
-  const linkItem = page.getByRole('menuitem', { name: 'Link to a chart, dashboard, or document…' });
+  const insert = page.getByRole('listbox', { name: 'Insert' });
+  const linkItem = insert.getByRole('option', { name: 'Link to a chart, dashboard, or document…' });
   await expect(linkItem).toBeVisible();
-  // Past the three ways to put in a chart of the document's own.
-  for (let i = 0; i < 4; i++) {
-    await page.keyboard.press('ArrowDown');
-  }
-  await expect(linkItem).toBeFocused();
+  await page.keyboard.type('link');
+  await expect(insert.getByRole('option')).toHaveCount(1);
+  await expect(linkItem).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Link to a chart, dashboard, or document' });
   // The keyboard stays in the dialog once the menu has closed, rather than going back to the text.
@@ -380,7 +519,7 @@ test('rows and link cards are put in, moved, copied, and taken out with the keyb
   await dialog.getByRole('button', { name: new RegExp(name) }).press('Enter');
   const card = page.getByText(name, { exact: true });
   await expect(card).toBeVisible();
-  // The slash went with it.
+  // The slash went with it, and what was typed after it.
   await expect(page.getByRole('textbox', { name: 'Document text' })).not.toContainText('/');
 
   // The row's handle moves it with the arrow keys.
@@ -584,9 +723,9 @@ test('saving asks before overwriting someone else’s changes, leaving asks befo
   await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard changes' }).click();
   await expect(page.getByText('Not kept')).toHaveCount(0);
 
-  // Save as copies it whole, under a new name.
-  await chooseFromMenu(page.getByRole('button', { name: 'More for this document' }), 'Save as…');
-  await page.getByRole('dialog', { name: 'Save as a new document' }).getByRole('button', { name: 'Save' }).click();
+  // Duplicate copies it whole, under a new name.
+  await page.getByRole('button', { name: 'Duplicate…' }).click();
+  await page.getByRole('dialog', { name: 'Duplicate document' }).getByRole('button', { name: 'Duplicate' }).click();
   await expect(page.getByRole('heading', { name: 'Mine, rewritten (copy)', level: 2 })).toBeVisible();
   await expect(page.getByText('Hello.')).toBeVisible();
   expect(page.url()).not.toContain(document.id);

@@ -24,6 +24,7 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 | [Backdrop](backdrop.md) | Trying | The home page has an abstract background: a sea of violet dots that rolls slowly under the greeting, and light that follows the time of day. |
 | [Glow](glow.md) | Trying | A colored light that drifts around the one thing to do on the Context page. |
 | [Type](type.md) | Trying | Inter, served with Glint, with semibold, slightly tight headings and figures that line up. |
+| [Tables in text](tables.md) | Trying | Framed with rounded corners and lines between rows, the header row or column, or both, shaded. |
 
 Status is **Trying** while an idea is in the playground and the app, open to change, and **Decided** once it's settled.
 

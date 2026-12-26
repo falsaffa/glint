@@ -115,3 +115,84 @@ test('a block pasted from anywhere else is only its text', () => {
     'Hello\n\nSales\n\nX',
   ]);
 });
+
+const table = (headerRow: boolean, headerColumn: boolean, rows: string[][]): Block => ({
+  kind: 'table',
+  id: 'tb1',
+  headerRow,
+  headerColumn,
+  rows: rows.map((cells) =>
+    cells.map((c) => {
+      const [markdown, align = ''] = c.split('|');
+      return { markdown: markdown!, align: align as '' | 'left' | 'center' | 'right' };
+    }),
+  ),
+});
+
+test('a table reads into the editor and back unchanged, with its headers and how each cell lines up', () => {
+  const io = markdownIO(editorWith());
+  for (const [headerRow, headerColumn] of [
+    [true, false],
+    [false, true],
+    [true, true],
+    [false, false],
+  ] as const) {
+    const before = [
+      { kind: 'text' as const, id: 't1', markdown: 'Refunds by city.' },
+      table(headerRow, headerColumn, [
+        ['City', 'Refunds|right', 'Why|center'],
+        ['York', '**12**|right', 'After the [flood](https://example.com)'],
+        ['Leeds', '7|right', ''],
+      ]),
+    ];
+    const editor = editorWith(toContent(before, io));
+    expect(editor.getHTML()).toContain('glint-table');
+    expect(fromContent(editor.getJSON(), io, before)).toEqual(before);
+  }
+});
+
+test('a table written in Markdown becomes a block of its own, between the text around it', () => {
+  const io = markdownIO(editorWith());
+  const before: Block[] = [
+    { kind: 'text', id: 't1', markdown: 'Before.\n\n| Day | Refunds |\n| :-- | --: |\n| 14 | 40 |\n\nAfter.' },
+  ];
+  const editor = editorWith(toContent(before, io));
+  const after = fromContent(editor.getJSON(), io, before);
+  expect(after.map((b) => b.kind)).toEqual(['text', 'table', 'text']);
+  expect(after[0]).toEqual({ kind: 'text', id: 't1', markdown: 'Before.' });
+  expect(after[1]).toMatchObject({
+    kind: 'table',
+    headerRow: true,
+    headerColumn: false,
+    rows: [
+      [
+        { markdown: 'Day', align: 'left' },
+        { markdown: 'Refunds', align: 'right' },
+      ],
+      [
+        { markdown: '14', align: 'left' },
+        { markdown: '40', align: 'right' },
+      ],
+    ],
+  });
+});
+
+test('a cell spanning columns is as many cells, and a short row is filled out', () => {
+  const io = markdownIO(editorWith());
+  const editor = editorWith('<table><tr><th colspan="2">Both</th></tr><tr><td>One</td></tr></table>');
+  const [block] = fromContent(editor.getJSON(), io, []);
+  expect(block).toMatchObject({
+    kind: 'table',
+    headerRow: true,
+    rows: [
+      [
+        { markdown: 'Both', align: '' },
+        { markdown: '', align: '' },
+      ],
+      [
+        { markdown: 'One', align: '' },
+        { markdown: '', align: '' },
+      ],
+    ],
+  });
+});

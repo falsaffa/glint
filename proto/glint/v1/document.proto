@@ -115,15 +115,50 @@ message DocumentBlock {
     DocumentText text = 2;
     FigureRow row = 3;
     LinkCard link = 4;
+    DocumentTable table = 5;
   }
 }
 
 // DocumentText is text in a document.
 message DocumentText {
   // GitHub's Markdown, at most 20,000 characters: headings, lists, checklists,
-  // tables, code, quotes, and links. HTML and images aren't shown. "#" is the
-  // largest heading inside the document, one step below its name.
+  // code, quotes, and links. HTML and images aren't shown. "#" is the largest
+  // heading inside the document, one step below its name. A table here always
+  // has one header row and aligns whole columns: write a DocumentTable block
+  // instead for a header column, no header row, or cells aligned on their own.
   string markdown = 1;
+}
+
+// DocumentTable is a table in a document, between its text. Its text counts
+// toward the document's 100,000 characters.
+message DocumentTable {
+  // Whether the first row is a header, drawn shaded.
+  bool header_row = 1;
+  // Whether the first column is a header, drawn shaded. Both can be.
+  bool header_column = 2;
+  // From top to bottom: 1 to 100, each with the same number of cells, 1 to 20.
+  repeated DocumentTableRow rows = 3;
+}
+
+message DocumentTableRow {
+  // From left to right.
+  repeated DocumentTableCell cells = 1;
+}
+
+message DocumentTableCell {
+  // One line of Markdown, at most 2,000 characters: only bold, italic,
+  // strikethrough, code, and links are shown. Empty for an empty cell.
+  string markdown = 1;
+  TableAlign align = 2;
+}
+
+// TableAlign is how a table cell's text lines up.
+enum TableAlign {
+  // As the reader's language starts lines: on the left in English.
+  TABLE_ALIGN_UNSPECIFIED = 0;
+  TABLE_ALIGN_LEFT = 1;
+  TABLE_ALIGN_CENTER = 2;
+  TABLE_ALIGN_RIGHT = 3;
 }
 
 // FigureRow is one or two figures side by side.

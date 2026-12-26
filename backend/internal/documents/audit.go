@@ -67,6 +67,8 @@ func recordChange(ctx context.Context, tx pgx.Tx, before, after Document) error 
 			switch b.Kind {
 			case TextBlock:
 				*side.text = append(*side.text, b.Markdown)
+			case TableBlock:
+				*side.text = append(*side.text, b.Table)
 			case LinkBlock:
 				*side.links = append(*side.links, b.Link)
 			}

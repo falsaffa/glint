@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Box, Button, Card, Group, Loader, Menu, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
+import { Alert, Box, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { documentClient } from '../../api/clients';
 import { BackToFolder } from '../../components/BackLink';
 import { HeaderIconButton } from '../../components/HeaderIconButton';
-import { CogIcon } from '../../components/icons';
+import { CogIcon, DuplicateIcon, PencilIcon } from '../../components/icons';
 import { LeaveGuard } from '../../components/LeaveGuard';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
@@ -41,6 +41,7 @@ import {
   type Block,
   type Document,
 } from './documentSlice';
+import { DocumentTable } from './DocumentTable';
 import { FigureRow, PageContext, rowWidth, textWidth } from './FigureRow';
 import { LinkCard } from './LinkCard';
 import { RunQueue } from './runQueue';
@@ -322,7 +323,7 @@ export function DocumentPage() {
                   Cancel
                 </Button>
                 <Button variant="default" onClick={() => setDialog('copy')}>
-                  Save as…
+                  Duplicate…
                 </Button>
                 <Button loading={saving} onClick={() => void save(true).then(close)}>
                   Save anyway
@@ -331,7 +332,7 @@ export function DocumentPage() {
             </Stack>
           </Modal>
         )}
-        {dialog === 'copy' && <SaveAsDialog document={shown} onClose={close} />}
+        {dialog === 'copy' && <DuplicateDialog document={shown} onClose={close} />}
         {dialog === 'settings' && (
           <SettingsPanel document={shown} editing={draft !== null} canEdit={canEdit} onClose={close} />
         )}
@@ -385,36 +386,22 @@ function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy, onSetti
             </Title>
           )}
         </Group>
-        <Group gap="xs" wrap="nowrap">
+        <Group gap={4} wrap="nowrap">
           <BookmarkButton target={{ kind: 'document', id: d.id, name: d.name }} />
-          <ShareButton item={{ kind: 'document', id: d.id, name: d.name }} />
+          <ShareButton icon item={{ kind: 'document', id: d.id, name: d.name }} />
           <HeaderIconButton label="Settings" icon={CogIcon} onClick={onSettings} />
           {!editing && (
             <>
-              <Tooltip label="You can only read this document." disabled={canEdit}>
-                <Button
-                  onClick={() => canEdit && onEdit()}
-                  data-disabled={!canEdit || undefined}
-                  aria-disabled={!canEdit}
-                  title={canEdit ? 'Edit (E)' : undefined}
-                  aria-keyshortcuts={canEdit ? 'E' : undefined}
-                >
-                  Edit
-                </Button>
-              </Tooltip>
               {/* The Viewer role makes nothing, so it has nothing to copy to. */}
-              {role !== 'viewer' && (
-                <Menu position="bottom-end">
-                  <Menu.Target>
-                    <ActionIcon variant="subtle" color="gray" size="lg" aria-label="More for this document">
-                      ⋯
-                    </ActionIcon>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item onClick={onCopy}>Save as…</Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-              )}
+              {role !== 'viewer' && <HeaderIconButton label="Duplicate…" icon={DuplicateIcon} onClick={onCopy} />}
+              <HeaderIconButton
+                label="Edit"
+                icon={PencilIcon}
+                primary
+                shortcut="E"
+                disabledReason={canEdit ? undefined : 'You can only read this document.'}
+                onClick={onEdit}
+              />
             </>
           )}
         </Group>
@@ -448,34 +435,49 @@ function Header({ document: d, narrow, editing, canEdit, onEdit, onCopy, onSetti
   );
 }
 
-/** The blocks as they read. */
-function Body({ blocks, ...rest }: { blocks: Block[] } & Omit<BlockProps, 'block'>) {
+const inText = (block: Block | undefined) => block?.kind === 'text' || block?.kind === 'table';
+
+/**
+ * The blocks as they read. A table is part of the text around it, so it's as
+ * far from that text as a paragraph is, as in the editor, where it's written
+ * among the text.
+ */
+function Body({ blocks, ...rest }: { blocks: Block[] } & Omit<BlockProps, 'block' | 'mt'>) {
   return (
     <Stack align="center" gap="lg" w="100%">
-      {blocks.map((block) => (
-        <BlockView key={block.id} block={block} {...rest} />
-      ))}
+      {blocks.map((block, i) => {
+        const before = blocks[i - 1];
+        const tight = inText(block) && inText(before) && (block.kind === 'table' || before!.kind === 'table');
+        // As far as one paragraph is from the next, in design/text.css.
+        const mt = tight ? 'calc(12px - var(--mantine-spacing-lg))' : undefined;
+        return <BlockView key={block.id} block={block} mt={mt} {...rest} />;
+      })}
     </Stack>
   );
 }
 
 interface BlockProps {
   block: Block;
+  /** Closer to the block before than blocks are. */
+  mt?: string;
   narrow: boolean;
   onNear: (chartId: string) => void;
   /** Where a chart's title goes, to open it in the chart editor, if it does. */
   opens?: (chartId: string) => string;
 }
 
-function BlockView({ block, narrow, onNear, opens }: BlockProps) {
+function BlockView({ block, mt, narrow, onNear, opens }: BlockProps) {
   if (block.kind === 'text') {
     return (
-      <Box w="100%" maw={textWidth}>
+      <Box w="100%" maw={textWidth} mt={mt}>
         <Suspense fallback={<Loader size="xs" aria-label="Loading text" />}>
           <Markdown text={block.markdown} fullWidthTables />
         </Suspense>
       </Box>
     );
+  }
+  if (block.kind === 'table') {
+    return <DocumentTable block={block} mt={mt} />;
   }
   if (block.kind === 'link') {
     return (
@@ -491,7 +493,7 @@ function BlockView({ block, narrow, onNear, opens }: BlockProps) {
  * Copies the document whole, beside the original unless another folder is
  * chosen: its text, charts, and link cards, but not who it's shared with.
  */
-function SaveAsDialog({ document: d, onClose }: { document: Document; onClose: () => void }) {
+function DuplicateDialog({ document: d, onClose }: { document: Document; onClose: () => void }) {
   const { items } = useFolders();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -500,8 +502,8 @@ function SaveAsDialog({ document: d, onClose }: { document: Document; onClose: (
   }
   return (
     <CreateFolderDialog
-      title="Save as a new document"
-      action="Save"
+      title="Duplicate document"
+      action="Duplicate"
       allowTop={false}
       folders={items}
       // Shared on its own, its folder is hidden, so a copy goes to My Folder.

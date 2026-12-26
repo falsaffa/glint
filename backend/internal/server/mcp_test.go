@@ -435,6 +435,9 @@ func TestAIAppBuildsAChart(t *testing.T) {
 		"name": "Why the North sold more", "tags": []string{"regions"},
 		"blocks": []any{
 			map[string]any{"text": map[string]any{"markdown": "The North **doubled**."}},
+			map[string]any{"table": map[string]any{"header_column": true, "rows": []any{
+				map[string]any{"cells": []any{map[string]any{"markdown": "North"}, map[string]any{"markdown": "**2×**", "align": "TABLE_ALIGN_RIGHT"}}},
+			}}},
 			map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{
 				"title": "Orders", "caption": "Only the North.", "connection_id": m.connectionID,
 				"sql":          "SELECT region, total FROM orders WHERE region = 'South'",
@@ -446,9 +449,13 @@ func TestAIAppBuildsAChart(t *testing.T) {
 	}})["document"].(map[string]any)
 	read := ask(t, ai, "get_document", map[string]any{"id": document["id"]})["document"].(map[string]any)
 	blocks := read["blocks"].([]any)
-	saved := blocks[1].(map[string]any)["row"].(map[string]any)["figures"].([]any)[0].(map[string]any)["chart"].(map[string]any)
+	if got := blocks[1].(map[string]any)["table"].(map[string]any); got["header_column"] != true ||
+		got["rows"].([]any)[0].(map[string]any)["cells"].([]any)[1].(map[string]any)["align"] != "TABLE_ALIGN_RIGHT" {
+		t.Errorf("read back the table %v", got)
+	}
+	saved := blocks[2].(map[string]any)["row"].(map[string]any)["figures"].([]any)[0].(map[string]any)["chart"].(map[string]any)
 	fixed := saved["fixed_values"].([]any)[0].(map[string]any)["value"].(map[string]any)["text"].(map[string]any)["values"].([]any)
-	if len(blocks) != 2 || saved["config"].(map[string]any)["type"] != "pie" || saved["caption"] != "Only the North." || fixed[0] != "North" {
+	if len(blocks) != 3 || saved["config"].(map[string]any)["type"] != "pie" || saved["caption"] != "Only the North." || fixed[0] != "North" {
 		t.Errorf("read back %v", read)
 	}
 	// Its chart runs with the value fixed for it, not the region its SQL was written with.

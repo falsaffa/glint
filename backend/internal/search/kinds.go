@@ -74,13 +74,18 @@ var sources = []source{
 		query: `SELECT id, name, description, folder_id AS access_in, folder_id, created_by, updated_at, '' AS chart_type,
 			ARRAY(SELECT c.title FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
 				WHERE c.document_id = documents.id ORDER BY b.position, c.slot) AS contents,
-			-- Its text, and its charts' captions, from top to bottom.
+			-- Its text, its tables' rows, and its charts' captions, from top to bottom.
 			ARRAY(SELECT t FROM (
 				SELECT b.position, 0 AS slot, b.markdown AS t FROM document_blocks b WHERE b.document_id = documents.id AND b.kind = 'text'
 				UNION ALL
+				SELECT b.position, r.n, (SELECT string_agg(c->>'markdown', ' · ' ORDER BY m)
+					FROM jsonb_array_elements(r.tr->'cells') WITH ORDINALITY x(c, m) WHERE c->>'markdown' <> '')
+				FROM document_blocks b, jsonb_array_elements(b.table_content->'rows') WITH ORDINALITY r(tr, n)
+					WHERE b.document_id = documents.id AND b.kind = 'table'
+				UNION ALL
 				SELECT b.position, c.slot, c.caption FROM document_charts c JOIN document_blocks b ON b.id = c.block_id
 					WHERE c.document_id = documents.id AND c.caption <> ''
-			) parts ORDER BY position, slot) AS texts, tags
+			) parts WHERE t IS NOT NULL ORDER BY position, slot) AS texts, tags
 			FROM documents`,
 		recent: "document_id",
 		shared: access.Document,

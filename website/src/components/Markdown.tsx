@@ -129,20 +129,22 @@ const components: Components = {
   td: ({ style, children }) => <Table.Td style={style}>{children}</Table.Td>,
 };
 
-/** As a document's text has it: each table as wide as the text. */
+/** As a document's text has it: each table as wide as the text, framed, with its header shaded, as design/table.css draws it. */
 const fullWidthComponents: Components = {
   ...components,
   table: ({ children }) => (
-    <Box style={{ overflowX: 'auto' }}>
-      <Table w="100%">{children}</Table>
+    <Box className="glint-table-scroll">
+      <Table w="100%" className="glint-table" withRowBorders={false}>
+        {children}
+      </Table>
     </Box>
   ),
 };
 
 const plugins = [remarkGfm];
 
-/** What a caption may hold: one paragraph, with bold, italic, code, and links. */
-const inlineElements = ['p', 'strong', 'em', 'code', 'a'];
+/** What a caption or a table cell may hold: a line, with bold, italic, strikethrough, code, and links. */
+const inlineElements = ['p', 'strong', 'em', 'del', 'code', 'a'];
 
 const inlineComponents: Components = {
   ...components,
@@ -157,7 +159,8 @@ const inlineComponents: Components = {
 /**
  * Markdown in Glint's own type. It makes React elements, never HTML strings:
  * HTML in the text shows as it was typed, and nothing is loaded from elsewhere.
- * Inline, as for a caption, it keeps only bold, italic, code, and links.
+ * Inline, as for a caption, it keeps only bold, italic, strikethrough, code,
+ * and links.
  * Tables are as wide as their columns, or with fullWidthTables, as wide as
  * the text. It's a fair amount of code, so import it lazily.
  */

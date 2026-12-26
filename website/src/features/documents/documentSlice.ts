@@ -14,6 +14,7 @@ import { FilterValueSchema, type ChartFilter as ChartFilterMessage } from '../..
 import {
   LinkKind,
   LinkState,
+  TableAlign,
   type Document as DocumentMessage,
   type DocumentBlock,
   type DocumentChart as ChartMessage,
@@ -148,8 +149,26 @@ export interface Shown {
   fixedValues: FixedValue[];
 }
 
+/** How a table cell's text lines up. Empty starts it where the reader's language starts lines. */
+export type CellAlign = '' | 'left' | 'center' | 'right';
+
+export interface TableCell {
+  /** One line of inline Markdown. */
+  markdown: string;
+  align: CellAlign;
+}
+
 export type Block =
   | { kind: 'text'; id: string; markdown: string }
+  | {
+      kind: 'table';
+      id: string;
+      /** Whether the first row, or the first column, is a header. Both can be. */
+      headerRow: boolean;
+      headerColumn: boolean;
+      /** From top to bottom, each with as many cells as the others. */
+      rows: TableCell[][];
+    }
   | { kind: 'row'; id: string; height: number; split: number; figures: Figure[] }
   | {
       kind: 'link';
@@ -238,10 +257,36 @@ function chartFromMessage(c: ChartMessage): DocumentChart {
   };
 }
 
+const alignsFromProto: Record<TableAlign, CellAlign> = {
+  [TableAlign.UNSPECIFIED]: '',
+  [TableAlign.LEFT]: 'left',
+  [TableAlign.CENTER]: 'center',
+  [TableAlign.RIGHT]: 'right',
+};
+
+const alignsToProto: Record<CellAlign, TableAlign> = {
+  '': TableAlign.UNSPECIFIED,
+  left: TableAlign.LEFT,
+  center: TableAlign.CENTER,
+  right: TableAlign.RIGHT,
+};
+
 function blockFromMessage(b: DocumentBlock): Block[] {
   switch (b.content.case) {
     case 'text':
       return [{ kind: 'text', id: b.id, markdown: b.content.value.markdown }];
+    case 'table': {
+      const { headerRow, headerColumn, rows } = b.content.value;
+      return [
+        {
+          kind: 'table',
+          id: b.id,
+          headerRow,
+          headerColumn,
+          rows: rows.map((r) => r.cells.map((c) => ({ markdown: c.markdown, align: alignsFromProto[c.align] ?? '' }))),
+        },
+      ];
+    }
     case 'row': {
       const { height, split, figures } = b.content.value;
       return [
@@ -377,6 +422,18 @@ function blockToInput(b: Block) {
   switch (b.kind) {
     case 'text':
       return { id: b.id, content: { case: 'text' as const, value: { markdown: b.markdown } } };
+    case 'table':
+      return {
+        id: b.id,
+        content: {
+          case: 'table' as const,
+          value: {
+            headerRow: b.headerRow,
+            headerColumn: b.headerColumn,
+            rows: b.rows.map((cells) => ({ cells: cells.map((c) => ({ markdown: c.markdown, align: alignsToProto[c.align] })) })),
+          },
+        },
+      };
     case 'row':
       return {
         id: b.id,

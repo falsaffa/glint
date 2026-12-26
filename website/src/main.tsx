@@ -9,6 +9,7 @@ import './design/nav.css';
 import './design/home.css';
 import './design/glow.css';
 import './design/notifications.css';
+import './design/table.css';
 import './design/search.css';
 import './design/text.css';
 

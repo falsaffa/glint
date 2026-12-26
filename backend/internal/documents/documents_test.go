@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -146,6 +147,23 @@ func chart(title, connectionID string) *glintv1.DocumentChart {
 			{Id: textFilter, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
 		},
 	}
+}
+
+// table is a block of rows of cells, each written as "text" or "text|align".
+func table(headerRow, headerColumn bool, rows ...[]string) *glintv1.DocumentBlock {
+	t := &glintv1.DocumentTable{HeaderRow: headerRow, HeaderColumn: headerColumn}
+	aligns := map[string]glintv1.TableAlign{
+		"left": glintv1.TableAlign_TABLE_ALIGN_LEFT, "center": glintv1.TableAlign_TABLE_ALIGN_CENTER, "right": glintv1.TableAlign_TABLE_ALIGN_RIGHT,
+	}
+	for _, r := range rows {
+		row := &glintv1.DocumentTableRow{}
+		for _, c := range r {
+			markdown, align, _ := strings.Cut(c, "|")
+			row.Cells = append(row.Cells, &glintv1.DocumentTableCell{Markdown: markdown, Align: aligns[align]})
+		}
+		t.Rows = append(t.Rows, row)
+	}
+	return &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Table{Table: t}}
 }
 
 func row(list ...*glintv1.DocumentChart) *glintv1.DocumentBlock {
@@ -824,5 +842,77 @@ func TestAnAppIsShownADocumentChart(t *testing.T) {
 	}
 	if len(f.runner.ran) != before {
 		t.Error("a chart ran for someone who can't open its document")
+	}
+}
+
+func TestTablesKeepTheirHeadersAndHowEachCellLinesUp(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(t, "ada", auth.RoleAdmin)
+	mine := f.myFolder(t, ctx)
+	refunds := table(false, true,
+		[]string{"York", "**12**|right", "after the flood|center"},
+		[]string{"Leeds", "7|right", ""},
+	)
+	d := f.create(t, ctx, mine, &glintv1.DocumentInput{Name: "Refunds by city", Blocks: []*glintv1.DocumentBlock{text("Where they rose."), refunds}})
+	got, err := f.get(ctx, d.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := got.Blocks[1].GetTable()
+	if kept == nil || kept.HeaderRow || !kept.HeaderColumn || len(kept.Rows) != 2 || len(kept.Rows[0].Cells) != 3 ||
+		kept.Rows[0].Cells[1].Markdown != "**12**" || kept.Rows[0].Cells[1].Align != glintv1.TableAlign_TABLE_ALIGN_RIGHT ||
+		kept.Rows[0].Cells[2].Align != glintv1.TableAlign_TABLE_ALIGN_CENTER || kept.Rows[1].Cells[0].Align != glintv1.TableAlign_TABLE_ALIGN_UNSPECIFIED ||
+		kept.Rows[1].Cells[2].Markdown != "" {
+		t.Errorf("read back %v", got.Blocks[1])
+	}
+
+	// Saved again, it keeps its id, and a header row can be turned on beside the column.
+	kept.HeaderRow = true
+	updated, err := f.update(ctx, got, &glintv1.DocumentInput{Name: got.Name, Blocks: got.Blocks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Blocks[1].Id != got.Blocks[1].Id || !updated.Blocks[1].GetTable().HeaderRow || !updated.Blocks[1].GetTable().HeaderColumn {
+		t.Errorf("after saving again %v", updated.Blocks[1])
+	}
+
+	// Search finds a document by what's in its tables, and shows the row that matched.
+	found, err := f.search.Search(ctx, connect.NewRequest(&glintv1.SearchRequest{Query: "flood"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Msg.Results) != 1 || found.Msg.Results[0].TextMatch != "York · 12 · after the flood" {
+		t.Errorf("searching a table found %v", found.Msg.Results)
+	}
+
+	save := func(blocks ...*glintv1.DocumentBlock) error {
+		_, err := f.CreateDocument(ctx, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: mine, Input: &glintv1.DocumentInput{Name: "Notes", Blocks: blocks}}))
+		return err
+	}
+	wide := make([]string, 21)
+	tall := make([][]string, 101)
+	for i := range tall {
+		tall[i] = []string{"a"}
+	}
+	badAlign := table(false, false, []string{"a"})
+	badAlign.GetTable().Rows[0].Cells[0].Align = 9
+	for name, block := range map[string]*glintv1.DocumentBlock{
+		"no rows":                     table(true, false),
+		"a row with no cells":         table(true, false, []string{}),
+		"rows of different lengths":   table(true, false, []string{"a", "b"}, []string{"c"}),
+		"21 columns":                  table(true, false, wide),
+		"101 rows":                    table(true, false, tall...),
+		"a cell of two lines":         table(true, false, []string{"one\ntwo"}),
+		"a cell over 2,000":           table(true, false, []string{strings.Repeat("a", 2_001)}),
+		"an alignment Glint has none": badAlign,
+	} {
+		if err := save(block); code(err) != connect.CodeInvalidArgument {
+			t.Errorf("a table with %s gave %v", name, err)
+		}
+	}
+	// Its text counts toward the document's.
+	full := table(false, false, slices.Repeat([]string{strings.Repeat("a", 2_000)}, 20))
+	if err := save(text(strings.Repeat("b", 20_000)), text(strings.Repeat("b", 20_000)), text(strings.Repeat("b", 20_000)), full, text("c")); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("100,001 characters gave %v", err)
 	}
 }

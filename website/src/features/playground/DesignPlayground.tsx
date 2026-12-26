@@ -34,6 +34,8 @@ import { Glow } from '../../components/Glow';
 import { SearchIcon } from '../../components/icons';
 import { ToggleIconButton } from '../../components/ToggleIconButton';
 import { Brand, Mark } from '../../design/brand';
+import { DocumentTable } from '../documents/DocumentTable';
+import type { Block } from '../documents/documentSlice';
 import { ClearHalf } from '../filters/ClearHalf';
 import { Backdrop } from '../home/Backdrop';
 import { greeting, sayings, type TimeOfDay } from '../home/greetings';
@@ -277,8 +279,38 @@ function Foundations() {
           <Markdown text={markdownSample} />
         </Box>
       </Section>
+
+      <Section
+        title="Tables in text"
+        intro="Framed, with a line between rows, and the header row, the header column, or both, shaded. Each cell lines up as it was written. Markdown’s tables have a header row alone; a document’s can have either."
+      >
+        <SimpleGrid cols={{ base: 1, md: 2 }} maw={1040}>
+          <DocumentTable block={tableSample(true, false)} />
+          <DocumentTable block={tableSample(true, true)} />
+          <DocumentTable block={tableSample(false, true)} />
+          <DocumentTable block={tableSample(false, false)} />
+        </SimpleGrid>
+      </Section>
     </Stack>
   );
+}
+
+/** A document's table, with or without its headers, for the table section. */
+function tableSample(headerRow: boolean, headerColumn: boolean): Extract<Block, { kind: 'table' }> {
+  const rows: [string, string, string][] = [
+    ['Store', 'Target', 'Sales'],
+    ['Leeds', '40,000', '46,200'],
+    ['York', '25,000', '24,100'],
+  ];
+  return {
+    kind: 'table',
+    id: `${headerRow}-${headerColumn}`,
+    headerRow,
+    headerColumn,
+    rows: rows.map((cells) =>
+      cells.map((markdown, i) => ({ markdown, align: i === 0 ? ('' as const) : ('right' as const) })),
+    ),
+  };
 }
 
 function Section({ title, children, intro }: { title: string; intro: ReactNode; children: ReactNode }) {

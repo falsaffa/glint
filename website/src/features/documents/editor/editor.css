@@ -155,19 +155,12 @@
   border-top-color: var(--mantine-color-dark-4);
 }
 
-/* As Table: as wide as the text, with lines between rows. */
-:where([data-mantine-color-scheme='light']) .glint-document-text {
-  --rte-table-border-color: var(--mantine-color-gray-3);
-}
-:where([data-mantine-color-scheme='dark']) .glint-document-text {
-  --rte-table-border-color: var(--mantine-color-dark-4);
-}
+/* As a table reads, in design/table.css, which draws its frame, lines, and shading: here only how wide it is, and its text. */
 .glint-document-editor .glint-document-text .tableWrapper:not(:where(.glint-block *)) {
   margin-bottom: 0;
   overflow-x: auto;
 }
 .glint-document-editor .glint-document-text table:not(:where(.glint-block *)) {
-  border-collapse: collapse;
   width: 100%;
   table-layout: auto;
   overflow: visible;
@@ -179,14 +172,6 @@
   position: relative;
   min-width: 1em;
   padding: calc(0.4375rem * var(--mantine-scale)) var(--mantine-spacing-xs);
-  border: 0;
-  text-align: start;
-}
-.glint-document-editor .glint-document-text tr:not(:where(.glint-block *)) {
-  border-bottom: 1px solid var(--rte-table-border-color);
-}
-.glint-document-editor .glint-document-text tr:last-child:not(:where(.glint-block *)) {
-  border-bottom: 0;
 }
 .glint-document-editor .glint-document-text :is(th, td) p:not(:where(.glint-block *)) {
   font-size: inherit;

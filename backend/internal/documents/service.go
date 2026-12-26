@@ -56,6 +56,8 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 		switch b.Kind {
 		case TextBlock:
 			block.Content = &glintv1.DocumentBlock_Text{Text: &glintv1.DocumentText{Markdown: b.Markdown}}
+		case TableBlock:
+			block.Content = &glintv1.DocumentBlock_Table{Table: tableToProto(b.Table)}
 		case LinkBlock:
 			t := targets[b.ID]
 			block.Content = &glintv1.DocumentBlock_Link{Link: &glintv1.LinkCard{
@@ -79,6 +81,24 @@ func toProto(d Document, targets map[string]Target) *glintv1.Document {
 			block.Content = &glintv1.DocumentBlock_Row{Row: row}
 		}
 		out.Blocks = append(out.Blocks, block)
+	}
+	return out
+}
+
+var alignsToProto = map[string]glintv1.TableAlign{
+	AlignLeft:   glintv1.TableAlign_TABLE_ALIGN_LEFT,
+	AlignCenter: glintv1.TableAlign_TABLE_ALIGN_CENTER,
+	AlignRight:  glintv1.TableAlign_TABLE_ALIGN_RIGHT,
+}
+
+func tableToProto(t Table) *glintv1.DocumentTable {
+	out := &glintv1.DocumentTable{HeaderRow: t.HeaderRow, HeaderColumn: t.HeaderColumn}
+	for _, r := range t.Rows {
+		row := &glintv1.DocumentTableRow{}
+		for _, c := range r.Cells {
+			row.Cells = append(row.Cells, &glintv1.DocumentTableCell{Markdown: c.Markdown, Align: alignsToProto[c.Align]})
+		}
+		out.Rows = append(out.Rows, row)
 	}
 	return out
 }

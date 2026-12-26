@@ -35,6 +35,9 @@ const (
 	MinSplit, MaxSplit = 3, 9
 	// MaxFigures is the most a row holds.
 	MaxFigures = 2
+	// MaxTableRows and MaxTableColumns are the most rows and columns a table
+	// has, and MaxCell how many characters each of its cells can hold.
+	MaxTableRows, MaxTableColumns, MaxCell = 100, 20, 2_000
 )
 
 // checkInput tidies and checks what a user wants to save.
@@ -87,6 +90,15 @@ func checkInput(in *glintv1.DocumentInput) (Input, error) {
 				return Input{}, invalid(fmt.Sprintf("A document can hold at most %d characters of text.", MaxText))
 			}
 			block.Kind, block.Markdown = TextBlock, markdown
+		case *glintv1.DocumentBlock_Table:
+			table, n, err := checkTable(content.Table)
+			if err != nil {
+				return Input{}, err
+			}
+			if text += n; text > MaxText {
+				return Input{}, invalid(fmt.Sprintf("A document can hold at most %d characters of text.", MaxText))
+			}
+			block.Kind, block.Table = TableBlock, table
 		case *glintv1.DocumentBlock_Link:
 			link, err := checkLink(content.Link)
 			if err != nil {
@@ -103,7 +115,7 @@ func checkInput(in *glintv1.DocumentInput) (Input, error) {
 			}
 			block.Kind, block.Row = RowBlock, row
 		default:
-			return Input{}, invalid("Each block needs text, a row, or a link card.")
+			return Input{}, invalid("Each block needs text, a table, a row, or a link card.")
 		}
 		out.Blocks = append(out.Blocks, block)
 	}
@@ -170,6 +182,57 @@ func checkLink(l *glintv1.LinkCard) (Link, error) {
 		fixed = append(fixed, FixedValue{FilterID: v.FilterId, Value: data})
 	}
 	return Link{Kind: kind, TargetID: l.TargetId, FixedValues: fixed}, nil
+}
+
+var alignsFromProto = map[glintv1.TableAlign]string{
+	glintv1.TableAlign_TABLE_ALIGN_UNSPECIFIED: "",
+	glintv1.TableAlign_TABLE_ALIGN_LEFT:        AlignLeft,
+	glintv1.TableAlign_TABLE_ALIGN_CENTER:      AlignCenter,
+	glintv1.TableAlign_TABLE_ALIGN_RIGHT:       AlignRight,
+}
+
+// checkTable checks a table, and says how many characters of text it holds.
+// Every row has as many cells as the first.
+func checkTable(t *glintv1.DocumentTable) (Table, int, error) {
+	rows := t.GetRows()
+	switch {
+	case len(rows) == 0:
+		return Table{}, 0, invalid("A table needs at least one row.")
+	case len(rows) > MaxTableRows:
+		return Table{}, 0, invalid(fmt.Sprintf("A table can have at most %d rows.", MaxTableRows))
+	}
+	columns := len(rows[0].GetCells())
+	switch {
+	case columns == 0:
+		return Table{}, 0, invalid("A table needs at least one column.")
+	case columns > MaxTableColumns:
+		return Table{}, 0, invalid(fmt.Sprintf("A table can have at most %d columns.", MaxTableColumns))
+	}
+	out := Table{HeaderRow: t.HeaderRow, HeaderColumn: t.HeaderColumn}
+	text := 0
+	for _, r := range rows {
+		if len(r.GetCells()) != columns {
+			return Table{}, 0, invalid("Each of a table's rows needs as many cells as the others.")
+		}
+		row := TableRow{}
+		for _, c := range r.Cells {
+			align, ok := alignsFromProto[c.GetAlign()]
+			switch {
+			case !ok:
+				return Table{}, 0, invalid("Line a table cell up on the left, in the center, or on the right.")
+			case strings.ContainsFunc(c.GetMarkdown(), unicode.IsControl):
+				return Table{}, 0, invalid("A table cell holds one line of text, without control characters.")
+			}
+			n := utf8.RuneCountInString(c.GetMarkdown())
+			if n > MaxCell {
+				return Table{}, 0, invalid(fmt.Sprintf("A table cell can hold at most %d characters.", MaxCell))
+			}
+			text += n
+			row.Cells = append(row.Cells, TableCell{Markdown: c.GetMarkdown(), Align: align})
+		}
+		out.Rows = append(out.Rows, row)
+	}
+	return out, text, nil
 }
 
 func checkRow(r *glintv1.FigureRow, chartIDs map[string]bool) (Row, error) {

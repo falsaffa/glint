@@ -31,6 +31,8 @@ import { textExtensions } from './extensions';
 import { GlintItems, targetKinds } from './GlintItems';
 import { LinkControl } from './LinkControl';
 import { LinkNode, RowNode } from './nodes';
+import { SlashMenu, slashKeyDown, slashQuery, type SlashChoice } from './SlashMenu';
+import { TableMenu } from './TableMenu';
 import {
   addBeside,
   chartCount,
@@ -88,13 +90,15 @@ const slashTyped = 'glint-slash';
 const markdownPattern = /^(#{1,6}\s|\s*[-*+]\s|\s*\d+[.)]\s|>\s|\|.*\||```)|\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)/m;
 
 /**
- * A slash typed on an empty line opens the Insert menu there, and Alt with an
- * arrow moves the selected block. Markdown pasted as plain text is read as
+ * A slash typed on an empty line opens the slash menu there, which takes the
+ * keys it needs first, and Alt with an arrow moves the selected block. Markdown pasted as plain text is read as
  * Markdown, so it keeps its headings, lists, and links; other text and HTML
  * paste as ProseMirror has them, keeping only what the document can hold.
  */
 const BlockKeys = Extension.create({
   name: 'glintBlockKeys',
+  // Before the editor's own keys, so that Enter in the slash menu chooses rather than starting a line.
+  priority: 1000,
   addKeyboardShortcuts() {
     return {
       'Alt-ArrowUp': () => moveSelected(this.editor, -1),
@@ -110,11 +114,12 @@ const BlockKeys = Extension.create({
             const emptyLine =
               $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
             if (text === '/' && emptyLine) {
-              // Once the slash is in, so that choosing from the menu can take it out.
+              // Once the slash is in, so that the menu can read what's typed after it.
               setTimeout(() => view.dom.dispatchEvent(new CustomEvent(slashTyped, { detail: from, bubbles: true })));
             }
             return false;
           },
+          handleKeyDown: (_view, event) => slashKeyDown(this.editor, event),
           handlePaste: (view, event) => {
             const data = event.clipboardData;
             const text = data?.getData('text/plain') ?? '';
@@ -147,8 +152,8 @@ interface Line {
   height: number;
 }
 
-function lineAt(editor: Editor | null): Line | null {
-  const pos = editor && emptyLineAt(editor);
+function lineAt(editor: Editor | null, at: number | null = editor && emptyLineAt(editor)): Line | null {
+  const pos = at;
   const dom = pos === null || !editor ? null : editor.view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) {
     return null;
@@ -178,8 +183,10 @@ interface Props {
 export default function DocumentEditor({ documentId, blocks, onWritten, actions }: Props) {
   const before = useRef(blocks);
   const [content] = useState(() => startingContent(blocks));
-  /** The Insert menu, open at a line, and where the slash that opened it is, if one did. */
-  const [inserting, setInserting] = useState<(Line & { slash: number | null }) | null>(null);
+  /** The Insert menu, open at a line. */
+  const [inserting, setInserting] = useState<Line | null>(null);
+  /** The slash menu, open under the line the slash was typed on, and where the slash is. */
+  const [slashing, setSlashing] = useState<(Line & { slash: number }) | null>(null);
   /** Choosing what a new link card goes to, and the slash to take out when it's added. */
   const [linking, setLinking] = useState<{ slash: number | null } | null>(null);
   /** Choosing a chart to copy in, beside the one in a row or at the cursor, and the slash to take out. */
@@ -246,17 +253,36 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
 
   const line = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? lineAt(e) : null) });
   const inTable = useEditorState({ editor, selector: ({ editor: e }) => e?.isActive('table') ?? false });
+  const room = useEditorState({ editor, selector: ({ editor: e }) => !!e && chartCount(e) < maxCharts });
+
+  /** What's typed after the slash, or null once the cursor has left it and the menu closes. */
+  const slashed = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e && slashing ? slashQuery(e, slashing.slash) : null),
+  });
 
   useEffect(() => {
     const where = page.current;
     const open = (event: Event) => {
-      const at = lineAt(editor);
+      const slash = (event as CustomEvent<number>).detail;
+      // The slash's own line, which can already hold what was typed after it.
+      const at = editor && slashQuery(editor, slash) !== null ? lineAt(editor, editor.state.doc.resolve(slash).before()) : null;
       if (at) {
-        setInserting({ ...at, slash: (event as CustomEvent<number>).detail });
+        setInserting(null);
+        setSlashing({ ...at, slash });
       }
     };
+    const close = () => setSlashing(null);
+    // Once the cursor leaves what's typed after the slash, or the slash goes.
+    const moved = () => setSlashing((s) => (s && editor && slashQuery(editor, s.slash) === null ? null : s));
     where?.addEventListener(slashTyped, open);
-    return () => where?.removeEventListener(slashTyped, open);
+    editor?.on('blur', close);
+    editor?.on('transaction', moved);
+    return () => {
+      where?.removeEventListener(slashTyped, open);
+      editor?.off('blur', close);
+      editor?.off('transaction', moved);
+    };
   }, [editor]);
 
   /**
@@ -314,7 +340,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
     return null;
   };
 
-  const plus = inserting ?? (line && line.left >= plusRoom ? line : null);
+  const plus = inserting ?? (line && line.left >= plusRoom && !slashing ? line : null);
 
   return (
     <ChartActionsContext value={charts}>
@@ -366,15 +392,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                 <RichTextEditor.TableInsert />
                 <RichTextEditor.Hr />
               </RichTextEditor.ControlsGroup>
-              {inTable && (
-                <RichTextEditor.ControlsGroup>
-                  <RichTextEditor.TableRowAfter />
-                  <RichTextEditor.TableColumnAfter />
-                  <RichTextEditor.TableRowDelete />
-                  <RichTextEditor.TableColumnDelete />
-                  <RichTextEditor.TableDelete />
-                </RichTextEditor.ControlsGroup>
-              )}
+              {inTable && editor && <TableMenu editor={editor} />}
               <RichTextEditor.ControlsGroup>
                 <RichTextEditor.Undo />
                 <RichTextEditor.Redo />
@@ -388,7 +406,6 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                 <Menu.Dropdown>
                   <InsertItems
                     charts={charts}
-                    slash={null}
                     onLinkCard={() => {
                       openingDialog();
                       setLinking({ slash: null });
@@ -433,7 +450,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                 left={plus.left - plusRoom}
                 // Choosing it mustn't take the cursor off the line.
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => (inserting ? closeInsert() : setInserting({ ...plus, slash: null }))}
+                onClick={() => (inserting ? closeInsert() : setInserting(plus))}
               >
                 +
               </ActionIcon>
@@ -441,16 +458,40 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             <Menu.Dropdown>
               <InsertItems
                 charts={charts}
-                slash={inserting?.slash ?? null}
+                editor={editor}
                 onChosen={() => setInserting(null)}
                 onLinkCard={() => {
                   openingDialog();
-                  setLinking({ slash: inserting?.slash ?? null });
+                  setLinking({ slash: null });
                   setInserting(null);
                 }}
               />
             </Menu.Dropdown>
           </Menu>
+        )}
+        {editor && slashing && slashed !== null && (
+          <SlashMenu
+            editor={editor}
+            slash={slashing.slash}
+            query={slashed}
+            choices={slashChoices(room)}
+            onChoose={(id) => {
+              const text = textInserts.find((t) => t.id === id);
+              if (text) {
+                text.put(editor);
+              } else if (id === 'new-chart') {
+                charts.newChart(null);
+              } else if (id === 'copy-chart' || id === 'copy-dashboard-chart') {
+                charts.copyChart(id === 'copy-chart' ? 'chart' : 'dashboard', null);
+              } else if (id === 'link') {
+                openingDialog();
+                setLinking({ slash: null });
+              }
+            }}
+            top={slashing.top + slashing.height + 4}
+            left={slashing.left}
+            onClose={() => setSlashing(null)}
+          />
         )}
       </Box>
       {copying && (
@@ -481,20 +522,61 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   );
 }
 
+/** Text of a kind the slash menu and the Insert menu at a line put in, as the toolbar does. */
+const textInserts: { id: string; label: string; words: string; put: (editor: Editor) => void }[] = [
+  {
+    id: 'table',
+    label: 'Table',
+    words: 'grid rows columns',
+    put: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  },
+  { id: 'quote', label: 'Quote', words: 'blockquote', put: (e) => e.chain().focus().toggleBlockquote().run() },
+  {
+    id: 'code-block',
+    label: 'Code block',
+    words: 'sql snippet',
+    put: (e) => e.chain().focus().toggleCodeBlock().run(),
+  },
+];
+
+/** What the slash menu offers, with room or not for another chart. */
+function slashChoices(room: boolean): SlashChoice[] {
+  const chart = 'Chart, the document’s own copy';
+  return [
+    ...textInserts.map(({ id, label, words }) => ({ id, label, words, group: 'Text' })),
+    ...(room
+      ? [
+          { id: 'new-chart', label: 'New chart', group: chart },
+          { id: 'copy-chart', label: 'Copy a saved chart…', group: chart },
+          { id: 'copy-dashboard-chart', label: 'Copy a chart from a dashboard…', group: chart },
+        ]
+      : [
+          {
+            id: 'no-room',
+            label: 'New chart',
+            words: 'copy saved dashboard',
+            group: chart,
+            disabledReason: `A document holds at most ${maxCharts} charts`,
+          },
+        ]),
+    { id: 'link', label: 'Link to a chart, dashboard, or document…', words: 'card', group: 'Link, shown as it is elsewhere' },
+  ];
+}
+
 /**
  * What the Insert menu puts in a document: a chart of its own, new or copied,
- * or a link to something kept elsewhere. Each says which it makes. Images come
- * with their own step.
+ * or a link to something kept elsewhere, and at a line also a table, a quote,
+ * or a code block. Each says which it makes. Images come with their own step.
  */
 function InsertItems({
   charts: actions,
-  slash,
+  editor,
   onChosen,
   onLinkCard,
 }: {
   charts: ChartActions;
-  /** The slash typed to open the menu, to take out with what's put in. */
-  slash: number | null;
+  /** At a line, the editor to put text in. */
+  editor?: Editor | null;
   /** Called first, when an item is chosen. */
   onChosen?: () => void;
   onLinkCard: () => void;
@@ -506,12 +588,23 @@ function InsertItems({
   };
   return (
     <>
+      {editor && (
+        <>
+          <Menu.Label>Text</Menu.Label>
+          {textInserts.map((t) => (
+            <Menu.Item key={t.id} onClick={pick(() => t.put(editor))}>
+              {t.label}
+            </Menu.Item>
+          ))}
+          <Menu.Divider />
+        </>
+      )}
       <Menu.Label>Chart, the document’s own copy</Menu.Label>
       {room ? (
         <>
-          <Menu.Item onClick={pick(() => actions.newChart(null, slash))}>New chart</Menu.Item>
-          <Menu.Item onClick={pick(() => actions.copyChart('chart', null, slash))}>Copy a saved chart…</Menu.Item>
-          <Menu.Item onClick={pick(() => actions.copyChart('dashboard', null, slash))}>
+          <Menu.Item onClick={pick(() => actions.newChart(null))}>New chart</Menu.Item>
+          <Menu.Item onClick={pick(() => actions.copyChart('chart', null))}>Copy a saved chart…</Menu.Item>
+          <Menu.Item onClick={pick(() => actions.copyChart('dashboard', null))}>
             Copy a chart from a dashboard…
           </Menu.Item>
         </>

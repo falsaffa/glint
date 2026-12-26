@@ -372,7 +372,7 @@ test('a reader who can’t edit is told why', async () => {
   expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
 });
 
-test('Save as copies the document whole, under a new name', async () => {
+test('Duplicate copies the document whole, under a new name', async () => {
   api.listFolders.mockResolvedValue({
     folders: [{ id: 'f', name: 'Finance', parentId: '', access: FolderAccess.EDITOR }],
   });
@@ -380,10 +380,9 @@ test('Save as copies the document whole, under a new name', async () => {
   api.getDocument.mockResolvedValue({ document: document(blocks) });
   api.createDocument.mockResolvedValue({ document: document(blocks, { id: 'd2', name: 'Why refunds rose (copy)' }) });
   const { router } = open();
-  fireEvent.click(await screen.findByRole('button', { name: 'More for this document' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as…' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Save as a new document' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Duplicate…' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Duplicate document' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/documents/d2'));
   expect(api.createDocument.mock.calls[0]![0]).toMatchObject({
     folderId: 'f',

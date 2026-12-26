@@ -22,6 +22,60 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// TableAlign is how a table cell's text lines up.
+type TableAlign int32
+
+const (
+	// As the reader's language starts lines: on the left in English.
+	TableAlign_TABLE_ALIGN_UNSPECIFIED TableAlign = 0
+	TableAlign_TABLE_ALIGN_LEFT        TableAlign = 1
+	TableAlign_TABLE_ALIGN_CENTER      TableAlign = 2
+	TableAlign_TABLE_ALIGN_RIGHT       TableAlign = 3
+)
+
+// Enum value maps for TableAlign.
+var (
+	TableAlign_name = map[int32]string{
+		0: "TABLE_ALIGN_UNSPECIFIED",
+		1: "TABLE_ALIGN_LEFT",
+		2: "TABLE_ALIGN_CENTER",
+		3: "TABLE_ALIGN_RIGHT",
+	}
+	TableAlign_value = map[string]int32{
+		"TABLE_ALIGN_UNSPECIFIED": 0,
+		"TABLE_ALIGN_LEFT":        1,
+		"TABLE_ALIGN_CENTER":      2,
+		"TABLE_ALIGN_RIGHT":       3,
+	}
+)
+
+func (x TableAlign) Enum() *TableAlign {
+	p := new(TableAlign)
+	*p = x
+	return p
+}
+
+func (x TableAlign) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TableAlign) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_document_proto_enumTypes[0].Descriptor()
+}
+
+func (TableAlign) Type() protoreflect.EnumType {
+	return &file_glint_v1_document_proto_enumTypes[0]
+}
+
+func (x TableAlign) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TableAlign.Descriptor instead.
+func (TableAlign) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{0}
+}
+
 type LinkKind int32
 
 const (
@@ -58,11 +112,11 @@ func (x LinkKind) String() string {
 }
 
 func (LinkKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_document_proto_enumTypes[0].Descriptor()
+	return file_glint_v1_document_proto_enumTypes[1].Descriptor()
 }
 
 func (LinkKind) Type() protoreflect.EnumType {
-	return &file_glint_v1_document_proto_enumTypes[0]
+	return &file_glint_v1_document_proto_enumTypes[1]
 }
 
 func (x LinkKind) Number() protoreflect.EnumNumber {
@@ -71,7 +125,7 @@ func (x LinkKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkKind.Descriptor instead.
 func (LinkKind) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{0}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{1}
 }
 
 type LinkState int32
@@ -112,11 +166,11 @@ func (x LinkState) String() string {
 }
 
 func (LinkState) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_document_proto_enumTypes[1].Descriptor()
+	return file_glint_v1_document_proto_enumTypes[2].Descriptor()
 }
 
 func (LinkState) Type() protoreflect.EnumType {
-	return &file_glint_v1_document_proto_enumTypes[1]
+	return &file_glint_v1_document_proto_enumTypes[2]
 }
 
 func (x LinkState) Number() protoreflect.EnumNumber {
@@ -125,7 +179,7 @@ func (x LinkState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LinkState.Descriptor instead.
 func (LinkState) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{1}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{2}
 }
 
 type Document struct {
@@ -295,6 +349,7 @@ type DocumentBlock struct {
 	//	*DocumentBlock_Text
 	//	*DocumentBlock_Row
 	//	*DocumentBlock_Link
+	//	*DocumentBlock_Table
 	Content       isDocumentBlock_Content `protobuf_oneof:"content"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -371,6 +426,15 @@ func (x *DocumentBlock) GetLink() *LinkCard {
 	return nil
 }
 
+func (x *DocumentBlock) GetTable() *DocumentTable {
+	if x != nil {
+		if x, ok := x.Content.(*DocumentBlock_Table); ok {
+			return x.Table
+		}
+	}
+	return nil
+}
+
 type isDocumentBlock_Content interface {
 	isDocumentBlock_Content()
 }
@@ -387,18 +451,26 @@ type DocumentBlock_Link struct {
 	Link *LinkCard `protobuf:"bytes,4,opt,name=link,proto3,oneof"`
 }
 
+type DocumentBlock_Table struct {
+	Table *DocumentTable `protobuf:"bytes,5,opt,name=table,proto3,oneof"`
+}
+
 func (*DocumentBlock_Text) isDocumentBlock_Content() {}
 
 func (*DocumentBlock_Row) isDocumentBlock_Content() {}
 
 func (*DocumentBlock_Link) isDocumentBlock_Content() {}
 
+func (*DocumentBlock_Table) isDocumentBlock_Content() {}
+
 // DocumentText is text in a document.
 type DocumentText struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// GitHub's Markdown, at most 20,000 characters: headings, lists, checklists,
-	// tables, code, quotes, and links. HTML and images aren't shown. "#" is the
-	// largest heading inside the document, one step below its name.
+	// code, quotes, and links. HTML and images aren't shown. "#" is the largest
+	// heading inside the document, one step below its name. A table here always
+	// has one header row and aligns whole columns: write a DocumentTable block
+	// instead for a header column, no header row, or cells aligned on their own.
 	Markdown      string `protobuf:"bytes,1,opt,name=markdown,proto3" json:"markdown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -441,6 +513,170 @@ func (x *DocumentText) GetMarkdown() string {
 	return ""
 }
 
+// DocumentTable is a table in a document, between its text. Its text counts
+// toward the document's 100,000 characters.
+type DocumentTable struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the first row is a header, drawn shaded.
+	HeaderRow bool `protobuf:"varint,1,opt,name=header_row,json=headerRow,proto3" json:"header_row,omitempty"`
+	// Whether the first column is a header, drawn shaded. Both can be.
+	HeaderColumn bool `protobuf:"varint,2,opt,name=header_column,json=headerColumn,proto3" json:"header_column,omitempty"`
+	// From top to bottom: 1 to 100, each with the same number of cells, 1 to 20.
+	Rows          []*DocumentTableRow `protobuf:"bytes,3,rep,name=rows,proto3" json:"rows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentTable) Reset() {
+	*x = DocumentTable{}
+	mi := &file_glint_v1_document_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentTable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentTable) ProtoMessage() {}
+
+func (x *DocumentTable) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_document_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentTable.ProtoReflect.Descriptor instead.
+func (*DocumentTable) Descriptor() ([]byte, []int) {
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DocumentTable) GetHeaderRow() bool {
+	if x != nil {
+		return x.HeaderRow
+	}
+	return false
+}
+
+func (x *DocumentTable) GetHeaderColumn() bool {
+	if x != nil {
+		return x.HeaderColumn
+	}
+	return false
+}
+
+func (x *DocumentTable) GetRows() []*DocumentTableRow {
+	if x != nil {
+		return x.Rows
+	}
+	return nil
+}
+
+type DocumentTableRow struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// From left to right.
+	Cells         []*DocumentTableCell `protobuf:"bytes,1,rep,name=cells,proto3" json:"cells,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentTableRow) Reset() {
+	*x = DocumentTableRow{}
+	mi := &file_glint_v1_document_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentTableRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentTableRow) ProtoMessage() {}
+
+func (x *DocumentTableRow) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_document_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentTableRow.ProtoReflect.Descriptor instead.
+func (*DocumentTableRow) Descriptor() ([]byte, []int) {
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DocumentTableRow) GetCells() []*DocumentTableCell {
+	if x != nil {
+		return x.Cells
+	}
+	return nil
+}
+
+type DocumentTableCell struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One line of Markdown, at most 2,000 characters: only bold, italic,
+	// strikethrough, code, and links are shown. Empty for an empty cell.
+	Markdown      string     `protobuf:"bytes,1,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	Align         TableAlign `protobuf:"varint,2,opt,name=align,proto3,enum=glint.v1.TableAlign" json:"align,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentTableCell) Reset() {
+	*x = DocumentTableCell{}
+	mi := &file_glint_v1_document_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentTableCell) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentTableCell) ProtoMessage() {}
+
+func (x *DocumentTableCell) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_document_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentTableCell.ProtoReflect.Descriptor instead.
+func (*DocumentTableCell) Descriptor() ([]byte, []int) {
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DocumentTableCell) GetMarkdown() string {
+	if x != nil {
+		return x.Markdown
+	}
+	return ""
+}
+
+func (x *DocumentTableCell) GetAlign() TableAlign {
+	if x != nil {
+		return x.Align
+	}
+	return TableAlign_TABLE_ALIGN_UNSPECIFIED
+}
+
 // FigureRow is one or two figures side by side.
 type FigureRow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -457,7 +693,7 @@ type FigureRow struct {
 
 func (x *FigureRow) Reset() {
 	*x = FigureRow{}
-	mi := &file_glint_v1_document_proto_msgTypes[3]
+	mi := &file_glint_v1_document_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +705,7 @@ func (x *FigureRow) String() string {
 func (*FigureRow) ProtoMessage() {}
 
 func (x *FigureRow) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[3]
+	mi := &file_glint_v1_document_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +718,7 @@ func (x *FigureRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FigureRow.ProtoReflect.Descriptor instead.
 func (*FigureRow) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FigureRow) GetHeight() int32 {
@@ -519,7 +755,7 @@ type Figure struct {
 
 func (x *Figure) Reset() {
 	*x = Figure{}
-	mi := &file_glint_v1_document_proto_msgTypes[4]
+	mi := &file_glint_v1_document_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +767,7 @@ func (x *Figure) String() string {
 func (*Figure) ProtoMessage() {}
 
 func (x *Figure) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[4]
+	mi := &file_glint_v1_document_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +780,7 @@ func (x *Figure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Figure.ProtoReflect.Descriptor instead.
 func (*Figure) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{4}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Figure) GetContent() isFigure_Content {
@@ -605,7 +841,7 @@ type DocumentChart struct {
 
 func (x *DocumentChart) Reset() {
 	*x = DocumentChart{}
-	mi := &file_glint_v1_document_proto_msgTypes[5]
+	mi := &file_glint_v1_document_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -617,7 +853,7 @@ func (x *DocumentChart) String() string {
 func (*DocumentChart) ProtoMessage() {}
 
 func (x *DocumentChart) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[5]
+	mi := &file_glint_v1_document_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -630,7 +866,7 @@ func (x *DocumentChart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentChart.ProtoReflect.Descriptor instead.
 func (*DocumentChart) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DocumentChart) GetId() string {
@@ -726,7 +962,7 @@ type LinkCard struct {
 
 func (x *LinkCard) Reset() {
 	*x = LinkCard{}
-	mi := &file_glint_v1_document_proto_msgTypes[6]
+	mi := &file_glint_v1_document_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -738,7 +974,7 @@ func (x *LinkCard) String() string {
 func (*LinkCard) ProtoMessage() {}
 
 func (x *LinkCard) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[6]
+	mi := &file_glint_v1_document_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -751,7 +987,7 @@ func (x *LinkCard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkCard.ProtoReflect.Descriptor instead.
 func (*LinkCard) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *LinkCard) GetKind() LinkKind {
@@ -807,7 +1043,7 @@ type LinkTarget struct {
 
 func (x *LinkTarget) Reset() {
 	*x = LinkTarget{}
-	mi := &file_glint_v1_document_proto_msgTypes[7]
+	mi := &file_glint_v1_document_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -819,7 +1055,7 @@ func (x *LinkTarget) String() string {
 func (*LinkTarget) ProtoMessage() {}
 
 func (x *LinkTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[7]
+	mi := &file_glint_v1_document_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -832,7 +1068,7 @@ func (x *LinkTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkTarget.ProtoReflect.Descriptor instead.
 func (*LinkTarget) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *LinkTarget) GetState() LinkState {
@@ -908,7 +1144,7 @@ type DocumentSummary struct {
 
 func (x *DocumentSummary) Reset() {
 	*x = DocumentSummary{}
-	mi := &file_glint_v1_document_proto_msgTypes[8]
+	mi := &file_glint_v1_document_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -920,7 +1156,7 @@ func (x *DocumentSummary) String() string {
 func (*DocumentSummary) ProtoMessage() {}
 
 func (x *DocumentSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[8]
+	mi := &file_glint_v1_document_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -933,7 +1169,7 @@ func (x *DocumentSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentSummary.ProtoReflect.Descriptor instead.
 func (*DocumentSummary) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DocumentSummary) GetId() string {
@@ -1001,7 +1237,7 @@ type DocumentInput struct {
 
 func (x *DocumentInput) Reset() {
 	*x = DocumentInput{}
-	mi := &file_glint_v1_document_proto_msgTypes[9]
+	mi := &file_glint_v1_document_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1013,7 +1249,7 @@ func (x *DocumentInput) String() string {
 func (*DocumentInput) ProtoMessage() {}
 
 func (x *DocumentInput) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[9]
+	mi := &file_glint_v1_document_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1026,7 +1262,7 @@ func (x *DocumentInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DocumentInput.ProtoReflect.Descriptor instead.
 func (*DocumentInput) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DocumentInput) GetName() string {
@@ -1066,7 +1302,7 @@ type GetDocumentRequest struct {
 
 func (x *GetDocumentRequest) Reset() {
 	*x = GetDocumentRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[10]
+	mi := &file_glint_v1_document_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1314,7 @@ func (x *GetDocumentRequest) String() string {
 func (*GetDocumentRequest) ProtoMessage() {}
 
 func (x *GetDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[10]
+	mi := &file_glint_v1_document_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +1327,7 @@ func (x *GetDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocumentRequest.ProtoReflect.Descriptor instead.
 func (*GetDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetDocumentRequest) GetId() string {
@@ -1110,7 +1346,7 @@ type GetDocumentResponse struct {
 
 func (x *GetDocumentResponse) Reset() {
 	*x = GetDocumentResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[11]
+	mi := &file_glint_v1_document_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1358,7 @@ func (x *GetDocumentResponse) String() string {
 func (*GetDocumentResponse) ProtoMessage() {}
 
 func (x *GetDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[11]
+	mi := &file_glint_v1_document_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1371,7 @@ func (x *GetDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocumentResponse.ProtoReflect.Descriptor instead.
 func (*GetDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetDocumentResponse) GetDocument() *Document {
@@ -1155,7 +1391,7 @@ type CreateDocumentRequest struct {
 
 func (x *CreateDocumentRequest) Reset() {
 	*x = CreateDocumentRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[12]
+	mi := &file_glint_v1_document_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1167,7 +1403,7 @@ func (x *CreateDocumentRequest) String() string {
 func (*CreateDocumentRequest) ProtoMessage() {}
 
 func (x *CreateDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[12]
+	mi := &file_glint_v1_document_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1180,7 +1416,7 @@ func (x *CreateDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDocumentRequest.ProtoReflect.Descriptor instead.
 func (*CreateDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateDocumentRequest) GetFolderId() string {
@@ -1206,7 +1442,7 @@ type CreateDocumentResponse struct {
 
 func (x *CreateDocumentResponse) Reset() {
 	*x = CreateDocumentResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[13]
+	mi := &file_glint_v1_document_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1218,7 +1454,7 @@ func (x *CreateDocumentResponse) String() string {
 func (*CreateDocumentResponse) ProtoMessage() {}
 
 func (x *CreateDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[13]
+	mi := &file_glint_v1_document_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1231,7 +1467,7 @@ func (x *CreateDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDocumentResponse.ProtoReflect.Descriptor instead.
 func (*CreateDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateDocumentResponse) GetDocument() *Document {
@@ -1256,7 +1492,7 @@ type UpdateDocumentRequest struct {
 
 func (x *UpdateDocumentRequest) Reset() {
 	*x = UpdateDocumentRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[14]
+	mi := &file_glint_v1_document_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1504,7 @@ func (x *UpdateDocumentRequest) String() string {
 func (*UpdateDocumentRequest) ProtoMessage() {}
 
 func (x *UpdateDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[14]
+	mi := &file_glint_v1_document_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +1517,7 @@ func (x *UpdateDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateDocumentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{14}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateDocumentRequest) GetId() string {
@@ -1321,7 +1557,7 @@ type UpdateDocumentResponse struct {
 
 func (x *UpdateDocumentResponse) Reset() {
 	*x = UpdateDocumentResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[15]
+	mi := &file_glint_v1_document_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +1569,7 @@ func (x *UpdateDocumentResponse) String() string {
 func (*UpdateDocumentResponse) ProtoMessage() {}
 
 func (x *UpdateDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[15]
+	mi := &file_glint_v1_document_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1582,7 @@ func (x *UpdateDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateDocumentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{15}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateDocumentResponse) GetDocument() *Document {
@@ -1366,7 +1602,7 @@ type RenameDocumentRequest struct {
 
 func (x *RenameDocumentRequest) Reset() {
 	*x = RenameDocumentRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[16]
+	mi := &file_glint_v1_document_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1614,7 @@ func (x *RenameDocumentRequest) String() string {
 func (*RenameDocumentRequest) ProtoMessage() {}
 
 func (x *RenameDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[16]
+	mi := &file_glint_v1_document_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1391,7 +1627,7 @@ func (x *RenameDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameDocumentRequest.ProtoReflect.Descriptor instead.
 func (*RenameDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{16}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RenameDocumentRequest) GetId() string {
@@ -1417,7 +1653,7 @@ type RenameDocumentResponse struct {
 
 func (x *RenameDocumentResponse) Reset() {
 	*x = RenameDocumentResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[17]
+	mi := &file_glint_v1_document_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1429,7 +1665,7 @@ func (x *RenameDocumentResponse) String() string {
 func (*RenameDocumentResponse) ProtoMessage() {}
 
 func (x *RenameDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[17]
+	mi := &file_glint_v1_document_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1442,7 +1678,7 @@ func (x *RenameDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameDocumentResponse.ProtoReflect.Descriptor instead.
 func (*RenameDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{17}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RenameDocumentResponse) GetDocument() *Document {
@@ -1462,7 +1698,7 @@ type MoveDocumentRequest struct {
 
 func (x *MoveDocumentRequest) Reset() {
 	*x = MoveDocumentRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[18]
+	mi := &file_glint_v1_document_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1710,7 @@ func (x *MoveDocumentRequest) String() string {
 func (*MoveDocumentRequest) ProtoMessage() {}
 
 func (x *MoveDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[18]
+	mi := &file_glint_v1_document_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1723,7 @@ func (x *MoveDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveDocumentRequest.ProtoReflect.Descriptor instead.
 func (*MoveDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{18}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MoveDocumentRequest) GetId() string {
@@ -1513,7 +1749,7 @@ type MoveDocumentResponse struct {
 
 func (x *MoveDocumentResponse) Reset() {
 	*x = MoveDocumentResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[19]
+	mi := &file_glint_v1_document_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1525,7 +1761,7 @@ func (x *MoveDocumentResponse) String() string {
 func (*MoveDocumentResponse) ProtoMessage() {}
 
 func (x *MoveDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[19]
+	mi := &file_glint_v1_document_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1538,7 +1774,7 @@ func (x *MoveDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveDocumentResponse.ProtoReflect.Descriptor instead.
 func (*MoveDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{19}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *MoveDocumentResponse) GetDocument() *Document {
@@ -1557,7 +1793,7 @@ type DeleteDocumentRequest struct {
 
 func (x *DeleteDocumentRequest) Reset() {
 	*x = DeleteDocumentRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[20]
+	mi := &file_glint_v1_document_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1569,7 +1805,7 @@ func (x *DeleteDocumentRequest) String() string {
 func (*DeleteDocumentRequest) ProtoMessage() {}
 
 func (x *DeleteDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[20]
+	mi := &file_glint_v1_document_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1582,7 +1818,7 @@ func (x *DeleteDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteDocumentRequest.ProtoReflect.Descriptor instead.
 func (*DeleteDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{20}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteDocumentRequest) GetId() string {
@@ -1600,7 +1836,7 @@ type DeleteDocumentResponse struct {
 
 func (x *DeleteDocumentResponse) Reset() {
 	*x = DeleteDocumentResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[21]
+	mi := &file_glint_v1_document_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1612,7 +1848,7 @@ func (x *DeleteDocumentResponse) String() string {
 func (*DeleteDocumentResponse) ProtoMessage() {}
 
 func (x *DeleteDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[21]
+	mi := &file_glint_v1_document_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1625,7 +1861,7 @@ func (x *DeleteDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteDocumentResponse.ProtoReflect.Descriptor instead.
 func (*DeleteDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{21}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{24}
 }
 
 type GetDocumentGrantsRequest struct {
@@ -1637,7 +1873,7 @@ type GetDocumentGrantsRequest struct {
 
 func (x *GetDocumentGrantsRequest) Reset() {
 	*x = GetDocumentGrantsRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[22]
+	mi := &file_glint_v1_document_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1649,7 +1885,7 @@ func (x *GetDocumentGrantsRequest) String() string {
 func (*GetDocumentGrantsRequest) ProtoMessage() {}
 
 func (x *GetDocumentGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[22]
+	mi := &file_glint_v1_document_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1662,7 +1898,7 @@ func (x *GetDocumentGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocumentGrantsRequest.ProtoReflect.Descriptor instead.
 func (*GetDocumentGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{22}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetDocumentGrantsRequest) GetDocumentId() string {
@@ -1681,7 +1917,7 @@ type GetDocumentGrantsResponse struct {
 
 func (x *GetDocumentGrantsResponse) Reset() {
 	*x = GetDocumentGrantsResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[23]
+	mi := &file_glint_v1_document_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1693,7 +1929,7 @@ func (x *GetDocumentGrantsResponse) String() string {
 func (*GetDocumentGrantsResponse) ProtoMessage() {}
 
 func (x *GetDocumentGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[23]
+	mi := &file_glint_v1_document_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1706,7 +1942,7 @@ func (x *GetDocumentGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDocumentGrantsResponse.ProtoReflect.Descriptor instead.
 func (*GetDocumentGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{23}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetDocumentGrantsResponse) GetSharing() *ItemSharing {
@@ -1727,7 +1963,7 @@ type SetDocumentGrantsRequest struct {
 
 func (x *SetDocumentGrantsRequest) Reset() {
 	*x = SetDocumentGrantsRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[24]
+	mi := &file_glint_v1_document_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1739,7 +1975,7 @@ func (x *SetDocumentGrantsRequest) String() string {
 func (*SetDocumentGrantsRequest) ProtoMessage() {}
 
 func (x *SetDocumentGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[24]
+	mi := &file_glint_v1_document_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1752,7 +1988,7 @@ func (x *SetDocumentGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDocumentGrantsRequest.ProtoReflect.Descriptor instead.
 func (*SetDocumentGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{24}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetDocumentGrantsRequest) GetDocumentId() string {
@@ -1777,7 +2013,7 @@ type SetDocumentGrantsResponse struct {
 
 func (x *SetDocumentGrantsResponse) Reset() {
 	*x = SetDocumentGrantsResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[25]
+	mi := &file_glint_v1_document_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +2025,7 @@ func (x *SetDocumentGrantsResponse) String() string {
 func (*SetDocumentGrantsResponse) ProtoMessage() {}
 
 func (x *SetDocumentGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[25]
+	mi := &file_glint_v1_document_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1802,7 +2038,7 @@ func (x *SetDocumentGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDocumentGrantsResponse.ProtoReflect.Descriptor instead.
 func (*SetDocumentGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{25}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{28}
 }
 
 type RunDocumentChartRequest struct {
@@ -1822,7 +2058,7 @@ type RunDocumentChartRequest struct {
 
 func (x *RunDocumentChartRequest) Reset() {
 	*x = RunDocumentChartRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[26]
+	mi := &file_glint_v1_document_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +2070,7 @@ func (x *RunDocumentChartRequest) String() string {
 func (*RunDocumentChartRequest) ProtoMessage() {}
 
 func (x *RunDocumentChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[26]
+	mi := &file_glint_v1_document_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +2083,7 @@ func (x *RunDocumentChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDocumentChartRequest.ProtoReflect.Descriptor instead.
 func (*RunDocumentChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{26}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RunDocumentChartRequest) GetDocumentId() string {
@@ -1891,7 +2127,7 @@ type RunDocumentChartResponse struct {
 
 func (x *RunDocumentChartResponse) Reset() {
 	*x = RunDocumentChartResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[27]
+	mi := &file_glint_v1_document_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1903,7 +2139,7 @@ func (x *RunDocumentChartResponse) String() string {
 func (*RunDocumentChartResponse) ProtoMessage() {}
 
 func (x *RunDocumentChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[27]
+	mi := &file_glint_v1_document_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1916,7 +2152,7 @@ func (x *RunDocumentChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDocumentChartResponse.ProtoReflect.Descriptor instead.
 func (*RunDocumentChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{27}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RunDocumentChartResponse) GetOutcome() isRunDocumentChartResponse_Outcome {
@@ -1974,7 +2210,7 @@ type ShowDocumentChartRequest struct {
 
 func (x *ShowDocumentChartRequest) Reset() {
 	*x = ShowDocumentChartRequest{}
-	mi := &file_glint_v1_document_proto_msgTypes[28]
+	mi := &file_glint_v1_document_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1986,7 +2222,7 @@ func (x *ShowDocumentChartRequest) String() string {
 func (*ShowDocumentChartRequest) ProtoMessage() {}
 
 func (x *ShowDocumentChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[28]
+	mi := &file_glint_v1_document_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1999,7 +2235,7 @@ func (x *ShowDocumentChartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowDocumentChartRequest.ProtoReflect.Descriptor instead.
 func (*ShowDocumentChartRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{28}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ShowDocumentChartRequest) GetDocumentId() string {
@@ -2043,7 +2279,7 @@ type ShowDocumentChartResponse struct {
 
 func (x *ShowDocumentChartResponse) Reset() {
 	*x = ShowDocumentChartResponse{}
-	mi := &file_glint_v1_document_proto_msgTypes[29]
+	mi := &file_glint_v1_document_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2055,7 +2291,7 @@ func (x *ShowDocumentChartResponse) String() string {
 func (*ShowDocumentChartResponse) ProtoMessage() {}
 
 func (x *ShowDocumentChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_document_proto_msgTypes[29]
+	mi := &file_glint_v1_document_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2068,7 +2304,7 @@ func (x *ShowDocumentChartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShowDocumentChartResponse.ProtoReflect.Descriptor instead.
 func (*ShowDocumentChartResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_document_proto_rawDescGZIP(), []int{29}
+	return file_glint_v1_document_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ShowDocumentChartResponse) GetOutcome() isShowDocumentChartResponse_Outcome {
@@ -2136,15 +2372,26 @@ const file_glint_v1_document_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
 	"\x06access\x18\x0e \x01(\x0e2\x16.glint.v1.FolderAccessR\x06access\x12;\n" +
-	"\rfolder_access\x18\x0f \x01(\x0e2\x16.glint.v1.FolderAccessR\ffolderAccessJ\x04\b\x05\x10\x06\"\xab\x01\n" +
+	"\rfolder_access\x18\x0f \x01(\x0e2\x16.glint.v1.FolderAccessR\ffolderAccessJ\x04\b\x05\x10\x06\"\xdc\x01\n" +
 	"\rDocumentBlock\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
 	"\x04text\x18\x02 \x01(\v2\x16.glint.v1.DocumentTextH\x00R\x04text\x12'\n" +
 	"\x03row\x18\x03 \x01(\v2\x13.glint.v1.FigureRowH\x00R\x03row\x12(\n" +
-	"\x04link\x18\x04 \x01(\v2\x12.glint.v1.LinkCardH\x00R\x04linkB\t\n" +
+	"\x04link\x18\x04 \x01(\v2\x12.glint.v1.LinkCardH\x00R\x04link\x12/\n" +
+	"\x05table\x18\x05 \x01(\v2\x17.glint.v1.DocumentTableH\x00R\x05tableB\t\n" +
 	"\acontent\"*\n" +
 	"\fDocumentText\x12\x1a\n" +
-	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\"e\n" +
+	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\"\x83\x01\n" +
+	"\rDocumentTable\x12\x1d\n" +
+	"\n" +
+	"header_row\x18\x01 \x01(\bR\theaderRow\x12#\n" +
+	"\rheader_column\x18\x02 \x01(\bR\fheaderColumn\x12.\n" +
+	"\x04rows\x18\x03 \x03(\v2\x1a.glint.v1.DocumentTableRowR\x04rows\"E\n" +
+	"\x10DocumentTableRow\x121\n" +
+	"\x05cells\x18\x01 \x03(\v2\x1b.glint.v1.DocumentTableCellR\x05cells\"[\n" +
+	"\x11DocumentTableCell\x12\x1a\n" +
+	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12*\n" +
+	"\x05align\x18\x02 \x01(\x0e2\x14.glint.v1.TableAlignR\x05align\"e\n" +
 	"\tFigureRow\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\x05R\x06height\x12\x14\n" +
 	"\x05split\x18\x02 \x01(\x05R\x05split\x12*\n" +
@@ -2255,7 +2502,13 @@ const file_glint_v1_document_proto_rawDesc = "" +
 	"\x19ShowDocumentChartResponse\x12,\n" +
 	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ShownChartH\x00R\x05chart\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
-	"\aoutcome*k\n" +
+	"\aoutcome*n\n" +
+	"\n" +
+	"TableAlign\x12\x1b\n" +
+	"\x17TABLE_ALIGN_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10TABLE_ALIGN_LEFT\x10\x01\x12\x16\n" +
+	"\x12TABLE_ALIGN_CENTER\x10\x02\x12\x15\n" +
+	"\x11TABLE_ALIGN_RIGHT\x10\x03*k\n" +
 	"\bLinkKind\x12\x19\n" +
 	"\x15LINK_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fLINK_KIND_CHART\x10\x01\x12\x17\n" +
@@ -2290,111 +2543,119 @@ func file_glint_v1_document_proto_rawDescGZIP() []byte {
 	return file_glint_v1_document_proto_rawDescData
 }
 
-var file_glint_v1_document_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_glint_v1_document_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_glint_v1_document_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_glint_v1_document_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_glint_v1_document_proto_goTypes = []any{
-	(LinkKind)(0),                     // 0: glint.v1.LinkKind
-	(LinkState)(0),                    // 1: glint.v1.LinkState
-	(*Document)(nil),                  // 2: glint.v1.Document
-	(*DocumentBlock)(nil),             // 3: glint.v1.DocumentBlock
-	(*DocumentText)(nil),              // 4: glint.v1.DocumentText
-	(*FigureRow)(nil),                 // 5: glint.v1.FigureRow
-	(*Figure)(nil),                    // 6: glint.v1.Figure
-	(*DocumentChart)(nil),             // 7: glint.v1.DocumentChart
-	(*LinkCard)(nil),                  // 8: glint.v1.LinkCard
-	(*LinkTarget)(nil),                // 9: glint.v1.LinkTarget
-	(*DocumentSummary)(nil),           // 10: glint.v1.DocumentSummary
-	(*DocumentInput)(nil),             // 11: glint.v1.DocumentInput
-	(*GetDocumentRequest)(nil),        // 12: glint.v1.GetDocumentRequest
-	(*GetDocumentResponse)(nil),       // 13: glint.v1.GetDocumentResponse
-	(*CreateDocumentRequest)(nil),     // 14: glint.v1.CreateDocumentRequest
-	(*CreateDocumentResponse)(nil),    // 15: glint.v1.CreateDocumentResponse
-	(*UpdateDocumentRequest)(nil),     // 16: glint.v1.UpdateDocumentRequest
-	(*UpdateDocumentResponse)(nil),    // 17: glint.v1.UpdateDocumentResponse
-	(*RenameDocumentRequest)(nil),     // 18: glint.v1.RenameDocumentRequest
-	(*RenameDocumentResponse)(nil),    // 19: glint.v1.RenameDocumentResponse
-	(*MoveDocumentRequest)(nil),       // 20: glint.v1.MoveDocumentRequest
-	(*MoveDocumentResponse)(nil),      // 21: glint.v1.MoveDocumentResponse
-	(*DeleteDocumentRequest)(nil),     // 22: glint.v1.DeleteDocumentRequest
-	(*DeleteDocumentResponse)(nil),    // 23: glint.v1.DeleteDocumentResponse
-	(*GetDocumentGrantsRequest)(nil),  // 24: glint.v1.GetDocumentGrantsRequest
-	(*GetDocumentGrantsResponse)(nil), // 25: glint.v1.GetDocumentGrantsResponse
-	(*SetDocumentGrantsRequest)(nil),  // 26: glint.v1.SetDocumentGrantsRequest
-	(*SetDocumentGrantsResponse)(nil), // 27: glint.v1.SetDocumentGrantsResponse
-	(*RunDocumentChartRequest)(nil),   // 28: glint.v1.RunDocumentChartRequest
-	(*RunDocumentChartResponse)(nil),  // 29: glint.v1.RunDocumentChartResponse
-	(*ShowDocumentChartRequest)(nil),  // 30: glint.v1.ShowDocumentChartRequest
-	(*ShowDocumentChartResponse)(nil), // 31: glint.v1.ShowDocumentChartResponse
-	(*timestamppb.Timestamp)(nil),     // 32: google.protobuf.Timestamp
-	(FolderAccess)(0),                 // 33: glint.v1.FolderAccess
-	(*ChartFilter)(nil),               // 34: glint.v1.ChartFilter
-	(*DashboardFilterValue)(nil),      // 35: glint.v1.DashboardFilterValue
-	(*ItemSharing)(nil),               // 36: glint.v1.ItemSharing
-	(*FolderGrant)(nil),               // 37: glint.v1.FolderGrant
-	(*QueryResult)(nil),               // 38: glint.v1.QueryResult
-	(*QueryError)(nil),                // 39: glint.v1.QueryError
-	(*ShownChart)(nil),                // 40: glint.v1.ShownChart
+	(TableAlign)(0),                   // 0: glint.v1.TableAlign
+	(LinkKind)(0),                     // 1: glint.v1.LinkKind
+	(LinkState)(0),                    // 2: glint.v1.LinkState
+	(*Document)(nil),                  // 3: glint.v1.Document
+	(*DocumentBlock)(nil),             // 4: glint.v1.DocumentBlock
+	(*DocumentText)(nil),              // 5: glint.v1.DocumentText
+	(*DocumentTable)(nil),             // 6: glint.v1.DocumentTable
+	(*DocumentTableRow)(nil),          // 7: glint.v1.DocumentTableRow
+	(*DocumentTableCell)(nil),         // 8: glint.v1.DocumentTableCell
+	(*FigureRow)(nil),                 // 9: glint.v1.FigureRow
+	(*Figure)(nil),                    // 10: glint.v1.Figure
+	(*DocumentChart)(nil),             // 11: glint.v1.DocumentChart
+	(*LinkCard)(nil),                  // 12: glint.v1.LinkCard
+	(*LinkTarget)(nil),                // 13: glint.v1.LinkTarget
+	(*DocumentSummary)(nil),           // 14: glint.v1.DocumentSummary
+	(*DocumentInput)(nil),             // 15: glint.v1.DocumentInput
+	(*GetDocumentRequest)(nil),        // 16: glint.v1.GetDocumentRequest
+	(*GetDocumentResponse)(nil),       // 17: glint.v1.GetDocumentResponse
+	(*CreateDocumentRequest)(nil),     // 18: glint.v1.CreateDocumentRequest
+	(*CreateDocumentResponse)(nil),    // 19: glint.v1.CreateDocumentResponse
+	(*UpdateDocumentRequest)(nil),     // 20: glint.v1.UpdateDocumentRequest
+	(*UpdateDocumentResponse)(nil),    // 21: glint.v1.UpdateDocumentResponse
+	(*RenameDocumentRequest)(nil),     // 22: glint.v1.RenameDocumentRequest
+	(*RenameDocumentResponse)(nil),    // 23: glint.v1.RenameDocumentResponse
+	(*MoveDocumentRequest)(nil),       // 24: glint.v1.MoveDocumentRequest
+	(*MoveDocumentResponse)(nil),      // 25: glint.v1.MoveDocumentResponse
+	(*DeleteDocumentRequest)(nil),     // 26: glint.v1.DeleteDocumentRequest
+	(*DeleteDocumentResponse)(nil),    // 27: glint.v1.DeleteDocumentResponse
+	(*GetDocumentGrantsRequest)(nil),  // 28: glint.v1.GetDocumentGrantsRequest
+	(*GetDocumentGrantsResponse)(nil), // 29: glint.v1.GetDocumentGrantsResponse
+	(*SetDocumentGrantsRequest)(nil),  // 30: glint.v1.SetDocumentGrantsRequest
+	(*SetDocumentGrantsResponse)(nil), // 31: glint.v1.SetDocumentGrantsResponse
+	(*RunDocumentChartRequest)(nil),   // 32: glint.v1.RunDocumentChartRequest
+	(*RunDocumentChartResponse)(nil),  // 33: glint.v1.RunDocumentChartResponse
+	(*ShowDocumentChartRequest)(nil),  // 34: glint.v1.ShowDocumentChartRequest
+	(*ShowDocumentChartResponse)(nil), // 35: glint.v1.ShowDocumentChartResponse
+	(*timestamppb.Timestamp)(nil),     // 36: google.protobuf.Timestamp
+	(FolderAccess)(0),                 // 37: glint.v1.FolderAccess
+	(*ChartFilter)(nil),               // 38: glint.v1.ChartFilter
+	(*DashboardFilterValue)(nil),      // 39: glint.v1.DashboardFilterValue
+	(*ItemSharing)(nil),               // 40: glint.v1.ItemSharing
+	(*FolderGrant)(nil),               // 41: glint.v1.FolderGrant
+	(*QueryResult)(nil),               // 42: glint.v1.QueryResult
+	(*QueryError)(nil),                // 43: glint.v1.QueryError
+	(*ShownChart)(nil),                // 44: glint.v1.ShownChart
 }
 var file_glint_v1_document_proto_depIdxs = []int32{
-	3,  // 0: glint.v1.Document.blocks:type_name -> glint.v1.DocumentBlock
-	32, // 1: glint.v1.Document.created_at:type_name -> google.protobuf.Timestamp
-	32, // 2: glint.v1.Document.updated_at:type_name -> google.protobuf.Timestamp
-	33, // 3: glint.v1.Document.access:type_name -> glint.v1.FolderAccess
-	33, // 4: glint.v1.Document.folder_access:type_name -> glint.v1.FolderAccess
-	4,  // 5: glint.v1.DocumentBlock.text:type_name -> glint.v1.DocumentText
-	5,  // 6: glint.v1.DocumentBlock.row:type_name -> glint.v1.FigureRow
-	8,  // 7: glint.v1.DocumentBlock.link:type_name -> glint.v1.LinkCard
-	6,  // 8: glint.v1.FigureRow.figures:type_name -> glint.v1.Figure
-	7,  // 9: glint.v1.Figure.chart:type_name -> glint.v1.DocumentChart
-	34, // 10: glint.v1.DocumentChart.filters:type_name -> glint.v1.ChartFilter
-	35, // 11: glint.v1.DocumentChart.fixed_values:type_name -> glint.v1.DashboardFilterValue
-	0,  // 12: glint.v1.LinkCard.kind:type_name -> glint.v1.LinkKind
-	9,  // 13: glint.v1.LinkCard.target:type_name -> glint.v1.LinkTarget
-	35, // 14: glint.v1.LinkCard.fixed_values:type_name -> glint.v1.DashboardFilterValue
-	1,  // 15: glint.v1.LinkTarget.state:type_name -> glint.v1.LinkState
-	34, // 16: glint.v1.LinkTarget.filters:type_name -> glint.v1.ChartFilter
-	32, // 17: glint.v1.DocumentSummary.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 18: glint.v1.DocumentInput.blocks:type_name -> glint.v1.DocumentBlock
-	2,  // 19: glint.v1.GetDocumentResponse.document:type_name -> glint.v1.Document
-	11, // 20: glint.v1.CreateDocumentRequest.input:type_name -> glint.v1.DocumentInput
-	2,  // 21: glint.v1.CreateDocumentResponse.document:type_name -> glint.v1.Document
-	11, // 22: glint.v1.UpdateDocumentRequest.input:type_name -> glint.v1.DocumentInput
-	2,  // 23: glint.v1.UpdateDocumentResponse.document:type_name -> glint.v1.Document
-	2,  // 24: glint.v1.RenameDocumentResponse.document:type_name -> glint.v1.Document
-	2,  // 25: glint.v1.MoveDocumentResponse.document:type_name -> glint.v1.Document
-	36, // 26: glint.v1.GetDocumentGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
-	37, // 27: glint.v1.SetDocumentGrantsRequest.grants:type_name -> glint.v1.FolderGrant
-	35, // 28: glint.v1.RunDocumentChartRequest.chart_filters:type_name -> glint.v1.DashboardFilterValue
-	38, // 29: glint.v1.RunDocumentChartResponse.result:type_name -> glint.v1.QueryResult
-	39, // 30: glint.v1.RunDocumentChartResponse.error:type_name -> glint.v1.QueryError
-	35, // 31: glint.v1.ShowDocumentChartRequest.chart_filters:type_name -> glint.v1.DashboardFilterValue
-	40, // 32: glint.v1.ShowDocumentChartResponse.chart:type_name -> glint.v1.ShownChart
-	39, // 33: glint.v1.ShowDocumentChartResponse.error:type_name -> glint.v1.QueryError
-	12, // 34: glint.v1.DocumentService.GetDocument:input_type -> glint.v1.GetDocumentRequest
-	14, // 35: glint.v1.DocumentService.CreateDocument:input_type -> glint.v1.CreateDocumentRequest
-	16, // 36: glint.v1.DocumentService.UpdateDocument:input_type -> glint.v1.UpdateDocumentRequest
-	18, // 37: glint.v1.DocumentService.RenameDocument:input_type -> glint.v1.RenameDocumentRequest
-	20, // 38: glint.v1.DocumentService.MoveDocument:input_type -> glint.v1.MoveDocumentRequest
-	24, // 39: glint.v1.DocumentService.GetDocumentGrants:input_type -> glint.v1.GetDocumentGrantsRequest
-	26, // 40: glint.v1.DocumentService.SetDocumentGrants:input_type -> glint.v1.SetDocumentGrantsRequest
-	22, // 41: glint.v1.DocumentService.DeleteDocument:input_type -> glint.v1.DeleteDocumentRequest
-	28, // 42: glint.v1.DocumentService.RunDocumentChart:input_type -> glint.v1.RunDocumentChartRequest
-	30, // 43: glint.v1.DocumentService.ShowDocumentChart:input_type -> glint.v1.ShowDocumentChartRequest
-	13, // 44: glint.v1.DocumentService.GetDocument:output_type -> glint.v1.GetDocumentResponse
-	15, // 45: glint.v1.DocumentService.CreateDocument:output_type -> glint.v1.CreateDocumentResponse
-	17, // 46: glint.v1.DocumentService.UpdateDocument:output_type -> glint.v1.UpdateDocumentResponse
-	19, // 47: glint.v1.DocumentService.RenameDocument:output_type -> glint.v1.RenameDocumentResponse
-	21, // 48: glint.v1.DocumentService.MoveDocument:output_type -> glint.v1.MoveDocumentResponse
-	25, // 49: glint.v1.DocumentService.GetDocumentGrants:output_type -> glint.v1.GetDocumentGrantsResponse
-	27, // 50: glint.v1.DocumentService.SetDocumentGrants:output_type -> glint.v1.SetDocumentGrantsResponse
-	23, // 51: glint.v1.DocumentService.DeleteDocument:output_type -> glint.v1.DeleteDocumentResponse
-	29, // 52: glint.v1.DocumentService.RunDocumentChart:output_type -> glint.v1.RunDocumentChartResponse
-	31, // 53: glint.v1.DocumentService.ShowDocumentChart:output_type -> glint.v1.ShowDocumentChartResponse
-	44, // [44:54] is the sub-list for method output_type
-	34, // [34:44] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	4,  // 0: glint.v1.Document.blocks:type_name -> glint.v1.DocumentBlock
+	36, // 1: glint.v1.Document.created_at:type_name -> google.protobuf.Timestamp
+	36, // 2: glint.v1.Document.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 3: glint.v1.Document.access:type_name -> glint.v1.FolderAccess
+	37, // 4: glint.v1.Document.folder_access:type_name -> glint.v1.FolderAccess
+	5,  // 5: glint.v1.DocumentBlock.text:type_name -> glint.v1.DocumentText
+	9,  // 6: glint.v1.DocumentBlock.row:type_name -> glint.v1.FigureRow
+	12, // 7: glint.v1.DocumentBlock.link:type_name -> glint.v1.LinkCard
+	6,  // 8: glint.v1.DocumentBlock.table:type_name -> glint.v1.DocumentTable
+	7,  // 9: glint.v1.DocumentTable.rows:type_name -> glint.v1.DocumentTableRow
+	8,  // 10: glint.v1.DocumentTableRow.cells:type_name -> glint.v1.DocumentTableCell
+	0,  // 11: glint.v1.DocumentTableCell.align:type_name -> glint.v1.TableAlign
+	10, // 12: glint.v1.FigureRow.figures:type_name -> glint.v1.Figure
+	11, // 13: glint.v1.Figure.chart:type_name -> glint.v1.DocumentChart
+	38, // 14: glint.v1.DocumentChart.filters:type_name -> glint.v1.ChartFilter
+	39, // 15: glint.v1.DocumentChart.fixed_values:type_name -> glint.v1.DashboardFilterValue
+	1,  // 16: glint.v1.LinkCard.kind:type_name -> glint.v1.LinkKind
+	13, // 17: glint.v1.LinkCard.target:type_name -> glint.v1.LinkTarget
+	39, // 18: glint.v1.LinkCard.fixed_values:type_name -> glint.v1.DashboardFilterValue
+	2,  // 19: glint.v1.LinkTarget.state:type_name -> glint.v1.LinkState
+	38, // 20: glint.v1.LinkTarget.filters:type_name -> glint.v1.ChartFilter
+	36, // 21: glint.v1.DocumentSummary.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 22: glint.v1.DocumentInput.blocks:type_name -> glint.v1.DocumentBlock
+	3,  // 23: glint.v1.GetDocumentResponse.document:type_name -> glint.v1.Document
+	15, // 24: glint.v1.CreateDocumentRequest.input:type_name -> glint.v1.DocumentInput
+	3,  // 25: glint.v1.CreateDocumentResponse.document:type_name -> glint.v1.Document
+	15, // 26: glint.v1.UpdateDocumentRequest.input:type_name -> glint.v1.DocumentInput
+	3,  // 27: glint.v1.UpdateDocumentResponse.document:type_name -> glint.v1.Document
+	3,  // 28: glint.v1.RenameDocumentResponse.document:type_name -> glint.v1.Document
+	3,  // 29: glint.v1.MoveDocumentResponse.document:type_name -> glint.v1.Document
+	40, // 30: glint.v1.GetDocumentGrantsResponse.sharing:type_name -> glint.v1.ItemSharing
+	41, // 31: glint.v1.SetDocumentGrantsRequest.grants:type_name -> glint.v1.FolderGrant
+	39, // 32: glint.v1.RunDocumentChartRequest.chart_filters:type_name -> glint.v1.DashboardFilterValue
+	42, // 33: glint.v1.RunDocumentChartResponse.result:type_name -> glint.v1.QueryResult
+	43, // 34: glint.v1.RunDocumentChartResponse.error:type_name -> glint.v1.QueryError
+	39, // 35: glint.v1.ShowDocumentChartRequest.chart_filters:type_name -> glint.v1.DashboardFilterValue
+	44, // 36: glint.v1.ShowDocumentChartResponse.chart:type_name -> glint.v1.ShownChart
+	43, // 37: glint.v1.ShowDocumentChartResponse.error:type_name -> glint.v1.QueryError
+	16, // 38: glint.v1.DocumentService.GetDocument:input_type -> glint.v1.GetDocumentRequest
+	18, // 39: glint.v1.DocumentService.CreateDocument:input_type -> glint.v1.CreateDocumentRequest
+	20, // 40: glint.v1.DocumentService.UpdateDocument:input_type -> glint.v1.UpdateDocumentRequest
+	22, // 41: glint.v1.DocumentService.RenameDocument:input_type -> glint.v1.RenameDocumentRequest
+	24, // 42: glint.v1.DocumentService.MoveDocument:input_type -> glint.v1.MoveDocumentRequest
+	28, // 43: glint.v1.DocumentService.GetDocumentGrants:input_type -> glint.v1.GetDocumentGrantsRequest
+	30, // 44: glint.v1.DocumentService.SetDocumentGrants:input_type -> glint.v1.SetDocumentGrantsRequest
+	26, // 45: glint.v1.DocumentService.DeleteDocument:input_type -> glint.v1.DeleteDocumentRequest
+	32, // 46: glint.v1.DocumentService.RunDocumentChart:input_type -> glint.v1.RunDocumentChartRequest
+	34, // 47: glint.v1.DocumentService.ShowDocumentChart:input_type -> glint.v1.ShowDocumentChartRequest
+	17, // 48: glint.v1.DocumentService.GetDocument:output_type -> glint.v1.GetDocumentResponse
+	19, // 49: glint.v1.DocumentService.CreateDocument:output_type -> glint.v1.CreateDocumentResponse
+	21, // 50: glint.v1.DocumentService.UpdateDocument:output_type -> glint.v1.UpdateDocumentResponse
+	23, // 51: glint.v1.DocumentService.RenameDocument:output_type -> glint.v1.RenameDocumentResponse
+	25, // 52: glint.v1.DocumentService.MoveDocument:output_type -> glint.v1.MoveDocumentResponse
+	29, // 53: glint.v1.DocumentService.GetDocumentGrants:output_type -> glint.v1.GetDocumentGrantsResponse
+	31, // 54: glint.v1.DocumentService.SetDocumentGrants:output_type -> glint.v1.SetDocumentGrantsResponse
+	27, // 55: glint.v1.DocumentService.DeleteDocument:output_type -> glint.v1.DeleteDocumentResponse
+	33, // 56: glint.v1.DocumentService.RunDocumentChart:output_type -> glint.v1.RunDocumentChartResponse
+	35, // 57: glint.v1.DocumentService.ShowDocumentChart:output_type -> glint.v1.ShowDocumentChartResponse
+	48, // [48:58] is the sub-list for method output_type
+	38, // [38:48] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_document_proto_init() }
@@ -2412,15 +2673,16 @@ func file_glint_v1_document_proto_init() {
 		(*DocumentBlock_Text)(nil),
 		(*DocumentBlock_Row)(nil),
 		(*DocumentBlock_Link)(nil),
+		(*DocumentBlock_Table)(nil),
 	}
-	file_glint_v1_document_proto_msgTypes[4].OneofWrappers = []any{
+	file_glint_v1_document_proto_msgTypes[7].OneofWrappers = []any{
 		(*Figure_Chart)(nil),
 	}
-	file_glint_v1_document_proto_msgTypes[27].OneofWrappers = []any{
+	file_glint_v1_document_proto_msgTypes[30].OneofWrappers = []any{
 		(*RunDocumentChartResponse_Result)(nil),
 		(*RunDocumentChartResponse_Error)(nil),
 	}
-	file_glint_v1_document_proto_msgTypes[29].OneofWrappers = []any{
+	file_glint_v1_document_proto_msgTypes[32].OneofWrappers = []any{
 		(*ShowDocumentChartResponse_Chart)(nil),
 		(*ShowDocumentChartResponse_Error)(nil),
 	}
@@ -2429,8 +2691,8 @@ func file_glint_v1_document_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_document_proto_rawDesc), len(file_glint_v1_document_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   30,
+			NumEnums:      3,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

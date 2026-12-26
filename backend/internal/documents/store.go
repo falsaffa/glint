@@ -44,9 +44,18 @@ var (
 
 // The kinds of block.
 const (
-	TextBlock = "text"
-	RowBlock  = "row"
-	LinkBlock = "link"
+	TextBlock  = "text"
+	RowBlock   = "row"
+	LinkBlock  = "link"
+	TableBlock = "table"
+)
+
+// How a table cell's text lines up. Unaligned, it starts where the reader's
+// language starts lines.
+const (
+	AlignLeft   = "left"
+	AlignCenter = "center"
+	AlignRight  = "right"
 )
 
 // The kinds of item a link card can point to.
@@ -66,6 +75,23 @@ type Block struct {
 	Markdown string
 	Row      Row
 	Link     Link
+	Table    Table
+}
+
+// Table is a table between a document's text, as table_content keeps it.
+type Table struct {
+	HeaderRow    bool       `json:"header_row"`
+	HeaderColumn bool       `json:"header_column"`
+	Rows         []TableRow `json:"rows"`
+}
+
+type TableRow struct {
+	Cells []TableCell `json:"cells"`
+}
+
+type TableCell struct {
+	Markdown string `json:"markdown"`
+	Align    string `json:"align"` // one of the Align kinds, or empty
 }
 
 // Row is one or two figures side by side.
@@ -184,7 +210,7 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id, kind, coalesce(markdown, ''), coalesce(height, 0), coalesce(split, 0), coalesce(link_kind, ''),
-			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text, coalesce(link_fixed_values, '[]')
+			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text, coalesce(link_fixed_values, '[]'), table_content
 		FROM document_blocks WHERE document_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Document{}, err
@@ -194,12 +220,18 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 			b      Block
 			target *string
 			fixed  []byte
+			table  []byte
 		)
-		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Link.Kind, &target, &fixed); err != nil {
+		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Link.Kind, &target, &fixed, &table); err != nil {
 			return b, err
 		}
 		if target != nil {
 			b.Link.TargetID = *target
+		}
+		if table != nil {
+			if err := json.Unmarshal(table, &b.Table); err != nil {
+				return b, err
+			}
 		}
 		return b, json.Unmarshal(fixed, &b.Link.FixedValues)
 	})
@@ -464,6 +496,13 @@ func writeBody(ctx context.Context, tx pgx.Tx, documentID string, ownBlocks, own
 				INSERT INTO document_blocks (id, document_id, position, kind, link_kind, link_chart_id, link_dashboard_id, link_document_id,
 					link_fixed_values)
 				VALUES ($1, $2, $3, 'link', $4, $5, $6, $7, $8::jsonb)`, id, documentID, i, b.Link.Kind, chartID, dashboardID, docID, fixed)
+		case TableBlock:
+			data, err := json.Marshal(b.Table)
+			if err != nil {
+				return err
+			}
+			batch.Queue(`INSERT INTO document_blocks (id, document_id, position, kind, table_content) VALUES ($1, $2, $3, 'table', $4::jsonb)`,
+				id, documentID, i, string(data))
 		case RowBlock:
 			batch.Queue(`INSERT INTO document_blocks (id, document_id, position, kind, height, split) VALUES ($1, $2, $3, 'row', $4, $5)`,
 				id, documentID, i, b.Row.Height, b.Row.Split)

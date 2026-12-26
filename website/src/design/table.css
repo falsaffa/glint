@@ -1,0 +1,56 @@
+/*
+ * A table in text, in a document or on a dashboard: framed with rounded
+ * corners, lines between its rows, and its header row and column shaded. The
+ * document editor's tables have the class too, so they look as they read. See
+ * docs/design-system/tables.md.
+ *
+ * The frame is the table's own border, so the table is as wide as the text.
+ * Cells draw the lines between rows, since a separated table's rows draw none.
+ */
+.glint-table {
+  --glint-table-line: var(--mantine-color-gray-3);
+  --glint-table-header: var(--mantine-color-gray-0);
+  --glint-table-radius: var(--mantine-radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--glint-table-line);
+  border-radius: var(--glint-table-radius);
+}
+:where([data-mantine-color-scheme='dark']) .glint-table {
+  --glint-table-line: var(--mantine-color-dark-4);
+  --glint-table-header: var(--mantine-color-dark-6);
+}
+.glint-table :is(th, td) {
+  border-bottom: 1px solid var(--glint-table-line);
+}
+.glint-table tr:last-child > :is(th, td) {
+  border-bottom: 0;
+}
+/* A header row's line stays, with rows below it. */
+.glint-table thead tr:last-child > th {
+  border-bottom: 1px solid var(--glint-table-line);
+}
+.glint-table thead:last-child tr:last-child > th {
+  border-bottom: 0;
+}
+.glint-table th {
+  background-color: var(--glint-table-header);
+  font-weight: 600;
+}
+/* Shading reaches the corners without spilling past them: the first row is the header's, or the body's when there's none. */
+.glint-table :is(thead, tbody:not(thead + tbody)) > tr:first-child > :first-child {
+  border-start-start-radius: calc(var(--glint-table-radius) - 1px);
+}
+.glint-table :is(thead, tbody:not(thead + tbody)) > tr:first-child > :last-child {
+  border-start-end-radius: calc(var(--glint-table-radius) - 1px);
+}
+.glint-table :is(tbody, thead:last-child) > tr:last-child > :first-child {
+  border-end-start-radius: calc(var(--glint-table-radius) - 1px);
+}
+.glint-table :is(tbody, thead:last-child) > tr:last-child > :last-child {
+  border-end-end-radius: calc(var(--glint-table-radius) - 1px);
+}
+/* A wide table scrolls on its own, rather than widening the page. */
+.glint-table-scroll {
+  overflow-x: auto;
+}

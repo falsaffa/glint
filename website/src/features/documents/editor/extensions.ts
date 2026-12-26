@@ -115,10 +115,12 @@ export const textExtensions: AnyExtension[] = [
   Table.extend({
     // Tiptap's own writer puts blank lines around a table, which the blocks between them already have.
     renderMarkdown: (node, h) => renderTableToMarkdown(node, h).replace(/^\n+|\n+$/g, ''),
-  }).configure({ resizable: false }),
+    // Drawn as a table reads, by design/table.css.
+  }).configure({ resizable: false, HTMLAttributes: { class: 'glint-table' } }),
   TableRow,
-  TableHeader,
-  TableCell,
+  // A cell holds one line, as a document's table keeps it: Enter doesn't start another.
+  TableHeader.extend({ content: 'paragraph' }),
+  TableCell.extend({ content: 'paragraph' }),
   markdownExtension,
 ];
 
