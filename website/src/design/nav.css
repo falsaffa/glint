@@ -113,7 +113,7 @@ span.glint-nav-search-label {
   }
 }
 @media (max-width: 47em) {
-  .glint-brand-name {
+  .glint-brand .glint-brand-name {
     display: none;
   }
   .glint-brand {
