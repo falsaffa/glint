@@ -1,6 +1,7 @@
-import { Alert, Stack, Tabs, Title } from '@mantine/core';
+import { Stack, Tabs, Title } from '@mantine/core';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 
+import { Callout } from '../../components/Callout';
 import { AuditLogTab } from '../audit/AuditLogTab';
 import { ConnectionFormPage } from '../connections/ConnectionFormPage';
 import { ConnectionsPage } from '../connections/ConnectionsPage';
@@ -37,9 +38,9 @@ export function SettingsPage() {
 
   if (!isAdmin) {
     return (
-      <Alert color="gray" title="Settings are for admins" maw={560}>
+      <Callout kind="info" title="Settings are for admins" maw={560}>
         Ask an admin if you need something changed.
-      </Alert>
+      </Callout>
     );
   }
   if (!tabs.some((t) => t.value === tab)) {

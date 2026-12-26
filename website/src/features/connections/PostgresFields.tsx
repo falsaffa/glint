@@ -1,5 +1,6 @@
-import { Alert, Code, Group, NumberInput, PasswordInput, Select, Spoiler, Text, TextInput } from '@mantine/core';
+import { Code, Group, NumberInput, PasswordInput, Select, Spoiler, Text, TextInput } from '@mantine/core';
 
+import { Callout } from '../../components/Callout';
 import { SslMode } from '../../gen/glint/v1/connection_pb';
 import { mostQueriesAtOnce, type ConnectionForm } from './connectionForm';
 
@@ -58,7 +59,7 @@ export function PostgresFields({ form, editing }: { form: ConnectionForm; editin
 
 export function ReadOnlyUser() {
   return (
-    <Alert color="blue" title="Use a read-only database user">
+    <Callout kind="info" title="Use a read-only database user">
       <Text size="sm">
         Glint only runs read-only queries. A read-only user adds protection on the database&apos;s side.
       </Text>
@@ -67,6 +68,6 @@ export function ReadOnlyUser() {
           {readOnlyUserSql}
         </Code>
       </Spoiler>
-    </Alert>
+    </Callout>
   );
 }

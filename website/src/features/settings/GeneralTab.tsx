@@ -1,8 +1,9 @@
-import { Alert, Divider, Loader, Radio, Stack, Text, Title } from '@mantine/core';
+import { Divider, Loader, Radio, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { TopLevelFolders } from '../../gen/glint/v1/settings_pb';
 import { DashboardsSection } from './DashboardsSection';
 
@@ -43,7 +44,7 @@ export function GeneralTab() {
   }
 
   if (topLevel === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading settings" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading settings" />;
   }
   return (
     <Stack maw={560}>
@@ -62,7 +63,7 @@ export function GeneralTab() {
           ))}
         </Stack>
       </Radio.Group>
-      {error && <Alert color="red">{error}</Alert>}
+      {error && <Callout kind="error">{error}</Callout>}
       {saving && (
         <Text size="xs" c="dimmed">
           Saving…

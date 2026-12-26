@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Button,
   Checkbox,
   CopyButton,
@@ -20,6 +19,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { identityProviderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { IdentityProvider } from '../../gen/glint/v1/identity_provider_pb';
 import { roleFromProto, roleToProto, type UserRole } from '../session/sessionSlice';
 
@@ -96,7 +96,7 @@ export function SignInTab() {
   }
 
   if (providers === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading identity providers" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading identity providers" />;
   }
   return (
     <Stack maw={720}>
@@ -111,16 +111,16 @@ export function SignInTab() {
         </Button>
       </Group>
       {error && (
-        <Alert color="red" title="Nothing changed" withCloseButton onClose={() => setError(null)}>
+        <Callout kind="error" title="Nothing changed" withCloseButton onClose={() => setError(null)}>
           {error}
-        </Alert>
+        </Callout>
       )}
       {providers
         .filter((provider) => provider.scimProblem !== '')
         .map((provider) => (
-          <Alert key={provider.id} color="orange" title={`${provider.name} couldn't make a change through SCIM`}>
+          <Callout key={provider.id} kind="error" title={`${provider.name} couldn't make a change through SCIM`}>
             {provider.scimProblem}
-          </Alert>
+          </Callout>
         ))}
       {providers.length === 0 ? (
         <Text size="sm">No identity providers yet. People sign in with passkeys.</Text>
@@ -328,9 +328,9 @@ function AddDialog({
             required
           />
           {problem && (
-            <Alert color="red" title="The provider wasn't added">
+            <Callout kind="error" title="The provider wasn't added">
               {problem}
-            </Alert>
+            </Callout>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
@@ -415,9 +415,9 @@ function EditDialog({
             onChange={(e) => setClientSecret(e.currentTarget.value)}
           />
           {problem && (
-            <Alert color="red" title="Nothing changed">
+            <Callout kind="error" title="Nothing changed">
               {problem}
-            </Alert>
+            </Callout>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
@@ -478,14 +478,14 @@ function RemoveDialog({
           later doesn&apos;t link them back.
         </Text>
         {stranded > 0 && (
-          <Alert color="orange" title={`${people(stranded)} sign in only with it`}>
+          <Callout kind="warning" title={`${people(stranded)} sign in only with it`}>
             They need a sign-in link, from Settings › Users, to get back in.
-          </Alert>
+          </Callout>
         )}
         {problem && (
-          <Alert color="red" title="Nothing changed">
+          <Callout kind="error" title="Nothing changed">
             {problem}
-          </Alert>
+          </Callout>
         )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
@@ -577,9 +577,9 @@ function ScimDialog({
           </Text>
           <Copyable label="SCIM address" value={made.scimUrl} />
           <Copyable label="Token" value={made.token} />
-          <Alert color="orange" title="Copy the token now">
+          <Callout kind="warning" title="Copy the token now">
             Glint keeps only a fingerprint of it, so it can&apos;t show it again.
-          </Alert>
+          </Callout>
           <Group justify="flex-end">
             <Button onClick={onClose}>Done</Button>
           </Group>
@@ -602,9 +602,9 @@ function ScimDialog({
             </>
           )}
           {problem && (
-            <Alert color="red" title="Nothing changed">
+            <Callout kind="error" title="Nothing changed">
               {problem}
-            </Alert>
+            </Callout>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
@@ -707,9 +707,9 @@ function ScimOptionsDialog({
         <Stack>
           <ScimOptions name={provider?.name ?? ''} value={options} onChange={setOptions} />
           {problem && (
-            <Alert color="red" title="Nothing changed">
+            <Callout kind="error" title="Nothing changed">
               {problem}
-            </Alert>
+            </Callout>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>

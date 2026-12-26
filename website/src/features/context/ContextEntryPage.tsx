@@ -1,5 +1,4 @@
 import {
-  Alert,
   Anchor,
   Badge,
   Button,
@@ -22,6 +21,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
+import { Callout } from '../../components/Callout';
 import { ContextStatus, ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
 import { useRole } from '../session/useRole';
@@ -85,14 +85,14 @@ export function ContextEntryPage() {
 
   if (error?.id === entryId) {
     return (
-      <Alert color="red" title="The entry didn’t open" maw={560}>
+      <Callout kind="error" title="The entry didn’t open" maw={560}>
         <Stack align="flex-start" gap="sm">
           <Text size="sm">{error.message}</Text>
           <Button component={Link} to="/context" variant="default" size="xs">
             See all context
           </Button>
         </Stack>
-      </Alert>
+      </Callout>
     );
   }
   if (opened?.entry.id !== entryId) {
@@ -157,21 +157,21 @@ export function ContextEntryPage() {
         <Confirm entry={entry} onConfirmed={() => setRound(round + 1)} />
       )}
       {entry.overruledBy && (
-        <Alert color="gray" title="The organization’s is used">
+        <Callout kind="info" title="The organization’s is used">
           The organization has an entry by the same name, which AI apps use instead wherever it applies.{' '}
           <Anchor component={Link} to={`/context/${entry.overruledBy}`} size="sm">
             See the organization’s
           </Anchor>
-        </Alert>
+        </Callout>
       )}
       {entry.needsAttention.length > 0 && (
-        <Alert color="yellow" title="Needs attention">
+        <Callout kind="warning" title="Needs attention">
           <List size="sm">
             {entry.needsAttention.map((what) => (
               <List.Item key={what}>{what}</List.Item>
             ))}
           </List>
-        </Alert>
+        </Callout>
       )}
       {entry.changeSuggested && isAdmin && <Waiting entryId={entry.id} />}
       <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{content.meaning}</Text>
@@ -306,7 +306,7 @@ function Confirm({ entry, onConfirmed }: { entry: ContextEntry; onConfirmed: () 
     }
   };
   return (
-    <Alert title="Is this right?">
+    <Callout kind="info" title="Is this right?">
       <Stack gap="sm" align="flex-start">
         <Text size="sm">An AI app worked this out from what you said. Confirm it, edit it, or delete it.</Text>
         {failure && (
@@ -318,7 +318,7 @@ function Confirm({ entry, onConfirmed }: { entry: ContextEntry; onConfirmed: () 
           Confirm
         </Button>
       </Stack>
-    </Alert>
+    </Callout>
   );
 }
 
@@ -338,7 +338,7 @@ function Waiting({ entryId }: { entryId: string }) {
     return null;
   }
   return (
-    <Alert title="Waiting for an admin">
+    <Callout kind="info" title="Waiting for an admin">
       <List size="sm">
         {list.map((suggestion) => (
           <List.Item key={suggestion.id}>
@@ -349,7 +349,7 @@ function Waiting({ entryId }: { entryId: string }) {
           </List.Item>
         ))}
       </List>
-    </Alert>
+    </Callout>
   );
 }
 
@@ -381,7 +381,7 @@ function SuggestRemovingDialog({ entry, onClose }: { entry: ContextEntry; onClos
           minRows={2}
           data-autofocus
         />
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
@@ -417,7 +417,7 @@ function DeleteDialog({ entry, onClose }: { entry: ContextEntry; onClose: () => 
             ? 'Its history goes too, and your AI apps stop using it.'
             : 'Its history goes too, and AI apps stop using it. Charts that already follow it don’t change.'}
         </Text>
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel

@@ -1,5 +1,4 @@
 import {
-  Alert,
   Box,
   Button,
   Group,
@@ -17,6 +16,7 @@ import {
 } from '@mantine/core';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 
+import { Callout } from '../../components/Callout';
 import { InfoIcon } from '../../components/icons';
 import { useChartTheme } from '../ChartColorsProvider';
 import { mostAnalyzed, type ChartConfig, type SeriesChartConfig } from '../config';
@@ -136,11 +136,11 @@ function SeriesPanel({ config, data, settings, onChange, keep }: Props & { confi
       )}
       {state.status === 'loading' && <Loader size="sm" aria-label="Loading the analysis" />}
       {state.status === 'failed' && (
-        <Alert color="red" title="The analysis didn’t work">
+        <Callout kind="error" title="The analysis didn’t work">
           <Button size="xs" variant="default" onClick={state.retry}>
             Try again
           </Button>
-        </Alert>
+        </Callout>
       )}
       {state.status === 'done' && (
         <Numbers

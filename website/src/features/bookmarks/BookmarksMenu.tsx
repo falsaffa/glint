@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Box,
   Group,
   Loader,
@@ -15,6 +14,7 @@ import {
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
+import { Callout } from '../../components/Callout';
 import { BookmarkIcon, GripIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -57,9 +57,9 @@ export function BookmarksMenu() {
       </Popover.Target>
       <Popover.Dropdown p={6} aria-label="Bookmarks">
         {error && (
-          <Alert color="red" mb={6}>
+          <Callout kind="error" mb={6}>
             {error}
-          </Alert>
+          </Callout>
         )}
         {items === null ? (
           !error && <Loader size="sm" m="sm" aria-label="Loading bookmarks" />

@@ -1,8 +1,9 @@
-import { Alert, Box, Button, Group, Modal, Radio, Stack } from '@mantine/core';
+import { Box, Button, Group, Modal, Radio, Stack } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 
 import { dashboardClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch } from '../../store';
 import { dashboardSettingsSaved, type Dashboard } from './dashboardSlice';
 import { KeepFor } from './KeepFor';
@@ -65,7 +66,7 @@ export function DashboardSettingsDialog({ dashboard, onClose }: { dashboard: Das
               <Radio value="off" label="Don’t keep them" description="Every opening asks the database." />
             </Stack>
           </Radio.Group>
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

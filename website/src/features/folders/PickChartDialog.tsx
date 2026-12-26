@@ -1,6 +1,7 @@
-import { Alert, Grid, Loader, Modal, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
+import { Grid, Loader, Modal, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 
+import { Callout } from '../../components/Callout';
 import { FolderTree } from './FolderTree';
 import { myFolderOf } from './tree';
 import { chartKind, useCharts } from './useCharts';
@@ -45,10 +46,10 @@ export function PickChartDialog({ title, about, onPick, onClose }: Props) {
         <Text size="sm" c="dimmed">
           {about}
         </Text>
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         {items === null ? (
           error ? (
-            <Alert color="red">{error}</Alert>
+            <Callout kind="error">{error}</Callout>
           ) : (
             <Loader size="sm" aria-label="Loading folders" />
           )
@@ -61,7 +62,7 @@ export function PickChartDialog({ title, about, onPick, onClose }: Props) {
             </Grid.Col>
             <Grid.Col span={7}>
               <ScrollArea.Autosize mah={360} type="auto">
-                {contents.error && <Alert color="red">{contents.error}</Alert>}
+                {contents.error && <Callout kind="error">{contents.error}</Callout>}
                 {pathOnly && (
                   <Text size="sm" c="dimmed">
                     Only folders inside this one are shared with you.

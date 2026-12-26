@@ -1,10 +1,11 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt';
-import { Alert, Anchor, Code, Loader, Stack, Text } from '@mantine/core';
+import { Anchor, Code, Loader, Stack, Text } from '@mantine/core';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { auditClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { AuditOutcome, type AuditEvent, type AuditQuery, type GetAuditEventResponse } from '../../gen/glint/v1/audit_pb';
 import { moment } from '../dashboards/keeping';
 import { choiceFromProto, describeChoice } from '../filters/value';
@@ -105,7 +106,7 @@ export function EntryDetails({ event }: { event: AuditEvent }) {
           </div>
         ))}
       </dl>
-      {error && <Alert color="red">{error}</Alert>}
+      {error && <Callout kind="error">{error}</Callout>}
       {query && !full && !error && <Loader size="xs" aria-label="Loading the query" />}
       {detailed && (
         <Code block className="glint-audit-sql" tabIndex={0} aria-label="SQL">

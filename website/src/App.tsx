@@ -1,8 +1,9 @@
-import { Alert, AppShell, Button, Center, Loader, Stack } from '@mantine/core';
+import { AppShell, Button, Center, Loader, Stack } from '@mantine/core';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { ChartColorsProvider } from './charts/ChartColorsProvider';
+import { Callout } from './components/Callout';
 import { AccountPage } from './features/account/AccountPage';
 import { ContextEntryPage } from './features/context/ContextEntryPage';
 import { ContextFormPage } from './features/context/ContextFormPage';
@@ -113,7 +114,7 @@ function SignedInApp() {
   if (session.phase === 'failed') {
     return (
       <Center mih="100vh" p="md">
-        <Alert color="red" title="Can't reach the Glint server">
+        <Callout kind="error" title="Can't reach the Glint server">
           <Stack align="flex-start">
             Check that the server is running, then try again.
             <Button size="xs" 
@@ -125,7 +126,7 @@ function SignedInApp() {
               Try again
             </Button>
           </Stack>
-        </Alert>
+        </Callout>
       </Center>
     );
   }
@@ -142,9 +143,9 @@ function SignedInApp() {
       <Header user={session.user} />
       <AppShell.Main>
         {session.signOutFailed && (
-          <Alert color="red" title="You're still signed in" mb="md">
+          <Callout kind="error" title="You're still signed in" mb="md">
             Signing out didn't work. Try again.
-          </Alert>
+          </Callout>
         )}
         <Routes>
           <Route path="/" element={<HomePage />} />

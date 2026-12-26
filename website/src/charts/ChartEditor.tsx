@@ -1,6 +1,7 @@
-import { Alert, Box, ScrollArea, SegmentedControl, Stack } from '@mantine/core';
+import { Box, ScrollArea, SegmentedControl, Stack } from '@mantine/core';
 import { useCallback, useState } from 'react';
 
+import { Callout } from '../components/Callout';
 import type { ChartConfig } from './config';
 import { ConfigEditor } from './ConfigEditor';
 import { draftFromConfig, draftFromJson, type ChartDraft } from './draft';
@@ -47,9 +48,9 @@ export function ChartEditor({ draft, data, problems, onChange, withJson = true }
         />
       )}
       {!withJson && view === 'json' && (
-        <Alert color="yellow" title="This chart’s config has a mistake in it">
+        <Callout kind="error" title="This chart’s config has a mistake in it">
           Fix it here to go on using the form.
-        </Alert>
+        </Callout>
       )}
       {view === 'json' && (
         <Box flex={1} mih={0}>
@@ -57,9 +58,9 @@ export function ChartEditor({ draft, data, problems, onChange, withJson = true }
         </Box>
       )}
       {view === 'form' && !draft.configIsCurrent && (
-        <Alert color="yellow" title="The JSON has a mistake in it">
+        <Callout kind="error" title="The JSON has a mistake in it">
           Fix it in the JSON view to go on using the form.
-        </Alert>
+        </Callout>
       )}
       {view === 'form' && draft.configIsCurrent && (
         <ScrollArea flex={1} mih={0} type="scroll">

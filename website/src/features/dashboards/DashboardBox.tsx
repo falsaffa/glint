@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Anchor, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Box, Center, Group, Loader, Paper, Text, Tooltip } from '@mantine/core';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 
@@ -6,6 +6,7 @@ import { Chart, ChartProblems } from '../../charts/Chart';
 import type { ChartConfig } from '../../charts/config';
 import { upgradeConfig } from '../../charts/upgrade';
 import { validateConfig, type Checked } from '../../charts/validate';
+import { Callout } from '../../components/Callout';
 import { DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
 import type { ChartRun, DashboardChart } from './dashboardSlice';
 import type { Handles } from './DashboardGrid';
@@ -177,9 +178,9 @@ function Body({ title, config, run, connectionId }: BodyProps) {
   }
   if (connectionId === null) {
     return (
-      <Alert color="yellow" p="xs" title="No database">
+      <Callout kind="error" p="xs" title="No database">
         <Text size="sm">This chart’s database connection was deleted. Edit the dashboard to choose another.</Text>
-      </Alert>
+      </Callout>
     );
   }
   if (!run || run.kind === 'waiting' || run.kind === 'running') {
@@ -191,11 +192,11 @@ function Body({ title, config, run, connectionId }: BodyProps) {
   }
   if (run.kind === 'failure') {
     return (
-      <Alert color="red" p="xs" title="This chart’s query failed">
+      <Callout kind="error" p="xs" title="This chart’s query failed">
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
           {run.message}
         </Text>
-      </Alert>
+      </Callout>
     );
   }
   if (run.result.rows.length === 0) {

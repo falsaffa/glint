@@ -1,9 +1,10 @@
-import { Alert, Badge, Box, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Badge, Box, Button, Chip, Group, Paper, SegmentedControl, Select, Skeleton, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { Glow } from '../../components/Glow';
 import { SearchIcon } from '../../components/icons';
 import { ContextStatus, ContextType, type ContextSummary, type MissingWord } from '../../gen/glint/v1/context_pb';
@@ -119,9 +120,9 @@ export function ContextPage() {
           </Text>
         </Stack>
         {error && (
-          <Alert color="red" title="The context didn’t load">
+          <Callout kind="error" title="The context didn’t load">
             {error}
-          </Alert>
+          </Callout>
         )}
         {entries === null && !error && (
           <Stack align="center" gap={56} py="lg" role="status" aria-label="Loading context">
@@ -241,9 +242,9 @@ function Everyones({ text }: { text: string }) {
   }, []);
   if (error) {
     return (
-      <Alert color="red" title="Everyone’s entries didn’t load">
+      <Callout kind="error" title="Everyone’s entries didn’t load">
         {error}
-      </Alert>
+      </Callout>
     );
   }
   if (!loaded) {

@@ -1,7 +1,6 @@
 import {
   AccordionChevron,
   ActionIcon,
-  Alert,
   Box,
   Button,
   Card,
@@ -25,6 +24,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { BackLink, BackToFolder } from '../../components/BackLink';
@@ -102,14 +102,14 @@ export function QueryPage() {
   }
   if (role === 'viewer') {
     return (
-      <Alert color="gray" title="Viewers don’t write queries" maw={560}>
+      <Callout kind="info" title="Viewers don’t write queries" maw={560}>
         You can open the charts and dashboards shared with you from Browse. To write queries, ask an admin for the
         Editor role.
-      </Alert>
+      </Callout>
     );
   }
   if (items === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading connections" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading connections" />;
   }
   const connection = items.find((c) => c.id === connectionId) ?? items[0];
   if (!connection) {
@@ -189,7 +189,7 @@ export function SavedChartPage() {
     return <ChartViewer />;
   }
   if (items === null || saved?.id !== chartId) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Opening the chart" />;
   }
   return (
     <Workspace
@@ -251,7 +251,7 @@ export function ShownChartPage() {
     return <NotOpened message={failure.message} />;
   }
   if (items === null || openId !== shownId) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Opening the chart" />;
   }
   return (
     <Workspace
@@ -265,14 +265,14 @@ export function ShownChartPage() {
 /** Why a chart's link doesn't open it. */
 function NotOpened({ message }: { message: string }) {
   return (
-    <Alert color="red" title="The chart didn’t open" maw={560}>
+    <Callout kind="error" title="The chart didn’t open" maw={560}>
       <Stack align="flex-start" gap="sm">
         <Text size="sm">{message}</Text>
         <Button component={Link} to="/browse" variant="default" size="xs">
           Browse charts
         </Button>
       </Stack>
-    </Alert>
+    </Callout>
   );
 }
 
@@ -639,16 +639,16 @@ export function Workspace({
         </Group>
       </Group>
       {locked ? (
-        <Alert color="gray" py="xs">
+        <Callout kind="info" py="xs">
           You can’t query this chart’s database, so its SQL is read-only. You can still change how it’s drawn, its name,
           and its description.
-        </Alert>
+        </Callout>
       ) : (
         (saved || dashboardControls) &&
         !connection && (
-          <Alert color="yellow" py="xs">
+          <Callout kind="error" py="xs">
             This chart’s database connection was deleted. Choose a database under Connection to run it.
-          </Alert>
+          </Callout>
         )
       )}
       {wide ? (
@@ -760,9 +760,9 @@ function ChartViewer() {
         </Box>
       </Group>
       {!connectionId && (
-        <Alert color="yellow" py="xs">
+        <Callout kind="error" py="xs">
           This chart’s database connection was deleted. Someone who can edit it needs to choose another.
-        </Alert>
+        </Callout>
       )}
       {sql && (
         <ScrollArea.Autosize mah={200} type="auto">
@@ -875,7 +875,7 @@ function Loading({ label }: { label: string }) {
 
 function Failure({ failure: { message, at, detail, hint } }: { failure: QueryFailure }) {
   return (
-    <Alert color="red" title="The query didn't run">
+    <Callout kind="error" title="The query didn't run">
       <Stack gap="xs">
         <Code block>{message}</Code>
         {at && (
@@ -886,6 +886,6 @@ function Failure({ failure: { message, at, detail, hint } }: { failure: QueryFai
         {detail && <Text size="sm">{detail}</Text>}
         {hint && <Text size="sm">Hint: {hint}</Text>}
       </Stack>
-    </Alert>
+    </Callout>
   );
 }

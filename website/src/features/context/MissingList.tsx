@@ -1,9 +1,10 @@
-import { Alert, Anchor, Button, Group, Modal, Paper, Select, Stack, Table, Text } from '@mantine/core';
+import { Anchor, Button, Group, Modal, Paper, Select, Stack, Table, Text } from '@mantine/core';
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 
 import { contextClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { ContextType, type ContextSummary, type MissingWord } from '../../gen/glint/v1/context_pb';
 import { defineWordPath, entryTypes, nameOf, type ConnectionNames, type EntryType } from './entries';
 
@@ -39,9 +40,9 @@ export function MissingList({ words, definitions, names, onDone }: Props) {
         had to assume what they mean.
       </Text>
       {error && (
-        <Alert color="red" title="That didn’t work">
+        <Callout kind="error" title="That didn’t work">
           {error}
-        </Alert>
+        </Callout>
       )}
       {words.length === 0 ? (
         <Text size="sm">Nothing is missing.</Text>

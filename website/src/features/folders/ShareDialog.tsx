@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Button,
   Divider,
   Group,
@@ -17,6 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { contentClient, folderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { AddPrincipal } from './AddPrincipal';
 import { PrincipalAvatar } from './PrincipalAvatar';
 import { accessFromProto, accessName, accessToProto, atLeast, type Access } from './foldersSlice';
@@ -103,16 +103,16 @@ export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
     <Modal opened onClose={onClose} title={`Share ${folder.name}`} size="lg">
       {loaded === null ? (
         loadError ? (
-          <Alert color="red">{loadError}</Alert>
+          <Callout kind="error">{loadError}</Callout>
         ) : (
           <Loader size="sm" aria-label="Loading who has access" />
         )
       ) : (
         <Stack>
           {asAdmin && (
-            <Alert color="gray">
+            <Callout kind="info">
               You’re changing this as an admin. To work on the folder yourself, give yourself access here.
-            </Alert>
+            </Callout>
           )}
           <AddPrincipal
             taken={new Set([
@@ -204,7 +204,7 @@ export function ShareDialog({ folder, onClose, asAdmin = false }: Props) {
               </Table>
             </Stack>
           )}
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel
