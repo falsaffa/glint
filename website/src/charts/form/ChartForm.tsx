@@ -1186,6 +1186,7 @@ function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
       {twoOnOneSide && <AxisPicker path={path('axis')} />}
       {/* The tooltip uses it too, so it's here whether or not the values are written on the chart. */}
       <FormatFields path={path('labels', 'format')} label="Value format" />
+      <Field path={path('labels', 'show')} label="Write values on the chart" fallback={false} />
       <Button
         variant="light"
         color="gray"
@@ -1233,7 +1234,6 @@ function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
             </>
           )}
           <Field path={path('missing')} label="Missing values" fallback="gap" />
-          <Field path={path('labels', 'show')} label="Write values on the chart" fallback={false} />
         </Stack>
       </Collapse>
     </ItemCard>
@@ -1278,6 +1278,7 @@ function SplitValues({ column, data, path, colors = true }: SplitValuesProps) {
 function AxisFields({ index }: { index: number }) {
   const { config, change } = useSeriesChart();
   const path = (field: string): Path => ['y', index, field];
+  const log = config.y?.[index]?.scale === 'log';
   const fields = (
     <>
       <Pair>
@@ -1286,7 +1287,7 @@ function AxisFields({ index }: { index: number }) {
       </Pair>
       <FormatFields path={path('format')} label="Format" />
       <Pair>
-        <Field path={path('min')} label="Minimum" placeholder="Automatic" />
+        <Field path={path('min')} label="Minimum" placeholder={log ? 'Automatic' : 'Zero or lower'} />
         <Field path={path('max')} label="Maximum" placeholder="Automatic" />
       </Pair>
       <Field path={path('scale')} label="Scale" fallback="linear" />
