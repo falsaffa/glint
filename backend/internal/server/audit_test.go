@@ -18,6 +18,7 @@ import (
 	"github.com/falsaffa/glint/backend/gen/glint/v1/glintv1connect"
 	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/audit/audittest"
+	"github.com/falsaffa/glint/backend/internal/email/emailtest"
 	"github.com/falsaffa/glint/backend/internal/server"
 )
 
@@ -234,6 +235,20 @@ func recordsPeople(t *testing.T, seen map[string]bool) {
 	log.want(t, "Ada: settings_changed settings General | Who can create folders at the top level: Editors and Admins > Only Admins",
 		"Ada: settings_changed settings AI | AI apps can use Glint: Off > On",
 		"Ada: settings_changed settings Chart colors | Light mode positive color: Glint's own > #00aa00")
+
+	// Email, with a mail server that needs no password. A test email isn't recorded.
+	mail := glintv1connect.NewEmailServiceClient(client, a.url)
+	mailServer := emailtest.Start(t)
+	for range 2 {
+		must(t, mail.UpdateEmailSettings, &glintv1.UpdateEmailSettingsRequest{
+			Server: "127.0.0.1", Port: uint32(mailServer.Port), Encryption: glintv1.EmailEncryption_EMAIL_ENCRYPTION_NONE, FromAddress: "glint@example.com",
+		})
+	}
+	must(t, mail.SendTestEmail, &glintv1.SendTestEmailRequest{})
+	must(t, mail.DeleteEmailSettings, &glintv1.DeleteEmailSettingsRequest{})
+	address := fmt.Sprintf("127.0.0.1:%d", mailServer.Port)
+	log.want(t, "Ada: settings_changed settings Email | Server:  > "+address+" | Encryption:  > None | From address:  > glint@example.com",
+		"Ada: settings_changed settings Email | Server: "+address+" >  | Encryption: None >  | From address: glint@example.com > ")
 
 	// Identity providers, and what they do through SCIM.
 	providers := glintv1connect.NewIdentityProviderServiceClient(client, a.url)

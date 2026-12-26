@@ -31,18 +31,27 @@ const InvitationDuration = 7 * 24 * time.Hour
 // links are opened by auth.
 type Service struct {
 	Store *Store
-	// Email is nil when Glint sends no email.
-	Email email.Sender
+	Email Email
 	// BaseURL is the address people open Glint at.
 	BaseURL *url.URL
 	// SignInLinks makes sign-in links.
 	SignInLinks SignInLinks
 }
 
+// Email sends Glint's email, if an Admin set it up.
+type Email interface {
+	IsSetUp(ctx context.Context) (bool, error)
+	// Send fails with email.ErrNotSetUp when it isn't.
+	Send(ctx context.Context, m email.Message) error
+}
+
 // SignInLinks makes links that let someone add a way to sign in.
 type SignInLinks interface {
 	CreateSignInLink(ctx context.Context, userID, createdBy string) (string, error)
 }
+
+// couldntSend is for an Admin whose invitation is made but wasn't emailed.
+const couldntSend = "Glint couldn't send the email. Settings › Email says why. Copy the link and send it another way."
 
 var topLevel = map[string]glintv1.TopLevelFolders{
 	TopLevelEditors: glintv1.TopLevelFolders_TOP_LEVEL_FOLDERS_EDITORS,
@@ -188,7 +197,11 @@ func (s *Service) ListUsers(ctx context.Context, _ *connect.Request[glintv1.List
 	if err != nil {
 		return nil, fail("list invitations", err)
 	}
-	res := &glintv1.ListUsersResponse{EmailConfigured: s.Email != nil}
+	emailed, err := s.Email.IsSetUp(ctx)
+	if err != nil {
+		return nil, fail("read email settings", err)
+	}
+	res := &glintv1.ListUsersResponse{EmailConfigured: emailed}
 	for _, a := range accounts {
 		res.Users = append(res.Users, accountToProto(a))
 	}
@@ -289,13 +302,11 @@ func (s *Service) CreateInvitation(ctx context.Context, req *connect.Request[gli
 		return nil, fail("invite", err)
 	}
 	res := &glintv1.CreateInvitationResponse{Invitation: invitationToProto(invitation), Link: s.link(token)}
-	if s.Email != nil {
-		if err := s.sendInvitation(ctx, invitation, token); err != nil {
-			slog.Error("sending an invitation failed", "error", err)
-			res.EmailError = "Glint couldn't send the email. Copy the link and send it another way."
-		} else {
-			res.Emailed = true
-		}
+	err = s.sendInvitation(ctx, invitation, token)
+	res.Emailed = err == nil
+	if err != nil && !errors.Is(err, email.ErrNotSetUp) {
+		slog.Error("sending an invitation failed", "error", err)
+		res.EmailError = couldntSend
 	}
 	return connect.NewResponse(res), nil
 }
@@ -345,7 +356,10 @@ func (s *Service) ResendInvitation(ctx context.Context, req *connect.Request[gli
 	if err := auth.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	if s.Email == nil {
+	// Checked first, since a new link ends the old one.
+	if emailed, err := s.Email.IsSetUp(ctx); err != nil {
+		return nil, fail("read email settings", err)
+	} else if !emailed {
 		return nil, auth.Tell(connect.CodeFailedPrecondition, "Email isn't set up, so Glint can't send it. Copy the link instead.")
 	}
 	invitationID, err := id(req.Msg.GetId())
@@ -360,7 +374,7 @@ func (s *Service) ResendInvitation(ctx context.Context, req *connect.Request[gli
 	}
 	if err := s.sendInvitation(ctx, invitation, token); err != nil {
 		slog.Error("sending an invitation failed", "error", err)
-		return nil, auth.Tell(connect.CodeUnavailable, "Glint couldn't send the email. Copy the link and send it another way.")
+		return nil, auth.Tell(connect.CodeUnavailable, couldntSend)
 	}
 	return connect.NewResponse(&glintv1.ResendInvitationResponse{Invitation: invitationToProto(invitation)}), nil
 }
@@ -416,13 +430,10 @@ func (s *Service) CreateSignInLink(ctx context.Context, req *connect.Request[gli
 		return nil, fail("make sign-in link", err)
 	}
 	res := &glintv1.CreateSignInLinkResponse{Link: s.SignInLinkURL(token)}
-	if s.Email != nil {
-		to := mail.Address{Name: account.Name, Address: account.Email}
-		if err := s.SendSignInLink(ctx, to, auth.CurrentUser(ctx).Name, res.Link); err != nil {
-			slog.Error("sending a sign-in link failed", "error", err)
-		} else {
-			res.Emailed = true
-		}
+	err = s.SendSignInLink(ctx, mail.Address{Name: account.Name, Address: account.Email}, auth.CurrentUser(ctx).Name, res.Link)
+	res.Emailed = err == nil
+	if err != nil && !errors.Is(err, email.ErrNotSetUp) {
+		slog.Error("sending a sign-in link failed", "error", err)
 	}
 	return connect.NewResponse(res), nil
 }

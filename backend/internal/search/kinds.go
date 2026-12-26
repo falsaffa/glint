@@ -120,6 +120,7 @@ var notSearched = map[string]string{
 	"app_clients":            "what AI apps say about themselves, not something people open",
 	"app_grants":             "managed on the Account page, not something people open",
 	"app_tokens":             "not something people open",
+	"email_settings":         "managed in Settings › Email, not something people open",
 	"identity_providers":     "managed in Settings › Sign-in, not something people open",
 	"scim_links":             "who an identity provider manages, not something people open",
 	"settings":               "not something people open",

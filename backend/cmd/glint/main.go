@@ -35,6 +35,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/database"
+	"github.com/falsaffa/glint/backend/internal/email"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
@@ -118,14 +119,17 @@ func command(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		svc := &settings.Service{Email: cfg.Email, BaseURL: cfg.BaseURL}
+		box, err := secret.NewBox(cfg.EncryptionKey)
+		if err != nil {
+			return err
+		}
+		svc := &settings.Service{Email: email.NewMailer(email.NewStore(pool, box), cfg.BaseURL, cfg.LogEmail), BaseURL: cfg.BaseURL}
 		link := svc.SignInLinkURL(token)
 		fmt.Printf("Open this link to add a way to sign in as %s. It works once, for 24 hours:\n\n%s\n", admin.Name, link)
 		// So they know, if it wasn't them who asked.
-		if cfg.Email != nil {
-			if err := svc.SendSignInLink(ctx, mail.Address{Name: admin.Name, Address: admin.Email}, "", link); err != nil {
-				fmt.Fprintln(os.Stderr, "Couldn't email them about it:", err)
-			}
+		err = svc.SendSignInLink(ctx, mail.Address{Name: admin.Name, Address: admin.Email}, "", link)
+		if err != nil && !errors.Is(err, email.ErrNotSetUp) {
+			fmt.Fprintln(os.Stderr, "Couldn't email them about it:", err)
 		}
 		return nil
 	}
@@ -197,15 +201,13 @@ func run(ctx context.Context) error {
 
 	identityProviders := idp.NewStore(pool, box)
 	signIn := auth.New(auth.NewStore(pool), cfg.BaseURL, identityProviders)
-	admin := &settings.Service{Store: settings.NewStore(pool), Email: cfg.Email, BaseURL: cfg.BaseURL, SignInLinks: signIn.Store()}
+	mailer := email.NewMailer(email.NewStore(pool, box), cfg.BaseURL, cfg.LogEmail)
+	admin := &settings.Service{Store: settings.NewStore(pool), Email: mailer, BaseURL: cfg.BaseURL, SignInLinks: signIn.Store()}
 	if setUp, err := signIn.Store().IsSetUp(ctx); err != nil {
 		return err
 	} else if !setUp {
 		// The link itself is never logged, since logs are often sent elsewhere.
 		slog.Warn("Glint isn't set up yet. To get the link that sets it up, run: glint setup-link")
-	}
-	if cfg.Email == nil {
-		slog.Info("GLINT_EMAIL isn't set, so invitations aren't emailed: admins copy their links instead")
 	}
 	auditLog := auditlog.NewStore(pool, auditWriter)
 	background.Go(func() { auditLog.KeepClean(syncCtx) })
@@ -216,6 +218,7 @@ func run(ctx context.Context) error {
 		Charts:            &charts.Service{Store: chartStore, Runner: conns, BaseURL: cfg.BaseURL, Context: definitions},
 		Dashboards:        &dashboards.Service{Store: dashboards.NewStore(pool, auditWriter), Runner: conns, BaseURL: cfg.BaseURL},
 		IdentityProviders: &idp.Service{Store: identityProviders, BaseURL: cfg.BaseURL},
+		Email:             &email.Service{Mailer: mailer, BaseURL: cfg.BaseURL},
 		SCIM:              scim.New(pool, identityProviders, admin.Store, cfg.BaseURL),
 		Apps:              appauth.New(pool, cfg.BaseURL, cfg.MCPURL, cfg.MCPApps, admin.Store.MCPEnabled),
 		Settings:          admin,
