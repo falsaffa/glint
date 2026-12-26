@@ -22,6 +22,8 @@
 }
 .glint-table :is(th, td) {
   border-bottom: 1px solid var(--glint-table-line);
+  /* Every cell starts on the left, headers too, unless it's set otherwise. */
+  text-align: left;
 }
 .glint-table tr:last-child > :is(th, td) {
   border-bottom: 0;

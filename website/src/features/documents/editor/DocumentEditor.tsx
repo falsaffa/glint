@@ -31,7 +31,7 @@ import { textExtensions } from './extensions';
 import { GlintItems, targetKinds } from './GlintItems';
 import { LinkControl } from './LinkControl';
 import { LinkNode, RowNode } from './nodes';
-import { SlashMenu, slashKeyDown, slashQuery, type SlashChoice } from './SlashMenu';
+import { closeSlash, SlashMenu, slashKey, slashPlugin, slashQuery, type SlashChoice } from './SlashMenu';
 import { TableMenu } from './TableMenu';
 import {
   addBeside,
@@ -83,9 +83,6 @@ function moveSelected(editor: Editor, by: -1 | 1) {
   return true;
 }
 
-/** Said by the editor when a slash is typed on an empty line, with where it is. */
-const slashTyped = 'glint-slash';
-
 /** Text that reads as Markdown, such as a list or a heading copied from a chat. */
 const markdownPattern = /^(#{1,6}\s|\s*[-*+]\s|\s*\d+[.)]\s|>\s|\|.*\||```)|\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)/m;
 
@@ -107,19 +104,9 @@ const BlockKeys = Extension.create({
   },
   addProseMirrorPlugins() {
     return [
+      slashPlugin(() => this.editor),
       new Plugin({
         props: {
-          handleTextInput: (view, from, _to, text) => {
-            const $from = view.state.doc.resolve(from);
-            const emptyLine =
-              $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
-            if (text === '/' && emptyLine) {
-              // Once the slash is in, so that the menu can read what's typed after it.
-              setTimeout(() => view.dom.dispatchEvent(new CustomEvent(slashTyped, { detail: from, bubbles: true })));
-            }
-            return false;
-          },
-          handleKeyDown: (_view, event) => slashKeyDown(this.editor, event),
           handlePaste: (view, event) => {
             const data = event.clipboardData;
             const text = data?.getData('text/plain') ?? '';
@@ -185,8 +172,6 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   const [content] = useState(() => startingContent(blocks));
   /** The Insert menu, open at a line. */
   const [inserting, setInserting] = useState<Line | null>(null);
-  /** The slash menu, open under the line the slash was typed on, and where the slash is. */
-  const [slashing, setSlashing] = useState<(Line & { slash: number }) | null>(null);
   /** Choosing what a new link card goes to, and the slash to take out when it's added. */
   const [linking, setLinking] = useState<{ slash: number | null } | null>(null);
   /** Choosing a chart to copy in, beside the one in a row or at the cursor, and the slash to take out. */
@@ -252,36 +237,24 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
   );
 
   const line = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? lineAt(e) : null) });
-  const inTable = useEditorState({ editor, selector: ({ editor: e }) => e?.isActive('table') ?? false });
   const room = useEditorState({ editor, selector: ({ editor: e }) => !!e && chartCount(e) < maxCharts });
 
-  /** What's typed after the slash, or null once the cursor has left it and the menu closes. */
-  const slashed = useEditorState({
+  /** The slash menu, open under the line its slash was typed on, with what's been typed after it. */
+  const slashing = useEditorState({
     editor,
-    selector: ({ editor: e }) => (e && slashing ? slashQuery(e, slashing.slash) : null),
+    selector: ({ editor: e }) => {
+      const slash = e && slashKey.getState(e.state);
+      const query = e && slash != null ? slashQuery(e.state, slash) : null;
+      const at = query !== null ? lineAt(e, e!.state.doc.resolve(slash!).before()) : null;
+      return at && { ...at, slash: slash!, query: query! };
+    },
   });
 
   useEffect(() => {
-    const where = page.current;
-    const open = (event: Event) => {
-      const slash = (event as CustomEvent<number>).detail;
-      // The slash's own line, which can already hold what was typed after it.
-      const at = editor && slashQuery(editor, slash) !== null ? lineAt(editor, editor.state.doc.resolve(slash).before()) : null;
-      if (at) {
-        setInserting(null);
-        setSlashing({ ...at, slash });
-      }
-    };
-    const close = () => setSlashing(null);
-    // Once the cursor leaves what's typed after the slash, or the slash goes.
-    const moved = () => setSlashing((s) => (s && editor && slashQuery(editor, s.slash) === null ? null : s));
-    where?.addEventListener(slashTyped, open);
+    const close = () => editor && closeSlash(editor);
     editor?.on('blur', close);
-    editor?.on('transaction', moved);
     return () => {
-      where?.removeEventListener(slashTyped, open);
       editor?.off('blur', close);
-      editor?.off('transaction', moved);
     };
   }, [editor]);
 
@@ -392,7 +365,6 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
                 <RichTextEditor.TableInsert />
                 <RichTextEditor.Hr />
               </RichTextEditor.ControlsGroup>
-              {inTable && editor && <TableMenu editor={editor} />}
               <RichTextEditor.ControlsGroup>
                 <RichTextEditor.Undo />
                 <RichTextEditor.Redo />
@@ -469,11 +441,12 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             </Menu.Dropdown>
           </Menu>
         )}
-        {editor && slashing && slashed !== null && (
+        {editor && <TableMenu editor={editor} />}
+        {editor && slashing && (
           <SlashMenu
             editor={editor}
             slash={slashing.slash}
-            query={slashed}
+            query={slashing.query}
             choices={slashChoices(room)}
             onChoose={(id) => {
               const text = textInserts.find((t) => t.id === id);
@@ -490,7 +463,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions 
             }}
             top={slashing.top + slashing.height + 4}
             left={slashing.left}
-            onClose={() => setSlashing(null)}
+            onClose={() => closeSlash(editor)}
           />
         )}
       </Box>

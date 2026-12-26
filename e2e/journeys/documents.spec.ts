@@ -334,12 +334,16 @@ test('a table’s header row and column, and how each cell lines up, are set fro
   const body = page.getByRole('textbox', { name: 'Document text' });
 
   // The slash finds a table by what's typed after it.
+  const options = page.getByRole('button', { name: 'Table options' });
   await page.getByText('Intro', { exact: true }).click();
+  await expect(options).toHaveCount(0);
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/tab');
   const insert = page.getByRole('listbox', { name: 'Insert' });
-  await expect(insert.getByRole('option')).toHaveText(['Table']);
+  await expect(insert.getByRole('option')).toHaveCount(1);
+  // Enter's key shows on the one it puts in.
+  await expect(insert.getByRole('option', { name: 'Table', exact: true, selected: true })).toContainText('↵');
   await page.keyboard.press('Enter');
   await expect(insert).toHaveCount(0);
   await expect(body.getByRole('table')).toHaveCount(1);
@@ -352,8 +356,15 @@ test('a table’s header row and column, and how each cell lines up, are set fro
   }
   await expect(body).not.toContainText('/tab');
 
+  // Its options are at its right while it's being written, and its cells start on the left, headers too.
+  const written = body.getByRole('table');
+  const tableBox = (await written.boundingBox())!;
+  const optionsBox = (await options.boundingBox())!;
+  expect(optionsBox.x).toBeGreaterThan(tableBox.x + tableBox.width);
+  expect(Math.abs(optionsBox.y - tableBox.y)).toBeLessThan(10);
+  await expect(written.getByRole('columnheader', { name: 'Sales' })).toHaveCSS('text-align', 'left');
+
   // A new table has a header row, and its menu adds a header column beside it.
-  const options = page.getByRole('button', { name: 'Table options' });
   await options.click();
   await expect(page.getByRole('menuitemcheckbox', { name: 'Header row' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('menuitemcheckbox', { name: 'Header column' })).toHaveAttribute('aria-checked', 'false');
@@ -363,18 +374,22 @@ test('a table’s header row and column, and how each cell lines up, are set fro
   const align = async (text: string, scope: string, how: string) => {
     await body.getByText(text, { exact: true }).click();
     await options.click();
-    // With the keyboard, as the pointer crosses the other ways to align on its way to a choice.
+    // With the keyboard, as the pointer crosses the other ways to align on its way to a choice. The
+    // keyboard goes to the first way once it's open.
     await page.getByRole('menuitem', { name: scope }).press('ArrowRight');
+    await expect(page.getByRole('menuitemradio', { name: 'Left' })).toBeFocused();
     const choice = page.getByRole('menuitemradio', { name: how });
     await choice.press('Enter');
     await expect(choice).toHaveCount(0);
+    await expect(body.locator('td, th', { hasText: new RegExp(`^${text}$`) })).toHaveCSS('text-align', how.toLowerCase());
   };
   await align('12', 'Align column', 'Right');
   await align('Leeds', 'Align row', 'Center');
-  await align('wet', 'Align cell', 'Left');
+  await align('wet', 'Align cell', 'Right');
 
   // Below the table, the slash's arrows choose a quote, then a code block.
   await page.getByTestId('below-the-text').click();
+  await expect(options).toHaveCount(0);
   await page.keyboard.type('/');
   await expect(insert.getByRole('option', { name: 'Table' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowDown');
@@ -398,7 +413,7 @@ test('a table’s header row and column, and how each cell lines up, are set fro
     headerColumn: true,
     rows: [
       { cells: [{ markdown: 'City' }, { markdown: 'Sales', align: 'TABLE_ALIGN_RIGHT' }, { markdown: 'Note' }] },
-      { cells: [{ markdown: 'York' }, { markdown: '12', align: 'TABLE_ALIGN_RIGHT' }, { markdown: 'wet', align: 'TABLE_ALIGN_LEFT' }] },
+      { cells: [{ markdown: 'York' }, { markdown: '12', align: 'TABLE_ALIGN_RIGHT' }, { markdown: 'wet', align: 'TABLE_ALIGN_RIGHT' }] },
       {
         cells: [
           { markdown: 'Leeds', align: 'TABLE_ALIGN_CENTER' },
@@ -425,7 +440,9 @@ test('a table’s header row and column, and how each cell lines up, are set fro
   );
   await expect(table.getByRole('cell', { name: '12' })).toHaveCSS('text-align', 'right');
   await expect(table.getByRole('rowheader', { name: 'Leeds' })).toHaveCSS('text-align', 'center');
-  await expect(table.getByRole('cell', { name: 'wet' })).toHaveCSS('text-align', 'left');
+  await expect(table.getByRole('cell', { name: 'wet' })).toHaveCSS('text-align', 'right');
+  await expect(table.getByRole('columnheader', { name: 'Note' })).toHaveCSS('text-align', 'left');
+  await expect(table.getByRole('cell', { name: 'dry' })).toHaveCSS('text-align', 'center');
 
   // Written again, nothing moves below the text's first line, where an empty description's box comes in.
   const watched = [page.getByText('Intro', { exact: true }), table.getByText('City'), table.getByText('dry')];

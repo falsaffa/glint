@@ -10,8 +10,8 @@ export interface TableHeaders {
   headerColumn: boolean;
 }
 
-/** The table the cursor is in, and where it starts, or null. */
-function tableAround(editor: Editor): { table: PMNode; start: number } | null {
+/** The table the cursor, or the cells selected, are in, and where its content starts, or null. */
+export function tableAround(editor: Editor): { table: PMNode; start: number } | null {
   const { $from } = editor.state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
     const node = $from.node(depth);
@@ -44,7 +44,7 @@ export function tableHeaders(editor: Editor): TableHeaders | null {
 /** What alignment applies to: the cells selected, or the cursor's, their whole columns, or their whole rows. */
 export type AlignScope = 'cells' | 'column' | 'row';
 
-/** Lines up the text of the cells the scope covers. Empty starts it where the reader's language starts lines. */
+/** Lines up the text of the cells the scope covers. Left is how a cell starts, so it's kept as no alignment. */
 export function alignCells(editor: Editor, scope: AlignScope, align: CellAlign): boolean {
   if (!tableAround(editor)) {
     return false;
@@ -62,15 +62,14 @@ export function alignCells(editor: Editor, scope: AlignScope, align: CellAlign):
   for (const pos of map.cellsInRect(area)) {
     const cell = rect.table.nodeAt(pos);
     if (cell) {
-      tr.setNodeMarkup(rect.tableStart + pos, null, { ...cell.attrs, align: align || null });
+      tr.setNodeMarkup(rect.tableStart + pos, null, { ...cell.attrs, align: align === 'left' ? null : align || null });
     }
   }
   editor.view.dispatch(tr);
-  editor.commands.focus();
   return true;
 }
 
-/** How the cell with the cursor lines up. */
+/** How the cell with the cursor lines up: left unless it's set otherwise. */
 export function cellAlign(editor: Editor): CellAlign {
   const { $from } = editor.state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
@@ -78,7 +77,7 @@ export function cellAlign(editor: Editor): CellAlign {
     const role = node.type.spec.tableRole;
     if (role === 'cell' || role === 'header_cell') {
       const align = String(node.attrs.align ?? '');
-      return align === 'left' || align === 'center' || align === 'right' ? align : '';
+      return align === 'center' || align === 'right' ? align : 'left';
     }
   }
   return '';

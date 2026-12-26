@@ -8,7 +8,7 @@ A table that people write, in a document or in text on a dashboard, is framed: a
 
 - A table written among paragraphs needs an edge of its own, or its columns read as stray words lined up.
 - Shading says which cells name the others, without bold text alone doing it. A table can be read across or down, so either its first row or its first column can be the headers, or both.
-- Figures line up on the right, so their digits do, and words on the left. People choose, since only they know which is which.
+- Figures line up on the right, so their digits do, and words on the left. Every cell starts on the left, headers too, and people choose otherwise, since only they know which is which.
 
 ## Rules
 

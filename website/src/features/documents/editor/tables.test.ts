@@ -68,9 +68,10 @@ test('the header row and column are read, and switched on and off together or al
   expect(tableHeaders(editor)).toBeNull();
 });
 
-test('a cell, its column, or its row lines up left, center, or right, and back as the language has it', () => {
+test('a cell, its column, or its row lines up left, center, or right, and starts on the left', () => {
   editorWithTable(true, true);
   editor.commands.setTextSelection(at('12'));
+  expect(cellAlign(editor)).toBe('left');
   expect(alignCells(editor, 'column', 'right')).toBe(true);
   expect(aligns()).toEqual(['- right -', '- right -', '- right -']);
   expect(cellAlign(editor)).toBe('right');
@@ -79,15 +80,11 @@ test('a cell, its column, or its row lines up left, center, or right, and back a
   alignCells(editor, 'row', 'center');
   expect(aligns()).toEqual(['- right -', '- right -', 'center center center']);
 
-  editor.commands.setTextSelection(at('wet'));
-  alignCells(editor, 'cells', 'left');
-  expect(aligns()).toEqual(['- right -', '- right left', 'center center center']);
-  expect(cellAlign(editor)).toBe('left');
-
+  // Left is how a cell starts, so it's kept as no alignment at all.
   editor.commands.setTextSelection(at('9'));
-  alignCells(editor, 'cells', '');
-  expect(aligns()).toEqual(['- right -', '- right left', 'center - center']);
-  expect(cellAlign(editor)).toBe('');
+  alignCells(editor, 'cells', 'left');
+  expect(aligns()).toEqual(['- right -', '- right -', 'center - center']);
+  expect(cellAlign(editor)).toBe('left');
 });
 
 test('cells selected together line up together', () => {

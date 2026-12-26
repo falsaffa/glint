@@ -412,3 +412,16 @@
     transition: none;
   }
 }
+
+/* The slash menu's choice, the one Enter puts in, highlighted quietly as search's is. */
+.glint-slash-option {
+  display: block;
+  width: 100%;
+  border-radius: var(--glint-radius-item);
+}
+.glint-slash-option[data-active] {
+  background-color: var(--mantine-color-gray-1);
+}
+:where([data-mantine-color-scheme='dark']) .glint-slash-option[data-active] {
+  background-color: var(--mantine-color-dark-5);
+}

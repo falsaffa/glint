@@ -1,6 +1,7 @@
-import { Paper, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Group, Kbd, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
 import type { Editor } from '@tiptap/core';
-import { Fragment, useEffect, useId, useState } from 'react';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Fragment, useEffect, useId, useLayoutEffect, useState } from 'react';
 
 /** Something the slash menu puts in. */
 export interface SlashChoice {
@@ -32,8 +33,8 @@ export function matches(choice: SlashChoice, query: string): boolean {
  * What was typed after the slash at slash, while the cursor is still on its
  * line just after it, or null once it isn't: the menu then closes.
  */
-export function slashQuery(editor: Editor, slash: number): string | null {
-  const { selection, doc } = editor.state;
+export function slashQuery(state: EditorState, slash: number): string | null {
+  const { selection, doc } = state;
   if (!selection.empty || slash + 1 > doc.content.size) {
     return null;
   }
@@ -43,6 +44,54 @@ export function slashQuery(editor: Editor, slash: number): string | null {
     return null;
   }
   return doc.textBetween(slash + 1, $from.pos);
+}
+
+/** Where the slash with its menu open is, kept by the editor, so the menu is open as soon as the slash is in. */
+export const slashKey = new PluginKey<number | null>('glintSlash');
+
+/**
+ * Keeps where the open slash menu's slash is, as the text around it changes,
+ * until the cursor leaves what's typed after it, the slash goes, or the menu
+ * is closed. A slash typed on an empty line opens it, and the menu gets the
+ * keys it needs before the editor does.
+ */
+export function slashPlugin(editor: () => Editor) {
+  return new Plugin<number | null>({
+    key: slashKey,
+    state: {
+      init: () => null,
+      apply(tr, value, _before, state) {
+        const meta = tr.getMeta(slashKey) as number | null | undefined;
+        let slash = meta;
+        if (slash === undefined) {
+          const mapped = value === null ? null : tr.mapping.mapResult(value, 1);
+          slash = mapped && !mapped.deleted ? mapped.pos : null;
+        }
+        return slash !== null && slashQuery(state, slash) !== null ? slash : null;
+      },
+    },
+    props: {
+      handleTextInput: (view, from, to, text) => {
+        const $from = view.state.doc.resolve(from);
+        const emptyLine =
+          $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
+        if (text !== '/' || !emptyLine) {
+          return false;
+        }
+        // In the same step as the menu opens, so that what's typed next, Enter too, is the menu's.
+        view.dispatch(view.state.tr.insertText('/', from, to).setMeta(slashKey, from));
+        return true;
+      },
+      handleKeyDown: (_view, event) => slashKeyDown(editor(), event),
+    },
+  });
+}
+
+/** Closes the slash menu, leaving what was typed. */
+export function closeSlash(editor: Editor) {
+  if (slashKey.getState(editor.state) != null) {
+    editor.view.dispatch(editor.state.tr.setMeta(slashKey, null));
+  }
 }
 
 interface Props {
@@ -103,8 +152,8 @@ export function SlashMenu({ editor, slash, query, choices, onChoose, top, left, 
     }
     return false;
   };
-  // Again on each render, so the keys see what's shown now.
-  useEffect(() => {
+  // Again on each render, before the next key can come, so the keys see what's shown now.
+  useLayoutEffect(() => {
     slashKeys.set(editor, keys);
     return () => {
       slashKeys.delete(editor);
@@ -164,12 +213,21 @@ export function SlashMenu({ editor, slash, query, choices, onChoose, top, left, 
               py={6}
               className="glint-slash-option"
               data-active={choice === current || undefined}
-              onMouseEnter={() => !choice.disabledReason && setActive(usable.indexOf(choice))}
+              // Only when the pointer moves: the menu opening under a still pointer doesn't choose for the keys.
+              onMouseMove={() => !choice.disabledReason && choice !== current && setActive(usable.indexOf(choice))}
               onClick={() => !choice.disabledReason && choose(choice)}
             >
-              <Text size="sm" c={choice.disabledReason ? 'dimmed' : undefined}>
-                {choice.disabledReason ?? choice.label}
-              </Text>
+              <Group gap="xs" justify="space-between" wrap="nowrap">
+                <Text size="sm" c={choice.disabledReason ? 'dimmed' : undefined}>
+                  {choice.disabledReason ?? choice.label}
+                </Text>
+                {/* What Enter puts in. */}
+                {choice === current && (
+                  <Kbd size="xs" aria-hidden>
+                    ↵
+                  </Kbd>
+                )}
+              </Group>
             </UnstyledButton>
           </Fragment>
         ))}
