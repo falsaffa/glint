@@ -77,10 +77,19 @@ export function setValue<T extends ChartConfig>(config: T, path: Path, value: un
           delete series.splitBy;
         }
       });
-      if (next.type === 'series' && next.analysis?.series === index) {
-        const analysis = { ...next.analysis };
-        delete analysis.group;
-        next = { ...next, analysis };
+      if (next.type === 'series') {
+        // One set of lines stays, for the first of the new groups.
+        let kept = false;
+        next = moveAnalysis(next, (lines) => {
+          if (lines.series !== index) {
+            return lines;
+          }
+          const first = !kept;
+          kept = true;
+          const next = { ...lines };
+          delete next.group;
+          return first ? next : null;
+        });
       }
     }
   }
@@ -359,16 +368,36 @@ export function removeItem<T extends ChartConfig>(config: T, list: List, index: 
   if (items.length === 0 && list !== 'series') {
     delete next[list];
   }
-  if (list === 'series' && config.type === 'series' && config.analysis) {
-    // Its lines stay with their series, or go with it.
-    const { series } = config.analysis;
-    if (series === index) {
-      delete next.analysis;
-    } else if (series > index) {
-      next.analysis = { ...config.analysis, series: series - 1 };
-    }
+  if (list === 'series' && config.type === 'series') {
+    // Lines from Analyze stay with their series, or go with it.
+    return moveAnalysis(next as unknown as SeriesChartConfig, (lines) =>
+      lines.series === index ? null : { ...lines, series: lines.series - (lines.series > index ? 1 : 0) },
+    ) as unknown as T;
   }
   return next as T;
+}
+
+type Analysis = NonNullable<SeriesChartConfig['analysis']>;
+type Lines = NonNullable<Analysis['others']>[number];
+
+/** Changes the lines that Analyze keeps for each series, or with null, takes them off. */
+function moveAnalysis(config: SeriesChartConfig, change: (lines: Lines) => Lines | null): SeriesChartConfig {
+  if (!config.analysis) {
+    return config;
+  }
+  const { others = [], leaveOutLast, missingDates, ...own } = config.analysis;
+  const [first, ...rest] = [own, ...others].flatMap((lines) => change(lines) ?? []);
+  const next = { ...config };
+  delete next.analysis;
+  if (first) {
+    next.analysis = {
+      ...first,
+      ...(leaveOutLast !== undefined && { leaveOutLast }),
+      ...(missingDates && { missingDates }),
+      ...(rest.length > 0 && { others: rest }),
+    };
+  }
+  return next;
 }
 
 /** The columns a chart uses, by the part they play, so another type can use them for the same. */

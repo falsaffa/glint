@@ -35,6 +35,15 @@ const requests: Record<string, AnalysisRequest> = {
     config: { ...sales, analysis: { series: 0, percentiles: [75], leaveOutLast: true, missingDates: 'zero', show: ['range'] } } as SeriesChartConfig,
     data: (({ columns, rows }) => ({ columns, rows: rows.filter((_, i) => i % 11 !== 3) }))(dailySales({ days: 120 })),
   },
+  'the second series with lines on a chart': {
+    config: {
+      ...sales,
+      series: [...sales.series, { type: 'bar', column: 'sales' }],
+      analysis: { series: 0, confidence: 90, leaveOutLast: true, show: ['trend'], others: [{ series: 1, percentiles: [10], show: ['trend'] }] },
+    },
+    data: dailySales({ days: 30 }),
+    choices: { series: 1 },
+  },
   'two days': { config: sales, data: dailySales({ days: 2 }) },
   'one group, by week': {
     config: {
@@ -88,6 +97,11 @@ describe('what it works out', () => {
     const { settings, summary } = answer('days missing, with what the chart keeps');
     expect(settings).toEqual({ series: 0, group: null, confidence: 95, percentiles: [75], leaveOutLast: true });
     expect(summary!.count).toBe(108);
+  });
+
+  test('uses what the chart keeps for each series, and leaves out the last value of all of them', () => {
+    const { settings } = answer('the second series with lines on a chart');
+    expect(settings).toEqual({ series: 1, group: null, confidence: 95, percentiles: [10], leaveOutLast: true });
   });
 
   test('has a line for two values, but no range, and neither a line for names', () => {

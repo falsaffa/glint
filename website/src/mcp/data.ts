@@ -1,9 +1,11 @@
-import type { Analysis } from '../charts/analyze/analysis';
+import { eachSeries, type Analysis } from '../charts/analyze/analysis';
+import { keptSettings } from '../charts/analyze/kept';
 import type { ChartConfig } from '../charts/config';
 import type { ChartData } from '../charts/resolve';
 import { colorsFrom, type ChartColors } from '../charts/theme';
 import { upgradeConfig } from '../charts/upgrade';
 import { validateConfig, type Checked } from '../charts/validate';
+import { answerKey } from './engine';
 import type { ToolResult } from './host';
 
 /** Where a result holds the chart. It matches chartKey in backend/internal/mcpserver/view.go. */
@@ -20,7 +22,8 @@ interface ShownData {
   truncated: boolean;
   colors: Parameters<typeof colorsFrom>[0];
   url: string;
-  analysis?: Analysis;
+  /** One for each series that the config's analysis names, in that order. In old conversations, only the first. */
+  analysis?: Analysis[] | Analysis;
 }
 
 export interface ShownChart {
@@ -32,8 +35,8 @@ export interface ShownChart {
   data: ChartData | null;
   rowCount: number;
   colors: ChartColors;
-  /** What the lines it keeps from Analyze are drawn from, if it has any. */
-  analysis: Analysis | null;
+  /** What the lines it keeps from Analyze are drawn from, by the series they're about. */
+  answers: Map<string, Analysis>;
 }
 
 export type Answer =
@@ -56,18 +59,26 @@ export function readAnswer(result: ToolResult): Answer {
     return { kind: 'missing', url: webAddress(read?.url) };
   }
   const { name, columns, rows, truncated, rowCount, colors, url, analysis } = shown;
+  const config = readConfig(shown.config);
   return {
     kind: 'chart',
     chart: {
       name,
       url: webAddress(url),
-      config: readConfig(shown.config),
+      config,
       data: rows && { columns: columns ?? [], rows, truncated },
       rowCount,
       colors: colorsFrom(colors),
-      analysis: analysis ?? null,
+      answers: config.ok ? readAnswers(config.value, [analysis ?? []].flat()) : new Map<string, Analysis>(),
     },
   };
+}
+
+/** Puts each answer with the series it's about. */
+function readAnswers(config: ChartConfig, answers: Analysis[]): Map<string, Analysis> {
+  const kept = keptSettings(config);
+  const each = kept ? eachSeries(kept) : [];
+  return new Map(answers.slice(0, each.length).map((answer, i) => [answerKey(each[i]!), answer]));
 }
 
 function parse(text: string): Record<string, unknown> | null {

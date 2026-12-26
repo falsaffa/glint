@@ -116,6 +116,11 @@ var methods = map[string]recorded{
 	"FolderService.ListShared":       not("it only lists names"),
 	"FolderService.SearchPrincipals": not("it only lists names"),
 
+	"EmailService.GetEmailSettings":    not("it only reads settings, for admins"),
+	"EmailService.UpdateEmailSettings": adds(glintv1.AuditAction_AUDIT_ACTION_SETTINGS_CHANGED),
+	"EmailService.SendTestEmail":       not("it changes nothing, and goes to whoever asks"),
+	"EmailService.DeleteEmailSettings": adds(glintv1.AuditAction_AUDIT_ACTION_SETTINGS_CHANGED),
+
 	"IdentityProviderService.ListIdentityProviders":  not("it only reads settings, for admins"),
 	"IdentityProviderService.CreateIdentityProvider": adds(glintv1.AuditAction_AUDIT_ACTION_PROVIDER_CREATED),
 	"IdentityProviderService.UpdateIdentityProvider": adds(glintv1.AuditAction_AUDIT_ACTION_PROVIDER_CHANGED),

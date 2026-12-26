@@ -18,7 +18,8 @@ message ShownChart {
   ChartColors colors = 4;
   // Opens the chart in Glint.
   string url = 5;
-  // For a chart that keeps lines from Analyze, the answer they're drawn from, as
-  // the JSON that the website's own analysis gives. Otherwise empty.
+  // For a chart that keeps lines from Analyze, the answers they're drawn from: a
+  // JSON list with what the website's own analysis gives for each series that the
+  // config's analysis names, in that order. Otherwise empty.
   string analysis = 6;
 }

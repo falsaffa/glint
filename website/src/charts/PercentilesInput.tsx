@@ -1,6 +1,6 @@
 import { TagsInput, type TagsInputProps } from '@mantine/core';
 
-interface Props extends Pick<TagsInputProps, 'label' | 'description' | 'error' | 'aria-label'> {
+interface Props extends Pick<TagsInputProps, 'label' | 'description' | 'error' | 'disabled' | 'aria-label'> {
   'data-path': string;
   value: number[];
   onChange: (percentiles: number[]) => void;

@@ -92,6 +92,22 @@ func TestRetiredSettingsSayWhatReplacesThem(t *testing.T) {
 	}
 }
 
+func TestEmailIsSetUpInSettings(t *testing.T) {
+	for name, value := range map[string]string{
+		"GLINT_EMAIL": "smtps://glint@mail.example.com", "GLINT_EMAIL_PASSWORD": "hush", "GLINT_EMAIL_FROM": "glint@example.com",
+	} {
+		_, err := Load(env(with(name, value)))
+		if err == nil || !strings.Contains(err.Error(), name+" is no longer used") || !strings.Contains(err.Error(), "Settings › Email") || strings.Contains(err.Error(), value) {
+			t.Fatalf("%s: got %v", name, err)
+		}
+	}
+	for value, want := range map[string]bool{"": false, "log": true} {
+		if cfg, err := Load(env(with("GLINT_EMAIL", value))); err != nil || cfg.LogEmail != want {
+			t.Fatalf("%q: got %v, %v", value, cfg.LogEmail, err)
+		}
+	}
+}
+
 func TestMCPApps(t *testing.T) {
 	cfg, err := Load(env(valid))
 	if err != nil {

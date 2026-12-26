@@ -407,6 +407,16 @@ export function HistoryIcon(props: IconProps) {
   );
 }
 
+/** An envelope, for email. */
+export function EmailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x={3} y={5} width={18} height={14} rx={2} />
+      <path d="M3.5 7l8.5 6 8.5-6" />
+    </Icon>
+  );
+}
+
 /** An arrow leaving a box, for a link that opens elsewhere. */
 export function OpenIcon(props: IconProps) {
   return (

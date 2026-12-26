@@ -59,6 +59,10 @@ func TestAnalyzingAChartGivesTheWebsitesAnswers(t *testing.T) {
 				ChartId: chart.Id, ConfidencePercent: int32(e.Request.Choices.Confidence), Group: e.Request.Choices.Group,
 				Percentiles: e.Request.Choices.Percentiles, LeaveOutLastValue: e.Request.Choices.LeaveOutLast,
 			}
+			if series := e.Request.Choices.Series; series != nil {
+				index := int32(*series)
+				req.Series = &index
+			}
 			res, err := f.AnalyzeChart(ada, connect.NewRequest(req))
 			if err != nil {
 				t.Fatal(err)

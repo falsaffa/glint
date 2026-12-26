@@ -52,6 +52,17 @@ test('a chart draws the lines it keeps, and one without any loads nothing', asyn
   await waitFor(() => expect(drawn).toHaveBeenLastCalledWith(['line', 'custom', 'line', 'custom']));
 });
 
+test('a chart draws lines on several series, each with an answer of its own', async () => {
+  const config: SeriesChartConfig = {
+    ...plain,
+    series: [...plain.series, { type: 'line', column: 'sales', name: 'again' }],
+    analysis: { series: 0, show: ['trend'], others: [{ series: 1, show: ['trend'] }] },
+  };
+  expect(validateConfig(config).ok).toBe(true);
+  chart(config);
+  await waitFor(() => expect(drawn).toHaveBeenLastCalledWith(['line', 'line', 'line', 'custom', 'line', 'custom']));
+});
+
 // The Analyze tab says why. On the chart, a warning would only take its room, as on a dashboard.
 test('a chart that can’t draw some of the lines it keeps draws the rest, without a warning', async () => {
   chart(kept, dailySales({ days: 2 }));
@@ -156,6 +167,11 @@ test('the config names a series that is there, and a group only if it’s split'
   expect(problems({ series: 0, group: 'East', show: [] })).toEqual(['analysis.group']);
   expect(problems({ series: 0, confidence: 80, show: [] })).toEqual(['analysis.confidence']);
   expect(problems({ series: 0, percentiles: [25, 25], show: [] })).toEqual(['analysis.percentiles.1']);
+  const others = (...lines: object[]) => problems({ series: 0, show: [], others: lines });
+  expect(others({ series: 1, show: [] })).toEqual(['analysis.others.0.series']);
+  expect(others({ series: 0, show: ['trend'] })).toEqual(['analysis.others.0.series']);
+  expect(problems({ series: 0, show: ['trend'], styles: { trend: { color: 'red', style: 'solid' } } })).toEqual([]);
+  expect(problems({ series: 0, show: ['trend'], styles: { trend: { color: '#12' } } })).toEqual(['analysis.styles.trend.color']);
   // It no longer does anything, but charts from before may have it.
   expect(problems({ series: 0, missingDates: 'zero', show: ['range'] })).toEqual([]);
 });

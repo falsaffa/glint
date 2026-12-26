@@ -83,8 +83,10 @@ Spec 004 left room for this: every folder, chart, and dashboard method already c
 
 ### Email
 
+> [Email](20261226125459-email.md) moved this to Settings › Email, where an Admin sets up the mail server. `GLINT_EMAIL` can now only be `log`, for development.
+
 - `GLINT_EMAIL` says how Glint sends email:
-  - An `smtp://` or `smtps://` URL, with the password from 1Password, sends real email.
+  - ~~An `smtp://` or `smtps://` URL, with the password from 1Password, sends real email.~~
   - `log` writes each email, link included, to Glint's terminal output instead. `dev.env` sets `log`, so invitations in development show up in the `make dev` output.
   - Unset, Glint sends no email, and admins use **Copy link**. Settings › Users says email isn't set up.
 - Email is plain text and HTML from Glint's own templates. Names in it are escaped, never inserted as HTML.
