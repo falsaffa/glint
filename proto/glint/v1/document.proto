@@ -2,8 +2,8 @@ syntax = "proto3";
 
 package glint.v1;
 
-import "glint/v1/dashboard.proto";
-import "glint/v1/filter.proto";
+import "glint/v1/dashboard_content.proto";
+import "glint/v1/document_content.proto";
 import "glint/v1/folder.proto";
 import "glint/v1/mcp.proto";
 import "glint/v1/query.proto";
@@ -129,179 +129,6 @@ message Document {
   FolderAccess folder_access = 15;
 }
 
-// DocumentBlock is one part of a document's body.
-message DocumentBlock {
-  // None when it's new. One that isn't already the document's is replaced.
-  string id = 1;
-  oneof content {
-    DocumentText text = 2;
-    FigureRow row = 3;
-    LinkCard link = 4;
-    DocumentTable table = 5;
-  }
-}
-
-// DocumentText is text in a document.
-message DocumentText {
-  // GitHub's Markdown, at most 20,000 characters: headings, lists, checklists,
-  // code, quotes, and links. HTML and images aren't shown. "#" is the largest
-  // heading inside the document, one step below its name. A table here always
-  // has one header row and aligns whole columns: write a DocumentTable block
-  // instead for a header column, no header row, or cells aligned on their own.
-  string markdown = 1;
-}
-
-// DocumentTable is a table in a document, between its text. Its text counts
-// toward the document's 100,000 characters.
-message DocumentTable {
-  // Whether the first row is a header, drawn shaded.
-  bool header_row = 1;
-  // Whether the first column is a header, drawn shaded. Both can be.
-  bool header_column = 2;
-  // From top to bottom: 1 to 100, each with the same number of cells, 1 to 20.
-  repeated DocumentTableRow rows = 3;
-}
-
-message DocumentTableRow {
-  // From left to right.
-  repeated DocumentTableCell cells = 1;
-}
-
-message DocumentTableCell {
-  // One line of Markdown, at most 2,000 characters: only bold, italic,
-  // strikethrough, code, and links are shown. Empty for an empty cell.
-  string markdown = 1;
-  TableAlign align = 2;
-}
-
-// TableAlign is how a table cell's text lines up.
-enum TableAlign {
-  // On the left, as TABLE_ALIGN_LEFT.
-  TABLE_ALIGN_UNSPECIFIED = 0;
-  TABLE_ALIGN_LEFT = 1;
-  TABLE_ALIGN_CENTER = 2;
-  TABLE_ALIGN_RIGHT = 3;
-}
-
-// FigureRow is one or two figures side by side.
-message FigureRow {
-  // In pixels: 200 to 800, in steps of 40. 360 is usual. Unused by an image
-  // alone in its row.
-  int32 height = 1;
-  // How much of the width the left figure takes when there are two, in
-  // twelfths: 3 to 9. 6 is half and half. Kept as it is with one figure.
-  int32 split = 2;
-  // One or two, from left to right.
-  repeated Figure figures = 3;
-  // Whether an image alone in the row is as wide as the row, not the text.
-  bool wide = 4;
-}
-
-// Figure is what a row shows: a chart or an image.
-message Figure {
-  oneof content {
-    DocumentChart chart = 1;
-    DocumentImage image = 2;
-  }
-}
-
-// DocumentImage is a picture in a document, such as a screenshot.
-message DocumentImage {
-  // From UploadDocumentImage.
-  string id = 1;
-  // What it shows, for people who can't see it: at most 1,000 characters.
-  string description = 2;
-  // As a chart's caption.
-  string caption = 3;
-  // These are ignored when saving. Its size, in pixels and bytes.
-  int32 width = 4;
-  int32 height = 5;
-  int64 size = 6;
-  // Whether the description is still the file's name.
-  bool named_by_file = 7;
-}
-
-message DocumentChart {
-  // A chart being added has no id. Ids that aren't the document's own are
-  // replaced, so a copy never shares one.
-  string id = 1;
-  string title = 2;
-  string description = 3;
-  // Under the chart: what it shows, in one paragraph of at most 1,000
-  // characters. Only bold, italic, code, and links are shown.
-  string caption = 4;
-  // Empty if its connection was deleted.
-  string connection_id = 5;
-  // Empty for Viewers, who never get a chart's SQL.
-  string sql = 6;
-  // The chart config as JSON, in any version from 1 to the latest.
-  string config = 7 [(chart_config) = true];
-  // Names for conditions in its SQL whose values can change, as a saved
-  // chart's are. A copy of a saved chart keeps them.
-  repeated ChartFilter filters = 8;
-  // Values for its filters, each named by its filter_id, that the chart is
-  // always shown with. They're part of what the document says, and readers
-  // can't change them. A filter without one runs as its SQL says.
-  repeated DashboardFilterValue fixed_values = 9;
-  // Whether the caller can query its connection, and so change its SQL.
-  // Ignored when saving.
-  bool can_query = 10 [(server_fills) = true];
-}
-
-// LinkCard points to a saved chart, a dashboard, or another document. A
-// dashboard or document shows as a card. A chart is shown whole, run as it's
-// saved now, to each reader who can open it: unlike a document chart, it
-// changes when its owner changes it, and it's gone when it's deleted.
-message LinkCard {
-  LinkKind kind = 1;
-  // The item's id. Empty when it was deleted.
-  string target_id = 2;
-  // What the caller may see of the item. Filled in by the server, and
-  // ignored when saving.
-  LinkTarget target = 3 [(server_fills) = true];
-  // For a chart: values for its filters, each named by its filter_id, that
-  // it's always shown with here, as a document chart's fixed values are.
-  // Readers can't change them. Empty for a caller who can't open the chart,
-  // and then kept as they are when the caller saves.
-  repeated DashboardFilterValue fixed_values = 4;
-}
-
-enum LinkKind {
-  LINK_KIND_UNSPECIFIED = 0;
-  LINK_KIND_CHART = 1;
-  LINK_KIND_DASHBOARD = 2;
-  LINK_KIND_DOCUMENT = 3;
-}
-
-// LinkTarget is a link card's item, as the caller may see it.
-message LinkTarget {
-  LinkState state = 1;
-  // The rest is empty unless the state is open.
-  string name = 2;
-  string description = 3;
-  // Empty when the item was shared with the caller on its own.
-  string folder_name = 4;
-  // A chart's type, such as "line".
-  string chart_type = 5;
-  // A chart's config as JSON, in any version from 1 to the latest, to draw
-  // it with. Its SQL is never sent: RunChart runs it.
-  string config = 6 [(chart_config) = true];
-  // A chart's filters, to name its fixed values and to choose them.
-  repeated ChartFilter filters = 7;
-  // A chart's database connection, for its time zone. Empty if it was
-  // deleted, and then the chart can't run.
-  string connection_id = 8;
-}
-
-enum LinkState {
-  LINK_STATE_UNSPECIFIED = 0;
-  // The caller can open it.
-  LINK_STATE_OPEN = 1;
-  // It exists, but the caller can't open it.
-  LINK_STATE_NO_ACCESS = 2;
-  LINK_STATE_DELETED = 3;
-}
-
 // What a folder shows about a document.
 message DocumentSummary {
   string id = 1;
@@ -337,16 +164,8 @@ message GetDocumentResponse {
   ImageUploads image_uploads = 2;
 }
 
-// ImageUploads says whether and how the website adds images.
-message ImageUploads {
-  // Whether Glint has an image bucket. Without one, documents have no images.
-  bool available = 1;
-  // Whether images go through Glint, to POST /images, rather than straight
-  // to the bucket with StartDocumentImage. An Admin chooses in Settings.
-  bool through_glint = 2;
-}
-
 message StartDocumentImageRequest {
+  // Empty for an image going into a context entry's copy of a document.
   string document_id = 1;
   // What the file is called, for its first description. It's never put in
   // the bucket.
@@ -360,6 +179,7 @@ message StartDocumentImageResponse {
 }
 
 message FinishDocumentImageRequest {
+  // As it was started with.
   string document_id = 1;
   string image_id = 2;
 }

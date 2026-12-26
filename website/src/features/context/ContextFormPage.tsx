@@ -24,7 +24,12 @@ import { ContextType } from '../../gen/glint/v1/context_pb';
 import { SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
 import type { Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
+import { chartsOf } from '../documents/documentSlice';
 import { useRole } from '../session/useRole';
+import { AttachedDashboardEditor } from './AttachedDashboardEditor';
+import { AttachedDocumentEditor } from './AttachedDocumentEditor';
+import { AttachmentFields } from './AttachmentFields';
+import { CantAttach, openToChange, type AttachedContent, type AttachmentDraft, type Holder } from './attachments';
 import {
   draftFrom,
   emptyDraft,
@@ -37,7 +42,7 @@ import {
   type EntryDraft,
 } from './draft';
 import { entryTypes, isOwn, namesOf, typeList, type ConnectionNames, type EntryType } from './entries';
-import { MetricChartEditor } from './MetricChartEditor';
+import { EntryChartEditor } from './EntryChartEditor';
 import { MetricFields } from './MetricFields';
 import { SegmentFields } from './SegmentFields';
 import { suggestionPath } from './suggestions';
@@ -51,6 +56,10 @@ interface Opened {
   names: ConnectionNames;
   /** Whether it has more, for databases that the user can't query, which stays. */
   moreHidden: boolean;
+  /** Where what it has attached is saved, if it has any. */
+  holder: Holder | null;
+  /** Whether it's only the user's, rather than for everyone. */
+  own: boolean;
   /** Asks for the reason for a change, if it's kept. */
   reason: { label: string; description: string; required: boolean } | null;
   submit: string;
@@ -149,7 +158,7 @@ async function openNew({ chartId, fromId, isForMe, word, connectionId }: Start, 
     // Whether it applies only there is still theirs to say.
     startsAs = { ...startsAs, name: word, connectionIds: connectionId ? [connectionId] : [] };
   }
-  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, back: isForMe ? '/context?show=mine' : word ? '/context?show=missing' : '/context' };
+  const common = { startsAs, names: new Map<string, string>(), moreHidden: false, holder: null, own: isForMe, back: isForMe ? '/context?show=mine' : word ? '/context?show=missing' : '/context' };
   if (isForMe) {
     return {
       ...common,
@@ -187,7 +196,10 @@ async function find(id: string, signal: AbortSignal) {
     throw new Missing('This entry is archived. Restore it on its page to change it.');
   }
   const { moreHidden } = found;
-  return { found, common: { startsAs: draftFrom(found.entry!), names: namesOf(connections), moreHidden, back: `/context/${id}` } };
+  return {
+    found,
+    common: { startsAs: draftFrom(found.entry!), names: namesOf(connections), moreHidden, holder: { contextId: id }, own: false, back: `/context/${id}` },
+  };
 }
 
 /** Makes someone's own entry the organization's, or suggests that. */
@@ -220,6 +232,7 @@ async function openEntry(id: string, isAdmin: boolean, signal: AbortSignal): Pro
     }
     return {
       ...common,
+      own: true,
       title: `Edit ${entry!.name}`,
       reason: changeReason,
       submit: 'Save changes',
@@ -259,6 +272,8 @@ async function openSuggestion(id: string, signal: AbortSignal): Promise<Opened> 
     startsAs: draftFrom(input),
     names: namesOf(connections),
     moreHidden,
+    holder: { suggestionId: id },
+    own: false,
     reason: null,
     submit: 'Approve',
     save: async (input) => {
@@ -274,13 +289,15 @@ const tableValue = (connectionId: string, table: string) => `${connectionId} ${t
 
 function EntryForm({ opened, connections }: { opened: Opened; connections: Connection[] }) {
   const navigate = useNavigate();
-  const { title, startsAs: original, names, moreHidden, reason: asked, submit, back } = opened;
+  const { title, startsAs: original, names, moreHidden, holder, own, reason: asked, submit, back } = opened;
   const [draft, setDraft] = useState(original);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   /** The chart in the editor, which takes the form's place. */
   const [editing, setEditing] = useState<{ chart: ChartDraft | null; startsOn: string } | null>(null);
+  /** An attachment in its editor, in the same way. */
+  const [changing, setChanging] = useState<{ attachment: AttachmentDraft; content: AttachedContent } | null>(null);
   const saved = useRef(false);
 
   const change = (next: EntryDraft) => {
@@ -288,11 +305,15 @@ function EntryForm({ opened, connections }: { opened: Opened; connections: Conne
     setFailure(null);
   };
   const set = (part: Partial<EntryDraft>) => change({ ...draft, ...part });
-  const changed = editing !== null || JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(original));
+  const changed = editing !== null || changing !== null || JSON.stringify(toInput(draft)) !== JSON.stringify(toInput(original));
 
   const save = async () => {
     if (draft.everywhere === null) {
       setFailure('Choose where it applies: everywhere, or on which connections.');
+      return;
+    }
+    if (draft.attachments.some((a) => !a.name.trim())) {
+      setFailure('Name each chart, dashboard, and document that’s attached.');
       return;
     }
     if (asked?.required && !reason.trim()) {
@@ -317,21 +338,63 @@ function EntryForm({ opened, connections }: { opened: Opened; connections: Conne
     return (
       <>
         {guard}
-        <MetricChartEditor
-          metric={draft.name}
+        <EntryChartEditor
+          title={draft.name.trim() ? `Chart for ${draft.name.trim()}` : 'Chart for the metric'}
           chart={chart}
           startsOn={startsOn}
           connections={connections}
           taken={draft.charts.filter((c) => c !== chart).map((c) => c.connectionId)}
           onCancel={() => setEditing(null)}
-          onUse={(made) => {
+          onUse={({ connectionId, sql, config, filters }) => {
+            const made = { connectionId, sql, config, filters };
             const charts = chart
               ? draft.charts.map((c) => (c === chart ? { ...c, ...made } : c))
               : [...draft.charts, { ...made, key: newKey(), addsUp: false }];
-            change(withConnection({ ...draft, charts }, made.connectionId));
+            change(withConnection({ ...draft, charts }, connectionId));
             setEditing(null);
           }}
         />
+      </>
+    );
+  }
+  if (changing) {
+    const { attachment, content } = changing;
+    const done = (part: Partial<AttachmentDraft>) => {
+      set({ attachments: draft.attachments.map((a) => (a.key === attachment.key ? { ...a, ...part } : a)) });
+      setChanging(null);
+    };
+    return (
+      <>
+        {guard}
+        {content.kind === 'chart' ? (
+          <EntryChartEditor
+            title={attachment.name.trim() || 'Untitled chart'}
+            chart={content.chart}
+            startsOn={connections[0]?.id ?? ''}
+            connections={connections}
+            onCancel={() => setChanging(null)}
+            onUse={({ connectionId, sql, config, filters }) =>
+              done({ content: { kind: 'chart', chart: { connectionId, sql, config, filters } } })
+            }
+          />
+        ) : content.kind === 'document' ? (
+          <AttachedDocumentEditor
+            document={{ ...content.document, name: attachment.name }}
+            imageUploads={content.imageUploads}
+            connections={connections}
+            onCancel={() => setChanging(null)}
+            onUse={(document) => done({ content: { ...content, document }, titles: chartsOf(document).map((c) => c.title) })}
+          />
+        ) : (
+          <AttachedDashboardEditor
+            dashboard={{ ...content.dashboard, name: attachment.name }}
+            connections={connections}
+            onCancel={() => setChanging(null)}
+            onUse={(dashboard) =>
+              done({ content: { kind: 'dashboard', dashboard }, titles: dashboard.charts.map((c) => c.title) })
+            }
+          />
+        )}
       </>
     );
   }
@@ -440,6 +503,20 @@ function EntryForm({ opened, connections }: { opened: Opened; connections: Conne
           {draft.type === ContextType.NOTE && draft.everywhere !== null && (
             <NoteTables draft={draft} onChange={change} connections={connections} />
           )}
+          <AttachmentFields
+            attachments={draft.attachments}
+            onChange={(attachments) => set({ attachments })}
+            canAttach={connections.length > 0}
+            own={own}
+            onEdit={async (attachment) => {
+              try {
+                setChanging({ attachment, content: await openToChange(attachment, holder) });
+                return null;
+              } catch (error) {
+                return error instanceof CantAttach ? error.message : errorMessage(error);
+              }
+            }}
+          />
           {moreHidden && (
             <Text size="sm" c="dimmed">
               It has more, for databases that you can’t query. That stays as it is.

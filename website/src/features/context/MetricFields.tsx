@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { Connection } from '../connections/connectionsSlice';
-import { PickChartDialog } from '../folders/PickChartDialog';
+import { PickItemDialog } from '../folders/PickItemDialog';
 import type { ChartFilter } from '../query/querySlice';
 import { copyOf, withConnection, type ChartDraft, type EntryDraft } from './draft';
 import { MetricChart } from './MetricChart';
@@ -97,7 +97,8 @@ export function MetricFields({ draft, onChange, connections, onEdit }: Props) {
         </Group>
       )}
       {picking && (
-        <PickChartDialog
+        <PickItemDialog
+          kind="chart"
           title="Copy a saved chart"
           about="The metric gets its own copy, with its filters. Changing or deleting the saved chart won’t change the metric."
           onPick={copy}

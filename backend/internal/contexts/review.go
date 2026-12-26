@@ -77,6 +77,9 @@ func (s *Service) SuggestContext(ctx context.Context, req *connect.Request[glint
 		if old.Version != in.Version {
 			return nil, errVersion(old, in.Version)
 		}
+		if err := s.Store.fill(ctx, &old); err != nil {
+			return nil, fail(action, err)
+		}
 		sug.Kind, sug.EntryID, sug.Version = Change, old.ID, old.Version
 	}
 	saved := old.Content
@@ -92,6 +95,9 @@ func (s *Service) SuggestContext(ctx context.Context, req *connect.Request[glint
 		}
 		sug.FromID = from.ID
 		if in.Id == "" {
+			if err := s.Store.fill(ctx, &from); err != nil {
+				return nil, fail(action, err)
+			}
 			saved = from.Content
 		}
 	}
@@ -254,7 +260,7 @@ func (s *Service) addAffected(ctx context.Context, seg Segment, next Content, re
 			res.Hidden++
 			return
 		}
-		out := &glintv1.AffectedChart{Name: chart.Name, Dashboard: chart.Dashboard}
+		out := &glintv1.AffectedChart{Name: chart.Name, Dashboard: chart.Dashboard, AttachedTo: chart.Entry}
 		switch chart.Kind {
 		case "chart":
 			out.Where = &glintv1.AffectedChart_ChartId{ChartId: chart.ID}

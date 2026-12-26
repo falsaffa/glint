@@ -64,19 +64,33 @@ func toProto(d Dashboard) *glintv1.Dashboard {
 		Settings: &glintv1.DashboardSettings{CacheMinutes: d.CacheMinutes}, DefaultCacheMinutes: d.DefaultCacheMinutes,
 	}
 	for _, c := range d.Charts {
-		out.Charts = append(out.Charts, &glintv1.DashboardChart{
-			Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Sql: c.SQL, Config: c.Config,
-			Place:   &glintv1.GridPlace{Column: c.Place.Column, Row: c.Place.Row, Width: c.Place.Width, Height: c.Place.Height},
-			Filters: charts.FiltersToProto(c.Filters),
+		out.Charts = append(out.Charts, ChartToProto(c))
+	}
+	out.Texts, out.Filters = TextsToProto(d.Texts), FiltersToProto(d.Filters)
+	return out
+}
+
+func placeToProto(p Place) *glintv1.GridPlace {
+	return &glintv1.GridPlace{Column: p.Column, Row: p.Row, Width: p.Width, Height: p.Height}
+}
+
+// ChartToProto writes one of a dashboard's charts for the API, without whether
+// the caller can query it.
+func ChartToProto(c Chart) *glintv1.DashboardChart {
+	return &glintv1.DashboardChart{
+		Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Sql: c.SQL, Config: c.Config,
+		Place: placeToProto(c.Place), Filters: charts.FiltersToProto(c.Filters),
+	}
+}
+
+// TextsToProto writes a dashboard's text for the API.
+func TextsToProto(list []Text) []*glintv1.DashboardText {
+	var out []*glintv1.DashboardText
+	for _, t := range list {
+		out = append(out, &glintv1.DashboardText{
+			Id: t.ID, Markdown: t.Markdown, Padding: paddingToProto(t.Padding), Place: placeToProto(t.Place),
 		})
 	}
-	for _, t := range d.Texts {
-		out.Texts = append(out.Texts, &glintv1.DashboardText{
-			Id: t.ID, Markdown: t.Markdown, Padding: paddingToProto(t.Padding),
-			Place: &glintv1.GridPlace{Column: t.Place.Column, Row: t.Place.Row, Width: t.Place.Width, Height: t.Place.Height},
-		})
-	}
-	out.Filters = filtersToProto(d.Filters)
 	return out
 }
 
@@ -150,7 +164,7 @@ func (s *Service) GetDashboard(ctx context.Context, req *connect.Request[glintv1
 }
 
 func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glintv1.CreateDashboardRequest]) (*connect.Response[glintv1.CreateDashboardResponse], error) {
-	in, err := checkInput(req.Msg.Input)
+	in, err := CheckInput(req.Msg.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +196,7 @@ func (s *Service) CreateDashboard(ctx context.Context, req *connect.Request[glin
 }
 
 func (s *Service) UpdateDashboard(ctx context.Context, req *connect.Request[glintv1.UpdateDashboardRequest]) (*connect.Response[glintv1.UpdateDashboardResponse], error) {
-	in, err := checkInput(req.Msg.Input)
+	in, err := CheckInput(req.Msg.Input)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +235,7 @@ func (s *Service) UpdateDashboardChart(ctx context.Context, req *connect.Request
 	if !validID(req.Msg.Chart.Id) {
 		return nil, fail(action, ErrChartNotFound)
 	}
-	c, err := checkChartContent(req.Msg.Chart)
+	c, err := CheckChartContent(req.Msg.Chart)
 	if err != nil {
 		return nil, err
 	}
@@ -423,8 +437,9 @@ func validID(id string) bool {
 	return uuid.Validate(id) == nil
 }
 
-// checkInput tidies and checks what a user wants to save.
-func checkInput(in *glintv1.DashboardInput) (Input, error) {
+// CheckInput tidies and checks what a user wants to save, apart from whether
+// the filters are in the SQL.
+func CheckInput(in *glintv1.DashboardInput) (Input, error) {
 	if in == nil {
 		return Input{}, invalid("Send the dashboard to save.")
 	}
@@ -535,7 +550,7 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	if c == nil {
 		return Chart{}, invalid("Send each of the dashboard's charts.")
 	}
-	out, err := checkChartContent(c)
+	out, err := CheckChartContent(c)
 	if err != nil {
 		return Chart{}, err
 	}
@@ -545,8 +560,8 @@ func checkChart(c *glintv1.DashboardChart) (Chart, error) {
 	return out, nil
 }
 
-// checkChartContent checks a chart without its place.
-func checkChartContent(c *glintv1.DashboardChart) (Chart, error) {
+// CheckChartContent tidies and checks a chart without its place.
+func CheckChartContent(c *glintv1.DashboardChart) (Chart, error) {
 	title, err := folders.CleanName(c.Title)
 	if err != nil {
 		return Chart{}, about("A chart", err)

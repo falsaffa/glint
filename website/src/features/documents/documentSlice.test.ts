@@ -2,8 +2,9 @@ import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { DashboardChartSchema } from '../../gen/glint/v1/dashboard_pb';
-import { DocumentSchema, type DocumentBlock } from '../../gen/glint/v1/document_pb';
+import { DashboardChartSchema } from '../../gen/glint/v1/dashboard_content_pb';
+import { DocumentSchema } from '../../gen/glint/v1/document_pb';
+import { type DocumentBlock } from '../../gen/glint/v1/document_content_pb';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import type { ChartFilter } from '../query/querySlice';
 import {

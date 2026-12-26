@@ -6,7 +6,7 @@ import { connectAIApp, showInConversation } from '../support/aiApp.ts';
 import { call, signIn } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
-import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
+import { barColor, expect, lineColor, madeUpWord, samples, test } from '../support/test.ts';
 
 /** The sample database's name, which the form asks for. */
 async function connectionName(page: Page, connectionId: string) {
@@ -184,6 +184,191 @@ test('a metric keeps its own copy of a chart, which everyone can find by its wor
   await expect(viewerPage.getByText(/databases that you can’t query/)).toBeVisible();
   await expect(viewerPage.getByLabel('SQL')).toHaveCount(0);
   await expect(viewerPage.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+});
+
+test('an entry keeps its own copies of a chart and a dashboard, which change only inside it', async ({
+  page,
+  viewerPage,
+  request,
+  data,
+}) => {
+  const word = madeUpWord();
+  const chart = await data.chart(`${word} chart`, samples.bars);
+  const dashboard = await data.dashboard(`${word} dashboard`, { 'By region': samples.bars, 'By month': samples.line }, ['Look at the North.']);
+  await page.goto('/context/new');
+  await page.getByText('Preference', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Preference' }).fill('Charts that look like these.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  const attach = async (kind: string, name: string) => {
+    await page.getByRole('button', { name: `Attach a ${kind}` }).click();
+    const dialog = page.getByRole('dialog', { name: `Attach a ${kind}` });
+    await dialog.getByText(data.folder.name).click();
+    await dialog.getByRole('button', { name }).click();
+    await expect(page.getByRole('group', { name, exact: true })).toBeVisible();
+  };
+  await attach('chart', chart.name);
+  await attach('dashboard', dashboard.name);
+  await page.getByRole('group', { name: chart.name, exact: true }).getByLabel('What to notice').fill('The colors of the bars');
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+  const address = page.url();
+
+  // They were only copied, so the entry still has them once the originals are gone.
+  await call(request, 'ChartService/DeleteChart', { id: chart.id });
+  await call(request, 'DashboardService/DeleteDashboard', { id: dashboard.id });
+  await page.reload();
+  const attached = page.getByRole('group', { name: 'Attached', exact: true });
+  await expect(attached.getByText('The colors of the bars')).toBeVisible();
+  await attached.getByRole('link', { name: chart.name }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await expect(page.getByLabel('SQL')).toHaveText(samples.bars.sql);
+  await page.getByRole('link', { name: 'Back to the entry' }).click();
+  await attached.getByRole('link', { name: dashboard.name }).click();
+  await expectDrawn(page.getByRole('region', { name: 'By region' }).getByRole('img'), barColor);
+  await expectDrawn(page.getByRole('region', { name: 'By month' }).getByRole('img'), lineColor);
+  await expect(page.getByText('Look at the North.')).toBeVisible();
+
+  // The copy changes in the entry's form, and the history says so.
+  await page.goto(`${address}/edit`);
+  await page.getByRole('button', { name: `Edit dashboard ${dashboard.name}` }).click();
+  await page.getByRole('button', { name: 'Remove By month' }).click();
+  await page.getByRole('button', { name: 'Edit By region' }).click();
+  await page.getByRole('textbox', { name: 'Chart name' }).fill('Orders by region');
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await page.getByRole('button', { name: 'Use this chart' }).click();
+  await expectDrawn(page.getByRole('region', { name: 'Orders by region' }).getByRole('img'), barColor);
+  await page.getByRole('button', { name: 'Use this dashboard' }).click();
+  await expect(page.getByText('Dashboard with Orders by region')).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByLabel('History')).toContainText('Changed the attachments');
+  await expect(attached.getByText('Dashboard with Orders by region')).toBeVisible();
+
+  // Someone who can't query the database sees what's there, and not its SQL or results.
+  await viewerPage.goto(address);
+  await viewerPage.getByRole('group', { name: 'Attached', exact: true }).getByRole('link', { name: dashboard.name }).click();
+  await expect(viewerPage.getByRole('region', { name: 'Orders by region' })).toContainText('You can’t query this chart’s database.');
+  await expect(viewerPage.getByText('Look at the North.')).toBeVisible();
+});
+
+test('an entry keeps its own copy of a document and of the charts it links to, which change only inside it', async ({
+  page,
+  viewerPage,
+  request,
+  data,
+}) => {
+  const word = madeUpWord();
+  const linked = await data.chart(`${word} by month`, samples.line);
+  const board = await data.dashboard(`${word} board`, { Any: samples.bars });
+  const figures = [{ chart: { title: 'By region', connectionId: data.connectionId, sql: samples.bars.sql, config: JSON.stringify(samples.bars.config) } }];
+  const { document } = await call<{ document: { id: string } }>(request, 'DocumentService/CreateDocument', {
+    folderId: data.folder.id,
+    input: {
+      name: `${word} guide`,
+      description: 'How we read orders.',
+      blocks: [
+        { text: { markdown: '# Orders\n\nStart with the **North**.' } },
+        { row: { height: 360, split: 6, figures } },
+        { link: { kind: 'LINK_KIND_CHART', targetId: linked.id } },
+        { link: { kind: 'LINK_KIND_DASHBOARD', targetId: board.id } },
+      ],
+    },
+  });
+  await page.goto('/context/new');
+  await page.getByText('Note', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Note' }).fill('How we read orders.');
+  await page.getByRole('radio', { name: 'Everywhere' }).check();
+  await page.getByRole('button', { name: 'Attach a document' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Attach a document' });
+  await dialog.getByText(data.folder.name).click();
+  await dialog.getByRole('button', { name: `${word} guide` }).click();
+  await expect(page.getByRole('group', { name: `${word} guide` })).toContainText(`Document with By region, ${word} by month`);
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByText('Applies everywhere')).toBeVisible();
+  const address = page.url();
+
+  // The entry has all of it once the originals are gone, but a dashboard is only pointed to, as in any document.
+  await call(request, 'DocumentService/DeleteDocument', { id: document.id });
+  await call(request, 'ChartService/DeleteChart', { id: linked.id });
+  await page.reload();
+  const attached = page.getByRole('group', { name: 'Attached', exact: true });
+  await attached.getByRole('link', { name: `${word} guide` }).click();
+  await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible();
+  await expect(page.getByText('North', { exact: true })).toBeVisible();
+  await expectDrawn(page.getByRole('figure', { name: 'By region' }).getByRole('img'), barColor);
+  const copied = page.getByRole('figure', { name: `${word} by month` });
+  await copied.scrollIntoViewIfNeeded();
+  await expectDrawn(copied.getByRole('img'), lineColor);
+  await expect(page.getByText('Linked', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: `${word} board` })).toBeVisible();
+
+  // It's written in the entry's form, where the document editor takes the form's place, and so do its charts.
+  await page.goto(`${address}/edit`);
+  await page.getByRole('button', { name: `Edit document ${word} guide` }).click();
+  const text = page.getByRole('textbox', { name: 'Document text' });
+  await text.getByText('Start with the North.').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Then the South.');
+  // A chart here is always the entry's own, so none can be linked to.
+  await page.locator('.glint-editor-bar').getByRole('button', { name: 'Insert' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Link to a dashboard or document…' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const region = page.getByRole('figure', { name: 'By region' });
+  await region.hover();
+  await page.getByRole('button', { name: 'Edit By region' }).click();
+  await page.getByRole('textbox', { name: 'Chart name' }).fill('Orders by region');
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await page.getByRole('button', { name: 'Use this chart' }).click();
+  await expectDrawn(page.getByRole('figure', { name: 'Orders by region' }).getByRole('img'), barColor);
+  await expect(text.getByText('Then the South.')).toBeVisible();
+  await page.getByRole('button', { name: 'Use this document' }).click();
+  await expect(page.getByText(`Document with Orders by region, ${word} by month`)).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByLabel('History')).toContainText('Changed the attachments');
+
+  // Someone who can't query the database reads the text, and sees which charts there are, but nothing of theirs.
+  await viewerPage.goto(address);
+  await viewerPage.getByRole('group', { name: 'Attached', exact: true }).getByRole('link', { name: `${word} guide` }).click();
+  await expect(viewerPage.getByText('Then the South.')).toBeVisible();
+  await expect(viewerPage.getByRole('figure', { name: 'Orders by region' })).toContainText('You can’t query this chart’s database.');
+  await expect(viewerPage.getByText('A dashboard you don’t have access to')).toBeVisible();
+});
+
+test('an AI app attaches a chart to what it suggests, and an admin opens it before approving', async ({ page, request, data }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true });
+  const word = madeUpWord();
+  const chart = await data.chart(`${word} chart`, samples.bars);
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: word, meaning: 'What orders are worth.', everywhere: true };
+  const { entry } = await call<{ entry: { id: string } }>(request, 'ContextService/CreateContext', { input });
+  const suggested = await app.callTool('suggest_context', {
+    id: entry.id,
+    version: 1,
+    input: { ...input, attachments: [{ copy_chart_id: chart.id }] },
+    reason: 'It shows what we mean.',
+  });
+  expect(suggested.isError, suggested.content[0]!.text).toBeFalsy();
+  await call(request, 'ChartService/DeleteChart', { id: chart.id });
+
+  await page.goto((JSON.parse(suggested.content[0]!.text) as { url: string }).url);
+  const attached = page.getByRole('group', { name: `Attached: ${chart.name}` });
+  await expect(attached.getByRole('group', { name: 'Now' })).toContainText('None');
+  await attached.getByRole('group', { name: 'Suggested' }).getByRole('link', { name: chart.name }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of total by region/i }), barColor);
+  await page.getByRole('link', { name: 'Back to the suggestion' }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/context/${entry.id}$`));
+  await expect(page.getByRole('group', { name: 'Attached', exact: true }).getByRole('link', { name: chart.name })).toBeVisible();
+
+  // The app finds what's attached with the entry, and opens it apart.
+  const { entries } = JSON.parse((await app.callTool('get_context', { ids: [entry.id] })).content[0]!.text) as {
+    entries: { entry: { attachments: { id: string; name: string }[] } }[];
+  };
+  const [example] = entries[0]!.entry.attachments;
+  expect(example!.name).toBe(chart.name);
+  const got = await app.callTool('get_context_attachment', { context_id: entry.id, id: example!.id });
+  expect(got.content[0]!.text).toContain('sum(amount) AS total');
 });
 
 test('a saved chart becomes a metric, and an AI app answers with it and compares its own numbers', async ({

@@ -9,18 +9,18 @@ import {
   DashboardFilterValueSchema,
   type DashboardChart,
   type DashboardFilterValue,
-} from '../../gen/glint/v1/dashboard_pb';
+} from '../../gen/glint/v1/dashboard_content_pb';
 import { FilterValueSchema, type ChartFilter as ChartFilterMessage } from '../../gen/glint/v1/filter_pb';
+import { type Document as DocumentMessage } from '../../gen/glint/v1/document_pb';
 import {
   LinkKind,
   LinkState,
   TableAlign,
-  type Document as DocumentMessage,
   type DocumentBlock,
   type DocumentChart as ChartMessage,
   type DocumentImage as ImageMessage,
   type ImageUploads as ImageUploadsMessage,
-} from '../../gen/glint/v1/document_pb';
+} from '../../gen/glint/v1/document_content_pb';
 import { toRun, type ChartRun } from '../dashboards/dashboardSlice';
 import {
   choiceFromProto,
@@ -467,6 +467,9 @@ function blockFromMessage(b: DocumentBlock): Block[] {
   return [];
 }
 
+/** A document's body, from the API. */
+export const blocksFromMessage = (blocks: DocumentBlock[]): Block[] => blocks.flatMap(blockFromMessage);
+
 export function fromMessage(d: DocumentMessage): Document {
   return {
     id: d.id,
@@ -479,7 +482,7 @@ export function fromMessage(d: DocumentMessage): Document {
     createdWith: d.createdWith,
     updatedBy: d.updatedBy,
     updatedAt: d.updatedAt ? timestampDate(d.updatedAt).getTime() : null,
-    blocks: d.blocks.flatMap(blockFromMessage),
+    blocks: blocksFromMessage(d.blocks),
     access: accessFromProto(d.access),
     folderAccess: accessFromProto(d.folderAccess),
   };
@@ -608,7 +611,7 @@ function blockToInput(b: Block) {
  * server works out, such as a link card's item. Text with nothing in it isn't
  * kept, nor a chart the editor didn't finish, nor an image still uploading.
  */
-const blocksToInput = (blocks: Block[]) =>
+export const blocksToInput = (blocks: Block[]) =>
   withoutPending(blocks)
     .flatMap((b): Block[] => {
       if (b.kind !== 'row' || !b.figures.some((f) => f.kind === 'image' && f.upload)) {
@@ -640,6 +643,15 @@ export function hasDocumentChanges({ saved, draft }: DocumentState): boolean {
   return draft !== null && saved !== null && draft !== saved && asWritten(draft) !== asWritten(saved);
 }
 
+/** Why what's written can't be saved yet: an image is still uploading, or didn't upload. Null if it can. */
+export function waitingForImages({ draft, uploads }: DocumentState): string | null {
+  const keys = draft ? uploadsIn(draft.blocks) : [];
+  if (keys.some((k) => uploads[k]?.kind === 'sending')) {
+    return 'Wait for the images to finish uploading.';
+  }
+  return keys.length > 0 ? 'An image didn’t upload. Try again, or remove it.' : null;
+}
+
 /** Whether a chart is in the saved document exactly as it is in the draft, so the server can run it. */
 export function isSavedAsIs({ saved }: DocumentState, chart: DocumentChart): boolean {
   const was = saved && chartsOf(saved).find((c) => c.id === chart.id);
@@ -664,23 +676,14 @@ export async function copyOfSavedChart(chartId: string): Promise<DocumentChart> 
   if (!chart || (chart.connectionId && !chart.canQuery)) {
     throw new Error(cantCopy);
   }
-  return newChart({
-    title: chart.name,
-    description: chart.description,
-    connectionId: chart.connectionId || null,
-    sql: chart.sql,
-    config: chart.config,
-    filters: filtersFromMessage(chart.filters),
-    canQuery: chart.canQuery,
-  });
+  return copyOfChart({ ...chart, title: chart.name });
 }
 
-/** A copy of one of a dashboard's charts, for the document, as copyOfSavedChart makes one of a saved chart. */
-export function copyOfDashboardChart(chart: DashboardChart): DocumentChart {
-  if (chart.connectionId && !chart.canQuery) {
-    throw new Error(cantCopy);
-  }
-  return newChart({
+/** A copy of a chart that the server gave, for a document. */
+export const copyOfChart = (
+  chart: Pick<DashboardChart, 'title' | 'description' | 'connectionId' | 'sql' | 'config' | 'filters' | 'canQuery'>,
+): DocumentChart =>
+  newChart({
     title: chart.title,
     description: chart.description,
     connectionId: chart.connectionId || null,
@@ -689,6 +692,13 @@ export function copyOfDashboardChart(chart: DashboardChart): DocumentChart {
     filters: filtersFromMessage(chart.filters),
     canQuery: chart.canQuery,
   });
+
+/** A copy of one of a dashboard's charts, for the document, as copyOfSavedChart makes one of a saved chart. */
+export function copyOfDashboardChart(chart: DashboardChart): DocumentChart {
+  if (chart.connectionId && !chart.canQuery) {
+    throw new Error(cantCopy);
+  }
+  return copyOfChart(chart);
 }
 
 /** Said when the document chosen to add a chart to can be read, but not changed. */
@@ -871,14 +881,16 @@ export const runDocumentChart = createAsyncThunk<
 });
 
 /**
- * Runs a chart that's only in the draft, such as a copy, with its SQL as
- * written and its fixed values. The server can't read it from the document yet.
+ * Runs a chart that the server can't read from a document, with its SQL as
+ * written and its fixed values: one that's only in the draft, such as a copy,
+ * or in a context entry's own copy of a document.
  */
 export const runUnsavedChart = createAsyncThunk<void, string, { state: { document: DocumentState } }>(
   'document/runUnsavedChart',
   async (chartId, { dispatch, getState, signal }) => {
-    const { id: documentId, draft } = getState().document;
-    const chart = draft && chartsOf(draft).find((c) => c.id === chartId);
+    const { id: documentId, draft, saved } = getState().document;
+    const shown = draft ?? saved;
+    const chart = shown && chartsOf(shown).find((c) => c.id === chartId);
     if (!documentId || !chart?.connectionId) {
       return;
     }

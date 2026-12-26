@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { contextClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ContextInput, ContextSegment } from '../../gen/glint/v1/context_pb';
+import { AttachedSide } from './AttachedList';
+import { sameAttachment, type Holder } from './attachments';
 import { entryTypes, listed, nameOf, placeOf, sameChart, type ConnectionNames, type EntryType } from './entries';
 import { MetricChart } from './MetricChart';
 
@@ -13,10 +15,12 @@ interface Props {
   /** What it would be. None if it would be removed. */
   next?: ContextInput;
   names: ConnectionNames;
+  /** Where what's attached now, and what would be, opens. */
+  holders: { now: Holder; next: Holder };
 }
 
 /** What an entry says and what it would say, side by side, with only what differs. For a new one or a removal, all of it. */
-export function Compare({ now, next, names }: Props) {
+export function Compare({ now, next, names, holders }: Props) {
   const both = now && next;
   const words: { label: string; of: (entry: ContextInput) => string }[] = [
     { label: 'Type', of: ({ type }) => entryTypes[type as EntryType]?.label ?? '' },
@@ -32,6 +36,14 @@ export function Compare({ now, next, names }: Props) {
   const connections = [
     ...new Set([now, next].flatMap((entry) => [...(entry?.segments ?? []), ...(entry?.charts ?? [])].map((s) => s.connectionId))),
   ].sort((a, b) => nameOf(names, a).localeCompare(nameOf(names, b)));
+
+  const attached = [...new Set([now, next].flatMap((entry) => entry?.attachments.map((a) => a.id) ?? []))];
+  const kept = (entry: ContextInput | undefined, other: ContextInput | undefined) =>
+    entry?.attachments.filter((a) => other?.attachments.some((b) => b.id === a.id)) ?? [];
+  const [before, after] = [kept(now, next), kept(next, now)];
+  if (before.some((a, i) => a.id !== after[i]!.id)) {
+    words.push({ label: 'Order of what’s attached', of: (entry) => entry.attachments.map((a) => a.name).join(', ') });
+  }
 
   return (
     <Stack gap="lg">
@@ -82,6 +94,23 @@ export function Compare({ now, next, names }: Props) {
             label={`${after.chart || before.chart ? 'Chart' : 'Condition'} in ${nameOf(names, id)}`}
             now={now && show(before)}
             next={next && show(after)}
+          />
+        );
+      })}
+      {attached.map((id) => {
+        const [before, after] = [now, next].map((entry) => entry?.attachments.find((a) => a.id === id));
+        if (before && after && sameAttachment(before, after)) {
+          return null;
+        }
+        const changed = before !== undefined && after !== undefined && before.outline?.fingerprint !== after.outline?.fingerprint;
+        const show = (attachment: typeof before, holder: Holder) =>
+          attachment ? <AttachedSide attachment={attachment} holder={holder} changed={changed} /> : <Words>{''}</Words>;
+        return (
+          <Sides
+            key={id}
+            label={`Attached: ${(after ?? before)!.name}`}
+            now={now && show(before, holders.now)}
+            next={next && show(after, holders.next)}
           />
         );
       })}

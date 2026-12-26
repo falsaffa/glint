@@ -42,29 +42,35 @@ var (
 	ErrUnstorable = errors.New("text can't be stored")
 )
 
+// Context keeps copies of what's on a dashboard as JSON, by the names that
+// Place, Chart, Text, and Filter have in it. Don't change them.
+
 // Place is where a chart or text sits on the grid, in grid boxes.
 type Place struct {
-	Column, Row, Width, Height int32
+	Column int32 `json:"column"`
+	Row    int32 `json:"row"`
+	Width  int32 `json:"width"`
+	Height int32 `json:"height"`
 }
 
 // Chart is a chart that belongs to one dashboard.
 type Chart struct {
-	ID           string // empty in an input for a new chart
-	Title        string
-	Description  string
-	ConnectionID string // empty if it was deleted
-	SQL          string
-	Config       string // JSON
-	Place        Place
-	Filters      []charts.Filter
+	ID           string          `json:"id"` // empty in an input for a new chart
+	Title        string          `json:"title"`
+	Description  string          `json:"description"`
+	ConnectionID string          `json:"connectionId"` // empty if it was deleted
+	SQL          string          `json:"sql"`
+	Config       string          `json:"config"` // JSON
+	Place        Place           `json:"place"`
+	Filters      []charts.Filter `json:"filters"`
 }
 
 // Text is Markdown on a dashboard.
 type Text struct {
-	ID       string // empty in an input for new text
-	Markdown string
-	Place    Place
-	Padding  string // none, medium, or extra_large
+	ID       string `json:"id"` // empty in an input for new text
+	Markdown string `json:"markdown"`
+	Place    Place  `json:"place"`
+	Padding  string `json:"padding"` // none, medium, or extra_large
 }
 
 type Dashboard struct {

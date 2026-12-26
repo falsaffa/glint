@@ -1,5 +1,6 @@
-import { Menu, Text } from '@mantine/core';
+import { Button, Menu, Text } from '@mantine/core';
 
+import { filterNames, type Kind } from '../filters/value';
 import { maxCharts, maxTexts, type Dashboard } from './dashboardSlice';
 
 export type Addition = 'new-chart' | 'copy-chart' | 'text';
@@ -23,4 +24,47 @@ export function AddItems({ draft, onAdd }: { draft: Dashboard; onAdd: (what: Add
       {full && <Text size="xs">{full}</Text>}
     </Menu.Item>
   ));
+}
+
+interface AddMenuProps {
+  draft: Dashboard;
+  onAdd: (what: Addition) => void;
+  /** Whether the focus comes back to the button once something is chosen. */
+  returnFocus: boolean;
+}
+
+/** Adds a chart or text at the bottom of a dashboard. */
+export function AddMenu({ draft, onAdd, returnFocus }: AddMenuProps) {
+  return (
+    <Menu position="bottom-end" returnFocus={returnFocus}>
+      <Menu.Target>
+        <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
+          Add
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <AddItems draft={draft} onAdd={onAdd} />
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
+
+/** Adds a filter to a dashboard. */
+export function AddFilterMenu({ onAdd }: { onAdd: (kind: Kind) => void }) {
+  return (
+    <Menu position="bottom-end">
+      <Menu.Target>
+        <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
+          Add filter
+        </Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {(['date', 'text', 'number', 'boolean', 'grain'] as const).map((kind) => (
+          <Menu.Item key={kind} onClick={() => onAdd(kind)}>
+            {filterNames[kind]}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
 }

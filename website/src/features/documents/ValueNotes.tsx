@@ -1,4 +1,5 @@
 import { Button, Stack, Text } from '@mantine/core';
+import { createContext, use } from 'react';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fixedDates, localToday } from '../filters/fixedDates';
@@ -7,21 +8,26 @@ import { filterValueChanged } from '../query/querySlice';
 import { allChartsOf, fixedInWords, valuesThatFit, type DocumentChart } from './documentSlice';
 import { Callout } from '../../components/Callout';
 
+/** The chart in the editor, where the store doesn't say, as in a context entry's copy of a document, and what takes it. */
+export const NotedChart = createContext<{ chart: DocumentChart; action: string } | null>(null);
+
 /**
  * Under the filter bar of a document's chart, while the document is written:
  * what Done would drop, and an offer to fix a relative date. onChange runs the
  * chart again.
  */
 export function ValueNotes({ onChange }: { onChange: () => void }) {
-  const chart = useAppSelector((s) => {
+  const noted = use(NotedChart);
+  const opened = useAppSelector((s) => {
     const { editing } = s.query;
     const { draft } = s.document;
     const ours = editing?.owner.kind === 'document' && draft?.id === editing.owner.id;
     return (ours && allChartsOf(draft).find((c) => c.id === editing.chartId)) || null;
   });
+  const chart = noted?.chart ?? opened;
   return (
     <>
-      {chart && <LostValues chart={chart} />}
+      {chart && <LostValues chart={chart} action={noted?.action ?? 'Done'} />}
       <RelativeDates onChange={onChange} />
     </>
   );
@@ -79,7 +85,7 @@ function RelativeDates({ onChange }: { onChange: () => void }) {
  * editor, such as after changing the SQL, so that Done drops them. Said before
  * Done, so that nothing the document says goes without warning.
  */
-function LostValues({ chart }: { chart: DocumentChart }) {
+function LostValues({ chart, action }: { chart: DocumentChart; action: string }) {
   const list = useAppSelector((s) => s.query.filters.list);
   // Done keeps only the values that fit the filters as they are now.
   const kept = valuesThatFit(chart.fixedValues, list);
@@ -91,7 +97,7 @@ function LostValues({ chart }: { chart: DocumentChart }) {
   return (
     <Callout kind="warning" py="xs" aria-label="Values that go">
       <Text size="sm">
-        The chart doesn’t have {lost.length === 1 ? 'the filter' : 'the filters'} for {words} any more, so Done takes{' '}
+        The chart doesn’t have {lost.length === 1 ? 'the filter' : 'the filters'} for {words} any more, so {action === 'Done' ? action : `“${action}”`} takes{' '}
         {lost.length === 1 ? 'that value' : 'those values'} out of the document.
       </Text>
     </Callout>

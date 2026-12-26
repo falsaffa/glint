@@ -5,13 +5,10 @@ import { Code, ConnectError } from '@connectrpc/connect';
 
 import { chartClient, dashboardClient, queryClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import {
-  DashboardFilterValueSchema,
-  TextPadding,
-  type DashboardFilterValue,
-  type Dashboard as DashboardMessage,
-  type RunDashboardChartResponse,
-} from '../../gen/glint/v1/dashboard_pb';
+import type { Chart as SavedChart } from '../../gen/glint/v1/chart_pb';
+import { TextPadding } from '../../gen/glint/v1/dashboard_content_pb';
+import { type Dashboard as DashboardMessage, type RunDashboardChartResponse } from '../../gen/glint/v1/dashboard_pb';
+import { DashboardFilterValueSchema, type DashboardFilterValue } from '../../gen/glint/v1/dashboard_content_pb';
 import { FilterValueSchema } from '../../gen/glint/v1/filter_pb';
 import type { RunDocumentChartResponse } from '../../gen/glint/v1/document_pb';
 import type { RunQueryResponse } from '../../gen/glint/v1/query_pb';
@@ -181,10 +178,11 @@ function settleNew(draft: Dashboard, id: string, box: GridBox | null) {
 const unplaced = (width: number, height: number): Place => ({ column: 0, row: 0, width, height });
 
 /** What saving sends. */
-export function toInput({ name, description, charts, texts, filters }: Dashboard) {
+export const toInput = ({ name, description, ...content }: Dashboard) => ({ name, description, ...contentToInput(content) });
+
+/** What's on a dashboard, as saving sends it. */
+export function contentToInput({ charts, texts, filters }: Pick<Dashboard, 'charts' | 'texts' | 'filters'>) {
   return {
-    name,
-    description,
     filters: filters.map((f) => ({
       id: f.id,
       name: f.name.trim(),
@@ -263,6 +261,19 @@ export function fromMessage(d: DashboardMessage): Dashboard {
     name: d.name,
     description: d.description,
     version: Number(d.version),
+    ...contentFromMessage(d),
+    access: accessFromProto(d.access),
+    folderAccess: accessFromProto(d.folderAccess),
+    cacheMinutes: d.settings?.cacheMinutes ?? null,
+    defaultCacheMinutes: d.defaultCacheMinutes,
+  };
+}
+
+/** What's on a dashboard, or on a copy of one. */
+export function contentFromMessage(
+  d: Pick<DashboardMessage, 'charts' | 'texts' | 'filters'>,
+): Pick<Dashboard, 'charts' | 'texts' | 'filters'> {
+  return {
     charts: d.charts.map((c) => ({
       id: c.id,
       title: c.title,
@@ -297,10 +308,6 @@ export function fromMessage(d: DashboardMessage): Dashboard {
       links: f.links.map((l) => ({ chartId: l.chartId, filterId: l.filterId })),
       startsAs: f.startsAs ? choiceFromProto(f.startsAs.value) : null,
     })),
-    access: accessFromProto(d.access),
-    folderAccess: accessFromProto(d.folderAccess),
-    cacheMinutes: d.settings?.cacheMinutes ?? null,
-    defaultCacheMinutes: d.defaultCacheMinutes,
   };
 }
 
@@ -330,7 +337,7 @@ export function chartValues(
 }
 
 /** The values that are for one of the filters, and fit its kind. */
-function keepFitting(values: Record<string, FilterChoice>, filters: DashboardFilter[]): Record<string, FilterChoice> {
+export function keepFitting(values: Record<string, FilterChoice>, filters: DashboardFilter[]): Record<string, FilterChoice> {
   return Object.fromEntries(
     Object.entries(values).filter(([id, value]) => {
       const filter = filters.find((f) => f.id === id);
@@ -391,6 +398,16 @@ export function toRun(outcome: Answer, ranAt?: Timestamp): ChartRun {
 /** A chart's fields, as the editor or a saved chart gives them. */
 export type ChartFields = Omit<DashboardChart, 'id' | 'place'>;
 
+/** A copy of a saved chart, with its filters, to put on a dashboard. */
+export const fieldsOf = ({ name, description, connectionId, sql, config, filters }: SavedChart): ChartFields => ({
+  title: name,
+  description,
+  connectionId: connectionId || null,
+  sql,
+  config,
+  filters: filters.map((f) => ({ id: f.id, name: f.name, kind: kindFromProto(f.kind), targets: [...f.targets] })),
+});
+
 /**
  * Copies a saved chart into the draft, and runs it. It's the dashboard's own
  * from then on: changing either never changes the other. It keeps a copy of
@@ -404,19 +421,7 @@ export const copySavedChart = createAsyncThunk<
   let fields: ChartFields;
   try {
     const { chart } = await chartClient.getChart({ id: chartId });
-    fields = {
-      title: chart!.name,
-      description: chart!.description,
-      connectionId: chart!.connectionId || null,
-      sql: chart!.sql,
-      config: chart!.config,
-      filters: chart!.filters.map((f) => ({
-        id: f.id,
-        name: f.name,
-        kind: kindFromProto(f.kind),
-        targets: [...f.targets],
-      })),
-    };
+    fields = fieldsOf(chart!);
   } catch (error) {
     return rejectWithValue(errorMessage(error));
   }

@@ -2,7 +2,7 @@ import { ActionIcon, Box, Group, Loader, Menu, Paper, Text, Textarea, Tooltip } 
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { CogIcon, DuplicateIcon, PencilIcon, TrashIcon } from '../../components/icons';
-import { TextPadding } from '../../gen/glint/v1/dashboard_pb';
+import { TextPadding } from '../../gen/glint/v1/dashboard_content_pb';
 import { maxTextLength, type DashboardText } from './dashboardSlice';
 import type { Handles } from './DashboardGrid';
 

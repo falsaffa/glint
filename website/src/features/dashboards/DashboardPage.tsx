@@ -3,7 +3,6 @@ import {
   Card,
   Group,
   Loader,
-  Menu,
   Modal,
   Stack,
   Text,
@@ -12,7 +11,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
@@ -24,11 +23,11 @@ import { CogIcon, PencilIcon, RefreshIcon } from '../../components/icons';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { ShareButton } from '../folders/ShareButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
-import { filterNames, type Kind } from '../filters/value';
+import type { Kind } from '../filters/value';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
 import { atLeast } from '../folders/foldersSlice';
 import { myFolderOf } from '../folders/tree';
-import { AddItems, chartsFull, textsFull, type Addition } from './AddItems';
+import { AddFilterMenu, AddItems, AddMenu, chartsFull, textsFull, type Addition } from './AddItems';
 import { CopyChartDialog } from './CopyChartDialog';
 import { useFolders } from '../folders/useFolders';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
@@ -53,23 +52,18 @@ import {
   editStarted,
   hasDashboardChanges,
   itemPlaced,
-  minTextHeight,
   openDashboard,
   runCharts,
   saveDashboard,
   textAdded,
-  textDuplicated,
-  textPadded,
-  textRemoved,
-  textWritten,
   toInput,
   type Dashboard,
   type DashboardChart,
   type DashboardFilter,
-  type DashboardText,
 } from './dashboardSlice';
 import { stackBelow, type GridBox } from './layout';
-import { TextSection } from './TextSection';
+import { chartItem, textItem, type Item } from './items';
+import { TextItem } from './TextItem';
 
 type Dialog = 'discard' | 'conflict' | 'copy' | 'pick' | 'settings' | null;
 
@@ -236,6 +230,7 @@ export function DashboardPage() {
           writing={writing === item.id}
           onWriting={setWriting}
           duplicateBlocked={noMoreTexts}
+          dispatch={dispatch}
         />
       ) : (
         <ChartItem
@@ -247,7 +242,7 @@ export function DashboardPage() {
           duplicateBlocked={noMoreCharts}
         />
       ),
-    [editing, writing, dashboardId, filters, noMoreCharts, noMoreTexts],
+    [editing, writing, dashboardId, filters, noMoreCharts, noMoreTexts, dispatch],
   );
   if (state.id === dashboardId && state.error) {
     return (
@@ -334,30 +329,8 @@ export function DashboardPage() {
         {draft ? (
           <Group gap="xs" wrap="nowrap">
             {/* New text is ready to type in, so the focus doesn't come back here. */}
-            <Menu position="bottom-end" returnFocus={writing === null}>
-              <Menu.Target>
-                <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
-                  Add
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <AddItems draft={draft} onAdd={(what) => add(what)} />
-              </Menu.Dropdown>
-            </Menu>
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <Button variant="light" rightSection={<span aria-hidden>▾</span>}>
-                  Add filter
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {(['date', 'text', 'number', 'boolean', 'grain'] as const).map((kind) => (
-                  <Menu.Item key={kind} onClick={() => addFilter(kind)}>
-                    {filterNames[kind]}
-                  </Menu.Item>
-                ))}
-              </Menu.Dropdown>
-            </Menu>
+            <AddMenu draft={draft} onAdd={(what) => add(what)} returnFocus={writing === null} />
+            <AddFilterMenu onAdd={addFilter} />
             <Button variant="default" onClick={cancel} disabled={saving}>
               Cancel
             </Button>
@@ -404,6 +377,8 @@ export function DashboardPage() {
       )}
       <DashboardFilterBar
         dashboard={dashboard}
+        values={values}
+        dispatch={dispatch}
         editing={draft !== null}
         settingsFor={settingsFor}
         onSettingsFor={setSettingsFor}
@@ -486,32 +461,6 @@ export function DashboardPage() {
   );
 }
 
-type Item = ReturnType<typeof makeChartItem> | ReturnType<typeof makeTextItem>;
-
-const makeChartItem = (chart: DashboardChart) => ({ kind: 'chart' as const, id: chart.id, place: chart.place, chart });
-const makeTextItem = (text: DashboardText) => ({
-  kind: 'text' as const,
-  id: text.id,
-  place: text.place,
-  minHeight: minTextHeight,
-  text,
-});
-
-/** Makes one thing from another only once, so an unchanged chart or text stays the same item on the grid. */
-function once<From extends object, To>(make: (from: From) => To): (from: From) => To {
-  const made = new WeakMap<From, To>();
-  return (from) => {
-    let to = made.get(from);
-    if (to === undefined) {
-      to = make(from);
-      made.set(from, to);
-    }
-    return to;
-  };
-}
-const chartItem = once(makeChartItem);
-const textItem = once(makeTextItem);
-
 interface ItemProps {
   handles: Handles | null;
   editing: boolean;
@@ -550,42 +499,6 @@ function ChartItem({
               linkedTo: filters
                 .filter((f) => f.links.some((l) => l.chartId === id))
                 .map((f) => f.name.trim() || 'Untitled filter'),
-            }
-          : undefined
-      }
-    />
-  );
-}
-
-/** Text on the grid, with what its buttons do. */
-function TextItem({
-  text,
-  handles,
-  editing,
-  writing,
-  onWriting,
-  duplicateBlocked,
-}: ItemProps & {
-  text: DashboardText;
-  writing: boolean;
-  onWriting: Dispatch<SetStateAction<string | null>>;
-}) {
-  const { id } = text;
-  const dispatch = useAppDispatch();
-  return (
-    <TextSection
-      text={text}
-      editing={
-        editing
-          ? {
-              handles,
-              writing,
-              onWriting: (on) => onWriting((now) => (on ? id : now === id ? null : now)),
-              onChange: (markdown) => dispatch(textWritten({ id, markdown })),
-              onPadding: (padding) => dispatch(textPadded({ id, padding })),
-              onDuplicate: () => dispatch(textDuplicated(id)),
-              duplicateBlocked,
-              onRemove: () => dispatch(textRemoved(id)),
             }
           : undefined
       }

@@ -467,8 +467,8 @@ func (s *Store) Share(ctx context.Context, id string, grants []access.Grant) err
 	})
 }
 
-// Count counts the charts that use a connection, in every folder, metric,
-// dashboard, and document, since deleting the connection affects them all.
+// Count counts the charts that use a connection, in every folder, dashboard,
+// document, metric, and attachment, since deleting the connection affects them all.
 func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 	var n int64
 	err := s.pool.QueryRow(ctx, `
@@ -476,7 +476,9 @@ func (s *Store) Count(ctx context.Context, connectionID string) (int64, error) {
 			+ (SELECT count(*) FROM dashboard_charts WHERE connection_id = $1)
 			+ (SELECT count(*) FROM document_charts WHERE connection_id = $1)
 			+ (SELECT count(*) FROM context_charts c JOIN context_entries e ON e.id = c.entry_id
-				WHERE c.connection_id = $1 AND e.archived_at IS NULL)`, connectionID).Scan(&n)
+				WHERE c.connection_id = $1 AND e.archived_at IS NULL)
+			+ (SELECT count(*) FROM context_attachments a JOIN context_entries e ON e.id = a.entry_id, jsonb_array_elements(a.content->'charts') c
+				WHERE a.connection_ids @> ARRAY[$1::uuid::text] AND c->>'connectionId' = $1::uuid::text AND e.archived_at IS NULL)`, connectionID).Scan(&n)
 	return n, err
 }
 

@@ -1,5 +1,5 @@
-import { Anchor, Box, Paper, Text, Tooltip } from '@mantine/core';
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Anchor, Box, Center, Paper, Text, Tooltip } from '@mantine/core';
+import { use, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -8,6 +8,7 @@ import { textOptions } from '../filters/options';
 import type { ChartFilter } from '../query/querySlice';
 import { chartRunDropped, fixedInWords, type DocumentChart, type FixedValue } from './documentSlice';
 import { FigureCaption, openBelow } from './FigureCaption';
+import { PageContext } from './FigureRow';
 import { ValueChips } from './ValueChips';
 
 /** How far from the screen a chart starts to run, so it's often ready by the time it's scrolled to. */
@@ -38,6 +39,7 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
   const fixed = fixedInWords(chart);
   const box = useRef<HTMLElement>(null);
   const { id, connectionId, sql } = chart;
+  const hidden = use(PageContext).hidden?.(chart);
   // A text filter offers the values its columns hold, read with the chart's SQL.
   const loadOptions = useCallback(
     (filter: ChartFilter) => textOptions(filter.targets.map((target) => ({ connectionId, sql, target }))),
@@ -49,8 +51,8 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
 
   useEffect(() => {
     const element = box.current;
-    // A chart with no database doesn't run. Its box says why.
-    if (!element || !connectionId) {
+    // A chart with no database doesn't run, nor one that the user doesn't get. Its box says why.
+    if (!element || !connectionId || hidden) {
       return;
     }
     const observer = new IntersectionObserver(
@@ -64,7 +66,7 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [id, connectionId, onNear]);
+  }, [id, connectionId, hidden, onNear]);
 
   // New values while it's shown, such as the document's new period, make the run out of date: it runs again with them.
   const valuesKey = JSON.stringify(chart.fixedValues);
@@ -111,7 +113,7 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
             </Text>
           </Tooltip>
         )}
-        {onValues ? (
+        {onValues && !hidden ? (
           <ValueChips
             label="Values for the chart’s filters"
             filters={chart.filters}
@@ -132,7 +134,13 @@ export function ChartFigure({ chart, height, onNear, caption, to, onValues }: Pr
         <Box pos="relative" flex={1} mt="xs" mih={0}>
           <Box pos="absolute" inset={0}>
             {/* Until it comes near, it isn't loading: it waits, quietly. */}
-            {run || !connectionId || !config.ok ? (
+            {hidden ? (
+              <Center h="100%">
+                <Text size="sm" c="dimmed" ta="center">
+                  {hidden}
+                </Text>
+              </Center>
+            ) : run || !connectionId || !config.ok ? (
               <ChartBody
                 title={chart.title}
                 config={config}

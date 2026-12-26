@@ -8,7 +8,10 @@ import type { LinkTargetKind } from '../documentSlice';
 import { Callout } from '../../../components/Callout';
 
 /** What can be linked to: everything people open, but folders. */
-const linkable: Kind[] = [SearchKind.CHART, SearchKind.DASHBOARD, SearchKind.DOCUMENT];
+export const linkable: Kind[] = [SearchKind.CHART, SearchKind.DASHBOARD, SearchKind.DOCUMENT];
+
+/** What can be linked to where a chart has to be a copy, as in a context entry. */
+export const linkableButCharts: Kind[] = [SearchKind.DASHBOARD, SearchKind.DOCUMENT];
 
 export const targetKinds: Partial<Record<SearchKind, LinkTargetKind>> = {
   [SearchKind.CHART]: 'chart',
@@ -26,14 +29,17 @@ export const pathOf = (item: SearchResult) => `${kinds[item.kind as Kind].path}/
 export function GlintItems({
   text,
   exclude,
+  offer = linkable,
   onChoose,
 }: {
   text: string;
   /** Not offered, such as the document being written. */
   exclude?: string;
+  /** The kinds to offer. */
+  offer?: Kind[];
   onChoose: (item: SearchResult) => void;
 }) {
-  const { found, current, retry } = useSearch(text, { kinds: linkable, createdBy: null });
+  const { found, current, retry } = useSearch(text, { kinds: offer, createdBy: null });
   if (!found) {
     return <Loader size="sm" aria-label="Searching" />;
   }

@@ -205,7 +205,10 @@ function FigureTools({
   onCaption: (on: boolean) => void;
 }) {
   const actions = use(ChartActionsContext);
+  const { hidden: hiddenFor } = use(PageContext);
   const figure = row.figures[index]!;
+  /** Why the user doesn't get to see it, if it's a chart. Then it can't be changed or duplicated either. */
+  const hidden = figure.kind === 'chart' ? hiddenFor?.(figure.chart) : undefined;
   const id = figureId(figure);
   const title = figureName(figure);
   const shown = row.figures.filter(isShown).length;
@@ -231,7 +234,7 @@ function FigureTools({
   return (
     <Paper withBorder className="glint-figure-tools glint-card" p={2} contentEditable={false}>
       <Group gap={2} wrap="nowrap">
-        {figure.kind === 'chart' && tool('Edit', <PencilIcon size={14} />, () => actions.editChart(figure.chart.id))}
+        {figure.kind === 'chart' && !hidden && tool('Edit', <PencilIcon size={14} />, () => actions.editChart(figure.chart.id))}
         {shown < 2 && (
           <Menu position="bottom-end">
             <Tooltip label="Add a chart or an image beside it" withinPortal>
@@ -255,7 +258,7 @@ function FigureTools({
           color="gray"
           size="sm"
         />
-        {tool('Duplicate', <DuplicateIcon size={14} />, withPos((p) => duplicateFigure(editor, p, index)))}
+        {!hidden && tool('Duplicate', <DuplicateIcon size={14} />, withPos((p) => duplicateFigure(editor, p, index)))}
         {tool('Remove', <TrashIcon size={14} />, withPos((p) => removeFigure(editor, p, index)), 'red')}
         <Menu position="bottom-end" returnFocus={false}>
           <Menu.Target>

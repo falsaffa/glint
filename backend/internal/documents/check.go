@@ -42,8 +42,9 @@ const (
 	MaxTableRows, MaxTableColumns, MaxCell = 100, 20, 2_000
 )
 
-// checkInput tidies and checks what a user wants to save.
-func checkInput(in *glintv1.DocumentInput) (Input, error) {
+// CheckInput tidies and checks what a user wants to save, apart from what its
+// link cards and filters name.
+func CheckInput(in *glintv1.DocumentInput) (Input, error) {
 	if in == nil {
 		return Input{}, invalid("Send the document to save.")
 	}
@@ -388,8 +389,8 @@ func checkFixed(in []*glintv1.DashboardFilterValue, list []charts.Filter) ([]Fix
 	return out, nil
 }
 
-// fixedToProto writes a chart's fixed values for the API.
-func fixedToProto(list []FixedValue) []*glintv1.DashboardFilterValue {
+// FixedToProto writes a chart's fixed values for the API.
+func FixedToProto(list []FixedValue) []*glintv1.DashboardFilterValue {
 	var out []*glintv1.DashboardFilterValue
 	for _, v := range list {
 		value := &glintv1.FilterValue{}

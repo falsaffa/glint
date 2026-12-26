@@ -104,7 +104,10 @@ func newMCPAppOn(t *testing.T, websitePort bool) *mcpApp {
 	providers := addProvider(t, pool, provider)
 	a := auth.New(auth.NewStore(pool), site, providers)
 	store := settings.NewStore(pool)
-	definitions := &contexts.Service{Store: contexts.NewStore(pool), Connections: conns, BaseURL: site}
+	definitions := &contexts.Service{
+		Store: contexts.NewStore(pool), Connections: conns, Charts: charts.NewStore(pool, log), Dashboards: dashboards.NewStore(pool, log),
+		Documents: documents.NewStore(pool, log), BaseURL: site,
+	}
 	conns.Context = definitions
 	services := server.Services{
 		Context:     definitions,
@@ -1299,6 +1302,81 @@ func TestAppsThatMayRemember(t *testing.T) {
 	ask(t, ai, "forget_context", map[string]any{"id": saved["entry"].(map[string]any)["id"]})
 	if text, _ := use(t, ai, "list_connections", nil); strings.Contains(text, "Bars") {
 		t.Errorf("it's still there: %s", text)
+	}
+}
+
+// An app attaches copies of saved charts and dashboards by their IDs, and opens
+// one at a time, since a few dashboards would fill its context.
+func TestAppsAttachExamples(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change remember")
+	folders := ask(t, ai, "list_folders", nil)["folders"].([]any)
+	folder := folders[0].(map[string]any)["id"]
+	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Orders by region", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders", "config": map[string]any{"version": 1, "type": "table"},
+	}})["chart"].(map[string]any)["id"]
+	entry := map[string]any{
+		"type": "CONTEXT_TYPE_PREFERENCE", "name": "Tables", "meaning": "Like this one.", "everywhere": true,
+		"attachments": []any{map[string]any{"copy_chart_id": chart, "description": "The order of the columns"}},
+	}
+	saved := ask(t, ai, "save_context", map[string]any{"input": entry, "confirmed": true})["entry"].(map[string]any)
+	ask(t, ai, "delete_chart", map[string]any{"id": chart})
+
+	text, _ := use(t, ai, "get_context", map[string]any{"ids": []any{saved["id"]}})
+	if !strings.Contains(text, "Orders by region") || !strings.Contains(text, "ATTACHMENT_KIND_CHART") || strings.Contains(text, "SELECT region") {
+		t.Errorf("got %s", text)
+	}
+	attached := saved["entry"].(map[string]any)["attachments"].([]any)[0].(map[string]any)["id"]
+	if text, failed := use(t, ai, "get_context_attachment", map[string]any{"context_id": saved["id"], "id": attached}); failed || !strings.Contains(text, "SELECT region, total FROM orders") {
+		t.Errorf("got %s", text)
+	}
+
+	// What's inside a copy isn't an app's to change.
+	entry["attachments"] = []any{map[string]any{"id": attached, "chart": map[string]any{"connection_id": m.connectionID, "sql": "SELECT 1", "config": map[string]any{"version": 1, "type": "table"}}}}
+	change := map[string]any{"id": saved["id"], "version": saved["version"], "input": entry, "confirmed": true}
+	if text, failed := use(t, ai, "save_context", change); !failed {
+		t.Errorf("an app changed a copy: %s", text)
+	}
+	// It can send back what it read, or only the id, and the copy stays.
+	for _, same := range []any{map[string]any{"id": attached}, saved["entry"].(map[string]any)["attachments"].([]any)[0]} {
+		entry["attachments"] = []any{same}
+		ask(t, ai, "save_context", change)
+		change["version"] = ask(t, ai, "get_context", map[string]any{"ids": []any{saved["id"]}})["entries"].([]any)[0].(map[string]any)["version"]
+	}
+	if text, failed := use(t, ai, "get_context_attachment", map[string]any{"context_id": saved["id"], "id": attached}); failed || !strings.Contains(text, "The order of the columns") || !strings.Contains(text, "SELECT region, total FROM orders") {
+		t.Errorf("got %s", text)
+	}
+}
+
+// A document is attached like a chart, and brings the charts that it links to.
+func TestAppsAttachDocuments(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change remember")
+	folder := ask(t, ai, "list_folders", nil)["folders"].([]any)[0].(map[string]any)["id"]
+	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Orders by region", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders", "config": map[string]any{"version": 1, "type": "table"},
+	}})["chart"].(map[string]any)["id"]
+	document := ask(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "How to read orders", "blocks": []any{
+			map[string]any{"text": map[string]any{"markdown": "Start with the North."}},
+			map[string]any{"link": map[string]any{"kind": "LINK_KIND_CHART", "target_id": chart}},
+		},
+	}})["document"].(map[string]any)["id"]
+	saved := ask(t, ai, "save_context", map[string]any{"confirmed": true, "input": map[string]any{
+		"type": "CONTEXT_TYPE_NOTE", "name": "Orders", "meaning": "How to read them.", "everywhere": true,
+		"attachments": []any{map[string]any{"copy_document_id": document}},
+	}})["entry"].(map[string]any)
+	ask(t, ai, "delete_document", map[string]any{"id": document})
+	ask(t, ai, "delete_chart", map[string]any{"id": chart})
+
+	text, _ := use(t, ai, "get_context", map[string]any{"ids": []any{saved["id"]}})
+	if !strings.Contains(text, "ATTACHMENT_KIND_DOCUMENT") || !strings.Contains(text, "Orders by region") || strings.Contains(text, "Start with the North") {
+		t.Errorf("got %s", text)
+	}
+	attached := saved["entry"].(map[string]any)["attachments"].([]any)[0].(map[string]any)["id"]
+	text, failed := use(t, ai, "get_context_attachment", map[string]any{"context_id": saved["id"], "id": attached})
+	if failed || !strings.Contains(text, "Start with the North.") || !strings.Contains(text, "SELECT region, total FROM orders") {
+		t.Errorf("got %s", text)
 	}
 }
 

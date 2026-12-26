@@ -66,6 +66,14 @@ func packConfigs(fields map[string]any, message protoreflect.MessageDescriptor, 
 		if field == nil {
 			continue
 		}
+		if notFromApps(field) {
+			// Apps send back what they read, and it's ignored there. What isn't
+			// would be saved, so it's refused.
+			if field.ContainingOneof() == nil {
+				continue
+			}
+			return false, problem("The arguments don't fit this tool: it doesn't take %s, which only Glint's website can change.", name)
+		}
 		if isChartConfig(field) {
 			config, ok := value.(map[string]any)
 			if text, isText := value.(string); isText {

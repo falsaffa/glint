@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
 )
@@ -38,7 +39,7 @@ const MaxDescription = 1000
 // the bucket.
 type Image struct {
 	ID          string
-	DocumentID  string // empty for a copy not yet saved into its document
+	DocumentID  string // empty for a copy not yet saved into its document, and for a context entry's
 	ContentType string
 	Width       int
 	Height      int
@@ -81,6 +82,26 @@ func Description(fileName string) string {
 	return strings.ToValidUTF8(name, "")
 }
 
+// Uploads says whether and how the website adds images.
+func (i *Images) Uploads(ctx context.Context) (*glintv1.ImageUploads, error) {
+	out := &glintv1.ImageUploads{Available: i.Available()}
+	var err error
+	if out.Available {
+		out.ThroughGlint, err = i.ThroughGlint(ctx)
+	}
+	return out, err
+}
+
+// requirePlace checks that the user can add an image where it's going: a
+// document, or a context entry if documentID is empty. Anyone can have entries
+// of their own, and the image is only the user's until one is saved with it.
+func requirePlace(ctx context.Context, q access.Querier, documentID string) error {
+	if documentID == "" {
+		return nil
+	}
+	return requireDocument(ctx, q, documentID, access.Editor)
+}
+
 // requireDocument checks that the user has at least need on a document.
 func requireDocument(ctx context.Context, q access.Querier, documentID string, need access.Level) error {
 	if uuid.Validate(documentID) != nil {
@@ -104,8 +125,9 @@ func requireDocument(ctx context.Context, q access.Querier, documentID string, n
 	return err
 }
 
-// Start makes a place for an image in a document the user can edit, and a
-// link that sends its bytes straight to the bucket. Finish checks them.
+// Start makes a place for an image in a document the user can edit, or in a
+// context entry if documentID is empty, and a link that sends its bytes
+// straight to the bucket. Finish checks them.
 func (i *Images) Start(ctx context.Context, documentID, fileName string) (id, uploadURL string, err error) {
 	if !i.Available() {
 		return "", "", ErrNoBucket
@@ -122,12 +144,12 @@ func (i *Images) Start(ctx context.Context, documentID, fileName string) (id, up
 func (i *Images) begin(ctx context.Context, documentID, fileName string) (string, error) {
 	var id string
 	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
-		if err := requireDocument(ctx, tx, documentID, access.Editor); err != nil {
+		if err := requirePlace(ctx, tx, documentID); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `
 			INSERT INTO document_images (document_id, file_name, description, uploaded_by)
-			VALUES ($1, $2, $3, $4) RETURNING id`,
+			VALUES (nullif($1, '')::uuid, $2, $3, $4) RETURNING id`,
 			documentID, Description(fileName), Description(fileName), auth.CurrentUser(ctx).ID).Scan(&id)
 	})
 	return id, err
@@ -143,13 +165,13 @@ func (i *Images) Finish(ctx context.Context, documentID, id string) (Image, erro
 	if uuid.Validate(id) != nil {
 		return Image{}, ErrNotFound
 	}
-	if err := requireDocument(ctx, i.pool, documentID, access.Editor); err != nil {
+	if err := requirePlace(ctx, i.pool, documentID); err != nil {
 		return Image{}, err
 	}
 	var exists bool
 	err := i.pool.QueryRow(ctx, `
 		SELECT true FROM document_images
-		WHERE id = $1 AND document_id = $2 AND uploaded_by = $3 AND content_type IS NULL AND marked_at IS NULL`,
+		WHERE id = $1 AND document_id IS NOT DISTINCT FROM nullif($2, '')::uuid AND uploaded_by = $3 AND content_type IS NULL AND marked_at IS NULL`,
 		id, documentID, auth.CurrentUser(ctx).ID).Scan(&exists)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Image{}, ErrNotFound
@@ -204,8 +226,9 @@ func (i *Images) discard(ctx context.Context, id string, why error) error {
 	return why
 }
 
-// Upload adds an image to a document the user can edit, streaming it to the
-// bucket as it's read, so it's never held whole. size is -1 if it isn't known.
+// Upload adds an image to a document the user can edit, or to a context entry
+// if documentID is empty, streaming it to the bucket as it's read, so it's
+// never held whole. size is -1 if it isn't known.
 // Its first bytes are checked before anything is sent, and the rest once it's
 // all there.
 func (i *Images) Upload(ctx context.Context, documentID, fileName string, r io.Reader, size int64) (Image, error) {
@@ -238,9 +261,9 @@ func (i *Images) Upload(ctx context.Context, documentID, fileName string, r io.R
 // saved with, and returns the id to save each as. Those already the
 // document's, and the user's own copies not yet saved into one, stay as they
 // are, the first time each is given. Others are copied, if the user can open
-// their document, as is an image given again, such as one pasted twice.
-// documentID is empty for a document not made yet: its copies are kept for
-// the user, until it's saved with them.
+// their document or context entry, as is an image given again, such as one
+// pasted twice. documentID is empty for a document not made yet, or a context
+// entry: its copies are kept for the user, until it's saved with them.
 func (i *Images) Copy(ctx context.Context, documentID string, ids []string) ([]string, error) {
 	out := slices.Clone(ids)
 	if len(ids) == 0 {
@@ -268,7 +291,12 @@ func (i *Images) Copy(ctx context.Context, documentID string, ids []string) ([]s
 		}
 		again := seen[id]
 		seen[id] = true
-		mine := uploadedBy != nil && *uploadedBy == user.ID
+		used, visible, err := i.inContext(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		// Once an entry has it, it's no longer waiting to be saved.
+		mine := uploadedBy != nil && *uploadedBy == user.ID && !used
 		if !again && (from == documentID && documentID != "" || from == "" && mine) {
 			continue
 		}
@@ -276,7 +304,7 @@ func (i *Images) Copy(ctx context.Context, documentID string, ids []string) ([]s
 			return nil, ErrNoBucket
 		}
 		switch {
-		case from == "" && !mine:
+		case from == "" && !mine && !visible:
 			return nil, ErrNotFound
 		case from != "" && from != documentID:
 			if err := requireDocument(ctx, i.pool, from, access.Viewer); err != nil {
@@ -307,8 +335,65 @@ func (i *Images) Copy(ctx context.Context, documentID string, ids []string) ([]s
 	return out, nil
 }
 
-// Get returns an image for someone who can open its document, or who
-// uploaded it, for a copy not yet in one. Anyone else gets ErrNotFound.
+// inContext says whether an image is in a context entry, or in a suggestion for
+// one, and whether the user can see it there. An entry of the organization's
+// is for everyone, and one of someone's own, or a suggestion, for them and the
+// admins.
+func (i *Images) inContext(ctx context.Context, id string) (used, visible bool, err error) {
+	user := auth.CurrentUser(ctx)
+	err = i.pool.QueryRow(ctx, `
+		SELECT count(*) > 0, coalesce(bool_or($3 OR e.id IS NOT NULL AND e.owner_id IS NULL OR coalesce(e.owner_id, s.suggested_by)::text = $2), false)
+		FROM context_images c
+		LEFT JOIN context_entries e ON e.id = c.entry_id
+		LEFT JOIN context_suggestions s ON s.id = c.suggestion_id
+		WHERE c.image_id = $1`, id, user.ID, user.Role == auth.RoleAdmin && !auth.FromApp(ctx)).Scan(&used, &visible)
+	return used, visible, err
+}
+
+// Keep says that a context entry, or a suggestion for one, has these images,
+// so that they stay for as long as it does. Only one of the IDs is given. It
+// says ErrNotFound if one isn't there any more, or is a document's.
+func Keep(ctx context.Context, tx pgx.Tx, entryID, suggestionID string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	// Written first, so that MarkUnsaved, which locks the table, either sees
+	// these or has marked them already.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO context_images (image_id, entry_id, suggestion_id)
+		SELECT id, nullif($2, '')::uuid, nullif($3, '')::uuid FROM document_images WHERE id = ANY($1::uuid[])
+		ON CONFLICT DO NOTHING`, ids, entryID, suggestionID); err != nil {
+		return err
+	}
+	var all bool
+	err := tx.QueryRow(ctx, `
+		SELECT count(*) = (SELECT count(DISTINCT id) FROM unnest($1::uuid[]) id) FROM document_images
+		WHERE id = ANY($1::uuid[]) AND document_id IS NULL AND content_type IS NOT NULL AND marked_at IS NULL`, ids).Scan(&all)
+	if err == nil && !all {
+		return ErrNotFound
+	}
+	return err
+}
+
+// About returns what Glint knows of images, by ID, whoever can see them.
+func (i *Images) About(ctx context.Context, ids []string) (map[string]Image, error) {
+	rows, err := i.pool.Query(ctx, `
+		SELECT id, content_type, width, height, size, file_name FROM document_images
+		WHERE id = ANY($1::uuid[]) AND content_type IS NOT NULL`, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Image{}
+	var img Image
+	_, err = pgx.ForEachRow(rows, []any{&img.ID, &img.ContentType, &img.Width, &img.Height, &img.Size, &img.FileName}, func() error {
+		out[img.ID] = img
+		return nil
+	})
+	return out, err
+}
+
+// Get returns an image for someone who can open its document or context entry,
+// or who uploaded it, for one not saved yet. Anyone else gets ErrNotFound.
 func (i *Images) Get(ctx context.Context, id string) (Image, error) {
 	if uuid.Validate(id) != nil {
 		return Image{}, ErrNotFound
@@ -326,10 +411,14 @@ func (i *Images) Get(ctx context.Context, id string) (Image, error) {
 		return Image{}, err
 	}
 	if img.DocumentID == "" {
-		if uploadedBy == nil || *uploadedBy != auth.CurrentUser(ctx).ID {
-			return Image{}, ErrNotFound
+		if uploadedBy != nil && *uploadedBy == auth.CurrentUser(ctx).ID {
+			return img, nil
 		}
-		return img, nil
+		_, visible, err := i.inContext(ctx, id)
+		if err == nil && !visible {
+			err = ErrNotFound
+		}
+		return img, err
 	}
 	err = requireDocument(ctx, i.pool, img.DocumentID, access.Viewer)
 	if errors.Is(err, ErrDocumentNotFound) {

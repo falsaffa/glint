@@ -784,7 +784,9 @@ type AffectedChart struct {
 	// The chart's, or the title of one on a dashboard.
 	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	// The dashboard's, for a chart on one.
-	Dashboard     string `protobuf:"bytes,5,opt,name=dashboard,proto3" json:"dashboard,omitempty"`
+	Dashboard string `protobuf:"bytes,5,opt,name=dashboard,proto3" json:"dashboard,omitempty"`
+	// The entry's name, for a chart that's attached to one.
+	AttachedTo    string `protobuf:"bytes,6,opt,name=attached_to,json=attachedTo,proto3" json:"attached_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -863,6 +865,13 @@ func (x *AffectedChart) GetName() string {
 func (x *AffectedChart) GetDashboard() string {
 	if x != nil {
 		return x.Dashboard
+	}
+	return ""
+}
+
+func (x *AffectedChart) GetAttachedTo() string {
+	if x != nil {
+		return x.AttachedTo
 	}
 	return ""
 }
@@ -1385,14 +1394,16 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"e\n" +
 	"\x1aListAffectedChartsResponse\x12/\n" +
 	"\x06charts\x18\x01 \x03(\v2\x17.glint.v1.AffectedChartR\x06charts\x12\x16\n" +
-	"\x06hidden\x18\x02 \x01(\x05R\x06hidden\"\xad\x01\n" +
+	"\x06hidden\x18\x02 \x01(\x05R\x06hidden\"\xce\x01\n" +
 	"\rAffectedChart\x12\x1b\n" +
 	"\bchart_id\x18\x01 \x01(\tH\x00R\achartId\x12#\n" +
 	"\fdashboard_id\x18\x02 \x01(\tH\x00R\vdashboardId\x12\x1f\n" +
 	"\n" +
 	"context_id\x18\x03 \x01(\tH\x00R\tcontextId\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1c\n" +
-	"\tdashboard\x18\x05 \x01(\tR\tdashboardB\a\n" +
+	"\tdashboard\x18\x05 \x01(\tR\tdashboard\x12\x1f\n" +
+	"\vattached_to\x18\x06 \x01(\tR\n" +
+	"attachedToB\a\n" +
 	"\x05where\"\xa3\x01\n" +
 	"\x18ApproveSuggestionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +

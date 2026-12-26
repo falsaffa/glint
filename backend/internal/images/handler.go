@@ -49,7 +49,7 @@ func Explain(err error) (code connect.Code, message string, ok bool) {
 
 // Handler serves GET and HEAD /images/{id}, and takes uploads to
 // POST /images?document={id}&name={file name} when images travel through
-// Glint. It needs auth.Auth's WithSession around it.
+// Glint. Without a document, an image is for a context entry. It needs auth.Auth's WithSession around it.
 func (i *Images) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /images/{id}", i.serve)
@@ -58,7 +58,7 @@ func (i *Images) Handler() http.Handler {
 }
 
 // serve sends an image, or redirects to it in the bucket, for someone who can
-// open its document. Anyone else, signed in or not, gets 404, as for an image
+// open its document or context entry. Anyone else, signed in or not, gets 404, as for an image
 // that doesn't exist. HEAD says whether the bucket has it: 404 if it's
 // missing, and 503 if the bucket can't be reached.
 func (i *Images) serve(w http.ResponseWriter, r *http.Request) {
@@ -144,8 +144,8 @@ func (i *Images) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// upload takes an image's bytes for a document the user can edit, and
-// answers as FinishDocumentImage does, in JSON. An error is JSON with a
+// upload takes an image's bytes for a document the user can edit, or for a
+// context entry, and answers as FinishDocumentImage does, in JSON. An error is JSON with a
 // message to show.
 func (i *Images) upload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

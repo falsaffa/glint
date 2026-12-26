@@ -141,6 +141,59 @@ func (ContextStatus) EnumDescriptor() ([]byte, []int) {
 	return file_glint_v1_context_proto_rawDescGZIP(), []int{1}
 }
 
+// AttachmentKind is what an attachment holds.
+type AttachmentKind int32
+
+const (
+	AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED AttachmentKind = 0
+	AttachmentKind_ATTACHMENT_KIND_CHART       AttachmentKind = 1
+	AttachmentKind_ATTACHMENT_KIND_DASHBOARD   AttachmentKind = 2
+	AttachmentKind_ATTACHMENT_KIND_DOCUMENT    AttachmentKind = 3
+)
+
+// Enum value maps for AttachmentKind.
+var (
+	AttachmentKind_name = map[int32]string{
+		0: "ATTACHMENT_KIND_UNSPECIFIED",
+		1: "ATTACHMENT_KIND_CHART",
+		2: "ATTACHMENT_KIND_DASHBOARD",
+		3: "ATTACHMENT_KIND_DOCUMENT",
+	}
+	AttachmentKind_value = map[string]int32{
+		"ATTACHMENT_KIND_UNSPECIFIED": 0,
+		"ATTACHMENT_KIND_CHART":       1,
+		"ATTACHMENT_KIND_DASHBOARD":   2,
+		"ATTACHMENT_KIND_DOCUMENT":    3,
+	}
+)
+
+func (x AttachmentKind) Enum() *AttachmentKind {
+	p := new(AttachmentKind)
+	*p = x
+	return p
+}
+
+func (x AttachmentKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AttachmentKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_glint_v1_context_proto_enumTypes[2].Descriptor()
+}
+
+func (AttachmentKind) Type() protoreflect.EnumType {
+	return &file_glint_v1_context_proto_enumTypes[2]
+}
+
+func (x AttachmentKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AttachmentKind.Descriptor instead.
+func (AttachmentKind) EnumDescriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{2}
+}
+
 // ContextEvent is what a version was saved for.
 type ContextEvent int32
 
@@ -176,11 +229,11 @@ func (x ContextEvent) String() string {
 }
 
 func (ContextEvent) Descriptor() protoreflect.EnumDescriptor {
-	return file_glint_v1_context_proto_enumTypes[2].Descriptor()
+	return file_glint_v1_context_proto_enumTypes[3].Descriptor()
 }
 
 func (ContextEvent) Type() protoreflect.EnumType {
-	return &file_glint_v1_context_proto_enumTypes[2]
+	return &file_glint_v1_context_proto_enumTypes[3]
 }
 
 func (x ContextEvent) Number() protoreflect.EnumNumber {
@@ -189,7 +242,7 @@ func (x ContextEvent) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContextEvent.Descriptor instead.
 func (ContextEvent) EnumDescriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{2}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{3}
 }
 
 // ContextSegment is a segment's SQL for one connection. Its connection_id is
@@ -197,7 +250,7 @@ func (ContextEvent) EnumDescriptor() ([]byte, []int) {
 type ContextSegment struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// The table it's a condition on, such as "public.companies".
+	// Such as "public.companies".
 	Table string `protobuf:"bytes,2,opt,name=table,proto3" json:"table,omitempty"`
 	// What goes after WHERE.
 	Condition     string `protobuf:"bytes,3,opt,name=condition,proto3" json:"condition,omitempty"`
@@ -390,14 +443,462 @@ func (x *ContextTable) GetTable() string {
 	return ""
 }
 
+// ContextAttachment is a chart, dashboard, or document kept with an entry, as an
+// example of it. It's the entry's own copy: changing, moving, or deleting what
+// it was copied from does nothing to it.
+type ContextAttachment struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// A new one's is the original's by default.
+	Name        string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// What it holds. Unset keeps what it has.
+	//
+	// Types that are valid to be assigned to Content:
+	//
+	//	*ContextAttachment_CopyChartId
+	//	*ContextAttachment_CopyDashboardId
+	//	*ContextAttachment_CopyDocumentId
+	//	*ContextAttachment_Chart
+	//	*ContextAttachment_Dashboard
+	//	*ContextAttachment_Document
+	Content isContextAttachment_Content `protobuf_oneof:"content"`
+	// What it holds, in short. Ignored when saving.
+	Outline       *AttachmentOutline `protobuf:"bytes,8,opt,name=outline,proto3" json:"outline,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContextAttachment) Reset() {
+	*x = ContextAttachment{}
+	mi := &file_glint_v1_context_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContextAttachment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContextAttachment) ProtoMessage() {}
+
+func (x *ContextAttachment) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContextAttachment.ProtoReflect.Descriptor instead.
+func (*ContextAttachment) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ContextAttachment) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ContextAttachment) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContextAttachment) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ContextAttachment) GetContent() isContextAttachment_Content {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *ContextAttachment) GetCopyChartId() string {
+	if x != nil {
+		if x, ok := x.Content.(*ContextAttachment_CopyChartId); ok {
+			return x.CopyChartId
+		}
+	}
+	return ""
+}
+
+func (x *ContextAttachment) GetCopyDashboardId() string {
+	if x != nil {
+		if x, ok := x.Content.(*ContextAttachment_CopyDashboardId); ok {
+			return x.CopyDashboardId
+		}
+	}
+	return ""
+}
+
+func (x *ContextAttachment) GetCopyDocumentId() string {
+	if x != nil {
+		if x, ok := x.Content.(*ContextAttachment_CopyDocumentId); ok {
+			return x.CopyDocumentId
+		}
+	}
+	return ""
+}
+
+func (x *ContextAttachment) GetChart() *AttachedChart {
+	if x != nil {
+		if x, ok := x.Content.(*ContextAttachment_Chart); ok {
+			return x.Chart
+		}
+	}
+	return nil
+}
+
+func (x *ContextAttachment) GetDashboard() *AttachedDashboard {
+	if x != nil {
+		if x, ok := x.Content.(*ContextAttachment_Dashboard); ok {
+			return x.Dashboard
+		}
+	}
+	return nil
+}
+
+func (x *ContextAttachment) GetDocument() *AttachedDocument {
+	if x != nil {
+		if x, ok := x.Content.(*ContextAttachment_Document); ok {
+			return x.Document
+		}
+	}
+	return nil
+}
+
+func (x *ContextAttachment) GetOutline() *AttachmentOutline {
+	if x != nil {
+		return x.Outline
+	}
+	return nil
+}
+
+type isContextAttachment_Content interface {
+	isContextAttachment_Content()
+}
+
+type ContextAttachment_CopyChartId struct {
+	CopyChartId string `protobuf:"bytes,4,opt,name=copy_chart_id,json=copyChartId,proto3,oneof"`
+}
+
+type ContextAttachment_CopyDashboardId struct {
+	CopyDashboardId string `protobuf:"bytes,5,opt,name=copy_dashboard_id,json=copyDashboardId,proto3,oneof"`
+}
+
+type ContextAttachment_CopyDocumentId struct {
+	CopyDocumentId string `protobuf:"bytes,9,opt,name=copy_document_id,json=copyDocumentId,proto3,oneof"`
+}
+
+type ContextAttachment_Chart struct {
+	// Only GetContextAttachment returns this, dashboard, and document.
+	Chart *AttachedChart `protobuf:"bytes,6,opt,name=chart,proto3,oneof"`
+}
+
+type ContextAttachment_Dashboard struct {
+	Dashboard *AttachedDashboard `protobuf:"bytes,7,opt,name=dashboard,proto3,oneof"`
+}
+
+type ContextAttachment_Document struct {
+	Document *AttachedDocument `protobuf:"bytes,10,opt,name=document,proto3,oneof"`
+}
+
+func (*ContextAttachment_CopyChartId) isContextAttachment_Content() {}
+
+func (*ContextAttachment_CopyDashboardId) isContextAttachment_Content() {}
+
+func (*ContextAttachment_CopyDocumentId) isContextAttachment_Content() {}
+
+func (*ContextAttachment_Chart) isContextAttachment_Content() {}
+
+func (*ContextAttachment_Dashboard) isContextAttachment_Content() {}
+
+func (*ContextAttachment_Document) isContextAttachment_Content() {}
+
+type AttachmentOutline struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  AttachmentKind         `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.AttachmentKind" json:"kind,omitempty"`
+	// The titles of a dashboard's or a document's charts.
+	Charts []string `protobuf:"bytes,2,rep,name=charts,proto3" json:"charts,omitempty"`
+	// The connections that its charts are on.
+	ConnectionIds []string `protobuf:"bytes,3,rep,name=connection_ids,json=connectionIds,proto3" json:"connection_ids,omitempty"`
+	// Another one means that what it holds was changed.
+	Fingerprint   string `protobuf:"bytes,4,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachmentOutline) Reset() {
+	*x = AttachmentOutline{}
+	mi := &file_glint_v1_context_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachmentOutline) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachmentOutline) ProtoMessage() {}
+
+func (x *AttachmentOutline) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachmentOutline.ProtoReflect.Descriptor instead.
+func (*AttachmentOutline) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *AttachmentOutline) GetKind() AttachmentKind {
+	if x != nil {
+		return x.Kind
+	}
+	return AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED
+}
+
+func (x *AttachmentOutline) GetCharts() []string {
+	if x != nil {
+		return x.Charts
+	}
+	return nil
+}
+
+func (x *AttachmentOutline) GetConnectionIds() []string {
+	if x != nil {
+		return x.ConnectionIds
+	}
+	return nil
+}
+
+func (x *AttachmentOutline) GetFingerprint() string {
+	if x != nil {
+		return x.Fingerprint
+	}
+	return ""
+}
+
+// AttachedChart has no SQL, config, or filters for those who can't query its
+// connection.
+type AttachedChart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty if it was deleted.
+	ConnectionId string         `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	Sql          string         `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Config       string         `protobuf:"bytes,3,opt,name=config,proto3" json:"config,omitempty"`
+	Filters      []*ChartFilter `protobuf:"bytes,4,rep,name=filters,proto3" json:"filters,omitempty"`
+	// Whether the caller can query its connection. Ignored when saving.
+	CanQuery      bool `protobuf:"varint,5,opt,name=can_query,json=canQuery,proto3" json:"can_query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachedChart) Reset() {
+	*x = AttachedChart{}
+	mi := &file_glint_v1_context_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachedChart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachedChart) ProtoMessage() {}
+
+func (x *AttachedChart) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachedChart.ProtoReflect.Descriptor instead.
+func (*AttachedChart) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AttachedChart) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *AttachedChart) GetSql() string {
+	if x != nil {
+		return x.Sql
+	}
+	return ""
+}
+
+func (x *AttachedChart) GetConfig() string {
+	if x != nil {
+		return x.Config
+	}
+	return ""
+}
+
+func (x *AttachedChart) GetFilters() []*ChartFilter {
+	if x != nil {
+		return x.Filters
+	}
+	return nil
+}
+
+func (x *AttachedChart) GetCanQuery() bool {
+	if x != nil {
+		return x.CanQuery
+	}
+	return false
+}
+
+// AttachedDashboard has its charts' titles for everyone, and the rest of each
+// for those who can query its connection. When saving, a chart that the caller
+// can't query keeps what it has.
+type AttachedDashboard struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Charts        []*DashboardChart      `protobuf:"bytes,1,rep,name=charts,proto3" json:"charts,omitempty"`
+	Filters       []*DashboardFilter     `protobuf:"bytes,2,rep,name=filters,proto3" json:"filters,omitempty"`
+	Texts         []*DashboardText       `protobuf:"bytes,3,rep,name=texts,proto3" json:"texts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachedDashboard) Reset() {
+	*x = AttachedDashboard{}
+	mi := &file_glint_v1_context_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachedDashboard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachedDashboard) ProtoMessage() {}
+
+func (x *AttachedDashboard) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachedDashboard.ProtoReflect.Descriptor instead.
+func (*AttachedDashboard) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *AttachedDashboard) GetCharts() []*DashboardChart {
+	if x != nil {
+		return x.Charts
+	}
+	return nil
+}
+
+func (x *AttachedDashboard) GetFilters() []*DashboardFilter {
+	if x != nil {
+		return x.Filters
+	}
+	return nil
+}
+
+func (x *AttachedDashboard) GetTexts() []*DashboardText {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
+// AttachedDocument has its text, its images, and its charts' titles and
+// captions for everyone, and the rest of each chart, with its fixed values, for
+// those who can query its connection. A saved chart that the document showed is
+// one of its own here, so no link card has one.
+type AttachedDocument struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Blocks        []*DocumentBlock       `protobuf:"bytes,1,rep,name=blocks,proto3" json:"blocks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachedDocument) Reset() {
+	*x = AttachedDocument{}
+	mi := &file_glint_v1_context_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachedDocument) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachedDocument) ProtoMessage() {}
+
+func (x *AttachedDocument) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachedDocument.ProtoReflect.Descriptor instead.
+func (*AttachedDocument) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AttachedDocument) GetBlocks() []*DocumentBlock {
+	if x != nil {
+		return x.Blocks
+	}
+	return nil
+}
+
 type ContextInput struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Type       ContextType            `protobuf:"varint,1,opt,name=type,proto3,enum=glint.v1.ContextType" json:"type,omitempty"`
 	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	OtherNames []string               `protobuf:"bytes,3,rep,name=other_names,json=otherNames,proto3" json:"other_names,omitempty"`
 	Meaning    string                 `protobuf:"bytes,4,opt,name=meaning,proto3" json:"meaning,omitempty"`
-	// Whether it's true of the whole business, on every connection. Otherwise it
-	// applies only on connection_ids.
+	// Whether it's true of the whole business. Otherwise it applies only on
+	// connection_ids.
 	Everywhere    bool     `protobuf:"varint,5,opt,name=everywhere,proto3" json:"everywhere,omitempty"`
 	ConnectionIds []string `protobuf:"bytes,6,rep,name=connection_ids,json=connectionIds,proto3" json:"connection_ids,omitempty"`
 	// For a segment, at most one for each connection.
@@ -405,14 +906,17 @@ type ContextInput struct {
 	// For a metric, at most one for each connection.
 	Charts []*ContextChart `protobuf:"bytes,8,rep,name=charts,proto3" json:"charts,omitempty"`
 	// For a note, the tables it's about, if any.
-	Tables        []*ContextTable `protobuf:"bytes,9,rep,name=tables,proto3" json:"tables,omitempty"`
+	Tables []*ContextTable `protobuf:"bytes,9,rep,name=tables,proto3" json:"tables,omitempty"`
+	// Copies of charts, dashboards, and documents, as examples. One left out is
+	// removed, and one with only its id stays as it is.
+	Attachments   []*ContextAttachment `protobuf:"bytes,10,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ContextInput) Reset() {
 	*x = ContextInput{}
-	mi := &file_glint_v1_context_proto_msgTypes[3]
+	mi := &file_glint_v1_context_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -424,7 +928,7 @@ func (x *ContextInput) String() string {
 func (*ContextInput) ProtoMessage() {}
 
 func (x *ContextInput) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[3]
+	mi := &file_glint_v1_context_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -437,7 +941,7 @@ func (x *ContextInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextInput.ProtoReflect.Descriptor instead.
 func (*ContextInput) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ContextInput) GetType() ContextType {
@@ -503,6 +1007,13 @@ func (x *ContextInput) GetTables() []*ContextTable {
 	return nil
 }
 
+func (x *ContextInput) GetAttachments() []*ContextAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
 type ContextEntry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -537,7 +1048,7 @@ type ContextEntry struct {
 
 func (x *ContextEntry) Reset() {
 	*x = ContextEntry{}
-	mi := &file_glint_v1_context_proto_msgTypes[4]
+	mi := &file_glint_v1_context_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -549,7 +1060,7 @@ func (x *ContextEntry) String() string {
 func (*ContextEntry) ProtoMessage() {}
 
 func (x *ContextEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[4]
+	mi := &file_glint_v1_context_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -562,7 +1073,7 @@ func (x *ContextEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextEntry.ProtoReflect.Descriptor instead.
 func (*ContextEntry) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{4}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ContextEntry) GetId() string {
@@ -691,14 +1202,17 @@ type ContextSummary struct {
 	// When it was archived. Unset while it's in use.
 	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
 	// Who archived it. Empty if they're gone.
-	ArchivedBy    string `protobuf:"bytes,16,opt,name=archived_by,json=archivedBy,proto3" json:"archived_by,omitempty"`
+	ArchivedBy string `protobuf:"bytes,16,opt,name=archived_by,json=archivedBy,proto3" json:"archived_by,omitempty"`
+	// How many charts, dashboards, and documents are attached to it. GetContext
+	// lists them.
+	Attachments   int32 `protobuf:"varint,17,opt,name=attachments,proto3" json:"attachments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ContextSummary) Reset() {
 	*x = ContextSummary{}
-	mi := &file_glint_v1_context_proto_msgTypes[5]
+	mi := &file_glint_v1_context_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +1224,7 @@ func (x *ContextSummary) String() string {
 func (*ContextSummary) ProtoMessage() {}
 
 func (x *ContextSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[5]
+	mi := &file_glint_v1_context_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +1237,7 @@ func (x *ContextSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextSummary.ProtoReflect.Descriptor instead.
 func (*ContextSummary) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ContextSummary) GetId() string {
@@ -838,6 +1352,13 @@ func (x *ContextSummary) GetArchivedBy() string {
 	return ""
 }
 
+func (x *ContextSummary) GetAttachments() int32 {
+	if x != nil {
+		return x.Attachments
+	}
+	return 0
+}
+
 // ContextOverview is what to know about the organization before querying.
 type ContextOverview struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -856,7 +1377,7 @@ type ContextOverview struct {
 
 func (x *ContextOverview) Reset() {
 	*x = ContextOverview{}
-	mi := &file_glint_v1_context_proto_msgTypes[6]
+	mi := &file_glint_v1_context_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -868,7 +1389,7 @@ func (x *ContextOverview) String() string {
 func (*ContextOverview) ProtoMessage() {}
 
 func (x *ContextOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[6]
+	mi := &file_glint_v1_context_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,7 +1402,7 @@ func (x *ContextOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextOverview.ProtoReflect.Descriptor instead.
 func (*ContextOverview) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ContextOverview) GetDefinitions() []*ContextName {
@@ -927,7 +1448,7 @@ type ContextName struct {
 
 func (x *ContextName) Reset() {
 	*x = ContextName{}
-	mi := &file_glint_v1_context_proto_msgTypes[7]
+	mi := &file_glint_v1_context_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1460,7 @@ func (x *ContextName) String() string {
 func (*ContextName) ProtoMessage() {}
 
 func (x *ContextName) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[7]
+	mi := &file_glint_v1_context_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1473,7 @@ func (x *ContextName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextName.ProtoReflect.Descriptor instead.
 func (*ContextName) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{7}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ContextName) GetId() string {
@@ -1018,7 +1539,7 @@ type ContextForTable struct {
 
 func (x *ContextForTable) Reset() {
 	*x = ContextForTable{}
-	mi := &file_glint_v1_context_proto_msgTypes[8]
+	mi := &file_glint_v1_context_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1030,7 +1551,7 @@ func (x *ContextForTable) String() string {
 func (*ContextForTable) ProtoMessage() {}
 
 func (x *ContextForTable) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[8]
+	mi := &file_glint_v1_context_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1043,7 +1564,7 @@ func (x *ContextForTable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextForTable.ProtoReflect.Descriptor instead.
 func (*ContextForTable) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{8}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ContextForTable) GetId() string {
@@ -1116,7 +1637,7 @@ type FindContextRequest struct {
 
 func (x *FindContextRequest) Reset() {
 	*x = FindContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[9]
+	mi := &file_glint_v1_context_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +1649,7 @@ func (x *FindContextRequest) String() string {
 func (*FindContextRequest) ProtoMessage() {}
 
 func (x *FindContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[9]
+	mi := &file_glint_v1_context_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +1662,7 @@ func (x *FindContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindContextRequest.ProtoReflect.Descriptor instead.
 func (*FindContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{9}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *FindContextRequest) GetConnectionId() string {
@@ -1169,7 +1690,7 @@ type FindContextResponse struct {
 
 func (x *FindContextResponse) Reset() {
 	*x = FindContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[10]
+	mi := &file_glint_v1_context_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1702,7 @@ func (x *FindContextResponse) String() string {
 func (*FindContextResponse) ProtoMessage() {}
 
 func (x *FindContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[10]
+	mi := &file_glint_v1_context_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1715,7 @@ func (x *FindContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindContextResponse.ProtoReflect.Descriptor instead.
 func (*FindContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{10}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FindContextResponse) GetFound() []*FoundContext {
@@ -1223,7 +1744,7 @@ type ContextConnection struct {
 
 func (x *ContextConnection) Reset() {
 	*x = ContextConnection{}
-	mi := &file_glint_v1_context_proto_msgTypes[11]
+	mi := &file_glint_v1_context_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1235,7 +1756,7 @@ func (x *ContextConnection) String() string {
 func (*ContextConnection) ProtoMessage() {}
 
 func (x *ContextConnection) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[11]
+	mi := &file_glint_v1_context_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1248,7 +1769,7 @@ func (x *ContextConnection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextConnection.ProtoReflect.Descriptor instead.
 func (*ContextConnection) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ContextConnection) GetId() string {
@@ -1279,7 +1800,7 @@ type FoundContext struct {
 
 func (x *FoundContext) Reset() {
 	*x = FoundContext{}
-	mi := &file_glint_v1_context_proto_msgTypes[12]
+	mi := &file_glint_v1_context_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1291,7 +1812,7 @@ func (x *FoundContext) String() string {
 func (*FoundContext) ProtoMessage() {}
 
 func (x *FoundContext) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[12]
+	mi := &file_glint_v1_context_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1304,7 +1825,7 @@ func (x *FoundContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FoundContext.ProtoReflect.Descriptor instead.
 func (*FoundContext) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FoundContext) GetWord() string {
@@ -1338,7 +1859,7 @@ type GetContextRequest struct {
 
 func (x *GetContextRequest) Reset() {
 	*x = GetContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[13]
+	mi := &file_glint_v1_context_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1871,7 @@ func (x *GetContextRequest) String() string {
 func (*GetContextRequest) ProtoMessage() {}
 
 func (x *GetContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[13]
+	mi := &file_glint_v1_context_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1884,7 @@ func (x *GetContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContextRequest.ProtoReflect.Descriptor instead.
 func (*GetContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetContextRequest) GetIds() []string {
@@ -1385,7 +1906,7 @@ type GetContextResponse struct {
 
 func (x *GetContextResponse) Reset() {
 	*x = GetContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[14]
+	mi := &file_glint_v1_context_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1397,7 +1918,7 @@ func (x *GetContextResponse) String() string {
 func (*GetContextResponse) ProtoMessage() {}
 
 func (x *GetContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[14]
+	mi := &file_glint_v1_context_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,7 +1931,7 @@ func (x *GetContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContextResponse.ProtoReflect.Descriptor instead.
 func (*GetContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{14}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetContextResponse) GetEntries() []*ContextEntry {
@@ -1427,6 +1948,131 @@ func (x *GetContextResponse) GetConnections() []*ContextConnection {
 	return nil
 }
 
+type GetContextAttachmentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The entry's.
+	ContextId string `protobuf:"bytes,1,opt,name=context_id,json=contextId,proto3" json:"context_id,omitempty"`
+	// The attachment's.
+	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Instead of context_id, for a suggestion's.
+	SuggestionId  string `protobuf:"bytes,3,opt,name=suggestion_id,json=suggestionId,proto3" json:"suggestion_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContextAttachmentRequest) Reset() {
+	*x = GetContextAttachmentRequest{}
+	mi := &file_glint_v1_context_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContextAttachmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContextAttachmentRequest) ProtoMessage() {}
+
+func (x *GetContextAttachmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContextAttachmentRequest.ProtoReflect.Descriptor instead.
+func (*GetContextAttachmentRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetContextAttachmentRequest) GetContextId() string {
+	if x != nil {
+		return x.ContextId
+	}
+	return ""
+}
+
+func (x *GetContextAttachmentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetContextAttachmentRequest) GetSuggestionId() string {
+	if x != nil {
+		return x.SuggestionId
+	}
+	return ""
+}
+
+type GetContextAttachmentResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Attachment *ContextAttachment     `protobuf:"bytes,1,opt,name=attachment,proto3" json:"attachment,omitempty"`
+	// The names of its connections.
+	Connections []*ContextConnection `protobuf:"bytes,2,rep,name=connections,proto3" json:"connections,omitempty"`
+	// How images can be added to a document while editing it.
+	ImageUploads  *ImageUploads `protobuf:"bytes,3,opt,name=image_uploads,json=imageUploads,proto3" json:"image_uploads,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetContextAttachmentResponse) Reset() {
+	*x = GetContextAttachmentResponse{}
+	mi := &file_glint_v1_context_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetContextAttachmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetContextAttachmentResponse) ProtoMessage() {}
+
+func (x *GetContextAttachmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_context_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetContextAttachmentResponse.ProtoReflect.Descriptor instead.
+func (*GetContextAttachmentResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetContextAttachmentResponse) GetAttachment() *ContextAttachment {
+	if x != nil {
+		return x.Attachment
+	}
+	return nil
+}
+
+func (x *GetContextAttachmentResponse) GetConnections() []*ContextConnection {
+	if x != nil {
+		return x.Connections
+	}
+	return nil
+}
+
+func (x *GetContextAttachmentResponse) GetImageUploads() *ImageUploads {
+	if x != nil {
+		return x.ImageUploads
+	}
+	return nil
+}
+
 type ListContextRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Also those of everyone else's own. For admins.
@@ -1437,7 +2083,7 @@ type ListContextRequest struct {
 
 func (x *ListContextRequest) Reset() {
 	*x = ListContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[15]
+	mi := &file_glint_v1_context_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +2095,7 @@ func (x *ListContextRequest) String() string {
 func (*ListContextRequest) ProtoMessage() {}
 
 func (x *ListContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[15]
+	mi := &file_glint_v1_context_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +2108,7 @@ func (x *ListContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContextRequest.ProtoReflect.Descriptor instead.
 func (*ListContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{15}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListContextRequest) GetEveryones() bool {
@@ -1486,7 +2132,7 @@ type ListContextResponse struct {
 
 func (x *ListContextResponse) Reset() {
 	*x = ListContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[16]
+	mi := &file_glint_v1_context_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +2144,7 @@ func (x *ListContextResponse) String() string {
 func (*ListContextResponse) ProtoMessage() {}
 
 func (x *ListContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[16]
+	mi := &file_glint_v1_context_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +2157,7 @@ func (x *ListContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContextResponse.ProtoReflect.Descriptor instead.
 func (*ListContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{16}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListContextResponse) GetEntries() []*ContextSummary {
@@ -1548,7 +2194,7 @@ type CreateContextRequest struct {
 
 func (x *CreateContextRequest) Reset() {
 	*x = CreateContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[17]
+	mi := &file_glint_v1_context_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +2206,7 @@ func (x *CreateContextRequest) String() string {
 func (*CreateContextRequest) ProtoMessage() {}
 
 func (x *CreateContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[17]
+	mi := &file_glint_v1_context_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +2219,7 @@ func (x *CreateContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContextRequest.ProtoReflect.Descriptor instead.
 func (*CreateContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{17}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateContextRequest) GetInput() *ContextInput {
@@ -1606,7 +2252,7 @@ type CreateContextResponse struct {
 
 func (x *CreateContextResponse) Reset() {
 	*x = CreateContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[18]
+	mi := &file_glint_v1_context_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1618,7 +2264,7 @@ func (x *CreateContextResponse) String() string {
 func (*CreateContextResponse) ProtoMessage() {}
 
 func (x *CreateContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[18]
+	mi := &file_glint_v1_context_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1631,7 +2277,7 @@ func (x *CreateContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateContextResponse.ProtoReflect.Descriptor instead.
 func (*CreateContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{18}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreateContextResponse) GetEntry() *ContextEntry {
@@ -1655,7 +2301,7 @@ type UpdateContextRequest struct {
 
 func (x *UpdateContextRequest) Reset() {
 	*x = UpdateContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[19]
+	mi := &file_glint_v1_context_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1667,7 +2313,7 @@ func (x *UpdateContextRequest) String() string {
 func (*UpdateContextRequest) ProtoMessage() {}
 
 func (x *UpdateContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[19]
+	mi := &file_glint_v1_context_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1680,7 +2326,7 @@ func (x *UpdateContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContextRequest.ProtoReflect.Descriptor instead.
 func (*UpdateContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{19}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateContextRequest) GetId() string {
@@ -1720,7 +2366,7 @@ type UpdateContextResponse struct {
 
 func (x *UpdateContextResponse) Reset() {
 	*x = UpdateContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[20]
+	mi := &file_glint_v1_context_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1732,7 +2378,7 @@ func (x *UpdateContextResponse) String() string {
 func (*UpdateContextResponse) ProtoMessage() {}
 
 func (x *UpdateContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[20]
+	mi := &file_glint_v1_context_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1745,7 +2391,7 @@ func (x *UpdateContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContextResponse.ProtoReflect.Descriptor instead.
 func (*UpdateContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{20}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateContextResponse) GetEntry() *ContextEntry {
@@ -1766,7 +2412,7 @@ type ArchiveContextRequest struct {
 
 func (x *ArchiveContextRequest) Reset() {
 	*x = ArchiveContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[21]
+	mi := &file_glint_v1_context_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1778,7 +2424,7 @@ func (x *ArchiveContextRequest) String() string {
 func (*ArchiveContextRequest) ProtoMessage() {}
 
 func (x *ArchiveContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[21]
+	mi := &file_glint_v1_context_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1791,7 +2437,7 @@ func (x *ArchiveContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveContextRequest.ProtoReflect.Descriptor instead.
 func (*ArchiveContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{21}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ArchiveContextRequest) GetId() string {
@@ -1816,7 +2462,7 @@ type ArchiveContextResponse struct {
 
 func (x *ArchiveContextResponse) Reset() {
 	*x = ArchiveContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[22]
+	mi := &file_glint_v1_context_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1828,7 +2474,7 @@ func (x *ArchiveContextResponse) String() string {
 func (*ArchiveContextResponse) ProtoMessage() {}
 
 func (x *ArchiveContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[22]
+	mi := &file_glint_v1_context_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1841,7 +2487,7 @@ func (x *ArchiveContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveContextResponse.ProtoReflect.Descriptor instead.
 func (*ArchiveContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{22}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{29}
 }
 
 type RestoreContextRequest struct {
@@ -1853,7 +2499,7 @@ type RestoreContextRequest struct {
 
 func (x *RestoreContextRequest) Reset() {
 	*x = RestoreContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[23]
+	mi := &file_glint_v1_context_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +2511,7 @@ func (x *RestoreContextRequest) String() string {
 func (*RestoreContextRequest) ProtoMessage() {}
 
 func (x *RestoreContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[23]
+	mi := &file_glint_v1_context_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +2524,7 @@ func (x *RestoreContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreContextRequest.ProtoReflect.Descriptor instead.
 func (*RestoreContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{23}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RestoreContextRequest) GetId() string {
@@ -1896,7 +2542,7 @@ type RestoreContextResponse struct {
 
 func (x *RestoreContextResponse) Reset() {
 	*x = RestoreContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[24]
+	mi := &file_glint_v1_context_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1908,7 +2554,7 @@ func (x *RestoreContextResponse) String() string {
 func (*RestoreContextResponse) ProtoMessage() {}
 
 func (x *RestoreContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[24]
+	mi := &file_glint_v1_context_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1921,7 +2567,7 @@ func (x *RestoreContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreContextResponse.ProtoReflect.Descriptor instead.
 func (*RestoreContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{24}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{31}
 }
 
 type DeleteContextRequest struct {
@@ -1933,7 +2579,7 @@ type DeleteContextRequest struct {
 
 func (x *DeleteContextRequest) Reset() {
 	*x = DeleteContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[25]
+	mi := &file_glint_v1_context_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1945,7 +2591,7 @@ func (x *DeleteContextRequest) String() string {
 func (*DeleteContextRequest) ProtoMessage() {}
 
 func (x *DeleteContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[25]
+	mi := &file_glint_v1_context_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1958,7 +2604,7 @@ func (x *DeleteContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContextRequest.ProtoReflect.Descriptor instead.
 func (*DeleteContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{25}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DeleteContextRequest) GetId() string {
@@ -1976,7 +2622,7 @@ type DeleteContextResponse struct {
 
 func (x *DeleteContextResponse) Reset() {
 	*x = DeleteContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[26]
+	mi := &file_glint_v1_context_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1988,7 +2634,7 @@ func (x *DeleteContextResponse) String() string {
 func (*DeleteContextResponse) ProtoMessage() {}
 
 func (x *DeleteContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[26]
+	mi := &file_glint_v1_context_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2001,7 +2647,7 @@ func (x *DeleteContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContextResponse.ProtoReflect.Descriptor instead.
 func (*DeleteContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{26}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{33}
 }
 
 type SaveContextRequest struct {
@@ -2023,7 +2669,7 @@ type SaveContextRequest struct {
 
 func (x *SaveContextRequest) Reset() {
 	*x = SaveContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[27]
+	mi := &file_glint_v1_context_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2035,7 +2681,7 @@ func (x *SaveContextRequest) String() string {
 func (*SaveContextRequest) ProtoMessage() {}
 
 func (x *SaveContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[27]
+	mi := &file_glint_v1_context_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2048,7 +2694,7 @@ func (x *SaveContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveContextRequest.ProtoReflect.Descriptor instead.
 func (*SaveContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{27}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SaveContextRequest) GetId() string {
@@ -2097,7 +2743,7 @@ type SaveContextResponse struct {
 
 func (x *SaveContextResponse) Reset() {
 	*x = SaveContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[28]
+	mi := &file_glint_v1_context_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2109,7 +2755,7 @@ func (x *SaveContextResponse) String() string {
 func (*SaveContextResponse) ProtoMessage() {}
 
 func (x *SaveContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[28]
+	mi := &file_glint_v1_context_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2122,7 +2768,7 @@ func (x *SaveContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveContextResponse.ProtoReflect.Descriptor instead.
 func (*SaveContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{28}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SaveContextResponse) GetEntry() *ContextEntry {
@@ -2148,7 +2794,7 @@ type ForgetContextRequest struct {
 
 func (x *ForgetContextRequest) Reset() {
 	*x = ForgetContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[29]
+	mi := &file_glint_v1_context_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2160,7 +2806,7 @@ func (x *ForgetContextRequest) String() string {
 func (*ForgetContextRequest) ProtoMessage() {}
 
 func (x *ForgetContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[29]
+	mi := &file_glint_v1_context_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2173,7 +2819,7 @@ func (x *ForgetContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetContextRequest.ProtoReflect.Descriptor instead.
 func (*ForgetContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{29}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ForgetContextRequest) GetId() string {
@@ -2191,7 +2837,7 @@ type ForgetContextResponse struct {
 
 func (x *ForgetContextResponse) Reset() {
 	*x = ForgetContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[30]
+	mi := &file_glint_v1_context_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2203,7 +2849,7 @@ func (x *ForgetContextResponse) String() string {
 func (*ForgetContextResponse) ProtoMessage() {}
 
 func (x *ForgetContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[30]
+	mi := &file_glint_v1_context_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2216,7 +2862,7 @@ func (x *ForgetContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetContextResponse.ProtoReflect.Descriptor instead.
 func (*ForgetContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{30}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{37}
 }
 
 type ListContextVersionsRequest struct {
@@ -2228,7 +2874,7 @@ type ListContextVersionsRequest struct {
 
 func (x *ListContextVersionsRequest) Reset() {
 	*x = ListContextVersionsRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[31]
+	mi := &file_glint_v1_context_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2886,7 @@ func (x *ListContextVersionsRequest) String() string {
 func (*ListContextVersionsRequest) ProtoMessage() {}
 
 func (x *ListContextVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[31]
+	mi := &file_glint_v1_context_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2899,7 @@ func (x *ListContextVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContextVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListContextVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{31}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListContextVersionsRequest) GetId() string {
@@ -2285,7 +2931,7 @@ type ContextVersion struct {
 
 func (x *ContextVersion) Reset() {
 	*x = ContextVersion{}
-	mi := &file_glint_v1_context_proto_msgTypes[32]
+	mi := &file_glint_v1_context_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +2943,7 @@ func (x *ContextVersion) String() string {
 func (*ContextVersion) ProtoMessage() {}
 
 func (x *ContextVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[32]
+	mi := &file_glint_v1_context_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +2956,7 @@ func (x *ContextVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContextVersion.ProtoReflect.Descriptor instead.
 func (*ContextVersion) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{32}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ContextVersion) GetVersion() int64 {
@@ -2385,7 +3031,7 @@ type ListContextVersionsResponse struct {
 
 func (x *ListContextVersionsResponse) Reset() {
 	*x = ListContextVersionsResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[33]
+	mi := &file_glint_v1_context_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2397,7 +3043,7 @@ func (x *ListContextVersionsResponse) String() string {
 func (*ListContextVersionsResponse) ProtoMessage() {}
 
 func (x *ListContextVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[33]
+	mi := &file_glint_v1_context_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2410,7 +3056,7 @@ func (x *ListContextVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContextVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListContextVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{33}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListContextVersionsResponse) GetVersions() []*ContextVersion {
@@ -2428,7 +3074,7 @@ type ListMissingContextRequest struct {
 
 func (x *ListMissingContextRequest) Reset() {
 	*x = ListMissingContextRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[34]
+	mi := &file_glint_v1_context_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2440,7 +3086,7 @@ func (x *ListMissingContextRequest) String() string {
 func (*ListMissingContextRequest) ProtoMessage() {}
 
 func (x *ListMissingContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[34]
+	mi := &file_glint_v1_context_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2453,7 +3099,7 @@ func (x *ListMissingContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMissingContextRequest.ProtoReflect.Descriptor instead.
 func (*ListMissingContextRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{34}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{41}
 }
 
 // MissingWord is a word that was looked up at least twice in the last 90 days,
@@ -2475,7 +3121,7 @@ type MissingWord struct {
 
 func (x *MissingWord) Reset() {
 	*x = MissingWord{}
-	mi := &file_glint_v1_context_proto_msgTypes[35]
+	mi := &file_glint_v1_context_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +3133,7 @@ func (x *MissingWord) String() string {
 func (*MissingWord) ProtoMessage() {}
 
 func (x *MissingWord) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[35]
+	mi := &file_glint_v1_context_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +3146,7 @@ func (x *MissingWord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingWord.ProtoReflect.Descriptor instead.
 func (*MissingWord) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{35}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *MissingWord) GetWord() string {
@@ -2557,7 +3203,7 @@ type ListMissingContextResponse struct {
 
 func (x *ListMissingContextResponse) Reset() {
 	*x = ListMissingContextResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[36]
+	mi := &file_glint_v1_context_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +3215,7 @@ func (x *ListMissingContextResponse) String() string {
 func (*ListMissingContextResponse) ProtoMessage() {}
 
 func (x *ListMissingContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[36]
+	mi := &file_glint_v1_context_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +3228,7 @@ func (x *ListMissingContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMissingContextResponse.ProtoReflect.Descriptor instead.
 func (*ListMissingContextResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{36}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListMissingContextResponse) GetWords() []*MissingWord {
@@ -2608,7 +3254,7 @@ type DismissMissingWordRequest struct {
 
 func (x *DismissMissingWordRequest) Reset() {
 	*x = DismissMissingWordRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[37]
+	mi := &file_glint_v1_context_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2620,7 +3266,7 @@ func (x *DismissMissingWordRequest) String() string {
 func (*DismissMissingWordRequest) ProtoMessage() {}
 
 func (x *DismissMissingWordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[37]
+	mi := &file_glint_v1_context_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2633,7 +3279,7 @@ func (x *DismissMissingWordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissMissingWordRequest.ProtoReflect.Descriptor instead.
 func (*DismissMissingWordRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{37}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DismissMissingWordRequest) GetWord() string {
@@ -2651,7 +3297,7 @@ type DismissMissingWordResponse struct {
 
 func (x *DismissMissingWordResponse) Reset() {
 	*x = DismissMissingWordResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[38]
+	mi := &file_glint_v1_context_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2663,7 +3309,7 @@ func (x *DismissMissingWordResponse) String() string {
 func (*DismissMissingWordResponse) ProtoMessage() {}
 
 func (x *DismissMissingWordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[38]
+	mi := &file_glint_v1_context_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2676,7 +3322,7 @@ func (x *DismissMissingWordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissMissingWordResponse.ProtoReflect.Descriptor instead.
 func (*DismissMissingWordResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{38}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{45}
 }
 
 type CountSegmentRequest struct {
@@ -2688,7 +3334,7 @@ type CountSegmentRequest struct {
 
 func (x *CountSegmentRequest) Reset() {
 	*x = CountSegmentRequest{}
-	mi := &file_glint_v1_context_proto_msgTypes[39]
+	mi := &file_glint_v1_context_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2700,7 +3346,7 @@ func (x *CountSegmentRequest) String() string {
 func (*CountSegmentRequest) ProtoMessage() {}
 
 func (x *CountSegmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[39]
+	mi := &file_glint_v1_context_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2713,7 +3359,7 @@ func (x *CountSegmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountSegmentRequest.ProtoReflect.Descriptor instead.
 func (*CountSegmentRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{39}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CountSegmentRequest) GetSegment() *ContextSegment {
@@ -2733,7 +3379,7 @@ type CountSegmentResponse struct {
 
 func (x *CountSegmentResponse) Reset() {
 	*x = CountSegmentResponse{}
-	mi := &file_glint_v1_context_proto_msgTypes[40]
+	mi := &file_glint_v1_context_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2745,7 +3391,7 @@ func (x *CountSegmentResponse) String() string {
 func (*CountSegmentResponse) ProtoMessage() {}
 
 func (x *CountSegmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_context_proto_msgTypes[40]
+	mi := &file_glint_v1_context_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2758,7 +3404,7 @@ func (x *CountSegmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountSegmentResponse.ProtoReflect.Descriptor instead.
 func (*CountSegmentResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_context_proto_rawDescGZIP(), []int{40}
+	return file_glint_v1_context_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CountSegmentResponse) GetMatching() int64 {
@@ -2779,7 +3425,7 @@ var File_glint_v1_context_proto protoreflect.FileDescriptor
 
 const file_glint_v1_context_proto_rawDesc = "" +
 	"\n" +
-	"\x16glint/v1/context.proto\x12\bglint.v1\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"i\n" +
+	"\x16glint/v1/context.proto\x12\bglint.v1\x1a glint/v1/dashboard_content.proto\x1a\x1fglint/v1/document_content.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"i\n" +
 	"\x0eContextSegment\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
 	"\x05table\x18\x02 \x01(\tR\x05table\x12\x1c\n" +
@@ -2792,7 +3438,37 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\aadds_up\x18\x05 \x01(\bR\x06addsUp\"I\n" +
 	"\fContextTable\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
-	"\x05table\x18\x02 \x01(\tR\x05table\"\xe5\x02\n" +
+	"\x05table\x18\x02 \x01(\tR\x05table\"\xdb\x03\n" +
+	"\x11ContextAttachment\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12$\n" +
+	"\rcopy_chart_id\x18\x04 \x01(\tH\x00R\vcopyChartId\x12,\n" +
+	"\x11copy_dashboard_id\x18\x05 \x01(\tH\x00R\x0fcopyDashboardId\x12*\n" +
+	"\x10copy_document_id\x18\t \x01(\tH\x00R\x0ecopyDocumentId\x125\n" +
+	"\x05chart\x18\x06 \x01(\v2\x17.glint.v1.AttachedChartB\x04\x98\xb5\x18\x01H\x00R\x05chart\x12A\n" +
+	"\tdashboard\x18\a \x01(\v2\x1b.glint.v1.AttachedDashboardB\x04\x98\xb5\x18\x01H\x00R\tdashboard\x12>\n" +
+	"\bdocument\x18\n" +
+	" \x01(\v2\x1a.glint.v1.AttachedDocumentB\x04\x98\xb5\x18\x01H\x00R\bdocument\x12;\n" +
+	"\aoutline\x18\b \x01(\v2\x1b.glint.v1.AttachmentOutlineB\x04\x98\xb5\x18\x01R\aoutlineB\t\n" +
+	"\acontent\"\xa2\x01\n" +
+	"\x11AttachmentOutline\x12,\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x18.glint.v1.AttachmentKindR\x04kind\x12\x16\n" +
+	"\x06charts\x18\x02 \x03(\tR\x06charts\x12%\n" +
+	"\x0econnection_ids\x18\x03 \x03(\tR\rconnectionIds\x12 \n" +
+	"\vfingerprint\x18\x04 \x01(\tR\vfingerprint\"\xb2\x01\n" +
+	"\rAttachedChart\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
+	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x1c\n" +
+	"\x06config\x18\x03 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12/\n" +
+	"\afilters\x18\x04 \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12\x1b\n" +
+	"\tcan_query\x18\x05 \x01(\bR\bcanQuery\"\xa9\x01\n" +
+	"\x11AttachedDashboard\x120\n" +
+	"\x06charts\x18\x01 \x03(\v2\x18.glint.v1.DashboardChartR\x06charts\x123\n" +
+	"\afilters\x18\x02 \x03(\v2\x19.glint.v1.DashboardFilterR\afilters\x12-\n" +
+	"\x05texts\x18\x03 \x03(\v2\x17.glint.v1.DashboardTextR\x05texts\"C\n" +
+	"\x10AttachedDocument\x12/\n" +
+	"\x06blocks\x18\x01 \x03(\v2\x17.glint.v1.DocumentBlockR\x06blocks\"\xa4\x03\n" +
 	"\fContextInput\x12)\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x15.glint.v1.ContextTypeR\x04type\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
@@ -2805,7 +3481,9 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x0econnection_ids\x18\x06 \x03(\tR\rconnectionIds\x124\n" +
 	"\bsegments\x18\a \x03(\v2\x18.glint.v1.ContextSegmentR\bsegments\x12.\n" +
 	"\x06charts\x18\b \x03(\v2\x16.glint.v1.ContextChartR\x06charts\x12.\n" +
-	"\x06tables\x18\t \x03(\v2\x16.glint.v1.ContextTableR\x06tables\"\x91\x04\n" +
+	"\x06tables\x18\t \x03(\v2\x16.glint.v1.ContextTableR\x06tables\x12=\n" +
+	"\vattachments\x18\n" +
+	" \x03(\v2\x1b.glint.v1.ContextAttachmentR\vattachments\"\x91\x04\n" +
 	"\fContextEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
 	"\x05entry\x18\x02 \x01(\v2\x16.glint.v1.ContextInputR\x05entry\x12'\n" +
@@ -2826,7 +3504,7 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\varchived_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"archivedAt\x12\x1f\n" +
 	"\varchived_by\x18\x0e \x01(\tR\n" +
-	"archivedBy\"\xbf\x04\n" +
+	"archivedBy\"\xe1\x04\n" +
 	"\x0eContextSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x15.glint.v1.ContextTypeR\x04type\x12\x12\n" +
@@ -2849,7 +3527,8 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\varchived_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"archivedAt\x12\x1f\n" +
 	"\varchived_by\x18\x10 \x01(\tR\n" +
-	"archivedBy\"\xe1\x01\n" +
+	"archivedBy\x12 \n" +
+	"\vattachments\x18\x11 \x01(\x05R\vattachments\"\xe1\x01\n" +
 	"\x0fContextOverview\x127\n" +
 	"\vdefinitions\x18\x01 \x03(\v2\x15.glint.v1.ContextNameR\vdefinitions\x12)\n" +
 	"\x10more_definitions\x18\x02 \x01(\x05R\x0fmoreDefinitions\x12.\n" +
@@ -2890,7 +3569,18 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"\x85\x01\n" +
 	"\x12GetContextResponse\x120\n" +
 	"\aentries\x18\x01 \x03(\v2\x16.glint.v1.ContextEntryR\aentries\x12=\n" +
-	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"2\n" +
+	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\"q\n" +
+	"\x1bGetContextAttachmentRequest\x12\x1d\n" +
+	"\n" +
+	"context_id\x18\x01 \x01(\tR\tcontextId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12#\n" +
+	"\rsuggestion_id\x18\x03 \x01(\tR\fsuggestionId\"\xdd\x01\n" +
+	"\x1cGetContextAttachmentResponse\x12;\n" +
+	"\n" +
+	"attachment\x18\x01 \x01(\v2\x1b.glint.v1.ContextAttachmentR\n" +
+	"attachment\x12=\n" +
+	"\vconnections\x18\x02 \x03(\v2\x1b.glint.v1.ContextConnectionR\vconnections\x12A\n" +
+	"\rimage_uploads\x18\x03 \x01(\v2\x16.glint.v1.ImageUploadsB\x04\x98\xb5\x18\x01R\fimageUploads\"2\n" +
 	"\x12ListContextRequest\x12\x1c\n" +
 	"\teveryones\x18\x01 \x01(\bR\teveryones\"\xbe\x01\n" +
 	"\x13ListContextResponse\x122\n" +
@@ -2976,15 +3666,21 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x1aCONTEXT_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17CONTEXT_STATUS_INFERRED\x10\x01\x12\x1c\n" +
 	"\x18CONTEXT_STATUS_CONFIRMED\x10\x02\x12\x1b\n" +
-	"\x17CONTEXT_STATUS_APPROVED\x10\x03*e\n" +
+	"\x17CONTEXT_STATUS_APPROVED\x10\x03*\x89\x01\n" +
+	"\x0eAttachmentKind\x12\x1f\n" +
+	"\x1bATTACHMENT_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15ATTACHMENT_KIND_CHART\x10\x01\x12\x1d\n" +
+	"\x19ATTACHMENT_KIND_DASHBOARD\x10\x02\x12\x1c\n" +
+	"\x18ATTACHMENT_KIND_DOCUMENT\x10\x03*e\n" +
 	"\fContextEvent\x12\x1d\n" +
 	"\x19CONTEXT_EVENT_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONTEXT_EVENT_ARCHIVED\x10\x01\x12\x1a\n" +
-	"\x16CONTEXT_EVENT_RESTORED\x10\x022\xa7\x0f\n" +
+	"\x16CONTEXT_EVENT_RESTORED\x10\x022\x96\x10\n" +
 	"\x0eContextService\x12R\n" +
 	"\vFindContext\x12\x1c.glint.v1.FindContextRequest\x1a\x1d.glint.v1.FindContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
-	"GetContext\x12\x1b.glint.v1.GetContextRequest\x1a\x1c.glint.v1.GetContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\xb0\x01\n" +
+	"GetContext\x12\x1b.glint.v1.GetContextRequest\x1a\x1c.glint.v1.GetContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12m\n" +
+	"\x14GetContextAttachment\x12%.glint.v1.GetContextAttachmentRequest\x1a&.glint.v1.GetContextAttachmentResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\xb0\x01\n" +
 	"\vListContext\x12\x1c.glint.v1.ListContextRequest\x1a\x1d.glint.v1.ListContextResponse\"d\x8a\xb5\x18`\x12^It's for the website's page. AI apps get the names with ListConnections, and look up the rest.\x12\xb8\x01\n" +
 	"\rCreateContext\x12\x1e.glint.v1.CreateContextRequest\x1a\x1f.glint.v1.CreateContextResponse\"f\x8a\xb5\x18b\x12`AI apps change the organization's entries only with SuggestContext, so that an admin reviews it.\x12\xb8\x01\n" +
 	"\rUpdateContext\x12\x1e.glint.v1.UpdateContextRequest\x1a\x1f.glint.v1.UpdateContextResponse\"f\x8a\xb5\x18b\x12`AI apps change the organization's entries only with SuggestContext, so that an admin reviews it.\x12\xba\x01\n" +
@@ -3010,132 +3706,161 @@ func file_glint_v1_context_proto_rawDescGZIP() []byte {
 	return file_glint_v1_context_proto_rawDescData
 }
 
-var file_glint_v1_context_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_glint_v1_context_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_glint_v1_context_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_glint_v1_context_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_glint_v1_context_proto_goTypes = []any{
-	(ContextType)(0),                    // 0: glint.v1.ContextType
-	(ContextStatus)(0),                  // 1: glint.v1.ContextStatus
-	(ContextEvent)(0),                   // 2: glint.v1.ContextEvent
-	(*ContextSegment)(nil),              // 3: glint.v1.ContextSegment
-	(*ContextChart)(nil),                // 4: glint.v1.ContextChart
-	(*ContextTable)(nil),                // 5: glint.v1.ContextTable
-	(*ContextInput)(nil),                // 6: glint.v1.ContextInput
-	(*ContextEntry)(nil),                // 7: glint.v1.ContextEntry
-	(*ContextSummary)(nil),              // 8: glint.v1.ContextSummary
-	(*ContextOverview)(nil),             // 9: glint.v1.ContextOverview
-	(*ContextName)(nil),                 // 10: glint.v1.ContextName
-	(*ContextForTable)(nil),             // 11: glint.v1.ContextForTable
-	(*FindContextRequest)(nil),          // 12: glint.v1.FindContextRequest
-	(*FindContextResponse)(nil),         // 13: glint.v1.FindContextResponse
-	(*ContextConnection)(nil),           // 14: glint.v1.ContextConnection
-	(*FoundContext)(nil),                // 15: glint.v1.FoundContext
-	(*GetContextRequest)(nil),           // 16: glint.v1.GetContextRequest
-	(*GetContextResponse)(nil),          // 17: glint.v1.GetContextResponse
-	(*ListContextRequest)(nil),          // 18: glint.v1.ListContextRequest
-	(*ListContextResponse)(nil),         // 19: glint.v1.ListContextResponse
-	(*CreateContextRequest)(nil),        // 20: glint.v1.CreateContextRequest
-	(*CreateContextResponse)(nil),       // 21: glint.v1.CreateContextResponse
-	(*UpdateContextRequest)(nil),        // 22: glint.v1.UpdateContextRequest
-	(*UpdateContextResponse)(nil),       // 23: glint.v1.UpdateContextResponse
-	(*ArchiveContextRequest)(nil),       // 24: glint.v1.ArchiveContextRequest
-	(*ArchiveContextResponse)(nil),      // 25: glint.v1.ArchiveContextResponse
-	(*RestoreContextRequest)(nil),       // 26: glint.v1.RestoreContextRequest
-	(*RestoreContextResponse)(nil),      // 27: glint.v1.RestoreContextResponse
-	(*DeleteContextRequest)(nil),        // 28: glint.v1.DeleteContextRequest
-	(*DeleteContextResponse)(nil),       // 29: glint.v1.DeleteContextResponse
-	(*SaveContextRequest)(nil),          // 30: glint.v1.SaveContextRequest
-	(*SaveContextResponse)(nil),         // 31: glint.v1.SaveContextResponse
-	(*ForgetContextRequest)(nil),        // 32: glint.v1.ForgetContextRequest
-	(*ForgetContextResponse)(nil),       // 33: glint.v1.ForgetContextResponse
-	(*ListContextVersionsRequest)(nil),  // 34: glint.v1.ListContextVersionsRequest
-	(*ContextVersion)(nil),              // 35: glint.v1.ContextVersion
-	(*ListContextVersionsResponse)(nil), // 36: glint.v1.ListContextVersionsResponse
-	(*ListMissingContextRequest)(nil),   // 37: glint.v1.ListMissingContextRequest
-	(*MissingWord)(nil),                 // 38: glint.v1.MissingWord
-	(*ListMissingContextResponse)(nil),  // 39: glint.v1.ListMissingContextResponse
-	(*DismissMissingWordRequest)(nil),   // 40: glint.v1.DismissMissingWordRequest
-	(*DismissMissingWordResponse)(nil),  // 41: glint.v1.DismissMissingWordResponse
-	(*CountSegmentRequest)(nil),         // 42: glint.v1.CountSegmentRequest
-	(*CountSegmentResponse)(nil),        // 43: glint.v1.CountSegmentResponse
-	(*ChartFilter)(nil),                 // 44: glint.v1.ChartFilter
-	(*timestamppb.Timestamp)(nil),       // 45: google.protobuf.Timestamp
+	(ContextType)(0),                     // 0: glint.v1.ContextType
+	(ContextStatus)(0),                   // 1: glint.v1.ContextStatus
+	(AttachmentKind)(0),                  // 2: glint.v1.AttachmentKind
+	(ContextEvent)(0),                    // 3: glint.v1.ContextEvent
+	(*ContextSegment)(nil),               // 4: glint.v1.ContextSegment
+	(*ContextChart)(nil),                 // 5: glint.v1.ContextChart
+	(*ContextTable)(nil),                 // 6: glint.v1.ContextTable
+	(*ContextAttachment)(nil),            // 7: glint.v1.ContextAttachment
+	(*AttachmentOutline)(nil),            // 8: glint.v1.AttachmentOutline
+	(*AttachedChart)(nil),                // 9: glint.v1.AttachedChart
+	(*AttachedDashboard)(nil),            // 10: glint.v1.AttachedDashboard
+	(*AttachedDocument)(nil),             // 11: glint.v1.AttachedDocument
+	(*ContextInput)(nil),                 // 12: glint.v1.ContextInput
+	(*ContextEntry)(nil),                 // 13: glint.v1.ContextEntry
+	(*ContextSummary)(nil),               // 14: glint.v1.ContextSummary
+	(*ContextOverview)(nil),              // 15: glint.v1.ContextOverview
+	(*ContextName)(nil),                  // 16: glint.v1.ContextName
+	(*ContextForTable)(nil),              // 17: glint.v1.ContextForTable
+	(*FindContextRequest)(nil),           // 18: glint.v1.FindContextRequest
+	(*FindContextResponse)(nil),          // 19: glint.v1.FindContextResponse
+	(*ContextConnection)(nil),            // 20: glint.v1.ContextConnection
+	(*FoundContext)(nil),                 // 21: glint.v1.FoundContext
+	(*GetContextRequest)(nil),            // 22: glint.v1.GetContextRequest
+	(*GetContextResponse)(nil),           // 23: glint.v1.GetContextResponse
+	(*GetContextAttachmentRequest)(nil),  // 24: glint.v1.GetContextAttachmentRequest
+	(*GetContextAttachmentResponse)(nil), // 25: glint.v1.GetContextAttachmentResponse
+	(*ListContextRequest)(nil),           // 26: glint.v1.ListContextRequest
+	(*ListContextResponse)(nil),          // 27: glint.v1.ListContextResponse
+	(*CreateContextRequest)(nil),         // 28: glint.v1.CreateContextRequest
+	(*CreateContextResponse)(nil),        // 29: glint.v1.CreateContextResponse
+	(*UpdateContextRequest)(nil),         // 30: glint.v1.UpdateContextRequest
+	(*UpdateContextResponse)(nil),        // 31: glint.v1.UpdateContextResponse
+	(*ArchiveContextRequest)(nil),        // 32: glint.v1.ArchiveContextRequest
+	(*ArchiveContextResponse)(nil),       // 33: glint.v1.ArchiveContextResponse
+	(*RestoreContextRequest)(nil),        // 34: glint.v1.RestoreContextRequest
+	(*RestoreContextResponse)(nil),       // 35: glint.v1.RestoreContextResponse
+	(*DeleteContextRequest)(nil),         // 36: glint.v1.DeleteContextRequest
+	(*DeleteContextResponse)(nil),        // 37: glint.v1.DeleteContextResponse
+	(*SaveContextRequest)(nil),           // 38: glint.v1.SaveContextRequest
+	(*SaveContextResponse)(nil),          // 39: glint.v1.SaveContextResponse
+	(*ForgetContextRequest)(nil),         // 40: glint.v1.ForgetContextRequest
+	(*ForgetContextResponse)(nil),        // 41: glint.v1.ForgetContextResponse
+	(*ListContextVersionsRequest)(nil),   // 42: glint.v1.ListContextVersionsRequest
+	(*ContextVersion)(nil),               // 43: glint.v1.ContextVersion
+	(*ListContextVersionsResponse)(nil),  // 44: glint.v1.ListContextVersionsResponse
+	(*ListMissingContextRequest)(nil),    // 45: glint.v1.ListMissingContextRequest
+	(*MissingWord)(nil),                  // 46: glint.v1.MissingWord
+	(*ListMissingContextResponse)(nil),   // 47: glint.v1.ListMissingContextResponse
+	(*DismissMissingWordRequest)(nil),    // 48: glint.v1.DismissMissingWordRequest
+	(*DismissMissingWordResponse)(nil),   // 49: glint.v1.DismissMissingWordResponse
+	(*CountSegmentRequest)(nil),          // 50: glint.v1.CountSegmentRequest
+	(*CountSegmentResponse)(nil),         // 51: glint.v1.CountSegmentResponse
+	(*ChartFilter)(nil),                  // 52: glint.v1.ChartFilter
+	(*DashboardChart)(nil),               // 53: glint.v1.DashboardChart
+	(*DashboardFilter)(nil),              // 54: glint.v1.DashboardFilter
+	(*DashboardText)(nil),                // 55: glint.v1.DashboardText
+	(*DocumentBlock)(nil),                // 56: glint.v1.DocumentBlock
+	(*timestamppb.Timestamp)(nil),        // 57: google.protobuf.Timestamp
+	(*ImageUploads)(nil),                 // 58: glint.v1.ImageUploads
 }
 var file_glint_v1_context_proto_depIdxs = []int32{
-	44, // 0: glint.v1.ContextChart.filters:type_name -> glint.v1.ChartFilter
-	0,  // 1: glint.v1.ContextInput.type:type_name -> glint.v1.ContextType
-	3,  // 2: glint.v1.ContextInput.segments:type_name -> glint.v1.ContextSegment
-	4,  // 3: glint.v1.ContextInput.charts:type_name -> glint.v1.ContextChart
-	5,  // 4: glint.v1.ContextInput.tables:type_name -> glint.v1.ContextTable
-	6,  // 5: glint.v1.ContextEntry.entry:type_name -> glint.v1.ContextInput
-	45, // 6: glint.v1.ContextEntry.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 7: glint.v1.ContextEntry.status:type_name -> glint.v1.ContextStatus
-	45, // 8: glint.v1.ContextEntry.archived_at:type_name -> google.protobuf.Timestamp
-	0,  // 9: glint.v1.ContextSummary.type:type_name -> glint.v1.ContextType
-	1,  // 10: glint.v1.ContextSummary.status:type_name -> glint.v1.ContextStatus
-	45, // 11: glint.v1.ContextSummary.archived_at:type_name -> google.protobuf.Timestamp
-	10, // 12: glint.v1.ContextOverview.definitions:type_name -> glint.v1.ContextName
-	8,  // 13: glint.v1.ContextOverview.notes:type_name -> glint.v1.ContextSummary
-	8,  // 14: glint.v1.ContextOverview.preferences:type_name -> glint.v1.ContextSummary
-	0,  // 15: glint.v1.ContextName.type:type_name -> glint.v1.ContextType
-	1,  // 16: glint.v1.ContextName.status:type_name -> glint.v1.ContextStatus
-	0,  // 17: glint.v1.ContextForTable.type:type_name -> glint.v1.ContextType
-	1,  // 18: glint.v1.ContextForTable.status:type_name -> glint.v1.ContextStatus
-	15, // 19: glint.v1.FindContextResponse.found:type_name -> glint.v1.FoundContext
-	14, // 20: glint.v1.FindContextResponse.connections:type_name -> glint.v1.ContextConnection
-	8,  // 21: glint.v1.FoundContext.entries:type_name -> glint.v1.ContextSummary
-	7,  // 22: glint.v1.GetContextResponse.entries:type_name -> glint.v1.ContextEntry
-	14, // 23: glint.v1.GetContextResponse.connections:type_name -> glint.v1.ContextConnection
-	8,  // 24: glint.v1.ListContextResponse.entries:type_name -> glint.v1.ContextSummary
-	14, // 25: glint.v1.ListContextResponse.connections:type_name -> glint.v1.ContextConnection
-	8,  // 26: glint.v1.ListContextResponse.archived:type_name -> glint.v1.ContextSummary
-	6,  // 27: glint.v1.CreateContextRequest.input:type_name -> glint.v1.ContextInput
-	7,  // 28: glint.v1.CreateContextResponse.entry:type_name -> glint.v1.ContextEntry
-	6,  // 29: glint.v1.UpdateContextRequest.input:type_name -> glint.v1.ContextInput
-	7,  // 30: glint.v1.UpdateContextResponse.entry:type_name -> glint.v1.ContextEntry
-	6,  // 31: glint.v1.SaveContextRequest.input:type_name -> glint.v1.ContextInput
-	7,  // 32: glint.v1.SaveContextResponse.entry:type_name -> glint.v1.ContextEntry
-	6,  // 33: glint.v1.ContextVersion.entry:type_name -> glint.v1.ContextInput
-	45, // 34: glint.v1.ContextVersion.saved_at:type_name -> google.protobuf.Timestamp
-	2,  // 35: glint.v1.ContextVersion.event:type_name -> glint.v1.ContextEvent
-	35, // 36: glint.v1.ListContextVersionsResponse.versions:type_name -> glint.v1.ContextVersion
-	45, // 37: glint.v1.MissingWord.last_at:type_name -> google.protobuf.Timestamp
-	8,  // 38: glint.v1.MissingWord.own:type_name -> glint.v1.ContextSummary
-	38, // 39: glint.v1.ListMissingContextResponse.words:type_name -> glint.v1.MissingWord
-	14, // 40: glint.v1.ListMissingContextResponse.connections:type_name -> glint.v1.ContextConnection
-	3,  // 41: glint.v1.CountSegmentRequest.segment:type_name -> glint.v1.ContextSegment
-	12, // 42: glint.v1.ContextService.FindContext:input_type -> glint.v1.FindContextRequest
-	16, // 43: glint.v1.ContextService.GetContext:input_type -> glint.v1.GetContextRequest
-	18, // 44: glint.v1.ContextService.ListContext:input_type -> glint.v1.ListContextRequest
-	20, // 45: glint.v1.ContextService.CreateContext:input_type -> glint.v1.CreateContextRequest
-	22, // 46: glint.v1.ContextService.UpdateContext:input_type -> glint.v1.UpdateContextRequest
-	24, // 47: glint.v1.ContextService.ArchiveContext:input_type -> glint.v1.ArchiveContextRequest
-	26, // 48: glint.v1.ContextService.RestoreContext:input_type -> glint.v1.RestoreContextRequest
-	28, // 49: glint.v1.ContextService.DeleteContext:input_type -> glint.v1.DeleteContextRequest
-	30, // 50: glint.v1.ContextService.SaveContext:input_type -> glint.v1.SaveContextRequest
-	32, // 51: glint.v1.ContextService.ForgetContext:input_type -> glint.v1.ForgetContextRequest
-	34, // 52: glint.v1.ContextService.ListContextVersions:input_type -> glint.v1.ListContextVersionsRequest
-	37, // 53: glint.v1.ContextService.ListMissingContext:input_type -> glint.v1.ListMissingContextRequest
-	40, // 54: glint.v1.ContextService.DismissMissingWord:input_type -> glint.v1.DismissMissingWordRequest
-	42, // 55: glint.v1.ContextService.CountSegment:input_type -> glint.v1.CountSegmentRequest
-	13, // 56: glint.v1.ContextService.FindContext:output_type -> glint.v1.FindContextResponse
-	17, // 57: glint.v1.ContextService.GetContext:output_type -> glint.v1.GetContextResponse
-	19, // 58: glint.v1.ContextService.ListContext:output_type -> glint.v1.ListContextResponse
-	21, // 59: glint.v1.ContextService.CreateContext:output_type -> glint.v1.CreateContextResponse
-	23, // 60: glint.v1.ContextService.UpdateContext:output_type -> glint.v1.UpdateContextResponse
-	25, // 61: glint.v1.ContextService.ArchiveContext:output_type -> glint.v1.ArchiveContextResponse
-	27, // 62: glint.v1.ContextService.RestoreContext:output_type -> glint.v1.RestoreContextResponse
-	29, // 63: glint.v1.ContextService.DeleteContext:output_type -> glint.v1.DeleteContextResponse
-	31, // 64: glint.v1.ContextService.SaveContext:output_type -> glint.v1.SaveContextResponse
-	33, // 65: glint.v1.ContextService.ForgetContext:output_type -> glint.v1.ForgetContextResponse
-	36, // 66: glint.v1.ContextService.ListContextVersions:output_type -> glint.v1.ListContextVersionsResponse
-	39, // 67: glint.v1.ContextService.ListMissingContext:output_type -> glint.v1.ListMissingContextResponse
-	41, // 68: glint.v1.ContextService.DismissMissingWord:output_type -> glint.v1.DismissMissingWordResponse
-	43, // 69: glint.v1.ContextService.CountSegment:output_type -> glint.v1.CountSegmentResponse
-	56, // [56:70] is the sub-list for method output_type
-	42, // [42:56] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	52, // 0: glint.v1.ContextChart.filters:type_name -> glint.v1.ChartFilter
+	9,  // 1: glint.v1.ContextAttachment.chart:type_name -> glint.v1.AttachedChart
+	10, // 2: glint.v1.ContextAttachment.dashboard:type_name -> glint.v1.AttachedDashboard
+	11, // 3: glint.v1.ContextAttachment.document:type_name -> glint.v1.AttachedDocument
+	8,  // 4: glint.v1.ContextAttachment.outline:type_name -> glint.v1.AttachmentOutline
+	2,  // 5: glint.v1.AttachmentOutline.kind:type_name -> glint.v1.AttachmentKind
+	52, // 6: glint.v1.AttachedChart.filters:type_name -> glint.v1.ChartFilter
+	53, // 7: glint.v1.AttachedDashboard.charts:type_name -> glint.v1.DashboardChart
+	54, // 8: glint.v1.AttachedDashboard.filters:type_name -> glint.v1.DashboardFilter
+	55, // 9: glint.v1.AttachedDashboard.texts:type_name -> glint.v1.DashboardText
+	56, // 10: glint.v1.AttachedDocument.blocks:type_name -> glint.v1.DocumentBlock
+	0,  // 11: glint.v1.ContextInput.type:type_name -> glint.v1.ContextType
+	4,  // 12: glint.v1.ContextInput.segments:type_name -> glint.v1.ContextSegment
+	5,  // 13: glint.v1.ContextInput.charts:type_name -> glint.v1.ContextChart
+	6,  // 14: glint.v1.ContextInput.tables:type_name -> glint.v1.ContextTable
+	7,  // 15: glint.v1.ContextInput.attachments:type_name -> glint.v1.ContextAttachment
+	12, // 16: glint.v1.ContextEntry.entry:type_name -> glint.v1.ContextInput
+	57, // 17: glint.v1.ContextEntry.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 18: glint.v1.ContextEntry.status:type_name -> glint.v1.ContextStatus
+	57, // 19: glint.v1.ContextEntry.archived_at:type_name -> google.protobuf.Timestamp
+	0,  // 20: glint.v1.ContextSummary.type:type_name -> glint.v1.ContextType
+	1,  // 21: glint.v1.ContextSummary.status:type_name -> glint.v1.ContextStatus
+	57, // 22: glint.v1.ContextSummary.archived_at:type_name -> google.protobuf.Timestamp
+	16, // 23: glint.v1.ContextOverview.definitions:type_name -> glint.v1.ContextName
+	14, // 24: glint.v1.ContextOverview.notes:type_name -> glint.v1.ContextSummary
+	14, // 25: glint.v1.ContextOverview.preferences:type_name -> glint.v1.ContextSummary
+	0,  // 26: glint.v1.ContextName.type:type_name -> glint.v1.ContextType
+	1,  // 27: glint.v1.ContextName.status:type_name -> glint.v1.ContextStatus
+	0,  // 28: glint.v1.ContextForTable.type:type_name -> glint.v1.ContextType
+	1,  // 29: glint.v1.ContextForTable.status:type_name -> glint.v1.ContextStatus
+	21, // 30: glint.v1.FindContextResponse.found:type_name -> glint.v1.FoundContext
+	20, // 31: glint.v1.FindContextResponse.connections:type_name -> glint.v1.ContextConnection
+	14, // 32: glint.v1.FoundContext.entries:type_name -> glint.v1.ContextSummary
+	13, // 33: glint.v1.GetContextResponse.entries:type_name -> glint.v1.ContextEntry
+	20, // 34: glint.v1.GetContextResponse.connections:type_name -> glint.v1.ContextConnection
+	7,  // 35: glint.v1.GetContextAttachmentResponse.attachment:type_name -> glint.v1.ContextAttachment
+	20, // 36: glint.v1.GetContextAttachmentResponse.connections:type_name -> glint.v1.ContextConnection
+	58, // 37: glint.v1.GetContextAttachmentResponse.image_uploads:type_name -> glint.v1.ImageUploads
+	14, // 38: glint.v1.ListContextResponse.entries:type_name -> glint.v1.ContextSummary
+	20, // 39: glint.v1.ListContextResponse.connections:type_name -> glint.v1.ContextConnection
+	14, // 40: glint.v1.ListContextResponse.archived:type_name -> glint.v1.ContextSummary
+	12, // 41: glint.v1.CreateContextRequest.input:type_name -> glint.v1.ContextInput
+	13, // 42: glint.v1.CreateContextResponse.entry:type_name -> glint.v1.ContextEntry
+	12, // 43: glint.v1.UpdateContextRequest.input:type_name -> glint.v1.ContextInput
+	13, // 44: glint.v1.UpdateContextResponse.entry:type_name -> glint.v1.ContextEntry
+	12, // 45: glint.v1.SaveContextRequest.input:type_name -> glint.v1.ContextInput
+	13, // 46: glint.v1.SaveContextResponse.entry:type_name -> glint.v1.ContextEntry
+	12, // 47: glint.v1.ContextVersion.entry:type_name -> glint.v1.ContextInput
+	57, // 48: glint.v1.ContextVersion.saved_at:type_name -> google.protobuf.Timestamp
+	3,  // 49: glint.v1.ContextVersion.event:type_name -> glint.v1.ContextEvent
+	43, // 50: glint.v1.ListContextVersionsResponse.versions:type_name -> glint.v1.ContextVersion
+	57, // 51: glint.v1.MissingWord.last_at:type_name -> google.protobuf.Timestamp
+	14, // 52: glint.v1.MissingWord.own:type_name -> glint.v1.ContextSummary
+	46, // 53: glint.v1.ListMissingContextResponse.words:type_name -> glint.v1.MissingWord
+	20, // 54: glint.v1.ListMissingContextResponse.connections:type_name -> glint.v1.ContextConnection
+	4,  // 55: glint.v1.CountSegmentRequest.segment:type_name -> glint.v1.ContextSegment
+	18, // 56: glint.v1.ContextService.FindContext:input_type -> glint.v1.FindContextRequest
+	22, // 57: glint.v1.ContextService.GetContext:input_type -> glint.v1.GetContextRequest
+	24, // 58: glint.v1.ContextService.GetContextAttachment:input_type -> glint.v1.GetContextAttachmentRequest
+	26, // 59: glint.v1.ContextService.ListContext:input_type -> glint.v1.ListContextRequest
+	28, // 60: glint.v1.ContextService.CreateContext:input_type -> glint.v1.CreateContextRequest
+	30, // 61: glint.v1.ContextService.UpdateContext:input_type -> glint.v1.UpdateContextRequest
+	32, // 62: glint.v1.ContextService.ArchiveContext:input_type -> glint.v1.ArchiveContextRequest
+	34, // 63: glint.v1.ContextService.RestoreContext:input_type -> glint.v1.RestoreContextRequest
+	36, // 64: glint.v1.ContextService.DeleteContext:input_type -> glint.v1.DeleteContextRequest
+	38, // 65: glint.v1.ContextService.SaveContext:input_type -> glint.v1.SaveContextRequest
+	40, // 66: glint.v1.ContextService.ForgetContext:input_type -> glint.v1.ForgetContextRequest
+	42, // 67: glint.v1.ContextService.ListContextVersions:input_type -> glint.v1.ListContextVersionsRequest
+	45, // 68: glint.v1.ContextService.ListMissingContext:input_type -> glint.v1.ListMissingContextRequest
+	48, // 69: glint.v1.ContextService.DismissMissingWord:input_type -> glint.v1.DismissMissingWordRequest
+	50, // 70: glint.v1.ContextService.CountSegment:input_type -> glint.v1.CountSegmentRequest
+	19, // 71: glint.v1.ContextService.FindContext:output_type -> glint.v1.FindContextResponse
+	23, // 72: glint.v1.ContextService.GetContext:output_type -> glint.v1.GetContextResponse
+	25, // 73: glint.v1.ContextService.GetContextAttachment:output_type -> glint.v1.GetContextAttachmentResponse
+	27, // 74: glint.v1.ContextService.ListContext:output_type -> glint.v1.ListContextResponse
+	29, // 75: glint.v1.ContextService.CreateContext:output_type -> glint.v1.CreateContextResponse
+	31, // 76: glint.v1.ContextService.UpdateContext:output_type -> glint.v1.UpdateContextResponse
+	33, // 77: glint.v1.ContextService.ArchiveContext:output_type -> glint.v1.ArchiveContextResponse
+	35, // 78: glint.v1.ContextService.RestoreContext:output_type -> glint.v1.RestoreContextResponse
+	37, // 79: glint.v1.ContextService.DeleteContext:output_type -> glint.v1.DeleteContextResponse
+	39, // 80: glint.v1.ContextService.SaveContext:output_type -> glint.v1.SaveContextResponse
+	41, // 81: glint.v1.ContextService.ForgetContext:output_type -> glint.v1.ForgetContextResponse
+	44, // 82: glint.v1.ContextService.ListContextVersions:output_type -> glint.v1.ListContextVersionsResponse
+	47, // 83: glint.v1.ContextService.ListMissingContext:output_type -> glint.v1.ListMissingContextResponse
+	49, // 84: glint.v1.ContextService.DismissMissingWord:output_type -> glint.v1.DismissMissingWordResponse
+	51, // 85: glint.v1.ContextService.CountSegment:output_type -> glint.v1.CountSegmentResponse
+	71, // [71:86] is the sub-list for method output_type
+	56, // [56:71] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_context_proto_init() }
@@ -3143,15 +3868,25 @@ func file_glint_v1_context_proto_init() {
 	if File_glint_v1_context_proto != nil {
 		return
 	}
+	file_glint_v1_dashboard_content_proto_init()
+	file_glint_v1_document_content_proto_init()
 	file_glint_v1_filter_proto_init()
 	file_glint_v1_mcp_proto_init()
+	file_glint_v1_context_proto_msgTypes[3].OneofWrappers = []any{
+		(*ContextAttachment_CopyChartId)(nil),
+		(*ContextAttachment_CopyDashboardId)(nil),
+		(*ContextAttachment_CopyDocumentId)(nil),
+		(*ContextAttachment_Chart)(nil),
+		(*ContextAttachment_Dashboard)(nil),
+		(*ContextAttachment_Document)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_context_proto_rawDesc), len(file_glint_v1_context_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   41,
+			NumEnums:      4,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

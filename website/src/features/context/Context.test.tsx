@@ -419,6 +419,7 @@ test('a new entry must say where it applies, and an SQL condition’s connection
       segments: [{ connectionId: 'c1', table: 'public.companies', condition: 'canceled_at IS NULL' }],
       charts: [],
       tables: [],
+      attachments: [],
     },
   });
 });

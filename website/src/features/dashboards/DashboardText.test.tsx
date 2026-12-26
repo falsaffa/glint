@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { TextPadding } from '../../gen/glint/v1/dashboard_pb';
+import { TextPadding } from '../../gen/glint/v1/dashboard_content_pb';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import { renderRoutes } from '../../test-utils';
 import { DashboardPage } from './DashboardPage';

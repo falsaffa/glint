@@ -497,17 +497,15 @@ func (x *FindFiltersResponse) GetUnreadable() string {
 	return ""
 }
 
-// ChartFilter names conditions in a chart's SQL, whose value can then be
-// changed.
+// ChartFilter is conditions in a chart's SQL whose value can change.
 type ChartFilter struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Chosen by whoever makes the filter: a UUID.
+	// A UUID that you choose.
 	Id   string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// The conditions it changes, all of its kind, as FindFilters gives them in
-	// target.
+	// All of one kind, as FindFilters gives them in target.
 	Targets []string `protobuf:"bytes,3,rep,name=targets,proto3" json:"targets,omitempty"`
-	// What its targets hold. Unspecified means dates.
+	// Unspecified means dates.
 	Kind          FilterKind `protobuf:"varint,4,opt,name=kind,proto3,enum=glint.v1.FilterKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

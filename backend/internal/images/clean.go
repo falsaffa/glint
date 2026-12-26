@@ -24,10 +24,10 @@ const (
 )
 
 // KeepClean deletes images from the bucket in the background: those marked
-// when they were removed from their document or it was deleted, and those
-// never saved into theirs. A delete the bucket refuses is tried again in the
-// next round. The Glint database says what's left to do, so nothing is lost
-// in a restart.
+// when they were removed from their document or it was deleted, those never
+// saved into theirs, and those of context entries that were deleted. A delete
+// the bucket refuses is tried again in the next round. The Glint database says
+// what's left to do, so nothing is lost in a restart.
 func (i *Images) KeepClean(ctx context.Context) {
 	if !i.Available() {
 		return
@@ -62,12 +62,23 @@ func (i *Images) KeepClean(ctx context.Context) {
 	}
 }
 
-// MarkUnsaved marks images uploaded before a time that no saved row shows.
+// MarkUnsaved marks images uploaded before a time that no saved row shows, and
+// that no context entry or suggestion has.
 func (i *Images) MarkUnsaved(ctx context.Context, before time.Time) (int64, error) {
-	tag, err := i.pool.Exec(ctx, `
-		UPDATE document_images SET marked_at = now()
-		WHERE block_id IS NULL AND marked_at IS NULL AND uploaded_at < $1`, before)
-	return tag.RowsAffected(), err
+	var marked int64
+	err := pgx.BeginFunc(ctx, i.pool, func(tx pgx.Tx) error {
+		// Entries being saved now are waited for, and others wait. See Keep.
+		if _, err := tx.Exec(ctx, `LOCK TABLE context_images IN SHARE MODE`); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `
+			UPDATE document_images SET marked_at = now()
+			WHERE block_id IS NULL AND marked_at IS NULL AND uploaded_at < $1
+				AND NOT EXISTS (SELECT FROM context_images c WHERE c.image_id = document_images.id)`, before)
+		marked = tag.RowsAffected()
+		return err
+	})
+	return marked, err
 }
 
 // DeleteMarked deletes marked images from the bucket, and then their rows.

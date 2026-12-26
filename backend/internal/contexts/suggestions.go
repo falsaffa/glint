@@ -14,6 +14,7 @@ import (
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/notify"
 )
 
@@ -67,14 +68,23 @@ type Suggestion struct {
 	DecidedApp  string // the AI app it was decided through, or empty
 }
 
-const readSuggestions = `
-	SELECT s.id::text, s.kind, coalesce(s.entry_id::text, ''), coalesce(s.version, 0), s.content,
+// readSuggestions reads them without what their attachments hold, and
+// readFullSuggestions with it.
+var (
+	readSuggestions     = selectSuggestions(withoutHeld("s.content"))
+	readFullSuggestions = selectSuggestions("s.content")
+)
+
+func selectSuggestions(content string) string {
+	return `
+	SELECT s.id::text, s.kind, coalesce(s.entry_id::text, ''), coalesce(s.version, 0), ` + content + `,
 		coalesce(e.type, ''), coalesce(e.name, ''), s.reason, s.app, coalesce(s.from_entry_id::text, ''),
 		coalesce(s.suggested_by::text, ''), coalesce(u.name, ''), s.suggested_at, s.status, s.answer, coalesce(d.name, ''), s.decided_at, s.decided_app
 	FROM context_suggestions s
 	LEFT JOIN context_entries e ON e.id = s.entry_id
 	LEFT JOIN users u ON u.id = s.suggested_by
 	LEFT JOIN users d ON d.id = s.decided_by`
+}
 
 func scanSuggestion(row pgx.CollectableRow) (Suggestion, error) {
 	var (
@@ -117,7 +127,7 @@ func (s *Store) Suggestion(ctx context.Context, id string) (Suggestion, error) {
 }
 
 func readSuggestion(ctx context.Context, q access.Querier, id, lock string) (Suggestion, error) {
-	rows, err := q.Query(ctx, readSuggestions+` WHERE s.id = $1`+lock, id)
+	rows, err := q.Query(ctx, readFullSuggestions+` WHERE s.id = $1`+lock, id)
 	if err != nil {
 		return Suggestion{}, err
 	}
@@ -184,6 +194,9 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 			INSERT INTO context_suggestions (kind, entry_id, version, content, reason, app, suggested_by, from_entry_id)
 			VALUES ($1, nullif($2, '')::uuid, nullif($3, 0), $4::jsonb, $5, $6, $7, nullif($8, '')::uuid) RETURNING id::text`,
 			sug.Kind, sug.EntryID, sug.Version, content, sug.Reason, sug.App, by.ID, sug.FromID).Scan(&id); err != nil {
+			return err
+		}
+		if err := images.Keep(ctx, tx, "", id, sug.imageIDs()); err != nil {
 			return err
 		}
 		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "archiving"}[sug.Kind]
@@ -333,8 +346,10 @@ type using struct {
 	Kind, ID string
 	// Name is the chart's, and Dashboard that of the dashboard it's on.
 	Name, Dashboard string
-	folderID        string
-	SQL             string
+	// Entry is the name of the one it's attached to.
+	Entry    string
+	folderID string
+	SQL      string
 }
 
 // ChartsOn returns every chart on a connection, for whoever is looking.
@@ -352,20 +367,24 @@ func (s *Store) ChartsOn(ctx context.Context, connectionID string, each func(cha
 		}
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT 'chart', id::text, name, '', folder_id::text, sql FROM charts WHERE connection_id = $1
+		SELECT 'chart', id::text, name, '', '', folder_id::text, sql FROM charts WHERE connection_id = $1
 		UNION ALL
-		SELECT 'dashboard', d.id::text, c.title, d.name, d.folder_id::text, c.sql
+		SELECT 'dashboard', d.id::text, c.title, d.name, '', d.folder_id::text, c.sql
 			FROM dashboard_charts c JOIN dashboards d ON d.id = c.dashboard_id WHERE c.connection_id = $1
 		UNION ALL
-		SELECT 'context', e.id::text, e.name, '', '', c.sql
+		SELECT 'context', e.id::text, e.name, '', '', '', c.sql
 			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1 AND e.owner_id IS NULL AND e.archived_at IS NULL
-		ORDER BY 1, 4, 3, 2`, connectionID)
+		UNION ALL
+		SELECT 'context', e.id::text, coalesce(nullif(c->>'title', ''), a.name), CASE a.kind WHEN 'chart' THEN '' ELSE a.name END, e.name, '', c->>'sql'
+			FROM context_attachments a JOIN context_entries e ON e.id = a.entry_id, jsonb_array_elements(a.content->'charts') c
+			WHERE a.connection_ids @> ARRAY[$1::uuid::text] AND c->>'connectionId' = $1::uuid::text AND e.owner_id IS NULL AND e.archived_at IS NULL
+		ORDER BY 1, 5, 4, 3, 2`, connectionID)
 	if err != nil {
 		return err
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (using, error) {
 		var u using
-		err := row.Scan(&u.Kind, &u.ID, &u.Name, &u.Dashboard, &u.folderID, &u.SQL)
+		err := row.Scan(&u.Kind, &u.ID, &u.Name, &u.Dashboard, &u.Entry, &u.folderID, &u.SQL)
 		return u, err
 	})
 	for _, u := range list {
@@ -388,6 +407,7 @@ func (c Content) same(o Content) bool {
 	return c.Type == o.Type && c.Name == o.Name && c.Meaning == o.Meaning && c.Everywhere == o.Everywhere &&
 		slices.Equal(c.OtherNames, o.OtherNames) && slices.Equal(c.Connections, o.Connections) &&
 		slices.Equal(c.Segments, o.Segments) && slices.Equal(c.Tables, o.Tables) &&
+		slices.EqualFunc(c.Attachments, o.Attachments, Attachment.same) &&
 		slices.EqualFunc(c.Charts, o.Charts, func(a, b Chart) bool {
 			return a.ConnectionID == b.ConnectionID && a.SQL == b.SQL && a.AddsUp == b.AddsUp && sameJSON(a.Config, b.Config) && sameFilters(a.Filters, b.Filters)
 		})

@@ -282,11 +282,11 @@ interface WorkspaceProps {
   connections: Connection[];
   onConnectionChange: (id: string) => void;
   /**
-   * For a dashboard's or a metric's chart: what goes where Save does. The
-   * dashboard or the metric asks before leaving.
+   * For a dashboard's or a context entry's chart: what goes where Save does. The
+   * dashboard or the entry asks before leaving.
    */
   dashboardControls?: ReactNode;
-  /** In place of the chart's own name and description, which a metric's chart doesn't have. */
+  /** In place of the chart's own name and description, which a metric's or an attached chart doesn't have. */
   title?: ReactNode;
   /** Shown above the chart's title, such as which dashboard the chart belongs to. */
   above?: ReactNode;
@@ -313,17 +313,17 @@ export function Workspace({
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const [highlight, setHighlight] = useState<Highlight>(null);
-  const { sql, running, view, runOnOpen, saved, shown, editing } = useAppSelector((state) => state.query);
+  const { sql, running, view, runOnOpen, saved, shown, editing, forMetric } = useAppSelector((state) => state.query);
   const schema = useAppSelector((state) => state.schema);
   const [sqlHidden, setSqlHidden] = useState(false);
   // A new chart opens on its database, to choose it and find tables to query. An
-  // existing one, saved, on a dashboard, in a metric, or from an AI app, opens on how it's drawn, unless its
+  // existing one, saved, on a dashboard, in a context entry, or from an AI app, opens on how it's drawn, unless its
   // database was deleted and another must be chosen.
   const existing =
     saved !== null ||
     shown !== null ||
     (editing !== null && editing.chartId !== null && !editing.fresh) ||
-    (title !== undefined && sql !== '');
+    (forMetric && sql !== '');
   const [tab, setTab] = useState<LeftTab>(existing && connection ? 'visualization' : 'connection');
   const [resizing, setResizing] = useState(false);
   const reduceMotion = useReducedMotion();

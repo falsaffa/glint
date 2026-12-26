@@ -105,29 +105,27 @@ func (s *Store) Targets(ctx context.Context, blocks []Block) (map[string]Target,
 	return out, nil
 }
 
-// checkLinks refuses link cards the user couldn't have made: one to an item
+// CheckLinks refuses link cards the user couldn't have made: one to an item
 // they can't open, unless it was already in the document, and one to an item
-// that's gone, unless the document already had such a card. old is the
-// document as saved, or nil for a new one.
+// that's gone, unless the document already had such a card. old are the
+// blocks as saved, or nil for a new document.
 //
 // It also checks the values a link to a chart is shown with against the
 // chart's filters as they are now, when they're new or changed. Someone who
 // can't open the chart wasn't sent its values, so a card of theirs that
 // comes back without any keeps the values it had.
-func (s *Store) checkLinks(ctx context.Context, old *Document, in Input) error {
+func (s *Store) CheckLinks(ctx context.Context, old, blocks []Block) error {
 	had := map[pointsTo]int{}
 	before := map[string]Link{}
-	if old != nil {
-		for _, b := range old.Blocks {
-			if b.Kind == LinkBlock {
-				had[b.Link.to()]++
-				before[b.ID] = b.Link
-			}
+	for _, b := range old {
+		if b.Kind == LinkBlock {
+			had[b.Link.to()]++
+			before[b.ID] = b.Link
 		}
 	}
 	user := auth.CurrentUser(ctx)
-	for i := range in.Blocks {
-		b := &in.Blocks[i]
+	for i := range blocks {
+		b := &blocks[i]
 		if b.Kind != LinkBlock {
 			continue
 		}
@@ -168,7 +166,7 @@ func (s *Store) checkLinks(ctx context.Context, old *Document, in Input) error {
 			}
 			return ErrLinkDenied
 		}
-		fixed, err := checkFixed(fixedToProto(b.Link.FixedValues), list)
+		fixed, err := checkFixed(FixedToProto(b.Link.FixedValues), list)
 		if err != nil {
 			return about("A linked chart", err)
 		}
@@ -200,7 +198,7 @@ func (s *Store) linkedFilters(ctx context.Context, user auth.User, chartID strin
 // sameValues reports whether two lists of fixed values say the same, however
 // their JSON is spaced or ordered.
 func sameValues(a, b []FixedValue) bool {
-	x, y := fixedToProto(a), fixedToProto(b)
+	x, y := FixedToProto(a), FixedToProto(b)
 	if len(x) != len(y) || len(a) != len(b) {
 		return false
 	}

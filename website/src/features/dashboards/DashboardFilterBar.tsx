@@ -11,9 +11,9 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
+import type { UnknownAction } from '@reduxjs/toolkit';
 import { useCallback, useState } from 'react';
 
-import { useAppDispatch, useAppSelector } from '../../store';
 import { ClearHalf } from '../filters/ClearHalf';
 import { textOptions } from '../filters/options';
 import { describeChoice, filterNames, kindNames, type FilterChoice } from '../filters/value';
@@ -33,24 +33,34 @@ import {
 
 const notLinked = 'Not linked to any chart';
 
+type Dispatch = (action: UnknownAction) => void;
+
 /**
  * The dashboard's filters, above its charts. Viewing, each chooses a value
  * for the charts it's linked to. Editing, each opens its settings.
  */
 export function DashboardFilterBar({
   dashboard,
+  values,
+  dispatch,
+  textFrom = 'dashboard',
   editing,
   settingsFor,
   onSettingsFor,
   onValueChange,
 }: {
   dashboard: Dashboard;
+  /** The values chosen for this viewing. */
+  values: Record<string, FilterChoice>;
+  dispatch: Dispatch;
+  /** Where a text filter's values are read, viewing: through the saved dashboard, or from the SQL of a copy kept elsewhere. */
+  textFrom?: 'dashboard' | 'sql';
   editing: boolean;
   /** The filter whose settings are open, in edit mode. */
   settingsFor: string | null;
   onSettingsFor: (id: string | null) => void;
   /** Called when a filter's value changes, to run its charts again. */
-  onValueChange: (filterId: string) => void;
+  onValueChange?: (filterId: string) => void;
 }) {
   if (dashboard.filters.length === 0) {
     return null;
@@ -63,11 +73,20 @@ export function DashboardFilterBar({
             key={filter.id}
             dashboard={dashboard}
             filter={filter}
+            dispatch={dispatch}
             opened={settingsFor === filter.id}
             onOpen={(open) => onSettingsFor(open ? filter.id : null)}
           />
         ) : (
-          <ValueChip key={filter.id} dashboard={dashboard} filter={filter} onChange={() => onValueChange(filter.id)} />
+          <ValueChip
+            key={filter.id}
+            dashboard={dashboard}
+            filter={filter}
+            chosen={values[filter.id] ?? null}
+            dispatch={dispatch}
+            textFrom={textFrom}
+            onChange={() => onValueChange?.(filter.id)}
+          />
         ),
       )}
     </Group>
@@ -102,19 +121,24 @@ function useOptions(dashboard: Dashboard, links: FilterLink[], saved: boolean) {
 function ValueChip({
   dashboard,
   filter,
+  chosen,
+  dispatch,
+  textFrom,
   onChange,
 }: {
   dashboard: Dashboard;
   filter: DashboardFilter;
+  /** The value chosen for this viewing. */
+  chosen: FilterChoice | null;
+  dispatch: Dispatch;
+  textFrom: 'dashboard' | 'sql';
   onChange: () => void;
 }) {
-  const dispatch = useAppDispatch();
   const [opened, setOpened] = useState(false);
   const { closeOnEscape, onListOpen } = useListOpen();
-  const chosen = useAppSelector((state) => state.dashboard.values[filter.id] ?? null);
   const value = currentValue(filter, chosen ? { [filter.id]: chosen } : {});
   // Outside editing, the dashboard is as saved.
-  const loadOptions = useOptions(dashboard, filter.links, true);
+  const loadOptions = useOptions(dashboard, filter.links, textFrom === 'dashboard');
   const unlinked = filter.links.length === 0;
   const text = unlinked ? notLinked : value ? describeChoice(value) : 'Each chart’s own';
 
@@ -177,11 +201,13 @@ function ValueChip({
 function SettingsChip({
   dashboard,
   filter,
+  dispatch,
   opened,
   onOpen,
 }: {
   dashboard: Dashboard;
   filter: DashboardFilter;
+  dispatch: Dispatch;
   opened: boolean;
   onOpen: (open: boolean) => void;
 }) {
@@ -216,7 +242,7 @@ function SettingsChip({
       </Popover.Target>
       <Popover.Dropdown>
         <ListOpenContext.Provider value={onListOpen}>
-          <Settings dashboard={dashboard} filter={filter} onClose={() => onOpen(false)} />
+          <Settings dashboard={dashboard} filter={filter} dispatch={dispatch} onClose={() => onOpen(false)} />
         </ListOpenContext.Provider>
       </Popover.Dropdown>
     </Popover>
@@ -226,13 +252,14 @@ function SettingsChip({
 function Settings({
   dashboard,
   filter,
+  dispatch,
   onClose,
 }: {
   dashboard: Dashboard;
   filter: DashboardFilter;
+  dispatch: Dispatch;
   onClose: () => void;
 }) {
-  const dispatch = useAppDispatch();
   const index = dashboard.filters.findIndex((f) => f.id === filter.id);
   const name = filter.name.trim() || 'Untitled filter';
   // Every chart filter of this kind, and which dashboard filter has it now.
@@ -293,7 +320,7 @@ function Settings({
         </Stack>
       )}
 
-      <StartsAs dashboard={dashboard} filter={filter} />
+      <StartsAs dashboard={dashboard} filter={filter} dispatch={dispatch} />
 
       <Divider />
       <Group justify="space-between">
@@ -339,8 +366,7 @@ function Settings({
 }
 
 /** The value the dashboard opens with: each chart's own, or one chosen here. */
-function StartsAs({ dashboard, filter }: { dashboard: Dashboard; filter: DashboardFilter }) {
-  const dispatch = useAppDispatch();
+function StartsAs({ dashboard, filter, dispatch }: { dashboard: Dashboard; filter: DashboardFilter; dispatch: Dispatch }) {
   const [choosing, setChoosing] = useState(false);
   const loadOptions = useOptions(dashboard, filter.links, false);
   const set = (value: FilterChoice | null) => dispatch(dashboardFilterStartsAs({ id: filter.id, value }));

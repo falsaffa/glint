@@ -39,6 +39,9 @@ const (
 	// ContextServiceGetContextProcedure is the fully-qualified name of the ContextService's GetContext
 	// RPC.
 	ContextServiceGetContextProcedure = "/glint.v1.ContextService/GetContext"
+	// ContextServiceGetContextAttachmentProcedure is the fully-qualified name of the ContextService's
+	// GetContextAttachment RPC.
+	ContextServiceGetContextAttachmentProcedure = "/glint.v1.ContextService/GetContextAttachment"
 	// ContextServiceListContextProcedure is the fully-qualified name of the ContextService's
 	// ListContext RPC.
 	ContextServiceListContextProcedure = "/glint.v1.ContextService/ListContext"
@@ -90,6 +93,9 @@ type ContextServiceClient interface {
 	// it is, or run the metric with RunMetric. An entry can have none for a
 	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
+	// GetContextAttachment opens a chart, dashboard, or document attached to an
+	// entry, with its SQL. It's an example, and not the definition itself.
+	GetContextAttachment(context.Context, *connect.Request[v1.GetContextAttachmentRequest]) (*connect.Response[v1.GetContextAttachmentResponse], error)
 	// ListContext returns every entry of the organization's, and the caller's own,
 	// with those that were archived apart.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
@@ -153,6 +159,12 @@ func NewContextServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+ContextServiceGetContextProcedure,
 			connect.WithSchema(contextServiceMethods.ByName("GetContext")),
+			connect.WithClientOptions(opts...),
+		),
+		getContextAttachment: connect.NewClient[v1.GetContextAttachmentRequest, v1.GetContextAttachmentResponse](
+			httpClient,
+			baseURL+ContextServiceGetContextAttachmentProcedure,
+			connect.WithSchema(contextServiceMethods.ByName("GetContextAttachment")),
 			connect.WithClientOptions(opts...),
 		),
 		listContext: connect.NewClient[v1.ListContextRequest, v1.ListContextResponse](
@@ -232,20 +244,21 @@ func NewContextServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // contextServiceClient implements ContextServiceClient.
 type contextServiceClient struct {
-	findContext         *connect.Client[v1.FindContextRequest, v1.FindContextResponse]
-	getContext          *connect.Client[v1.GetContextRequest, v1.GetContextResponse]
-	listContext         *connect.Client[v1.ListContextRequest, v1.ListContextResponse]
-	createContext       *connect.Client[v1.CreateContextRequest, v1.CreateContextResponse]
-	updateContext       *connect.Client[v1.UpdateContextRequest, v1.UpdateContextResponse]
-	archiveContext      *connect.Client[v1.ArchiveContextRequest, v1.ArchiveContextResponse]
-	restoreContext      *connect.Client[v1.RestoreContextRequest, v1.RestoreContextResponse]
-	deleteContext       *connect.Client[v1.DeleteContextRequest, v1.DeleteContextResponse]
-	saveContext         *connect.Client[v1.SaveContextRequest, v1.SaveContextResponse]
-	forgetContext       *connect.Client[v1.ForgetContextRequest, v1.ForgetContextResponse]
-	listContextVersions *connect.Client[v1.ListContextVersionsRequest, v1.ListContextVersionsResponse]
-	listMissingContext  *connect.Client[v1.ListMissingContextRequest, v1.ListMissingContextResponse]
-	dismissMissingWord  *connect.Client[v1.DismissMissingWordRequest, v1.DismissMissingWordResponse]
-	countSegment        *connect.Client[v1.CountSegmentRequest, v1.CountSegmentResponse]
+	findContext          *connect.Client[v1.FindContextRequest, v1.FindContextResponse]
+	getContext           *connect.Client[v1.GetContextRequest, v1.GetContextResponse]
+	getContextAttachment *connect.Client[v1.GetContextAttachmentRequest, v1.GetContextAttachmentResponse]
+	listContext          *connect.Client[v1.ListContextRequest, v1.ListContextResponse]
+	createContext        *connect.Client[v1.CreateContextRequest, v1.CreateContextResponse]
+	updateContext        *connect.Client[v1.UpdateContextRequest, v1.UpdateContextResponse]
+	archiveContext       *connect.Client[v1.ArchiveContextRequest, v1.ArchiveContextResponse]
+	restoreContext       *connect.Client[v1.RestoreContextRequest, v1.RestoreContextResponse]
+	deleteContext        *connect.Client[v1.DeleteContextRequest, v1.DeleteContextResponse]
+	saveContext          *connect.Client[v1.SaveContextRequest, v1.SaveContextResponse]
+	forgetContext        *connect.Client[v1.ForgetContextRequest, v1.ForgetContextResponse]
+	listContextVersions  *connect.Client[v1.ListContextVersionsRequest, v1.ListContextVersionsResponse]
+	listMissingContext   *connect.Client[v1.ListMissingContextRequest, v1.ListMissingContextResponse]
+	dismissMissingWord   *connect.Client[v1.DismissMissingWordRequest, v1.DismissMissingWordResponse]
+	countSegment         *connect.Client[v1.CountSegmentRequest, v1.CountSegmentResponse]
 }
 
 // FindContext calls glint.v1.ContextService.FindContext.
@@ -256,6 +269,11 @@ func (c *contextServiceClient) FindContext(ctx context.Context, req *connect.Req
 // GetContext calls glint.v1.ContextService.GetContext.
 func (c *contextServiceClient) GetContext(ctx context.Context, req *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error) {
 	return c.getContext.CallUnary(ctx, req)
+}
+
+// GetContextAttachment calls glint.v1.ContextService.GetContextAttachment.
+func (c *contextServiceClient) GetContextAttachment(ctx context.Context, req *connect.Request[v1.GetContextAttachmentRequest]) (*connect.Response[v1.GetContextAttachmentResponse], error) {
+	return c.getContextAttachment.CallUnary(ctx, req)
 }
 
 // ListContext calls glint.v1.ContextService.ListContext.
@@ -331,6 +349,9 @@ type ContextServiceHandler interface {
 	// it is, or run the metric with RunMetric. An entry can have none for a
 	// connection, and its meaning still holds there.
 	GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error)
+	// GetContextAttachment opens a chart, dashboard, or document attached to an
+	// entry, with its SQL. It's an example, and not the definition itself.
+	GetContextAttachment(context.Context, *connect.Request[v1.GetContextAttachmentRequest]) (*connect.Response[v1.GetContextAttachmentResponse], error)
 	// ListContext returns every entry of the organization's, and the caller's own,
 	// with those that were archived apart.
 	ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error)
@@ -390,6 +411,12 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 		ContextServiceGetContextProcedure,
 		svc.GetContext,
 		connect.WithSchema(contextServiceMethods.ByName("GetContext")),
+		connect.WithHandlerOptions(opts...),
+	)
+	contextServiceGetContextAttachmentHandler := connect.NewUnaryHandler(
+		ContextServiceGetContextAttachmentProcedure,
+		svc.GetContextAttachment,
+		connect.WithSchema(contextServiceMethods.ByName("GetContextAttachment")),
 		connect.WithHandlerOptions(opts...),
 	)
 	contextServiceListContextHandler := connect.NewUnaryHandler(
@@ -470,6 +497,8 @@ func NewContextServiceHandler(svc ContextServiceHandler, opts ...connect.Handler
 			contextServiceFindContextHandler.ServeHTTP(w, r)
 		case ContextServiceGetContextProcedure:
 			contextServiceGetContextHandler.ServeHTTP(w, r)
+		case ContextServiceGetContextAttachmentProcedure:
+			contextServiceGetContextAttachmentHandler.ServeHTTP(w, r)
 		case ContextServiceListContextProcedure:
 			contextServiceListContextHandler.ServeHTTP(w, r)
 		case ContextServiceCreateContextProcedure:
@@ -509,6 +538,10 @@ func (UnimplementedContextServiceHandler) FindContext(context.Context, *connect.
 
 func (UnimplementedContextServiceHandler) GetContext(context.Context, *connect.Request[v1.GetContextRequest]) (*connect.Response[v1.GetContextResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.GetContext is not implemented"))
+}
+
+func (UnimplementedContextServiceHandler) GetContextAttachment(context.Context, *connect.Request[v1.GetContextAttachmentRequest]) (*connect.Response[v1.GetContextAttachmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.ContextService.GetContextAttachment is not implemented"))
 }
 
 func (UnimplementedContextServiceHandler) ListContext(context.Context, *connect.Request[v1.ListContextRequest]) (*connect.Response[v1.ListContextResponse], error) {
