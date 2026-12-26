@@ -11,7 +11,6 @@ import {
   Textarea,
   TextInput,
   Title,
-  Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -20,6 +19,8 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { dashboardClient } from '../../api/clients';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { BackToFolder } from '../../components/BackLink';
+import { HeaderIconButton } from '../../components/HeaderIconButton';
+import { CogIcon, PencilIcon, RefreshIcon } from '../../components/icons';
 import { BookmarkButton } from '../bookmarks/BookmarkButton';
 import { ShareButton } from '../folders/ShareButton';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
@@ -373,26 +374,26 @@ export function DashboardPage() {
         ) : (
           <Group gap="xs">
             <ResultsAge dashboard={saved} />
-            <ShareButton item={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
-            <Button variant="default" onClick={() => run(true)} disabled={saved.charts.length === 0}>
-              Refresh
-            </Button>
-            {atLeast(saved.access, 'editor') && (
-              <Button variant="default" onClick={() => setDialog('settings')}>
-                Settings
-              </Button>
-            )}
-            <Tooltip label={editBlocked ?? ''} disabled={!editBlocked}>
-              <Button
-                onClick={() => !editBlocked && dispatch(editStarted())}
-                data-disabled={!!editBlocked || undefined}
-                aria-disabled={!!editBlocked}
-                title={editBlocked ? undefined : 'Edit (E)'}
-                aria-keyshortcuts={editBlocked ? undefined : 'E'}
-              >
-                Edit
-              </Button>
-            </Tooltip>
+            <Group gap={4} wrap="nowrap">
+              <ShareButton icon item={{ kind: 'dashboard', id: saved.id, name: saved.name }} />
+              <HeaderIconButton
+                label="Refresh"
+                icon={RefreshIcon}
+                onClick={() => run(true)}
+                disabled={saved.charts.length === 0}
+              />
+              {atLeast(saved.access, 'editor') && (
+                <HeaderIconButton label="Settings" icon={CogIcon} onClick={() => setDialog('settings')} />
+              )}
+              <HeaderIconButton
+                label="Edit"
+                icon={PencilIcon}
+                primary
+                shortcut="E"
+                disabledReason={editBlocked ?? undefined}
+                onClick={() => dispatch(editStarted())}
+              />
+            </Group>
           </Group>
         )}
       </Group>
