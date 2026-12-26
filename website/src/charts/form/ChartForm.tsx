@@ -1278,6 +1278,7 @@ function SplitValues({ column, data, path, colors = true }: SplitValuesProps) {
 function AxisFields({ index }: { index: number }) {
   const { config, change } = useSeriesChart();
   const path = (field: string): Path => ['y', index, field];
+  const log = config.y?.[index]?.scale === 'log';
   const fields = (
     <>
       <Pair>
@@ -1286,7 +1287,7 @@ function AxisFields({ index }: { index: number }) {
       </Pair>
       <FormatFields path={path('format')} label="Format" />
       <Pair>
-        <Field path={path('min')} label="Minimum" placeholder="Automatic" />
+        <Field path={path('min')} label="Minimum" placeholder={log ? 'Automatic' : 'Zero or lower'} />
         <Field path={path('max')} label="Maximum" placeholder="Automatic" />
       </Pair>
       <Field path={path('scale')} label="Scale" fallback="linear" />

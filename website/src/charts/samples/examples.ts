@@ -130,7 +130,7 @@ export const examples: Example[] = [
       x: { column: 'week', format: { type: 'date', pattern: 'MMM D' } },
       y: [
         { id: 'money', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
-        { id: 'rate', label: 'Conversion rate', position: 'right', min: 0, format: { type: 'percent', decimals: 1 } },
+        { id: 'rate', label: 'Conversion rate', position: 'right', format: { type: 'percent', decimals: 1 } },
       ],
       series: [
         { type: 'bar', column: 'revenue', name: 'Revenue', axis: 'money' },

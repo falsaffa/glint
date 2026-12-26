@@ -242,8 +242,8 @@ function compileY(axis: YAxisConfig, index: number, chart: ResolvedSeriesChart, 
     nameTextStyle: { color: theme.mutedText, align: horizontal ? 'center' : position === 'left' ? 'left' : 'right' },
     min: axis.min,
     max: axis.max,
-    // Bars must start at zero, or their lengths would mislead. Lines needn't.
-    scale: !own.some((series) => series.config.type === 'bar' || series.config.line?.area),
+    // Include zero, for lines as well as bars, so that a small change doesn't look large.
+    scale: false,
     axisLabel: { color: theme.mutedText, formatter: (value: number) => tick(value), hideOverlap: true },
     axisLine: { show: false },
     axisTick: { show: false },
