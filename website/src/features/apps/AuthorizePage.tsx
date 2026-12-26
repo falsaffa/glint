@@ -4,6 +4,7 @@ import { useLocation } from 'react-router';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Brand } from '../../design/brand';
 import type { DescribeAuthorizationResponse } from '../../gen/glint/v1/app_pb';
 
 /** What an AI app put in the address, as OAuth names it. */
@@ -26,7 +27,10 @@ function Page({ children }: { children: React.ReactNode }) {
   return (
     <Center mih="100vh" p="md">
       <Card withBorder w="100%" maw={440} p="xl">
-        <Stack>{children}</Stack>
+        <Stack>
+          <Brand />
+          {children}
+        </Stack>
       </Card>
     </Center>
   );

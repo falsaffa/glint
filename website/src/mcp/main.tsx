@@ -1,4 +1,5 @@
 import '@mantine/core/styles.css';
+import '../design/brand.css';
 import './page.css';
 
 import { MantineProvider, type MantineColorSchemeManager } from '@mantine/core';
