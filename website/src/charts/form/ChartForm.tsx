@@ -1186,6 +1186,7 @@ function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
       {twoOnOneSide && <AxisPicker path={path('axis')} />}
       {/* The tooltip uses it too, so it's here whether or not the values are written on the chart. */}
       <FormatFields path={path('labels', 'format')} label="Value format" />
+      <Field path={path('labels', 'show')} label="Write values on the chart" fallback={false} />
       <Button
         variant="light"
         color="gray"
@@ -1233,7 +1234,6 @@ function SeriesFields({ index, colors }: { index: number; colors: string[] }) {
             </>
           )}
           <Field path={path('missing')} label="Missing values" fallback="gap" />
-          <Field path={path('labels', 'show')} label="Write values on the chart" fallback={false} />
         </Stack>
       </Collapse>
     </ItemCard>
