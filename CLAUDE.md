@@ -3,6 +3,7 @@
 AI-first analytics for small and medium businesses. Single-tenant: one instance per customer.
 
 Read before starting work:
+- `docs/principles.md`: the principles that guide Glint, and what it will and won't be
 - `docs/project-overview.md` and `docs/business-case.md`: what we're building and for whom
 - `docs/technical-requirements.md`: stack choices, which are firm
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
