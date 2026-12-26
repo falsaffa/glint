@@ -256,6 +256,23 @@ describe('compiling', () => {
     expect(line('connect')).toMatchObject({ data: [1, null, 3], connectNulls: true });
     expect(line('zero')).toMatchObject({ data: [1, 0, 3] });
   });
+
+  test('includes zero on every Y axis, unless the config sets a minimum', () => {
+    const axes = (y: SeriesChartConfig['y']) =>
+      (
+        compile({
+          ...base,
+          y,
+          series: [
+            { type: 'bar', column: 'y', axis: 'left' },
+            { type: 'line', column: 'y', axis: 'right' },
+          ],
+        }, table({ x: 'text', y: 'int8' }, ['a', '92'], ['b', '95'])) as unknown as { yAxis: { scale: boolean; min?: number }[] }
+      ).yAxis;
+    // ECharts leaves zero out only when `scale` is on.
+    expect(axes([{ id: 'left' }, { id: 'right' }]).map(({ scale, min }) => [scale, min])).toEqual([[false, undefined], [false, undefined]]);
+    expect(axes([{ id: 'left' }, { id: 'right', min: 90 }])[1]).toMatchObject({ min: 90 });
+  });
 });
 
 describe('pie charts', () => {

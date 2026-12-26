@@ -237,7 +237,7 @@
                 ]
               },
               "min": {
-                "description": "The default is zero if the axis has bars.",
+                "description": "The default is zero, or lower if there are negative values. On a log scale, it fits the values.",
                 "type": "number"
               },
               "max": {

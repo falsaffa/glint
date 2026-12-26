@@ -78,7 +78,7 @@ const yAxis = z.strictObject({
   label: text.optional(),
   position: z.enum(['left', 'right']).optional(),
   scale: z.enum(['linear', 'log']).optional(),
-  min: z.number().optional().describe('The default is zero if the axis has bars.'),
+  min: z.number().optional().describe('The default is zero, or lower if there are negative values. On a log scale, it fits the values.'),
   max: z.number().optional(),
   format: valueFormat.optional(),
   gridLines: z.boolean().optional(),
