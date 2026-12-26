@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
+import { contrast, parseColor } from '../colors';
 import { compileChart } from '../compile';
 import type { SeriesChartConfig, SeriesConfig } from '../config';
 import { resolveChart, type ChartData, type ResolvedSeriesChart } from '../resolve';
-import { chartThemes } from '../theme';
+import { chartThemes, lighterColor } from '../theme';
 import { tooltipContent } from '../tooltip';
 import { lineNames, type Choices, type LineName } from './analysis';
 import { dailySales } from './dailySales';
-import { makeOverlay } from './overlay';
+import { makeOverlay, type Overlay } from './overlay';
 import { makeRequest } from './request';
 import { testEngine } from './testEngine';
 
@@ -118,8 +119,8 @@ test('the chart’s own series stay as they are, but for the rings', () => {
     const { chart, overlay } = overlayOf(make({ type: 'bar' }, { orientation }));
     const series = (from: ReturnType<typeof compileChart>) => from.series as Record<string, unknown>[];
     const plain = series(compileChart(chart, chartThemes.light));
-    const drawn = series(compileChart(chart, chartThemes.light, overlay));
-    expect(drawn.map(({ type }) => type)).toEqual(['bar', 'custom', 'line', 'custom']);
+    const drawn = series(compileChart(chart, chartThemes.light, overlay ? [overlay] : []));
+    expect(drawn.map(({ type }) => type)).toEqual(['bar', 'custom', 'line', 'line', 'custom']);
     const { markPoint, ...bar } = drawn[0]!;
     const tidy = (value: unknown) => JSON.stringify(value);
     expect(tidy(bar)).toBe(tidy(plain[0]));
@@ -132,7 +133,7 @@ test('the chart’s own series stay as they are, but for the rings', () => {
 test('the tooltip has the range, for the series it’s about', () => {
   const { chart, overlay } = overlayOf(make());
   const tooltip = (dataIndex: number, over = overlay) =>
-    (tooltipContent(chart, ['#000'], chartThemes.light, [{ seriesIndex: 0, dataIndex }, { seriesIndex: 1, dataIndex }], over) as HTMLElement)
+    (tooltipContent(chart, ['#000'], chartThemes.light, [{ seriesIndex: 0, dataIndex }, { seriesIndex: 1, dataIndex }], over ? [over] : []) as HTMLElement)
       .textContent;
   expect(tooltip(40)).toMatch(/salesRange [\d,]+ to [\d,]+$/);
   expect(tooltip(41, null)).not.toMatch(/Range/);
@@ -143,7 +144,7 @@ describe('labels', () => {
   /** The labels that a chart of this size would have, with a plot that starts at 50, 20. */
   function labelsOf(config: SeriesChartConfig, choices: Choices, [width, height]: [number, number]) {
     const { chart, overlay } = overlayOf(config, data, ['trend', 'average', 'median'], choices);
-    const { series } = compileChart(chart, chartThemes.light, overlay) as { series: { type: string; renderItem: unknown }[] };
+    const { series } = compileChart(chart, chartThemes.light, overlay ? [overlay] : []) as { series: { type: string; renderItem: unknown }[] };
     const { renderItem } = series.at(-1) as { renderItem: (params: object, api: object) => { children: Shape[] } };
     const [xs, ys] = [chart.series[0]!.points.map(({ x }) => x), [0, 9000]];
     const along = (value: number, [from, to]: number[], size: number) => ((value - from!) / (to! - from!)) * size;
@@ -152,7 +153,7 @@ describe('labels', () => {
       sideways
         ? [50 + along(a, ys, width), 20 + along(b, [xs[0]!, xs.at(-1)!], height)]
         : [50 + along(a, [xs[0]!, xs.at(-1)!], width), 20 + height - along(b, ys, height)];
-    return renderItem({ coordSys: { x: 50, y: 20, width, height } }, { coord })
+    return renderItem({ coordSys: { x: 50, y: 20, width, height } }, { coord, currentSeriesIndices: () => [0] })
       .children.filter(({ type }) => type === 'text')
       .map(({ style: { text, x, y, align } }) => {
         const size = text.length * 6;
@@ -185,4 +186,81 @@ describe('labels', () => {
     expect(above).toHaveLength(4);
     expect(inside.map(({ text }) => text)).toEqual([expect.stringMatching(/^Trend/)]);
   });
+});
+
+describe('lines on two series', () => {
+  const { columns, rows } = data;
+  const wide = { columns: [...columns, { name: 'visits', type: 'int8' }], rows: rows.map(([day, y]) => [day!, y!, String(Number(y) + 40)]) };
+  type Drawn = { type: string; name: string; z: number; lineStyle: { color: string; type?: unknown }; renderItem: (params: object, api: object) => Group | null };
+  type Shape = { type: string; style: { text?: string; stroke?: string; lineDash?: number[]; x: number; y: number; align: string } };
+  type Group = { children: Shape[] };
+
+  function drawnWith(more: Partial<SeriesChartConfig> = {}, styles: Overlay['styles'] = {}) {
+    const config = make({}, { series: [{ type: 'line', column: 'sales', color: '#c2185b' }, { type: 'line', column: 'visits', color: '#00796b' }], ...more });
+    const resolved = resolveChart(config, wide);
+    const chart = (resolved.ok ? resolved.value : null) as ResolvedSeriesChart;
+    const overlays = [0, 1].map((series) => makeOverlay(chart, testEngine(makeRequest(config, wide, { series })), ['trend', 'average', 'median'], styles)!);
+    const { series } = compileChart(chart, chartThemes.light, overlays) as { series: Drawn[] };
+    const sideways = config.orientation === 'horizontal';
+    const [from, to] = [chart.series[0]!.points[0]!.x, chart.series[0]!.points.at(-1)!.x];
+    const coord = ([a, b]: [number, number]) =>
+      sideways ? [50 + (a / 9000) * 700, 20 + ((b - from) / (to - from)) * 300] : [50 + ((a - from) / (to - from)) * 700, 320 - (b / 9000) * 300];
+    /** Everything over the values, as drawn with these series showing. */
+    const marks = (showing: number[]) =>
+      series
+        .filter(({ type, z }) => type === 'custom' && z === 5)
+        .filter(({ name }) => showing.includes(chart.series.findIndex((item) => item.name === name)))
+        .map(({ renderItem }) => renderItem({ coordSys: { x: 50, y: 20, width: 700, height: 300 } }, { coord, currentSeriesIndices: () => showing }))
+        .flatMap((group) => group?.children ?? []);
+    return { series, marks };
+  }
+
+  test('are dotted, in a lighter shade of their series’ colors, unless they have their own', () => {
+    const trends = ({ series }: { series: Drawn[] }) => series.slice(2).filter(({ type }) => type === 'line').map(({ lineStyle }) => lineStyle);
+    const [first, second] = trends(drawnWith());
+    expect([first!.color, second!.color]).toEqual([lighterColor('#c2185b', chartThemes.light), lighterColor('#00796b', chartThemes.light)]);
+    expect(first!.color).not.toBe('#c2185b');
+    expect(first!.type).toEqual([0.5, 5]);
+    expect(trends(drawnWith({}, { trend: { color: 'negative', style: 'solid' } }))[0]).toMatchObject({ color: chartThemes.light.negative, type: 'solid' });
+
+    const levels = drawnWith({}, { median: { color: '#000000', style: 'dashed' } }).marks([0, 1]).filter(({ type }) => type === 'line');
+    expect(levels.map(({ style }) => style.stroke)).toEqual([first!.color, second!.color, '#000000', '#000000']);
+    expect(levels.map(({ style }) => style.lineDash)).toEqual([[0.5, 5], [0.5, 5], [6, 5], [6, 5]]);
+  });
+
+  test.each(['vertical', 'horizontal'] as const)('say whose they are, and never cover each other, on a %s chart', (orientation) => {
+    const labels = drawnWith({ orientation }).marks([0, 1]).filter(({ type }) => type === 'text').map(({ style }) => style);
+    const texts = labels.map(({ text }) => text!);
+    for (const label of [/^sales · Trend/, /^visits · Trend/, /^sales · Average/, /^visits · Average/]) {
+      expect(texts).toContainEqual(expect.stringMatching(label));
+    }
+    const boxes = labels.map(({ text, x, y, align }) => {
+      const size = text!.length * 6;
+      return { y, from: align === 'right' ? x - size : x, to: align === 'right' ? x : x + size };
+    });
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        expect(Math.abs(a.y - b.y) >= 17.9 || a.to < b.from || b.to < a.from).toBe(true);
+      }
+    }
+  });
+
+  test('stay when the other series is hidden, whichever it is', () => {
+    const { marks } = drawnWith();
+    marks([0, 1]);
+    for (const [showing, name] of [[0, 'sales'], [1, 'visits']] as const) {
+      const texts = marks([showing]).flatMap(({ style }) => style.text ?? []);
+      expect(texts).toHaveLength(3);
+      expect(texts.every((text) => text.startsWith(name))).toBe(true);
+    }
+  });
+});
+
+test('a lighter color can still be seen on the page', () => {
+  for (const theme of Object.values(chartThemes)) {
+    for (const color of theme.palette) {
+      const line = parseColor(lighterColor(color, theme))!;
+      expect(contrast(line, parseColor(theme.surface)!)).toBeGreaterThan(1.85);
+    }
+  }
 });

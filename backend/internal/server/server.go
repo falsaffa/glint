@@ -23,6 +23,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/contexts"
 	"github.com/falsaffa/glint/backend/internal/dashboards"
 	"github.com/falsaffa/glint/backend/internal/documents"
+	"github.com/falsaffa/glint/backend/internal/email"
 	"github.com/falsaffa/glint/backend/internal/folders"
 	"github.com/falsaffa/glint/backend/internal/idp"
 	"github.com/falsaffa/glint/backend/internal/images"
@@ -45,6 +46,8 @@ type Services struct {
 	Settings *settings.Service
 	// IdentityProviders are set up in Settings › Sign-in.
 	IdentityProviders *idp.Service
+	// Email is set up in Settings › Email.
+	Email *email.Service
 	// SCIM is how identity providers say who joined, changed, and left.
 	SCIM      *scim.Server
 	Content   *content.Service
@@ -82,6 +85,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewDocumentServiceHandler(services.Documents, connect.WithReadMaxBytes(documents.MaxRequestBytes)))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
 	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
+	rpc.Handle(glintv1connect.NewEmailServiceHandler(services.Email, limit))
 	rpc.Handle(glintv1connect.NewBookmarkServiceHandler(services.Bookmarks, limit))
 	rpc.Handle(glintv1connect.NewSearchServiceHandler(services.Search, limit))
 	rpc.Handle(glintv1connect.NewContextServiceHandler(services.Context, limit))

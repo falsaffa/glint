@@ -1,7 +1,7 @@
 import '@mantine/tiptap/styles.css';
 import './editor.css';
 
-import { ActionIcon, Alert, Box, Button, Group, Loader, Menu, Modal, Portal, Stack, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, Loader, Menu, Modal, Portal, Stack, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { RichTextEditor, type RichTextEditorLabels } from '@mantine/tiptap';
 import { Editor, Extension } from '@tiptap/core';
@@ -50,6 +50,7 @@ import {
   selectedBlock,
   writeAtEnd,
 } from './operations';
+import { Callout } from '../../../components/Callout';
 
 /** Said where images would be added, without an image bucket. */
 export const noImageBucket = 'Images need an image bucket, which an Admin sets up';
@@ -785,9 +786,9 @@ function LinkCardDialog({
           shows as a card. Each reader sees it only if they can open it.
         </Text>
         {problem && (
-          <Alert color="red" title="It couldn’t be linked">
+          <Callout kind="error" title="It couldn’t be linked">
             {problem}
-          </Alert>
+          </Callout>
         )}
         <TextInput
           data-autofocus

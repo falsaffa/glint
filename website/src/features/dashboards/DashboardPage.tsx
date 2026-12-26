@@ -1,5 +1,4 @@
 import {
-  Alert,
   Button,
   Card,
   Group,
@@ -17,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import { BackToFolder } from '../../components/BackLink';
 import { HeaderIconButton } from '../../components/HeaderIconButton';
@@ -251,9 +251,9 @@ export function DashboardPage() {
   );
   if (state.id === dashboardId && state.error) {
     return (
-      <Alert color="red" title="This dashboard can’t be opened">
+      <Callout kind="error" title="This dashboard can’t be opened">
         {state.error}
-      </Alert>
+      </Callout>
     );
   }
   if (!saved) {
@@ -398,9 +398,9 @@ export function DashboardPage() {
         )}
       </Group>
       {saveError && (
-        <Alert color="red" title="The dashboard wasn’t saved" withCloseButton onClose={() => setSaveError(null)}>
+        <Callout kind="error" title="The dashboard wasn’t saved" withCloseButton onClose={() => setSaveError(null)}>
           {saveError}
-        </Alert>
+        </Callout>
       )}
       <DashboardFilterBar
         dashboard={dashboard}

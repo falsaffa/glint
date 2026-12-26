@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/mcp.proto.
  */
 export const file_glint_v1_mcp: GenFile = /*@__PURE__*/
-  fileDesc("ChJnbGludC92MS9tY3AucHJvdG8SCGdsaW50LnYxIqQBCglNY3BBY2Nlc3MSJQoGZWZmZWN0GAEgASgOMhMuZ2xpbnQudjEuTWNwRWZmZWN0SAASGAoOaGlkZGVuX2JlY2F1c2UYAiABKAlIABIfCgR2aWV3GAMgASgOMhEuZ2xpbnQudjEuTWNwVmlldxIrCgpwZXJtaXNzaW9uGAQgASgOMhcuZ2xpbnQudjEuTWNwUGVybWlzc2lvbkIICgZhY2Nlc3MqTAoNTWNwUGVybWlzc2lvbhIeChpNQ1BfUEVSTUlTU0lPTl9VTlNQRUNJRklFRBAAEhsKF01DUF9QRVJNSVNTSU9OX1JFTUVNQkVSEAEqNwoHTWNwVmlldxIYChRNQ1BfVklFV19VTlNQRUNJRklFRBAAEhIKDk1DUF9WSUVXX0NIQVJUEAEqagoJTWNwRWZmZWN0EhoKFk1DUF9FRkZFQ1RfVU5TUEVDSUZJRUQQABIUChBNQ1BfRUZGRUNUX1JFQURTEAESEwoPTUNQX0VGRkVDVF9BRERTEAISFgoSTUNQX0VGRkVDVF9DSEFOR0VTEAM6RwoDbWNwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzITLmdsaW50LnYxLk1jcEFjY2Vzc1IDbWNwOkIKDGNoYXJ0X2NvbmZpZxIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY0YYDIAEoCFILY2hhcnRDb25maWdCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
+  fileDesc("ChJnbGludC92MS9tY3AucHJvdG8SCGdsaW50LnYxIqQBCglNY3BBY2Nlc3MSJQoGZWZmZWN0GAEgASgOMhMuZ2xpbnQudjEuTWNwRWZmZWN0SAASGAoOaGlkZGVuX2JlY2F1c2UYAiABKAlIABIfCgR2aWV3GAMgASgOMhEuZ2xpbnQudjEuTWNwVmlldxIrCgpwZXJtaXNzaW9uGAQgASgOMhcuZ2xpbnQudjEuTWNwUGVybWlzc2lvbkIICgZhY2Nlc3MqZwoNTWNwUGVybWlzc2lvbhIeChpNQ1BfUEVSTUlTU0lPTl9VTlNQRUNJRklFRBAAEhsKF01DUF9QRVJNSVNTSU9OX1JFTUVNQkVSEAESGQoVTUNQX1BFUk1JU1NJT05fUkVWSUVXEAIqNwoHTWNwVmlldxIYChRNQ1BfVklFV19VTlNQRUNJRklFRBAAEhIKDk1DUF9WSUVXX0NIQVJUEAEqagoJTWNwRWZmZWN0EhoKFk1DUF9FRkZFQ1RfVU5TUEVDSUZJRUQQABIUChBNQ1BfRUZGRUNUX1JFQURTEAESEwoPTUNQX0VGRkVDVF9BRERTEAISFgoSTUNQX0VGRkVDVF9DSEFOR0VTEAM6RwoDbWNwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0YYDIAEoCzITLmdsaW50LnYxLk1jcEFjY2Vzc1IDbWNwOkIKDGNoYXJ0X2NvbmZpZxIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMY0YYDIAEoCFILY2hhcnRDb25maWc6QgoMc2VydmVyX2ZpbGxzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjShgMgASgIUgtzZXJ2ZXJGaWxsc0I4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * @generated from message glint.v1.McpAccess
@@ -77,6 +77,14 @@ export enum McpPermission {
    * @generated from enum value: MCP_PERMISSION_REMEMBER = 1;
    */
   REMEMBER = 1,
+
+  /**
+   * Deciding what the organization's context says for everyone. Only admins can
+   * give it, and it counts only while they're one.
+   *
+   * @generated from enum value: MCP_PERMISSION_REVIEW = 2;
+   */
+  REVIEW = 2,
 }
 
 /**
@@ -161,4 +169,13 @@ export const mcp: GenExtension<MethodOptions, McpAccess> = /*@__PURE__*/
  */
 export const chart_config: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
   extDesc(file_glint_v1_mcp, 1);
+
+/**
+ * Marks a field that the server fills in and ignores in requests. MCP tools
+ * leave it out of what they take, though their results have it.
+ *
+ * @generated from extension: bool server_fills = 50002;
+ */
+export const server_fills: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
+  extDesc(file_glint_v1_mcp, 2);
 

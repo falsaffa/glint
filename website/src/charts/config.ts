@@ -25,6 +25,9 @@ const color = z
     'A CSS color, such as "#257de0" or "teal". Or "positive" or "negative", the colors this organization has chosen for good and bad values.',
   );
 
+/** Whether text is a color that a config can have. */
+export const isConfigColor = (text: string) => color.safeParse(text).success;
+
 const decimals = z.int().min(0).max(10).describe('How many digits to show after the decimal point.');
 const compact = z.boolean().describe('Shorten large numbers, such as 12K.');
 
@@ -75,7 +78,7 @@ const yAxis = z.strictObject({
   label: text.optional(),
   position: z.enum(['left', 'right']).optional(),
   scale: z.enum(['linear', 'log']).optional(),
-  min: z.number().optional().describe('The default is zero if the axis has bars.'),
+  min: z.number().optional().describe('The default is zero, or lower if there are negative values. On a log scale, it fits the values.'),
   max: z.number().optional(),
   format: valueFormat.optional(),
   gridLines: z.boolean().optional(),
@@ -146,6 +149,41 @@ const highlight = z.strictObject({
   color: color.optional().describe('The default is gray.'),
 });
 
+/** The most series that can have lines from Analyze at once. */
+export const mostAnalyzed = 20;
+
+/** How a line from Analyze looks. */
+const analysisLine = z
+  .strictObject({
+    color: color.optional().describe('The default is the color of its series, a little lighter.'),
+    style: z.enum(['solid', 'dashed', 'dotted']).optional().describe('The default is dotted.'),
+  })
+  .optional();
+
+/** What Glint draws from the values of one series. */
+const analyzedSeries = {
+  series: z.int().min(0).max(49).describe('Which of "series" it is about, counted from 0. It can\'t be a stacked one.'),
+  group: z.string().optional().describe('For a split series, the value it is about. The default is the first.'),
+  confidence: z
+    .literal([90, 95, 99])
+    .optional()
+    .describe('About how much of the values the range holds, in percent. The default is 95.'),
+  percentiles: z
+    .array(z.number().min(0.1).max(99.9))
+    .min(1)
+    .max(10)
+    .optional()
+    .describe('Lines at percentiles, such as [25, 75]. The default is none.'),
+  show: z
+    .array(z.enum(['range', 'outside', 'trend', 'average', 'median']))
+    .max(5)
+    .describe('The range that most values are in, as a band around the trend line, rings around the values outside it, a straight trend line, and lines at the average and median.'),
+  styles: z
+    .strictObject({ trend: analysisLine, average: analysisLine, median: analysisLine, percentiles: analysisLine })
+    .optional()
+    .describe('How the lines look, where they differ from the default.'),
+};
+
 /** Settings that every type of chart has. */
 const common = {
   version: z.literal(1),
@@ -206,30 +244,20 @@ const seriesChart = z
       .describe('Bands that mark part of the chart, such as the months of a promotion along X, or a target zone along Y.'),
     analysis: z
       .strictObject({
-        series: z.int().min(0).max(49).describe('Which of "series" it is about, counted from 0. It can\'t be a stacked one.'),
-        group: z.string().optional().describe('For a split series, the value it is about. The default is the first.'),
-        confidence: z
-          .literal([90, 95, 99])
-          .optional()
-          .describe('About how much of the values the range holds, in percent. The default is 95.'),
-        percentiles: z
-          .array(z.number().min(0.1).max(99.9))
-          .min(1)
-          .max(10)
-          .optional()
-          .describe('Lines at percentiles, such as [25, 75]. The default is none.'),
+        ...analyzedSeries,
         leaveOutLast: z
           .boolean()
           .optional()
-          .describe("Leave the last value out of the numbers, such as for a day that isn't over. The default is false."),
+          .describe("Leave the last value of each series out of the numbers, such as for a day that isn't over. The default is false."),
+        others: z
+          .array(z.strictObject(analyzedSeries))
+          .max(mostAnalyzed - 1)
+          .optional()
+          .describe('The same for more series, such as a second trend line. Each series, or group of a split one, can be here once.'),
         missingDates: z
           .enum(['skip', 'zero'])
           .optional()
           .describe('No longer does anything. Charts from before may have it.'),
-        show: z
-          .array(z.enum(['range', 'outside', 'trend', 'average', 'median']))
-          .max(5)
-          .describe('The range that most values are in, as a band around the trend line, rings around the values outside it, a straight trend line, and lines at the average and median.'),
       })
       .optional()
       .describe('Lines that Glint works out from the values of bars and lines. Glint updates them with each new result.'),
@@ -282,20 +310,31 @@ const seriesChart = z
         problem(['series', i, 'stack'], 'Series in one stack must have the same type and axis.');
       }
     });
-    if (config.analysis) {
-      const { series: index, group, percentiles } = config.analysis;
+    const { analysis } = config;
+    [analysis, ...(analysis?.others ?? [])].forEach((lines, place, all) => {
+      if (!lines) {
+        return;
+      }
+      const { series: index, group, percentiles } = lines;
+      const at = (...field: (string | number)[]) => ['analysis', ...(place === 0 ? [] : ['others', place - 1]), ...field];
       const item = config.series[index];
       if (!item) {
-        problem(['analysis', 'series'], `There is no series ${index}. The first is 0.`);
+        problem(at('series'), `There is no series ${index}. The first is 0.`);
       } else if (group !== undefined && !item.splitBy) {
-        problem(['analysis', 'group'], 'Only a split series has groups.');
+        problem(at('group'), 'Only a split series has groups.');
+      }
+      const before = all.slice(0, place).filter((other) => other?.series === index);
+      if (before.some((other) => other?.group === group)) {
+        problem(at('series'), 'This series already has its lines above.');
+      } else if (before.length > 0 && [lines, ...before].some((other) => other?.group === undefined)) {
+        problem(at('group'), 'With lines on several groups of a series, each has to name its group.');
       }
       percentiles?.forEach((percent, i) => {
         if (percentiles.indexOf(percent) !== i) {
-          problem(['analysis', 'percentiles', i], `${percent} is already in the list.`);
+          problem(at('percentiles', i), `${percent} is already in the list.`);
         }
       });
-    }
+    });
     config.referenceLines?.forEach((line, i) => {
       checkAxis(line.axis, ['referenceLines', i, 'axis']);
       if (axisOf(line.axis)?.scale === 'log' && line.value <= 0) {

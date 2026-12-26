@@ -1,6 +1,7 @@
-import { ActionIcon, Alert, Group, Input, Select, Space, Stack, Tooltip } from '@mantine/core';
+import { ActionIcon, Group, Input, Select, Space, Stack, Tooltip } from '@mantine/core';
 import { useId } from 'react';
 
+import { Callout } from '../../components/Callout';
 import { InfoIcon } from '../../components/icons';
 import { useAppSelector } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
@@ -41,7 +42,7 @@ export function ConnectionPanel({ connection, connections, onConnectionChange }:
       </div>
       {/* Room between the database and what's in it. */}
       <Space />
-      {schema.error && <Alert color="red">{schema.error}</Alert>}
+      {schema.error && <Callout kind="error">{schema.error}</Callout>}
       {tables && connection?.syncedAt !== null && <SchemaBrowser tables={tables} />}
     </Stack>
   );

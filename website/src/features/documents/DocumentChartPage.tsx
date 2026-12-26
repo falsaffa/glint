@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -23,6 +23,7 @@ import {
 import { chartFromEditor } from './fromEditor';
 import { OpenedChartControls } from './OpenedChartControls';
 import { ValueNotes } from './ValueNotes';
+import { Callout } from '../../components/Callout';
 
 /** Whether leaving would lose something: the document's draft, or the chart in the editor. */
 const unsaved = (state: RootState) => hasDocumentChanges(state.document) || editorChanged(state);
@@ -152,40 +153,40 @@ export function DocumentChartPage() {
   // The Viewer role never gets a chart's SQL, so has no editor: the document shows all there is.
   if (role === 'viewer') {
     return (
-      <Alert color="yellow" title="This chart is shown in its document" maw={560}>
+      <Callout kind="info" title="This chart is shown in its document" maw={560}>
         <Button component={Link} to={`/documents/${documentId}`} variant="default" size="xs">
           Open the document
         </Button>
-      </Alert>
+      </Callout>
     );
   }
   if (!source) {
     return loadError ? (
-      <Alert color="red" title="The document didn’t open" maw={560}>
+      <Callout kind="error" title="The document didn’t open" maw={560}>
         {loadError}
-      </Alert>
+      </Callout>
     ) : (
       <Loader aria-label="Opening the chart" />
     );
   }
   if (!chart || (opened && chart.pending)) {
     return (
-      <Alert color="yellow" title="This chart isn’t in the document any more" maw={560}>
+      <Callout kind="error" title="This chart isn’t in the document any more" maw={560}>
         <Button component={Link} to={`/documents/${documentId}`} variant="default" size="xs">
           Back to the document
         </Button>
-      </Alert>
+      </Callout>
     );
   }
   if (problem && !problem.ok) {
     return (
-      <Alert color="red" title="This chart can’t be opened" maw={560}>
+      <Callout kind="error" title="This chart can’t be opened" maw={560}>
         {problem.message}
-      </Alert>
+      </Callout>
     );
   }
   if (items === null || !open) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Opening the chart" />;
   }
   const locked = chart.canQuery === false && chart.connectionId !== null;
   if (items.length === 0 && !locked) {

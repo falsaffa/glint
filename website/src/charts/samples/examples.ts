@@ -130,7 +130,7 @@ export const examples: Example[] = [
       x: { column: 'week', format: { type: 'date', pattern: 'MMM D' } },
       y: [
         { id: 'money', label: 'Revenue', format: { type: 'currency', currency: 'USD', decimals: 0 } },
-        { id: 'rate', label: 'Conversion rate', position: 'right', min: 0, format: { type: 'percent', decimals: 1 } },
+        { id: 'rate', label: 'Conversion rate', position: 'right', format: { type: 'percent', decimals: 1 } },
       ],
       series: [
         { type: 'bar', column: 'revenue', name: 'Revenue', axis: 'money' },
@@ -222,6 +222,28 @@ export const examples: Example[] = [
       y: [{ id: 'money', format: { type: 'currency', currency: 'USD' } }],
       series: [{ type: 'bar', column: 'sales' }],
       analysis: { series: 0, confidence: 90, show: ['range', 'outside', 'trend', 'average'] },
+    },
+  },
+  {
+    id: 'two-trend-lines',
+    name: 'Two trend lines',
+    about: 'Lines kept from Analyze on two series, each in its color.',
+    data: sampleData,
+    config: {
+      version: 1,
+      type: 'series',
+      title: { text: 'New and returning customers' },
+      x: { column: 'week' },
+      series: [
+        { type: 'line', column: 'new_customers', name: 'New' },
+        { type: 'line', column: 'returning_customers', name: 'Returning' },
+      ],
+      analysis: {
+        series: 0,
+        show: ['trend', 'average'],
+        styles: { average: { style: 'dashed' } },
+        others: [{ series: 1, percentiles: [90], show: ['range', 'trend'] }],
+      },
     },
   },
   {

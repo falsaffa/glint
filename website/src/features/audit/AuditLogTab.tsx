@@ -1,5 +1,4 @@
 import {
-  Alert,
   Anchor,
   Box,
   Button,
@@ -17,6 +16,7 @@ import { useLocation, useSearchParams } from 'react-router';
 
 import { auditClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { SearchIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { ClearHalf } from '../filters/ClearHalf';
@@ -94,7 +94,7 @@ function AuditLog() {
           Options
         </Button>
       </Group>
-      {optionsError && <Alert color="red">{optionsError}</Alert>}
+      {optionsError && <Callout kind="error">{optionsError}</Callout>}
 
       <Group gap="xs" role="group" aria-label="Filters">
         <Select
@@ -135,14 +135,14 @@ function AuditLog() {
       {!entries ? (
         <Loader size="sm" aria-label="Loading the audit log" />
       ) : entries.error ? (
-        <Alert color="red" title="Can’t load the audit log">
+        <Callout kind="error" title="Can’t load the audit log">
           <Stack align="flex-start" gap="xs">
             {entries.error}
             <Button size="xs" variant="default" onClick={reload}>
               Try again
             </Button>
           </Stack>
-        </Alert>
+        </Callout>
       ) : (
         // What was found last stays, faded, until what's asked for now arrives.
         <Box aria-busy={!current} opacity={current ? 1 : 0.5}>
@@ -160,12 +160,12 @@ function AuditLog() {
             <EntryList events={entries.events} now={now} />
           )}
           {typeof older === 'object' && (
-            <Alert color="red" mt="sm">
+            <Callout kind="error" mt="sm">
               {older.error}
               <Anchor component="button" size="sm" display="block" onClick={() => void loadOlder()}>
                 Load again
               </Anchor>
-            </Alert>
+            </Callout>
           )}
           {entries.more && current && older === 'waiting' && <End key={entries.events.length} onReached={() => void loadOlder()} />}
           {older === 'loading' && <Loader size="xs" mx="auto" my="sm" display="block" aria-label="Loading older entries" />}

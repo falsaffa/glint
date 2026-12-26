@@ -1,10 +1,11 @@
-import { Alert, Button, Stack, Text } from '@mantine/core';
+import { Button, Stack, Text } from '@mantine/core';
 
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fixedDates, localToday } from '../filters/fixedDates';
 import { describeTime } from '../filters/time';
 import { filterValueChanged } from '../query/querySlice';
 import { allChartsOf, fixedInWords, valuesThatFit, type DocumentChart } from './documentSlice';
+import { Callout } from '../../components/Callout';
 
 /**
  * Under the filter bar of a document's chart, while the document is written:
@@ -49,7 +50,7 @@ function RelativeDates({ onChange }: { onChange: () => void }) {
       {moving.map(({ filter, time, fixed }) => {
         const name = filter.name.trim() || 'Untitled filter';
         return (
-          <Alert key={filter.id} color="blue" variant="light" py="xs" aria-label={`${name} moves`}>
+          <Callout key={filter.id} kind="info" py="xs" aria-label={`${name} moves`}>
             <Stack gap={6} align="flex-start">
               <Text size="sm">
                 {name}: {describeTime(time)} moves as time passes, so the document will show other days later.
@@ -66,7 +67,7 @@ function RelativeDates({ onChange }: { onChange: () => void }) {
                 Use {describeTime(fixed).replace(/^On /, '')} instead
               </Button>
             </Stack>
-          </Alert>
+          </Callout>
         );
       })}
     </Stack>
@@ -88,11 +89,11 @@ function LostValues({ chart }: { chart: DocumentChart }) {
   }
   const words = fixedInWords({ filters: chart.filters, fixedValues: lost });
   return (
-    <Alert color="yellow" variant="light" py="xs" aria-label="Values that go">
+    <Callout kind="warning" py="xs" aria-label="Values that go">
       <Text size="sm">
         The chart doesn’t have {lost.length === 1 ? 'the filter' : 'the filters'} for {words} any more, so Done takes{' '}
         {lost.length === 1 ? 'that value' : 'those values'} out of the document.
       </Text>
-    </Alert>
+    </Callout>
   );
 }

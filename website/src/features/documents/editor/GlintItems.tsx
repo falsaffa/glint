@@ -1,10 +1,11 @@
-import { Alert, Button, Loader, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
+import { Button, Loader, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
 import { createElement } from 'react';
 
 import { SearchKind, type SearchResult } from '../../../gen/glint/v1/search_pb';
 import { kinds, type Kind } from '../../search/kinds';
 import { useSearch } from '../../search/useSearch';
 import type { LinkTargetKind } from '../documentSlice';
+import { Callout } from '../../../components/Callout';
 
 /** What can be linked to: everything people open, but folders. */
 const linkable: Kind[] = [SearchKind.CHART, SearchKind.DASHBOARD, SearchKind.DOCUMENT];
@@ -38,14 +39,14 @@ export function GlintItems({
   }
   if (found.error) {
     return (
-      <Alert color="red" title="Search didn’t work">
+      <Callout kind="error" title="Search didn’t work">
         <Stack gap="xs" align="flex-start">
           <Text size="sm">{found.error}</Text>
           <Button size="xs" variant="default" onClick={retry}>
             Try again
           </Button>
         </Stack>
-      </Alert>
+      </Callout>
     );
   }
   const results = found.results.filter((item) => item.id !== exclude && targetKinds[item.kind]);

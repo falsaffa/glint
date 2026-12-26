@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
+import { Box, Button, Card, Group, Loader, Modal, Stack, Text, Textarea, Title, Tooltip } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -47,6 +47,7 @@ import { FigureRow, PageContext, rowWidth, textWidth } from './FigureRow';
 import { LinkCard } from './LinkCard';
 import { RunQueue } from './runQueue';
 import { SettingsPanel } from './SettingsPanel';
+import { Callout } from '../../components/Callout';
 
 // Only documents with text need it.
 const Markdown = lazy(() => import('../../components/Markdown'));
@@ -213,9 +214,9 @@ export function DocumentPage() {
 
   if (state.id === documentId && state.error) {
     return (
-      <Alert color="red" title="This document can’t be opened">
+      <Callout kind="error" title="This document can’t be opened">
         {state.error}
-      </Alert>
+      </Callout>
     );
   }
   if (!saved) {
@@ -266,16 +267,16 @@ export function DocumentPage() {
           onSettings={() => setDialog('settings')}
         />
         {saveError && (
-          <Alert
+          <Callout
+            kind="error"
             w="100%"
             maw={textWidth}
-            color="red"
             title="The document wasn’t saved"
             withCloseButton
             onClose={() => setSaveError(null)}
           >
             {saveError}
-          </Alert>
+          </Callout>
         )}
         {draft ? (
           // Until the editor has loaded, the document shows as it reads, so nothing moves.

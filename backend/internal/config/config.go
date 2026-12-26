@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/falsaffa/glint/backend/internal/email"
 	"github.com/falsaffa/glint/backend/internal/images"
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
@@ -58,8 +57,9 @@ type Config struct {
 	// TrustedProxies are those in front of Glint, whose X-Forwarded-For says
 	// who a request came from.
 	TrustedProxies []netip.Prefix
-	// Email is nil when Glint sends no email.
-	Email email.Sender
+	// LogEmail writes emails to the log until email is set up in Settings ›
+	// Email, for development.
+	LogEmail bool
 	// Images is the image bucket, or nil without one, when documents have no images.
 	Images *images.Config
 }
@@ -163,9 +163,13 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
-	cfg.Email, err = email.Parse(getenv("GLINT_EMAIL"), getenv("GLINT_EMAIL_PASSWORD"), getenv("GLINT_EMAIL_FROM"))
-	if err != nil {
-		return Config{}, err
+	for _, name := range []string{"GLINT_EMAIL", "GLINT_EMAIL_PASSWORD", "GLINT_EMAIL_FROM"} {
+		value := getenv(name)
+		if name == "GLINT_EMAIL" && value == "log" {
+			cfg.LogEmail = true
+		} else if value != "" {
+			return Config{}, fmt.Errorf("%s is no longer used. Admins set up email in Settings › Email. Remove the GLINT_EMAIL settings, other than GLINT_EMAIL=log, which is for development", name)
+		}
 	}
 	if cfg.Images, err = images.LoadConfig(getenv); err != nil {
 		return Config{}, err

@@ -245,7 +245,7 @@ message DocumentChart {
   repeated DashboardFilterValue fixed_values = 9;
   // Whether the caller can query its connection, and so change its SQL.
   // Ignored when saving.
-  bool can_query = 10;
+  bool can_query = 10 [(server_fills) = true];
 }
 
 // LinkCard points to a saved chart, a dashboard, or another document. A
@@ -258,7 +258,7 @@ message LinkCard {
   string target_id = 2;
   // What the caller may see of the item. Filled in by the server, and
   // ignored when saving.
-  LinkTarget target = 3;
+  LinkTarget target = 3 [(server_fills) = true];
   // For a chart: values for its filters, each named by its filter_id, that
   // it's always shown with here, as a document chart's fixed values are.
   // Readers can't change them. Empty for a caller who can't open the chart,

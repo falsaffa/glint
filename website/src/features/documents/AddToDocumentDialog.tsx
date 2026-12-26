@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, CheckIcon, Group, Modal, Stack, Text } from '@mantine/core';
+import { Anchor, Button, CheckIcon, Group, Modal, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router';
@@ -8,6 +8,7 @@ import { FolderItems } from '../folders/FolderItems';
 import { myFolderOf } from '../folders/tree';
 import { useFolders } from '../folders/useFolders';
 import { addChartToDocument, newChart, newDocumentWithChart, type ChartFields, type Document, type FixedValue } from './documentSlice';
+import { Callout } from '../../components/Callout';
 
 /** Says that the chart went in, with the way to the document. Notifications are drawn outside the router, so it's a button. */
 function notifyAdded(document: Document, navigate: NavigateFunction) {
@@ -97,7 +98,7 @@ export function AddToDocumentDialog({
           The chart goes at the end of the document, as the document’s own copy, with the values its filters have
           here. Changing this chart later won’t change the copy.
         </Text>
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         <FolderItems kind="document" action="Add" busy={busy} onChoose={(item) => void add(item.id)} />
         <Group justify="space-between">
           <Button variant="default" disabled={busy !== null || !items} onClick={() => setNaming(true)}>

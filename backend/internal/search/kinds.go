@@ -106,7 +106,8 @@ var sources = []source{
 		kind:   glintv1.SearchKind_SEARCH_KIND_CONTEXT,
 		tables: []string{"context_entries"},
 		query: `SELECT id, name, meaning AS description, NULL::uuid AS access_in, NULL::uuid AS folder_id, created_by, updated_at,
-			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, '{}'::text[] AS tags, owner_id FROM context_entries`,
+			'' AS chart_type, other_names AS contents, '{}'::text[] AS texts, '{}'::text[] AS tags, owner_id FROM context_entries
+			WHERE archived_at IS NULL`,
 		everyone: true,
 		owned:    true,
 	},
@@ -149,6 +150,7 @@ var notSearched = map[string]string{
 	"app_clients":            "what AI apps say about themselves, not something people open",
 	"app_grants":             "managed on the Account page, not something people open",
 	"app_tokens":             "not something people open",
+	"email_settings":         "managed in Settings › Email, not something people open",
 	"identity_providers":     "managed in Settings › Sign-in, not something people open",
 	"scim_links":             "who an identity provider manages, not something people open",
 	"settings":               "not something people open",

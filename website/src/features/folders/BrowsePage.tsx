@@ -1,7 +1,6 @@
 import {
   AccordionChevron,
   ActionIcon,
-  Alert,
   Anchor,
   Breadcrumbs,
   Button,
@@ -21,6 +20,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { chartClient, dashboardClient, documentClient, folderClient } from '../../api/clients';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppStore } from '../../store';
 import { useRole } from '../session/useRole';
 import { hasChanges } from '../query/changes';
@@ -86,7 +86,7 @@ export function BrowsePage() {
   const store = useAppStore();
 
   if (items === null && error) {
-    return <Alert color="red">{error}</Alert>;
+    return <Callout kind="error">{error}</Callout>;
   }
   const folders = items ?? [];
   const close = () => setDialog(null);
@@ -173,9 +173,9 @@ export function BrowsePage() {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 9 }}>
           {moveError && (
-            <Alert color="red" mb="md" withCloseButton onClose={() => setMoveError(null)} title="That didn’t move">
+            <Callout kind="error" mb="md" withCloseButton onClose={() => setMoveError(null)} title="That didn’t move">
               {moveError}
-            </Alert>
+            </Callout>
           )}
           {current ? (
             <FolderView
@@ -192,9 +192,9 @@ export function BrowsePage() {
           ) : items === null ? (
             <FolderOutline />
           ) : (
-            <Alert color="yellow" title="This folder isn't here">
+            <Callout kind="error" title="This folder isn't here">
               It may have been deleted or moved somewhere you can&apos;t see. Choose another folder.
-            </Alert>
+            </Callout>
           )}
         </Grid.Col>
 
@@ -451,7 +451,7 @@ function FolderView({ folder, folders, charts, loading, loadingSince, onAction }
           {describeAccess(folder)}
         </Text>
       </div>
-      {charts.error && !pathOnly && <Alert color="red">{charts.error}</Alert>}
+      {charts.error && !pathOnly && <Callout kind="error">{charts.error}</Callout>}
       {loading && <LoadingStatus label="Loading charts" />}
       {!loading && inside.length === 0 && chartRows.length === 0 ? (
         <Card withBorder>

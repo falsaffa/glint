@@ -122,9 +122,10 @@ pub fn read(request: &Request) -> Result<Series, Problem> {
             _ => Err(Problem::Column),
         }
     };
-    let saved = &config["analysis"];
+    let analysis = &config["analysis"];
     let choices = &request.choices;
-    let series = choices.series.or(saved["series"].as_u64().map(|n| n as usize)).unwrap_or(0);
+    let series = choices.series.or(analysis["series"].as_u64().map(|n| n as usize)).unwrap_or(0);
+    let saved = saved_for(analysis, series, choices.group.as_deref());
     let item = config["series"].get(series).ok_or(Problem::Series)?;
     let x = find(&config["x"]["column"])?;
     let y = find(&item["column"])?;
@@ -154,7 +155,8 @@ pub fn read(request: &Request) -> Result<Series, Problem> {
         percentiles: tidy(choices.percentiles.clone().unwrap_or_else(|| {
             saved["percentiles"].as_array().map_or(vec![], |all| all.iter().filter_map(Value::as_f64).collect())
         })),
-        leave_out_last: choices.leave_out_last.or(saved["leaveOutLast"].as_bool()).unwrap_or(false),
+        // This one is for the whole chart.
+        leave_out_last: choices.leave_out_last.or(analysis["leaveOutLast"].as_bool()).unwrap_or(false),
     };
 
     let rows: Vec<_> =
@@ -186,6 +188,18 @@ pub fn read(request: &Request) -> Result<Series, Problem> {
     }
     points.sort_by(|a, b| a.x.total_cmp(&b.x));
     Ok(Series { settings, axis, points, nulls })
+}
+
+/// What the config has for a series: its first set of choices, or one of the
+/// others. A series without its own has what the first says.
+fn saved_for<'a>(analysis: &'a Value, series: usize, group: Option<&str>) -> &'a Value {
+    let all = || std::iter::once(analysis).chain(analysis["others"].as_array().into_iter().flatten());
+    let same = |saved: &&Value| saved["series"].as_u64() == Some(series as u64);
+    all()
+        .filter(same)
+        .find(|saved| group.is_none_or(|group| saved["group"].as_str() == Some(group)))
+        .or_else(|| all().find(same))
+        .unwrap_or(analysis)
 }
 
 /// What X holds: dates or numbers if all of it is, whatever the column's type.

@@ -26,6 +26,7 @@ Glint has one color of its own, a violet, for what Glint itself does. Everything
 - **Color carries meaning, never decoration.** If a color doesn't say one of the things above, use gray. The only exceptions are the home page's [backdrop](backdrop.md) and the Context page's [glow](glow.md).
 - **One main action per page** is drawn in Glint's color, filled. Others are default or quiet.
 - **Neutrals are Mantine's own** gray and dark. Charts draw their surfaces to match them, so changing them means changing the chart theme too.
+- **A box with something to know is a [callout](callouts.md),** which takes its color from what it's for.
 - **Text on a color reads.** White on Glint's filled shade is 5.6:1 in light mode and 4.7:1 in dark. Links on a dark page use a lighter shade, 3, at 5.8:1, since Mantine's shade 4 is too dark there.
 - **Chart colors are the chart's.** Past the first, a chart's colors come from its own palette, below, never from these meanings: a red series doesn't mean an error. The exceptions are [positive and negative](#positive-and-negative), which a chart has to ask for.
 
@@ -72,6 +73,5 @@ For good and bad values, such as profit and loss. A chart uses them only where i
 ## Still open
 
 - **The shade.** This violet is a first pick. It could lean further toward grape, or toward indigo.
-- **Information.** Notes use Mantine's blue. They could use gray, or Glint's color, instead.
 - **Charts and controls share a color.** A chart's first series and a button are the same violet. Charts sit in their own boxes, so it hasn't been confusing, but it's worth watching.
 - **Neutrals.** A slightly warmer or cooler gray would give Glint more character, with the chart theme changed to match.

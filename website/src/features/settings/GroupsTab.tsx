@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Anchor,
   Button,
   Group as Row,
@@ -20,6 +19,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchGroups, fetchUsers, toAccount, toGroup, type Account, type Group } from './usersSlice';
 
@@ -44,7 +44,7 @@ function GroupList() {
   }, [dispatch]);
 
   if (groups === null) {
-    return groupsError ? <Alert color="red">{groupsError}</Alert> : <Loader aria-label="Loading groups" />;
+    return groupsError ? <Callout kind="error">{groupsError}</Callout> : <Loader aria-label="Loading groups" />;
   }
   return (
     <Stack maw={720}>
@@ -150,7 +150,7 @@ function GroupPage({ groupId }: { groupId: string }) {
     return (
       <Stack align="flex-start">
         {back}
-        {error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading the group" />}
+        {error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading the group" />}
       </Stack>
     );
   }
@@ -189,12 +189,12 @@ function GroupPage({ groupId }: { groupId: string }) {
         )}
       </Row>
       {error && (
-        <Alert color="red" withCloseButton onClose={() => setError(null)}>
+        <Callout kind="error" withCloseButton onClose={() => setError(null)}>
           {error}
-        </Alert>
+        </Callout>
       )}
       {group.everyone ? (
-        <Alert color="gray">Every user is in Everyone, including new ones. It can&apos;t be renamed, deleted, or have its members changed.</Alert>
+        <Callout kind="info">Every user is in Everyone, including new ones. It can&apos;t be renamed, deleted, or have its members changed.</Callout>
       ) : (
         <Row align="flex-end">
           <MultiSelect
@@ -347,7 +347,7 @@ function NameDialog({
       <form onSubmit={(event) => void submit(event)}>
         <Stack>
           <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} required maxLength={100} data-autofocus />
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Row justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel

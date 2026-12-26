@@ -28,6 +28,9 @@ const (
 	McpPermission_MCP_PERMISSION_UNSPECIFIED McpPermission = 0
 	// Keeping what the user tells the app about their business and themselves.
 	McpPermission_MCP_PERMISSION_REMEMBER McpPermission = 1
+	// Deciding what the organization's context says for everyone. Only admins can
+	// give it, and it counts only while they're one.
+	McpPermission_MCP_PERMISSION_REVIEW McpPermission = 2
 )
 
 // Enum value maps for McpPermission.
@@ -35,10 +38,12 @@ var (
 	McpPermission_name = map[int32]string{
 		0: "MCP_PERMISSION_UNSPECIFIED",
 		1: "MCP_PERMISSION_REMEMBER",
+		2: "MCP_PERMISSION_REVIEW",
 	}
 	McpPermission_value = map[string]int32{
 		"MCP_PERMISSION_UNSPECIFIED": 0,
 		"MCP_PERMISSION_REMEMBER":    1,
+		"MCP_PERMISSION_REVIEW":      2,
 	}
 )
 
@@ -291,6 +296,14 @@ var file_glint_v1_mcp_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "varint,50001,opt,name=chart_config",
 		Filename:      "glint/v1/mcp.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*bool)(nil),
+		Field:         50002,
+		Name:          "glint.v1.server_fills",
+		Tag:           "varint,50002,opt,name=server_fills",
+		Filename:      "glint/v1/mcp.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -308,6 +321,11 @@ var (
 	//
 	// optional bool chart_config = 50001;
 	E_ChartConfig = &file_glint_v1_mcp_proto_extTypes[1]
+	// Marks a field that the server fills in and ignores in requests. MCP tools
+	// leave it out of what they take, though their results have it.
+	//
+	// optional bool server_fills = 50002;
+	E_ServerFills = &file_glint_v1_mcp_proto_extTypes[2]
 )
 
 var File_glint_v1_mcp_proto protoreflect.FileDescriptor
@@ -322,10 +340,11 @@ const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\n" +
 	"permission\x18\x04 \x01(\x0e2\x17.glint.v1.McpPermissionR\n" +
 	"permissionB\b\n" +
-	"\x06access*L\n" +
+	"\x06access*g\n" +
 	"\rMcpPermission\x12\x1e\n" +
 	"\x1aMCP_PERMISSION_UNSPECIFIED\x10\x00\x12\x1b\n" +
-	"\x17MCP_PERMISSION_REMEMBER\x10\x01*7\n" +
+	"\x17MCP_PERMISSION_REMEMBER\x10\x01\x12\x19\n" +
+	"\x15MCP_PERMISSION_REVIEW\x10\x02*7\n" +
 	"\aMcpView\x12\x18\n" +
 	"\x14MCP_VIEW_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eMCP_VIEW_CHART\x10\x01*j\n" +
@@ -335,7 +354,8 @@ const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\x0fMCP_EFFECT_ADDS\x10\x02\x12\x16\n" +
 	"\x12MCP_EFFECT_CHANGES\x10\x03:G\n" +
 	"\x03mcp\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\v2\x13.glint.v1.McpAccessR\x03mcp:B\n" +
-	"\fchart_config\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\vchartConfigB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\fchart_config\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\vchartConfig:B\n" +
+	"\fserver_fills\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\bR\vserverFillsB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_mcp_proto_rawDescOnce sync.Once
@@ -365,11 +385,12 @@ var file_glint_v1_mcp_proto_depIdxs = []int32{
 	0, // 2: glint.v1.McpAccess.permission:type_name -> glint.v1.McpPermission
 	4, // 3: glint.v1.mcp:extendee -> google.protobuf.MethodOptions
 	5, // 4: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
-	3, // 5: glint.v1.mcp:type_name -> glint.v1.McpAccess
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	5, // [5:6] is the sub-list for extension type_name
-	3, // [3:5] is the sub-list for extension extendee
+	5, // 5: glint.v1.server_fills:extendee -> google.protobuf.FieldOptions
+	3, // 6: glint.v1.mcp:type_name -> glint.v1.McpAccess
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	6, // [6:7] is the sub-list for extension type_name
+	3, // [3:6] is the sub-list for extension extendee
 	0, // [0:3] is the sub-list for field type_name
 }
 
@@ -389,7 +410,7 @@ func file_glint_v1_mcp_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_mcp_proto_rawDesc), len(file_glint_v1_mcp_proto_rawDesc)),
 			NumEnums:      3,
 			NumMessages:   1,
-			NumExtensions: 2,
+			NumExtensions: 3,
 			NumServices:   0,
 		},
 		GoTypes:           file_glint_v1_mcp_proto_goTypes,

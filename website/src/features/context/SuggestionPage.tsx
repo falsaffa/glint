@@ -1,10 +1,11 @@
-import { Alert, Anchor, Blockquote, Button, Group, List, Loader, Modal, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Anchor, Blockquote, Button, Group, List, Loader, Modal, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
+import { Callout } from '../../components/Callout';
 import {
   SuggestionKind,
   SuggestionStatus,
@@ -42,14 +43,14 @@ export function SuggestionPage() {
 
   if (error?.id === suggestionId) {
     return (
-      <Alert color="red" title="The suggestion didn’t open" maw={560}>
+      <Callout kind="error" title="The suggestion didn’t open" maw={560}>
         <Stack align="flex-start" gap="sm">
           <Text size="sm">{error.message}</Text>
           <Button component={Link} to="/context" variant="default" size="xs">
             See all context
           </Button>
         </Stack>
-      </Alert>
+      </Callout>
     );
   }
   if (opened?.suggestion?.id !== suggestionId) {
@@ -95,9 +96,9 @@ export function SuggestionPage() {
       </Blockquote>
       <Outcome opened={opened} />
       {changedSince && (
-        <Alert color="yellow" title="The entry changed after this was suggested">
+        <Callout kind="warning" title="The entry changed after this was suggested">
           This compares it with what it says now. Approving replaces that with what was suggested.
-        </Alert>
+        </Callout>
       )}
       <Compare now={waits || removes ? entry?.entry : undefined} next={input} names={namesOf(connections)} />
       {moreHidden && (
@@ -106,13 +107,13 @@ export function SuggestionPage() {
         </Text>
       )}
       {waits && isAdmin && entry && <AffectedCharts suggestionId={suggestionId} />}
-      {failure && <Alert color="red">{failure}</Alert>}
+      {failure && <Callout kind="error">{failure}</Callout>}
       {waits && (
         <Group>
           {isAdmin && (
             <>
-              <Button color={removes ? 'red' : undefined} loading={busy === 'approve'} onClick={() => void act('approve')}>
-                {removes ? 'Approve and remove' : 'Approve'}
+              <Button loading={busy === 'approve'} onClick={() => void act('approve')}>
+                {removes ? 'Approve and archive' : 'Approve'}
               </Button>
               {!removes && (
                 <Button component={Link} to={`${suggestionPath(suggestionId)}/edit`} variant="default">
@@ -145,33 +146,33 @@ export function SuggestionPage() {
 /** What became of a suggestion, or what it waits for. */
 function Outcome({ opened: { suggestion } }: { opened: GetSuggestionResponse }) {
   const isAdmin = useRole() === 'admin';
-  const { status, decidedBy, decidedAt, answer, entryId } = suggestion!;
-  const by = `${decidedBy || 'An admin'} · ${writtenDate(decidedAt)}`;
+  const { status, decidedBy, decidedAt, decidedApp, answer, entryId } = suggestion!;
+  const by = `${whose({ suggestedBy: decidedBy || 'An admin', app: decidedApp })} · ${writtenDate(decidedAt)}`;
   switch (status) {
     case SuggestionStatus.OPEN:
-      return isAdmin ? null : <Alert title="Waiting for an admin">Glint tells you when one decides.</Alert>;
+      return isAdmin ? null : <Callout kind="info" title="Waiting for an admin">Glint tells you when one decides.</Callout>;
     case SuggestionStatus.APPROVED:
       return (
-        <Alert color="green" title="Approved">
+        <Callout kind="success" title="Approved">
           {by}.{' '}
           <Anchor component={Link} to={`/context/${entryId}`} size="sm">
             See the entry
           </Anchor>
-        </Alert>
+        </Callout>
       );
     case SuggestionStatus.DECLINED:
       return (
-        <Alert color="gray" title="Declined">
+        <Callout kind="info" title="Declined">
           <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {answer}
           </Text>
           <Text size="xs" c="dimmed">
             {by}
           </Text>
-        </Alert>
+        </Callout>
       );
     default:
-      return <Alert color="gray" title="Withdrawn">Whoever suggested this took it back, or suggested something newer in its place.</Alert>;
+      return <Callout kind="info" title="Withdrawn">Whoever suggested this took it back, or suggested something newer in its place.</Callout>;
   }
 }
 
@@ -202,7 +203,7 @@ function AffectedCharts({ suggestionId }: { suggestionId: string }) {
     return null;
   }
   if ('failure' in found) {
-    return <Alert color="red" title="The charts that use it didn’t load">{found.failure}</Alert>;
+    return <Callout kind="error" title="The charts that use it didn’t load">{found.failure}</Callout>;
   }
   const { charts, hidden } = found;
   if (charts.length + hidden === 0) {
@@ -262,7 +263,7 @@ function DeclineDialog({ id, onClose, onDeclined }: { id: string; onClose: () =>
           minRows={2}
           data-autofocus
         />
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel

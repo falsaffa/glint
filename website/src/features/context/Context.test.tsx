@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { ContextInputSchema, ContextStatus, ContextType } from '../../gen/glint/v1/context_pb';
+import { ContextEvent, ContextInputSchema, ContextStatus, ContextType } from '../../gen/glint/v1/context_pb';
 import { SyncState } from '../../gen/glint/v1/connection_pb';
 import { FilterKind, RelativeKind, TimeUnit } from '../../gen/glint/v1/filter_pb';
 import { SuggestionKind, SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
@@ -27,6 +27,8 @@ const api = vi.hoisted(() => ({
   getContext: vi.fn(),
   createContext: vi.fn(),
   updateContext: vi.fn(),
+  archiveContext: vi.fn(),
+  restoreContext: vi.fn(),
   deleteContext: vi.fn(),
   listContextVersions: vi.fn(),
   countSegment: vi.fn(),
@@ -142,6 +144,7 @@ beforeEach(() => {
   api.listSuggestions.mockResolvedValue({ suggestions: [] });
   api.listAffectedCharts.mockResolvedValue({ charts: [], hidden: 0 });
   api.listContext.mockResolvedValue({
+    archived: [],
     entries: [
       summary('e2', { type: ContextType.GLOSSARY, name: 'ARR', meaning: 'Annual recurring revenue.', everywhere: true }),
       summary('e1', {
@@ -235,7 +238,7 @@ test('someone who isn’t an admin suggests entries and changes, with why', asyn
   expect(api.withdrawSuggestion).toHaveBeenCalledWith({ id: 's1' });
 });
 
-test('a Viewer isn’t offered the types with SQL, and can suggest removing an entry', async () => {
+test('a Viewer isn’t offered the types with SQL, and can suggest archiving an entry', async () => {
   api.listConnections.mockResolvedValue({ connections: [] });
   api.getContext.mockResolvedValue(opened(customer));
   api.suggestContext.mockResolvedValue({ id: 's1' });
@@ -245,9 +248,9 @@ test('a Viewer isn’t offered the types with SQL, and can suggest removing an e
   expect(screen.queryByRole('radio', { name: 'Metric' })).toBeNull();
 
   await waitFor(() => router.navigate('/context/e1'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Suggest removing' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Suggest archiving' }));
   fireEvent.change(await screen.findByLabelText('Why'), { target: { value: 'Nobody uses it' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Suggest removing it' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Suggest archiving it' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/context/suggestions/s1'));
   expect(api.suggestContext).toHaveBeenCalledWith({ id: 'e1', version: 3n, remove: true, reason: 'Nobody uses it' });
   expect(api.deleteContext).not.toHaveBeenCalled();
@@ -340,7 +343,7 @@ test('an admin can change a suggestion before approving it, or decline it with w
 });
 
 test('admins see what waits for them, first of all if nothing is defined, and can copy the guide', async () => {
-  api.listContext.mockResolvedValue({ entries: [], connections: [] });
+  api.listContext.mockResolvedValue({ archived: [], entries: [], connections: [] });
   api.listSuggestions.mockResolvedValue({ suggestions: [{ ...suggestion, kind: SuggestionKind.ADD, entryId: '' }] });
   api.getContextGuide.mockResolvedValue({ guide: 'Set up Glint’s context' });
   await render('/context');
@@ -556,15 +559,72 @@ test('changing an entry sends the version it was changed from, and says why it c
   expect(await screen.findByText('Leave without saving?')).toBeTruthy();
 });
 
-test('deleting an entry asks first', async () => {
+test('archiving an entry asks first, and why', async () => {
   api.getContext.mockResolvedValue(opened(customer));
+  api.archiveContext.mockResolvedValue({});
+  const { router } = await render('/context/e1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Archive' }));
+  fireEvent.change(await screen.findByLabelText('Why'), { target: { value: 'Nobody says it' } });
+  expect(api.archiveContext).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Archive entry' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/context'));
+  expect(api.archiveContext).toHaveBeenCalledWith({ id: 'e1', reason: 'Nobody says it' });
+});
+
+const isArchived = { archivedAt: timestampFromMs(0), archivedBy: 'Grace' };
+
+test('an archived entry can only be restored, or deleted for good', async () => {
+  api.getContext.mockResolvedValue(opened(customer, isArchived));
+  api.listContextVersions.mockResolvedValue({
+    versions: [
+      { version: 2n, entry: customer, reason: 'Nobody says it', savedBy: 'Grace', suggestedBy: 'Ben', app: '', approvedApp: 'Claude', event: ContextEvent.ARCHIVED },
+      { version: 1n, entry: customer, reason: '', savedBy: 'Grace', suggestedBy: '', app: '', event: 0 },
+    ],
+  });
+  api.restoreContext.mockRejectedValueOnce(new ConnectError('“Customer” is a name of another entry now.', Code.AlreadyExists));
   api.deleteContext.mockResolvedValue({});
   const { router } = await render('/context/e1');
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText(/^Archived by Grace, through Claude ·/)).toBeTruthy();
+  expect(screen.getByLabelText('History').textContent).toMatch(/Archived it“Nobody says it”Suggested by Ben · approved by Grace, through Claude ·.*Added it/);
+  for (const name of ['Archive', 'Suggest archiving']) {
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  }
+  expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  expect(await screen.findByText(/is a name of another entry now/)).toBeTruthy();
+  api.restoreContext.mockResolvedValue({});
+  api.getContext.mockResolvedValue(opened(customer));
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  expect(await screen.findByRole('button', { name: 'Archive' })).toBeTruthy();
+  expect(api.restoreContext).toHaveBeenCalledWith({ id: 'e1' });
+
+  api.getContext.mockResolvedValue(opened(customer, isArchived));
+  await router.navigate('/context');
+  await screen.findByRole('heading', { name: 'Context' });
+  await router.navigate('/context/e1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete for good' }));
+  const dialog = within(await screen.findByRole('dialog'));
   expect(api.deleteContext).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete entry' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete for good' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/context'));
   expect(api.deleteContext).toHaveBeenCalledWith({ id: 'e1' });
+});
+
+test('someone who can’t change an archived entry only sees that it is', async () => {
+  api.getContext.mockResolvedValue(opened(customer, isArchived));
+  await render('/context/e1', Role.EDITOR);
+  expect(await screen.findByText(/^Archived by Grace/)).toBeTruthy();
+  for (const name of ['Restore', 'Delete for good', 'Suggest archiving']) {
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  }
+  expect(screen.queryByRole('link', { name: 'Suggest a change' })).toBeNull();
+});
+
+test('an archived entry can’t be edited from an old link', async () => {
+  api.getContext.mockResolvedValue(opened(customer, isArchived));
+  await render('/context/e1/edit');
+  expect(await screen.findByText(/This entry is archived/)).toBeTruthy();
 });
 
 test('the history says what each version changed', () => {
@@ -588,7 +648,7 @@ const summaries = [summary('e2', { type: ContextType.GLOSSARY, name: 'ARR', mean
 const ownSummary = { ...summaries[0]!, id: 'p1', name: 'Churn', status: ContextStatus.INFERRED, owner: 'Ben', mine: true, overruledBy: '' };
 
 test('Mine has the user’s own entries, apart from the organization’s, and adds more', async () => {
-  api.listContext.mockResolvedValue({ entries: [...summaries, ownSummary], connections: names });
+  api.listContext.mockResolvedValue({ archived: [], entries: [...summaries, ownSummary], connections: names });
   api.saveContext.mockResolvedValue({ entry: { id: 'p2' } });
   api.getContext.mockResolvedValue({ entries: [], connections: [] });
   const { router } = await render('/context', Role.EDITOR);
@@ -631,17 +691,36 @@ test('its owner confirms what an app worked out, and then suggests it for everyo
   expect(api.suggestContext.mock.calls[0]![0]).toMatchObject({ fromId: 'p1', reason: 'We all say it', input: { name: 'Churn' } });
 });
 
-test('its owner deletes an entry, and sees when the organization’s is used instead', async () => {
+test('archived entries are listed apart, one’s own under Mine', async () => {
+  api.listContext.mockResolvedValue({
+    entries: [ownSummary],
+    archived: [
+      { ...summary('a1', { ...customer, name: 'Client', status: ContextStatus.APPROVED }), ...isArchived },
+      { ...ownSummary, id: 'a2', name: 'Whale', ...isArchived },
+    ],
+    connections: names,
+  });
+  await render('/context');
+  // Even with nothing in use.
+  fireEvent.click(await screen.findByRole('button', { name: 'See archived (1)' }));
+  const link = within(screen.getByRole('table', { name: 'Archived' })).getByRole('link');
+  expect(link.getAttribute('href')).toBe('/context/a1');
+  expect(link.textContent).toMatch(/Client.*Archived by Grace/);
+  fireEvent.click(screen.getByRole('radio', { name: 'Mine 1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'See archived (1)' }));
+  expect(within(screen.getByRole('table', { name: 'Archived' })).getByRole('link').textContent).toMatch(/Whale/);
+});
+
+test('its owner archives an entry, and sees when the organization’s is used instead', async () => {
   api.getContext.mockResolvedValue(own({ overruledBy: 'e1' }));
-  api.forgetContext.mockResolvedValue({});
+  api.archiveContext.mockResolvedValue({});
   const { router } = await render('/context/p1', Role.EDITOR);
   expect((await screen.findByRole('link', { name: 'See the organization’s' })).getAttribute('href')).toBe('/context/e1');
   expect(screen.queryByRole('link', { name: 'Suggest for everyone' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete entry' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Archive entry' }));
   await waitFor(() => expect(router.state.location.search).toBe('?show=mine'));
-  expect(api.forgetContext).toHaveBeenCalledWith({ id: 'p1' });
-  expect(api.deleteContext).not.toHaveBeenCalled();
+  expect(api.archiveContext).toHaveBeenCalledWith({ id: 'p1', reason: '' });
 });
 
 const missingWords = {
@@ -653,7 +732,7 @@ const missingWords = {
 };
 
 test('admins see the words that nobody has defined, and define one', async () => {
-  api.listContext.mockResolvedValue({ entries: summaries, connections: names });
+  api.listContext.mockResolvedValue({ archived: [], entries: summaries, connections: names });
   api.listMissingContext.mockResolvedValue(missingWords);
   api.createContext.mockResolvedValue({ entry: { id: 'e9' } });
   api.getContext.mockResolvedValue({ entries: [], connections: [] });
@@ -677,7 +756,7 @@ test('admins see the words that nobody has defined, and define one', async () =>
 });
 
 test('a missing word becomes another name of an entry, or isn’t needed', async () => {
-  api.listContext.mockResolvedValue({ entries: [summary('e1', { ...customer, status: ContextStatus.APPROVED })], connections: names });
+  api.listContext.mockResolvedValue({ archived: [], entries: [summary('e1', { ...customer, status: ContextStatus.APPROVED })], connections: names });
   api.listMissingContext.mockResolvedValueOnce(missingWords).mockResolvedValueOnce({ ...missingWords, words: missingWords.words.slice(0, 1) });
   api.getContext.mockResolvedValue(opened(customer));
   api.updateContext.mockResolvedValue({});
@@ -705,7 +784,7 @@ test('a missing word becomes another name of an entry, or isn’t needed', async
 });
 
 test('only admins see what’s missing', async () => {
-  api.listContext.mockResolvedValue({ entries: summaries, connections: names });
+  api.listContext.mockResolvedValue({ archived: [], entries: summaries, connections: names });
   await render('/context?show=missing', Role.EDITOR);
   await screen.findByRole('radio', { name: 'Organization' });
   expect(screen.queryByRole('radio', { name: /Missing/ })).toBeNull();
@@ -715,6 +794,7 @@ test('only admins see what’s missing', async () => {
 test('admins see everyone’s, and can add one for all but not change it', async () => {
   api.listContext.mockImplementation(({ everyones }: { everyones?: boolean }) =>
     Promise.resolve({
+      archived: [],
       entries: everyones ? [...summaries, { ...ownSummary, mine: false }, { ...ownSummary, id: 'p2', owner: 'Cy', mine: false }] : summaries,
       connections: names,
     }),
@@ -727,7 +807,7 @@ test('admins see everyone’s, and can add one for all but not change it', async
   expect(screen.getByText('Cy')).toBeTruthy();
   fireEvent.click(screen.getAllByRole('link', { name: 'Churn' })[0]!);
   expect(await screen.findByText(/Ben’s own/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: 'Add for everyone' }));
   expect(await screen.findByRole('heading', { name: 'Add Churn for everyone' })).toBeTruthy();
@@ -737,4 +817,13 @@ test('admins see everyone’s, and can add one for all but not change it', async
 
   await waitFor(() => router.navigate('/context/p1/edit'));
   expect(await screen.findByText(/only they can change/)).toBeTruthy();
+});
+
+test('a decided suggestion says through which app', async () => {
+  api.countSegment.mockResolvedValue({ matching: 640n, total: 1204n });
+  const decided = { decidedBy: 'Grace', decidedAt: timestampFromMs(0), decidedApp: 'Claude' };
+  api.getSuggestion.mockResolvedValue(suggested({ ...decided, status: SuggestionStatus.DECLINED, answer: 'We say churned.' }));
+  await render('/context/suggestions/s1');
+  expect((await screen.findByText('Declined')).closest('[role=alert]')?.textContent).toMatch(/We say churned\.Grace, through Claude ·/);
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 });

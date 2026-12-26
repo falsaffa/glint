@@ -1,9 +1,10 @@
-import { Alert, Anchor, Badge, Button, Group, Loader, Modal, Stack, Table, Text, Title } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Loader, Modal, Stack, Table, Text, Title } from '@mantine/core';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { contentClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { ListContentItemsResponse } from '../../gen/glint/v1/content_pb';
 import { useAppDispatch } from '../../store';
 import { accessFromProto, accessName, atLeast, fetchFolders, type Access } from '../folders/foldersSlice';
@@ -79,7 +80,7 @@ export function ContentTab() {
   useEffect(load, [load]);
 
   if (folders === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader size="sm" aria-label="Loading content" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader size="sm" aria-label="Loading content" />;
   }
   const { organization, personal } = treeRows(folders);
   const table = (rows: Row[], name: string) => (
@@ -136,11 +137,11 @@ export function ContentTab() {
 
   return (
     <Stack>
-      <Alert color="blue" title="You’re viewing all content as an admin">
+      <Callout kind="info" title="You’re viewing all content as an admin">
         This lists every folder, including ones nobody has access to. It’s read-only: to work on a folder, give yourself
         access with Access…, then open it in Browse.
-      </Alert>
-      {error && <Alert color="red">{error}</Alert>}
+      </Callout>
+      {error && <Callout kind="error">{error}</Callout>}
       <Title order={4}>Organization folders</Title>
       {organization.length === 0 ? (
         <Text size="sm" c="dimmed">
@@ -187,7 +188,7 @@ function ItemsDialog({ folder, onClose }: { folder: ContentFolder; onClose: () =
     <Modal opened onClose={onClose} title={`Inside ${label(folder)}`} size="lg">
       {items === null ? (
         error ? (
-          <Alert color="red">{error}</Alert>
+          <Callout kind="error">{error}</Callout>
         ) : (
           <Loader size="sm" aria-label="Loading what’s inside" />
         )

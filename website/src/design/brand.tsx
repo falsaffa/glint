@@ -18,12 +18,12 @@ export function Mark({ size = 24 }: { size?: number }) {
   );
 }
 
-/** The mark with Glint's name, which is always text on the page, never part of a picture. */
-export function Brand() {
+/** The mark with Glint's name, which is always text on the page, never part of a picture. Small in the header, where it sits in a pill. */
+export function Brand({ small = false }: { small?: boolean }) {
   return (
     <Group gap={8} wrap="nowrap">
-      <Mark />
-      <Text component="span" className="glint-brand-name" fw={650} fz="lg" style={{ letterSpacing: '-0.011em' }}>
+      <Mark size={small ? 20 : 24} />
+      <Text component="span" className="glint-brand-name" fw={650} fz={small ? 'md' : 'lg'} style={{ letterSpacing: '-0.011em' }}>
         Glint
       </Text>
     </Group>

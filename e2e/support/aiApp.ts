@@ -25,12 +25,18 @@ interface Tool {
 
 /**
  * An AI app connected to Glint as whoever is signed in with request, and what it does over MCP. It may
- * only read, unless it's also allowed to change things or to remember. Given a name, it says it's
- * called that when it starts, as an app does; otherwise Glint knows it only as an app on this computer.
+ * only read, unless it's also allowed to change things, to remember, or for an admin's, to review context.
+ * Given a name, it says it's called that when it starts, as an app does; otherwise Glint knows it only
+ * as an app on this computer.
  */
 export async function connectAIApp(
   request: APIRequestContext,
-  { remember = false, change = false, name = '' }: { remember?: boolean; change?: boolean; name?: string } = {},
+  {
+    remember = false,
+    change = false,
+    review = false,
+    name = '',
+  }: { remember?: boolean; change?: boolean; review?: boolean; name?: string } = {},
 ) {
   const redirectUri = 'http://localhost:4199/callback';
   const verifier = randomBytes(32).toString('base64url');
@@ -39,7 +45,7 @@ export async function connectAIApp(
       responseType: 'code',
       clientId: 'glint-mcp',
       redirectUri,
-      scope: ['read', change && 'change', remember && 'remember'].filter(Boolean).join(' '),
+      scope: ['read', change && 'change', remember && 'remember', review && 'review'].filter(Boolean).join(' '),
       state: 'the-state',
       codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
       codeChallengeMethod: 'S256',
@@ -47,6 +53,7 @@ export async function connectAIApp(
     allow: true,
     change,
     remember,
+    review,
   });
   const code = new URL(redirectUrl).searchParams.get('code')!;
   const tokens = await request.post(`${glintURL}/apps/token`, {

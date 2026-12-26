@@ -1,9 +1,10 @@
-import { Alert, Button, Card, Center, Checkbox, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Button, Card, Center, Checkbox, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { Brand } from '../../design/brand';
 import type { DescribeAuthorizationResponse } from '../../gen/glint/v1/app_pb';
 
@@ -47,6 +48,8 @@ export function AuthorizePage() {
   const [app, setApp] = useState<DescribeAuthorizationResponse | { problem: string } | null>(null);
   const [change, setChange] = useState(true);
   const [remember, setRemember] = useState(true);
+  // What it decides is for everyone, so it's never allowed by overlooking it.
+  const [review, setReview] = useState(false);
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -58,7 +61,7 @@ export function AuthorizePage() {
     setBusy(allow ? 'allow' : 'deny');
     setProblem(null);
     try {
-      const res = await appClient.authorize({ request, allow, change, remember });
+      const res = await appClient.authorize({ request, allow, change, remember, review });
       // Back to the app, which may be on this computer.
       window.location.assign(res.redirectUrl);
     } catch (failure) {
@@ -80,9 +83,9 @@ export function AuthorizePage() {
         <Title order={1} size="h2">
           Connect an AI app
         </Title>
-        <Alert color="orange" title="This app can't connect">
+        <Callout kind="error" title="This app can't connect">
           {app.problem}
-        </Alert>
+        </Callout>
       </Page>
     );
   }
@@ -95,9 +98,9 @@ export function AuthorizePage() {
         From {app.appAddress}. It acts as you, with what your role and access let you do.
       </Text>
       {problem && (
-        <Alert color="red" title="Nothing changed">
+        <Callout kind="error" title="Nothing changed">
           {problem}
-        </Alert>
+        </Callout>
       )}
       <Stack gap="xs">
         <Checkbox checked disabled label="Read your charts, dashboards, and data" />
@@ -115,6 +118,14 @@ export function AuthorizePage() {
             onChange={(e) => setChange(e.currentTarget.checked)}
             label="Make changes"
             description="Create, edit, and delete charts, dashboards, and folders, and add connections"
+          />
+        )}
+        {app.asksToReview && (
+          <Checkbox
+            checked={review}
+            onChange={(e) => setReview(e.currentTarget.checked)}
+            label="Review context for everyone"
+            description="Approve and decline suggestions, and go through missing words. Every connected AI app uses what you approve."
           />
         )}
       </Stack>

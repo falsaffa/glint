@@ -1,8 +1,9 @@
-import { Alert, Button, CopyButton, Group, Loader, Modal, ScrollArea, Stack, Text } from '@mantine/core';
+import { Button, CopyButton, Group, Loader, Modal, ScrollArea, Stack, Text } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 
 /** What to give an AI app so that it works out the organization's context from its charts. */
 export function GuideDialog({ onClose }: { onClose: () => void }) {
@@ -24,12 +25,12 @@ export function GuideDialog({ onClose }: { onClose: () => void }) {
         <Text size="sm">
           Your charts already have most of your definitions in their SQL. Paste this into an AI app that’s connected to
           Glint and may remember what you tell it. It reads the charts you trust, asks you where they disagree, and
-          suggests what to add. Nothing is used until an admin approves it here.
+          suggests what to add. Nothing is used until an admin approves it.
         </Text>
         <Text size="sm" c="dimmed">
           In some apps, it’s also in the list of prompts, as Set up context.
         </Text>
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         {guide === null
           ? !failure && <Loader size="sm" aria-label="Loading the guide" />
           : (

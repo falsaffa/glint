@@ -1,7 +1,8 @@
-import { ActionIcon, Alert, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, Card, Group, Loader, Stack, Text, Tooltip } from '@mantine/core';
 import { useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, useAppStore, type RootState } from '../../store';
 import { AddConnection } from '../connections/AddConnection';
 import { useConnections } from '../connections/useConnections';
@@ -200,52 +201,52 @@ export function DashboardChartPage() {
   // The Viewer role never gets a chart's SQL, so has no editor: the dashboard shows all there is.
   if (role === 'viewer') {
     return (
-      <Alert color="yellow" title="This chart is shown on its dashboard" maw={560}>
+      <Callout kind="info" title="This chart is shown on its dashboard" maw={560}>
         <Button component={Link} to={`/dashboards/${dashboardId}`} variant="default" size="xs">
           Open the dashboard
         </Button>
-      </Alert>
+      </Callout>
     );
   }
   if (isNew && !draft) {
     return (
-      <Alert color="yellow" title="A chart is added by editing its dashboard" maw={560}>
+      <Callout kind="info" title="A chart is added by editing its dashboard" maw={560}>
         <Stack align="flex-start" gap="sm">
           <Text size="sm">Open the dashboard and choose Edit to add a chart.</Text>
           <Button component={Link} to={`/dashboards/${dashboardId}`} variant="default" size="xs">
             Open the dashboard
           </Button>
         </Stack>
-      </Alert>
+      </Callout>
     );
   }
   if (!source) {
     return loadError ? (
-      <Alert color="red" title="The dashboard didn’t open" maw={560}>
+      <Callout kind="error" title="The dashboard didn’t open" maw={560}>
         {loadError}
-      </Alert>
+      </Callout>
     ) : (
       <Loader aria-label="Opening the chart" />
     );
   }
   if (!isNew && !chart) {
     return (
-      <Alert color="yellow" title="This chart isn’t on the dashboard any more" maw={560}>
+      <Callout kind="error" title="This chart isn’t on the dashboard any more" maw={560}>
         <Button component={Link} to={`/dashboards/${dashboardId}`} variant="default" size="xs">
           Back to the dashboard
         </Button>
-      </Alert>
+      </Callout>
     );
   }
   if (problem && !problem.ok) {
     return (
-      <Alert color="red" title="This chart can’t be opened" maw={560}>
+      <Callout kind="error" title="This chart can’t be opened" maw={560}>
         {problem.message}
-      </Alert>
+      </Callout>
     );
   }
   if (items === null || !open) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Opening the chart" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Opening the chart" />;
   }
   const locked = chart?.canQuery === false && chart.connectionId !== null;
   // A new chart needs a database the user can query.

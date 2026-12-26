@@ -1,11 +1,12 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { Alert, Button, CheckIcon, Group, List, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
+import { Button, CheckIcon, Group, List, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { AddToDocumentDialog } from '../documents/AddToDocumentDialog';
 import { cantCopy } from '../documents/documentSlice';
 import { chartFromEditor } from '../documents/fromEditor';
@@ -230,7 +231,7 @@ export function OpenedChartControls({ dashboard, chartId, connectionId, blocked,
       {dialog !== null && typeof dialog === 'object' && (
         <Modal opened onClose={close} title="The chart wasn’t saved">
           <Stack>
-            <Alert color="red">{dialog.error}</Alert>
+            <Callout kind="error">{dialog.error}</Callout>
             <Group justify="flex-end">
               <Button onClick={close}>OK</Button>
             </Group>

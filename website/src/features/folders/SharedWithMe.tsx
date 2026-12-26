@@ -1,10 +1,11 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt';
-import { Alert, Anchor, Card, Stack, Table, Text, Title } from '@mantine/core';
+import { Anchor, Card, Stack, Table, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { folderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { chartIconOf } from '../../components/chartIcons';
 import { DashboardIcon, DocumentIcon, FolderIcon } from '../../components/icons';
 import { SharedKind } from '../../gen/glint/v1/folder_pb';
@@ -101,7 +102,7 @@ export function SharedWithMe() {
       </div>
       {items === null && !error && <LoadingStatus label="Loading what’s shared with you" />}
       {error ? (
-        <Alert color="red">{error}</Alert>
+        <Callout kind="error">{error}</Callout>
       ) : items?.length === 0 ? (
         <Card withBorder>
           <Text c="dimmed" size="sm">

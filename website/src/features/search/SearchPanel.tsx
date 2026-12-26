@@ -1,5 +1,4 @@
 import {
-  Alert,
   Box,
   Button,
   Chip,
@@ -15,6 +14,7 @@ import {
 import { createElement, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { Callout } from '../../components/Callout';
 import { SearchIcon } from '../../components/icons';
 import { SearchKind, type SearchResult } from '../../gen/glint/v1/search_pb';
 import { CreatorFilter } from './CreatorFilter';
@@ -131,14 +131,14 @@ export function SearchPanel({ onClose }: { onClose: () => void }) {
             <Loader size="sm" aria-label="Searching" />
           </Group>
         ) : found.error ? (
-          <Alert color="red" title="The search didn’t work" m="xs">
+          <Callout kind="error" title="The search didn’t work" m="xs">
             <Stack align="flex-start" gap="xs">
               {found.error}
               <Button size="xs" variant="default" onClick={retry}>
                 Try again
               </Button>
             </Stack>
-          </Alert>
+          </Callout>
         ) : results.length === 0 ? (
           <Stack align="center" gap="xs" p="lg">
             <Text size="sm" c="dimmed" ta="center" style={{ overflowWrap: 'anywhere' }}>

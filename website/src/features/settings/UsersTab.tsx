@@ -1,6 +1,6 @@
 import {
   ActionIcon,
-  Alert,
+  Anchor,
   Badge,
   Button,
   CopyButton,
@@ -19,10 +19,11 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { identityProviderClient, settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { roleToProto, type UserRole } from '../session/sessionSlice';
 import { fetchGroups, fetchUsers, type Account, type GroupRef, type Invitation } from './usersSlice';
@@ -98,9 +99,9 @@ export function UsersTab() {
 
   if (state.users === null) {
     return state.error ? (
-      <Alert color="red" title="Can't load users">
+      <Callout kind="error" title="Can't load users">
         {state.error}
-      </Alert>
+      </Callout>
     ) : (
       <Loader aria-label="Loading users" />
     );
@@ -122,15 +123,18 @@ export function UsersTab() {
         <Button onClick={() => setInviting(true)}>Invite</Button>
       </Group>
       {!state.emailConfigured && (
-        <Alert color="blue" title="Email isn't set up">
-          Glint can't email invitations, so copy each invitation's link and send it yourself. Set GLINT_EMAIL to send
-          them.
-        </Alert>
+        <Callout kind="info" title="Email isn't set up">
+          Glint can't email invitations, so copy each invitation's link and send it yourself. To have Glint send them,{' '}
+          <Anchor component={Link} to="/settings/email" inherit>
+            set up email
+          </Anchor>
+          .
+        </Callout>
       )}
       {actionError && (
-        <Alert color="red" title="Something went wrong" withCloseButton onClose={() => setActionError(null)}>
+        <Callout kind="error" title="Something went wrong" withCloseButton onClose={() => setActionError(null)}>
           {actionError}
-        </Alert>
+        </Callout>
       )}
 
       <Table.ScrollContainer minWidth={700}>
@@ -521,7 +525,7 @@ function SignInLinkDialog({
               ? `Glint emails it to ${user.email}, and says that you made it.`
               : "Email isn't set up, so send it yourself."}
           </Text>
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               Cancel
@@ -655,7 +659,7 @@ function InvitationRow({
                 Glint keeps only a scrambled copy of each link, so it makes a new one. Links sent before will stop
                 working.
               </Text>
-              {linkError && <Alert color="red">{linkError}</Alert>}
+              {linkError && <Callout kind="error">{linkError}</Callout>}
               <Group justify="flex-end">
                 <Button variant="default" onClick={() => setConfirm(null)}>
                   Cancel
@@ -827,7 +831,7 @@ function InviteDialog({
                 comboboxProps={{ withinPortal: true }}
               />
             )}
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <Callout kind="error">{error}</Callout>}
             <Group justify="flex-end">
               <Button variant="default" onClick={close}>
                 Cancel

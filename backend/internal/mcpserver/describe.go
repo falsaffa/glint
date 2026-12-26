@@ -89,7 +89,8 @@ type schema = map[string]any
 
 // inputSchema describes a message as JSON Schema. It writes nested messages in
 // place, since some AI apps can't follow references, except a filter's value,
-// which filterValueTool describes. No request nests a message in itself.
+// which filterValueTool describes, and leaves out what the server fills in. No
+// request nests a message in itself.
 func (c comments) inputSchema(message protoreflect.MessageDescriptor) schema {
 	return c.describeMessage(message, true)
 }
@@ -99,10 +100,14 @@ func (c comments) messageSchema(message protoreflect.MessageDescriptor) schema {
 	return c.describeMessage(message, false)
 }
 
-func (c comments) describeMessage(message protoreflect.MessageDescriptor, pointToFilterValues bool) schema {
+func (c comments) describeMessage(message protoreflect.MessageDescriptor, input bool) schema {
+	pointToFilterValues := input
 	properties := schema{}
 	for i := range message.Fields().Len() {
 		field := message.Fields().Get(i)
+		if input && serverFills(field) {
+			continue
+		}
 		value := c.valueSchema(field, pointToFilterValues)
 		if field.IsList() {
 			value = schema{"type": "array", "items": value}
@@ -183,6 +188,11 @@ func names(fields protoreflect.FieldDescriptors) string {
 		out = append(out, string(fields.Get(i).Name()))
 	}
 	return strings.Join(out, ", ")
+}
+
+func serverFills(field protoreflect.FieldDescriptor) bool {
+	marked, _ := proto.GetExtension(field.Options(), glintv1.E_ServerFills).(bool)
+	return marked
 }
 
 func isChartConfig(field protoreflect.FieldDescriptor) bool {

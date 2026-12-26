@@ -64,12 +64,13 @@ type Suggestion struct {
 	Answer      string
 	DecidedBy   string // a name, or empty if they're gone, or nobody has decided
 	DecidedAt   *time.Time
+	DecidedApp  string // the AI app it was decided through, or empty
 }
 
 const readSuggestions = `
 	SELECT s.id::text, s.kind, coalesce(s.entry_id::text, ''), coalesce(s.version, 0), s.content,
 		coalesce(e.type, ''), coalesce(e.name, ''), s.reason, s.app, coalesce(s.from_entry_id::text, ''),
-		coalesce(s.suggested_by::text, ''), coalesce(u.name, ''), s.suggested_at, s.status, s.answer, coalesce(d.name, ''), s.decided_at
+		coalesce(s.suggested_by::text, ''), coalesce(u.name, ''), s.suggested_at, s.status, s.answer, coalesce(d.name, ''), s.decided_at, s.decided_app
 	FROM context_suggestions s
 	LEFT JOIN context_entries e ON e.id = s.entry_id
 	LEFT JOIN users u ON u.id = s.suggested_by
@@ -82,7 +83,7 @@ func scanSuggestion(row pgx.CollectableRow) (Suggestion, error) {
 		current Content
 	)
 	if err := row.Scan(&s.ID, &s.Kind, &s.EntryID, &s.Version, &content, &current.Type, &current.Name, &s.Reason, &s.App, &s.FromID,
-		&s.SuggesterID, &s.SuggestedBy, &s.SuggestedAt, &s.Status, &s.Answer, &s.DecidedBy, &s.DecidedAt); err != nil {
+		&s.SuggesterID, &s.SuggestedBy, &s.SuggestedAt, &s.Status, &s.Answer, &s.DecidedBy, &s.DecidedAt, &s.DecidedApp); err != nil {
 		return s, err
 	}
 	if content == nil {
@@ -185,8 +186,8 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 			sug.Kind, sug.EntryID, sug.Version, content, sug.Reason, sug.App, by.ID, sug.FromID).Scan(&id); err != nil {
 			return err
 		}
-		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "removing"}[sug.Kind]
-		toDo := map[SuggestionKind]string{Add: "To add it", Change: "To change it", Remove: "To remove it"}[sug.Kind]
+		what := map[SuggestionKind]string{Add: "adding", Change: "a change to", Remove: "archiving"}[sug.Kind]
+		toDo := map[SuggestionKind]string{Add: "To add it", Change: "To change it", Remove: "To archive it"}[sug.Kind]
 		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTED, aboutEntry(sug.EntryID, name), "", toDo); err != nil {
 			return err
 		}
@@ -201,14 +202,15 @@ func (s *Store) Suggest(ctx context.Context, by notify.Actor, sug Suggestion, na
 
 // Approve does what a suggestion says, with content in place of its own, and
 // tells whoever made it. version is what the entry was when the admin looked,
-// or 0 for a new one. It returns the entry's ID, or none if it was removed.
-func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version int64, content Content, edited bool) (entryID string, err error) {
+// or 0 for a new one. app is the AI app they approved it through, which every
+// admin is told, or empty for the website. It returns the entry's ID.
+func (s *Store) Approve(ctx context.Context, by notify.Actor, app, id string, version int64, content Content, edited bool) (entryID string, err error) {
 	err = s.locked(ctx, func(tx pgx.Tx) error {
 		sug, err := takeOpen(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		as := saving{userID: by.ID, reason: sug.Reason, suggestedBy: sug.SuggesterID, app: sug.App, detail: sug.from()}
+		as := saving{userID: by.ID, actor: by, reason: sug.Reason, suggestedBy: sug.SuggesterID, app: sug.App, approvedApp: app, detail: sug.from()}
 		title, target := "", notify.Target{Kind: notify.Context}
 		switch sug.Kind {
 		case Add:
@@ -229,44 +231,69 @@ func (s *Store) Approve(ctx context.Context, by notify.Actor, id string, version
 			if err := lockVersion(ctx, tx, "", sug.EntryID, version); err != nil {
 				return err
 			}
-			title = "removed " + sug.Name + ", as you suggested"
-			// The suggestion goes with the entry.
-			if err := remove(ctx, tx, by, sug.EntryID, &sug); err != nil {
+			if err := archive(ctx, tx, as, sug.EntryID, &sug); err != nil {
 				return err
 			}
+			entryID = sug.EntryID
+			title, target.ID = "archived "+sug.Name+", as you suggested", entryID
 		}
-		if sug.Kind != Remove {
-			if _, err := tx.Exec(ctx, `
-				UPDATE context_suggestions SET status = 'approved', entry_id = $2, decided_by = $3, decided_at = now() WHERE id = $1`,
-				id, entryID, by.ID); err != nil {
-				return err
-			}
+		if _, err := tx.Exec(ctx, `
+			UPDATE context_suggestions SET status = 'approved', entry_id = $2, decided_by = $3, decided_app = $4, decided_at = now() WHERE id = $1`,
+			id, entryID, by.ID, app); err != nil {
+			return err
 		}
 		var details []string
 		if edited {
 			details = append(details, "With some changes.")
 		}
 		if sug.FromID != "" {
-			if _, err := tx.Exec(ctx, `DELETE FROM context_entries WHERE id = $1 AND owner_id = $2`, sug.FromID, sug.SuggesterID); err != nil {
+			archived, err := archiveShared(ctx, tx, by.ID, sug.SuggesterID, sug.FromID)
+			if err != nil {
 				return err
 			}
-			details = append(details, ownRemoved)
+			if archived {
+				details = append(details, ownRemoved)
+			}
+		}
+		if app != "" {
+			if err := tellAdmins(ctx, tx, by, app, sug, content.Name, edited, target); err != nil {
+				return err
+			}
 		}
 		return notify.One(ctx, tx, by, sug.SuggesterID, notify.Event{Title: by.Name + " " + title, Detail: strings.Join(details, " "), Target: target})
 	})
 	return entryID, err
 }
 
-// Decline turns a suggestion down, and tells whoever made it why.
-func (s *Store) Decline(ctx context.Context, by notify.Actor, id, answer string) error {
+// tellAdmins tells every admin of an approval through an AI app, so that one
+// nobody meant is noticed. That includes whoever approved it. Whoever made the
+// suggestion is told of it as theirs instead.
+func tellAdmins(ctx context.Context, tx pgx.Tx, by notify.Actor, app string, sug Suggestion, name string, edited bool, target notify.Target) error {
+	except := sug.SuggesterID
+	if except == by.ID {
+		except = ""
+	}
+	what := map[SuggestionKind]string{Add: "adding ", Change: "a change to ", Remove: "archiving "}[sug.Kind]
+	detail := sug.from() + "."
+	if edited {
+		detail += " With some changes."
+	}
+	return notify.EveryAdmin(ctx, tx, except, notify.Event{
+		Title: fmt.Sprintf("%s approved %s%s through %s", by.Name, what, name, app), Detail: detail, Target: target,
+	})
+}
+
+// Decline turns a suggestion down, and tells whoever made it why. app is the AI
+// app it was declined through, or empty for the website.
+func (s *Store) Decline(ctx context.Context, by notify.Actor, app, id, answer string) error {
 	return s.locked(ctx, func(tx pgx.Tx) error {
 		sug, err := takeOpen(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-			UPDATE context_suggestions SET status = 'declined', answer = $2, decided_by = $3, decided_at = now() WHERE id = $1`,
-			id, answer, by.ID); err != nil {
+			UPDATE context_suggestions SET status = 'declined', answer = $2, decided_by = $3, decided_app = $4, decided_at = now() WHERE id = $1`,
+			id, answer, by.ID, app); err != nil {
 			return err
 		}
 		if err := record(ctx, tx, glintv1.AuditAction_AUDIT_ACTION_CONTEXT_SUGGESTION_DECLINED, aboutEntry(sug.EntryID, sug.Name), sug.SuggesterID, sug.from()); err != nil {
@@ -331,7 +358,7 @@ func (s *Store) ChartsOn(ctx context.Context, connectionID string, each func(cha
 			FROM dashboard_charts c JOIN dashboards d ON d.id = c.dashboard_id WHERE c.connection_id = $1
 		UNION ALL
 		SELECT 'context', e.id::text, e.name, '', '', c.sql
-			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1 AND e.owner_id IS NULL
+			FROM context_charts c JOIN context_entries e ON e.id = c.entry_id WHERE c.connection_id = $1 AND e.owner_id IS NULL AND e.archived_at IS NULL
 		ORDER BY 1, 4, 3, 2`, connectionID)
 	if err != nil {
 		return err

@@ -19,6 +19,9 @@ extend google.protobuf.FieldOptions {
   // Marks a string that holds a chart config as JSON. MCP tools take and
   // return it as an object, and check it against the published JSON Schema.
   bool chart_config = 50001;
+  // Marks a field that the server fills in and ignores in requests. MCP tools
+  // leave it out of what they take, though their results have it.
+  bool server_fills = 50002;
 }
 
 message McpAccess {
@@ -39,6 +42,9 @@ enum McpPermission {
   MCP_PERMISSION_UNSPECIFIED = 0;
   // Keeping what the user tells the app about their business and themselves.
   MCP_PERMISSION_REMEMBER = 1;
+  // Deciding what the organization's context says for everyone. Only admins can
+  // give it, and it counts only while they're one.
+  MCP_PERMISSION_REVIEW = 2;
 }
 
 enum McpView {

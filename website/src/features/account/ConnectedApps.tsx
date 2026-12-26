@@ -1,10 +1,11 @@
-import { Alert, Badge, Button, Group, Modal, Stack, Table, Text, Title } from '@mantine/core';
+import { Badge, Button, Group, Modal, Stack, Table, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 import { useCallback, useEffect, useState } from 'react';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { ConnectedApp } from '../../gen/glint/v1/app_pb';
 
 function formatDate(t: Timestamp | undefined) {
@@ -17,11 +18,14 @@ function placeOf({ clientId }: ConnectedApp) {
 }
 
 /** What an app may do, in a few words. */
-function may({ canChange, canRemember }: ConnectedApp) {
-  if (canChange && canRemember) {
-    return 'Read, make changes, and remember';
-  }
-  return canChange ? 'Read and make changes' : canRemember ? 'Read and remember' : 'Read';
+function may({ canChange, canRemember, canReview }: ConnectedApp) {
+  const list = [
+    'Read',
+    ...(canChange ? ['make changes'] : []),
+    ...(canRemember ? ['remember'] : []),
+    ...(canReview ? ['review context'] : []),
+  ];
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(list);
 }
 
 /** What it wasn't allowed, which people may not know they left out. */
@@ -80,9 +84,9 @@ export function ConnectedApps({ inDialog = false }: Props) {
         )}
       </Title>
       {problem && (
-        <Alert color="red" title="Nothing changed" withCloseButton onClose={() => setProblem(null)}>
+        <Callout kind="error" title="Nothing changed" withCloseButton onClose={() => setProblem(null)}>
           {problem}
-        </Alert>
+        </Callout>
       )}
       {apps !== null && apps.length === 0 && (
         <Text size="sm" c="dimmed">

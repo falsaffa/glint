@@ -7,4 +7,14 @@ export default tseslint.config(
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
+  {
+    // Callout gives each kind its color and icon: see docs/design-system/callouts.md.
+    ignores: ['src/components/Callout.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: '@mantine/core', importNames: ['Alert'], message: 'Use Callout from src/components/Callout instead.' }] },
+      ],
+    },
+  },
 );

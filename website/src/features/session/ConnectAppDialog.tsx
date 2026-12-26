@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Alert,
   Box,
   Checkbox,
   Code,
@@ -17,10 +16,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { appClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { CheckIcon, DuplicateIcon } from '../../components/icons';
 import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
 import { ConnectedApps } from '../account/ConnectedApps';
 import { claudeCodeCommands, cursorConfig, permissions, reachableFromCloud, type Access } from './appSetup';
+import { useIsAdmin } from './useIsAdmin';
 
 /**
  * The AI apps connected to Glint's MCP server as the user, and how to connect
@@ -29,7 +30,8 @@ import { claudeCodeCommands, cursorConfig, permissions, reachableFromCloud, type
 export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
   const [setup, setSetup] = useState<GetAppSetupResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [access, setAccess] = useState<Access>({ change: false, remember: true });
+  const [access, setAccess] = useState<Access>({ change: false, remember: true, review: false });
+  const isAdmin = useIsAdmin();
 
   useEffect(() => {
     let current = true;
@@ -73,11 +75,19 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
               label="Make changes"
               description="Create, edit, and delete charts, dashboards, and folders. Apps of admins can also add connections. Apps can never change or delete a connection."
             />
+            {isAdmin && (
+              <Checkbox
+                checked={access.review}
+                onChange={(e) => setAccess({ ...access, review: e.currentTarget.checked })}
+                label="Review context for everyone"
+                description="Approve and decline suggestions, and go through missing words. Every connected AI app uses what you approve."
+              />
+            )}
           </Stack>
           <Text size="sm" c="dimmed">
             In every case, query results go to the app and the AI model behind it.
           </Text>
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           {!setup && !error && <Loader size="sm" aria-label="Loading the setup steps" />}
           {setup && <Steps setup={setup} access={access} />}
         </Stack>
@@ -87,17 +97,19 @@ export function ConnectAppDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** What to do on Glint's approval page, where some apps ask for everything whatever they were told. */
-function whatToTick({ change, remember }: Access) {
+function whatToTick({ change, remember, review }: Access) {
   const options = [
     { name: '“Remember what you tell it”', wanted: remember },
     { name: '“Make changes”', wanted: change },
   ];
   const named = (wanted: boolean) => options.filter((o) => o.wanted === wanted).map((o) => o.name);
   const [leave, untick] = [named(true), named(false)];
+  // Glint has this one unticked at first.
   return [
     'Glint opens and asks what to allow.',
     leave.length > 0 && `Leave ${leave.join(' and ')} ticked.`,
     untick.length > 0 && `If it lists ${untick.join(' or ')}, untick it.`,
+    review && 'Tick “Review context for everyone”.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -145,10 +157,10 @@ function Steps({ setup, access }: { setup: GetAppSetupResponse; access: Access }
             <Step n={2}>{approve}</Step>
           </StepList>
         ) : (
-          <Alert color="yellow" title="These apps can’t reach this Glint">
+          <Callout kind="error" title="These apps can’t reach this Glint">
             They connect from the internet, so Glint needs a public HTTPS address. Its address for AI apps is{' '}
             <Code>{setup.mcpUrl}</Code>.
-          </Alert>
+          </Callout>
         )}
       </Tabs.Panel>
       <Tabs.Panel value="other" pt="md">

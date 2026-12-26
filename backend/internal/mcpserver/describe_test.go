@@ -1,9 +1,12 @@
 package mcpserver
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 )
 
 // input is a tool's input schema, as the JSON that AI apps read.
@@ -48,5 +51,28 @@ func TestAToolSaysWhatATimeGrainTakes(t *testing.T) {
 		if !takesGrain(got) && !strings.Contains(got, "as "+filterValueTool+" describes it") {
 			t.Errorf("%s doesn't take a time grain: %s", name, got)
 		}
+	}
+}
+
+// What the server fills in isn't in what tools take, though an app that sends
+// it back, as get_document gave it, isn't refused.
+func TestToolsDontTakeWhatTheServerFills(t *testing.T) {
+	text := input(t, "update_document")
+	if strings.Contains(text, `"target":`) || strings.Contains(text, `"can_query":`) {
+		t.Errorf("update_document takes what the server fills: %s", text)
+	}
+	if !strings.Contains(text, `"target_id":`) || !strings.Contains(text, `"fixed_values":`) {
+		t.Errorf("update_document lost what it does take: %s", text)
+	}
+	charts, err := newChartConfigs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := `{"id":"d","version":1,"input":{"name":"A","blocks":[` +
+		`{"link":{"kind":"LINK_KIND_DOCUMENT","target_id":"e","target":{"state":"LINK_STATE_OPEN","name":"B"}}},` +
+		`{"row":{"figures":[{"chart":{"title":"C","can_query":true}}]}}]}}`
+	var request glintv1.UpdateDocumentRequest
+	if err := parseInput(json.RawMessage(sent), &request, charts); err != nil {
+		t.Errorf("a document sent back as it was read is refused: %v", err)
 	}
 }

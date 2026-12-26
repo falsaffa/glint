@@ -1,8 +1,9 @@
-import { Alert, Button, Group, Modal, NumberInput, Stack, Switch, Text } from '@mantine/core';
+import { Button, Group, Modal, NumberInput, Stack, Switch, Text } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 
 import { auditClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import type { AuditSettings } from '../../gen/glint/v1/audit_pb';
 
 /** What the log keeps, and for how long. */
@@ -88,11 +89,11 @@ export function OptionsDialog({
             w={180}
           />
           {deletes !== null && (
-            <Alert color="yellow" title={`This deletes ${deletes.toLocaleString()} ${deletes === 1n ? 'entry' : 'entries'}`}>
+            <Callout kind="warning" title={`This deletes ${deletes.toLocaleString()} ${deletes === 1n ? 'entry' : 'entries'}`}>
               They’re older than {keepDays} days, and can’t be brought back.
-            </Alert>
+            </Callout>
           )}
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <Callout kind="error">{error}</Callout>}
           <Group justify="space-between">
             <Text size="xs" c="dimmed">
               Other admins are told

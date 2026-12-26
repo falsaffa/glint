@@ -30,7 +30,7 @@ export function tooltipContent(
   colors: string[],
   theme: ChartTheme,
   params: unknown,
-  overlay: Overlay | null = null,
+  overlays: Overlay[] = [],
 ): HTMLElement | string {
   const { x } = chart;
   const isCategory = x.type === 'category';
@@ -66,7 +66,7 @@ export function tooltipContent(
       ...inZones.filter((zone) => zone.label).map((zone) => element('span', `· ${zone.label}`, { color: theme.text })),
     );
     root.append(row);
-    const range = seriesIndex === overlay?.series ? overlay.ranges.get(point.x) : undefined;
+    const range = overlays.find((overlay) => overlay.series === seriesIndex)?.ranges.get(point.x);
     if (range) {
       const amount = amountFormatter(format);
       const text = `Range ${amount(range.low)} to ${amount(range.high)}`;

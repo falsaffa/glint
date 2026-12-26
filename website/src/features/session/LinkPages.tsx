@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Card, Center, Code, Divider, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Button, Card, Center, Code, Divider, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
@@ -11,6 +11,7 @@ import {
   type InvitationInfo,
 } from '../../api/passkeys';
 import { listSignInProviders, signInUrl, type SignInProvider } from '../../api/signIn';
+import { Callout } from '../../components/Callout';
 import { Brand } from '../../design/brand';
 
 // These pages work without a session. They call only /auth/, never the API.
@@ -102,7 +103,7 @@ export function SetupPage() {
   if (isProblem(link)) {
     return (
       <LinkCard title="Set up Glint">
-        <Alert color="orange" title="This setup link doesn't work">
+        <Callout kind="error" title="This setup link doesn't work">
           {link.reason === 'set_up' || link.reason === 'link_used' ? (
             <>Glint is set up already. </>
           ) : (
@@ -111,7 +112,7 @@ export function SetupPage() {
             </>
           )}
           <Anchor href="/">Sign in</Anchor>
-        </Alert>
+        </Callout>
       </LinkCard>
     );
   }
@@ -125,9 +126,9 @@ export function SetupPage() {
     <LinkCard title="Set up Glint">
       <Text>You&apos;ll be its first admin. After this, you invite everyone else.</Text>
       {passkey.problem && (
-        <Alert color="red" title="Glint isn't set up yet">
+        <Callout kind="error" title="Glint isn't set up yet">
           {passkey.problem}
-        </Alert>
+        </Callout>
       )}
       <form onSubmit={submit}>
         <Stack>
@@ -169,9 +170,9 @@ export function SignInLinkPage() {
   if (isProblem(link)) {
     return (
       <LinkCard title="Add a way to sign in">
-        <Alert color="orange" title="This sign-in link doesn't work">
+        <Callout kind="error" title="This sign-in link doesn't work">
           {link.problem} Ask an admin to make a new one. <Anchor href="/">Sign in</Anchor>
-        </Alert>
+        </Callout>
       </LinkCard>
     );
   }
@@ -182,9 +183,9 @@ export function SignInLinkPage() {
         {providers.length > 0 ? ', or link your account below' : ''}. Your other ways to sign in keep working.
       </Text>
       {passkey.problem && (
-        <Alert color="red" title="Nothing was added">
+        <Callout kind="error" title="Nothing was added">
           {passkey.problem}
-        </Alert>
+        </Callout>
       )}
       <Button onClick={() => void passkey.run()} loading={passkey.busy} fullWidth>
         Create a passkey
@@ -229,9 +230,9 @@ export function InvitePage() {
     };
     return (
       <LinkCard title="Join Glint">
-        <Alert color="orange" title={problem.title}>
+        <Callout kind="error" title={problem.title}>
           {problem.message} <Anchor href="/">Sign in</Anchor>
-        </Alert>
+        </Callout>
       </LinkCard>
     );
   }
@@ -244,9 +245,9 @@ export function InvitePage() {
         The invitation is for {link.name}, {link.email}.
       </Text>
       {passkey.problem && (
-        <Alert color="red" title="You haven't joined yet">
+        <Callout kind="error" title="You haven't joined yet">
           {passkey.problem}
-        </Alert>
+        </Callout>
       )}
       <Button onClick={() => void passkey.run()} loading={passkey.busy} fullWidth>
         Create a passkey

@@ -27,7 +27,7 @@ The header has three parts, each with its own job: Glint's name on the left, the
 - **The track lifts as one.** Hovering anywhere on it, reaching it with the keyboard, or opening a menu in it lifts the whole track. Its items only gain a faint tint: they're segments of one control. See [lift](lift.md), one lift at a time.
 - **The header is pill-shaped,** an exception to [corners](corners.md)' rule against pills: the track is a pill, so New is one too, to match.
 - **Home twice.** The mark goes home, as people expect of one, and Home is in the track too, since not everyone does, and so that it can be marked while you're there. In a narrow window only the mark is left, and in a narrower one it's without the name "Glint".
-- **No line until it's needed.** The header's bottom line shows only once the page has scrolled under it. On the home page, the header itself is clear until then, so that the [backdrop](backdrop.md) starts at the top of the window.
+- **Its parts float, without a bar.** The header has no surface or line of its own. At the top of the page its parts sit on the page. Once it has scrolled, each part floats just over it, at the height of something [pressed](lift.md), and hovering raises it from there. The name and the bell, which are bare until then, get the track's surface so they're easy to read. The page shows between the parts, and can be clicked there. The home page's [backdrop](backdrop.md) and the Context page's [glow](glow.md) start at the top of the window.
 
 ## In the code
 

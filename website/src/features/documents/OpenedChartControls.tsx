@@ -1,4 +1,4 @@
-import { Alert, Button, CheckIcon, Group, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
+import { Button, CheckIcon, Group, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
@@ -10,6 +10,7 @@ import { SaveDialog } from '../query/SaveControls';
 import { AddToDocumentDialog } from './AddToDocumentDialog';
 import { cantCopy, documentChartSaved, saveChartToDocument, type Document } from './documentSlice';
 import { chartFromEditor } from './fromEditor';
+import { Callout } from '../../components/Callout';
 
 type Dialog = 'new' | 'gone' | 'document' | { error: string } | null;
 
@@ -157,7 +158,7 @@ export function OpenedChartControls({ document, chartId, connectionId, blocked, 
       {dialog !== null && typeof dialog === 'object' && (
         <Modal opened onClose={close} title="The chart wasn’t saved">
           <Stack>
-            <Alert color="red">{dialog.error}</Alert>
+            <Callout kind="error">{dialog.error}</Callout>
             <Group justify="flex-end">
               <Button onClick={close}>OK</Button>
             </Group>

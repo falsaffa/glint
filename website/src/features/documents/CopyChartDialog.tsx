@@ -1,4 +1,4 @@
-import { Alert, Anchor, Loader, Modal, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
+import { Anchor, Loader, Modal, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 
 import { dashboardClient } from '../../api/clients';
@@ -8,6 +8,7 @@ import { openConfig } from '../dashboards/DashboardBox';
 import { FolderItems } from '../folders/FolderItems';
 import { chartKind } from '../folders/useCharts';
 import { copyOfDashboardChart, copyOfSavedChart, type DocumentChart } from './documentSlice';
+import { Callout } from '../../components/Callout';
 
 /** What kind of chart a config makes, in words. */
 function kindOf(config: string) {
@@ -84,7 +85,7 @@ export function CopyChartDialog({
           The document gets its own copy, with its filters. It won’t change when the original does, and stays if the
           original is deleted. To show a chart as it is now instead, link to it.
         </Text>
-        {failure && <Alert color="red">{failure}</Alert>}
+        {failure && <Callout kind="error">{failure}</Callout>}
         {from === 'chart' ? (
           <FolderItems kind="chart" action="Copy" busy={busy} onChoose={(chart) => void copySaved(chart.id)} />
         ) : dashboard === null ? (

@@ -1,9 +1,10 @@
-import { Alert, Button, Code, CopyButton, Group, Loader, Radio, Stack, Table, Text, Title } from '@mantine/core';
+import { Button, Code, CopyButton, Group, Loader, Radio, Stack, Table, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import type { ImageSettings } from '../../gen/glint/v1/settings_pb';
+import { Callout } from '../../components/Callout';
 
 /** A number of bytes as people say it, such as 12.4 MB. */
 export function bytesInWords(bytes: number): string {
@@ -137,7 +138,7 @@ export function ImagesSettings() {
     return (
       <Stack>
         {heading}
-        {error ? <Alert color="red">{error}</Alert> : <Loader size="sm" aria-label="Loading image settings" />}
+        {error ? <Callout kind="error">{error}</Callout> : <Loader size="sm" aria-label="Loading image settings" />}
       </Stack>
     );
   }
@@ -163,7 +164,7 @@ export function ImagesSettings() {
           ? 'There are no images yet.'
           : `${count === 1 ? '1 image takes' : `${count.toLocaleString()} images take`} ${bytesInWords(Number(settings.bytes))} in the bucket.`}
       </Text>
-      {error && <Alert color="red">{error}</Alert>}
+      {error && <Callout kind="error">{error}</Callout>}
       <Radio.Group
         label="How images travel"
         value={settings.throughGlint ? 'glint' : 'bucket'}
@@ -214,12 +215,12 @@ export function ImagesSettings() {
         </Text>
       </Group>
       {check?.ok && (
-        <Alert color="green" title="The bucket works directly">
+        <Callout kind="success" title="The bucket works directly">
           It took an image from this page, and sent it back.
-        </Alert>
+        </Callout>
       )}
       {check && !check.ok && (
-        <Alert color="red" title="The bucket doesn’t work directly yet">
+        <Callout kind="error" title="The bucket doesn’t work directly yet">
           <Stack gap="xs">
             <Text size="sm">
               {failures[check.failed]} {check.message}
@@ -240,7 +241,7 @@ export function ImagesSettings() {
               )}
             </CopyButton>
           </Stack>
-        </Alert>
+        </Callout>
       )}
     </Stack>
   );

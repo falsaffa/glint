@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package glint.v1;
+
+import "glint/v1/mcp.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
+
+// EmailService is how Admins set up the mail server that Glint's email goes
+// through, in Settings › Email. Changes apply to the next email. It never
+// returns the password.
+service EmailService {
+  // GetEmailSettings returns the settings, if there are any.
+  rpc GetEmailSettings(GetEmailSettingsRequest) returns (GetEmailSettingsResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // UpdateEmailSettings replaces the settings, once the mail server has taken
+  // a test email to the caller sent with them. Otherwise it changes nothing.
+  rpc UpdateEmailSettings(UpdateEmailSettingsRequest) returns (UpdateEmailSettingsResponse) {
+    option (mcp) = {hidden_because: "Every invitation and sign-in link goes through it."};
+  }
+  // SendTestEmail sends the caller an email with the saved settings.
+  rpc SendTestEmail(SendTestEmailRequest) returns (SendTestEmailResponse) {
+    option (mcp) = {hidden_because: "Only people administer Glint."};
+  }
+  // DeleteEmailSettings removes the settings, password included. Glint then
+  // sends no email.
+  rpc DeleteEmailSettings(DeleteEmailSettingsRequest) returns (DeleteEmailSettingsResponse) {
+    option (mcp) = {hidden_because: "Every invitation and sign-in link goes through it."};
+  }
+}
+
+// How Glint's connection to the mail server is encrypted. With either kind,
+// Glint checks the server's certificate.
+enum EmailEncryption {
+  EMAIL_ENCRYPTION_UNSPECIFIED = 0;
+  // Starts without encryption, and turns it on before anything is sent.
+  EMAIL_ENCRYPTION_STARTTLS = 1;
+  // Encrypted from the start.
+  EMAIL_ENCRYPTION_TLS = 2;
+  // Not encrypted, so it can't be used with a username.
+  EMAIL_ENCRYPTION_NONE = 3;
+}
+
+message EmailSettings {
+  // The mail server's host name or IP address.
+  string server = 1;
+  uint32 port = 2;
+  EmailEncryption encryption = 3;
+  // Empty for a server that needs no sign-in.
+  string username = 4;
+  string from_address = 5;
+  string from_name = 6;
+  // Where replies go, or empty for from_address.
+  string reply_to = 7;
+  // When Glint last sent an email with these settings.
+  google.protobuf.Timestamp last_sent_at = 8;
+  // What went wrong with the last email, or empty if it was sent.
+  string problem = 9;
+  google.protobuf.Timestamp problem_at = 10;
+}
+
+message GetEmailSettingsRequest {}
+
+message GetEmailSettingsResponse {
+  // Left out when email isn't set up.
+  EmailSettings settings = 1;
+  // Without settings, whether Glint writes emails to its log instead, for
+  // development.
+  bool logged = 2;
+}
+
+message UpdateEmailSettingsRequest {
+  string server = 1;
+  uint32 port = 2;
+  EmailEncryption encryption = 3;
+  string username = 4;
+  // Leaving it out keeps the saved one, as long as the server, port,
+  // encryption, and username stay the same.
+  optional string password = 5;
+  string from_address = 6;
+  string from_name = 7;
+  string reply_to = 8;
+}
+
+message UpdateEmailSettingsResponse {
+  EmailSettings settings = 1;
+  // Where the test email went.
+  string sent_to = 2;
+}
+
+message SendTestEmailRequest {}
+
+message SendTestEmailResponse {
+  EmailSettings settings = 1;
+  // Where it went.
+  string sent_to = 2;
+}
+
+message DeleteEmailSettingsRequest {}
+
+message DeleteEmailSettingsResponse {}

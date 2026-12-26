@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -25,24 +26,60 @@ func Shown(ctx context.Context, name, config string, result *glintv1.QueryResult
 	out := &glintv1.ShownChart{
 		Name: name, Config: config, Result: result, Colors: colors.ToProto(), Url: link.String(),
 	}
-	if keepsLines(config) {
-		// The choices come from the config, as when the website draws the chart.
-		answer, err := analysis.RunJSON(ctx, AnalysisRequest(config, result))
+	kept := keptLines(config)
+	if len(kept) == 0 {
+		return out, nil
+	}
+	request := AnalysisRequest(config, result)
+	answers := make([]json.RawMessage, len(kept))
+	for i, lines := range kept {
+		// The other choices come from the config, as when the website draws the chart.
+		request.Choices = analysis.Choices{Series: &lines.Series, Group: lines.Group}
+		answer, err := analysis.RunJSON(ctx, request)
 		if err != nil {
 			return nil, err
 		}
-		out.Analysis = string(answer)
+		answers[i] = answer
 	}
+	all, err := json.Marshal(answers)
+	if err != nil {
+		return nil, err
+	}
+	out.Analysis = string(all)
 	return out, nil
 }
 
-// keepsLines is whether a chart shows lines from Analyze.
-func keepsLines(config string) bool {
+// seriesLines are the lines from Analyze that a chart keeps for one series.
+type seriesLines struct {
+	Series      int
+	Group       *string
+	Show        []string
+	Percentiles []float64
+}
+
+// maxKeptLines is the most series that can have lines. The website's config.ts
+// has the same limit, and refuses a chart with more.
+const maxKeptLines = 20
+
+// keptLines lists the lines from Analyze that a chart keeps, for each series
+// that its config has them for, in that order. It's empty if none are drawn.
+func keptLines(config string) []seriesLines {
 	var chart struct {
 		Type     string
-		Analysis *struct{ Show []string }
+		Analysis *struct {
+			seriesLines
+			Others []seriesLines
+		}
 	}
-	return json.Unmarshal([]byte(config), &chart) == nil && chart.Type == "series" && chart.Analysis != nil && len(chart.Analysis.Show) > 0
+	if json.Unmarshal([]byte(config), &chart) != nil || chart.Type != "series" || chart.Analysis == nil {
+		return nil
+	}
+	all := append([]seriesLines{chart.Analysis.seriesLines}, chart.Analysis.Others...)
+	drawn := slices.ContainsFunc(all, func(lines seriesLines) bool { return len(lines.Show) > 0 || len(lines.Percentiles) > 0 })
+	if !drawn || len(all) > maxKeptLines {
+		return nil
+	}
+	return all
 }
 
 // ShowChart runs a saved chart, for an AI app to draw.

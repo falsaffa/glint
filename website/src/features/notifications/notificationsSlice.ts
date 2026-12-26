@@ -11,7 +11,7 @@ import {
 import { sessionEnded, signOut } from '../session/sessionSlice';
 
 export interface NotificationTarget {
-  kind: 'user' | 'group' | 'chart' | 'dashboard' | 'folder' | 'context' | 'suggestion' | 'auditLog';
+  kind: 'user' | 'group' | 'chart' | 'dashboard' | 'folder' | 'context' | 'suggestion' | 'auditLog' | 'email';
   /** Empty if it's gone, such as a group that was deleted, or if there's only one, as for the audit log. */
   id: string;
 }
@@ -59,6 +59,7 @@ const kinds: Partial<Record<NotificationTargetKind, NotificationTarget['kind']>>
   [NotificationTargetKind.CONTEXT]: 'context',
   [NotificationTargetKind.SUGGESTION]: 'suggestion',
   [NotificationTargetKind.AUDIT_LOG]: 'auditLog',
+  [NotificationTargetKind.EMAIL]: 'email',
 };
 
 const fromProto = ({ id, title, detail, target, createdAt, read }: NotificationMessage): Notification => ({

@@ -84,10 +84,60 @@ test('an admin defines a word on the Context page, and AI apps then use it', asy
   await expect(history.getByText('“Fewer words”')).toBeVisible();
   await expect(history.getByText('It was: An order that counts, which is one from the North.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete entry' }).click();
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
   await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+});
+
+test('an archived entry isn’t used by AI apps until it’s restored, and can be deleted for good', async ({ page, request }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true });
+  const word = madeUpWord();
+  const isDefined = async () => {
+    const { found } = JSON.parse((await app.callTool('find_context', { words: [word] })).content[0]!.text) as { found: { not_defined?: boolean }[] };
+    return !found[0]!.not_defined;
+  };
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: word, meaning: 'A customer who left.', everywhere: true };
+  const { entry } = await call<{ entry: { id: string } }>(request, 'ContextService/CreateContext', { input });
+  expect(await isDefined()).toBe(true);
+
+  await page.goto(`/context/${entry.id}`);
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Why' }).fill('Nobody says it');
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  expect(await isDefined()).toBe(false);
+
+  // Its history is still there, and it comes back as it was.
+  const openArchived = async (show = 'organization') => {
+    await page.goto(`/context?show=${show}`);
+    await page.getByRole('button', { name: /^See archived/ }).click();
+    await page.getByRole('table', { name: 'Archived' }).getByRole('link', { name: word }).click();
+  };
+  await openArchived();
+  await expect(page.getByRole('alert')).toContainText('Archived by');
+  await expect(page.getByLabel('History')).toContainText('“Nobody says it”');
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByLabel('History')).toContainText('Restored it');
+  expect(await isDefined()).toBe(true);
+
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await openArchived();
+  await page.getByRole('button', { name: 'Delete for good' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete for good' }).click();
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+
+  // One's own is archived too, when an app forgets it.
+  const saved = await app.callTool('save_context', { input, confirmed: true });
+  const own = (JSON.parse(saved.content[0]!.text) as { entry: { id: string } }).entry;
+  await app.callTool('forget_context', { id: own.id });
+  expect(await isDefined()).toBe(false);
+  await openArchived('mine');
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
 });
 
 test('a metric keeps its own copy of a chart, which everyone can find by its words', async ({
@@ -244,6 +294,18 @@ test('an AI app suggests a change, and an admin sees what it does before approvi
   });
   expect(suggested.isError, suggested.content[0]!.text).toBeFalsy();
   const { url } = JSON.parse(suggested.content[0]!.text) as { url: string };
+  // Another of the admin's apps, which only reads, says what's waiting, and what it would change.
+  const reader = await connectAIApp(request);
+  const { suggestions } = JSON.parse((await reader.callTool('list_suggestions', {})).content[0]!.text) as {
+    suggestions: { id: string; name: string }[];
+  };
+  const { id } = suggestions.find(({ name }) => name === word)!;
+  expect(JSON.parse((await reader.callTool('get_suggestion', { id })).content[0]!.text)).toMatchObject({
+    suggestion: { kind: 'SUGGESTION_KIND_CHANGE', reason: 'The South opened this year.' },
+    input: { meaning: 'An order from the North or the South.' },
+    entry: { entry: { meaning: 'An order from the North.' } },
+    url,
+  });
   // Nothing has changed, though an admin's own app suggested it.
   await page.goto(`/context/${entry.id}`);
   await expect(page.getByText('An order from the North.')).toBeVisible();
@@ -263,6 +325,69 @@ test('an AI app suggests a change, and an admin sees what it does before approvi
   await expect(page.getByLabel('History')).toContainText(/Suggested by .+, through /);
   expect((await app.callTool('get_context', { ids: [entry.id] })).content[0]!.text).toContain("region IN ('North', 'South')");
   await call(request, 'ContextService/DeleteContext', { id: entry.id, version: '2' });
+});
+
+test('an admin reviews suggestions in their AI app, and everyone sees who decided and how', async ({ page, request, browser }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const someone = await editor(browser, request);
+  const word = madeUpWord();
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: word, meaning: 'It pays us.', everywhere: true };
+  const { entry } = await call<{ entry: { id: string } }>(request, 'ContextService/CreateContext', { input });
+
+  // Glint asks an admin whether an app may do this, and nobody allows it by overlooking it.
+  const asks = new URLSearchParams({
+    response_type: 'code',
+    client_id: 'glint-mcp',
+    redirect_uri: 'http://localhost:4199/callback',
+    scope: 'read review',
+    code_challenge: 'A'.repeat(43),
+    code_challenge_method: 'S256',
+  });
+  await page.goto(`/apps/authorize?${asks.toString()}`);
+  await expect(page.getByRole('checkbox', { name: 'Review context for everyone' })).not.toBeChecked();
+  await someone.page.goto(`/apps/authorize?${asks.toString()}`);
+  await expect(someone.page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
+  await expect(someone.page.getByRole('checkbox', { name: 'Review context for everyone' })).toHaveCount(0);
+
+  const suggest = async (change: object) =>
+    (await call<{ id: string }>(someone.request, 'SuggestionService/SuggestContext', { reason: 'Who canceled isn’t one.', ...change })).id;
+  const meaning = 'It pays us, and hasn’t canceled.';
+  const id = await suggest({ id: entry.id, version: '1', input: { ...input, meaning } });
+  const app = await connectAIApp(request, { review: true });
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError, result.content[0]!.text).toBeFalsy();
+    return JSON.parse(result.content[0]!.text) as Record<string, unknown>;
+  };
+  const { suggestions } = (await ask('list_suggestions', {})) as { suggestions: { id: string; name: string }[] };
+  expect(suggestions.find((s) => s.id === id)).toMatchObject({ kind: 'SUGGESTION_KIND_CHANGE', name: word, suggested_by: someone.name });
+  expect(await ask('get_suggestion', { id })).toMatchObject({ input: { meaning }, entry: { entry: { meaning: 'It pays us.' } } });
+
+  // It has to say what it showed the admin.
+  const wrong = await app.callTool('approve_suggestion', { id, version: 1, shown: { kind: 'SUGGESTION_KIND_CHANGE', name: word, meaning: 'It pays us.' } });
+  expect(wrong.isError).toBe(true);
+  await ask('approve_suggestion', { id, version: 1, shown: { kind: 'SUGGESTION_KIND_CHANGE', name: word, meaning } });
+
+  // The admin is told of what was done in their name, and the entry's history has it.
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.getByRole('dialog', { name: 'Notifications' }).getByRole('link', { name: new RegExp(`approved a change to ${word} through`) }).click();
+  await expect(page).toHaveURL(new RegExp(`/context/${entry.id}$`));
+  await expect(page.getByText(meaning)).toBeVisible();
+  await expect(page.getByLabel('History')).toContainText(new RegExp(`Suggested by ${someone.name} · approved by .+, through .+ ·`));
+
+  // Declining gives the reason to whoever suggested it, and approving a removal archives the entry.
+  const other = await suggest({ input: { ...input, name: `${word}s` } });
+  await ask('decline_suggestion', { id: other, name: `${word}s`, reason: 'It’s one word.' });
+  await someone.page.goto(`/context/suggestions/${other}`);
+  await expect(someone.page.getByRole('alert')).toContainText(/Declined.*It’s one word\..*, through /);
+  const removal = await suggest({ id: entry.id, version: '2', remove: true });
+  await ask('approve_suggestion', { id: removal, version: 2, shown: { kind: 'SUGGESTION_KIND_REMOVE', name: word, meaning } });
+  await page.goto(`/context/${entry.id}`);
+  await expect(page.getByText(/^Archived by .+, through /)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
+  await call(request, 'ContextService/DeleteContext', { id: entry.id });
+  await someone.close();
 });
 
 test('an Editor suggests an entry, and is told that it was declined and why', async ({ page, request, browser }) => {
@@ -393,6 +518,44 @@ test('an admin sees a word that AI apps looked up and didn’t find, and defines
   await run('SELECT count(*) FROM orders');
   await expect(hint).toContainText(/^Glint didn’t find the conditions? for .+ in this SQL/);
   await call(request, 'ContextService/DeleteContext', { id, version: '2' });
+});
+
+test('an admin goes through the missing words in their AI app', async ({ page, request }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { remember: true, review: true });
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError, result.content[0]!.text).toBeFalsy();
+    return JSON.parse(result.content[0]!.text) as Record<string, unknown>;
+  };
+  const words = { defined: madeUpWord(), unneeded: madeUpWord() };
+  const missing = async () => {
+    const { words: list = [] } = (await ask('list_missing_context', {})) as { words?: { word: string }[] };
+    return list.map(({ word }) => word).filter((word) => Object.values(words).some((ours) => ours.toLowerCase() === word.toLowerCase()));
+  };
+  await ask('find_context', { words: Object.values(words) });
+  await ask('find_context', { words: Object.values(words) });
+  expect(await missing()).toHaveLength(2);
+  await page.goto('/context?show=missing');
+  const row = (word: string) => page.getByRole('table', { name: 'Missing' }).getByRole('row', { name: word });
+  await expect(row(words.defined)).toBeVisible();
+  await expect(row(words.unneeded)).toBeVisible();
+
+  const input = { type: 'CONTEXT_TYPE_GLOSSARY', name: words.defined, meaning: 'It pays us.', everywhere: true };
+  const { id } = await ask('suggest_context', { input, reason: 'It was looked up, and nobody has defined it.' });
+  const shown = { kind: 'SUGGESTION_KIND_ADD', name: words.defined, meaning: 'It pays us.' };
+  const { entry_id: entryId } = await ask('approve_suggestion', { id, shown });
+  await ask('dismiss_missing_word', { word: words.unneeded });
+  expect(await missing()).toEqual([]);
+
+  await page.goto(`/context/${String(entryId)}`);
+  await expect(page.getByRole('heading', { name: words.defined })).toBeVisible();
+  await page.goto('/context?show=missing');
+  await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
+  await expect(page.getByText(/^Missing \d+$/).or(page.getByText('Missing', { exact: true })).first()).toBeVisible();
+  await expect(row(words.defined)).toHaveCount(0);
+  await expect(row(words.unneeded)).toHaveCount(0);
+  await call(request, 'ContextService/DeleteContext', { id: entryId });
 });
 
 test('the Context page’s light drifts, but keeps still for anyone who asks for less motion', async ({ page }) => {

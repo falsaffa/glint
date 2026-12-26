@@ -43,6 +43,8 @@ enum NotificationTargetKind {
   NOTIFICATION_TARGET_KIND_CONTEXT = 6;
   NOTIFICATION_TARGET_KIND_SUGGESTION = 7;
   NOTIFICATION_TARGET_KIND_AUDIT_LOG = 8;
+  // Settings › Email.
+  NOTIFICATION_TARGET_KIND_EMAIL = 9;
 }
 
 message NotificationTarget {

@@ -1,10 +1,11 @@
-import { Alert, Grid, Loader, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
+import { Grid, Loader, NavLink, ScrollArea, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 
 import { FolderTree } from './FolderTree';
 import { myFolderOf } from './tree';
 import { chartKind, useCharts, type ChartRow } from './useCharts';
 import { useFolders } from './useFolders';
+import { Callout } from '../../components/Callout';
 
 const kindWords = {
   chart: { group: 'Charts', loading: 'Loading charts', none: 'There are no charts in this folder.' },
@@ -39,7 +40,7 @@ export function FolderItems({
   const words = kindWords[kind];
 
   if (items === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader size="sm" aria-label="Loading folders" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader size="sm" aria-label="Loading folders" />;
   }
   return (
     <Grid>
@@ -50,7 +51,7 @@ export function FolderItems({
       </Grid.Col>
       <Grid.Col span={7}>
         <ScrollArea.Autosize mah={360} type="auto">
-          {contents.error && <Alert color="red">{contents.error}</Alert>}
+          {contents.error && <Callout kind="error">{contents.error}</Callout>}
           {pathOnly && (
             <Text size="sm" c="dimmed">
               Only folders inside this one are shared with you.

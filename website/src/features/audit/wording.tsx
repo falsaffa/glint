@@ -162,6 +162,8 @@ const wording: Record<AuditAction, (e: AuditEvent) => Wording> = {
     ),
   }),
   [AuditAction.CONTENT_DELETED]: (e) => ({ says: <>deleted {content(e.target)}</> }),
+  [AuditAction.CONTENT_ARCHIVED]: (e) => ({ says: <>archived {content(e.target)}</> }),
+  [AuditAction.CONTENT_RESTORED]: (e) => ({ says: <>restored {content(e.target)}</> }),
   [AuditAction.CONTENT_OPENED]: (e) => ({ says: <>opened {content(e.target)}</> }),
   [AuditAction.CONTENT_SHARED]: (e) => ({
     says: sharing(e, {

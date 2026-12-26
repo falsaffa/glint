@@ -37,6 +37,25 @@ export function WarningIcon(props: IconProps) {
   );
 }
 
+/** An x in an octagon, for an error. */
+export function ErrorIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8.25 3h7.5L21 8.25v7.5L15.75 21h-7.5L3 15.75v-7.5zM9.25 9.25l5.5 5.5M14.75 9.25l-5.5 5.5" />
+    </Icon>
+  );
+}
+
+/** A check in a circle, for a success. */
+export function SuccessIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx={12} cy={12} r={9} />
+      <path d="M8 12.5l2.75 2.75L16 9.5" />
+    </Icon>
+  );
+}
+
 /** An i in a circle, for an explanation. */
 export function InfoIcon(props: IconProps) {
   return (
@@ -425,6 +444,16 @@ export function HistoryIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5" />
       <path d="M4 4v4.5h4.5M12 8v4.5l3 1.8" />
+    </Icon>
+  );
+}
+
+/** An envelope, for email. */
+export function EmailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x={3} y={5} width={18} height={14} rx={2} />
+      <path d="M3.5 7l8.5 6 8.5-6" />
     </Icon>
   );
 }

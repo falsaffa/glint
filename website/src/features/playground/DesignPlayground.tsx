@@ -1,7 +1,6 @@
 import {
   AccordionChevron,
   ActionIcon,
-  Alert,
   Anchor,
   Badge,
   Box,
@@ -28,6 +27,7 @@ import { Link } from 'react-router';
 
 import { usePictureColors } from '../../charts/form/ChartTypePicker';
 import { chartThemes } from '../../charts/theme';
+import { Callout, type CalloutKind } from '../../components/Callout';
 import { ChartPicture, type PictureType } from '../../components/chartPictures';
 import Markdown from '../../components/Markdown';
 import { Glow } from '../../components/Glow';
@@ -106,13 +106,21 @@ SELECT date_trunc('month', sold_at) AS month, sum(total - refunded) AS revenue F
 1. HTML stays as typed: <b>bold</b>
 2. An image is only a link: ![Floor plan](https://example.com/plan.png)`;
 
-const swatches = ['glint', 'gray', 'red', 'yellow', 'green'] as const;
+const callouts: { kind: CalloutKind; title: string; text: string }[] = [
+  { kind: 'error', title: 'This chart’s query failed', text: 'The column “place” doesn’t exist.' },
+  { kind: 'warning', title: 'This shows only the first 10,000 rows', text: 'The query returns more, so the totals may be wrong.' },
+  { kind: 'info', title: 'Use a read-only database user', text: 'Glint only reads, but a read-only user makes sure of it.' },
+  { kind: 'success', title: 'Glint can connect', text: 'It can read 24 tables.' },
+];
+
+const swatches = ['glint', 'gray', 'red', 'yellow', 'green', 'blue'] as const;
 const swatchUse: Record<(typeof swatches)[number], string> = {
   glint: 'Glint itself: links, the main button, what’s chosen',
   gray: 'Everything ordinary: text, lines, quiet buttons',
   red: 'Removing or deleting, and errors',
   yellow: 'Warnings, and favorites',
   green: 'Success',
+  blue: 'Information',
 };
 
 const typeScale = [
@@ -166,8 +174,9 @@ function Brands() {
   );
 }
 
-/** Color and type: what everything else is drawn with. */
+/** Color, callouts, and type: what everything else is drawn with. */
 function Foundations() {
+  const [closed, setClosed] = useState(false);
   const chartPalette = chartThemes[useComputedColorScheme('light')].palette;
   return (
     <Stack gap={48}>
@@ -214,9 +223,37 @@ function Foundations() {
           </Anchor>
           <Badge>Chosen</Badge>
         </Group>
-        <Alert color="glint" title="Use a read-only database user" maw={520}>
-          Glint only reads, but a read-only user makes sure of it.
-        </Alert>
+      </Section>
+
+      <Section
+        title="Callouts"
+        intro="A box on the page with something to know. There are four, and each has one color and one icon, so it can be told apart without its color."
+      >
+        <SimpleGrid cols={{ base: 1, sm: 2 }} maw={920}>
+          {callouts.map(({ kind, title, text }) => (
+            <Callout key={kind} kind={kind} title={title}>
+              {text}
+            </Callout>
+          ))}
+        </SimpleGrid>
+        <Text size="sm" c="dimmed">
+          Without a title, with less space around it, and one that can be closed:
+        </Text>
+        <Stack gap="xs" maw={520}>
+          <Callout kind="info">Every user is in Everyone, including new ones.</Callout>
+          <Callout kind="warning" p="xs">
+            This chart’s database connection was deleted. Choose a database under Connection to run it.
+          </Callout>
+          {closed ? (
+            <Button variant="default" size="xs" onClick={() => setClosed(false)} style={{ alignSelf: 'flex-start' }}>
+              Show it again
+            </Button>
+          ) : (
+            <Callout kind="error" title="Nothing changed" withCloseButton closeButtonLabel="Dismiss" onClose={() => setClosed(true)}>
+              Someone else changed this group. Open it again to see how it is now.
+            </Callout>
+          )}
+        </Stack>
       </Section>
 
       <Section

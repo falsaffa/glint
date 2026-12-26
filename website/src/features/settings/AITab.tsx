@@ -1,8 +1,9 @@
-import { Alert, Loader, Stack, Switch, Text, Title } from '@mantine/core';
+import { Loader, Stack, Switch, Text, Title } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 import { settingsClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
+import { Callout } from '../../components/Callout';
 import { useAppDispatch } from '../../store';
 import { appsSwitched } from '../session/appsSlice';
 
@@ -36,7 +37,7 @@ export function AITab() {
   }
 
   if (enabled === null) {
-    return error ? <Alert color="red">{error}</Alert> : <Loader aria-label="Loading AI settings" />;
+    return error ? <Callout kind="error">{error}</Callout> : <Loader aria-label="Loading AI settings" />;
   }
   return (
     <Stack maw={560}>
@@ -54,7 +55,7 @@ export function AITab() {
         An app can only do what the person who connected it can, with their role and their access to folders and
         connections. What it reads, query results included, goes to the app and the AI model behind it.
       </Text>
-      {error && <Alert color="red">{error}</Alert>}
+      {error && <Callout kind="error">{error}</Callout>}
     </Stack>
   );
 }

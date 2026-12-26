@@ -2932,7 +2932,7 @@ const file_glint_v1_document_proto_rawDesc = "" +
 	"\x05width\x18\x04 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x05 \x01(\x05R\x06height\x12\x12\n" +
 	"\x04size\x18\x06 \x01(\x03R\x04size\x12\"\n" +
-	"\rnamed_by_file\x18\a \x01(\bR\vnamedByFile\"\xd7\x02\n" +
+	"\rnamed_by_file\x18\a \x01(\bR\vnamedByFile\"\xdd\x02\n" +
 	"\rDocumentChart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -2942,13 +2942,13 @@ const file_glint_v1_document_proto_rawDesc = "" +
 	"\x03sql\x18\x06 \x01(\tR\x03sql\x12\x1c\n" +
 	"\x06config\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12/\n" +
 	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12A\n" +
-	"\ffixed_values\x18\t \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\x12\x1b\n" +
+	"\ffixed_values\x18\t \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\x12!\n" +
 	"\tcan_query\x18\n" +
-	" \x01(\bR\bcanQuery\"\xc0\x01\n" +
+	" \x01(\bB\x04\x90\xb5\x18\x01R\bcanQuery\"\xc6\x01\n" +
 	"\bLinkCard\x12&\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x12.glint.v1.LinkKindR\x04kind\x12\x1b\n" +
-	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x12,\n" +
-	"\x06target\x18\x03 \x01(\v2\x14.glint.v1.LinkTargetR\x06target\x12A\n" +
+	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x122\n" +
+	"\x06target\x18\x03 \x01(\v2\x14.glint.v1.LinkTargetB\x04\x90\xb5\x18\x01R\x06target\x12A\n" +
 	"\ffixed_values\x18\x04 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\"\xa1\x02\n" +
 	"\n" +
 	"LinkTarget\x12)\n" +
