@@ -55,6 +55,9 @@ type request struct {
 	change bool
 	// remember is whether it asks to keep what the person tells it.
 	remember bool
+	// review is whether it asks to review the organization's context, and the
+	// person is an admin, who can let it.
+	review bool
 }
 
 // check checks an app's request. Until the app and its destination are known
@@ -95,8 +98,11 @@ func (s *Service) check(ctx context.Context, in *glintv1.AuthorizationRequest) (
 		client: c, redirect: in.GetRedirectUri(), state: in.GetState(),
 		change:   len(scopes) == 0 || slices.Contains(scopes, ScopeChange),
 		remember: len(scopes) == 0 || slices.Contains(scopes, ScopeRemember),
+		review:   (len(scopes) == 0 || slices.Contains(scopes, ScopeReview)) && isAdmin(ctx),
 	}, nil
 }
+
+func isAdmin(ctx context.Context) bool { return auth.CurrentUser(ctx).Role == auth.RoleAdmin }
 
 func (s *Service) DescribeAuthorization(ctx context.Context, req *connect.Request[glintv1.DescribeAuthorizationRequest]) (*connect.Response[glintv1.DescribeAuthorizationResponse], error) {
 	r, err := s.check(ctx, req.Msg.GetRequest())
@@ -104,7 +110,8 @@ func (s *Service) DescribeAuthorization(ctx context.Context, req *connect.Reques
 		return nil, failed("describe an app's request", err)
 	}
 	return connect.NewResponse(&glintv1.DescribeAuthorizationResponse{
-		AppName: r.client.name, AppAddress: r.client.address(), AsksToChange: r.change, AsksToRemember: r.remember,
+		AppName: r.client.name, AppAddress: r.client.address(),
+		AsksToChange: r.change, AsksToRemember: r.remember, AsksToReview: r.review,
 	}), nil
 }
 
@@ -125,12 +132,16 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 		back.RawQuery = query.Encode()
 		return connect.NewResponse(&glintv1.AuthorizeResponse{RedirectUrl: back.String()}), nil
 	}
-	scopes := []string{ScopeRead}
+	// What it may do is also said in the audit log.
+	scopes, may := []string{ScopeRead}, []string{"read"}
 	if r.change && req.Msg.GetChange() {
-		scopes = append(scopes, ScopeChange)
+		scopes, may = append(scopes, ScopeChange), append(may, "make changes")
 	}
 	if r.remember && req.Msg.GetRemember() {
-		scopes = append(scopes, ScopeRemember)
+		scopes, may = append(scopes, ScopeRemember), append(may, "remember")
+	}
+	if r.review && req.Msg.GetReview() {
+		scopes, may = append(scopes, ScopeReview), append(may, "review context for everyone")
 	}
 	code := newToken()
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -148,13 +159,9 @@ func (s *Service) Authorize(ctx context.Context, req *connect.Request[glintv1.Au
 		if err != nil {
 			return err
 		}
-		allowed := "Can read"
-		if len(scopes) > 1 {
-			allowed = "Can read and make changes"
-		}
 		return audit.Record(ctx, tx, audit.Event{
 			Action: glintv1.AuditAction_AUDIT_ACTION_APP_CONNECTED,
-			Target: audit.Target{Kind: audit.App, ID: r.client.id, Name: r.client.name}, Detail: allowed,
+			Target: audit.Target{Kind: audit.App, ID: r.client.id, Name: r.client.name}, Detail: "Can " + audit.Join(may),
 		})
 	})
 	if err != nil {
@@ -186,6 +193,7 @@ func (s *Service) ListConnectedApps(ctx context.Context, _ *connect.Request[glin
 			return nil, err
 		}
 		app.CanChange, app.CanRemember = slices.Contains(scopes, ScopeChange), slices.Contains(scopes, ScopeRemember)
+		app.CanReview = slices.Contains(scopes, ScopeReview) && isAdmin(ctx)
 		app.ConnectedAt = timestamppb.New(created)
 		if lastUsed != nil {
 			app.LastUsedAt = timestamppb.New(*lastUsed)

@@ -577,15 +577,15 @@ test('an archived entry can only be restored, or deleted for good', async () => 
   api.getContext.mockResolvedValue(opened(customer, isArchived));
   api.listContextVersions.mockResolvedValue({
     versions: [
-      { version: 2n, entry: customer, reason: 'Nobody says it', savedBy: 'Grace', suggestedBy: '', app: '', event: ContextEvent.ARCHIVED },
+      { version: 2n, entry: customer, reason: 'Nobody says it', savedBy: 'Grace', suggestedBy: 'Ben', app: '', approvedApp: 'Claude', event: ContextEvent.ARCHIVED },
       { version: 1n, entry: customer, reason: '', savedBy: 'Grace', suggestedBy: '', app: '', event: 0 },
     ],
   });
   api.restoreContext.mockRejectedValueOnce(new ConnectError('“Customer” is a name of another entry now.', Code.AlreadyExists));
   api.deleteContext.mockResolvedValue({});
   const { router } = await render('/context/e1');
-  expect(await screen.findByText(/^Archived by Grace/)).toBeTruthy();
-  expect(screen.getByLabelText('History').textContent).toMatch(/Archived it“Nobody says it”.*Added it/);
+  expect(await screen.findByText(/^Archived by Grace, through Claude ·/)).toBeTruthy();
+  expect(screen.getByLabelText('History').textContent).toMatch(/Archived it“Nobody says it”Suggested by Ben · approved by Grace, through Claude ·.*Added it/);
   for (const name of ['Archive', 'Suggest archiving']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
@@ -817,4 +817,13 @@ test('admins see everyone’s, and can add one for all but not change it', async
 
   await waitFor(() => router.navigate('/context/p1/edit'));
   expect(await screen.findByText(/only they can change/)).toBeTruthy();
+});
+
+test('a decided suggestion says through which app', async () => {
+  api.countSegment.mockResolvedValue({ matching: 640n, total: 1204n });
+  const decided = { decidedBy: 'Grace', decidedAt: timestampFromMs(0), decidedApp: 'Claude' };
+  api.getSuggestion.mockResolvedValue(suggested({ ...decided, status: SuggestionStatus.DECLINED, answer: 'We say churned.' }));
+  await render('/context/suggestions/s1');
+  expect((await screen.findByText('Declined')).closest('[role=alert]')?.textContent).toMatch(/We say churned\.Grace, through Claude ·/);
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 });

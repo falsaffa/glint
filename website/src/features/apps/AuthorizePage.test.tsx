@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { renderRoutes } from '../../test-utils';
@@ -29,7 +29,7 @@ beforeEach(() => {
   for (const call of Object.values(api)) {
     call.mockReset();
   }
-  api.describeAuthorization.mockResolvedValue({ appName: 'Claude Code', appAddress: 'this computer', asksToChange: true, asksToRemember: true });
+  api.describeAuthorization.mockResolvedValue({ appName: 'Claude Code', appAddress: 'this computer', asksToChange: true, asksToRemember: true, asksToReview: false });
   api.authorize.mockResolvedValue({ redirectUrl: 'http://localhost:4100/callback?code=abc' });
   vi.stubGlobal('location', { ...window.location, assign: api.assign });
 });
@@ -44,7 +44,7 @@ test('says which app asks, and allows it to make changes', async () => {
   expect(screen.getByText(/From this computer/)).toBeTruthy();
   expect(api.describeAuthorization).toHaveBeenCalledWith({ request });
   fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: true, remember: true }));
+  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: true, remember: true, review: false }));
   await waitFor(() => expect(api.assign).toHaveBeenCalledWith('http://localhost:4100/callback?code=abc'));
 });
 
@@ -52,14 +52,30 @@ test('unticking Make changes allows it only to read', async () => {
   renderPage();
   fireEvent.click(await screen.findByRole('checkbox', { name: /Make changes/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: false, remember: true }));
+  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: false, remember: true, review: false }));
 });
 
 test('remembering is allowed at first, and can be unticked', async () => {
   renderPage();
   fireEvent.click(await screen.findByRole('checkbox', { name: /Remember what you tell it/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: true, remember: false }));
+  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: true, remember: false, review: false }));
+});
+
+test('reviewing context for everyone has to be ticked, and only admins are asked', async () => {
+  renderPage();
+  await screen.findByRole('checkbox', { name: /Make changes/ });
+  expect(screen.queryByRole('checkbox', { name: /Review context/ })).toBeNull();
+  cleanup();
+
+  api.describeAuthorization.mockResolvedValue({ appName: 'Claude', appAddress: 'claude.ai', asksToChange: false, asksToRemember: true, asksToReview: true });
+  renderPage();
+  const review = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Review context for everyone' });
+  expect(review.checked).toBe(false);
+  expect(screen.getByText(/Every connected AI app uses what you approve/)).toBeTruthy();
+  fireEvent.click(review);
+  fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: true, change: true, remember: true, review: true }));
 });
 
 test("an app that only reads isn't offered changes, and can be refused", async () => {
@@ -69,7 +85,7 @@ test("an app that only reads isn't offered changes, and can be refused", async (
   expect(screen.queryByRole('checkbox', { name: /Make changes/ })).toBeNull();
   expect(screen.queryByRole('checkbox', { name: /Remember/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: "Don't allow" }));
-  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: false, change: true, remember: true }));
+  await waitFor(() => expect(api.authorize).toHaveBeenCalledWith({ request, allow: false, change: true, remember: true, review: false }));
   expect(api.assign).toHaveBeenCalled();
 });
 

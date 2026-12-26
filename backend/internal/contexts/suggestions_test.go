@@ -370,3 +370,151 @@ func TestAffectedCharts(t *testing.T) {
 		t.Errorf("got %v", names)
 	}
 }
+
+// approveInApp approves as Ada does through an AI app, which says what it showed.
+func (f *fixture) approveInApp(id string, version int64, shown *glintv1.ShownSuggestion, in *glintv1.ContextInput) (string, error) {
+	res, err := f.ApproveSuggestion(auth.WithApp(f.ada, "Claude"), connect.NewRequest(&glintv1.ApproveSuggestionRequest{Id: id, Version: version, Shown: shown, Input: in}))
+	if err != nil {
+		return "", err
+	}
+	return res.Msg.EntryId, nil
+}
+
+// notices counts what someone was told that says this.
+func (f *fixture) notices(ctx context.Context, says string) (count int) {
+	f.t.Helper()
+	list, _, err := notifications.NewStore(f.pool).List(ctx, 0)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	for _, n := range list {
+		if strings.Contains(n.Title, says) {
+			count++
+		}
+	}
+	return count
+}
+
+func TestDecidingInAnApp(t *testing.T) {
+	f := newFixture(t)
+	const add, change, remove = glintv1.SuggestionKind_SUGGESTION_KIND_ADD, glintv1.SuggestionKind_SUGGESTION_KIND_CHANGE, glintv1.SuggestionKind_SUGGESTION_KIND_REMOVE
+	in := word("Churn")
+	in.Meaning = "They left,\nfor good."
+	id := f.mustSuggest(f.ben, &glintv1.SuggestContextRequest{Input: in})
+
+	// Nothing is approved unless the app says what it showed, and it's this one.
+	for name, shown := range map[string]*glintv1.ShownSuggestion{
+		"nothing":         nil,
+		"another kind":    {Kind: change, Name: "Churn", Meaning: in.Meaning},
+		"another name":    {Kind: add, Name: "Customer", Meaning: in.Meaning},
+		"another meaning": {Kind: add, Name: "Churn", Meaning: "They left."},
+	} {
+		_, err := f.approveInApp(id, 0, shown, nil)
+		wantCode(t, err, connect.CodeInvalidArgument, "nothing was approved")
+		if got := f.suggestion(f.ada, id).Suggestion.Status; got != open {
+			t.Errorf("showing %s: %v", name, got)
+		}
+	}
+	_, err := f.approveInApp("00000000-0000-0000-0000-000000000000", 0, nil, nil)
+	wantCode(t, err, connect.CodeNotFound, "")
+
+	// With edits. Spaces and lines don't have to be the same.
+	edited := word("Churn")
+	edited.Meaning = "They left for 30 days."
+	churn, err := f.approveInApp(id, 0, &glintv1.ShownSuggestion{Kind: add, Name: "Churn", Meaning: "They left, for good."}, edited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.get(f.vera, churn).Entry.Meaning; got != "They left for 30 days." {
+		t.Errorf("got %q", got)
+	}
+	if v := f.versions(f.ben, churn)[0]; v.SavedBy != "Ada" || v.ApprovedApp != "Claude" || v.SuggestedBy != "Ben" || v.App != "" || v.SavedAt == nil {
+		t.Errorf("got %v", v)
+	}
+	if s := f.suggestion(f.ben, id).Suggestion; s.DecidedBy != "Ada" || s.DecidedApp != "Claude" || s.DecidedAt == nil {
+		t.Errorf("got %v", s)
+	}
+	// Ada is told of what was done in her name, and Ben of his own.
+	if got := f.told(f.ada); got != "Ada approved adding Churn through Claude: Suggested by Ben. With some changes." {
+		t.Errorf("got %q", got)
+	}
+	if got := f.told(f.ben); got != "Ada added Churn, which you suggested: With some changes." {
+		t.Errorf("got %q", got)
+	}
+	_, err = f.approveInApp(id, 1, &glintv1.ShownSuggestion{Kind: add, Name: "Churn", Meaning: in.Meaning}, nil)
+	wantCode(t, err, connect.CodeFailedPrecondition, "get_suggestion")
+
+	// An admin who isn't Ada is told once: as an admin, or of their own suggestion.
+	if _, err := f.pool.Exec(t.Context(), `UPDATE users SET role = 'admin' WHERE id = $1`, auth.CurrentUser(f.ben).ID); err != nil {
+		t.Fatal(err)
+	}
+	ben := auth.CurrentUser(f.ben)
+	ben.Role = auth.RoleAdmin
+	f.ben = auth.WithUser(t.Context(), ben)
+	id = f.mustSuggest(f.vera, changed(f.get(f.vera, churn), func(in *glintv1.ContextInput) { in.Meaning = "Gone." }))
+	shown := &glintv1.ShownSuggestion{Kind: change, Name: "Churn", Meaning: "Gone."}
+	_, err = f.approveInApp(id, 7, shown, nil)
+	wantCode(t, err, connect.CodeAborted, "ask them again")
+	if _, err := f.approveInApp(id, 1, shown, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []context.Context{f.ada, f.ben} {
+		if n := f.notices(admin, "Ada approved a change to Churn through Claude"); n != 1 {
+			t.Errorf("an admin was told %d times", n)
+		}
+	}
+	if n := f.notices(f.vera, "through Claude"); n != 0 {
+		t.Errorf("Vera was told what admins are, %d times", n)
+	}
+
+	// A removal is approved by what the entry says now.
+	id = f.mustSuggest(f.ben, &glintv1.SuggestContextRequest{Id: churn, Version: 2, Remove: true})
+	_, err = f.approveInApp(id, 2, &glintv1.ShownSuggestion{Kind: remove, Name: "Churn"}, nil)
+	wantCode(t, err, connect.CodeInvalidArgument, "nothing was approved")
+	if _, err := f.approveInApp(id, 2, &glintv1.ShownSuggestion{Kind: remove, Name: "Churn", Meaning: "Gone."}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.versions(f.ada, churn)[0]; v.Event != archived || v.ApprovedApp != "Claude" {
+		t.Errorf("got %v", v)
+	}
+	if n := f.notices(f.ada, "Ada approved archiving Churn through Claude"); n != 1 {
+		t.Errorf("Ada was told %d times", n)
+	}
+	if a, b := f.notices(f.ben, "approved archiving Churn"), f.notices(f.ben, "Ada archived Churn, as you suggested"); a != 0 || b != 1 {
+		t.Errorf("Ben was told %d and %d times", a, b)
+	}
+
+	// Her own suggestion, which she approves in her app, is one she's told of too.
+	adas := auth.WithApp(f.ada, "Claude")
+	id = f.mustSuggest(adas, &glintv1.SuggestContextRequest{Input: word("Trial")})
+	if _, err := f.approveInApp(id, 0, &glintv1.ShownSuggestion{Kind: add, Name: "Trial", Meaning: word("Trial").Meaning}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.notices(f.ada, "Ada approved adding Trial through Claude"); n != 1 {
+		t.Errorf("Ada was told %d times", n)
+	}
+
+	// Declining needs its name, and only whoever suggested it is told.
+	id = f.mustSuggest(f.vera, &glintv1.SuggestContextRequest{Input: word("Whale")})
+	decline := func(name string) error {
+		_, err := f.DeclineSuggestion(adas, connect.NewRequest(&glintv1.DeclineSuggestionRequest{Id: id, Reason: "Nobody says it.", Name: name}))
+		return err
+	}
+	wantCode(t, decline(""), connect.CodeInvalidArgument, "nothing was declined")
+	wantCode(t, decline("Trial"), connect.CodeInvalidArgument, "nothing was declined")
+	if err := decline("Whale"); err != nil {
+		t.Fatal(err)
+	}
+	if s := f.suggestion(f.vera, id).Suggestion; s.Status != declined || s.DecidedApp != "Claude" || s.Answer != "Nobody says it." {
+		t.Errorf("got %v", s)
+	}
+
+	// Approving on the website tells no other admin, as before.
+	id = f.mustSuggest(f.vera, &glintv1.SuggestContextRequest{Input: word("Minnow")})
+	if _, err := f.approve(id, 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.notices(f.ben, "Ada approved adding Minnow"); n != 0 {
+		t.Errorf("Ben was told %d times", n)
+	}
+}

@@ -44,6 +44,9 @@ const (
 	// ScopeRemember lets an app keep what the person tells it, in their own
 	// context, and suggest changes to the organization's.
 	ScopeRemember = "remember"
+	// ScopeReview lets an app decide on suggestions for the organization's
+	// context, as an admin. Without one, a token doesn't have it.
+	ScopeReview = "review"
 )
 
 // MetadataPath is where apps find out how to get access (RFC 8414).
@@ -127,7 +130,7 @@ func (s *Server) metadata(w http.ResponseWriter, _ *http.Request) {
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"scopes_supported":                               []string{ScopeRead, ScopeChange, ScopeRemember},
+		"scopes_supported":                               []string{ScopeRead, ScopeChange, ScopeRemember, ScopeReview},
 		"client_id_metadata_document_supported":          true,
 		"authorization_response_iss_parameter_supported": true,
 	})

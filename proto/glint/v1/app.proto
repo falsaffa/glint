@@ -77,6 +77,9 @@ message DescribeAuthorizationResponse {
   // Whether it asks to keep what the person tells it, in their own context, and
   // to suggest changes to the organization's.
   bool asks_to_remember = 4;
+  // Whether it asks to decide on suggestions for the organization's context, and
+  // the caller is an admin, who can let it.
+  bool asks_to_review = 5;
 }
 
 message AuthorizeRequest {
@@ -87,6 +90,9 @@ message AuthorizeRequest {
   bool change = 3;
   // Whether it may keep what the person tells it, if it asked to.
   bool remember = 4;
+  // Whether it may review the organization's context, if it asked to. Ignored
+  // unless the caller is an admin.
+  bool review = 5;
 }
 
 message AuthorizeResponse {
@@ -108,6 +114,9 @@ message ConnectedApp {
   google.protobuf.Timestamp last_used_at = 6;
   // Whether it may keep what the person tells it.
   bool can_remember = 7;
+  // Whether it may review the organization's context. Only while the caller is
+  // an admin.
+  bool can_review = 8;
 }
 
 message ListConnectedAppsRequest {}

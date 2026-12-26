@@ -202,6 +202,8 @@ type Version struct {
 	// SuggestedBy is whose suggestion it was, if an admin approved someone's.
 	SuggestedBy string
 	App         string
+	// ApprovedApp is the AI app they approved it through, or empty.
+	ApprovedApp string
 	// Event is what it was saved for: "saved", "archived", or "restored".
 	Event string
 }
@@ -213,6 +215,8 @@ type saving struct {
 	actor notify.Actor
 	// suggestedBy is the ID of whoever's suggestion it was, or empty.
 	suggestedBy, app string
+	// approvedApp is the AI app that an admin approved it through, or empty.
+	approvedApp string
 	// detail is more for the audit log, such as whose suggestion it was.
 	detail string
 	// owner and status are for someone's own entry. The organization's have none.
@@ -571,9 +575,9 @@ func write(ctx context.Context, tx pgx.Tx, by saving, id string, version int64, 
 			id, t.ConnectionID, t.Schema, t.Name)
 	}
 	batch.Queue(`
-		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app)
-		VALUES ($1, $2, $3::jsonb, $4, $5, nullif($6, '')::uuid, $7)`,
-		id, version, string(content), by.reason, by.userID, by.suggestedBy, by.app)
+		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app, approved_app)
+		VALUES ($1, $2, $3::jsonb, $4, $5, nullif($6, '')::uuid, $7, $8)`,
+		id, version, string(content), by.reason, by.userID, by.suggestedBy, by.app, by.approvedApp)
 	return tx.SendBatch(ctx, batch).Close()
 }
 
@@ -679,7 +683,7 @@ func (s *Store) Delete(ctx context.Context, by saving, id string) error {
 // Versions returns an entry's history, the latest first.
 func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app, v.event
+		SELECT v.version, v.content, v.reason, coalesce(u.name, ''), v.saved_at, coalesce(o.name, ''), v.app, v.approved_app, v.event
 		FROM context_versions v LEFT JOIN users u ON u.id = v.saved_by LEFT JOIN users o ON o.id = v.suggested_by
 		WHERE v.entry_id = $1 ORDER BY v.version DESC`, id)
 	if err != nil {
@@ -690,7 +694,7 @@ func (s *Store) Versions(ctx context.Context, id string) ([]Version, error) {
 			v       Version
 			content []byte
 		)
-		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt, &v.SuggestedBy, &v.App, &v.Event); err != nil {
+		if err := row.Scan(&v.Number, &content, &v.Reason, &v.SavedBy, &v.SavedAt, &v.SuggestedBy, &v.App, &v.ApprovedApp, &v.Event); err != nil {
 			return v, err
 		}
 		return v, json.Unmarshal(content, &v.Content)

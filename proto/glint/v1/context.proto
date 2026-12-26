@@ -33,11 +33,11 @@ service ContextService {
   }
   // CreateContext adds an entry to the organization's. For admins.
   rpc CreateContext(CreateContextRequest) returns (CreateContextResponse) {
-    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+    option (mcp) = {hidden_because: "AI apps change the organization's entries only with SuggestContext, so that an admin reviews it."};
   }
   // UpdateContext replaces an entry of the organization's. For admins.
   rpc UpdateContext(UpdateContextRequest) returns (UpdateContextResponse) {
-    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+    option (mcp) = {hidden_because: "AI apps change the organization's entries only with SuggestContext, so that an admin reviews it."};
   }
   // ArchiveContext takes an entry out of use, and keeps its history. The
   // organization's are for admins, and someone's own for them.
@@ -47,7 +47,7 @@ service ContextService {
   // RestoreContext puts an archived entry back as it was. The organization's are
   // for admins, and someone's own for them.
   rpc RestoreContext(RestoreContextRequest) returns (RestoreContextResponse) {
-    option (mcp) = {hidden_because: "Every AI app reads the organization's context, so only a person can approve it."};
+    option (mcp) = {hidden_because: "Only a person puts an entry back, on the website, where they see what it says."};
   }
   // DeleteContext deletes an entry for good, and its history. The website asks
   // for it only once an entry is archived. The organization's are for admins,
@@ -419,6 +419,8 @@ message ContextVersion {
   // The AI app it came through. Empty for the website.
   string app = 7;
   ContextEvent event = 8;
+  // The AI app that an admin approved it through. Empty for the website.
+  string approved_app = 9;
 }
 
 message ListContextVersionsResponse {

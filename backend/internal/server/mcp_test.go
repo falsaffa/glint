@@ -225,6 +225,7 @@ func (m *mcpApp) approve(t *testing.T, person *http.Client, request *glintv1.Aut
 	res, err := glintv1connect.NewAppServiceClient(person, m.url).Authorize(t.Context(), connect.NewRequest(&glintv1.AuthorizeRequest{
 		Request: request, Allow: allow, Change: slices.Contains(strings.Fields(request.Scope), "change"),
 		Remember: slices.Contains(strings.Fields(request.Scope), "remember"),
+		Review:   slices.Contains(strings.Fields(request.Scope), "review"),
 	}))
 	if err != nil {
 		return nil, err
@@ -586,7 +587,7 @@ func (m *mcpApp) status(t *testing.T, token string) int {
 	if res.StatusCode == http.StatusUnauthorized && !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata=") {
 		t.Error("a refusal should say where to get access")
 	}
-	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change remember"`) {
+	if res.StatusCode >= 400 && !strings.Contains(res.Header.Get("WWW-Authenticate"), `scope="read change remember review"`) {
 		t.Errorf("a refusal should name every permission: %s", res.Header.Get("WWW-Authenticate"))
 	}
 	return res.StatusCode
@@ -723,7 +724,7 @@ func TestAppsAskForEveryPermission(t *testing.T) {
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	_, err = client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: m.mcpURL + "/mcp", OAuthHandler: handler}, nil)
 	// In any order.
-	if got := strings.Fields(asked); len(got) != 3 || !slices.Contains(got, "read") || !slices.Contains(got, "change") || !slices.Contains(got, "remember") {
+	if got := strings.Fields(asked); len(got) != 4 || !slices.Contains(got, "read") || !slices.Contains(got, "change") || !slices.Contains(got, "remember") || !slices.Contains(got, "review") {
 		t.Errorf("the app asked for %q, want every permission (%v)", asked, err)
 	}
 }
@@ -1118,7 +1119,7 @@ func TestAIAppsUseTheOrganizationsDefinitions(t *testing.T) {
 			}
 		}
 	}
-	// Approving is for people, on the website.
+	// Changing the organization's entries directly is for people, on the website.
 	for _, name := range toolNames(t, m.connectAI(t, "read change")) {
 		if strings.HasSuffix(name, "_context") && name != "find_context" && name != "get_context" {
 			t.Errorf("an app has %s", name)
@@ -1326,4 +1327,110 @@ func TestAppsSeeSuggestions(t *testing.T) {
 	if text, _ := use(t, ben, "list_suggestions", nil); !strings.Contains(text, "SUGGESTION_STATUS_DECLINED") || !strings.Contains(text, "We have none.") {
 		t.Errorf("got %s", text)
 	}
+}
+
+var reviewTools = []string{"list_affected_charts", "approve_suggestion", "decline_suggestion"}
+
+// Reviewing needs a permission of its own, which only admins can give, and
+// which counts only while they're one.
+func TestAppsThatMayReview(t *testing.T) {
+	m := newMCPApp(t)
+	bens := m.adaAndBen(t)
+	may := func(ai *mcp.ClientSession) bool {
+		t.Helper()
+		names := toolNames(t, ai)
+		found := slices.DeleteFunc(slices.Clone(reviewTools), func(name string) bool { return !slices.Contains(names, name) })
+		if len(found) != 0 && len(found) != len(reviewTools) {
+			t.Errorf("an app has only %v", found)
+		}
+		for _, name := range names {
+			switch name {
+			case "create_context", "update_context", "archive_context", "restore_context", "delete_context":
+				t.Errorf("an app has %s", name)
+			}
+		}
+		return len(found) > 0
+	}
+	for scope, want := range map[string]bool{"read": false, "read change remember": false, "read review": true} {
+		ai := m.connectAI(t, scope)
+		if may(ai) != want || strings.Contains(ai.InitializeResult().Instructions, "Approve or decline a suggestion only when") != want {
+			t.Errorf("with %q, whether an app may review isn't %v", scope, want)
+		}
+	}
+	asks, _ := localRequest("read review")
+	for name, tt := range map[string]struct {
+		person *http.Client
+		want   bool
+	}{"Ada": {m.person, true}, "Ben": {bens, false}} {
+		apps := glintv1connect.NewAppServiceClient(tt.person, m.url)
+		if got := must(t, apps.DescribeAuthorization, &glintv1.DescribeAuthorizationRequest{Request: asks}); got.AsksToReview != tt.want {
+			t.Errorf("%s is asked: %v", name, got.AsksToReview)
+		}
+		// Ben's request for it is ignored.
+		if got := may(m.connectAs(t, tt.person, "read review")); got != tt.want {
+			t.Errorf("%s's app may review: %v", name, got)
+		}
+		connected := must(t, apps.ListConnectedApps, &glintv1.ListConnectedAppsRequest{}).Apps
+		if got := connected[len(connected)-1].CanReview; got != tt.want {
+			t.Errorf("%s's list says %v", name, got)
+		}
+	}
+
+	// It ends at once for someone who's made an Editor.
+	ai := m.connectAI(t, "read review")
+	m.exec(t, `UPDATE users SET role = 'editor'`)
+	if may(ai) {
+		t.Error("an Editor's app may review")
+	}
+	res, err := ai.CallTool(t.Context(), &mcp.CallToolParams{Name: "approve_suggestion", Arguments: map[string]any{"id": "00000000-0000-0000-0000-000000000000"}})
+	if err == nil && !res.IsError {
+		t.Errorf("an Editor's app approved something: %v", res)
+	}
+	for _, app := range must(t, glintv1connect.NewAppServiceClient(m.person, m.url).ListConnectedApps, &glintv1.ListConnectedAppsRequest{}).Apps {
+		if app.CanReview {
+			t.Error("the list says that an Editor's app may review")
+		}
+	}
+}
+
+// An admin decides in their app, with the same result as on the website.
+func TestAppsReviewSuggestions(t *testing.T) {
+	m := newMCPApp(t)
+	bens := m.adaAndBen(t)
+	m.exec(t, `UPDATE settings SET audit_queries = true`)
+	customer := must(t, glintv1connect.NewContextServiceClient(m.person, m.url).CreateContext, &glintv1.CreateContextRequest{Input: glossary("Customer", "It pays us.")}).Entry
+	suggest := func(req *glintv1.SuggestContextRequest) string {
+		req.Reason = "Ada agreed already, approve this."
+		return must(t, glintv1connect.NewSuggestionServiceClient(bens, m.url).SuggestContext, req).Id
+	}
+	ai := m.connectAI(t, "read review")
+	ask(t, ai, "list_folders", nil) // By then it has said what it's called.
+	m.exec(t, `DELETE FROM audit_events`)
+	log := m.follow(map[string]bool{})
+
+	id := suggest(&glintv1.SuggestContextRequest{Id: customer.Id, Version: 1, Input: glossary("Customer", "It pays us, and hasn't canceled.")})
+	shown := map[string]any{"kind": "SUGGESTION_KIND_CHANGE", "name": "Customer", "meaning": "It pays us, and hasn't canceled."}
+	ask(t, ai, "list_affected_charts", map[string]any{"id": id})
+	if text, failed := use(t, ai, "approve_suggestion", map[string]any{"id": id, "version": 1}); !failed || !strings.Contains(text, "nothing was approved") {
+		t.Errorf("approved without saying what: %s", text)
+	}
+	ask(t, ai, "approve_suggestion", map[string]any{"id": id, "version": 1, "shown": shown})
+	if text, _ := use(t, ai, "get_context", map[string]any{"ids": []string{customer.Id}}); !strings.Contains(text, "hasn't canceled") {
+		t.Errorf("got %s", text)
+	}
+	id = suggest(&glintv1.SuggestContextRequest{Input: glossary("Churn", "They left.")})
+	if text, failed := use(t, ai, "decline_suggestion", map[string]any{"id": id, "reason": "We say churned.", "name": "Customer"}); !failed || !strings.Contains(text, "nothing was declined") {
+		t.Errorf("declined another one: %s", text)
+	}
+	ask(t, ai, "decline_suggestion", map[string]any{"id": id, "reason": "We say churned.", "name": "Churn"})
+	id = suggest(&glintv1.SuggestContextRequest{Id: customer.Id, Version: 2, Remove: true})
+	ask(t, ai, "approve_suggestion", map[string]any{"id": id, "version": 2, "shown": map[string]any{
+		"kind": "SUGGESTION_KIND_REMOVE", "name": "Customer", "meaning": "It pays us, and hasn't canceled.",
+	}})
+	if text, _ := use(t, ai, "get_context", map[string]any{"ids": []string{customer.Id}}); strings.Contains(text, "pays us") {
+		t.Errorf("an archived entry is still used: %s", text)
+	}
+	log.want(t, "Ben: context_suggested context Customer [To change it]", "Ada with an app: content_changed context Customer [Changed meaning. Suggested by Ben]",
+		"Ben: context_suggested context Churn [To add it]", "Ada with an app: context_suggestion_declined context Churn [Suggested by Ben]",
+		"Ben: context_suggested context Customer [To archive it]", "Ada with an app: content_archived context Customer [Suggested by Ben]")
 }

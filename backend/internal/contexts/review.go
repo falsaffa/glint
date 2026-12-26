@@ -1,10 +1,12 @@
 package contexts
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -35,7 +37,7 @@ func (s Suggestion) toProto(userID string) *glintv1.Suggestion {
 	out := &glintv1.Suggestion{
 		Id: s.ID, Kind: suggestionKinds[s.Kind], Status: suggestionStatuses[s.Status], EntryId: s.EntryID,
 		Type: typeToProto(s.Type), Name: s.Name, Reason: s.Reason, SuggestedBy: s.SuggestedBy, App: s.App,
-		SuggestedAt: timestamppb.New(s.SuggestedAt), Mine: s.SuggesterID == userID, Answer: s.Answer, DecidedBy: s.DecidedBy,
+		SuggestedAt: timestamppb.New(s.SuggestedAt), Mine: s.SuggesterID == userID, Answer: s.Answer, DecidedBy: s.DecidedBy, DecidedApp: s.DecidedApp,
 	}
 	if s.DecidedAt != nil {
 		out.DecidedAt = timestamppb.New(*s.DecidedAt)
@@ -277,7 +279,13 @@ func (s *Service) ApproveSuggestion(ctx context.Context, req *connect.Request[gl
 	content, edited := sug.Content, false
 	switch {
 	case sug.Status != "open":
-		return nil, fail(action, decidedFor(ctx, ErrDecided))
+		return nil, fail(action, forApp(ctx, ErrDecided))
+	case auth.FromApp(ctx):
+		if err := s.wasShown(ctx, sug, req.Msg.Shown); err != nil {
+			return nil, fail(action, err)
+		}
+	}
+	switch {
 	case sug.Kind == Remove && req.Msg.Input != nil:
 		return nil, invalid("This suggestion removes the entry. To change it instead, decline this and edit the entry.")
 	case req.Msg.Input != nil:
@@ -301,18 +309,52 @@ func (s *Service) ApproveSuggestion(ctx context.Context, req *connect.Request[gl
 			}
 		}
 	}
-	id, err := s.Store.Approve(ctx, actor(ctx), sug.ID, req.Msg.Version, content, edited)
+	id, err := s.Store.Approve(ctx, actor(ctx), appOf(ctx), sug.ID, req.Msg.Version, content, edited)
 	if err != nil {
-		return nil, fail(action, decidedFor(ctx, err))
+		return nil, fail(action, forApp(ctx, err))
 	}
 	return connect.NewResponse(&glintv1.ApproveSuggestionResponse{EntryId: id}), nil
 }
 
-// decidedFor says what to do about a suggestion that was decided on, for AI
-// apps, which have no page to reload.
-func decidedFor(ctx context.Context, err error) error {
-	if errors.Is(err, ErrDecided) && auth.FromApp(ctx) {
+// wasShown checks that what an AI app says it showed the user is the
+// suggestion. An app that asks before it runs a tool shows what it sends, so
+// the user reads what they approve there too, and not only an ID.
+func (s *Service) wasShown(ctx context.Context, sug Suggestion, shown *glintv1.ShownSuggestion) error {
+	meaning := sug.Meaning
+	if sug.Kind == Remove {
+		now, err := s.get(ctx, sug.EntryID)
+		if err != nil {
+			return err
+		}
+		meaning = now.Meaning
+	}
+	if shown.GetKind() != suggestionKinds[sug.Kind] || !sameWords(shown.GetName(), sug.Name) || !sameWords(shown.GetMeaning(), meaning) {
+		return invalid("What you sent as shown isn't this suggestion, so nothing was approved. Open it with get_suggestion, show the user its kind, name, and meaning, and send those once they've said to approve it.")
+	}
+	return nil
+}
+
+// sameWords says whether two texts are the same, apart from spaces and lines.
+func sameWords(a, b string) bool { return slices.Equal(strings.Fields(a), strings.Fields(b)) }
+
+// appOf is what to call the AI app that made the request, or empty for the
+// website.
+func appOf(ctx context.Context) string {
+	if !auth.FromApp(ctx) {
+		return ""
+	}
+	return cmp.Or(auth.AppName(ctx), "an AI app")
+}
+
+// forApp says what an AI app should do about a suggestion or entry that isn't
+// as it was, since it has no page to reload.
+func forApp(ctx context.Context, err error) error {
+	switch {
+	case !auth.FromApp(ctx):
+	case errors.Is(err, ErrDecided):
 		return auth.Tell(connect.CodeFailedPrecondition, "This suggestion was decided on or replaced already. Open it again with get_suggestion, and tell the user what became of it.")
+	case errors.Is(err, ErrConflict):
+		return auth.Tell(connect.CodeAborted, "The version isn't what the entry has now, so nothing was approved. Open the suggestion again with get_suggestion, show the user what it would change, and ask them again.")
 	}
 	return err
 }
@@ -332,7 +374,7 @@ func (s *Service) DeclineSuggestion(ctx context.Context, req *connect.Request[gl
 	case uuid.Validate(req.Msg.Id) != nil:
 		err = ErrNoSuggestion
 	default:
-		err = decidedFor(ctx, s.Store.Decline(ctx, actor(ctx), req.Msg.Id, reason))
+		err = s.decline(ctx, req.Msg, reason)
 	}
 	if err != nil {
 		return nil, fail("decline suggestion", err)
@@ -340,10 +382,23 @@ func (s *Service) DeclineSuggestion(ctx context.Context, req *connect.Request[gl
 	return connect.NewResponse(&glintv1.DeclineSuggestionResponse{}), nil
 }
 
+func (s *Service) decline(ctx context.Context, req *glintv1.DeclineSuggestionRequest, reason string) error {
+	if auth.FromApp(ctx) {
+		sug, err := s.suggestion(ctx, req.Id)
+		if err != nil {
+			return err
+		}
+		if !sameWords(req.Name, sug.Name) {
+			return invalid("This suggestion has another name, so nothing was declined. Open it with get_suggestion, and check with the user that it's the one they meant.")
+		}
+	}
+	return forApp(ctx, s.Store.Decline(ctx, actor(ctx), appOf(ctx), req.Id, reason))
+}
+
 func (s *Service) WithdrawSuggestion(ctx context.Context, req *connect.Request[glintv1.WithdrawSuggestionRequest]) (*connect.Response[glintv1.WithdrawSuggestionResponse], error) {
 	err := ErrNoSuggestion
 	if uuid.Validate(req.Msg.Id) == nil {
-		err = decidedFor(ctx, s.Store.Withdraw(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id))
+		err = forApp(ctx, s.Store.Withdraw(ctx, auth.CurrentUser(ctx).ID, req.Msg.Id))
 	}
 	if err != nil {
 		return nil, fail("withdraw suggestion", err)

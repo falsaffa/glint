@@ -530,7 +530,7 @@ func (s *Service) ListContextVersions(ctx context.Context, req *connect.Request[
 		res.Versions = append(res.Versions, &glintv1.ContextVersion{
 			Version: version.Number, Entry: content, Reason: version.Reason,
 			SavedBy: version.SavedBy, SavedAt: timestamppb.New(version.SavedAt),
-			SuggestedBy: version.SuggestedBy, App: version.App, Event: events[version.Event],
+			SuggestedBy: version.SuggestedBy, App: version.App, ApprovedApp: version.ApprovedApp, Event: events[version.Event],
 		})
 	}
 	return connect.NewResponse(res), nil

@@ -1,6 +1,6 @@
 # Review context in AI apps
 
-Status: Being built. Steps 1 and 2, archiving and seeing suggestions, are done
+Status: Being built. Steps 1 to 3 are done: archiving, seeing suggestions, and deciding
 
 ## Goal
 
@@ -236,18 +236,18 @@ Seeing suggestions:
 
 Deciding:
 
-- [ ] An admin's app with `review` approves an addition, a change, and a removal, approves one with edits, and declines one with a reason.
-- [ ] The result is the same as on the website: the entry, its history, what the suggester is told, and the audit log.
-- [ ] Approving is refused if the kind, name, or meaning isn't the suggestion's, if it was decided already, and if the entry changed since. Nothing is saved.
-- [ ] The history, the decided suggestion, and the audit log say who approved it, when, and through which app. The history does with the audit log off too.
-- [ ] Every active admin is told of an approval through an app, whoever approved it included. The suggester is told once.
-- [ ] Creating and changing the organization's entries directly is still hidden.
+- [x] An admin's app with `review` approves an addition, a change, and a removal, approves one with edits, and declines one with a reason.
+- [x] The result is the same as on the website: the entry, its history, what the suggester is told, and the audit log.
+- [x] Approving is refused if the kind, name, or meaning isn't the suggestion's, if it was decided already, and if the entry changed since. Nothing is saved.
+- [x] The history, the decided suggestion, and the audit log say who approved it, when, and through which app. The history does with the audit log off too.
+- [x] Every active admin is told of an approval through an app, whoever approved it included. The suggester is told once.
+- [x] Creating and changing the organization's entries directly is still hidden.
 
 The permission:
 
-- [ ] Only admins see it when they connect an app, and it isn't ticked at first. An Editor's request for it is ignored.
-- [ ] An app without it, or whose user isn't an admin, doesn't have its tools, and calling one fails. Making an admin an Editor counts at once.
-- [ ] The list of connected apps says which have it.
+- [x] Only admins see it when they connect an app, and it isn't ticked at first. An Editor's request for it is ignored.
+- [x] An app without it, or whose user isn't an admin, doesn't have its tools, and calling one fails. Making an admin an Editor counts at once.
+- [x] The list of connected apps says which have it.
 
 Missing words:
 

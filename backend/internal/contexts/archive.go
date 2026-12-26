@@ -50,8 +50,8 @@ func archive(ctx context.Context, tx pgx.Tx, by saving, id string, as *Suggestio
 		return err
 	}
 	rows, err := tx.Query(ctx, `
-		UPDATE context_suggestions SET status = 'declined', answer = 'The entry was archived.', decided_by = $3, decided_at = now()
-		WHERE entry_id = $1 AND status = 'open' AND id::text <> $2 RETURNING coalesce(suggested_by::text, '')`, id, except, by.userID)
+		UPDATE context_suggestions SET status = 'declined', answer = 'The entry was archived.', decided_by = $3, decided_app = $4, decided_at = now()
+		WHERE entry_id = $1 AND status = 'open' AND id::text <> $2 RETURNING coalesce(suggested_by::text, '')`, id, except, by.userID, by.approvedApp)
 	if err != nil {
 		return err
 	}
@@ -102,10 +102,10 @@ func (s *Store) Restore(ctx context.Context, by saving, e Entry) error {
 // the same as in the version before.
 func repeatVersion(ctx context.Context, tx pgx.Tx, by saving, id, event string) error {
 	_, err := tx.Exec(ctx, `
-		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app, event)
-		SELECT v.entry_id, e.version, v.content, $2, $3, nullif($4, '')::uuid, $5, $6
+		INSERT INTO context_versions (entry_id, version, content, reason, saved_by, suggested_by, app, approved_app, event)
+		SELECT v.entry_id, e.version, v.content, $2, $3, nullif($4, '')::uuid, $5, $6, $7
 		FROM context_versions v JOIN context_entries e ON e.id = v.entry_id
-		WHERE e.id = $1 AND v.version = e.version - 1`, id, by.reason, by.userID, by.suggestedBy, by.app, event)
+		WHERE e.id = $1 AND v.version = e.version - 1`, id, by.reason, by.userID, by.suggestedBy, by.app, by.approvedApp, event)
 	return err
 }
 

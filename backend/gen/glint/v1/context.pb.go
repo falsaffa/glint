@@ -2275,8 +2275,10 @@ type ContextVersion struct {
 	// Who suggested it, if an admin approved someone's suggestion.
 	SuggestedBy string `protobuf:"bytes,6,opt,name=suggested_by,json=suggestedBy,proto3" json:"suggested_by,omitempty"`
 	// The AI app it came through. Empty for the website.
-	App           string       `protobuf:"bytes,7,opt,name=app,proto3" json:"app,omitempty"`
-	Event         ContextEvent `protobuf:"varint,8,opt,name=event,proto3,enum=glint.v1.ContextEvent" json:"event,omitempty"`
+	App   string       `protobuf:"bytes,7,opt,name=app,proto3" json:"app,omitempty"`
+	Event ContextEvent `protobuf:"varint,8,opt,name=event,proto3,enum=glint.v1.ContextEvent" json:"event,omitempty"`
+	// The AI app that an admin approved it through. Empty for the website.
+	ApprovedApp   string `protobuf:"bytes,9,opt,name=approved_app,json=approvedApp,proto3" json:"approved_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2365,6 +2367,13 @@ func (x *ContextVersion) GetEvent() ContextEvent {
 		return x.Event
 	}
 	return ContextEvent_CONTEXT_EVENT_UNSPECIFIED
+}
+
+func (x *ContextVersion) GetApprovedApp() string {
+	if x != nil {
+		return x.ApprovedApp
+	}
+	return ""
 }
 
 type ListContextVersionsResponse struct {
@@ -2924,7 +2933,7 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
 	"\x15ForgetContextResponse\",\n" +
 	"\x1aListContextVersionsRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xa5\x02\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xc8\x02\n" +
 	"\x0eContextVersion\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x03R\aversion\x12,\n" +
 	"\x05entry\x18\x02 \x01(\v2\x16.glint.v1.ContextInputR\x05entry\x12\x16\n" +
@@ -2933,7 +2942,8 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\bsaved_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\asavedAt\x12!\n" +
 	"\fsuggested_by\x18\x06 \x01(\tR\vsuggestedBy\x12\x10\n" +
 	"\x03app\x18\a \x01(\tR\x03app\x12,\n" +
-	"\x05event\x18\b \x01(\x0e2\x16.glint.v1.ContextEventR\x05event\"S\n" +
+	"\x05event\x18\b \x01(\x0e2\x16.glint.v1.ContextEventR\x05event\x12!\n" +
+	"\fapproved_app\x18\t \x01(\tR\vapprovedApp\"S\n" +
 	"\x1bListContextVersionsResponse\x124\n" +
 	"\bversions\x18\x01 \x03(\v2\x18.glint.v1.ContextVersionR\bversions\"\x1b\n" +
 	"\x19ListMissingContextRequest\"\xd5\x01\n" +
@@ -2970,16 +2980,16 @@ const file_glint_v1_context_proto_rawDesc = "" +
 	"\fContextEvent\x12\x1d\n" +
 	"\x19CONTEXT_EVENT_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONTEXT_EVENT_ARCHIVED\x10\x01\x12\x1a\n" +
-	"\x16CONTEXT_EVENT_RESTORED\x10\x022\xf8\x0f\n" +
+	"\x16CONTEXT_EVENT_RESTORED\x10\x022\x99\x10\n" +
 	"\x0eContextService\x12R\n" +
 	"\vFindContext\x12\x1c.glint.v1.FindContextRequest\x1a\x1d.glint.v1.FindContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
 	"GetContext\x12\x1b.glint.v1.GetContextRequest\x1a\x1c.glint.v1.GetContextResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\xb0\x01\n" +
-	"\vListContext\x12\x1c.glint.v1.ListContextRequest\x1a\x1d.glint.v1.ListContextResponse\"d\x8a\xb5\x18`\x12^It's for the website's page. AI apps get the names with ListConnections, and look up the rest.\x12\xa7\x01\n" +
-	"\rCreateContext\x12\x1e.glint.v1.CreateContextRequest\x1a\x1f.glint.v1.CreateContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\xa7\x01\n" +
-	"\rUpdateContext\x12\x1e.glint.v1.UpdateContextRequest\x1a\x1f.glint.v1.UpdateContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\xba\x01\n" +
-	"\x0eArchiveContext\x12\x1f.glint.v1.ArchiveContextRequest\x1a .glint.v1.ArchiveContextResponse\"e\x8a\xb5\x18a\x12_AI apps suggest removing the organization's entries, and have ForgetContext for the user's own.\x12\xaa\x01\n" +
-	"\x0eRestoreContext\x12\x1f.glint.v1.RestoreContextRequest\x1a .glint.v1.RestoreContextResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\x95\x01\n" +
+	"\vListContext\x12\x1c.glint.v1.ListContextRequest\x1a\x1d.glint.v1.ListContextResponse\"d\x8a\xb5\x18`\x12^It's for the website's page. AI apps get the names with ListConnections, and look up the rest.\x12\xb8\x01\n" +
+	"\rCreateContext\x12\x1e.glint.v1.CreateContextRequest\x1a\x1f.glint.v1.CreateContextResponse\"f\x8a\xb5\x18b\x12`AI apps change the organization's entries only with SuggestContext, so that an admin reviews it.\x12\xb8\x01\n" +
+	"\rUpdateContext\x12\x1e.glint.v1.UpdateContextRequest\x1a\x1f.glint.v1.UpdateContextResponse\"f\x8a\xb5\x18b\x12`AI apps change the organization's entries only with SuggestContext, so that an admin reviews it.\x12\xba\x01\n" +
+	"\x0eArchiveContext\x12\x1f.glint.v1.ArchiveContextRequest\x1a .glint.v1.ArchiveContextResponse\"e\x8a\xb5\x18a\x12_AI apps suggest removing the organization's entries, and have ForgetContext for the user's own.\x12\xa9\x01\n" +
+	"\x0eRestoreContext\x12\x1f.glint.v1.RestoreContextRequest\x1a .glint.v1.RestoreContextResponse\"T\x8a\xb5\x18P\x12NOnly a person puts an entry back, on the website, where they see what it says.\x12\x95\x01\n" +
 	"\rDeleteContext\x12\x1e.glint.v1.DeleteContextRequest\x1a\x1f.glint.v1.DeleteContextResponse\"C\x8a\xb5\x18?\x12=It can't be undone, so only a person does it, on the website.\x12T\n" +
 	"\vSaveContext\x12\x1c.glint.v1.SaveContextRequest\x1a\x1d.glint.v1.SaveContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12Z\n" +
 	"\rForgetContext\x12\x1e.glint.v1.ForgetContextRequest\x1a\x1f.glint.v1.ForgetContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12\x92\x01\n" +

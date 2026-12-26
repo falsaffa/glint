@@ -160,7 +160,12 @@ export function ContextEntryPage() {
         </Group>
       </Group>
       {archived && (
-        <Archived entry={entry} canChange={canChange} onRestored={() => setRound(round + 1)} />
+        <Archived
+          entry={entry}
+          through={personal ? versions[0]?.app : versions[0]?.approvedApp}
+          canChange={canChange}
+          onRestored={() => setRound(round + 1)}
+        />
       )}
       {canChange && !archived && entry.status === ContextStatus.INFERRED && (
         <Confirm entry={entry} onConfirmed={() => setRound(round + 1)} />
@@ -280,7 +285,7 @@ function History({ versions, personal }: { versions: ContextVersion[]; personal:
     <Stack gap="sm">
       <Title order={4}>History</Title>
       <Timeline bulletSize={14} lineWidth={2} aria-label="History">
-        {versions.map(({ version, entry, reason, savedBy, savedAt, suggestedBy, app, event }, i) => {
+        {versions.map(({ version, entry, reason, savedBy, savedAt, suggestedBy, app, approvedApp, event }, i) => {
           const before = versions[i + 1]?.entry;
           return (
             <Timeline.Item key={String(version)} title={<Text size="sm">{happened[event] ?? changesFrom(before, entry!)}</Text>}>
@@ -294,7 +299,7 @@ function History({ versions, personal }: { versions: ContextVersion[]; personal:
                 {personal
                   ? whose({ suggestedBy: savedBy, app })
                   : suggestedBy || app
-                  ? `Suggested by ${whose({ suggestedBy, app })} · approved by ${savedBy || 'someone who left'}`
+                  ? `Suggested by ${whose({ suggestedBy, app })} · approved by ${whose({ suggestedBy: savedBy || 'someone who left', app: approvedApp })}`
                   : savedBy || 'Someone who left'}{' '}
                 · {writtenDate(savedAt)}
               </Text>
@@ -411,7 +416,15 @@ function SuggestArchivingDialog({ entry, onClose }: { entry: ContextEntry; onClo
 }
 
 /** Says that an entry is out of use, for whoever opens it from a link, and brings it back. */
-function Archived({ entry, canChange, onRestored }: { entry: ContextEntry; canChange: boolean; onRestored: () => void }) {
+interface ArchivedProps {
+  entry: ContextEntry;
+  /** The AI app it was archived through, if any. */
+  through?: string;
+  canChange: boolean;
+  onRestored: () => void;
+}
+
+function Archived({ entry, through = '', canChange, onRestored }: ArchivedProps) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -427,7 +440,7 @@ function Archived({ entry, canChange, onRestored }: { entry: ContextEntry; canCh
     }
   };
   return (
-    <Alert color="gray" title={`Archived by ${entry.archivedBy || 'someone who left'} · ${writtenDate(entry.archivedAt)}`}>
+    <Alert color="gray" title={`Archived by ${whose({ suggestedBy: entry.archivedBy || 'someone who left', app: through })} · ${writtenDate(entry.archivedAt)}`}>
       <Stack gap="sm" align="flex-start">
         <Text size="sm">AI apps don’t use it, and its name is free for another entry. This is what it said.</Text>
         {failure && (

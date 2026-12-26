@@ -280,8 +280,11 @@ type DescribeAuthorizationResponse struct {
 	// Whether it asks to keep what the person tells it, in their own context, and
 	// to suggest changes to the organization's.
 	AsksToRemember bool `protobuf:"varint,4,opt,name=asks_to_remember,json=asksToRemember,proto3" json:"asks_to_remember,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Whether it asks to decide on suggestions for the organization's context, and
+	// the caller is an admin, who can let it.
+	AsksToReview  bool `protobuf:"varint,5,opt,name=asks_to_review,json=asksToReview,proto3" json:"asks_to_review,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DescribeAuthorizationResponse) Reset() {
@@ -342,6 +345,13 @@ func (x *DescribeAuthorizationResponse) GetAsksToRemember() bool {
 	return false
 }
 
+func (x *DescribeAuthorizationResponse) GetAsksToReview() bool {
+	if x != nil {
+		return x.AsksToReview
+	}
+	return false
+}
+
 type AuthorizeRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Request *AuthorizationRequest  `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
@@ -350,7 +360,10 @@ type AuthorizeRequest struct {
 	// Whether it may make changes, if it asked to.
 	Change bool `protobuf:"varint,3,opt,name=change,proto3" json:"change,omitempty"`
 	// Whether it may keep what the person tells it, if it asked to.
-	Remember      bool `protobuf:"varint,4,opt,name=remember,proto3" json:"remember,omitempty"`
+	Remember bool `protobuf:"varint,4,opt,name=remember,proto3" json:"remember,omitempty"`
+	// Whether it may review the organization's context, if it asked to. Ignored
+	// unless the caller is an admin.
+	Review        bool `protobuf:"varint,5,opt,name=review,proto3" json:"review,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -409,6 +422,13 @@ func (x *AuthorizeRequest) GetChange() bool {
 func (x *AuthorizeRequest) GetRemember() bool {
 	if x != nil {
 		return x.Remember
+	}
+	return false
+}
+
+func (x *AuthorizeRequest) GetReview() bool {
+	if x != nil {
+		return x.Review
 	}
 	return false
 }
@@ -472,7 +492,10 @@ type ConnectedApp struct {
 	// Unset if it never used Glint.
 	LastUsedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	// Whether it may keep what the person tells it.
-	CanRemember   bool `protobuf:"varint,7,opt,name=can_remember,json=canRemember,proto3" json:"can_remember,omitempty"`
+	CanRemember bool `protobuf:"varint,7,opt,name=can_remember,json=canRemember,proto3" json:"can_remember,omitempty"`
+	// Whether it may review the organization's context. Only while the caller is
+	// an admin.
+	CanReview     bool `protobuf:"varint,8,opt,name=can_review,json=canReview,proto3" json:"can_review,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -552,6 +575,13 @@ func (x *ConnectedApp) GetLastUsedAt() *timestamppb.Timestamp {
 func (x *ConnectedApp) GetCanRemember() bool {
 	if x != nil {
 		return x.CanRemember
+	}
+	return false
+}
+
+func (x *ConnectedApp) GetCanReview() bool {
+	if x != nil {
+		return x.CanReview
 	}
 	return false
 }
@@ -736,20 +766,22 @@ const file_glint_v1_app_proto_rawDesc = "" +
 	"\x15code_challenge_method\x18\a \x01(\tR\x13codeChallengeMethod\x12\x1a\n" +
 	"\bresource\x18\b \x01(\tR\bresource\"X\n" +
 	"\x1cDescribeAuthorizationRequest\x128\n" +
-	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\"\xab\x01\n" +
+	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\"\xd1\x01\n" +
 	"\x1dDescribeAuthorizationResponse\x12\x19\n" +
 	"\bapp_name\x18\x01 \x01(\tR\aappName\x12\x1f\n" +
 	"\vapp_address\x18\x02 \x01(\tR\n" +
 	"appAddress\x12$\n" +
 	"\x0easks_to_change\x18\x03 \x01(\bR\fasksToChange\x12(\n" +
-	"\x10asks_to_remember\x18\x04 \x01(\bR\x0easksToRemember\"\x96\x01\n" +
+	"\x10asks_to_remember\x18\x04 \x01(\bR\x0easksToRemember\x12$\n" +
+	"\x0easks_to_review\x18\x05 \x01(\bR\fasksToReview\"\xae\x01\n" +
 	"\x10AuthorizeRequest\x128\n" +
 	"\arequest\x18\x01 \x01(\v2\x1e.glint.v1.AuthorizationRequestR\arequest\x12\x14\n" +
 	"\x05allow\x18\x02 \x01(\bR\x05allow\x12\x16\n" +
 	"\x06change\x18\x03 \x01(\bR\x06change\x12\x1a\n" +
-	"\bremember\x18\x04 \x01(\bR\bremember\"6\n" +
+	"\bremember\x18\x04 \x01(\bR\bremember\x12\x16\n" +
+	"\x06review\x18\x05 \x01(\bR\x06review\"6\n" +
 	"\x11AuthorizeResponse\x12!\n" +
-	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\x8e\x02\n" +
+	"\fredirect_url\x18\x01 \x01(\tR\vredirectUrl\"\xad\x02\n" +
 	"\fConnectedApp\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -759,7 +791,9 @@ const file_glint_v1_app_proto_rawDesc = "" +
 	"\fconnected_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x12<\n" +
 	"\flast_used_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12!\n" +
-	"\fcan_remember\x18\a \x01(\bR\vcanRemember\"\x1a\n" +
+	"\fcan_remember\x18\a \x01(\bR\vcanRemember\x12\x1d\n" +
+	"\n" +
+	"can_review\x18\b \x01(\bR\tcanReview\"\x1a\n" +
 	"\x18ListConnectedAppsRequest\"G\n" +
 	"\x19ListConnectedAppsResponse\x12*\n" +
 	"\x04apps\x18\x01 \x03(\v2\x16.glint.v1.ConnectedAppR\x04apps\"&\n" +

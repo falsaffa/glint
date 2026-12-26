@@ -4,14 +4,17 @@ import type { GetAppSetupResponse } from '../../gen/glint/v1/app_pb';
 export interface Access {
   change: boolean;
   remember: boolean;
+  /** Only for admins. */
+  review: boolean;
 }
 
 type Setup = Pick<GetAppSetupResponse, 'mcpUrl' | 'clientId'>;
 
-export const permissions = ({ change, remember }: Access) => [
+export const permissions = ({ change, remember, review }: Access) => [
   'read',
   ...(change ? ['change'] : []),
   ...(remember ? ['remember'] : []),
+  ...(review ? ['review'] : []),
 ];
 
 export function claudeCodeCommands({ mcpUrl, clientId }: Setup, access: Access) {

@@ -84,13 +84,16 @@ func TestToolDescriptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	total := 0
+	total, review := 0, 0
 	for _, tool := range tools {
 		text, err := toJSON(tool.definition)
 		if err != nil {
 			t.Fatal(err)
 		}
 		total += len(text)
+		if tool.scope == scopeReview {
+			review += len(text)
+		}
 		switch tool.definition.Name {
 		case "sync_schema":
 			if want := "Starts a sync in the background. Follow it with get_connection. For admins."; tool.definition.Description != want {
@@ -104,9 +107,10 @@ func TestToolDescriptions(t *testing.T) {
 	// AI apps read every tool before the conversation starts, whichever ones it
 	// goes on to use, so the whole list has to stay small. Raise this only for
 	// something that's worth that to every conversation.
-	t.Logf("%d tools in %d KB", len(tools), total>>10)
-	if total > 88<<10 {
-		t.Errorf("the tools take %d KB to describe", total>>10)
+	// Only admins can have those for reviewing context, and few of their apps do.
+	t.Logf("%d tools in %d KB, %d KB of them to review context", len(tools), total>>10, review>>10)
+	if total-review > 88<<10 || total > 92<<10 {
+		t.Errorf("the tools take %d KB to describe, or %d KB with those to review context", (total-review)>>10, total>>10)
 	}
 }
 
@@ -253,7 +257,7 @@ func TestInstructionsNameRealTools(t *testing.T) {
 	for _, tool := range tools {
 		known[tool.definition.Name] = true
 	}
-	for _, name := range regexp.MustCompile(`[a-z]+_[a-z_]+`).FindAllString(instructions+rememberInstructions+contexts.Guide, -1) {
+	for _, name := range regexp.MustCompile(`[a-z]+_[a-z_]+`).FindAllString(instructions+rememberInstructions+reviewInstructions+contexts.Guide, -1) {
 		if !known[name] {
 			t.Errorf("%s isn't a tool", name)
 		}

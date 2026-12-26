@@ -154,8 +154,10 @@ type Suggestion struct {
 	// Why it was declined.
 	Answer string `protobuf:"bytes,12,opt,name=answer,proto3" json:"answer,omitempty"`
 	// A name, or empty if they're gone, or if nobody has decided.
-	DecidedBy     string                 `protobuf:"bytes,13,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	DecidedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	DecidedBy string                 `protobuf:"bytes,13,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecidedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	// The AI app it was decided through. Empty for the website.
+	DecidedApp    string `protobuf:"bytes,15,opt,name=decided_app,json=decidedApp,proto3" json:"decided_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -286,6 +288,13 @@ func (x *Suggestion) GetDecidedAt() *timestamppb.Timestamp {
 		return x.DecidedAt
 	}
 	return nil
+}
+
+func (x *Suggestion) GetDecidedApp() string {
+	if x != nil {
+		return x.DecidedApp
+	}
+	return ""
 }
 
 type SuggestContextRequest struct {
@@ -885,8 +894,12 @@ type ApproveSuggestionRequest struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// The version of the entry that the admin saw. None for a new one.
 	Version int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
-	// What to save instead of what was suggested. Unset saves that.
-	Input         *ContextInput `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
+	// What to save instead of what was suggested, if the admin asked for changes.
+	// Unset saves that.
+	Input *ContextInput `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
+	// What you showed the user, which has to match the suggestion. AI apps must
+	// send it.
+	Shown         *ShownSuggestion `protobuf:"bytes,4,opt,name=shown,proto3" json:"shown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -942,6 +955,74 @@ func (x *ApproveSuggestionRequest) GetInput() *ContextInput {
 	return nil
 }
 
+func (x *ApproveSuggestionRequest) GetShown() *ShownSuggestion {
+	if x != nil {
+		return x.Shown
+	}
+	return nil
+}
+
+type ShownSuggestion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  SuggestionKind         `protobuf:"varint,1,opt,name=kind,proto3,enum=glint.v1.SuggestionKind" json:"kind,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Word for word as suggested, or for a removal, as the entry says now.
+	Meaning       string `protobuf:"bytes,3,opt,name=meaning,proto3" json:"meaning,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShownSuggestion) Reset() {
+	*x = ShownSuggestion{}
+	mi := &file_glint_v1_suggestion_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShownSuggestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShownSuggestion) ProtoMessage() {}
+
+func (x *ShownSuggestion) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_suggestion_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShownSuggestion.ProtoReflect.Descriptor instead.
+func (*ShownSuggestion) Descriptor() ([]byte, []int) {
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ShownSuggestion) GetKind() SuggestionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return SuggestionKind_SUGGESTION_KIND_UNSPECIFIED
+}
+
+func (x *ShownSuggestion) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ShownSuggestion) GetMeaning() string {
+	if x != nil {
+		return x.Meaning
+	}
+	return ""
+}
+
 type ApproveSuggestionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The entry, which is archived if the suggestion was to remove it.
@@ -952,7 +1033,7 @@ type ApproveSuggestionResponse struct {
 
 func (x *ApproveSuggestionResponse) Reset() {
 	*x = ApproveSuggestionResponse{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[11]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -964,7 +1045,7 @@ func (x *ApproveSuggestionResponse) String() string {
 func (*ApproveSuggestionResponse) ProtoMessage() {}
 
 func (x *ApproveSuggestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[11]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -977,7 +1058,7 @@ func (x *ApproveSuggestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveSuggestionResponse.ProtoReflect.Descriptor instead.
 func (*ApproveSuggestionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{11}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ApproveSuggestionResponse) GetEntryId() string {
@@ -988,16 +1069,19 @@ func (x *ApproveSuggestionResponse) GetEntryId() string {
 }
 
 type DeclineSuggestionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The user's.
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The suggestion's, so that it's the one the user meant. AI apps must send it.
+	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeclineSuggestionRequest) Reset() {
 	*x = DeclineSuggestionRequest{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[12]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +1093,7 @@ func (x *DeclineSuggestionRequest) String() string {
 func (*DeclineSuggestionRequest) ProtoMessage() {}
 
 func (x *DeclineSuggestionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[12]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +1106,7 @@ func (x *DeclineSuggestionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineSuggestionRequest.ProtoReflect.Descriptor instead.
 func (*DeclineSuggestionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{12}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeclineSuggestionRequest) GetId() string {
@@ -1039,6 +1123,13 @@ func (x *DeclineSuggestionRequest) GetReason() string {
 	return ""
 }
 
+func (x *DeclineSuggestionRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type DeclineSuggestionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1047,7 +1138,7 @@ type DeclineSuggestionResponse struct {
 
 func (x *DeclineSuggestionResponse) Reset() {
 	*x = DeclineSuggestionResponse{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[13]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1059,7 +1150,7 @@ func (x *DeclineSuggestionResponse) String() string {
 func (*DeclineSuggestionResponse) ProtoMessage() {}
 
 func (x *DeclineSuggestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[13]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1072,7 +1163,7 @@ func (x *DeclineSuggestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineSuggestionResponse.ProtoReflect.Descriptor instead.
 func (*DeclineSuggestionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{13}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{14}
 }
 
 type WithdrawSuggestionRequest struct {
@@ -1084,7 +1175,7 @@ type WithdrawSuggestionRequest struct {
 
 func (x *WithdrawSuggestionRequest) Reset() {
 	*x = WithdrawSuggestionRequest{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[14]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1187,7 @@ func (x *WithdrawSuggestionRequest) String() string {
 func (*WithdrawSuggestionRequest) ProtoMessage() {}
 
 func (x *WithdrawSuggestionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[14]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1200,7 @@ func (x *WithdrawSuggestionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawSuggestionRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawSuggestionRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{14}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WithdrawSuggestionRequest) GetId() string {
@@ -1127,7 +1218,7 @@ type WithdrawSuggestionResponse struct {
 
 func (x *WithdrawSuggestionResponse) Reset() {
 	*x = WithdrawSuggestionResponse{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[15]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1230,7 @@ func (x *WithdrawSuggestionResponse) String() string {
 func (*WithdrawSuggestionResponse) ProtoMessage() {}
 
 func (x *WithdrawSuggestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[15]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1243,7 @@ func (x *WithdrawSuggestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawSuggestionResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawSuggestionResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{15}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{16}
 }
 
 type GetContextGuideRequest struct {
@@ -1163,7 +1254,7 @@ type GetContextGuideRequest struct {
 
 func (x *GetContextGuideRequest) Reset() {
 	*x = GetContextGuideRequest{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[16]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +1266,7 @@ func (x *GetContextGuideRequest) String() string {
 func (*GetContextGuideRequest) ProtoMessage() {}
 
 func (x *GetContextGuideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[16]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +1279,7 @@ func (x *GetContextGuideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContextGuideRequest.ProtoReflect.Descriptor instead.
 func (*GetContextGuideRequest) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{16}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{17}
 }
 
 type GetContextGuideResponse struct {
@@ -1200,7 +1291,7 @@ type GetContextGuideResponse struct {
 
 func (x *GetContextGuideResponse) Reset() {
 	*x = GetContextGuideResponse{}
-	mi := &file_glint_v1_suggestion_proto_msgTypes[17]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1212,7 +1303,7 @@ func (x *GetContextGuideResponse) String() string {
 func (*GetContextGuideResponse) ProtoMessage() {}
 
 func (x *GetContextGuideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_suggestion_proto_msgTypes[17]
+	mi := &file_glint_v1_suggestion_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,7 +1316,7 @@ func (x *GetContextGuideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContextGuideResponse.ProtoReflect.Descriptor instead.
 func (*GetContextGuideResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{17}
+	return file_glint_v1_suggestion_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetContextGuideResponse) GetGuide() string {
@@ -1239,7 +1330,7 @@ var File_glint_v1_suggestion_proto protoreflect.FileDescriptor
 
 const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/suggestion.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xea\x03\n" +
+	"\x19glint/v1/suggestion.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8b\x04\n" +
 	"\n" +
 	"Suggestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
@@ -1258,7 +1349,9 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\n" +
 	"decided_by\x18\r \x01(\tR\tdecidedBy\x129\n" +
 	"\n" +
-	"decided_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\"\xb8\x01\n" +
+	"decided_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12\x1f\n" +
+	"\vdecided_app\x18\x0f \x01(\tR\n" +
+	"decidedApp\"\xb8\x01\n" +
 	"\x15SuggestContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12,\n" +
@@ -1298,16 +1391,22 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"context_id\x18\x03 \x01(\tH\x00R\tcontextId\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1c\n" +
 	"\tdashboard\x18\x05 \x01(\tR\tdashboardB\a\n" +
-	"\x05where\"r\n" +
+	"\x05where\"\xa3\x01\n" +
 	"\x18ApproveSuggestionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12,\n" +
-	"\x05input\x18\x03 \x01(\v2\x16.glint.v1.ContextInputR\x05input\"6\n" +
+	"\x05input\x18\x03 \x01(\v2\x16.glint.v1.ContextInputR\x05input\x12/\n" +
+	"\x05shown\x18\x04 \x01(\v2\x19.glint.v1.ShownSuggestionR\x05shown\"m\n" +
+	"\x0fShownSuggestion\x12,\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x18.glint.v1.SuggestionKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\ameaning\x18\x03 \x01(\tR\ameaning\"6\n" +
 	"\x19ApproveSuggestionResponse\x12\x19\n" +
-	"\bentry_id\x18\x01 \x01(\tR\aentryId\"B\n" +
+	"\bentry_id\x18\x01 \x01(\tR\aentryId\"V\n" +
 	"\x18DeclineSuggestionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x1b\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\x1b\n" +
 	"\x19DeclineSuggestionResponse\"+\n" +
 	"\x19WithdrawSuggestionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1c\n" +
@@ -1325,14 +1424,14 @@ const file_glint_v1_suggestion_proto_rawDesc = "" +
 	"\x16SUGGESTION_STATUS_OPEN\x10\x01\x12\x1e\n" +
 	"\x1aSUGGESTION_STATUS_APPROVED\x10\x02\x12\x1e\n" +
 	"\x1aSUGGESTION_STATUS_DECLINED\x10\x03\x12\x1f\n" +
-	"\x1bSUGGESTION_STATUS_WITHDRAWN\x10\x042\xfd\a\n" +
+	"\x1bSUGGESTION_STATUS_WITHDRAWN\x10\x042\xcd\x06\n" +
 	"\x11SuggestionService\x12]\n" +
 	"\x0eSuggestContext\x12\x1f.glint.v1.SuggestContextRequest\x1a .glint.v1.SuggestContextResponse\"\b\x8a\xb5\x18\x04 \x01\b\x02\x12^\n" +
 	"\x0fListSuggestions\x12 .glint.v1.ListSuggestionsRequest\x1a!.glint.v1.ListSuggestionsResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12X\n" +
-	"\rGetSuggestion\x12\x1e.glint.v1.GetSuggestionRequest\x1a\x1f.glint.v1.GetSuggestionResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12\x9c\x01\n" +
-	"\x12ListAffectedCharts\x12#.glint.v1.ListAffectedChartsRequest\x1a$.glint.v1.ListAffectedChartsResponse\";\x8a\xb5\x187\x125It's for reviewing suggestions, which only people do.\x12\xb3\x01\n" +
-	"\x11ApproveSuggestion\x12\".glint.v1.ApproveSuggestionRequest\x1a#.glint.v1.ApproveSuggestionResponse\"U\x8a\xb5\x18Q\x12OEvery AI app reads the organization's context, so only a person can approve it.\x12\x93\x01\n" +
-	"\x11DeclineSuggestion\x12\".glint.v1.DeclineSuggestionRequest\x1a#.glint.v1.DeclineSuggestionResponse\"5\x8a\xb5\x181\x12/Only people review suggestions, on the website.\x12i\n" +
+	"\rGetSuggestion\x12\x1e.glint.v1.GetSuggestionRequest\x1a\x1f.glint.v1.GetSuggestionResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12i\n" +
+	"\x12ListAffectedCharts\x12#.glint.v1.ListAffectedChartsRequest\x1a$.glint.v1.ListAffectedChartsResponse\"\b\x8a\xb5\x18\x04 \x02\b\x01\x12f\n" +
+	"\x11ApproveSuggestion\x12\".glint.v1.ApproveSuggestionRequest\x1a#.glint.v1.ApproveSuggestionResponse\"\b\x8a\xb5\x18\x04 \x02\b\x03\x12f\n" +
+	"\x11DeclineSuggestion\x12\".glint.v1.DeclineSuggestionRequest\x1a#.glint.v1.DeclineSuggestionResponse\"\b\x8a\xb5\x18\x04 \x02\b\x03\x12i\n" +
 	"\x12WithdrawSuggestion\x12#.glint.v1.WithdrawSuggestionRequest\x1a$.glint.v1.WithdrawSuggestionResponse\"\b\x8a\xb5\x18\x04 \x01\b\x03\x12y\n" +
 	"\x0fGetContextGuide\x12 .glint.v1.GetContextGuideRequest\x1a!.glint.v1.GetContextGuideResponse\"!\x8a\xb5\x18\x1d\x12\x1bAI apps get it as a prompt.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
@@ -1349,7 +1448,7 @@ func file_glint_v1_suggestion_proto_rawDescGZIP() []byte {
 }
 
 var file_glint_v1_suggestion_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_glint_v1_suggestion_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_glint_v1_suggestion_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_glint_v1_suggestion_proto_goTypes = []any{
 	(SuggestionKind)(0),                // 0: glint.v1.SuggestionKind
 	(SuggestionStatus)(0),              // 1: glint.v1.SuggestionStatus
@@ -1364,54 +1463,57 @@ var file_glint_v1_suggestion_proto_goTypes = []any{
 	(*ListAffectedChartsResponse)(nil), // 10: glint.v1.ListAffectedChartsResponse
 	(*AffectedChart)(nil),              // 11: glint.v1.AffectedChart
 	(*ApproveSuggestionRequest)(nil),   // 12: glint.v1.ApproveSuggestionRequest
-	(*ApproveSuggestionResponse)(nil),  // 13: glint.v1.ApproveSuggestionResponse
-	(*DeclineSuggestionRequest)(nil),   // 14: glint.v1.DeclineSuggestionRequest
-	(*DeclineSuggestionResponse)(nil),  // 15: glint.v1.DeclineSuggestionResponse
-	(*WithdrawSuggestionRequest)(nil),  // 16: glint.v1.WithdrawSuggestionRequest
-	(*WithdrawSuggestionResponse)(nil), // 17: glint.v1.WithdrawSuggestionResponse
-	(*GetContextGuideRequest)(nil),     // 18: glint.v1.GetContextGuideRequest
-	(*GetContextGuideResponse)(nil),    // 19: glint.v1.GetContextGuideResponse
-	(ContextType)(0),                   // 20: glint.v1.ContextType
-	(*timestamppb.Timestamp)(nil),      // 21: google.protobuf.Timestamp
-	(*ContextInput)(nil),               // 22: glint.v1.ContextInput
-	(*ContextEntry)(nil),               // 23: glint.v1.ContextEntry
-	(*ContextConnection)(nil),          // 24: glint.v1.ContextConnection
+	(*ShownSuggestion)(nil),            // 13: glint.v1.ShownSuggestion
+	(*ApproveSuggestionResponse)(nil),  // 14: glint.v1.ApproveSuggestionResponse
+	(*DeclineSuggestionRequest)(nil),   // 15: glint.v1.DeclineSuggestionRequest
+	(*DeclineSuggestionResponse)(nil),  // 16: glint.v1.DeclineSuggestionResponse
+	(*WithdrawSuggestionRequest)(nil),  // 17: glint.v1.WithdrawSuggestionRequest
+	(*WithdrawSuggestionResponse)(nil), // 18: glint.v1.WithdrawSuggestionResponse
+	(*GetContextGuideRequest)(nil),     // 19: glint.v1.GetContextGuideRequest
+	(*GetContextGuideResponse)(nil),    // 20: glint.v1.GetContextGuideResponse
+	(ContextType)(0),                   // 21: glint.v1.ContextType
+	(*timestamppb.Timestamp)(nil),      // 22: google.protobuf.Timestamp
+	(*ContextInput)(nil),               // 23: glint.v1.ContextInput
+	(*ContextEntry)(nil),               // 24: glint.v1.ContextEntry
+	(*ContextConnection)(nil),          // 25: glint.v1.ContextConnection
 }
 var file_glint_v1_suggestion_proto_depIdxs = []int32{
 	0,  // 0: glint.v1.Suggestion.kind:type_name -> glint.v1.SuggestionKind
 	1,  // 1: glint.v1.Suggestion.status:type_name -> glint.v1.SuggestionStatus
-	20, // 2: glint.v1.Suggestion.type:type_name -> glint.v1.ContextType
-	21, // 3: glint.v1.Suggestion.suggested_at:type_name -> google.protobuf.Timestamp
-	21, // 4: glint.v1.Suggestion.decided_at:type_name -> google.protobuf.Timestamp
-	22, // 5: glint.v1.SuggestContextRequest.input:type_name -> glint.v1.ContextInput
+	21, // 2: glint.v1.Suggestion.type:type_name -> glint.v1.ContextType
+	22, // 3: glint.v1.Suggestion.suggested_at:type_name -> google.protobuf.Timestamp
+	22, // 4: glint.v1.Suggestion.decided_at:type_name -> google.protobuf.Timestamp
+	23, // 5: glint.v1.SuggestContextRequest.input:type_name -> glint.v1.ContextInput
 	2,  // 6: glint.v1.ListSuggestionsResponse.suggestions:type_name -> glint.v1.Suggestion
 	2,  // 7: glint.v1.GetSuggestionResponse.suggestion:type_name -> glint.v1.Suggestion
-	22, // 8: glint.v1.GetSuggestionResponse.input:type_name -> glint.v1.ContextInput
-	23, // 9: glint.v1.GetSuggestionResponse.entry:type_name -> glint.v1.ContextEntry
-	24, // 10: glint.v1.GetSuggestionResponse.connections:type_name -> glint.v1.ContextConnection
+	23, // 8: glint.v1.GetSuggestionResponse.input:type_name -> glint.v1.ContextInput
+	24, // 9: glint.v1.GetSuggestionResponse.entry:type_name -> glint.v1.ContextEntry
+	25, // 10: glint.v1.GetSuggestionResponse.connections:type_name -> glint.v1.ContextConnection
 	11, // 11: glint.v1.ListAffectedChartsResponse.charts:type_name -> glint.v1.AffectedChart
-	22, // 12: glint.v1.ApproveSuggestionRequest.input:type_name -> glint.v1.ContextInput
-	3,  // 13: glint.v1.SuggestionService.SuggestContext:input_type -> glint.v1.SuggestContextRequest
-	5,  // 14: glint.v1.SuggestionService.ListSuggestions:input_type -> glint.v1.ListSuggestionsRequest
-	7,  // 15: glint.v1.SuggestionService.GetSuggestion:input_type -> glint.v1.GetSuggestionRequest
-	9,  // 16: glint.v1.SuggestionService.ListAffectedCharts:input_type -> glint.v1.ListAffectedChartsRequest
-	12, // 17: glint.v1.SuggestionService.ApproveSuggestion:input_type -> glint.v1.ApproveSuggestionRequest
-	14, // 18: glint.v1.SuggestionService.DeclineSuggestion:input_type -> glint.v1.DeclineSuggestionRequest
-	16, // 19: glint.v1.SuggestionService.WithdrawSuggestion:input_type -> glint.v1.WithdrawSuggestionRequest
-	18, // 20: glint.v1.SuggestionService.GetContextGuide:input_type -> glint.v1.GetContextGuideRequest
-	4,  // 21: glint.v1.SuggestionService.SuggestContext:output_type -> glint.v1.SuggestContextResponse
-	6,  // 22: glint.v1.SuggestionService.ListSuggestions:output_type -> glint.v1.ListSuggestionsResponse
-	8,  // 23: glint.v1.SuggestionService.GetSuggestion:output_type -> glint.v1.GetSuggestionResponse
-	10, // 24: glint.v1.SuggestionService.ListAffectedCharts:output_type -> glint.v1.ListAffectedChartsResponse
-	13, // 25: glint.v1.SuggestionService.ApproveSuggestion:output_type -> glint.v1.ApproveSuggestionResponse
-	15, // 26: glint.v1.SuggestionService.DeclineSuggestion:output_type -> glint.v1.DeclineSuggestionResponse
-	17, // 27: glint.v1.SuggestionService.WithdrawSuggestion:output_type -> glint.v1.WithdrawSuggestionResponse
-	19, // 28: glint.v1.SuggestionService.GetContextGuide:output_type -> glint.v1.GetContextGuideResponse
-	21, // [21:29] is the sub-list for method output_type
-	13, // [13:21] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	23, // 12: glint.v1.ApproveSuggestionRequest.input:type_name -> glint.v1.ContextInput
+	13, // 13: glint.v1.ApproveSuggestionRequest.shown:type_name -> glint.v1.ShownSuggestion
+	0,  // 14: glint.v1.ShownSuggestion.kind:type_name -> glint.v1.SuggestionKind
+	3,  // 15: glint.v1.SuggestionService.SuggestContext:input_type -> glint.v1.SuggestContextRequest
+	5,  // 16: glint.v1.SuggestionService.ListSuggestions:input_type -> glint.v1.ListSuggestionsRequest
+	7,  // 17: glint.v1.SuggestionService.GetSuggestion:input_type -> glint.v1.GetSuggestionRequest
+	9,  // 18: glint.v1.SuggestionService.ListAffectedCharts:input_type -> glint.v1.ListAffectedChartsRequest
+	12, // 19: glint.v1.SuggestionService.ApproveSuggestion:input_type -> glint.v1.ApproveSuggestionRequest
+	15, // 20: glint.v1.SuggestionService.DeclineSuggestion:input_type -> glint.v1.DeclineSuggestionRequest
+	17, // 21: glint.v1.SuggestionService.WithdrawSuggestion:input_type -> glint.v1.WithdrawSuggestionRequest
+	19, // 22: glint.v1.SuggestionService.GetContextGuide:input_type -> glint.v1.GetContextGuideRequest
+	4,  // 23: glint.v1.SuggestionService.SuggestContext:output_type -> glint.v1.SuggestContextResponse
+	6,  // 24: glint.v1.SuggestionService.ListSuggestions:output_type -> glint.v1.ListSuggestionsResponse
+	8,  // 25: glint.v1.SuggestionService.GetSuggestion:output_type -> glint.v1.GetSuggestionResponse
+	10, // 26: glint.v1.SuggestionService.ListAffectedCharts:output_type -> glint.v1.ListAffectedChartsResponse
+	14, // 27: glint.v1.SuggestionService.ApproveSuggestion:output_type -> glint.v1.ApproveSuggestionResponse
+	16, // 28: glint.v1.SuggestionService.DeclineSuggestion:output_type -> glint.v1.DeclineSuggestionResponse
+	18, // 29: glint.v1.SuggestionService.WithdrawSuggestion:output_type -> glint.v1.WithdrawSuggestionResponse
+	20, // 30: glint.v1.SuggestionService.GetContextGuide:output_type -> glint.v1.GetContextGuideResponse
+	23, // [23:31] is the sub-list for method output_type
+	15, // [15:23] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_suggestion_proto_init() }
@@ -1432,7 +1534,7 @@ func file_glint_v1_suggestion_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_suggestion_proto_rawDesc), len(file_glint_v1_suggestion_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
