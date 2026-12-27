@@ -15,6 +15,11 @@ service QueryService {
   rpc RunQuery(RunQueryRequest) returns (RunQueryResponse) {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
+  // ReadSteps reads a MongoDB query's stages as steps, for the editor, with
+  // the fields that come out of each. It runs nothing.
+  rpc ReadSteps(ReadStepsRequest) returns (ReadStepsResponse) {
+    option (mcp) = {hidden_because: "AI apps read and write the pipeline itself."};
+  }
 }
 
 message RunQueryRequest {
@@ -24,6 +29,114 @@ message RunQueryRequest {
   // Periods to use in place of what the SQL says. Relative ones are worked out
   // when the query runs, in the connection's time zone.
   repeated FilterValue filters = 3;
+  // For MongoDB, runs the pipeline only up to this step, counted from 1, to
+  // check it while building. Filters apply to the steps that are left. 0 runs
+  // them all.
+  int32 stop_after_step = 5 [(not_from_apps) = true];
+}
+
+message ReadStepsRequest {
+  // Its synced schema says which fields the pipeline starts with. Optional.
+  string connection_id = 1;
+  string query = 2;
+}
+
+message ReadStepsResponse {
+  repeated Step steps = 1;
+  // Why the query couldn't be read, if it couldn't. Empty otherwise.
+  string unreadable = 2;
+  // The fields of the collection's documents, from its synced schema.
+  StepFields fields_before = 3;
+}
+
+// Step is one stage of a pipeline.
+message Step {
+  // The stage's name, such as $group.
+  string stage = 1;
+  // Where it is in the query, in characters.
+  TextRange range = 2;
+  // What it does, in words, such as "Group", and what it does it with, such
+  // as "by month of created_at: sum of total". The summary may be empty.
+  string kind = 3;
+  string summary = 4;
+  // The form that can take the stage whole, if one can.
+  oneof form {
+    GroupForm group = 5;
+    MatchForm match = 6;
+    SortForm sort = 7;
+    LimitForm limit = 8;
+  }
+  // The fields that come out of it.
+  StepFields fields_after = 9;
+}
+
+message StepFields {
+  // Whether Glint can tell what they are, as it can't after a $replaceRoot.
+  bool known = 1;
+  repeated StepField fields = 2;
+}
+
+message StepField {
+  // A path, such as customer.city.
+  string name = 1;
+  // date, string, number, bool, or another BSON type. Empty when unknown.
+  string type = 2;
+}
+
+message GroupForm {
+  // None means one group of everything.
+  repeated GroupKey keys = 1;
+  repeated GroupValue values = 2;
+}
+
+message GroupKey {
+  // Its name in _id. Empty when _id is the field itself.
+  string name = 1;
+  string field = 2;
+  // A date's unit, from second to year. Empty for the value as it is.
+  string unit = 3;
+  // A date's time zone, as written. Empty for UTC.
+  string time_zone = 4;
+}
+
+message GroupValue {
+  string name = 1;
+  // count, sum, avg, min, or max.
+  string op = 2;
+  // Empty for count.
+  string field = 3;
+}
+
+message MatchForm {
+  repeated MatchCondition conditions = 1;
+}
+
+message MatchCondition {
+  string field = 1;
+  // is, is_not, one_of, more_than, less_than, between, since, or before.
+  string op = 2;
+  repeated MatchValue values = 3;
+}
+
+message MatchValue {
+  // A string, a number as written, true or false, or a date and time such as
+  // 2026-01-01T00:00:00Z.
+  string text = 1;
+  // string, number, bool, or date.
+  string type = 2;
+}
+
+message SortForm {
+  repeated SortKey keys = 1;
+}
+
+message SortKey {
+  string field = 1;
+  bool descending = 2;
+}
+
+message LimitForm {
+  int64 limit = 1;
 }
 
 message RunQueryResponse {

@@ -427,7 +427,7 @@ Each step is its own branch.
 5. (Done) **Querying.** Reading and checking pipelines, running, limits, cancelling, errors, results, the editor, every chart type, and Analyze. MongoDB is usable from here, without filters.
 6. (Done) **Filters.** Finding and reading `$match` conditions, placeholders, rewriting, text value lists, and dashboards.
 7. (Done) **Time grain.** `$dateTrunc`.
-8. **Steps.** The Multi-step aggregates switch, `ReadSteps`, the strip, adding, removing, and moving steps, the results after a step, and the forms for Group, Match, Sort, and Limit, with stacked Groups. It comes after filters and time grain, so that the steps' Matches and Groups are found as those from the start.
+8. (Done) **Steps.** The Multi-step aggregates switch, `ReadSteps`, the strip, adding, removing, and moving steps, the results after a step, and the forms for Group, Match, Sort, and Limit, with stacked Groups. It comes after filters and time grain, so that the steps' Matches and Groups are found as those from the start.
 9. **Context and AI apps.** Segments, hints, and metrics. The tools' descriptions, the instructions, and `create_connection`.
 
 ## Acceptance Criteria

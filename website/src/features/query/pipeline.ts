@@ -119,6 +119,89 @@ export function countInPipeline(text: string, column: string): { sql: string; co
   return { sql: `${before}${empty ? '' : ','}${added}${lineEnd}${text.slice(close)}`, counts };
 }
 
+/** The pipeline's list and its stages, or null for a query it can't read. */
+function pipelineOf(text: string): { list: SyntaxNode; stages: SyntaxNode[] } | null {
+  const root = parse(text);
+  const list = root?.name === 'Object' ? property(root, 'pipeline', text) : null;
+  return list?.name === 'Array' ? { list, stages: items(list) } : null;
+}
+
+/** Where each of the pipeline's stages is, or null for a query it can't read. */
+export function stageSpans(text: string): { from: number; to: number }[] | null {
+  return pipelineOf(text)?.stages.map(({ from, to }) => ({ from, to })) ?? null;
+}
+
+/** A query with a stage changed, and where that stage now is. */
+export interface StageEdit {
+  query: string;
+  from: number;
+  to: number;
+}
+
+/** Puts a stage in place of the one at index i. */
+export function replaceStage(text: string, i: number, stage: string): StageEdit | null {
+  const at = pipelineOf(text)?.stages[i];
+  if (!at) {
+    return null;
+  }
+  return { query: text.slice(0, at.from) + stage + text.slice(at.to), from: at.from, to: at.from + stage.length };
+}
+
+/**
+ * Puts a stage at index i, between the stages around it, laid out as they
+ * are: on a line of its own when they're each on one.
+ */
+export function insertStage(text: string, i: number, stage: string): StageEdit | null {
+  const found = pipelineOf(text);
+  if (!found || i < 0 || i > found.stages.length) {
+    return null;
+  }
+  const { list, stages } = found;
+  if (stages.length === 0) {
+    return { query: `${text.slice(0, list.from)}[${stage}]${text.slice(list.to)}`, from: list.from + 1, to: list.from + 1 + stage.length };
+  }
+  // Between stages as between the first two, or as after the opening bracket.
+  const before = stages.length > 1 ? text.slice(stages[0]!.to, stages[1]!.from) : text.slice(list.from + 1, stages[0]!.from);
+  const between = before.includes('\n') ? `,\n${/[ \t]*$/.exec(before)![0]}` : ', ';
+  if (i < stages.length) {
+    const from = stages[i]!.from;
+    return { query: text.slice(0, from) + stage + between + text.slice(from), from, to: from + stage.length };
+  }
+  const end = stages.at(-1)!.to;
+  const from = end + between.length;
+  return { query: text.slice(0, end) + between + stage + text.slice(end), from, to: from + stage.length };
+}
+
+/** Takes away the stage at index i, with what separates it from the next. */
+export function removeStage(text: string, i: number): string | null {
+  const found = pipelineOf(text);
+  const stage = found?.stages[i];
+  if (!found || !stage) {
+    return null;
+  }
+  const { list, stages } = found;
+  if (stages.length === 1) {
+    return `${text.slice(0, list.from)}[]${text.slice(list.to)}`;
+  }
+  return i < stages.length - 1
+    ? text.slice(0, stage.from) + text.slice(stages[i + 1]!.from)
+    : text.slice(0, stages[i - 1]!.to) + text.slice(stage.to);
+}
+
+/** Swaps the stage at index i with the one at index j, each keeping its place in the layout. */
+export function swapStages(text: string, i: number, j: number): StageEdit | null {
+  const stages = pipelineOf(text)?.stages;
+  const [a, b] = i < j ? [stages?.[i], stages?.[j]] : [stages?.[j], stages?.[i]];
+  if (!a || !b || i === j) {
+    return null;
+  }
+  const at = (n: SyntaxNode) => text.slice(n.from, n.to);
+  const query = text.slice(0, a.from) + at(b) + text.slice(a.to, b.from) + at(a) + text.slice(b.to);
+  // The moved stage, at index j.
+  const from = i < j ? b.from + (b.to - b.from) - (a.to - a.from) : a.from;
+  return { query, from, to: from + (stages![i]!.to - stages![i]!.from) };
+}
+
 /** MongoDB's stages, which the server allows, for suggestions. */
 const stages = [
   '$match', '$project', '$addFields', '$set', '$unset', '$group', '$sort', '$limit', '$skip', '$count', '$unwind',

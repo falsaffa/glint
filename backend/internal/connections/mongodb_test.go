@@ -241,3 +241,74 @@ func TestFilteringMongoDB(t *testing.T) {
 		t.Errorf("got %v", rows)
 	}
 }
+
+func TestMongoDBSteps(t *testing.T) {
+	f, _ := newMongo(t)
+	id := f.create(t)
+	f.settle(t, id)
+	query := `{"collection": "orders", "pipeline": [{"$match": {"status": "paid"}}, {"$group": {"_id": "$status", "revenue": {"$sum": "$total"}}}, {"$limit": 5}]}`
+	read, err := f.ReadSteps(admin(t), connect.NewRequest(&glintv1.ReadStepsRequest{ConnectionId: id, Query: query}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := read.Msg.Steps
+	if len(steps) != 3 || steps[1].Kind != "Group" || steps[1].Summary != "by status: sum of total" || steps[1].GetGroup() == nil {
+		t.Fatalf("got %v", steps)
+	}
+	if steps[1].Range.Start != int32(strings.Index(query, `{"$group"`)) {
+		t.Errorf("the group is at %v", steps[1].Range)
+	}
+	// The fields come from the synced schema, and through each step.
+	var before, after []string
+	for _, field := range read.Msg.FieldsBefore.Fields {
+		before = append(before, field.Name+" "+field.Type)
+	}
+	for _, field := range steps[1].FieldsAfter.Fields {
+		after = append(after, field.Name+" "+field.Type)
+	}
+	if strings.Join(before, ", ") != "_id objectId, status string, total number" || strings.Join(after, ", ") != "_id string, revenue number" {
+		t.Errorf("before: %v, after: %v", before, after)
+	}
+	if unreadable, _ := f.ReadSteps(admin(t), connect.NewRequest(&glintv1.ReadStepsRequest{ConnectionId: id, Query: `{"collection": "orders"}`})); !strings.Contains(unreadable.Msg.Unreadable, "pipeline") {
+		t.Errorf("unreadable: %v", unreadable.Msg)
+	}
+
+	// Running stops after a step, and drops filters whose conditions are later.
+	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: query}))
+	if err != nil || len(found.Msg.Targets) != 1 {
+		t.Fatalf("found %v, %v", found, err)
+	}
+	refunded := &glintv1.FilterValue{Targets: []string{found.Msg.Targets[0].Target}, Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"refunded"}}}}
+	for _, c := range []struct {
+		step   int32
+		values []*glintv1.FilterValue
+		want   string
+	}{
+		{1, nil, "paid"},
+		{1, []*glintv1.FilterValue{refunded}, "refunded"},
+		{2, nil, "paid 120"},
+		{0, nil, "paid 120"},
+	} {
+		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: query, StopAfterStep: c.step, Filters: c.values}))
+		if err != nil || res.Msg.GetError() != nil {
+			t.Fatalf("step %d: %v, %v", c.step, err, res.Msg.GetError())
+		}
+		var got []string
+		for _, row := range res.Msg.GetResult().Rows {
+			var values []string
+			for i, column := range res.Msg.GetResult().Columns {
+				if column.Name == "status" || column.Name == "revenue" || column.Name == "_id" && c.step != 1 {
+					values = append(values, row.Values[i].GetText())
+				}
+			}
+			got = append(got, strings.Join(values, " "))
+		}
+		if strings.Join(got, "; ") != c.want {
+			t.Errorf("after step %d: %v", c.step, got)
+		}
+	}
+	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: query, StopAfterStep: 4}))
+	if err != nil || !strings.Contains(res.Msg.GetError().GetMessage(), "has 3 steps") {
+		t.Errorf("step 4: %v, %v", res, err)
+	}
+}

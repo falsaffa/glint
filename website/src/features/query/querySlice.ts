@@ -297,20 +297,27 @@ interface RunArgs {
   documentChart?: { documentId: string; chartId: string; filters: DashboardFilterValue[] };
   /** Why the query can't run, such as a filter that's no longer in the SQL. */
   refuse?: string;
+  /** Runs a MongoDB pipeline only up to this step, counted from 1, to check it while building. */
+  stopAfterStep?: number;
 }
 
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
   async (
-    { connectionId, sql, filters, chart, dashboardChart, documentChart, refuse }: RunArgs,
+    { connectionId, sql, filters, chart, dashboardChart, documentChart, refuse, stopAfterStep }: RunArgs,
     { signal, requestId },
   ): Promise<Outcome> => {
     if (refuse) {
       return failure(refuse);
     }
     try {
-      const request = filters?.length ? { connectionId, query: sql, filters } : { connectionId, query: sql };
+      const request = {
+        connectionId,
+        query: sql,
+        ...(filters?.length ? { filters } : {}),
+        ...(stopAfterStep ? { stopAfterStep } : {}),
+      };
       let context: TableContext[] = [];
       const runFromEditor = async () => {
         const answer = await queryClient.runQuery(request, { signal });

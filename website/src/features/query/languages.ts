@@ -43,6 +43,8 @@ export interface Language {
    * Count in the SQL. Null for a query it can't rewrite.
    */
   countIn: (query: string, column: string) => { sql: string; counts: string } | null;
+  /** Its queries are pipelines of stages, which can be shown and built as steps. */
+  hasSteps?: boolean;
 }
 
 /** countInSql, for one kind of database. */
@@ -105,6 +107,7 @@ export const languages = {
       'Glint finds conditions in each `$match`, also in `$expr` and in the pipelines of `$lookup`, `$unionWith`, and `$facet`, that compare a field with a date, text, a number, or true/false. For another filter, add its condition to the query.',
     namesWithoutSchema: true,
     countIn: countInPipeline,
+    hasSteps: true,
   },
 } satisfies Record<Connection['kind'], Language>;
 

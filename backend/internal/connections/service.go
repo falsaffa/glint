@@ -624,7 +624,21 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Query, req.Msg.Filters)
 		return nil, fail("run query", err)
 	}
-	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Query, req.Msg.Filters)
+	query, values := req.Msg.Query, req.Msg.Filters
+	if req.Msg.StopAfterStep > 0 {
+		var (
+			queryErr *glintv1.QueryError
+			err      error
+		)
+		query, values, queryErr, err = s.stopAfter(ctx, req.Msg.ConnectionId, query, int(req.Msg.StopAfterStep), values)
+		switch {
+		case err != nil:
+			return nil, err
+		case queryErr != nil:
+			return connect.NewResponse(&glintv1.RunQueryResponse{Outcome: &glintv1.RunQueryResponse_Error{Error: queryErr}}), nil
+		}
+	}
+	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, query, values)
 	switch {
 	case err != nil:
 		return nil, err
@@ -633,7 +647,7 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 	}
 	return connect.NewResponse(&glintv1.RunQueryResponse{
 		Outcome: &glintv1.RunQueryResponse_Result{Result: result},
-		Context: ContextForSQL(ctx, s.Context, req.Msg.ConnectionId, req.Msg.Query),
+		Context: ContextForSQL(ctx, s.Context, req.Msg.ConnectionId, query),
 	}), nil
 }
 

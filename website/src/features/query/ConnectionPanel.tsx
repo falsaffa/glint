@@ -1,11 +1,13 @@
-import { ActionIcon, Group, Input, Select, Space, Stack, Tooltip } from '@mantine/core';
+import { ActionIcon, Group, Input, Select, Space, Stack, Switch, Tooltip } from '@mantine/core';
 import { useId } from 'react';
 
 import { Callout } from '../../components/Callout';
 import { InfoIcon } from '../../components/icons';
 import { useAppSelector } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
+import { languageOf } from './languages';
 import { SchemaBrowser } from './SchemaBrowser';
+import { useMultiStep } from './useSteps';
 
 interface Props {
   /** Null for a saved chart whose connection was deleted. */
@@ -20,6 +22,7 @@ export function ConnectionPanel({ connection, connections, onConnectionChange }:
   const queriesRecorded = useAppSelector((state) => state.connections.queriesRecorded);
   const id = useId();
   const tables = connection && schema.connectionId === connection.id ? schema.tables : null;
+  const [multiStep, setMultiStep] = useMultiStep();
 
   return (
     <Stack gap="sm" h="100%">
@@ -40,6 +43,14 @@ export function ConnectionPanel({ connection, connections, onConnectionChange }:
           onChange={(id) => id && onConnectionChange(id)}
         />
       </div>
+      {languageOf(connection).hasSteps && (
+        <Switch
+          label="Multi-step aggregates"
+          description="Shows the query’s stages as steps above it, to build and check one at a time. It’s your own choice, for every chart."
+          checked={multiStep}
+          onChange={(e) => setMultiStep(e.currentTarget.checked)}
+        />
+      )}
       {/* Room between the database and what's in it. */}
       <Space />
       {schema.error && <Callout kind="error">{schema.error}</Callout>}

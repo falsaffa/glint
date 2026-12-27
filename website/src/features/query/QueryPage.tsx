@@ -25,6 +25,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Callout } from '../../components/Callout';
+import type { Selection } from '../../components/CodeEditor';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { BackLink, BackToFolder } from '../../components/BackLink';
@@ -37,7 +38,7 @@ import { useConnections } from '../connections/useConnections';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
 import { FiltersTab, type Highlight } from '../filters/FiltersTab';
-import { runRequest } from '../filters/request';
+import { filterRequest, runRequest } from '../filters/request';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
 import { ChartDescription, ChartHeading } from './ChartHeading';
@@ -63,7 +64,10 @@ import {
 import { LanguageContext, languageOf } from './languages';
 import { ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
+import { stageSpans } from './pipeline';
 import { SqlEditor } from './SqlEditor';
+import { StepStrip } from './StepStrip';
+import { useMultiStep, useSteps } from './useSteps';
 
 const QueryChart = lazy(() => import('./ChartPanels').then((module) => ({ default: module.QueryChart })));
 const QueryChartEditor = lazy(() =>
@@ -305,6 +309,12 @@ interface WorkspaceProps {
   locked?: boolean;
 }
 
+/** The step a run stops after, if the query, shown as steps, still has it. */
+function stoppingAt(step: number | null, query: string | null): number | null {
+  const spans = query === null ? null : stageSpans(query);
+  return step !== null && spans && spans.length >= step ? step : null;
+}
+
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
 export function Workspace({
   connection,
@@ -349,6 +359,23 @@ export function Workspace({
   const queryableId = connection?.id ?? null;
 
   const syncedAt = connection?.syncedAt;
+  // A MongoDB pipeline's steps, for those who show them.
+  const [multiStep] = useMultiStep();
+  const stepsOn = language.hasSteps === true && multiStep;
+  const steps = useSteps(queryableId, sql, stepsOn);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  // The step that runs stop after, for this viewing only. A ref too, for runs started from effects.
+  const [chosenStop, setChosenStop] = useState<number | null>(null);
+  const stopAfterRef = useRef<number | null>(null);
+  const setStopAfter = (step: number | null) => {
+    stopAfterRef.current = step;
+    setChosenStop(step);
+  };
+  const spans = stepsOn ? stageSpans(sql) : null;
+  // It holds only while the steps are shown and the query still has that step.
+  const stopAfter = stoppingAt(chosenStop, stepsOn ? sql : null);
+  const later = stopAfter !== null && spans && stopAfter < spans.length ? spans.slice(stopAfter) : null;
+  const dimmed = later ? [{ from: later[0]!.from, to: later.at(-1)!.to }] : null;
   useEffect(() => {
     if (queryableId) {
       void dispatch(fetchSchema(queryableId));
@@ -399,7 +426,10 @@ export function Workspace({
     if (!current.trim() || !connectionId) {
       return;
     }
-    const request = dispatch(runQuery({ connectionId, sql: current, ...runRequest(state) }));
+    // Stopping after a step runs the query as it's written, never a saved chart's run.
+    const stop = stoppingAt(stopAfterRef.current, stepsOn ? current : null);
+    const how = stop ? { ...filterRequest(state), stopAfterStep: stop } : runRequest(state);
+    const request = dispatch(runQuery({ connectionId, sql: current, ...how }));
     abort.current = () => request.abort();
   }
 
@@ -441,6 +471,14 @@ export function Workspace({
       return () => abort.current?.();
     }
   }, [runOnOpen, connectionId]);
+
+  /** Selects part of the query, opening it if it's hidden. */
+  function showSelected(select: Selection) {
+    setSelection(select);
+    if (sqlHidden) {
+      splitter.current?.toggleCollapse(0);
+    }
+  }
 
   // The SQL slides away, except while someone drags it or prefers less motion.
   const slide = resizing || reduceMotion ? undefined : 'flex-basis 250ms ease';
@@ -529,6 +567,29 @@ export function Workspace({
           />
         </ActionIcon>
       </Tooltip>
+      {stepsOn && (
+        <StepStrip
+          query={sql}
+          reading={steps}
+          canEdit={!locked}
+          zone={connection?.timeZone || 'UTC'}
+          stopAfter={stopAfter}
+          onQuery={(query, select) => {
+            dispatch(sqlChanged(query));
+            // A form's change leaves the query hidden. A stage to type into opens it.
+            if (select.focus) {
+              showSelected(select);
+            } else {
+              setSelection(select);
+            }
+          }}
+          onSelect={showSelected}
+          onStopAfter={(step) => {
+            setStopAfter(step);
+            rerun();
+          }}
+        />
+      )}
       <Group gap="xs" wrap="nowrap">
         {running !== null && (
           <Button size="compact-sm" variant="default" onClick={() => abort.current?.()}>
@@ -585,6 +646,8 @@ export function Workspace({
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
+            dimmed={dimmed}
+            selection={selection}
             readOnly={locked}
           />
         </Splitter.Pane>

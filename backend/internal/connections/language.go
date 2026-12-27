@@ -44,6 +44,8 @@ type language interface {
 	// home is the database whose tables a query can name on their own, when
 	// the connection says which. Empty otherwise.
 	home() string
+	// hasSteps says whether its queries are stages, which can be read as steps.
+	hasSteps() bool
 }
 
 // asker asks a database what type each column in asks holds, in their order.
@@ -99,7 +101,8 @@ func (postgresSQL) countQuery(table filters.Table, _, condition string) string {
 
 func (postgresSQL) alsoNamed(filters.Table) []filters.Table { return nil }
 
-func (postgresSQL) home() string { return "" }
+func (postgresSQL) home() string   { return "" }
+func (postgresSQL) hasSteps() bool { return false }
 
 // googleSQL is BigQuery's SQL. Its checks are BigQuery's dry runs, which are
 // free and read nothing.
@@ -153,7 +156,8 @@ func (googleSQL) countQuery(table filters.Table, _, condition string) string {
 	return countSQL(filters.BigQuery, table, condition)
 }
 
-func (googleSQL) home() string { return "" }
+func (googleSQL) home() string   { return "" }
+func (googleSQL) hasSteps() bool { return false }
 
 // alsoNamed has a table with its project, as in `project.dataset.table`.
 func (g googleSQL) alsoNamed(table filters.Table) []filters.Table {
@@ -215,6 +219,8 @@ func (clickHouseSQL) alsoNamed(filters.Table) []filters.Table { return nil }
 // home is the connection's database.
 func (c clickHouseSQL) home() string { return c.cfg.Database }
 
+func (clickHouseSQL) hasSteps() bool { return false }
+
 // mongoPipeline is MongoDB's aggregation pipelines, written as JSON. Filters
 // work on them. Segments don't yet.
 type mongoPipeline struct {
@@ -263,7 +269,8 @@ func (mongoPipeline) countQuery(filters.Table, string, string) string { return "
 
 func (mongoPipeline) alsoNamed(filters.Table) []filters.Table { return nil }
 
-func (mongoPipeline) home() string { return "" }
+func (mongoPipeline) home() string   { return "" }
+func (mongoPipeline) hasSteps() bool { return true }
 
 // filterType is a column's type, as filters read it. MongoDB's fields inside
 // arrays are arrays to filters, since a condition on one matches any element.

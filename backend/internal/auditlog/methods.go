@@ -152,7 +152,8 @@ var methods = map[string]recorded{
 	"NotificationService.MarkNotificationsRead":    not("it affects only the person who does it"),
 	"NotificationService.MarkAllNotificationsRead": not("it affects only the person who does it"),
 
-	"QueryService.RunQuery": adds(glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN),
+	"QueryService.RunQuery":  adds(glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN),
+	"QueryService.ReadSteps": not("it reads a query without running it"),
 
 	"SchemaService.GetSchema":  not("it reads the names of tables and columns, which Glint keeps, and no data"),
 	"SchemaService.SyncSchema": adds(glintv1.AuditAction_AUDIT_ACTION_CONNECTION_SYNCED),
