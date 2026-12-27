@@ -8,8 +8,8 @@ import { ConnectionKind, SyncState, type Connection as ConnectionMessage, type S
 export interface Connection {
   id: string;
   name: string;
-  kind: 'postgres' | 'bigquery';
-  /** From here to queriesAtOnce, only Postgres has these. */
+  kind: 'postgres' | 'bigquery' | 'clickhouse';
+  /** From here to queriesAtOnce, BigQuery has none of these. */
   host: string;
   port: number;
   database: string;
@@ -27,13 +27,24 @@ export interface Connection {
   syncedAt: number | null;
 }
 
+function kindOf(kind: ConnectionKind): Connection['kind'] {
+  switch (kind) {
+    case ConnectionKind.BIGQUERY:
+      return 'bigquery';
+    case ConnectionKind.CLICKHOUSE:
+      return 'clickhouse';
+    default:
+      return 'postgres';
+  }
+}
+
 function toConnection(message: ConnectionMessage): Connection {
   const { id, name, host, port, database, username, sslMode, timeZone, syncState, syncError, syncedAt } = message;
   const { kind, bigquery, queriesAtOnce } = message;
   return {
     id,
     name,
-    kind: kind === ConnectionKind.BIGQUERY ? 'bigquery' : 'postgres',
+    kind: kindOf(kind),
     host,
     port,
     database,

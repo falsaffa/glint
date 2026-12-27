@@ -37,12 +37,17 @@ message Table {
   string comment = 5;
   repeated Column columns = 6;
   repeated ForeignKey foreign_keys = 7;
+  // ClickHouse's. If it has Replacing, Collapsing, Summing, Aggregating, or
+  // Coalescing in it, rows can repeat: write FINAL after the table's name to
+  // read each once.
+  string engine = 8;
 }
 
 message Column {
   string name = 1;
   string type = 2;
   bool nullable = 3;
+  // In ClickHouse, rows can share one.
   bool primary_key = 4;
   string comment = 5;
 }

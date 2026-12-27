@@ -23,6 +23,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -62,6 +63,15 @@ var tableKinds = map[string]glintv1.TableKind{
 	"foreign_table":     glintv1.TableKind_TABLE_KIND_FOREIGN_TABLE,
 }
 
+func sslModeOf(stored string) glintv1.SslMode {
+	for mode, name := range sslModes {
+		if name == stored {
+			return mode
+		}
+	}
+	return glintv1.SslMode_SSL_MODE_UNSPECIFIED
+}
+
 func toProto(c Connection) *glintv1.Connection {
 	out := &glintv1.Connection{
 		Id: c.ID, Name: c.Name, SyncState: syncStates[c.SyncState], SyncError: c.SyncError, TimeZone: c.TimeZone,
@@ -70,12 +80,11 @@ func toProto(c Connection) *glintv1.Connection {
 	case postgres.Config:
 		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_POSTGRES
 		out.Host, out.Port, out.Database, out.Username = cfg.Host, uint32(cfg.Port), cfg.Database, cfg.Username
-		out.QueriesAtOnce = uint32(cfg.MaxQueries)
-		for mode, name := range sslModes {
-			if name == cfg.SSLMode {
-				out.SslMode = mode
-			}
-		}
+		out.SslMode, out.QueriesAtOnce = sslModeOf(cfg.SSLMode), uint32(cfg.MaxQueries)
+	case clickhouse.Config:
+		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_CLICKHOUSE
+		out.Host, out.Port, out.Database, out.Username = cfg.Host, uint32(cfg.Port), cfg.Database, cfg.Username
+		out.SslMode, out.QueriesAtOnce = sslModeOf(cfg.SSLMode), uint32(cfg.MaxQueries)
 	case bigquery.Config:
 		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_BIGQUERY
 		out.Bigquery = &glintv1.BigQueryDetails{Project: cfg.Project, ServiceAccount: c.ServiceAccount, MaxQueryBytes: cfg.MaxBytes}
@@ -165,8 +174,14 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 			return d, nil, invalid("Glint can't limit how many queries BigQuery runs at once. Leave that out.")
 		}
 		src, err = s.resolveBigQuery(in.GetBigquery(), old)
+	case glintv1.ConnectionKind_CONNECTION_KIND_CLICKHOUSE:
+		old, same := stored.(clickhouse.Config)
+		if stored != nil && !same {
+			return d, nil, errKindChanged
+		}
+		src, err = resolveClickHouse(in, old)
 	default:
-		err = invalid("Choose Postgres or BigQuery.")
+		err = invalid("Choose Postgres, BigQuery, or ClickHouse.")
 	}
 	return d, src, err
 }
@@ -186,37 +201,79 @@ func resolvePostgres(in *glintv1.ConnectionInput, old postgres.Config) (source.D
 		Port:     uint16(in.GetPort()),
 		Database: in.GetDatabase(),
 		Username: in.GetUsername(),
-		Password: in.GetPassword(),
 		SSLMode:  sslModes[in.GetSslMode()],
 
 		MaxQueries: cmp.Or(int(in.GetQueriesAtOnce()), old.MaxQueries, defaultMaxQueries),
 	}
+	if err := checkServer(in, cfg.Host, cfg.Database, cfg.SSLMode, cfg.MaxQueries); err != nil {
+		return nil, err
+	}
+	var err error
+	cfg.Password, err = password(in, old.Password, cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode)
+	return cfg, err
+}
+
+// resolveClickHouse reads a ClickHouse input. old is what's stored, or empty.
+func resolveClickHouse(in *glintv1.ConnectionInput, old clickhouse.Config) (source.Database, error) {
+	cfg := clickhouse.Config{
+		Host:     strings.TrimSpace(in.GetHost()),
+		Port:     uint16(in.GetPort()),
+		Database: cmp.Or(strings.TrimSpace(in.GetDatabase()), "default"),
+		Username: in.GetUsername(),
+		SSLMode:  sslModes[in.GetSslMode()],
+
+		MaxQueries: cmp.Or(int(in.GetQueriesAtOnce()), old.MaxQueries, defaultMaxQueries),
+	}
+	if err := checkServer(in, cfg.Host, cfg.Database, cfg.SSLMode, cfg.MaxQueries); err != nil {
+		return nil, err
+	}
 	switch {
-	case cfg.Host == "":
-		return nil, invalid("Enter a host.")
+	case in.GetSslMode() != glintv1.SslMode_SSL_MODE_VERIFY_FULL && in.GetSslMode() != glintv1.SslMode_SSL_MODE_DISABLE:
+		return nil, invalid("Choose Verify or Disable for SSL. ClickHouse gets the password itself, so Glint has to know that it's the right server.")
+	case strings.Contains(cfg.Username, ":"):
+		// It would end there, since HTTP sends both as username:password.
+		return nil, invalid("Glint can't sign in to ClickHouse with a username that has a colon.")
+	}
+	var err error
+	cfg.Password, err = password(in, old.Password, cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode)
+	return cfg, err
+}
+
+// checkServer refuses what no server can be reached with. The port and username
+// are read from the input as they are.
+func checkServer(in *glintv1.ConnectionInput, host, database, sslMode string, maxQueries int) error {
+	switch {
+	case host == "":
+		return invalid("Enter a host.")
 	// A comma would mean several hosts and a slash a local socket.
-	case strings.ContainsAny(cfg.Host, ",/@?# \t\r\n"):
-		return nil, invalid("Enter only the host name or IP address, without a port or path.")
+	case strings.ContainsAny(host, ",/@?# \t\r\n"):
+		return invalid("Enter only the host name or IP address, without a port or path.")
 	case in.GetPort() < 1 || in.GetPort() > 65535:
-		return nil, invalid("Enter a port between 1 and 65535.")
-	case cfg.Database == "":
-		return nil, invalid("Enter a database.")
-	case cfg.Username == "":
-		return nil, invalid("Enter a username.")
-	case cfg.SSLMode == "":
-		return nil, invalid("Choose an SSL mode.")
-	case cfg.MaxQueries > mostMaxQueries:
-		return nil, invalid("Let between 1 and 100 queries run at once.")
+		return invalid("Enter a port between 1 and 65535.")
+	case database == "":
+		return invalid("Enter a database.")
+	case in.GetUsername() == "":
+		return invalid("Enter a username.")
+	case sslMode == "":
+		return invalid("Choose an SSL mode.")
+	case maxQueries > mostMaxQueries:
+		return invalid("Let between 1 and 100 queries run at once.")
 	}
-	if cfg.Password == "" {
-		// Otherwise someone could capture the password by pointing the
-		// connection at their own server.
-		if old.Password != "" && (cfg.Host != old.Host || cfg.Port != old.Port || cfg.SSLMode != old.SSLMode) {
-			return nil, invalid("Enter the password again, because the host, port, or SSL mode changed.")
-		}
-		cfg.Password = old.Password
+	return nil
+}
+
+// password is the input's, or the stored one if it has none. moved says whether
+// the connection would send it elsewhere, or in another way.
+func password(in *glintv1.ConnectionInput, stored string, moved bool) (string, error) {
+	if in.GetPassword() != "" {
+		return in.GetPassword(), nil
 	}
-	return cfg, nil
+	// Otherwise someone could capture the password by pointing the
+	// connection at their own server.
+	if stored != "" && moved {
+		return "", invalid("Enter the password again, because the host, port, or SSL mode changed.")
+	}
+	return stored, nil
 }
 
 const (
@@ -418,7 +475,7 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 		if len(req.Msg.Tables) > 0 && !slices.Contains(req.Msg.Tables, t.Name) && !slices.Contains(req.Msg.Tables, t.Schema+"."+t.Name) {
 			continue
 		}
-		out := &glintv1.Table{Id: t.ID, Schema: t.Schema, Name: t.Name, Kind: tableKinds[t.Kind], Comment: t.Comment}
+		out := &glintv1.Table{Id: t.ID, Schema: t.Schema, Name: t.Name, Kind: tableKinds[t.Kind], Comment: t.Comment, Engine: t.Engine}
 		if req.Msg.NamesOnly {
 			res.Tables = append(res.Tables, out)
 			continue

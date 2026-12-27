@@ -15,7 +15,7 @@ ClickHouse differs in four ways that shape this spec:
 - **Its read-only setting has gaps,** so Glint needs more than one layer.
 - **It can hold the same row several times** until it tidies up in the background, so a plain count can be too high.
 
-The uncertain parts were tried on real servers, 24.8 and 26.12, and step 1 of the build, testing the parser, is done. See [What the tests found](#what-the-tests-found).
+The uncertain parts were tried on real servers, 24.8 and 26.12, and steps 1 and 2 of the build, testing the parser and connecting, are done. See [What the tests found](#what-the-tests-found).
 
 ## Requirements
 
@@ -322,10 +322,10 @@ Found while testing, and easy to lose:
 Connecting:
 
 - [ ] An admin can add a ClickHouse connection and see its tables without reloading.
-- [ ] Each problem in the table above shows its own message, and nothing is saved.
-- [ ] The password isn't readable in the Glint database, and isn't in API responses, logs, or addresses. Changing the host, port, or SSL needs it again.
-- [ ] A connection to a server that isn't ClickHouse never shows what that server answered, and a redirect isn't followed.
-- [ ] Databases, views, materialized views, and columns are listed as described, with each table's engine and primary key, and what a primary key means in ClickHouse.
+- [x] Each problem in the table above shows its own message, and nothing is saved.
+- [x] The password isn't readable in the Glint database, and isn't in API responses, logs, or addresses. Changing the host, port, or SSL needs it again.
+- [x] A connection to a server that isn't ClickHouse never shows what that server answered, and a redirect isn't followed.
+- [x] Databases, views, materialized views, and columns are listed as described, with each table's engine and primary key, and what a primary key means in ClickHouse.
 
 Querying:
 
@@ -363,10 +363,36 @@ Everything else:
 Each step is its own branch. ClickHouse is hidden in the form until step 3 is done.
 
 1. **Try the parser.** Done on December 27, 2026: it's good enough with Glint's own code around it. See [Reading ClickHouse's SQL](#reading-clickhouses-sql).
-2. **Connecting.** The kind, the migration, the form, the connection test, the schema with engines, and the servers for tests.
+2. **Connecting.** Done on December 27, 2026, with the form's choice of ClickHouse still hidden. The kind, the migration, the form, the connection test, the schema with engines, and the servers for tests.
 3. **Querying.** Running, the layers of read-only, settings, totals, limits, cancelling, taking turns, errors, the editor, and charts. ClickHouse is usable from here, without filters.
 4. **Filters.** Finding them, sending values, asking for types, and lists of values.
 5. **Time grains and context.** Time grains, segments, metrics, `FINAL`, and what AI apps are told. Then the check on ClickHouse Cloud.
+
+### Where step 2 left things
+
+These stand in until their step, and each fails with words rather than being read as Postgres:
+
+| Where | Now | Step |
+|---|---|---|
+| `Config.Query` in `source/clickhouse/clickhouse.go` | "Glint can't run SQL on ClickHouse yet." | 3 |
+| The choice of database in `ConnectionFormPage.tsx` | Leaves out ClickHouse, and a test says so. Editing one already works | 3 |
+| The comment on `CONNECTION_KIND_CLICKHOUSE` in `connection.proto` | Tells AI apps not to add one | 3 |
+| `dialects.ts` | CodeMirror's `StandardSQL`, and no default schema | 3 |
+| `countInSql.ts` | Always quotes names, and doesn't know that `SETTINGS`, `FORMAT`, or `WITH TOTALS` can end a query | 3 |
+| `turns.go` | Limits ClickHouse's queries, but doesn't pass on how long is left to wait | 3 |
+| `Find` in `filters/filters.go`, `Read` and `ReadCondition` in `filters/reads.go` | Say that ClickHouse's SQL isn't supported yet | 4 and 5 |
+
+`TestClickHouseSaysWhatItCantDoYet` checks the first and last of these, so it goes when they do.
+
+For step 3:
+
+- **Offering ClickHouse in the form:** Postgres and ClickHouse share the form's fields, which start as Postgres's: port 5432, no database, and Require. Choosing ClickHouse has to change them to 8443, `default`, and Verify, and back, without losing what someone typed. The port already follows SSL.
+- **`send` in `client.go` is ready for queries.** It sends the settings that every query needs, tries again with `readonly=2` where it must, and tells ClickHouse's answers from others. Still to add are the row and size limits, quoting large numbers, decimals, and `nan`, and filter values, which are fields named `param_glint_1` in the same form as the SQL.
+- **`ask` is only for Glint's own questions.** It reads the whole answer into memory. `Query` has to read rows one at a time and stop at Glint's limits.
+- **A `refusal` has ClickHouse's message, which can quote the SQL.** `Error()` leaves it out, since errors are logged. For the user, put it in a `source.QueryError`, without "In scope" and what follows.
+- **The descriptions of the tools for AI apps are almost at their limit,** which a test checks. New comments in `proto/` have to be short, or replace others.
+- **A browser test's connection needs a name that sorts after "Sample shop",** such as "Shop events". A new chart starts on the first connection, also in other tests.
+- **The release note** becomes `added` once the form offers ClickHouse.
 
 ## Decisions
 

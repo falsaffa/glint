@@ -7,7 +7,7 @@ import { readServiceAccountKey } from './serviceAccountKey';
 const gigabyte = 2 ** 30;
 /** What a new BigQuery connection's queries can read. */
 const defaultGigabytes = 100;
-/** How many queries a new Postgres connection runs at once. */
+/** How many queries a new connection runs at once, except to BigQuery. */
 const defaultQueriesAtOnce = 8;
 export const mostQueriesAtOnce = 100;
 /** BigQuery charges for at least 10 MB. */
@@ -21,7 +21,8 @@ export function commonValues(existing?: Connection) {
   };
 }
 
-export function postgresValues(existing?: Connection) {
+/** For Postgres and ClickHouse. A new one starts as Postgres. */
+export function serverValues(existing?: Connection) {
   return {
     host: existing?.host ?? '',
     port: (existing?.port || 5432) as number | string,
@@ -46,13 +47,13 @@ export function bigQueryValues(existing?: Connection) {
 }
 
 export type FormValues = ReturnType<typeof commonValues> &
-  ReturnType<typeof postgresValues> &
+  ReturnType<typeof serverValues> &
   ReturnType<typeof bigQueryValues>;
 export type ConnectionForm = UseFormReturnType<FormValues>;
 
 export function validate(values: FormValues, existing?: Connection) {
   const name = values.name.trim() ? null : 'Enter a name';
-  if (values.kind === 'postgres') {
+  if (values.kind !== 'bigquery') {
     const atOnce = Number(values.queriesAtOnce);
     return {
       name,
@@ -79,12 +80,12 @@ export function validate(values: FormValues, existing?: Connection) {
 /** What the API takes, with only the fields of the connection's kind. */
 export function toInput(values: FormValues, existing?: Connection) {
   const { name, timeZone } = values;
-  if (values.kind === 'postgres') {
+  if (values.kind !== 'bigquery') {
     const { host, port, database, username, password, sslMode, queriesAtOnce } = values;
     return {
       name,
       timeZone,
-      kind: ConnectionKind.POSTGRES,
+      kind: values.kind === 'clickhouse' ? ConnectionKind.CLICKHOUSE : ConnectionKind.POSTGRES,
       host,
       port: Number(port),
       database,

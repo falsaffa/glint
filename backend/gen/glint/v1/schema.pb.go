@@ -77,14 +77,18 @@ func (TableKind) EnumDescriptor() ([]byte, []int) {
 }
 
 type Table struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Schema        string                 `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          TableKind              `protobuf:"varint,4,opt,name=kind,proto3,enum=glint.v1.TableKind" json:"kind,omitempty"`
-	Comment       string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
-	Columns       []*Column              `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
-	ForeignKeys   []*ForeignKey          `protobuf:"bytes,7,rep,name=foreign_keys,json=foreignKeys,proto3" json:"foreign_keys,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Schema      string                 `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
+	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Kind        TableKind              `protobuf:"varint,4,opt,name=kind,proto3,enum=glint.v1.TableKind" json:"kind,omitempty"`
+	Comment     string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	Columns     []*Column              `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
+	ForeignKeys []*ForeignKey          `protobuf:"bytes,7,rep,name=foreign_keys,json=foreignKeys,proto3" json:"foreign_keys,omitempty"`
+	// ClickHouse's. If it has Replacing, Collapsing, Summing, Aggregating, or
+	// Coalescing in it, rows can repeat: write FINAL after the table's name to
+	// read each once.
+	Engine        string `protobuf:"bytes,8,opt,name=engine,proto3" json:"engine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -168,13 +172,21 @@ func (x *Table) GetForeignKeys() []*ForeignKey {
 	return nil
 }
 
+func (x *Table) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
 type Column struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	Nullable      bool                   `protobuf:"varint,3,opt,name=nullable,proto3" json:"nullable,omitempty"`
-	PrimaryKey    bool                   `protobuf:"varint,4,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
-	Comment       string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type     string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	Nullable bool                   `protobuf:"varint,3,opt,name=nullable,proto3" json:"nullable,omitempty"`
+	// In ClickHouse, rows can share one.
+	PrimaryKey    bool   `protobuf:"varint,4,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
+	Comment       string `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -522,7 +534,7 @@ var File_glint_v1_schema_proto protoreflect.FileDescriptor
 
 const file_glint_v1_schema_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\"\xeb\x01\n" +
+	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\"\x83\x02\n" +
 	"\x05Table\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +
@@ -530,7 +542,8 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\x04kind\x18\x04 \x01(\x0e2\x13.glint.v1.TableKindR\x04kind\x12\x18\n" +
 	"\acomment\x18\x05 \x01(\tR\acomment\x12*\n" +
 	"\acolumns\x18\x06 \x03(\v2\x10.glint.v1.ColumnR\acolumns\x127\n" +
-	"\fforeign_keys\x18\a \x03(\v2\x14.glint.v1.ForeignKeyR\vforeignKeys\"\x87\x01\n" +
+	"\fforeign_keys\x18\a \x03(\v2\x14.glint.v1.ForeignKeyR\vforeignKeys\x12\x16\n" +
+	"\x06engine\x18\b \x01(\tR\x06engine\"\x87\x01\n" +
 	"\x06Column\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1a\n" +

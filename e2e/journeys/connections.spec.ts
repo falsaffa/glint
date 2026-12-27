@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
 import { call } from '../support/api.ts';
+import { clickHouseConnection } from '../support/clickhouse.ts';
 import { bigQuery, bigQueryURL, sampleDatabase } from '../support/settings.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
@@ -171,4 +172,39 @@ test('an admin adds a BigQuery connection from a key file, and sees its tables',
   const schema = page.getByRole('tree');
   await expect(schema.getByText('shop.orders', { exact: true })).toBeVisible();
   await expect(schema.getByText('shop.events_*', { exact: true })).toBeVisible();
+});
+
+test('a ClickHouse connection shows its tables, and an admin edits it', async ({ page, request, problems }) => {
+  // After "Sample shop", since a new chart in other tests starts on the first connection.
+  const name = `Shop events ${madeUpWord()}`;
+  await clickHouseConnection(request, name);
+  await page.goto('/settings/connections');
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText('glint_e2e_reader on localhost:1244')).toBeVisible();
+
+  await row.getByRole('link', { name: 'Query' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
+  const schema = page.getByRole('tree');
+  await expect(schema.getByText('glint_e2e.paid_orders', { exact: true })).toBeVisible();
+  const orders = schema.getByText('glint_e2e.orders', { exact: true });
+  await expect(schema.getByTitle('ReplacingMergeTree')).toContainText('glint_e2e.orders');
+  await orders.click();
+  await expect(schema.getByTitle('Primary key. ClickHouse sorts by it, and rows can share one.')).toContainText('ordered_at');
+
+  await page.goto('/settings/connections');
+  await row.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByText('The password and the data are sent unencrypted.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await expect(page.getByText('Glint can connect')).toBeVisible();
+
+  // The stored password never goes to another server by itself.
+  await page.getByLabel('Port').fill('1245');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: "That didn't work" })).toContainText('Enter the password again');
+  problems.expect(/error response: 4\d\d .*UpdateConnection$/);
+
+  await page.getByLabel('Port').fill('1244');
+  await page.getByLabel('Queries at once').fill('4');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(row.getByText('Synced', { exact: true })).toBeVisible();
 });

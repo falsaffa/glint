@@ -20,9 +20,10 @@ import { Callout } from '../../components/Callout';
 import type { TestConnectionResponse } from '../../gen/glint/v1/connection_pb';
 import { useAppDispatch } from '../../store';
 import { BigQueryFields, ReadOnlyServiceAccount } from './BigQueryFields';
-import { bigQueryValues, commonValues, postgresValues, toInput, validate, type FormValues } from './connectionForm';
+import { ClickHouseFields, ReadOnlyClickHouseUser } from './ClickHouseFields';
+import { bigQueryValues, commonValues, serverValues, toInput, validate, type FormValues } from './connectionForm';
 import { fetchConnections, type Connection } from './connectionsSlice';
-import { PostgresFields, ReadOnlyUser } from './PostgresFields';
+import { PostgresFields, ReadOnlyPostgresUser } from './PostgresFields';
 import { useConnections } from './useConnections';
 
 const timeZones = [...new Set(['UTC', ...Intl.supportedValuesOf('timeZone')])];
@@ -55,7 +56,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
   const [busy, setBusy] = useState<'testing' | 'saving' | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; warning?: string; message?: string } | null>(null);
   const form = useForm<FormValues>({
-    initialValues: { ...commonValues(existing), ...postgresValues(existing), ...bigQueryValues(existing) },
+    initialValues: { ...commonValues(existing), ...serverValues(existing), ...bigQueryValues(existing) },
     validate: (values) => validate(values, existing),
     // A result says nothing about details that were edited since.
     onValuesChange: () => setOutcome(null),
@@ -102,6 +103,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
               <SegmentedControl
                 aria-label="Kind of database"
                 mt={4}
+                // ClickHouse joins them once Glint can run its SQL.
                 data={[
                   { value: 'postgres', label: 'Postgres' },
                   { value: 'bigquery', label: 'BigQuery' },
@@ -111,9 +113,9 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
             </Input.Wrapper>
           )}
           <TextInput label="Name" description="What your team calls this database" {...form.getInputProps('name')} />
-          {kind === 'postgres' ? (
-            <PostgresFields form={form} editing={existing !== undefined} />
-          ) : (
+          {kind === 'postgres' && <PostgresFields form={form} editing={existing !== undefined} />}
+          {kind === 'clickhouse' && <ClickHouseFields form={form} editing={existing !== undefined} />}
+          {kind === 'bigquery' && (
             <BigQueryFields form={form} storedAccount={existing?.bigquery?.serviceAccount} />
           )}
           <Select
@@ -124,7 +126,9 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
             allowDeselect={false}
             {...form.getInputProps('timeZone')}
           />
-          {kind === 'postgres' ? <ReadOnlyUser /> : <ReadOnlyServiceAccount />}
+          {kind === 'postgres' && <ReadOnlyPostgresUser />}
+          {kind === 'clickhouse' && <ReadOnlyClickHouseUser />}
+          {kind === 'bigquery' && <ReadOnlyServiceAccount />}
           {outcome && !outcome.ok && (
             <Callout kind="error" title={busy === null ? "That didn't work" : undefined}>
               {outcome.message}
@@ -163,6 +167,9 @@ function warningFor(
   { canWrite, seesNothing, mostConnections }: TestConnectionResponse,
 ): string | undefined {
   if (seesNothing) {
+    if (kind === 'clickhouse') {
+      return "But this user can't see any tables. Grant it SELECT on each database Glint should see.";
+    }
     return "But this service account can't see any datasets. Give it the role BigQuery Data Viewer on the project, or on the datasets Glint should see.";
   }
   const warnings: string[] = [];

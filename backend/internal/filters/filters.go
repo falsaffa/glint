@@ -21,6 +21,8 @@ type Dialect string
 const (
 	Postgres Dialect = "postgres"
 	BigQuery Dialect = "bigquery"
+	// Nothing reads ClickHouse's yet, so it never has filters.
+	ClickHouse Dialect = "clickhouse"
 )
 
 // Kind is what a target's column holds, which says what values a filter on it takes.
@@ -176,8 +178,11 @@ func Warm() { _, _ = pgquery.Parse("SELECT 1") }
 
 // Find lists the conditions in sql that a filter can change, and its time grains.
 func Find(dialect Dialect, sql string, tables Tables) Result {
-	if dialect == BigQuery {
+	switch dialect {
+	case BigQuery:
 		return findGoogle(sql, tables)
+	case ClickHouse:
+		return Result{Unreadable: "Glint can't find filters in ClickHouse's SQL yet."}
 	}
 	q, reason := read(sql)
 	if q == nil {

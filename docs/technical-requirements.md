@@ -35,6 +35,6 @@
 
 ## Testing
 
-- Go tests run against real Postgres. Website tests use Vitest.
+- Go tests run against real Postgres and ClickHouse, on the oldest version Glint supports and a new one. Website tests use Vitest.
 - End-to-end tests use Playwright, against the built website and the real server. See [the spec](specs/20261223075200-end-to-end-tests.md).
 - Every check runs locally with `make check`. There's no CI yet.

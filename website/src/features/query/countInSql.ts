@@ -190,4 +190,12 @@ const syntaxes: Record<Connection['kind'], Syntax> = {
     quoteName: quoteGoogle,
     unnamed: /^f\d+_$/,
   },
+  clickhouse: {
+    start: /^(select|with|from|\()$/i,
+    part: /--[^\n]*|#[ !][^\n]*|\/\*|\$\w*\$|'(?:[^'\\]|\\[^]|'')*'|"(?:[^"\\]|\\[^]|"")*"|`(?:[^`\\]|\\[^]|``)*`|[A-Za-z_]\w*|\s+|[^]/y,
+    lineComment: /^(--|#[ !])/,
+    block: /^\$.*\$$/,
+    nestedComments: false,
+    quoteName: (name) => `\`${name.replace(/[\\`]/g, '\\$&')}\``,
+  },
 };

@@ -84,6 +84,29 @@ test('browses a schema', async () => {
   expect(await screen.findByText('email')).toBeTruthy();
 });
 
+test('pointing at a ClickHouse table shows its engine, and what its primary key means', async () => {
+  const id = { name: 'id', type: 'UInt64', primaryKey: true, comment: 'From the shop', references: null };
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser
+        tables={[
+          { id: 't1', schema: 'shop', name: 'orders', kind: 'table', comment: 'Every order', engine: 'ReplacingMergeTree', columns: [id] },
+          { id: 't2', schema: 'public', name: 'people', kind: 'table', comment: '', columns: [{ ...id, name: 'person', comment: '' }] },
+        ]}
+      />
+    </MantineProvider>,
+  );
+  const orders = await screen.findByText('shop.orders');
+  expect(orders.closest('[title]')!.getAttribute('title')).toBe('Every order\nReplacingMergeTree');
+  fireEvent.click(orders);
+  expect((await screen.findByText('id')).closest('[title]')!.getAttribute('title')).toBe(
+    'From the shop\nPrimary key. ClickHouse sorts by it, and rows can share one.',
+  );
+  // Another database's primary key means what people expect.
+  fireEvent.click(screen.getByText('people'));
+  expect((await screen.findByText('person')).closest('[title]')).toBeNull();
+});
+
 test('the Connection tab shows the database’s schema', async () => {
   api.getSchema.mockResolvedValue({
     tables: [

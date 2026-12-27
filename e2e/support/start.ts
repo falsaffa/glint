@@ -17,6 +17,14 @@ function psql(service: string, database: string, sql: string) {
   );
 }
 
+function newClickHouse() {
+  execFileSync(
+    'docker',
+    ['compose', '--profile', 'test', 'exec', '-T', 'clickhouse-24-8', 'clickhouse-client', '--user=glint', '--password=test', '--multiquery'],
+    { cwd: root, input: readFileSync(new URL('clickhouse.sql', import.meta.url)), stdio: ['pipe', 'inherit', 'inherit'] },
+  );
+}
+
 /** Empties the tests' image bucket, which the last run's images, from a database that's gone now, were left in. */
 function emptyImageBucket() {
   execFileSync('docker', ['compose', '--profile', 'test', 'exec', '-T', 'images-test', 'weed', 'shell'], {
@@ -46,6 +54,7 @@ newDatabase('source-oldest', 'glint_e2e_source');
 // `make answers` has a made-up company of its own.
 const sample = new URL(process.env.E2E_SAMPLE ?? 'sample.sql', import.meta.url);
 psql('source-oldest', 'glint_e2e_source', readFileSync(sample, 'utf8'));
+newClickHouse();
 
 // Kept out of the test results, and shown if Glint stops by itself.
 const state = new URL('../.state/', import.meta.url).pathname;

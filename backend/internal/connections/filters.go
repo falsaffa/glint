@@ -19,6 +19,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 )
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
@@ -300,8 +301,11 @@ func (s *Service) tables(ctx context.Context, conn Connection) (filters.Tables, 
 
 // dialect is the kind of SQL a connection takes.
 func (c Connection) dialect() filters.Dialect {
-	if _, ok := c.Source.(bigquery.Config); ok {
+	switch c.Source.(type) {
+	case bigquery.Config:
 		return filters.BigQuery
+	case clickhouse.Config:
+		return filters.ClickHouse
 	}
 	return filters.Postgres
 }

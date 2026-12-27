@@ -213,3 +213,86 @@ test('says that BigQuery has no limit on queries at once', () => {
   expect(screen.queryByRole('textbox', { name: 'Queries at once' })).toBeNull();
   expect(screen.getByText(/Not limited for BigQuery/)).toBeTruthy();
 });
+
+const events = {
+  id: 'c3',
+  name: 'Events',
+  kind: ConnectionKind.CLICKHOUSE,
+  host: 'ch.example.com',
+  port: 8443,
+  database: 'default',
+  username: 'glint_reader',
+  sslMode: SslMode.VERIFY_FULL,
+  queriesAtOnce: 8,
+  timeZone: 'UTC',
+  syncState: SyncState.SUCCEEDED,
+  syncError: '',
+};
+
+async function editClickHouse(connection = events) {
+  api.listConnections.mockResolvedValue({ connections: [connection] });
+  renderRoutes([{ path: '/connections/:connectionId', element: <ConnectionFormPage /> }], '/connections/c3');
+  return {
+    ssl: await screen.findByRole<HTMLInputElement>('combobox', { name: 'SSL' }),
+    port: screen.getByRole<HTMLInputElement>('textbox', { name: 'Port' }),
+  };
+}
+
+const choose = async (ssl: HTMLElement, option: string) => {
+  fireEvent.click(ssl);
+  fireEvent.click(await screen.findByRole('option', { name: option, hidden: true }));
+};
+const verify = "Verify: require SSL and check the server's certificate";
+const disable = 'Disable: never use SSL';
+
+test('edits a ClickHouse connection, whose port follows SSL', async () => {
+  const { ssl, port } = await editClickHouse();
+  expect(ssl.value).toBe(verify);
+  expect(screen.getByText(/CREATE USER glint_reader/)).toBeTruthy();
+  expect(screen.queryByText(/sent unencrypted/)).toBeNull();
+  await choose(ssl, disable);
+  expect(port.value).toBe('8123');
+  expect(screen.getByText(/The password and the data are sent unencrypted/)).toBeTruthy();
+  // ClickHouse would get the password before Glint knew who the server is.
+  expect(screen.queryByRole('option', { name: /^(Require|Prefer)/, hidden: true })).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'only for tests' } });
+  click('Save changes');
+  await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+  expect(api.updateConnection.mock.calls[0]![0]).toEqual({
+    id: 'c3',
+    input: {
+      name: 'Events',
+      timeZone: 'UTC',
+      kind: ConnectionKind.CLICKHOUSE,
+      host: 'ch.example.com',
+      port: 8123,
+      database: 'default',
+      username: 'glint_reader',
+      password: 'only for tests',
+      sslMode: SslMode.DISABLE,
+      queriesAtOnce: 8,
+    },
+  });
+});
+
+test('a port of the server’s own stays when SSL changes', async () => {
+  const { ssl, port } = await editClickHouse({ ...events, port: 9443 });
+  await choose(ssl, disable);
+  expect(port.value).toBe('9443');
+});
+
+test.each([
+  [{ canWrite: false, seesNothing: true }, /this user can't see any tables. Grant it SELECT/],
+  [{ canWrite: true, seesNothing: false }, "This user can change data. Glint won't, but a read-only user is safer."],
+])('testing ClickHouse says what to know about its user', async (report, warning) => {
+  api.testConnection.mockResolvedValue({ ...report, mostConnections: 0 });
+  await editClickHouse();
+  click('Test connection');
+  expect(await screen.findByText(warning)).toBeTruthy();
+});
+
+test('doesn’t offer ClickHouse until Glint can run its SQL', () => {
+  renderRoutes([{ path: '*', element: <ConnectionFormPage /> }], '/connections/new');
+  expect(screen.getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual(['postgres', 'bigquery']);
+});

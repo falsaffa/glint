@@ -72,6 +72,9 @@ func (r *Reading) group(parts []string) {
 
 // Read finds what sql reads. It reports false for SQL it can't read.
 func Read(dialect Dialect, sql string, tables Tables) (Reading, bool) {
+	if dialect == ClickHouse {
+		return Reading{}, false
+	}
 	if dialect == BigQuery {
 		root, err := googlesql.Tree(sql)
 		if err != nil {
@@ -100,7 +103,13 @@ func QuoteTable(dialect Dialect, t Table) string {
 	if dialect == BigQuery {
 		return "`" + strings.NewReplacer("`", "", `\`, "").Replace(t.Schema+"."+t.Name) + "`"
 	}
-	quote := func(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
+	quote := func(name string) string {
+		if dialect == ClickHouse {
+			// It also reads backslashes in names.
+			name = strings.ReplaceAll(name, `\`, `\\`)
+		}
+		return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+	}
 	return quote(t.Schema) + "." + quote(t.Name)
 }
 
@@ -112,6 +121,9 @@ func ConditionSQL(condition string) string { return "(\n" + condition + "\n)" }
 // what the parser says. Nothing but one condition is accepted, so it's safe in
 // ConditionSQL.
 func ReadCondition(dialect Dialect, t Table, condition string, tables Tables) (Condition, error) {
+	if dialect == ClickHouse {
+		return nil, errors.New("ClickHouse's SQL isn't supported yet")
+	}
 	sql := "SELECT 1 FROM " + QuoteTable(dialect, t) + " WHERE " + ConditionSQL(condition)
 	if dialect == BigQuery {
 		return readGoogleCondition(sql, tables)

@@ -19,6 +19,9 @@ export const sampleDatabase = { host: 'localhost', port: 5435, database: 'glint_
 /** Whose key it gives out, and the project that's from. */
 export const bigQuery = { project: 'glint-test-shop', account: 'glint@glint-test-shop.iam.gserviceaccount.com' };
 
+/** The oldest ClickHouse that Glint supports, from compose.yaml, with what's in clickhouse.sql. */
+export const clickHouse = { host: 'localhost', port: 1244, database: 'glint_e2e', username: 'glint_e2e_reader', password: 'test' };
+
 /** The test image server, from compose.yaml, and the bucket the tests' Glint keeps images in. */
 export const imageBucket = {
   endpoint: 'http://localhost:1243',

@@ -15,6 +15,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/secret"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -59,8 +60,9 @@ type Details struct {
 type Kind string
 
 const (
-	KindPostgres Kind = "postgres"
-	KindBigQuery Kind = "bigquery"
+	KindPostgres   Kind = "postgres"
+	KindBigQuery   Kind = "bigquery"
+	KindClickHouse Kind = "clickhouse"
 )
 
 // Store keeps connections and synced schemas in the Glint database.
@@ -109,6 +111,8 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 	switch kind {
 	case KindPostgres:
 		c.Source = postgres.Config{Host: *host, Port: *port, Database: *database, Username: *username, Password: opened, SSLMode: *sslMode, MaxQueries: *maxQueries}
+	case KindClickHouse:
+		c.Source = clickhouse.Config{Host: *host, Port: *port, Database: *database, Username: *username, Password: opened, SSLMode: *sslMode, MaxQueries: *maxQueries}
 	case KindBigQuery:
 		cfg := bigquery.Config{Project: *project, Key: opened, TestURL: s.BigQueryTestURL}
 		if maxBytes != nil {
@@ -154,6 +158,12 @@ func toRow(src source.Database) (row, error) {
 	case postgres.Config:
 		return row{
 			kind: KindPostgres, secret: cfg.Password,
+			host: &cfg.Host, port: &cfg.Port, database: &cfg.Database, username: &cfg.Username, sslMode: &cfg.SSLMode,
+			maxQueries: &cfg.MaxQueries,
+		}, nil
+	case clickhouse.Config:
+		return row{
+			kind: KindClickHouse, secret: cfg.Password,
 			host: &cfg.Host, port: &cfg.Port, database: &cfg.Database, username: &cfg.Username, sslMode: &cfg.SSLMode,
 			maxQueries: &cfg.MaxQueries,
 		}, nil
@@ -229,7 +239,7 @@ func (s *Store) Update(ctx context.Context, id string, d Details, src source.Dat
 		changes := changed(settingsOf(Details{before.Name, before.TimeZone}, old), settingsOf(d, r))
 		if old.secret != r.secret {
 			// What it was, or is, is never kept.
-			changes = append(changes, audit.Change{What: map[Kind]string{KindPostgres: "Password", KindBigQuery: "Service account key"}[r.kind], After: "New"})
+			changes = append(changes, audit.Change{What: map[Kind]string{KindPostgres: "Password", KindClickHouse: "Password", KindBigQuery: "Service account key"}[r.kind], After: "New"})
 		}
 		if len(changes) == 0 {
 			return nil

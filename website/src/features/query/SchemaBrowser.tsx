@@ -113,6 +113,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
             const item = items.get(node.value)!;
             return 'column' in item ? (
               <ColumnRow
+                table={item.table}
                 column={item.column}
                 label={String(node.label)}
                 highlight={wanted}
@@ -139,6 +140,12 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
   );
 }
 
+/** What a primary key means in ClickHouse, where people would expect it to be unique. */
+const clickHouseKey = 'Primary key. ClickHouse sorts by it, and rows can share one.';
+
+/** What shows when pointing at a row, or nothing. */
+const lines = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join('\n') || undefined;
+
 type ElementProps = RenderTreeNodePayload['elementProps'];
 
 function TableRow({
@@ -157,7 +164,7 @@ function TableRow({
 }) {
   const Icon = table.kind === 'view' ? ViewIcon : TableIcon;
   return (
-    <Group gap={6} wrap="nowrap" py={4} title={table.comment || undefined} {...elementProps}>
+    <Group gap={6} wrap="nowrap" py={4} title={lines(table.comment, table.engine)} {...elementProps}>
       <AccordionChevron
         size={12}
         style={{
@@ -182,11 +189,13 @@ function TableRow({
 }
 
 function ColumnRow({
+  table,
   column,
   label,
   highlight,
   elementProps,
 }: {
+  table: SchemaTable;
   column: SchemaColumn;
   label: string;
   /** The search, marked where it's found in the name. */
@@ -194,7 +203,7 @@ function ColumnRow({
   elementProps: ElementProps;
 }) {
   return (
-    <Box py={2} title={column.comment || undefined} {...elementProps}>
+    <Box py={2} title={lines(column.comment, column.primaryKey && table.engine && clickHouseKey)} {...elementProps}>
       <Group gap={6} wrap="nowrap">
         <Box c="dimmed" display="flex" style={{ flexShrink: 0 }}>
           {column.primaryKey ? <KeyIcon size={13} /> : <ColumnIcon size={13} />}

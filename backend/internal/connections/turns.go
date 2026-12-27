@@ -10,6 +10,7 @@ import (
 
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -81,8 +82,13 @@ type waiter struct {
 // run calls read, which opens one connection to conn's database, when it's its
 // turn. It says how long that took to come.
 func (t *turns) run(ctx context.Context, conn Connection, read func() error) (waited time.Duration, err error) {
-	cfg, ok := conn.Source.(postgres.Config)
-	if !ok {
+	var most int
+	switch cfg := conn.Source.(type) {
+	case postgres.Config:
+		most = cfg.MaxQueries
+	case clickhouse.Config:
+		most = cfg.MaxQueries
+	default:
 		// Google lines up BigQuery's queries itself.
 		return 0, read()
 	}
@@ -97,7 +103,7 @@ func (t *turns) run(ctx context.Context, conn Connection, read func() error) (wa
 		return time.Since(asked), why
 	}
 	// An AI app's queries are its person's. A schema sync is nobody's.
-	done := t.take(patience, conn.ID, auth.CurrentUser(ctx).ID, cfg.MaxQueries)
+	done := t.take(patience, conn.ID, auth.CurrentUser(ctx).ID, most)
 	if done == nil {
 		return gaveUp(errBusy)
 	}

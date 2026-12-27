@@ -1,5 +1,5 @@
-import { PostgreSQL, type SQLDialect } from '@codemirror/lang-sql';
-import { bigquery, formatDialect, postgresql, type DialectOptions } from 'sql-formatter';
+import { PostgreSQL, StandardSQL, type SQLDialect } from '@codemirror/lang-sql';
+import { bigquery, clickhouse, formatDialect, postgresql, type DialectOptions } from 'sql-formatter';
 
 import type { Connection } from '../connections/connectionsSlice';
 import { GoogleSQL } from './googleSql';
@@ -20,6 +20,8 @@ export interface Dialect {
 export const dialects = {
   postgres: { editor: PostgreSQL, formatter: postgresql, defaultSchema: 'public' },
   bigquery: { editor: GoogleSQL, formatter: bigquery, hasRecords: true },
+  // Glint can't run ClickHouse's SQL yet, so this is only a start.
+  clickhouse: { editor: StandardSQL, formatter: clickhouse },
 } satisfies Record<Connection['kind'], Dialect>;
 
 /**

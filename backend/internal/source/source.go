@@ -146,6 +146,8 @@ type Table struct {
 	// Kind is table, view, materialized_view, or foreign_table.
 	Kind    string
 	Comment string
+	// Engine is how a ClickHouse table stores its rows. Other databases have none.
+	Engine  string
 	Columns []Column
 }
 
@@ -154,7 +156,8 @@ type Column struct {
 	Type     string
 	Nullable bool
 	Position int32
-	// PrimaryKeyPosition is nil for columns outside the primary key.
+	// PrimaryKeyPosition is nil for columns outside the primary key. In ClickHouse,
+	// rows can share one.
 	PrimaryKeyPosition *int32
 	Comment            string
 }

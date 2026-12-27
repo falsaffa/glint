@@ -35,20 +35,21 @@ func (s *Store) SaveSchema(ctx context.Context, id string, schema *source.Schema
 }
 
 func saveTables(ctx context.Context, tx pgx.Tx, connectionID string, tables []source.Table) (map[source.TableName]string, error) {
-	var schemas, names, kinds, comments []string
+	var schemas, names, kinds, comments, engines []string
 	for _, t := range tables {
 		schemas = append(schemas, t.Schema)
 		names = append(names, t.Name)
 		kinds = append(kinds, t.Kind)
 		comments = append(comments, t.Comment)
+		engines = append(engines, t.Engine)
 	}
 	rows, err := tx.Query(ctx, `
-		INSERT INTO source_tables (connection_id, schema_name, name, kind, comment)
-		SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[])
+		INSERT INTO source_tables (connection_id, schema_name, name, kind, comment, engine)
+		SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
 		ON CONFLICT (connection_id, schema_name, name) DO UPDATE
-		SET kind = excluded.kind, comment = excluded.comment, removed_at = NULL
+		SET kind = excluded.kind, comment = excluded.comment, engine = excluded.engine, removed_at = NULL
 		RETURNING schema_name, name, id`,
-		connectionID, schemas, names, kinds, comments)
+		connectionID, schemas, names, kinds, comments, engines)
 	if err != nil {
 		return nil, err
 	}
@@ -143,14 +144,14 @@ func (s *Store) Schema(ctx context.Context, connectionID string) ([]StoredTable,
 	err := pgx.BeginTxFunc(ctx, s.pool, options, func(tx pgx.Tx) error {
 		index := map[string]int{}
 		rows, err := tx.Query(ctx, `
-			SELECT id, schema_name, name, kind, comment FROM source_tables
+			SELECT id, schema_name, name, kind, comment, engine FROM source_tables
 			WHERE connection_id = $1 AND removed_at IS NULL
 			ORDER BY schema_name, name`, connectionID)
 		if err != nil {
 			return err
 		}
 		var t StoredTable
-		_, err = pgx.ForEachRow(rows, []any{&t.ID, &t.Schema, &t.Name, &t.Kind, &t.Comment}, func() error {
+		_, err = pgx.ForEachRow(rows, []any{&t.ID, &t.Schema, &t.Name, &t.Kind, &t.Comment, &t.Engine}, func() error {
 			index[t.ID] = len(tables)
 			tables = append(tables, t)
 			return nil

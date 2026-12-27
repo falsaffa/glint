@@ -20,7 +20,7 @@ Read before starting work:
 | `make secrets` | Create any missing local secrets in 1Password. Safe to repeat |
 | `make dev` | Run everything at http://localhost:1228 |
 | `make sign-in-link email=…` | Print a link that lets a local Admin add a passkey, such as to get back into a Glint set up before passkeys. A new Glint's setup link is printed by `make dev` |
-| `make test` | Run all tests (starts throwaway Postgres servers on 5433 and 5435). `make test-backend` and `make test-website` run half each |
+| `make test` | Run all tests (starts throwaway servers: Postgres on 5433 and 5435, and ClickHouse on 1244 and 1245). `make test-backend` and `make test-website` run half each |
 | `make test-bigquery` | Test against the real BigQuery, with the key in 1Password. Run it after changing `backend/internal/source/bigquery` or how filters read GoogleSQL. It isn't part of `make check` |
 | `make e2e` | Test Glint in a real browser, on ports 1238 to 1242, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
 | `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |
