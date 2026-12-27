@@ -16,6 +16,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { emailClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Callout } from '../../components/Callout';
+import { forPasswordManagers } from '../../design/passwordManagers';
 import { EmailEncryption, type EmailSettings } from '../../gen/glint/v1/email_pb';
 
 const encryptions = [
@@ -214,6 +215,7 @@ export function EmailTab() {
           {signsIn ? (
             <>
               <TextInput
+                {...forPasswordManagers}
                 label="Username"
                 description="Leave it empty if the server lets Glint in without one."
                 value={form.username}

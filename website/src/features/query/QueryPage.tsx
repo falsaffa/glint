@@ -83,6 +83,7 @@ export function QueryPage() {
   const { connectionId } = useParams();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const store = useAppStore();
   const saved = useAppSelector((state) => state.query.saved);
   const { items, error } = useConnections();
@@ -123,7 +124,12 @@ export function QueryPage() {
     );
   }
   return (
-    <Workspace connection={connection} connections={items} onConnectionChange={(id) => void navigate(`/query/${id}`)} />
+    <Workspace
+      connection={connection}
+      connections={items}
+      // The state has the folder the chart was started from.
+      onConnectionChange={(id) => void navigate(`/query/${id}`, { state })}
+    />
   );
 }
 

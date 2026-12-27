@@ -1,6 +1,7 @@
 import { Code, Group, NumberInput, PasswordInput, Select, Spoiler, Text, TextInput } from '@mantine/core';
 
 import { Callout } from '../../components/Callout';
+import { forPasswordManagers } from '../../design/passwordManagers';
 import { SslMode } from '../../gen/glint/v1/connection_pb';
 import { mostQueriesAtOnce, type ConnectionForm } from './connectionForm';
 
@@ -36,7 +37,7 @@ export function PostgresFields({ form, editing }: { form: ConnectionForm; editin
         />
       </Group>
       <TextInput label="Database" {...form.getInputProps('database')} />
-      <TextInput label="Username" autoComplete="off" {...form.getInputProps('username')} />
+      <TextInput {...forPasswordManagers} label="Username" autoComplete="off" {...form.getInputProps('username')} />
       <PasswordInput
         label="Password"
         description={editing && 'Leave empty to keep the current password'}

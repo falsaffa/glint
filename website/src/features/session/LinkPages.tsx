@@ -13,6 +13,7 @@ import {
 import { listSignInProviders, signInUrl, type SignInProvider } from '../../api/signIn';
 import { Callout } from '../../components/Callout';
 import { Brand } from '../../design/brand';
+import { forPasswordManagers } from '../../design/passwordManagers';
 
 // These pages work without a session. They call only /auth/, never the API.
 
@@ -132,8 +133,9 @@ export function SetupPage() {
       )}
       <form onSubmit={submit}>
         <Stack>
-          <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} required maxLength={100} />
+          <TextInput {...forPasswordManagers} label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} required maxLength={100} />
           <TextInput
+            {...forPasswordManagers}
             label="Email"
             type="email"
             value={email}

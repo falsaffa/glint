@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Autocomplete,
   Button,
   ButtonGroup,
   Combobox,
@@ -12,12 +13,14 @@ import {
   Popover,
   RadioCard,
   Table,
+  TextInput,
   Title,
   type CSSVariablesResolver,
 } from '@mantine/core';
 import type { CSSProperties } from 'react';
 
 import { baseTheme } from './base';
+import { notForPasswordManagers } from './passwordManagers';
 
 /**
  * Glint's Mantine theme. See docs/design-system/ for the reasoning behind it.
@@ -61,6 +64,9 @@ export const theme = createTheme({
         } as CSSProperties,
       }),
     }),
+    // What people name here is almost never themselves: see passwordManagers.ts.
+    TextInput: TextInput.extend({ defaultProps: { ...notForPasswordManagers } }),
+    Autocomplete: Autocomplete.extend({ defaultProps: { ...notForPasswordManagers } }),
     // Headings are a little tighter, as Inter is drawn for text and looks loose when large.
     Title: Title.extend({ styles: { root: { letterSpacing: '-0.011em' } } }),
     // Figures line up in columns.

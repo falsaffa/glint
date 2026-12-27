@@ -1,46 +1,28 @@
-import { Button, Group, Menu, Modal, Stack, Text, Tooltip } from '@mantine/core';
-import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Button, Tooltip, type ButtonProps } from '@mantine/core';
+import type { ComponentPropsWithRef } from 'react';
+import { matchPath, useLocation } from 'react-router';
 
-import { ChartIcon, DashboardIcon, DocumentIcon } from '../../components/icons';
-import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
-import { noQueryableConnection } from '../connections/AddConnection';
-import { useConnections } from '../connections/useConnections';
-import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
-import { NewDocumentDialog } from '../documents/NewDocumentDialog';
-import { useIsAdmin } from '../session/useIsAdmin';
-import { hasChanges } from '../query/changes';
-import { newChartStarted } from '../query/querySlice';
+import { useAppSelector } from '../../store';
+import { atLeast } from '../folders/foldersSlice';
+import { cannotCreateHere, NewItemMenu } from '../folders/NewItemMenu';
+import { browsedFolder } from '../folders/tree';
 
-/** The header's New button: a new chart, dashboard, or document. */
+/**
+ * The header's New button: a new chart, dashboard, or document. In Browse, it
+ * goes in the folder being looked at, and New is off if nothing can be added to
+ * it. Elsewhere, it goes beside the dashboard or document open now.
+ */
 export function NewMenu() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const store = useAppStore();
+  // The Browse page loads them.
+  const folders = useAppSelector((s) => s.folders.items);
   const dashboardFolder = useAppSelector((s) => s.dashboard.saved?.folderId);
   const documentFolder = useAppSelector((s) => s.document.saved?.folderId);
-  const [dialog, setDialog] = useState<'dashboard' | 'document' | 'discard' | null>(null);
-  // A chart needs a database to query. Admins can add one from the Query page.
-  const isAdmin = useIsAdmin();
-  const { items } = useConnections();
-  const noDatabase = !isAdmin && items !== null && items.length === 0;
-  const close = () => setDialog(null);
+  const browse = matchPath('/browse/:folderId?', pathname);
+  const browsed = browse && folders ? browsedFolder(folders, browse.params.folderId) : undefined;
 
-  const newChart = () => {
-    // Elsewhere, leaving the page asks first if anything would be lost.
-    if (!pathname.startsWith('/query')) {
-      void navigate('/query');
-    } else if (hasChanges(store.getState())) {
-      setDialog('discard');
-    } else {
-      dispatch(newChartStarted());
-    }
-  };
-
-  // Something new goes in the folder being looked at, or beside the dashboard or document open now.
-  const here = pathname.startsWith('/browse/')
-    ? pathname.split('/')[2]
+  const here = browse
+    ? (browsed?.id ?? browse.params.folderId)
     : pathname.startsWith('/dashboards/')
       ? dashboardFolder
       : pathname.startsWith('/documents/')
@@ -48,50 +30,32 @@ export function NewMenu() {
         : undefined;
 
   return (
-    <>
-      <Menu position="bottom-end">
-        <Menu.Target>
-          <Button size="sm" radius="xl" rightSection={<span aria-hidden>▾</span>}>
-            New
-          </Button>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Tooltip label={noQueryableConnection} disabled={!noDatabase} multiline w={260} position="left">
-            <Menu.Item leftSection={<ChartIcon />} onClick={newChart} disabled={noDatabase}>
-              Chart
-            </Menu.Item>
-          </Tooltip>
-          <Menu.Item leftSection={<DashboardIcon />} onClick={() => setDialog('dashboard')}>
-            Dashboard
-          </Menu.Item>
-          <Menu.Item leftSection={<DocumentIcon />} onClick={() => setDialog('document')}>
-            Document
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-      {dialog === 'dashboard' && <NewDashboardDialog folderId={here} onClose={close} />}
-      {dialog === 'document' && <NewDocumentDialog folderId={here} onClose={close} />}
-      {dialog === 'discard' && (
-        <Modal opened onClose={close} title="Start a new chart?">
-          <Stack>
-            <Text size="sm">This chart isn’t saved, so it will be lost.</Text>
-            <Group justify="flex-end">
-              <Button variant="default" onClick={close}>
-                Stay
-              </Button>
-              <Button
-                color="red"
-                onClick={() => {
-                  dispatch(newChartStarted());
-                  close();
-                }}
-              >
-                Start a new chart
-              </Button>
-            </Group>
-          </Stack>
-        </Modal>
-      )}
-    </>
+    <NewItemMenu folderId={here}>
+      <NewButton disabledReason={browsed && !atLeast(browsed.access, 'editor') ? cannotCreateHere : undefined} />
+    </NewItemMenu>
+  );
+}
+
+type NewButtonProps = ButtonProps & ComponentPropsWithRef<'button'> & { disabledReason?: string };
+
+/** The pill that opens the menu, which gives it the rest of its props. */
+function NewButton({ disabledReason, onClick, ...target }: NewButtonProps) {
+  const blocked = disabledReason !== undefined;
+  return (
+    <Tooltip label={disabledReason} disabled={!blocked} events={{ hover: true, focus: true, touch: false }}>
+      {/* Not the disabled attribute: a disabled button gets no pointer events, so its tooltip wouldn't show. */}
+      <Button
+        {...target}
+        size="sm"
+        radius="xl"
+        rightSection={<span aria-hidden>▾</span>}
+        aria-disabled={blocked || undefined}
+        aria-description={disabledReason}
+        data-disabled={blocked || undefined}
+        onClick={blocked ? undefined : onClick}
+      >
+        New
+      </Button>
+    </Tooltip>
   );
 }
