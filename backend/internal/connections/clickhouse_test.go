@@ -29,12 +29,16 @@ func newClickHouse(t *testing.T) (*fixture, *clickhousetest.Database) {
 	t.Helper()
 	f, db := newFixture(t), clickhousetest.Newest(t)
 	db.Exec(t, "CREATE TABLE orders (id UInt64 COMMENT 'From the shop', at DateTime) ENGINE = ReplacingMergeTree ORDER BY at")
-	f.input = &glintv1.ConnectionInput{
+	f.input = clickHouseInput(t, db)
+	return f, db
+}
+
+func clickHouseInput(t *testing.T, db *clickhousetest.Database) *glintv1.ConnectionInput {
+	return &glintv1.ConnectionInput{
 		Name: "Events", Kind: glintv1.ConnectionKind_CONNECTION_KIND_CLICKHOUSE,
 		Host: db.Host, Port: uint32(db.Port), Database: db.Name, Username: db.User(t, "", "SELECT ON "+db.Name+".*"),
 		Password: clickhousetest.Password, SslMode: glintv1.SslMode_SSL_MODE_DISABLE,
 	}
-	return f, db
 }
 
 func TestClickHouseConnection(t *testing.T) {
@@ -156,14 +160,92 @@ func TestClickHouseSaysWhatItCantDoYet(t *testing.T) {
 	f, db := newClickHouse(t)
 	id := f.create(t)
 	f.settle(t, id)
-	found, err := f.FindTargets(admin(t), id, "SELECT * FROM orders WHERE at > '2026-01-01'")
-	if err != nil || len(found.Targets) != 0 || found.Unreadable != "Glint can't find filters in ClickHouse's SQL yet." {
-		t.Errorf("got %v, %v", found, err)
-	}
-	err = f.CheckCondition(admin(t), id, filters.Table{Schema: db.Name, Name: "orders"}, "id > 1")
+	err := f.CheckCondition(admin(t), id, filters.Table{Schema: db.Name, Name: "orders"}, "id > 1")
 	if err == nil || !strings.Contains(err.Error(), "ClickHouse's SQL isn't supported yet.") {
 		t.Errorf("got %v", err)
 	}
+}
+
+func TestClickHouseFilters(t *testing.T) {
+	f, db := newClickHouse(t)
+	db.Exec(t, `CREATE TABLE sales (id UInt32, day Date, at DateTime('UTC'), status LowCardinality(Nullable(String)), state Enum8('open' = 1, 'closed' = 2),
+		code FixedString(4), "odd `+"`"+`name" String, total Decimal(9, 2)) ENGINE = MergeTree ORDER BY id`,
+		`INSERT INTO sales VALUES (1, '2026-12-01', '2026-12-01 00:30:00', 'paid', 'open', 'US', 'a', 5), (2, '2026-12-01', '2026-11-30 23:30:00', 'it''s', 'closed', 'KW', 'b', 7.25),
+			(3, '2026-11-30', '2026-12-31 22:00:00', NULL, 'open', 'US', 'c', 9)`)
+	f.input.TimeZone = "Asia/Kuwait"
+	id := f.create(t)
+	f.settle(t, id)
+	number := func(from string) *glintv1.FilterValue {
+		return &glintv1.FilterValue{Name: "Total", Value: &glintv1.FilterValue_Number{Number: &glintv1.NumberRange{From: &glintv1.NumberBound{Value: from, Inclusive: true}}}}
+	}
+	for _, tt := range []struct {
+		where  string
+		values []*glintv1.FilterValue
+		want   string
+	}{
+		{"FROM sales WHERE status = 'x' AND day > '2020-01-01'", nil, ""},
+		{"FROM sales WHERE status = 'x' AND day > '2020-01-01'", []*glintv1.FilterValue{text("paid", "it's"), since("2026-12-01")}, "1, 2"},
+		{"FROM " + db.Name + ".sales s PREWHERE s.day > '2020-01-01' WHERE s.total > 100", []*glintv1.FilterValue{since("2026-12-01"), number("7.25")}, "2"},
+		// The day starts in the connection's time zone, which is 3 hours ahead.
+		{"FROM sales WHERE at > '2020-01-01'", []*glintv1.FilterValue{since("2026-12-01")}, "1, 2, 3"},
+		{"FROM (SELECT id, at AS seen FROM sales) WHERE seen > '2020-01-01'", []*glintv1.FilterValue{since("2026-12-01T03:00:00")}, "1, 3"},
+		// A whole day is a day in every time zone.
+		{"FROM (SELECT id, day AS seen FROM sales) WHERE seen > '2020-01-01'", []*glintv1.FilterValue{since("2026-12-01")}, "1, 2"},
+	} {
+		if got, msg := f.filtered(t, id, "SELECT id "+tt.where+" ORDER BY id", tt.values...); got != tt.want || msg != "" {
+			t.Errorf("%s: got %q %s, want %q", tt.where, got, msg, tt.want)
+		}
+	}
+
+	list := func(column string) string {
+		t.Helper()
+		sql := "SELECT 1 FROM sales WHERE " + column + " = 'open'"
+		found, err := f.FindTargets(admin(t), id, sql)
+		if err != nil || len(found.Targets) != 1 {
+			t.Fatalf("%s: got %v, %v", column, found, err)
+		}
+		res, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Sql: sql, Target: found.Targets[0].Key}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(res.Msg.Values, "|")
+	}
+	for column, want := range map[string]string{"status": "it's|paid", "state": "closed|open", "code": "KW|US", "`odd ``name`": "a|b|c"} {
+		if got := list(column); got != want {
+			t.Errorf("%s: listed %q, want %q", column, got, want)
+		}
+	}
+
+	reader, err := f.Reader(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"sales", db.Name + ".sales"} {
+		if table, err := reader.Table(name); err != nil || table != (filters.Table{Schema: db.Name, Name: "sales"}) {
+			t.Errorf("%s is %v, %v", name, table, err)
+		}
+	}
+
+	// It says why a filter can't work, and doesn't run the query without it.
+	if _, msg := f.filtered(t, id, "SELECT 1 FROM (SELECT id AS seen FROM sales) WHERE seen > '2020-01-01'", since("2026-12-01")); !strings.Contains(msg, "The filter “Period” can't be used, because seen holds UInt32") {
+		t.Errorf("not a time: %q", msg)
+	}
+}
+
+// ClickHouse 24.8 refuses a value that isn't one of an enum's, and newer ones
+// give no rows.
+func TestClickHouseEnumWithoutTheValue(t *testing.T) {
+	clickhousetest.OnEach(t, func(t *testing.T, db *clickhousetest.Database) {
+		f := newFixture(t)
+		db.Exec(t, "CREATE TABLE sales (id UInt32, state Enum8('open' = 1)) ENGINE = MergeTree ORDER BY id", "INSERT INTO sales VALUES (1, 'open')")
+		f.input = clickHouseInput(t, db)
+		id := f.create(t)
+		f.settle(t, id)
+		got, msg := f.filtered(t, id, "SELECT id FROM sales WHERE state = 'open'", text("it's"))
+		if db.Port == 1244 && !strings.Contains(msg, "The filter “Status” has a value its column can't hold") || db.Port != 1244 && (got != "" || msg != "") {
+			t.Errorf("got %q, %q", got, msg)
+		}
+	})
 }
 
 func TestEditingClickHouse(t *testing.T) {

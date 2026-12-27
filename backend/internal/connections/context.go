@@ -66,6 +66,10 @@ func (r Reader) Table(name string) (filters.Table, error) {
 	name = strings.TrimSpace(name)
 	var found []filters.Table
 	for t := range r.Tables {
+		// ClickHouse's own database is there without a table.
+		if t.Name == "" {
+			continue
+		}
 		// BigQuery's are there a second time, with their project.
 		if r.Dialect == filters.BigQuery && strings.Contains(t.Schema, ".") {
 			continue

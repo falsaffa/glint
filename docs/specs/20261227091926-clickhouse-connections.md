@@ -229,17 +229,25 @@ ClickHouse wants each parameter's type in the SQL, as in `{glint_1:Date}`, so th
 
 | Column holds | Sent as |
 |---|---|
-| `Date`, `Date32` | The same type, as a date with no time |
+| `Date`, `Date32` | `Date32`, as a date with no time. It holds every day that both do |
 | `DateTime`, `DateTime64` | `DateTime64(6, 'UTC')`, worked out from the connection's time zone |
-| Whole numbers | `Int256`, or `Decimal(76, 20)` for a value with decimals |
-| `Decimal` | `Decimal(76, 20)` |
-| `Float32`, `Float64` | `Float64` |
+| Any number, for a whole value | `Int256`, which ClickHouse compares exactly with every kind of number |
+| `Decimal`, or a value of more than 15 digits, with decimals | `Decimal(76, n)`, where n is how many decimals the value has |
+| Other numbers, with decimals | `Float64`, which is what ClickHouse makes of `1.5` in SQL |
+| `Float32` | `Float32`, or nothing is equal to 0.1 |
 | `Bool` | `Bool` |
-| Text, `Enum`, `UUID`, and others | `Array(String)` |
+| Text, `Enum`, `UUID`, and others | `Array(String)`, as in `status IN {glint_1:Array(String)}` |
+
+Two kinds of column are wrapped first:
+
+- **A field inside `JSON` or a `Dynamic` column** becomes `toString(props.page)`, since 26.8 refuses to look for one in a list of texts.
+- **True or false on a column that isn't a `Bool`,** such as a `UInt8`, becomes `toBool(is_paid)`, where any number but 0 is true. ClickHouse can't use the index for it.
+
+All were tried on 24.8 and 26.8, and the first three rows and text still use the table's index. A `Decimal` column that the table is sorted by doesn't, and doesn't for `total > 2.5` in the SQL either.
 
 **When Glint doesn't know if a column holds dates or times,** as in a CTE, it must ask, since the wrong type leaves out rows silently. It puts `(lower([column]) = '')` in place of the condition and has ClickHouse `EXPLAIN` the query. The query doesn't run. `lower` never takes an array, so ClickHouse always refuses, and says which type it got, such as `Array(Nullable(DateTime))`. Glint takes the first balanced `Array(…)` before "In scope", since the words around it differ between versions. This gave the right type for all 29 kinds of expression tried, on both.
 
-If there's no type in the answer, or it isn't a date or time, the filter fails with a message that names it. Glint never guesses.
+If there's no type in the answer, or it isn't a date or time, the filter fails with a message that names it. Glint never guesses. All of a query's questions are asked in one turn.
 
 An earlier idea, `throwIf(true, toTypeName(column))`, isn't safe: on 26.12 most real queries were explained without ever running it.
 
@@ -269,8 +277,11 @@ It misses the bar for reading ClickHouse's own tests, and that's acceptable: wha
 
 1. **Blank out what the parser can't read and filters don't need,** in a copy of the same length, so that positions still match: `NULLS LAST`, `COLLATE 'en'`, `RECURSIVE`, `MATERIALIZED`, `FILTER (…)`, `AT TIME ZONE '…'`, `FETCH FIRST …`, names after a subquery as in `AS t(a, b)`, and the words `DATE` and `TIMESTAMP` before a string. `IS NOT DISTINCT FROM` and `<=>` become `=`, and `INTERVAL '7 days'` becomes `INTERVAL 7 day`. ClickHouse always gets the original.
 2. **Take positions from the SQL's own tokens.** The parser's positions only point to about where a condition is. A condition starts after `WHERE` or its `AND`, and ends before the next `AND` or clause.
-3. **Check before offering.** With a marker in its place, the SQL must still read, with the marker as the same one of as many conditions. If not, Glint offers nothing for that clause.
-4. **Recover from a crash,** as from SQL it can't read.
+3. **Check before offering.** With a marker in its place, the SQL must still read, with the marker as the same one of as many conditions. If not, Glint offers nothing for that clause. Clauses that aren't inside each other are checked together, since checking one at a time took 20 seconds on SQL made to be slow.
+4. **Limits,** since SQL comes from people and AI apps: 128 KB, brackets 250 deep, and 500 intervals. The slowest SQL that could be made within them takes 0.3 seconds.
+5. **Recover from a crash,** as from SQL it can't read.
+
+**As built,** in step 4: it finds 66,000 conditions in ClickHouse's own tests, and ClickHouse's parser agrees with the place of every one. It reads 91% of those queries, the slowest in 2 ms. In 98 ordinary queries, kept in `clickhousesql/testdata`, a test has ClickHouse check all 191 conditions.
 
 ### What changes where
 
@@ -305,8 +316,8 @@ Result columns have short names in lowercase, without `Nullable`, `LowCardinalit
 
 ClickHouse runs in Docker, so unlike BigQuery it needs no stand-in: the Go tests and browser tests use the real one. `compose.yaml` gets two servers, 24.8 as the oldest supported and 26.8 as the newest long-term release, on ports 1244 and 1245. Each took 300 to 450 MB of memory here, and they answered within seconds. `make test` and `make e2e` start them.
 
-- **Every query the filter tests expect** also runs on both servers, so a rewritten query is known to be valid.
-- **The parser is compared with ClickHouse's own** in the same way as in step 1, on the filter tests' SQL and the 99 analytics queries, with the server's `EXPLAIN AST` as the judge. Run it again before taking a new version of the parser.
+- **Every filter that's found, set to the value it already has,** has to give the same rows as the SQL on its own, on both servers.
+- **The parser is compared with ClickHouse's own** in the same way as in step 1, on 98 analytics queries, with the server's `EXPLAIN AST` as the judge. Run it again before taking a new version of the parser.
 - ClickHouse Cloud is checked by hand on a trial service, for SSL, waking up, and `SHOW GRANTS` for its default user.
 
 ### Notes for building
@@ -317,6 +328,10 @@ Found while testing, and easy to lose:
 - **Form fields** are refused past 128 KB, and `http_max_field_value_size` in the address doesn't change that. It applies to the SQL too.
 - **ClickHouse 24.8 puts an error inside an empty JSON result** when the SQL is sent as a form, whatever `http_write_exception_in_output_format` says. `tidy` takes it out.
 - **`WITH TOTALS` in a subquery** gives its totals to the whole result if the query around it only selects, and not if it groups.
+- **The parser's joins** are a chain, where each holds the condition that joins its own table, not the next one's. A comma after `ON …` puts more tables in the condition's list.
+- **Names in quotes** come from the parser with their escapes. `Read` takes them out, or a column such as `` `odd ``name` `` isn't found in the schema.
+- **`true`, `false`, and `NULL`** come as names, and newer versions also take `CURRENT_DATE` without parentheses.
+- **`toString` of a `FixedString`** leaves out the zeros at its end, so lists of values need nothing more.
 - **`FORMAT` and `INTO OUTFILE`** in SQL change the format of the answer. The header `X-ClickHouse-Format` says so, even when the parser can't.
 - **`SHOW GRANTS`** works for any user. A role is listed by its name, so follow with `SHOW GRANTS FOR` each one. `SHOW GRANTS FINAL` does both, but not on 24.8. A reader can't see `system.grants` or `system.server_settings`, so Glint can't warn that too many queries are allowed at once.
 - **Positions** in syntax errors count bytes from 1, not characters.
@@ -350,11 +365,11 @@ Querying:
 
 Filters and time grains:
 
-- [ ] Date, text, number, and true or false filters work on charts, dashboards, and documents, for each type in the table above, inside CTEs and subqueries, and in `PREWHERE`.
-- [ ] A period on a `Date` column includes its first day in every time zone, also when the column comes from a CTE.
-- [ ] A filter on the column a table is sorted by still uses its index.
-- [ ] When ClickHouse's answer doesn't name a column's type, the filter fails with a message, and never runs with a guess.
-- [ ] A name in `SELECT` that hides a column is filtered as ClickHouse does.
+- [x] Date, text, number, and true or false filters work on charts, dashboards, and documents, for each type in the table above, inside CTEs and subqueries, and in `PREWHERE`.
+- [x] A period on a `Date` column includes its first day in every time zone, also when the column comes from a CTE.
+- [x] A filter on the column a table is sorted by still uses its index, where the same condition in SQL does.
+- [x] When ClickHouse's answer doesn't name a column's type, the filter fails with a message, and never runs with a guess.
+- [x] A name in `SELECT` that hides a column is filtered as ClickHouse does.
 - [ ] Each way of writing a time grain can be changed to every unit, and Glint is silent where the table says so.
 - [ ] `toStartOfWeek(…)` without a mode isn't shown as a week.
 
@@ -364,7 +379,7 @@ Everything else:
 - [ ] Segments, metrics, and hints about a missing condition work, and a segment's count doesn't count a repeated row twice.
 - [ ] An AI app can add a ClickHouse connection and query it, but can't change or delete it. The tools' descriptions stay under 88 KB.
 - [ ] Everything on Postgres and BigQuery works as before, and all existing tests pass unchanged.
-- [ ] Its main journeys have end-to-end tests: connecting, querying and charting, and a dashboard filter with values from a column.
+- [x] Its main journeys have end-to-end tests: connecting, querying and charting, and a dashboard filter with values from a column.
 
 ## Build Order
 
@@ -373,26 +388,18 @@ Each step is its own branch.
 1. **Try the parser.** Done on December 27, 2026: it's good enough with Glint's own code around it. See [Reading ClickHouse's SQL](#reading-clickhouses-sql).
 2. **Connecting.** Done on December 27, 2026. The kind, the migration, the form, the connection test, the schema with engines, and the servers for tests.
 3. **Querying.** Done on December 27, 2026. Running, the layers of read-only, settings, totals, limits, cancelling, taking turns, errors, the editor, and charts. ClickHouse is usable from here, without filters.
-4. **Filters.** Finding them, sending values, asking for types, and lists of values.
+4. **Filters.** Done on December 27, 2026. Finding them, sending values, asking for types, and lists of values.
 5. **Time grains and context.** Time grains, segments, metrics, `FINAL`, and what AI apps are told. Then the check on ClickHouse Cloud.
 
-### Where step 3 left things
+### Where step 4 left things
 
-ClickHouse is usable, without filters. These stand in until their step, and each fails with words rather than being read as Postgres:
+ClickHouse works, with filters, and without time grains and context. What's left fails with words rather than being read as Postgres: `Read` and `ReadCondition` in `filters/reads.go` say that ClickHouse's SQL isn't supported yet, which `TestClickHouseSaysWhatItCantDoYet` checks.
 
-| Where | Now | Step |
-|---|---|---|
-| `Find` in `filters/filters.go` | "Glint can't find filters in ClickHouse's SQL yet." | 4 |
-| `Config.Query` in `source/clickhouse/query.go` | Fails if it's given parameters, which nothing does yet | 4 |
-| `Read` and `ReadCondition` in `filters/reads.go` | Say that ClickHouse's SQL isn't supported yet | 5 |
-
-`TestClickHouseSaysWhatItCantDoYet` checks the first and last of these, so it goes when they do.
-
-- **Filter values** go in the same form as the SQL, as fields named `param_glint_1`.
-- **`clickhousesql.Tokens`** has the exact place of every token, which filters need. `Token.Value` reads a text or a quoted name.
+- **`filters/clickhouse.go`** already reads the start of a unit in `truncation`, and which names `SELECT` and `WITH` hide in `clickHouseScope`. Time grains and segments can use both.
+- **Only conditions are checked for their place.** A time grain is in `SELECT`, so it needs the same check with a marker.
 - **The descriptions of the tools for AI apps are almost at their limit,** which a test checks. New comments in `proto/` have to be short, or replace others.
 - **A browser test's connection needs a name that sorts after "Sample shop",** such as "Shop events". A new chart starts on the first connection, also in other tests.
-- **The release note** says that filters and time grains don't work yet. Each step updates it.
+- **The release note** says that time grains and context don't work yet. Each step updates it.
 
 ## Decisions
 

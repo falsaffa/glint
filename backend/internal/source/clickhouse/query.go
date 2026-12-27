@@ -39,8 +39,9 @@ var (
 // Query runs one statement that only reads. Writes are refused twice: by
 // Glint, which reads the statement first, and by ClickHouse, which is told to.
 func (cfg Config) Query(ctx context.Context, sql string, params []source.Param, limits source.Limits) (*source.Result, error) {
-	if len(params) > 0 {
-		return nil, errors.New("parameters aren't supported on ClickHouse yet")
+	sql, fields, err := fill(sql, params)
+	if err != nil {
+		return nil, err
 	}
 	tokens := clickhousesql.Tokens(sql)
 	if !clickhousesql.Reads(tokens) {
@@ -54,7 +55,7 @@ func (cfg Config) Query(ctx context.Context, sql string, params []source.Param, 
 	ctx, stop := context.WithTimeout(ctx, limits.Duration+limits.Wait+answerGrace)
 	defer stop()
 	start := time.Now()
-	result, err := cfg.run(ctx, sql, tokens, limits)
+	result, err := cfg.run(ctx, sql, tokens, fields, limits)
 	if err != nil {
 		if caller.Err() != nil {
 			return nil, caller.Err()
@@ -65,7 +66,7 @@ func (cfg Config) Query(ctx context.Context, sql string, params []source.Param, 
 	return result, nil
 }
 
-func (cfg Config) run(ctx context.Context, sql string, tokens []clickhousesql.Token, limits source.Limits) (*source.Result, error) {
+func (cfg Config) run(ctx context.Context, sql string, tokens []clickhousesql.Token, fields map[string]string, limits source.Limits) (*source.Result, error) {
 	settings, err := cfg.settingsOf(ctx, sql, tokens)
 	if err != nil {
 		return nil, err
@@ -89,7 +90,7 @@ func (cfg Config) run(ctx context.Context, sql string, tokens []clickhousesql.To
 	} {
 		settings.Set(name, value)
 	}
-	res, err := cfg.send(ctx, sql, settings)
+	res, err := cfg.send(ctx, sql, fields, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +159,7 @@ func read(from io.Reader, limits source.Limits) (*source.Result, error) {
 				return nil, err
 			}
 			for _, c := range columns {
-				result.Columns = append(result.Columns, source.ResultColumn{Name: c.Name, Type: shortType(c.Type)})
+				result.Columns = append(result.Columns, source.ResultColumn{Name: c.Name, Type: clickhousesql.ShortType(c.Type)})
 			}
 		case "data":
 			if err := expect(in, '['); err != nil {
@@ -238,35 +239,6 @@ func readRow(in *json.Decoder, columns int) ([]*string, error) {
 	return row, nil
 }
 
-// shortType leaves out what doesn't change how a value reads, such as
-// LowCardinality(Nullable(DateTime64(3))), which is datetime64.
-func shortType(name string) string {
-	for {
-		outer, inner, has := strings.Cut(name, "(")
-		if !has {
-			return strings.ToLower(name)
-		}
-		inner = strings.TrimSuffix(inner, ")")
-		switch outer {
-		case "Nullable", "LowCardinality":
-			name = inner
-		case "SimpleAggregateFunction":
-			// The function comes first, and can have commas of its own.
-			tokens, depth, from := clickhousesql.Tokens(inner), 0, 0
-			for _, t := range tokens {
-				depth += t.Nesting()
-				if depth == 0 && t.Text == "," {
-					from = t.End
-					break
-				}
-			}
-			name = strings.TrimSpace(inner[from:])
-		default:
-			return strings.ToLower(outer)
-		}
-	}
-}
-
 // glintsOwn are settings that Glint chooses, because it relies on them.
 var glintsOwn = map[string]bool{
 	"readonly": true, "allow_ddl": true, "dialect": true, "extremes": true, "log_comment": true,
@@ -339,6 +311,11 @@ func (cfg Config) settingsOf(ctx context.Context, sql string, tokens []clickhous
 // quoteText writes a text for SQL.
 func quoteText(text string) string {
 	return "'" + strings.NewReplacer(`\`, `\\`, "'", `\'`).Replace(text) + "'"
+}
+
+// QuoteName writes the name of a table or column for SQL.
+func QuoteName(name string) string {
+	return "`" + strings.NewReplacer(`\`, `\\`, "`", "\\`").Replace(name) + "`"
 }
 
 // position turns a count of bytes from 0 into one of characters from 1.
@@ -416,7 +393,7 @@ func (cfg Config) queryError(ctx context.Context, err error, sql string, tokens 
 	if message == "" {
 		message = "ClickHouse couldn't run this query"
 	}
-	return &source.QueryError{Message: message + ".", Hint: hint}
+	return &source.QueryError{Message: message + ".", Hint: hint, Code: strconv.Itoa(refused.code)}
 }
 
 // syntaxError says where ClickHouse stopped reading. Its own message lists all

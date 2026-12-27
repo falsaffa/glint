@@ -83,7 +83,9 @@ func (db *Database) Ask(t *testing.T, sql string) string {
 
 func (db *Database) run(t *testing.T, database, sql string) string {
 	t.Helper()
-	address := url.URL{Scheme: "http", Host: db.Host + ":" + strconv.Itoa(int(db.Port)), Path: "/", RawQuery: url.Values{"database": {database}}.Encode()}
+	// The oldest version was still trying out these types.
+	settings := url.Values{"database": {database}, "allow_experimental_json_type": {"1"}, "allow_experimental_dynamic_type": {"1"}}
+	address := url.URL{Scheme: "http", Host: db.Host + ":" + strconv.Itoa(int(db.Port)), Path: "/", RawQuery: settings.Encode()}
 	// Cleaning up runs after the test's own context has ended.
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, address.String(), bytes.NewBufferString(sql))
 	if err != nil {

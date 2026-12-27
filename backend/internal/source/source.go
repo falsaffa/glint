@@ -95,7 +95,7 @@ type QueryError struct {
 	Hint    string
 	// Position counts characters from 1. Zero means it isn't known.
 	Position int32
-	// Code is Postgres's SQLSTATE, when Postgres gave the error.
+	// Code is Postgres's SQLSTATE, or ClickHouse's number for the error.
 	Code string
 }
 
@@ -116,9 +116,13 @@ const (
 	Int32   Type = "int32"
 	Int64   Type = "int64"
 	Decimal Type = "decimal"
-	Bool    Type = "bool"
-	Text    Type = "text"
-	UUID    Type = "uuid"
+	Float32 Type = "float32"
+	Float64 Type = "float64"
+	// Number is one whose column can hold any kind.
+	Number Type = "number"
+	Bool   Type = "bool"
+	Text   Type = "text"
+	UUID   Type = "uuid"
 )
 
 // Param is a value for a statement's parameter.

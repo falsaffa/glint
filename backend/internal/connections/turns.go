@@ -26,8 +26,8 @@ const (
 var errBusy = source.NewConnectError("This database is busy with other queries. Try again in a moment.", nil)
 
 // query runs a statement on conn's database when it's its turn, and says how
-// long that took to come. Everything that reads a customer's database goes through here or
-// readSchema, so that Glint never runs more at once than the connection allows.
+// long that took to come. Everything that reads a customer's database goes through here,
+// typesAsked, or readSchema, so that Glint never runs more at once than the connection allows.
 func (s *Store) query(ctx context.Context, conn Connection, sql string, params []source.Param, limits source.Limits) (result *source.Result, waited time.Duration, err error) {
 	asked := time.Now()
 	waited, err = s.turns.run(ctx, conn, func() (err error) {
@@ -37,6 +37,25 @@ func (s *Store) query(ctx context.Context, conn Connection, sql string, params [
 		return err
 	})
 	return result, waited, err
+}
+
+// typesAsked asks ClickHouse what types columns hold, when it's its turn. Each
+// SQL is as clickhouse.Config.TypeAsked wants it.
+func (s *Store) typesAsked(ctx context.Context, conn Connection, cfg clickhouse.Config, asks []string, limits source.Limits) (types []string, err error) {
+	asked := time.Now()
+	_, err = s.turns.run(ctx, conn, func() error {
+		types = nil
+		for _, sql := range asks {
+			limits.Wait = max(0, maxWait-time.Since(asked))
+			typ, err := cfg.TypeAsked(ctx, sql, limits)
+			if err != nil {
+				return err
+			}
+			types = append(types, typ)
+		}
+		return nil
+	})
+	return types, err
 }
 
 // readSchema reads the schema of conn's database when it's its turn, and then

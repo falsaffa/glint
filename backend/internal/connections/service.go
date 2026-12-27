@@ -610,16 +610,21 @@ func explain(err error, values []*glintv1.FilterValue) (*glintv1.QueryError, err
 	return &glintv1.QueryError{Message: message, Detail: queryErr.Detail, Hint: queryErr.Hint, Position: queryErr.Position}, nil
 }
 
-// rejectedFilter finds the text filter whose value Postgres refused, as it
-// does for a value that isn't one of an enum's. Glint checks numbers, IDs,
-// and true or false itself, before the query runs.
+// rejectedFilter finds the text filter whose value Postgres or ClickHouse
+// refused, as they do for a value that isn't one of an enum's. Glint checks
+// numbers, IDs, and true or false itself, before the query runs.
 func rejectedFilter(e *source.QueryError, values []*glintv1.FilterValue) (string, bool) {
-	if e.Code != "22P02" {
+	quote := `"`
+	switch e.Code {
+	case "22P02":
+	case clickhouse.CodeNotInEnum:
+		quote = "'"
+	default:
 		return "", false
 	}
 	for _, v := range values {
 		for _, text := range v.GetText().GetValues() {
-			if v.Name != "" && strings.Contains(e.Message, `"`+text+`"`) {
+			if v.Name != "" && strings.Contains(e.Message, quote+text+quote) {
 				return v.Name, true
 			}
 		}

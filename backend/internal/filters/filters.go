@@ -19,9 +19,8 @@ import (
 type Dialect string
 
 const (
-	Postgres Dialect = "postgres"
-	BigQuery Dialect = "bigquery"
-	// Nothing reads ClickHouse's yet, so it never has filters.
+	Postgres   Dialect = "postgres"
+	BigQuery   Dialect = "bigquery"
 	ClickHouse Dialect = "clickhouse"
 )
 
@@ -147,9 +146,10 @@ type Target struct {
 	// Conditions are where the conditions are. For a time grain, they're where
 	// its units are.
 	Conditions []Span
-	// typ and sure are the column side's type, as in condition.
+	// typ, sure, and wrap are as in condition.
 	typ  source.Type
 	sure bool
+	wrap string
 }
 
 type Result struct {
@@ -170,8 +170,20 @@ type Table struct{ Schema, Name string }
 // Tables holds the synced schema's column types, by table and then column, as
 // the schema has them. It is used to tell which columns hold times. It may be
 // nil. BigQuery's tables are also there with their project before the dataset,
-// as in "my-project.shop", since SQL can name them either way.
+// as in "my-project.shop", since SQL can name them either way. For
+// ClickHouse, an entry with a schema and no name says which database SQL means
+// when it names a table on its own.
 type Tables map[Table]map[string]string
+
+// home is that database, or "".
+func (t Tables) home() string {
+	for table := range t {
+		if table.Name == "" {
+			return table.Schema
+		}
+	}
+	return ""
+}
 
 // Warm loads the parser, which takes a moment the first time.
 func Warm() { _, _ = pgquery.Parse("SELECT 1") }
@@ -182,7 +194,7 @@ func Find(dialect Dialect, sql string, tables Tables) Result {
 	case BigQuery:
 		return findGoogle(sql, tables)
 	case ClickHouse:
-		return Result{Unreadable: "Glint can't find filters in ClickHouse's SQL yet."}
+		return findClickHouse(sql, tables)
 	}
 	q, reason := read(sql)
 	if q == nil {

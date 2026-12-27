@@ -61,6 +61,7 @@ func (e *refusal) Error() string { return fmt.Sprintf("ClickHouse: code %d", e.c
 
 // ClickHouse's codes for what went wrong.
 const (
+	codeIllegalType     = 43
 	codeSyntax          = 62
 	codeUnknownDatabase = 81
 	codeTimeout         = 159
@@ -69,6 +70,8 @@ const (
 	codeIntoOutfile     = 358
 	codeSignIn          = 516
 	codeRequest         = 1000
+	// CodeNotInEnum is for a text that isn't one of an enum's, as a QueryError has it.
+	CodeNotInEnum = "691"
 )
 
 var (
@@ -86,16 +89,16 @@ var (
 // The setting readonly=1 refuses writes, and reading from other servers and
 // files. A user whose profile has readonly=2 can't be given 1, so for them it's
 // 2, which refuses writes but not all of the rest.
-func (cfg Config) send(ctx context.Context, sql string, settings url.Values) (*http.Response, error) {
-	res, err := cfg.sendAs(ctx, "1", sql, settings)
+func (cfg Config) send(ctx context.Context, sql string, params map[string]string, settings url.Values) (*http.Response, error) {
+	res, err := cfg.sendAs(ctx, "1", sql, params, settings)
 	var refused *refusal
 	if errors.As(err, &refused) && refused.code == codeReadonly && strings.Contains(refused.message, "Cannot modify 'readonly'") {
-		return cfg.sendAs(ctx, "2", sql, settings)
+		return cfg.sendAs(ctx, "2", sql, params, settings)
 	}
 	return res, err
 }
 
-func (cfg Config) sendAs(ctx context.Context, readonly, sql string, settings url.Values) (*http.Response, error) {
+func (cfg Config) sendAs(ctx context.Context, readonly, sql string, params map[string]string, settings url.Values) (*http.Response, error) {
 	query := url.Values{}
 	for name, values := range settings {
 		query[name] = values
@@ -114,11 +117,14 @@ func (cfg Config) sendAs(ctx context.Context, readonly, sql string, settings url
 	} {
 		query.Set(name, value)
 	}
-	// The SQL goes in the body, since proxies log addresses.
+	// The SQL and filters' values go in the body, since proxies log addresses.
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	// Neither fails when writing to memory.
 	_ = form.WriteField("query", sql)
+	for name, value := range params {
+		_ = form.WriteField(name, value)
+	}
 	_ = form.Close()
 
 	address := url.URL{Scheme: "https", Host: net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))), Path: "/", RawQuery: query.Encode()}
@@ -184,7 +190,7 @@ func (cfg Config) ask(ctx context.Context, sql string) ([][]string, error) {
 		// So that it also ends if hanging up goes unnoticed.
 		settings.Set("max_execution_time", strconv.Itoa(max(1, int(time.Until(deadline).Seconds()))))
 	}
-	res, err := cfg.send(ctx, sql, settings)
+	res, err := cfg.send(ctx, sql, nil, settings)
 	if err != nil {
 		return nil, err
 	}
