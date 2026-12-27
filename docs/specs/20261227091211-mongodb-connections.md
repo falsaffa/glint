@@ -220,7 +220,7 @@ In MongoDB, "now" can only be written inside `$expr`, so relative periods are fo
 
 **Where MongoDB's meaning differs from SQL's,** Glint writes conditions that mean what the same filter means on SQL:
 
-- **Missing fields.** `$match` already leaves out documents without the field, as SQL's comparisons leave out nulls. Inside `$expr` they don't, so `{"$lt": ["$created_at", …]}` matches every document without a `created_at`. A condition Glint writes in `$expr` also checks the value's type, so "Before" never picks up documents without the field.
+- **Missing fields and other types.** `$match` compares a value only with values of its own kind, and leaves out documents without the field, as SQL's comparisons leave out nulls. `$expr` compares across kinds, so `{"$lt": ["$created_at", …]}` matches every document without a `created_at`, and `{"$gt": ["$total", 10]}` matches every `total` that's a string. A condition Glint writes in `$expr` also checks its value's type, so a filter means the same in both.
 - **"None of"** is written as `$nin` with `null` added, so documents without the field are left out, as SQL's `NOT IN` leaves out nulls. A written `$nin` or `$ne` is read as "None of".
 - **Strings in expressions.** In `$expr`, a string that starts with `$` is a field path, so a value is always wrapped in `$literal` there.
 - **Weeks.** `$dateTrunc` starts weeks on Sunday unless it says `"startOfWeek": "monday"`, so only that is read as "This week", as with BigQuery's `WEEK`.
@@ -282,24 +282,53 @@ MongoDB has no read-only transaction, so protection comes from:
 2. **The user.** The form asks for one with the `read` role, and **Test connection** warns when it can do more. It asks MongoDB with `connectionStatus` and `showPrivileges`, which lists what the user may do.
 3. **Where it reads from.** Reading from a secondary keeps Glint's queries off the server that takes the application's writes.
 
-A query that's cancelled has to stop in MongoDB, not only in Glint. Each query runs in its own session. Cancelling ends that session with `killSessions`, which a user may do to their own sessions without more privileges. `maxTimeMS` also stops it in case Glint can't. Step 1 tests this on a real server.
+A query that's cancelled has to stop in MongoDB, not only in Glint. When a context is cancelled or its deadline passes, the Go driver closes the query's connection, and MongoDB stops an aggregate whose client has gone. Step 1 found that this stopped the query within 1.5 seconds on 5.0 and 9.0, so Glint needs nothing more, such as `killSessions`. `maxTimeMS` is sent as well, in case Glint itself stops. The driver's timeout error names the server's address and port, so Glint writes its own message for the time limit.
 
-### What to test first
+### What the tests found
 
-As BigQuery's token was tested before building, these are tested against real MongoDB servers, version 5.0 and the newest, as a user with only `read`, before step 2. The results go in this spec:
+Run on December 27, 2026, on MongoDB 5.0.33 and 9.0.9, each a one-member replica set with sign-in required, with the Go driver v2.11.0. The collection had 200,000 orders. One in ten had no `created_at`, and one in seven had its `total` as a string. Both versions gave the same results.
 
-| Try | Expect |
+| Tried | Result |
 |---|---|
-| `$out`, `$merge`, `$function`, `$where`, `$accumulator`, `$currentOp` sent straight to the server | Each refused by MongoDB, or harmless, for a `read` user. Glint refuses them anyway |
-| `killSessions` on its own session, from a `read` user | Allowed, and the query stops |
-| Cancelling a context in the Go driver, with nothing else | Find out whether the query goes on in the server. This decides whether `killSessions` is needed |
-| `$sample` of 1,000 from a collection of millions | Reads about 1,000 documents, not the collection |
-| `connectionStatus` with `showPrivileges` | Lists `insert`, `update`, and `remove` for a user that can write, and not for `read` |
-| `$match` comparing a string field with a date | Matches nothing, which is why mixed types are left alone |
-| `$expr` `$lt` on a missing field | Matches, which is why Glint checks the type in `$expr` |
-| `aggregate` with a `comment` and an `appName` | Both show in the profiler |
-| A database that doesn't exist | Looks empty, with no error |
-| Atlas: `mongodb+srv://`, TLS, the IP access list | What each failure looks like, for its message. This is checked by hand on a free cluster |
+| `$out` and `$merge` as a `read` user | Refused |
+| `$out` and `$merge` as a `readWrite` user | Allowed, so Glint has to refuse them itself |
+| `$function` and `$accumulator` as a `read` user | Allowed: JavaScript runs on the server for anyone who can read |
+| `$where` inside a pipeline's `$match` | Refused by MongoDB in any case |
+| `$currentOp` and `$listSessions` of all users, as a `read` user | Refused. Of the user's own: allowed |
+| `$collStats` and `$planCacheStats` as a `read` user | Allowed. The plan cache shows the shapes of other people's queries on the collection, including the application's |
+| `$indexStats` as a `read` user | Refused |
+| `connectionStatus` with `showPrivileges` | No write actions for `read`. `insert`, `update`, `remove`, `createCollection`, `dropCollection`, and `createIndex` for `readWrite` |
+| Cancelling the context, with nothing else | The query stopped in the server within 1.5 seconds |
+| A context deadline | The same, with or without the driver's own timeout set |
+| `killSessions` on the user's own session | Allowed, but not needed |
+| `maxTimeMS: 2000` | `MaxTimeMSExpired` after 2.0 seconds |
+| `$sample` of 1,000 from 200,000 | A random cursor (`MULTI_ITERATOR`) that examined no documents through a scan |
+| `created_at < Feb 1` in `$match` | 40,176 |
+| The same in `$expr` | 60,176: also the 20,000 without `created_at` |
+| The same in `$expr`, checking that the value's `$type` is `date` | 40,176 |
+| `created_at >= "2026-01-01"`, a string, in `$match` | 0: a string never matches a date |
+| `total > 10` in `$match`, as a number or as `NumberDecimal("10")` | 153,755 both ways: numbers of every type compare by value |
+| `total > 10` in `$expr` | 182,327: also the 28,572 strings, which sort above numbers |
+| `$nin: [Feb 1]` on `created_at` | 200,000, including those without it |
+| `$nin: [Feb 1, null]` | 180,000 |
+| `{"status": "$status"}` in `$match` | 1: the document whose status is the text `$status` |
+| `{"$eq": ["$status", "$status"]}` in `$expr` | 200,000: the second is read as the field |
+| `{"$eq": ["$status", {"$literal": "$status"}]}` in `$expr` | 1 |
+| `$dateTrunc` of Thursday, Jan 1, 2026, by week | Sunday, Dec 28. With `startOfWeek: "monday"`: Monday, Dec 29 |
+| `$dateTrunc` by day, with `timezone: "Europe/Paris"`, of 23:30 UTC on Jan 1 | 23:00 UTC on Jan 1, which is midnight on Jan 2 in Paris |
+| An aggregate with `comment` and the client's `appName` | Both in the profiler's entry |
+| A `read` user on a database that doesn't exist | Empty lists and empty results, with no error |
+| `secondaryPreferred` with no secondary | Reads from the primary, with no error |
+| The driver's `UnmarshalExtJSON` | Refuses a `$date` without a time, such as `"2026-01-01"`, and comments. Keeps both of two duplicate keys. Ignores whatever follows the first document |
+
+What follows from it:
+
+- **Glint refuses `$out`, `$merge`, `$function`, `$accumulator`, `$collStats`, and `$planCacheStats` itself,** since MongoDB lets some of them through for a `read` user, and all of them for a user that can write.
+- **Every condition Glint writes in `$expr` checks its value's type,** for numbers and text as well as dates. Otherwise a number filter also matches strings, and "Before" also matches documents without the field.
+- **Glint reads the JSON itself first,** and refuses duplicate keys and anything after the query, before handing it to the driver.
+- **A date Glint writes always has a time,** such as `{"$date": "2026-01-01T00:00:00Z"}`. A form or a person writing `"2026-01-01"` gets an error that shows the full form.
+
+Still to check by hand, on a free Atlas cluster: `mongodb+srv://`, TLS, and how a refusal by the IP access list looks, for their messages.
 
 ### One interface, three databases
 
@@ -391,7 +420,7 @@ MongoDB runs locally, so unlike BigQuery, no stand-in is needed.
 
 Each step is its own branch.
 
-1. **Test first.** The table in "What to test first", on MongoDB 5.0 and the newest, with the results written into this spec. Nothing is built.
+1. (Done) **Test first.** See "What the tests found". Atlas is still to check by hand.
 2. **Query, not SQL.** `query` beside every `sql` field, the server preferring it, the website moved to it, and MCP tools leaving deprecated fields out. Postgres and BigQuery work exactly as before, and existing AI apps get `query`.
 3. **Room for three.** The language for each kind, in the server and the website, with Postgres and BigQuery working exactly as before. No MongoDB yet.
 4. **Connecting.** The migration, the form and the connection string, the options it accepts, Test connection, the client, and schema sampling.
