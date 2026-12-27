@@ -19,7 +19,8 @@ service QueryService {
 
 message RunQueryRequest {
   string connection_id = 1;
-  string sql = 2;
+  string query = 4;
+  string sql = 2 [deprecated = true, (replaced_by) = "query"];
   // Periods to use in place of what the SQL says. Relative ones are worked out
   // when the query runs, in the connection's time zone.
   repeated FilterValue filters = 3;

@@ -116,7 +116,7 @@ func TestATimeGrainChangesHowRowsAreGrouped(t *testing.T) {
 	sql := `SELECT date_trunc('month', sold_at) AS month, sum(total) AS total FROM sales
 		WHERE sold_at >= '2025-01-01' GROUP BY date_trunc('month', sold_at) ORDER BY 1`
 
-	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: sql}))
 	if err != nil || len(found.Msg.Targets) != 2 {
 		t.Fatalf("finding filters: %v %v", found, err)
 	}
@@ -124,7 +124,7 @@ func TestATimeGrainChangesHowRowsAreGrouped(t *testing.T) {
 	period, grain := found.Msg.Targets[0], found.Msg.Targets[1]
 	if period.Kind != glintv1.FilterKind_FILTER_KIND_DATE || grain.Kind != glintv1.FilterKind_FILTER_KIND_TIME_GRAIN ||
 		grain.WrittenGrain.GetUnit() != glintv1.GrainUnit_GRAIN_UNIT_MONTH || grain.Column != "sold_at" || grain.Place != "main query" ||
-		grain.WrittenSql != "date_trunc('month', sold_at)" || len(grain.Ranges) != 2 || len(grain.GrainUnits) != 8 ||
+		grain.WrittenQuery != "date_trunc('month', sold_at)" || len(grain.Ranges) != 2 || len(grain.GrainUnits) != 8 ||
 		grain.GrainUnits[0] != glintv1.GrainUnit_GRAIN_UNIT_SECOND || len(period.GrainUnits) != 0 {
 		t.Fatalf("found %v", found.Msg.Targets)
 	}
@@ -137,7 +137,7 @@ func TestATimeGrainChangesHowRowsAreGrouped(t *testing.T) {
 	// run returns each row as its day and total, or the error.
 	run := func(values ...*glintv1.FilterValue) string {
 		t.Helper()
-		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql, Filters: values}))
+		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: sql, Filters: values}))
 		if err != nil {
 			t.Fatal(err)
 		}

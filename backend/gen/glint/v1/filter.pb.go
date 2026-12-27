@@ -267,7 +267,9 @@ func (TimeUnit) EnumDescriptor() ([]byte, []int) {
 type ListFilterValuesRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql          string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Query        string                 `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/filter.proto.
+	Sql string `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
 	// The target, as FilterTarget.target gives it.
 	Target        string `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -311,6 +313,14 @@ func (x *ListFilterValuesRequest) GetConnectionId() string {
 	return ""
 }
 
+func (x *ListFilterValuesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/filter.proto.
 func (x *ListFilterValuesRequest) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -392,9 +402,11 @@ func (x *ListFilterValuesResponse) GetFromColumn() bool {
 
 type FindFiltersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The database the SQL is for. Its synced schema tells which columns hold
+	// The database the query is for. Its synced schema tells which columns hold
 	// times. Optional.
-	ConnectionId  string `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	ConnectionId string `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	Query        string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/filter.proto.
 	Sql           string `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -437,6 +449,14 @@ func (x *FindFiltersRequest) GetConnectionId() string {
 	return ""
 }
 
+func (x *FindFiltersRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/filter.proto.
 func (x *FindFiltersRequest) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -596,6 +616,8 @@ type FilterTarget struct {
 	GrainUnits []GrainUnit `protobuf:"varint,13,rep,packed,name=grain_units,json=grainUnits,proto3,enum=glint.v1.GrainUnit" json:"grain_units,omitempty"`
 	// The conditions as written, joined by AND. For a time grain, the first
 	// date_trunc as written.
+	WrittenQuery string `protobuf:"bytes,14,opt,name=written_query,json=writtenQuery,proto3" json:"written_query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/filter.proto.
 	WrittenSql string `protobuf:"bytes,5,opt,name=written_sql,json=writtenSql,proto3" json:"written_sql,omitempty"`
 	// Where the conditions are in the SQL. For a time grain, where its units are.
 	Ranges        []*TextRange `protobuf:"bytes,6,rep,name=ranges,proto3" json:"ranges,omitempty"`
@@ -710,6 +732,14 @@ func (x *FilterTarget) GetGrainUnits() []GrainUnit {
 	return nil
 }
 
+func (x *FilterTarget) GetWrittenQuery() string {
+	if x != nil {
+		return x.WrittenQuery
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/filter.proto.
 func (x *FilterTarget) GetWrittenSql() string {
 	if x != nil {
 		return x.WrittenSql
@@ -1553,19 +1583,21 @@ var File_glint_v1_filter_proto protoreflect.FileDescriptor
 
 const file_glint_v1_filter_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/filter.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"h\n" +
+	"\x15glint/v1/filter.proto\x12\bglint.v1\x1a\x12glint/v1/mcp.proto\"\x8b\x01\n" +
 	"\x17ListFilterValuesRequest\x12#\n" +
-	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x16\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x04 \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x02 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12\x16\n" +
 	"\x06target\x18\x03 \x01(\tR\x06target\"g\n" +
 	"\x18ListFilterValuesResponse\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\tR\x06values\x12\x12\n" +
 	"\x04more\x18\x02 \x01(\bR\x04more\x12\x1f\n" +
 	"\vfrom_column\x18\x03 \x01(\bR\n" +
-	"fromColumn\"K\n" +
+	"fromColumn\"n\n" +
 	"\x12FindFiltersRequest\x12#\n" +
-	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x02 \x01(\tR\x03sql\"g\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x03 \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x02 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\"g\n" +
 	"\x13FindFiltersResponse\x120\n" +
 	"\atargets\x18\x01 \x03(\v2\x16.glint.v1.FilterTargetR\atargets\x12\x1e\n" +
 	"\n" +
@@ -1575,7 +1607,7 @@ const file_glint_v1_filter_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\atargets\x18\x03 \x03(\tR\atargets\x12(\n" +
-	"\x04kind\x18\x04 \x01(\x0e2\x14.glint.v1.FilterKindR\x04kind\"\xc1\x04\n" +
+	"\x04kind\x18\x04 \x01(\x0e2\x14.glint.v1.FilterKindR\x04kind\"\xfb\x04\n" +
 	"\fFilterTarget\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x14\n" +
 	"\x05place\x18\x02 \x01(\tR\x05place\x12\x16\n" +
@@ -1590,8 +1622,9 @@ const file_glint_v1_filter_proto_rawDesc = "" +
 	"\x0fwritten_boolean\x18\v \x01(\v2\x13.glint.v1.BoolValueR\x0ewrittenBoolean\x128\n" +
 	"\rwritten_grain\x18\f \x01(\v2\x13.glint.v1.TimeGrainR\fwrittenGrain\x124\n" +
 	"\vgrain_units\x18\r \x03(\x0e2\x13.glint.v1.GrainUnitR\n" +
-	"grainUnits\x12\x1f\n" +
-	"\vwritten_sql\x18\x05 \x01(\tR\n" +
+	"grainUnits\x12#\n" +
+	"\rwritten_query\x18\x0e \x01(\tR\fwrittenQuery\x124\n" +
+	"\vwritten_sql\x18\x05 \x01(\tB\x13\xa2\xb5\x18\rwritten_query\x18\x01R\n" +
 	"writtenSql\x12+\n" +
 	"\x06ranges\x18\x06 \x03(\v2\x13.glint.v1.TextRangeR\x06ranges\"3\n" +
 	"\tTextRange\x12\x14\n" +

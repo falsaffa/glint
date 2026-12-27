@@ -148,14 +148,14 @@ func TestFindingEntries(t *testing.T) {
 
 	// The list leaves out SQL and filter values, which opening an entry shows.
 	res, _ := f.list(t, &glintv1.ListAuditEventsRequest{})
-	if q := res.Events[0].Query; q.Sql != "" || q.Filters != nil || q.GetRows() != 3 || q.Outcome != glintv1.AuditOutcome_AUDIT_OUTCOME_WORKED {
+	if q := res.Events[0].Query; q.Query != "" || q.Filters != nil || q.GetRows() != 3 || q.Outcome != glintv1.AuditOutcome_AUDIT_OUTCOME_WORKED {
 		t.Errorf("got %v", q)
 	}
 	one, err := f.GetAuditEvent(f.ada, connect.NewRequest(&glintv1.GetAuditEventRequest{Id: res.Events[0].Id}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q := one.Msg.Event.Query; q.Sql != "SELECT 100% FROM salaries_2026" || len(q.Filters) != 1 || q.Filters[0].GetText().Values[0] != "North" {
+	if q := one.Msg.Event.Query; q.Query != "SELECT 100% FROM salaries_2026" || len(q.Filters) != 1 || q.Filters[0].GetText().Values[0] != "North" {
 		t.Errorf("got %v", q)
 	}
 }

@@ -515,10 +515,10 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 
 func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.RunQueryRequest]) (*connect.Response[glintv1.RunQueryResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
-		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, req.Msg.ConnectionId, req.Msg.Query, req.Msg.Filters)
 		return nil, fail("run query", err)
 	}
-	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Filters)
+	result, queryErr, err := s.Run(ctx, req.Msg.ConnectionId, req.Msg.Query, req.Msg.Filters)
 	switch {
 	case err != nil:
 		return nil, err
@@ -527,7 +527,7 @@ func (s *Service) RunQuery(ctx context.Context, req *connect.Request[glintv1.Run
 	}
 	return connect.NewResponse(&glintv1.RunQueryResponse{
 		Outcome: &glintv1.RunQueryResponse_Result{Result: result},
-		Context: ContextForSQL(ctx, s.Context, req.Msg.ConnectionId, req.Msg.Sql),
+		Context: ContextForSQL(ctx, s.Context, req.Msg.ConnectionId, req.Msg.Query),
 	}), nil
 }
 

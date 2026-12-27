@@ -20,7 +20,7 @@ func TestADashboardFilterChangesItsChartsTimeGrains(t *testing.T) {
 	byMonth := func(title, id string, column int32) *glintv1.DashboardChart {
 		c := chart(title, conn, column, 0, 8, 8)
 		c.Id = id
-		c.Sql = "SELECT date_trunc('month', created_at) AS month, count(*) FROM orders WHERE status = 'paid' GROUP BY 1"
+		c.Query = "SELECT date_trunc('month', created_at) AS month, count(*) FROM orders WHERE status = 'paid' GROUP BY 1"
 		c.Filters = []*glintv1.ChartFilter{
 			{Id: grainFilter, Name: "Group by", Kind: glintv1.FilterKind_FILTER_KIND_TIME_GRAIN, Targets: []string{"main/grain/created_at"}},
 			{Id: textFilter, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},

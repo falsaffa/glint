@@ -12,7 +12,9 @@ window.matchMedia = (query) =>
     matches: false,
     media: query,
     onchange: null,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- a stand-in has the old methods too, for libraries that use them
     addListener: () => {},
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- as above
     removeListener: () => {},
     addEventListener: () => {},
     removeEventListener: () => {},

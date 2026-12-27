@@ -72,7 +72,7 @@ export const draftFrom = (entry: ContextInput): EntryDraft => ({
   everywhere: entry.everywhere,
   connectionIds: [...entry.connectionIds],
   segments: entry.segments.map(({ connectionId, table, condition }) => ({ key: newKey(), connectionId, table, condition })),
-  charts: entry.charts.map(({ connectionId, sql, config, filters, addsUp }) => ({
+  charts: entry.charts.map(({ connectionId, query: sql, config, filters, addsUp }) => ({
     key: newKey(),
     connectionId,
     sql,
@@ -104,7 +104,7 @@ export const metricFrom = ({ name, description, ...chart }: SavedChart): EntryDr
 });
 
 /** A metric's own copy of a saved chart. */
-export const copyOf = ({ connectionId, sql, config, filters }: Omit<SavedChart, 'name' | 'description'>): ChartDraft => ({
+export const copyOf = ({ connectionId, query: sql, config, filters }: Omit<SavedChart, 'name' | 'description'>): ChartDraft => ({
   key: newKey(),
   connectionId,
   sql,
@@ -113,7 +113,7 @@ export const copyOf = ({ connectionId, sql, config, filters }: Omit<SavedChart, 
   addsUp: false,
 });
 
-type SavedChart = Pick<Chart, 'name' | 'description' | 'connectionId' | 'sql' | 'config' | 'filters'>;
+type SavedChart = Pick<Chart, 'name' | 'description' | 'connectionId' | 'query' | 'config' | 'filters'>;
 
 /** What saving sends: only what the chosen type has. The server checks it, and says what's missing. */
 export function toInput(draft: EntryDraft) {
@@ -135,7 +135,7 @@ export function toInput(draft: EntryDraft) {
       type === ContextType.METRIC
         ? charts.map(({ connectionId, sql, config, filters, addsUp }) => ({
             connectionId,
-            sql,
+            query: sql,
             config,
             filters: filters.map((f) => ({ ...f, kind: kindToProto(f.kind) })),
             addsUp,

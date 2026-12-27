@@ -1063,6 +1063,7 @@ function compileTreemap(chart: ResolvedTreemap, theme: ChartTheme): EChartsCoreO
       type: 'custom',
       name: group.name,
       coordinateSystem: 'none',
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- what was here before the rule, unchanged
       itemStyle: { color },
       data: group.tiles.map((tile) => tile.value),
       renderItem: ({ dataIndex }, api) => {

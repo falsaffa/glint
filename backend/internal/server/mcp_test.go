@@ -389,14 +389,14 @@ func TestAIAppBuildsAChart(t *testing.T) {
 
 	// Query, with NULL and exact numbers intact.
 	sql := "SELECT region, total FROM orders ORDER BY id"
-	text, _ := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": sql})
+	text, _ := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "query": sql})
 	if want := `"rows":[["North","10.50"],[null,"4"]]`; !strings.Contains(text, want) {
 		t.Errorf("got %s, want %s", text, want)
 	}
-	if text, failed := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "SELECT nope FROM orders"}); !failed || !strings.Contains(text, "nope") {
+	if text, failed := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "query": "SELECT nope FROM orders"}); !failed || !strings.Contains(text, "nope") {
 		t.Errorf("got %v %s", failed, text)
 	}
-	if text, failed := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "DELETE FROM orders"}); !failed {
+	if text, failed := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "query": "DELETE FROM orders"}); !failed {
 		t.Errorf("a write went through: %s", text)
 	}
 
@@ -408,7 +408,7 @@ func TestAIAppBuildsAChart(t *testing.T) {
 		}
 	}
 	input := map[string]any{
-		"name": "Orders", "connection_id": m.connectionID, "sql": sql,
+		"name": "Orders", "connection_id": m.connectionID, "query": sql,
 		"config": map[string]any{"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"}},
 	}
 	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": input})["chart"].(map[string]any)
@@ -444,7 +444,7 @@ func TestAIAppBuildsAChart(t *testing.T) {
 			}}},
 			map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{
 				"title": "Orders", "caption": "Only the North.", "connection_id": m.connectionID,
-				"sql":          "SELECT region, total FROM orders WHERE region = 'South'",
+				"query":        "SELECT region, total FROM orders WHERE region = 'South'",
 				"config":       input["config"],
 				"filters":      []any{map[string]any{"id": region, "name": "Region", "kind": "FILTER_KIND_TEXT", "targets": []string{"main/where/region"}}},
 				"fixed_values": []any{map[string]any{"filter_id": region, "value": map[string]any{"text": map[string]any{"values": []string{"North"}}}}},
@@ -489,7 +489,7 @@ func TestAIAppBuildsAChart(t *testing.T) {
 	}
 	if text, failed := use(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "Broken", "blocks": []any{map[string]any{"row": map[string]any{"height": 360, "split": 6, "figures": []any{map[string]any{"chart": map[string]any{
-			"title": "Orders", "sql": sql, "config": map[string]any{"type": "pie"},
+			"title": "Orders", "query": sql, "config": map[string]any{"type": "pie"},
 		}}}}}},
 	}}); !failed {
 		t.Errorf("a document with a broken chart config was saved: %s", text)
@@ -497,6 +497,54 @@ func TestAIAppBuildsAChart(t *testing.T) {
 }
 
 // An AI app is told to ask Glint what values say, and gets the numbers behind it.
+// The API's sql fields became query. Tools offer only query, and answers have
+// only query, but an app that sends sql still has it run.
+func TestAIAppsGetQueryNotSQL(t *testing.T) {
+	m := newMCPApp(t)
+	ai := m.connectAI(t, "read change")
+	for tool, err := range ai.Tools(t.Context(), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		schema, err := json.Marshal(tool.InputSchema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, old := range []string{`"sql"`, `"written_sql"`, `"sql_connection_ids"`} {
+			if strings.Contains(string(schema), old) {
+				t.Errorf("%s takes %s", tool.Name, old)
+			}
+		}
+	}
+
+	sql := "SELECT region, total FROM orders ORDER BY id"
+	if text, failed := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": sql}); failed || !strings.Contains(text, `"North"`) {
+		t.Errorf("an app that sends sql got %v %s", failed, text)
+	}
+	if text, failed := use(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "DELETE FROM orders"}); !failed {
+		t.Errorf("a write sent as sql went through: %s", text)
+	}
+
+	var folder string
+	for _, f := range ask(t, ai, "list_folders", nil)["folders"].([]any) {
+		if f := f.(map[string]any); f["my_folder"] == true {
+			folder = f["id"].(string)
+		}
+	}
+	config := map[string]any{"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"}}
+	made := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Orders", "connection_id": m.connectionID, "sql": sql, "config": config,
+	}})["chart"].(map[string]any)
+	if made["query"] != sql || made["sql"] != nil {
+		t.Errorf("got %v", made)
+	}
+	filters := ask(t, ai, "find_filters", map[string]any{"connection_id": m.connectionID, "query": "SELECT * FROM orders WHERE region = 'North'"})
+	target := filters["targets"].([]any)[0].(map[string]any)
+	if target["written_query"] != "region = 'North'" || target["written_sql"] != nil {
+		t.Errorf("got %v", target)
+	}
+}
+
 func TestAIAppAnalyzesAChart(t *testing.T) {
 	m := newMCPApp(t)
 	ai := m.connectAI(t, "read change")
@@ -511,7 +559,7 @@ func TestAIAppAnalyzesAChart(t *testing.T) {
 			CASE WHEN i = 90 THEN 100 ELSE round(1000 + 10 * i + 80 * sin(i * i)) END AS sales
 		FROM generate_series(0, 90) AS i ORDER BY 1`
 	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
-		"name": "Sales", "connection_id": m.connectionID, "sql": sql,
+		"name": "Sales", "connection_id": m.connectionID, "query": sql,
 		"config": map[string]any{
 			"version": 1, "type": "series", "x": map[string]any{"column": "day"},
 			"series": []any{map[string]any{"type": "line", "column": "sales"}},
@@ -632,7 +680,7 @@ func TestAIAppsCanUseBigQuery(t *testing.T) {
 	}})
 	connection := made["connection"].(map[string]any)
 	text, failed := use(t, changer, "run_query", map[string]any{
-		"connection_id": connection["id"], "sql": "SELECT status, COUNT(*) AS orders FROM shop.orders GROUP BY status",
+		"connection_id": connection["id"], "query": "SELECT status, COUNT(*) AS orders FROM shop.orders GROUP BY status",
 	})
 	if failed || !strings.Contains(text, "refunded") {
 		t.Errorf("got %v %s", failed, text)
@@ -851,12 +899,12 @@ func TestAppsHaveTheAccessOfTheirPerson(t *testing.T) {
 
 	folder := ask(t, tess, "create_folder", map[string]any{"name": "Finance"})["folder"].(map[string]any)["id"].(string)
 	input := map[string]any{
-		"name": "Orders", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders",
+		"name": "Orders", "connection_id": m.connectionID, "query": "SELECT region, total FROM orders",
 		"config": map[string]any{"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"}},
 	}
 	chart := ask(t, tess, "create_chart", map[string]any{"folder_id": folder, "input": input})["chart"].(map[string]any)["id"].(string)
 	getChart, runChart := map[string]any{"id": chart}, map[string]any{"chart_id": chart}
-	query := map[string]any{"connection_id": m.connectionID, "sql": "SELECT 1"}
+	query := map[string]any{"connection_id": m.connectionID, "query": "SELECT 1"}
 	schema := map[string]any{"connection_id": m.connectionID}
 
 	refusedTool(t, ben, "get_chart", getChart)
@@ -887,7 +935,7 @@ func TestAppsHaveTheAccessOfTheirPerson(t *testing.T) {
 	refusedTool(t, ben, "get_schema", schema)
 	refusedTool(t, ben, "create_folder", map[string]any{"name": "Mine"})
 	ask(t, ben, "run_chart", runChart)
-	if got := ask(t, ben, "get_chart", getChart)["chart"].(map[string]any)["sql"]; got != nil {
+	if got := ask(t, ben, "get_chart", getChart)["chart"].(map[string]any)["query"]; got != nil {
 		t.Errorf("a Viewer's app got the SQL %v", got)
 	}
 
@@ -940,7 +988,7 @@ func TestAIAppsCanUseTheWebsitesPort(t *testing.T) {
 	if got := ask(t, ai, "list_connections", nil)["connections"].([]any); len(got) != 1 {
 		t.Fatalf("got connections %v", got)
 	}
-	ask(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "sql": "SELECT id FROM orders"})
+	ask(t, ai, "run_query", map[string]any{"connection_id": m.connectionID, "query": "SELECT id FROM orders"})
 
 	// The website's steps for connecting an app give this address.
 	setup, err := glintv1connect.NewAppServiceClient(m.person, m.url).GetAppSetup(t.Context(), connect.NewRequest(&glintv1.GetAppSetupRequest{}))
@@ -1036,7 +1084,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	}
 
 	chart := map[string]any{
-		"name": "Sales by region", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders ORDER BY id",
+		"name": "Sales by region", "connection_id": m.connectionID, "query": "SELECT region, total FROM orders ORDER BY id",
 		"config": map[string]any{
 			"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"},
 		},
@@ -1073,7 +1121,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 		t.Fatalf("got link %q", data.URL)
 	}
 	open, err := glintv1connect.NewChartServiceClient(m.person, m.url).GetShownChart(t.Context(), connect.NewRequest(&glintv1.GetShownChartRequest{Id: id}))
-	if err != nil || open.Msg.Chart.Sql != chart["sql"] {
+	if err != nil || open.Msg.Chart.Query != chart["query"] {
 		t.Errorf("got %v, %v", open, err)
 	}
 
@@ -1082,7 +1130,7 @@ func TestAIAppsShowGlintsCharts(t *testing.T) {
 	if text, failed := use(t, ai, "show_new_chart", chart); !failed || !strings.Contains(text, `It returns "region", "total".`) {
 		t.Errorf("got %s", text)
 	}
-	chart["sql"] = "DELETE FROM orders"
+	chart["query"] = "DELETE FROM orders"
 	if text, failed := use(t, ai, "show_new_chart", chart); !failed {
 		t.Errorf("got %s", text)
 	}
@@ -1100,7 +1148,7 @@ func TestAIAppsAreToldHowOldADashboardsNumbersAre(t *testing.T) {
 	}
 	dashboard := ask(t, ai, "create_dashboard", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "Sales", "charts": []any{map[string]any{
-			"title": "By region", "connection_id": m.connectionID, "sql": "SELECT region, total, random() FROM orders ORDER BY id",
+			"title": "By region", "connection_id": m.connectionID, "query": "SELECT region, total, random() FROM orders ORDER BY id",
 			"config": map[string]any{
 				"version": 1, "type": "pie", "slices": map[string]any{"column": "region"}, "value": map[string]any{"column": "total"},
 			},
@@ -1184,7 +1232,7 @@ func TestAIAppsUseTheOrganizationsDefinitions(t *testing.T) {
 				"version": 1, "type": "table",
 			}},
 		} {
-			arguments["connection_id"], arguments["sql"] = m.connectionID, sql
+			arguments["connection_id"], arguments["query"] = m.connectionID, sql
 			text, failed := use(t, ai, tool, arguments)
 			if failed || !strings.Contains(text, "One from the North.") || strings.Contains(text, `"condition_not_found":true`) != missing {
 				t.Errorf("%s with %s: got %s", tool, sql, text)
@@ -1215,7 +1263,7 @@ func TestAIAppsAnswerWithAMetric(t *testing.T) {
 	res, err := m.context.CreateContext(admin, connect.NewRequest(&glintv1.CreateContextRequest{Input: &glintv1.ContextInput{
 		Type: glintv1.ContextType_CONTEXT_TYPE_METRIC, Name: "Sales", Meaning: "Paid orders.", Everywhere: true,
 		Charts: []*glintv1.ContextChart{{
-			ConnectionId: m.connectionID, Sql: sql, AddsUp: true,
+			ConnectionId: m.connectionID, Query: sql, AddsUp: true,
 			Config:  `{"version": 1, "type": "series", "x": {"column": "month"}, "series": [{"type": "bar", "column": "sales"}]}`,
 			Filters: []*glintv1.ChartFilter{{Id: "0b3c1f7e-5c1f-4b1c-9d57-0c1f6f0a7b11", Name: "Month", Targets: []string{found.Targets[0].Key}}},
 		}},
@@ -1313,7 +1361,7 @@ func TestAppsAttachExamples(t *testing.T) {
 	folders := ask(t, ai, "list_folders", nil)["folders"].([]any)
 	folder := folders[0].(map[string]any)["id"]
 	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
-		"name": "Orders by region", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders", "config": map[string]any{"version": 1, "type": "table"},
+		"name": "Orders by region", "connection_id": m.connectionID, "query": "SELECT region, total FROM orders", "config": map[string]any{"version": 1, "type": "table"},
 	}})["chart"].(map[string]any)["id"]
 	entry := map[string]any{
 		"type": "CONTEXT_TYPE_PREFERENCE", "name": "Tables", "meaning": "Like this one.", "everywhere": true,
@@ -1332,7 +1380,7 @@ func TestAppsAttachExamples(t *testing.T) {
 	}
 
 	// What's inside a copy isn't an app's to change.
-	entry["attachments"] = []any{map[string]any{"id": attached, "chart": map[string]any{"connection_id": m.connectionID, "sql": "SELECT 1", "config": map[string]any{"version": 1, "type": "table"}}}}
+	entry["attachments"] = []any{map[string]any{"id": attached, "chart": map[string]any{"connection_id": m.connectionID, "query": "SELECT 1", "config": map[string]any{"version": 1, "type": "table"}}}}
 	change := map[string]any{"id": saved["id"], "version": saved["version"], "input": entry, "confirmed": true}
 	if text, failed := use(t, ai, "save_context", change); !failed {
 		t.Errorf("an app changed a copy: %s", text)
@@ -1354,7 +1402,7 @@ func TestAppsAttachDocuments(t *testing.T) {
 	ai := m.connectAI(t, "read change remember")
 	folder := ask(t, ai, "list_folders", nil)["folders"].([]any)[0].(map[string]any)["id"]
 	chart := ask(t, ai, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
-		"name": "Orders by region", "connection_id": m.connectionID, "sql": "SELECT region, total FROM orders", "config": map[string]any{"version": 1, "type": "table"},
+		"name": "Orders by region", "connection_id": m.connectionID, "query": "SELECT region, total FROM orders", "config": map[string]any{"version": 1, "type": "table"},
 	}})["chart"].(map[string]any)["id"]
 	document := ask(t, ai, "create_document", map[string]any{"folder_id": folder, "input": map[string]any{
 		"name": "How to read orders", "blocks": []any{

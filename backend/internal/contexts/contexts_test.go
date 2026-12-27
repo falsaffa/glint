@@ -212,7 +212,7 @@ func (f *fixture) sales(connectionID string) *glintv1.ContextInput {
 		Type: metric, Name: "Sales", Meaning: "Paid orders, in USD.", Everywhere: true,
 		Charts: []*glintv1.ContextChart{{
 			ConnectionId: connectionID, AddsUp: true,
-			Sql:    "SELECT date_trunc('month', paid_on) AS month, sum(cents) / 100.0 AS sales FROM orders GROUP BY 1",
+			Query:  "SELECT date_trunc('month', paid_on) AS month, sum(cents) / 100.0 AS sales FROM orders GROUP BY 1",
 			Config: `{"version": 1, "type": "series", "x": {"column": "month"}, "series": [{"column": "sales"}]}`,
 		}},
 	}
@@ -258,7 +258,7 @@ func TestSavingEveryType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := found.Msg.Found[0].Entries[0]; e.Meaning != "What ARR means." || !slices.Equal(e.SqlConnectionIds, []string{f.production}) || found.Msg.Found[0].NotDefined {
+	if e := found.Msg.Found[0].Entries[0]; e.Meaning != "What ARR means." || !slices.Equal(e.QueryConnectionIds, []string{f.production}) || found.Msg.Found[0].NotDefined {
 		t.Errorf("got %v", found.Msg)
 	}
 	versions, err := f.ListContextVersions(f.ada, connect.NewRequest(&glintv1.ListContextVersionsRequest{Id: arr.Id}))
@@ -308,9 +308,9 @@ func TestWhatIsRefused(t *testing.T) {
 		change func(c *glintv1.ContextChart)
 		says   string
 	}{
-		"SQL that doesn't run": {func(c *glintv1.ContextChart) { c.Sql = "SELECT nope FROM orders" }, `column "nope" does not exist`},
-		"a change to the data": {func(c *glintv1.ContextChart) { c.Sql = "DELETE FROM orders" }, "doesn't run"},
-		"a missing column":     {func(c *glintv1.ContextChart) { c.Sql = "SELECT 1 AS month" }, `names a column "sales"`},
+		"SQL that doesn't run": {func(c *glintv1.ContextChart) { c.Query = "SELECT nope FROM orders" }, `column "nope" does not exist`},
+		"a change to the data": {func(c *glintv1.ContextChart) { c.Query = "DELETE FROM orders" }, "doesn't run"},
+		"a missing column":     {func(c *glintv1.ContextChart) { c.Query = "SELECT 1 AS month" }, `names a column "sales"`},
 	} {
 		in := f.sales(f.production)
 		tt.change(in.Charts[0])
@@ -486,7 +486,7 @@ func TestContextComesWithWhatAppsAskFor(t *testing.T) {
 	}
 
 	run := func(ctx context.Context, connectionID, sql string) []string {
-		res, err := f.Connections.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: connectionID, Sql: sql}))
+		res, err := f.Connections.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: connectionID, Query: sql}))
 		if err != nil || res.Msg.GetError() != nil {
 			t.Fatalf("%s: %v, %v", sql, err, res)
 		}

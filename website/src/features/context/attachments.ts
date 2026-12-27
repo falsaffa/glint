@@ -104,7 +104,7 @@ export const documentFrom = (name: string, { blocks }: Pick<AttachedDocument, 'b
   folderAccess: 'none',
 });
 
-export const chartFrom = ({ connectionId, sql, config, filters }: Pick<AttachedChart, 'connectionId' | 'sql' | 'config' | 'filters'>): EntryChart => ({
+export const chartFrom = ({ connectionId, query: sql, config, filters }: Pick<AttachedChart, 'connectionId' | 'query' | 'config' | 'filters'>): EntryChart => ({
   connectionId,
   sql,
   config,
@@ -122,7 +122,7 @@ export function contentToSend(content: AttachedContent) {
   const { connectionId, sql, config, filters } = content.chart;
   return {
     case: 'chart' as const,
-    value: { connectionId, sql, config, filters: filters.map((f) => ({ ...f, kind: kindToProto(f.kind) })) },
+    value: { connectionId, query: sql, config, filters: filters.map((f) => ({ ...f, kind: kindToProto(f.kind) })) },
   };
 }
 
@@ -208,7 +208,7 @@ export async function openToChange({ id, name, content }: AttachmentDraft, holde
   if (saved.case === 'document') {
     return { kind: 'document', document: documentFrom(name, saved.value), imageUploads: imageUploadsFromMessage(imageUploads) };
   }
-  if (saved.case !== 'chart' || !saved.value.sql) {
+  if (saved.case !== 'chart' || !saved.value.query) {
     throw new CantAttach(`You can’t query the database of “${name}”, so you can’t change it. You can remove it.`);
   }
   return { kind: 'chart', chart: chartFrom(saved.value) };

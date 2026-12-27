@@ -85,7 +85,7 @@ func TestClickHouse(t *testing.T) {
 			"SELECT count() FILTER (WHERE status = 'active') FROM companies":                  nil,
 			"SELECT count() FROM orders":                                                      nil,
 		} {
-			res, err := f.Connections.RunQuery(auth.WithApp(f.ada, "Claude"), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql}))
+			res, err := f.Connections.RunQuery(auth.WithApp(f.ada, "Claude"), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: sql}))
 			if err != nil || res.Msg.GetError() != nil {
 				t.Fatalf("%s: %v, %v", sql, res, err)
 			}

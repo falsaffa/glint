@@ -24,7 +24,9 @@ const (
 type RunQueryRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql          string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Query        string                 `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/query.proto.
+	Sql string `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
 	// Periods to use in place of what the SQL says. Relative ones are worked out
 	// when the query runs, in the connection's time zone.
 	Filters       []*FilterValue `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
@@ -69,6 +71,14 @@ func (x *RunQueryRequest) GetConnectionId() string {
 	return ""
 }
 
+func (x *RunQueryRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/query.proto.
 func (x *RunQueryRequest) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -468,10 +478,11 @@ var File_glint_v1_query_proto protoreflect.FileDescriptor
 
 const file_glint_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"y\n" +
+	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"\x9c\x01\n" +
 	"\x0fRunQueryRequest\x12#\n" +
-	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x02 \x01(\tR\x03sql\x12/\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x04 \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x02 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12/\n" +
 	"\afilters\x18\x03 \x03(\v2\x15.glint.v1.FilterValueR\afilters\"\xb1\x01\n" +
 	"\x10RunQueryResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +

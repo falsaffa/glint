@@ -110,7 +110,9 @@ type Chart struct {
 	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// Empty if its connection was deleted.
 	ConnectionId string `protobuf:"bytes,5,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// Empty for Viewers, who never get a chart's SQL.
+	// Empty for Viewers.
+	Query string `protobuf:"bytes,17,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/chart.proto.
 	Sql string `protobuf:"bytes,6,opt,name=sql,proto3" json:"sql,omitempty"`
 	// The chart config as JSON, in any version from 1 to the latest.
 	Config string `protobuf:"bytes,7,opt,name=config,proto3" json:"config,omitempty"`
@@ -124,7 +126,7 @@ type Chart struct {
 	// The caller's access to the chart, after their role caps it: the higher of
 	// their access to its folder and what the chart is shared with them as.
 	Access FolderAccess `protobuf:"varint,14,opt,name=access,proto3,enum=glint.v1.FolderAccess" json:"access,omitempty"`
-	// Whether the caller can query its connection, and so change its SQL.
+	// Whether the caller can query its connection, and so change its query.
 	// Viewing and running it don't need that.
 	CanQuery bool `protobuf:"varint,15,opt,name=can_query,json=canQuery,proto3" json:"can_query,omitempty"`
 	// The caller's access to the chart's folder. When it's unspecified, the
@@ -199,6 +201,14 @@ func (x *Chart) GetConnectionId() string {
 	return ""
 }
 
+func (x *Chart) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/chart.proto.
 func (x *Chart) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -378,9 +388,11 @@ type ChartInput struct {
 	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// May be empty, for a chart that has no database yet.
 	ConnectionId string `protobuf:"bytes,3,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql          string `protobuf:"bytes,4,opt,name=sql,proto3" json:"sql,omitempty"`
-	Config       string `protobuf:"bytes,5,opt,name=config,proto3" json:"config,omitempty"`
-	// Each filter's targets must be in the SQL.
+	Query        string `protobuf:"bytes,7,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/chart.proto.
+	Sql    string `protobuf:"bytes,4,opt,name=sql,proto3" json:"sql,omitempty"`
+	Config string `protobuf:"bytes,5,opt,name=config,proto3" json:"config,omitempty"`
+	// Each filter's targets must be in the query.
 	Filters       []*ChartFilter `protobuf:"bytes,6,rep,name=filters,proto3" json:"filters,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -437,6 +449,14 @@ func (x *ChartInput) GetConnectionId() string {
 	return ""
 }
 
+func (x *ChartInput) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/chart.proto.
 func (x *ChartInput) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -1826,8 +1846,10 @@ type ShowNewChartRequest struct {
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
 	// One read-only statement. Aggregate in it, so that it returns only what the
 	// chart draws.
+	Query string `protobuf:"bytes,5,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/chart.proto.
 	Sql string `protobuf:"bytes,3,opt,name=sql,proto3" json:"sql,omitempty"`
-	// Its columns must be ones the SQL returns.
+	// Its columns must be ones the query returns.
 	Config        string `protobuf:"bytes,4,opt,name=config,proto3" json:"config,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1877,6 +1899,14 @@ func (x *ShowNewChartRequest) GetConnectionId() string {
 	return ""
 }
 
+func (x *ShowNewChartRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/chart.proto.
 func (x *ShowNewChartRequest) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -2369,14 +2399,15 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x14glint/v1/chart.proto\x12\bglint.v1\x1a\x17glint/v1/analysis.proto\x1a\x1bglint/v1/chart_colors.proto\x1a\x16glint/v1/context.proto\x1a\x18glint/v1/dashboard.proto\x1a\x17glint/v1/document.proto\x1a\x15glint/v1/filter.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x14glint/v1/query.proto\x1a\x1aglint/v1/shown_chart.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
 	"\x15GetChartColorsRequest\"G\n" +
 	"\x16GetChartColorsResponse\x12-\n" +
-	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xc8\x04\n" +
+	"\x06colors\x18\x01 \x01(\v2\x15.glint.v1.ChartColorsR\x06colors\"\xeb\x04\n" +
 	"\x05Chart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\tR\bfolderId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12#\n" +
-	"\rconnection_id\x18\x05 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x06 \x01(\tR\x03sql\x12\x1c\n" +
+	"\rconnection_id\x18\x05 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x11 \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x06 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12\x1c\n" +
 	"\x06config\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12\x18\n" +
 	"\aversion\x18\b \x01(\x03R\aversion\x12\x1d\n" +
 	"\n" +
@@ -2401,13 +2432,14 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\n" +
 	"updated_by\x18\x06 \x01(\tR\tupdatedBy\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc8\x01\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xeb\x01\n" +
 	"\n" +
 	"ChartInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12#\n" +
-	"\rconnection_id\x18\x03 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x04 \x01(\tR\x03sql\x12\x1c\n" +
+	"\rconnection_id\x18\x03 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\a \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x04 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12\x1c\n" +
 	"\x06config\x18\x05 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12/\n" +
 	"\afilters\x18\x06 \x03(\v2\x15.glint.v1.ChartFilterR\afilters\"!\n" +
 	"\x0fGetChartRequest\x12\x0e\n" +
@@ -2487,11 +2519,12 @@ const file_glint_v1_chart_proto_rawDesc = "" +
 	"\x11ShowChartResponse\x12,\n" +
 	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ShownChartH\x00R\x05chart\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05errorB\t\n" +
-	"\aoutcome\"~\n" +
+	"\aoutcome\"\xa1\x01\n" +
 	"\x13ShowNewChartRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12#\n" +
-	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x03 \x01(\tR\x03sql\x12\x1c\n" +
+	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x05 \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x03 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12\x1c\n" +
 	"\x06config\x18\x04 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\"\xb2\x01\n" +
 	"\x14ShowNewChartResponse\x12,\n" +
 	"\x05chart\x18\x01 \x01(\v2\x14.glint.v1.ShownChartH\x00R\x05chart\x12,\n" +

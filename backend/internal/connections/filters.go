@@ -33,7 +33,7 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 			return nil, fail("find filters", err)
 		}
 	}
-	sql := req.Msg.Sql
+	sql := req.Msg.Query
 	found, err := s.FindTargets(ctx, req.Msg.ConnectionId, sql)
 	if err != nil {
 		return nil, fail("find filters", err)
@@ -42,7 +42,7 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 	chars := charOffsets(sql)
 	for _, t := range found.Targets {
 		out := &glintv1.FilterTarget{
-			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenSql: t.WrittenSQL,
+			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenQuery: t.WrittenSQL,
 			Kind: KindToProto[t.Kind], Written: TimeRangeToProto(t.Written), WrittenText: TextValuesToProto(t.WrittenText),
 			WrittenNumber: NumberRangeToProto(t.WrittenNumber), WrittenBoolean: BoolValueToProto(t.WrittenBool),
 			WrittenGrain: GrainToProto(t.WrittenGrain),
@@ -66,10 +66,10 @@ const MaxFilterValues = 500
 // services, which call ListValues with the SQL they saved.
 func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
-		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Sql, nil)
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Query, nil)
 		return nil, fail("list filter values", err)
 	}
-	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Target)
+	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Query, req.Msg.Target)
 	if err != nil {
 		return nil, err
 	}

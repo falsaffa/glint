@@ -48,7 +48,7 @@ const main = {
   column: 'created_at',
   columnName: 'created_at',
   written: toProto(since2026),
-  writtenSql: "created_at >= '2026-01-01'",
+  writtenQuery: "created_at >= '2026-01-01'",
   ranges: [{ start: 0, end: 10 }],
 };
 
@@ -73,7 +73,7 @@ const stored = (changes = {}) => ({
   name: 'Orders',
   description: '',
   connectionId: 'c1',
-  sql,
+  query: sql,
   config: '{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}',
   version: 3n, access: FolderAccess.ADMIN,
   filters: [{ id: filterId, name: 'Order date', targets: ['main/where/created_at'] }],

@@ -196,7 +196,7 @@ export function contentToInput({ charts, texts, filters }: Pick<Dashboard, 'char
       title,
       description,
       connectionId: connectionId ?? '',
-      sql,
+      query: sql,
       config,
       place,
       filters: filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
@@ -280,7 +280,7 @@ export function contentFromMessage(
       title: c.title,
       description: c.description,
       connectionId: c.connectionId || null,
-      sql: c.sql,
+      sql: c.query,
       config: c.config,
       place: {
         column: c.place?.column ?? 0,
@@ -390,7 +390,7 @@ export function toRun(outcome: Answer, ranAt?: Timestamp): ChartRun {
 export type ChartFields = Omit<DashboardChart, 'id' | 'place'>;
 
 /** A copy of a saved chart, with its filters, to put on a dashboard. */
-export const fieldsOf = ({ name, description, connectionId, sql, config, filters }: SavedChart): ChartFields => ({
+export const fieldsOf = ({ name, description, connectionId, query: sql, config, filters }: SavedChart): ChartFields => ({
   title: name,
   description,
   connectionId: connectionId || null,
@@ -433,7 +433,7 @@ export const runUnsavedChart = createAsyncThunk<void, string, { state: { dashboa
     let run: ChartRun;
     try {
       // It isn't saved yet, so its SQL goes with the request.
-      const { outcome } = await queryClient.runQuery({ connectionId: chart.connectionId, sql: chart.sql });
+      const { outcome } = await queryClient.runQuery({ connectionId: chart.connectionId, query: chart.sql });
       run = toRun(outcome);
     } catch (error) {
       run = { kind: 'failure', message: errorMessage(error) };

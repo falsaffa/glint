@@ -65,8 +65,8 @@ func (h *Held) document(list []*glintv1.DashboardChart, targets map[string]docum
 		}
 		from := list[i]
 		c.Title, c.Description, c.ConnectionId, c.CanQuery = from.Title, from.Description, from.ConnectionId, from.CanQuery
-		c.Sql, c.Config, c.Filters = from.Sql, from.Config, from.Filters
-		if c.Sql == "" {
+		c.Query, c.Config, c.Filters = from.Query, from.Config, from.Filters
+		if c.Query == "" {
 			c.FixedValues = nil
 		}
 	}
@@ -240,13 +240,13 @@ func (s *Service) changeDocument(ctx context.Context, v viewer, in *glintv1.Atta
 	var plain []*glintv1.DashboardChart
 	for _, c := range list {
 		plain = append(plain, &glintv1.DashboardChart{
-			Id: c.Id, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionId, Sql: c.Sql, Config: c.Config, Filters: c.Filters,
+			Id: c.Id, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionId, Query: c.Query, Config: c.Config, Filters: c.Filters,
 		})
 	}
 	_, err := s.changedCharts(ctx, v, plain, was.Holds, func(all []*glintv1.DashboardChart) ([]dashboards.Chart, error) {
 		for i, c := range all {
 			to := list[i]
-			to.Id, to.ConnectionId, to.Sql, to.Config, to.Filters = c.Id, c.ConnectionId, c.Sql, c.Config, c.Filters
+			to.Id, to.ConnectionId, to.Query, to.Config, to.Filters = c.Id, c.ConnectionId, c.Query, c.Config, c.Filters
 			// They never saw the values of a chart whose SQL they never saw.
 			if old, ok := was.Holds.chart(c.Id); ok && !v.seesSQL(old.ConnectionID) {
 				to.FixedValues = documents.FixedToProto(was.Holds.fixedValues(c.Id))

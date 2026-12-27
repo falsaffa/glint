@@ -11,7 +11,7 @@ option go_package = "github.com/falsaffa/glint/backend/gen/glint/v1;glintv1";
 // grain: the unit, such as month, that it groups time by. It reads the SQL
 // with the database's own parser and doesn't run it.
 service FilterService {
-  // FindFilters lists the conditions in sql that can be filtered, and its
+  // FindFilters lists the conditions in query that can be filtered, and its
   // time grains: each column that a SELECT truncates to a unit, as
   // date_trunc('month', created_at) does, which can be seen by another unit.
   rpc FindFilters(FindFiltersRequest) returns (FindFiltersResponse) {
@@ -26,7 +26,8 @@ service FilterService {
 
 message ListFilterValuesRequest {
   string connection_id = 1;
-  string sql = 2;
+  string query = 4;
+  string sql = 2 [deprecated = true, (replaced_by) = "query"];
   // The target, as FilterTarget.target gives it.
   string target = 3;
 }
@@ -43,10 +44,11 @@ message ListFilterValuesResponse {
 }
 
 message FindFiltersRequest {
-  // The database the SQL is for. Its synced schema tells which columns hold
+  // The database the query is for. Its synced schema tells which columns hold
   // times. Optional.
   string connection_id = 1;
-  string sql = 2;
+  string query = 3;
+  string sql = 2 [deprecated = true, (replaced_by) = "query"];
 }
 
 message FindFiltersResponse {
@@ -106,7 +108,8 @@ message FilterTarget {
   repeated GrainUnit grain_units = 13;
   // The conditions as written, joined by AND. For a time grain, the first
   // date_trunc as written.
-  string written_sql = 5;
+  string written_query = 14;
+  string written_sql = 5 [deprecated = true, (replaced_by) = "written_query"];
   // Where the conditions are in the SQL. For a time grain, where its units are.
   repeated TextRange ranges = 6;
 }

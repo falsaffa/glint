@@ -9,7 +9,7 @@ import { choiceToProto, type FilterChoice } from '../filters/value';
 
 interface Request {
   connectionId: string;
-  sql: string;
+  query: string;
   filters: FilterValue[];
 }
 
@@ -26,8 +26,8 @@ function valuesOf({ filters }: Dashboard, values: Record<string, FilterChoice>, 
   });
 }
 
-const keyOf = ({ connectionId, sql, filters }: Request) =>
-  JSON.stringify([connectionId, sql, filters.map((filter) => toJson(FilterValueSchema, filter))]);
+const keyOf = ({ connectionId, query, filters }: Request) =>
+  JSON.stringify([connectionId, query, filters.map((filter) => toJson(FilterValueSchema, filter))]);
 
 /**
  * Runs the charts of a dashboard's copy, a few at a time, by the chart. The copy
@@ -40,7 +40,7 @@ export function useChartRuns(dashboard: Dashboard, values: Record<string, Filter
       new Map(
         dashboard.charts.flatMap((chart) => {
           const { id, connectionId, sql } = chart;
-          return connectionId && sql ? [[id, { connectionId, sql, filters: valuesOf(dashboard, values, chart) }] as const] : [];
+          return connectionId && sql ? [[id, { connectionId, query: sql, filters: valuesOf(dashboard, values, chart) }] as const] : [];
         }),
       ),
     [dashboard, values],

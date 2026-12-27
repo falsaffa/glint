@@ -121,7 +121,7 @@ test('a query shows its SQL, its filters, how it ended, and the AI app that ran 
       ...log[0],
       query: {
         ...log[0]!.query,
-        sql: 'SELECT * FROM salaries',
+        query: 'SELECT * FROM salaries',
         filters: [{ name: 'Region', targets: ['t'], value: { case: 'text', value: { values: ['North'], negated: false } } }],
       },
     },
@@ -169,7 +169,7 @@ test('a kept result says so, and when it was read', async () => {
       action: AuditAction.QUERY_RUN,
       target: { kind: AuditTargetKind.CONNECTION, id: 'k1', name: 'Shop' },
       query: {
-        sql: 'SELECT 1',
+        query: 'SELECT 1',
         outcome: AuditOutcome.WORKED,
         rows: 4,
         durationMs: 0n,

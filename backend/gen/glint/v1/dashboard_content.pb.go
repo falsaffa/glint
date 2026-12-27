@@ -224,7 +224,9 @@ type DashboardChart struct {
 	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// Empty if its connection was deleted.
 	ConnectionId string `protobuf:"bytes,4,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// Empty for Viewers, who never get a chart's SQL.
+	// Empty for Viewers.
+	Query string `protobuf:"bytes,10,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/dashboard_content.proto.
 	Sql string `protobuf:"bytes,5,opt,name=sql,proto3" json:"sql,omitempty"`
 	// The chart config as JSON, in any version from 1 to the latest.
 	Config string     `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
@@ -297,6 +299,14 @@ func (x *DashboardChart) GetConnectionId() string {
 	return ""
 }
 
+func (x *DashboardChart) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/dashboard_content.proto.
 func (x *DashboardChart) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -535,13 +545,15 @@ const file_glint_v1_dashboard_content_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\x12)\n" +
 	"\x05place\x18\x03 \x01(\v2\x13.glint.v1.GridPlaceR\x05place\x12/\n" +
-	"\apadding\x18\x04 \x01(\x0e2\x15.glint.v1.TextPaddingR\apadding\"\xac\x02\n" +
+	"\apadding\x18\x04 \x01(\x0e2\x15.glint.v1.TextPaddingR\apadding\"\xcf\x02\n" +
 	"\x0eDashboardChart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12#\n" +
-	"\rconnection_id\x18\x04 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x05 \x01(\tR\x03sql\x12\x1c\n" +
+	"\rconnection_id\x18\x04 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\n" +
+	" \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x05 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12\x1c\n" +
 	"\x06config\x18\x06 \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12)\n" +
 	"\x05place\x18\a \x01(\v2\x13.glint.v1.GridPlaceR\x05place\x12/\n" +
 	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12!\n" +

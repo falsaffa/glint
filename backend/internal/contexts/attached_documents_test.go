@@ -155,7 +155,7 @@ func TestAttachingADocument(t *testing.T) {
 		blocks[1].GetTable().Rows[0].Cells[1].Align != glintv1.TableAlign_TABLE_ALIGN_RIGHT || blocks[2].GetRow().GetHeight() != 400 {
 		t.Fatalf("got %v", blocks)
 	}
-	if list := chartsOf(opened); len(list) != 2 || list[0].Title != "Refunds" || list[0].Sql != "SELECT id FROM orders" || list[0].Caption != "About **Refunds**" || !list[0].CanQuery {
+	if list := chartsOf(opened); len(list) != 2 || list[0].Title != "Refunds" || list[0].Query != "SELECT id FROM orders" || list[0].Caption != "About **Refunds**" || !list[0].CanQuery {
 		t.Errorf("got %v", list)
 	}
 
@@ -167,9 +167,9 @@ func TestAttachingADocument(t *testing.T) {
 
 	// It changes only in the entry: its text, a chart, and a new one.
 	blocks[0].GetText().Markdown = "# What we learned"
-	chartsOf(opened)[0].Sql = "SELECT cents FROM orders"
+	chartsOf(opened)[0].Query = "SELECT cents FROM orders"
 	blocks = append(blocks, &glintv1.DocumentBlock{Content: &glintv1.DocumentBlock_Row{Row: &glintv1.FigureRow{Height: 360, Split: 6, Figures: []*glintv1.Figure{
-		{Content: &glintv1.Figure_Chart{Chart: &glintv1.DocumentChart{Title: "New", ConnectionId: f.production, Sql: "SELECT 1 AS one", Config: tableConfig}}},
+		{Content: &glintv1.Figure_Chart{Chart: &glintv1.DocumentChart{Title: "New", ConnectionId: f.production, Query: "SELECT 1 AS one", Config: tableConfig}}},
 	}}}})
 	next, err := f.update(same, same.Version, func(in *glintv1.ContextInput) { in.Attachments[0] = changedDocument(opened, blocks) })
 	if err != nil {
@@ -179,7 +179,7 @@ func TestAttachingADocument(t *testing.T) {
 		t.Errorf("got %v", o)
 	}
 	now := f.open(f.ada, e.Id, a.Id)
-	if list := chartsOf(now); now.GetDocument().Blocks[0].GetText().Markdown != "# What we learned" || list[0].Sql != "SELECT cents FROM orders" || list[2].Id == "" ||
+	if list := chartsOf(now); now.GetDocument().Blocks[0].GetText().Markdown != "# What we learned" || list[0].Query != "SELECT cents FROM orders" || list[2].Id == "" ||
 		now.GetDocument().Blocks[3].Id == "" {
 		t.Errorf("got %v", now)
 	}
@@ -190,7 +190,7 @@ func TestAttachingADocument(t *testing.T) {
 
 func TestADocumentsLinksInAnEntry(t *testing.T) {
 	f := newFixture(t)
-	found, err := f.Connections.FindFilters(f.ada, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: f.production, Sql: salesSQL}))
+	found, err := f.Connections.FindFilters(f.ada, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: f.production, Query: salesSQL}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestADocumentsLinksInAnEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := f.open(f.ada, e.Id, id)
-	if list := chartsOf(a); len(list) != 1 || list[0].Title != "Sales" || list[0].Sql != salesSQL || len(list[0].Filters) != 1 || len(list[0].FixedValues) != 1 {
+	if list := chartsOf(a); len(list) != 1 || list[0].Title != "Sales" || list[0].Query != salesSQL || len(list[0].Filters) != 1 || len(list[0].FixedValues) != 1 {
 		t.Fatalf("got %v", list)
 	}
 	// Each keeps the caption the document gave it.
@@ -286,18 +286,18 @@ func TestAnAttachedDocumentsSQLIsForThoseWhoCanQuery(t *testing.T) {
 	id := e.Entry.Attachments[0].Id
 	a := f.open(f.ben, e.Id, id)
 	list := chartsOf(a)
-	if a.GetDocument().Blocks[0].GetText().Markdown != "The answer" || list[0].Sql == "" || list[1].Sql != "" || list[1].Config != "" || list[1].Title != "Secret" || list[1].Caption == "" || list[1].CanQuery {
+	if a.GetDocument().Blocks[0].GetText().Markdown != "The answer" || list[0].Query == "" || list[1].Query != "" || list[1].Config != "" || list[1].Title != "Secret" || list[1].Caption == "" || list[1].CanQuery {
 		t.Errorf("Ben got %v", a)
 	}
 	// Ben changes the words. The chart he can't see stays, even if he sends another.
 	a.GetDocument().Blocks[0].GetText().Markdown = "Ben's answer"
-	list[1].Caption, list[1].ConnectionId, list[1].Sql, list[1].Config = "His caption", f.production, "SELECT 1", tableConfig
+	list[1].Caption, list[1].ConnectionId, list[1].Query, list[1].Config = "His caption", f.production, "SELECT 1", tableConfig
 	sug := f.mustSuggest(f.ben, changed(f.get(f.ben, e.Id), func(in *glintv1.ContextInput) { in.Attachments[0] = changedDocument(a, a.GetDocument().Blocks) }))
 	if _, err := f.approve(sug, 1, nil); err != nil {
 		t.Fatal(err)
 	}
 	now := f.open(f.ada, e.Id, id)
-	if c := chartsOf(now)[1]; now.GetDocument().Blocks[0].GetText().Markdown != "Ben's answer" || c.Caption != "His caption" || c.ConnectionId != f.warehouse || c.Sql != "SELECT id FROM companies" {
+	if c := chartsOf(now)[1]; now.GetDocument().Blocks[0].GetText().Markdown != "Ben's answer" || c.Caption != "His caption" || c.ConnectionId != f.warehouse || c.Query != "SELECT id FROM companies" {
 		t.Errorf("got %v", now)
 	}
 

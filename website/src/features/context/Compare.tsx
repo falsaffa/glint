@@ -72,8 +72,8 @@ export function Compare({ now, next, names, holders }: Props) {
             <Condition segment={segment} />
           ) : chart ? (
             <Stack gap="xs">
-              {chart.connectionId && <MetricChart connectionId={chart.connectionId} sql={chart.sql} config={chart.config} height={220} />}
-              <Code block>{chart.sql}</Code>
+              {chart.connectionId && <MetricChart connectionId={chart.connectionId} sql={chart.query} config={chart.config} height={220} />}
+              <Code block>{chart.query}</Code>
               <Text size="xs" c="dimmed">
                 {chart.addsUp ? 'Its periods add up into longer ones.' : 'Its periods can’t be added up into longer ones.'}
               </Text>

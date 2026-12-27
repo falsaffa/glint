@@ -31,7 +31,7 @@ const chart = (id: string, column: number) => ({
   title: `Chart ${id}`,
   description: '',
   connectionId: 'c1',
-  sql: 'SELECT 1',
+  query: 'SELECT 1',
   config: '{"version": 1, "type": "table"}',
   place: { column, row: 0, width: 16, height: 12 },
   filters: [],

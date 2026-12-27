@@ -50,7 +50,7 @@ type Service struct {
 func toProto(c Chart) *glintv1.Chart {
 	return &glintv1.Chart{
 		Id: c.ID, FolderId: c.FolderID, Name: c.Name, Description: c.Description, ConnectionId: c.ConnectionID,
-		Sql: c.SQL, Config: c.Config, Version: c.Version,
+		Query: c.SQL, Config: c.Config, Version: c.Version,
 		CreatedBy: c.CreatedBy, CreatedAt: timestamppb.New(c.CreatedAt),
 		UpdatedBy: c.UpdatedBy, UpdatedAt: timestamppb.New(c.UpdatedAt),
 		Filters: FiltersToProto(c.Filters),
@@ -72,7 +72,7 @@ func (s *Service) present(ctx context.Context, c Chart) (*glintv1.Chart, error) 
 		out.FolderId = ""
 	}
 	if auth.CurrentUser(ctx).Role == auth.RoleViewer {
-		out.Sql = ""
+		out.Query = ""
 	}
 	if out.CanQuery, err = s.Store.CanQuery(ctx, c.ConnectionID); err != nil {
 		return nil, err
@@ -325,7 +325,7 @@ func checkInput(in *glintv1.ChartInput) (Input, error) {
 	if in.ConnectionId != "" && !validID(in.ConnectionId) {
 		return Input{}, fail("save chart", ErrNoConnection)
 	}
-	if err := CheckSQL(in.Sql); err != nil {
+	if err := CheckSQL(in.Query); err != nil {
 		return Input{}, err
 	}
 	if err := CheckConfig(in.Config); err != nil {
@@ -336,7 +336,7 @@ func checkInput(in *glintv1.ChartInput) (Input, error) {
 		return Input{}, err
 	}
 	return Input{
-		Name: name, Description: description, ConnectionID: in.ConnectionId, SQL: in.Sql, Config: in.Config,
+		Name: name, Description: description, ConnectionID: in.ConnectionId, SQL: in.Query, Config: in.Config,
 		Filters: filters,
 	}, nil
 }

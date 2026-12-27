@@ -24,11 +24,11 @@ export function writeConnectionToAddress(connectionId: string) {
 }
 
 /** What the page needs of a metric's chart, or of one that's attached to an entry. */
-type Shown = Pick<ContextChart, 'connectionId' | 'sql' | 'config' | 'filters'>;
+type Shown = Pick<ContextChart, 'connectionId' | 'query' | 'config' | 'filters'>;
 
 /** A metric's or an attached chart with its filters above it. Their values are in the address, as an AI app's link has them. */
 export function FilteredMetricChart({ chart }: { chart: Shown }) {
-  const { connectionId, sql, config } = chart;
+  const { connectionId, query: sql, config } = chart;
   const list = useMemo(() => filtersFrom(chart.filters), [chart]);
   const [values, setValues] = useState<Record<string, FilterChoice>>(() => {
     const given = valuesFromSearch(window.location.search);
@@ -41,7 +41,7 @@ export function FilteredMetricChart({ chart }: { chart: Shown }) {
       return;
     }
     const finding = new AbortController();
-    filterClient.findFilters({ connectionId, sql }, { signal: finding.signal }).then(
+    filterClient.findFilters({ connectionId, query: sql }, { signal: finding.signal }).then(
       ({ targets, unreadable }) => setFound({ targets: foundTargets(sql, targets), unreadable }),
       (error: unknown) => !finding.signal.aborted && setFound({ failure: errorMessage(error) }),
     );
@@ -98,7 +98,7 @@ interface MetricFilterProps {
   onChange: (value: FilterChoice | null) => void;
 }
 
-function MetricFilter({ chart: { connectionId, sql }, filter, value, found, onChange }: MetricFilterProps) {
+function MetricFilter({ chart: { connectionId, query: sql }, filter, value, found, onChange }: MetricFilterProps) {
   const targets = useMemo(() => found?.filter((t) => filter.targets.includes(t.target)) ?? [], [found, filter]);
   // The picker reads the values again when this changes.
   const loadOptions = useCallback(() => foundTextOptions(connectionId, sql, targets), [connectionId, sql, targets]);

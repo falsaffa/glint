@@ -98,12 +98,12 @@ func TestLiveFilters(t *testing.T) {
 		if _, msg := f.filtered(t, id, sql); msg != "" {
 			t.Errorf("%s: %s", sql, msg)
 		}
-		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: sql}))
 		if err != nil || len(found.Msg.Targets) == 0 {
 			continue
 		}
 		listed, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{
-			ConnectionId: id, Sql: sql, Target: found.Msg.Targets[0].Target,
+			ConnectionId: id, Query: sql, Target: found.Msg.Targets[0].Target,
 		}))
 		if err != nil || !listed.Msg.FromColumn || (want != "" && strings.Join(listed.Msg.Values, " ") != want) {
 			t.Errorf("%s: the values are %v, %v", sql, listed, err)

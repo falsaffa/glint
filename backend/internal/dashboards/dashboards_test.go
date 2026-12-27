@@ -154,7 +154,7 @@ const config = `{"version": 1, "type": "pie", "slices": {"column": "city"}, "val
 
 func chart(title, connectionID string, column, row, width, height int32) *glintv1.DashboardChart {
 	return &glintv1.DashboardChart{
-		Title: title, ConnectionId: connectionID, Sql: "SELECT '" + title + "'", Config: config,
+		Title: title, ConnectionId: connectionID, Query: "SELECT '" + title + "'", Config: config,
 		Place: &glintv1.GridPlace{Column: column, Row: row, Width: width, Height: height},
 	}
 }
@@ -368,11 +368,11 @@ func TestDashboardsAreChecked(t *testing.T) {
 		{"too wide", []*glintv1.DashboardChart{chart("A", "", 28, 0, 8, 4)}, "The chart “A”: Keep it inside"},
 		{"too narrow", []*glintv1.DashboardChart{chart("A", "", 0, 0, 3, 4)}, "4 to 32 boxes wide"},
 		{"too tall", []*glintv1.DashboardChart{chart("A", "", 0, 0, 4, 49)}, "4 to 48 boxes high"},
-		{"no place", []*glintv1.DashboardChart{{Title: "A", Sql: "SELECT 1", Config: config}}, "place on the grid"},
+		{"no place", []*glintv1.DashboardChart{{Title: "A", Query: "SELECT 1", Config: config}}, "place on the grid"},
 		{"no title", []*glintv1.DashboardChart{chart(" ", "", 0, 0, 4, 4)}, "A chart: Enter a name."},
 		{"no SQL", []*glintv1.DashboardChart{{Title: "A", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "Write the chart's SQL"},
-		{"newer config", []*glintv1.DashboardChart{{Title: "A", Sql: "SELECT 1", Config: `{"version": 99}`, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "newer release"},
-		{"bad id", []*glintv1.DashboardChart{{Id: "x", Title: "A", Sql: "SELECT 1", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "id isn't one Glint made"},
+		{"newer config", []*glintv1.DashboardChart{{Title: "A", Query: "SELECT 1", Config: `{"version": 99}`, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "newer release"},
+		{"bad id", []*glintv1.DashboardChart{{Id: "x", Title: "A", Query: "SELECT 1", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "id isn't one Glint made"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -402,7 +402,7 @@ func TestDashboardChartsKeepTheirFilters(t *testing.T) {
 	ctx := f.signIn(t, "ada")
 	conn := f.connection(t, "Shop")
 	c := chart("Orders", conn, 0, 0, 8, 8)
-	c.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
+	c.Query = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
 	c.Filters = []*glintv1.ChartFilter{
 		{Id: "6f1f3c1e-5f6b-4f7e-9a59-0d7b0a1d2c3e", Name: " Order date ", Targets: []string{"main/where/created_at"}},
 		{Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
@@ -420,7 +420,7 @@ func TestDashboardChartsKeepTheirFilters(t *testing.T) {
 
 	// They're checked against the chart's SQL, as a saved chart's are.
 	gone := got.Msg.Dashboard.Charts[0]
-	gone.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01'"
+	gone.Query = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01'"
 	_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
 		Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{gone}},
 	}))
@@ -428,7 +428,7 @@ func TestDashboardChartsKeepTheirFilters(t *testing.T) {
 		t.Errorf("a filter without its conditions gave %v", err)
 	}
 	wrongKind := chart("Orders", conn, 0, 0, 8, 8)
-	wrongKind.Sql = c.Sql
+	wrongKind.Query = c.Query
 	wrongKind.Filters = []*glintv1.ChartFilter{{Id: c.Filters[1].Id, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_BOOLEAN, Targets: []string{"main/where/status"}}}
 	_, err = f.UpdateDashboard(ctx, connect.NewRequest(&glintv1.UpdateDashboardRequest{
 		Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Sales", Charts: []*glintv1.DashboardChart{wrongKind}},
@@ -450,7 +450,7 @@ func TestDashboardChartsKeepTheirFilters(t *testing.T) {
 func filtered(title, id, connectionID string, column int32) *glintv1.DashboardChart {
 	c := chart(title, connectionID, column, 0, 8, 8)
 	c.Id = id
-	c.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
+	c.Query = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
 	c.Filters = []*glintv1.ChartFilter{
 		{Id: dateFilter, Name: "Created at", Targets: []string{"main/where/created_at"}},
 		{Id: textFilter, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
@@ -595,7 +595,7 @@ func TestViewersNeverGetTheChartsSQL(t *testing.T) {
 	made := f.create(t, ada, f.folder(t, ada, "Finance"), &glintv1.DashboardInput{
 		Name: "Sales", Charts: []*glintv1.DashboardChart{filtered("Orders", id, shop, 0)},
 	})
-	if made.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || made.Charts[0].Sql == "" {
+	if made.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || made.Charts[0].Query == "" {
 		t.Fatalf("Ada's dashboard: %v", made)
 	}
 
@@ -608,7 +608,7 @@ func TestViewersNeverGetTheChartsSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := res.Msg.Dashboard
-	if got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || got.Charts[0].Sql != "" || len(got.Charts[0].Filters) != 2 {
+	if got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || got.Charts[0].Query != "" || len(got.Charts[0].Filters) != 2 {
 		t.Fatalf("Cy got %v", got)
 	}
 	chartID := got.Charts[0].Id

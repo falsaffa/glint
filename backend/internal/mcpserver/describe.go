@@ -105,7 +105,7 @@ func (c comments) describeMessage(message protoreflect.MessageDescriptor, input 
 	properties := schema{}
 	for i := range message.Fields().Len() {
 		field := message.Fields().Get(i)
-		if input && serverFills(field) || notFromApps(field) {
+		if input && serverFills(field) || notFromApps(field) || deprecated(field) {
 			continue
 		}
 		value := c.valueSchema(field, pointToFilterValues)
@@ -185,7 +185,7 @@ func (c comments) valueSchema(field protoreflect.FieldDescriptor, pointToFilterV
 func names(fields protoreflect.FieldDescriptors) string {
 	var out []string
 	for i := range fields.Len() {
-		if !notFromApps(fields.Get(i)) {
+		if !notFromApps(fields.Get(i)) && !deprecated(fields.Get(i)) {
 			out = append(out, string(fields.Get(i).Name()))
 		}
 	}
@@ -195,6 +195,15 @@ func names(fields protoreflect.FieldDescriptors) string {
 func serverFills(field protoreflect.FieldDescriptor) bool {
 	marked, _ := proto.GetExtension(field.Options(), glintv1.E_ServerFills).(bool)
 	return marked
+}
+
+// deprecated says whether a field has been replaced, such as sql by query.
+// Tools neither take nor return one: the API still has it for clients built
+// against it, and AI apps read the tools afresh in every conversation. One that
+// an app sends anyway still works, as it does for other clients.
+func deprecated(field protoreflect.FieldDescriptor) bool {
+	options, ok := field.Options().(*descriptorpb.FieldOptions)
+	return ok && options.GetDeprecated()
 }
 
 // notFromApps says whether tools don't take a field, though the API does.

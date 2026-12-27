@@ -237,7 +237,7 @@ export function ShownChartPage() {
         if (opening.signal.aborted) {
           return;
         }
-        const { name, connectionId, sql, config } = chart!;
+        const { name, connectionId, query: sql, config } = chart!;
         const opened = draftFromStored(config);
         if (opened.ok) {
           dispatch(shownChartOpened({ id: shownId, name, connectionId, sql, draft: opened.draft }));

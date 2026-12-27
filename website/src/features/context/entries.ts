@@ -125,7 +125,7 @@ const sameSegment = (a: ContextSegment, b: ContextSegment) =>
   a.connectionId === b.connectionId && a.table === b.table && a.condition === b.condition;
 export const sameChart = (a: ContextChart, b: ContextChart) =>
   a.connectionId === b.connectionId &&
-  a.sql === b.sql &&
+  a.query === b.query &&
   a.config === b.config &&
   a.addsUp === b.addsUp &&
   JSON.stringify(a.filters) === JSON.stringify(b.filters);

@@ -1,6 +1,7 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
+import { warnOfDeprecatedFields } from './deprecated';
 import { AccountService } from '../gen/glint/v1/account_pb';
 import { AppService } from '../gen/glint/v1/app_pb';
 import { AuditService } from '../gen/glint/v1/audit_pb';
@@ -44,7 +45,7 @@ const watchSession: Interceptor = (next) => async (req) => {
 
 const transport = createConnectTransport({
   baseUrl: window.location.origin,
-  interceptors: [watchSession],
+  interceptors: [watchSession, warnOfDeprecatedFields],
 });
 
 export const accountClient = createClient(AccountService, transport);

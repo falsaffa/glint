@@ -32,7 +32,7 @@ func TestOnlySoManyQueriesRunAtOnce(t *testing.T) {
 			if i%5 == 0 {
 				sql = `SELECT pg_sleep(0.1), 1 / (random() * 0)::int`
 			}
-			res, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql}))
+			res, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: sql}))
 			if err != nil || (res.Msg.GetError() != nil) != (i%5 == 0) {
 				t.Errorf("query %d: %v, %v", i, res, err)
 			}

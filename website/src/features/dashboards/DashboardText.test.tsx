@@ -29,7 +29,7 @@ const chart = (id: string, title: string, row: number) => ({
   title,
   description: '',
   connectionId: '',
-  sql: 'SELECT 1',
+  query: 'SELECT 1',
   config: '{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}',
   place: { column: 0, row, width: 16, height: 12 },
   filters: [],

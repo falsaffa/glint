@@ -103,7 +103,7 @@ func (v viewer) content(c Content) (out *glintv1.ContextInput, hidden bool) {
 			continue
 		}
 		out.Charts = append(out.Charts, &glintv1.ContextChart{
-			ConnectionId: chart.ConnectionID, Sql: chart.SQL, Config: chart.Config, AddsUp: chart.AddsUp,
+			ConnectionId: chart.ConnectionID, Query: chart.SQL, Config: chart.Config, AddsUp: chart.AddsUp,
 			Filters: charts.FiltersToProto(chart.Filters),
 		})
 	}
@@ -161,12 +161,12 @@ func (v viewer) summary(e Entry) *glintv1.ContextSummary {
 	}
 	for _, seg := range e.Segments {
 		if seg.ConnectionID != "" {
-			out.SqlConnectionIds = append(out.SqlConnectionIds, seg.ConnectionID)
+			out.QueryConnectionIds = append(out.QueryConnectionIds, seg.ConnectionID)
 		}
 	}
 	for _, chart := range e.Charts {
 		if chart.ConnectionID != "" {
-			out.SqlConnectionIds = append(out.SqlConnectionIds, chart.ConnectionID)
+			out.QueryConnectionIds = append(out.QueryConnectionIds, chart.ConnectionID)
 		}
 	}
 	return out
@@ -211,7 +211,7 @@ func (v viewer) connections(list []Entry) []*glintv1.ContextConnection {
 		for _, id := range e.Connections {
 			add(id)
 		}
-		for _, id := range v.summary(e).SqlConnectionIds {
+		for _, id := range v.summary(e).QueryConnectionIds {
 			add(id)
 		}
 		if e.Type == Note {

@@ -296,7 +296,7 @@ export const runQuery = createAsyncThunk(
       return failure(refuse);
     }
     try {
-      const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
+      const request = filters?.length ? { connectionId, query: sql, filters } : { connectionId, query: sql };
       let context: TableContext[] = [];
       const runFromEditor = async () => {
         const answer = await queryClient.runQuery(request, { signal });
@@ -357,7 +357,7 @@ export function foundTargets(sql: string, targets: FilterTarget[]): FoundTarget[
     columnName: t.columnName,
     kind: kindFromProto(t.kind),
     written: writtenChoice(t),
-    writtenSql: t.writtenSql,
+    writtenSql: t.writtenQuery,
     grains: (t.grainUnits ?? []).map(grainFromProto).filter((grain) => grain !== null),
     ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
   }));
@@ -368,7 +368,7 @@ export const findFilters = createAsyncThunk(
   'query/findFilters',
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
     try {
-      const { unreadable, targets } = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
+      const { unreadable, targets } = await filterClient.findFilters({ connectionId: connectionId ?? '', query: sql }, { signal });
       return { unreadable, targets: foundTargets(sql, targets) };
     } catch (error) {
       if (signal.aborted) {

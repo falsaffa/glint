@@ -22,7 +22,7 @@ import (
 func (f *fixture) monthly(connectionID, sql string) *glintv1.ContextInput {
 	f.t.Helper()
 	in := f.sales(connectionID)
-	in.Charts[0].Sql = sql
+	in.Charts[0].Query = sql
 	found, err := f.Connections.FindTargets(f.ada, connectionID, sql)
 	// One condition, on its date. Its time grain comes after it, and isn't one.
 	conditions := slices.DeleteFunc(slices.Clone(found.Targets), func(t filters.Target) bool { return t.Kind == filters.Grain })

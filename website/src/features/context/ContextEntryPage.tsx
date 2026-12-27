@@ -267,7 +267,7 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
                 : 'Its periods can’t be added up into longer ones.'}
             </Text>
             <Code block aria-label="SQL">
-              {chart.sql}
+              {chart.query}
             </Code>
           </>
         )}

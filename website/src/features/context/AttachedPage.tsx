@@ -96,16 +96,16 @@ export function AttachedPage() {
             <Text size="sm" fw={600}>
               {nameOf(names, content.value.connectionId)}
             </Text>
-            {content.value.sql ? (
+            {content.value.query ? (
               <>
                 {content.value.canQuery && <FilteredMetricChart chart={content.value} />}
                 <Code block aria-label="SQL">
-                  {content.value.sql}
+                  {content.value.query}
                 </Code>
               </>
             ) : (
               <Text size="sm" c="dimmed">
-                {hiddenReason(content.value)}
+                {hiddenReason({ sql: content.value.query, connectionId: content.value.connectionId })}
               </Text>
             )}
           </Stack>

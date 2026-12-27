@@ -206,7 +206,7 @@ func TestClickHouseIsForThoseWhoCanQuery(t *testing.T) {
 	id := f.create(t)
 	f.settle(t, id)
 	editor := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: auth.RoleEditor})
-	if _, err := f.RunQuery(editor, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: "SELECT 1"})); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := f.RunQuery(editor, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: "SELECT 1"})); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("someone without Can query ran a query: %v", err)
 	}
 	if _, err := f.GetSchema(editor, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id})); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -252,7 +252,7 @@ func TestClickHouseFilters(t *testing.T) {
 		if err != nil || len(found.Targets) != 1 {
 			t.Fatalf("%s: got %v, %v", column, found, err)
 		}
-		res, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Sql: sql, Target: found.Targets[0].Key}))
+		res, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Query: sql, Target: found.Targets[0].Key}))
 		if err != nil {
 			t.Fatal(err)
 		}

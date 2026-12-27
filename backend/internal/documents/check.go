@@ -329,7 +329,7 @@ func checkChart(c *glintv1.DocumentChart) (Chart, error) {
 	if c.ConnectionId != "" && !validID(c.ConnectionId) {
 		return Chart{}, ErrNoConnection
 	}
-	if err := charts.CheckSQL(c.Sql); err != nil {
+	if err := charts.CheckSQL(c.Query); err != nil {
 		return Chart{}, inChart(err)
 	}
 	if err := charts.CheckConfig(c.Config); err != nil {
@@ -344,7 +344,7 @@ func checkChart(c *glintv1.DocumentChart) (Chart, error) {
 		return Chart{}, inChart(err)
 	}
 	return Chart{
-		ID: c.Id, Title: title, Description: description, Caption: caption, ConnectionID: c.ConnectionId, SQL: c.Sql,
+		ID: c.Id, Title: title, Description: description, Caption: caption, ConnectionID: c.ConnectionId, SQL: c.Query,
 		Config: c.Config, Filters: list, FixedValues: fixed,
 	}, nil
 }
