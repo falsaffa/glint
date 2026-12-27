@@ -73,7 +73,7 @@ func (r *Reading) group(parts []string) {
 // Read finds what sql reads. It reports false for SQL it can't read.
 func Read(dialect Dialect, sql string, tables Tables) (Reading, bool) {
 	if dialect == ClickHouse {
-		return Reading{}, false
+		return readClickHouse(sql, tables)
 	}
 	if dialect == BigQuery {
 		root, err := googlesql.Tree(sql)
@@ -122,7 +122,7 @@ func ConditionSQL(condition string) string { return "(\n" + condition + "\n)" }
 // ConditionSQL.
 func ReadCondition(dialect Dialect, t Table, condition string, tables Tables) (Condition, error) {
 	if dialect == ClickHouse {
-		return nil, errors.New("ClickHouse's SQL isn't supported yet")
+		return readClickHouseCondition(t, condition, tables)
 	}
 	sql := "SELECT 1 FROM " + QuoteTable(dialect, t) + " WHERE " + ConditionSQL(condition)
 	if dialect == BigQuery {

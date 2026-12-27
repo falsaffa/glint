@@ -11,12 +11,13 @@ import (
 )
 
 // This file finds a query's time grains: the unit that a SELECT groups time
-// by, as in date_trunc('month', created_at). A grain isn't a condition, but
+// by, as in date_trunc('month', created_at). clickhouse_grain.go does for
+// ClickHouse. A grain isn't a condition, but
 // it's a target like one, whose spans are its units. See
 // docs/specs/20261225152618-time-grain.md.
 
-// grainUnits are the units a time grain can be given, finest first. Both
-// databases truncate to all of them. dayUnits are those that a day has.
+// grainUnits are the units a time grain can be given, finest first. Every kind
+// of database truncates to all of them. dayUnits are those that a day has.
 var (
 	grainUnits = []Unit{Second, Minute, Hour, Day, Week, Month, Quarter, Year}
 	dayUnits   = grainUnits[slices.Index(grainUnits, Day):]
@@ -35,6 +36,10 @@ var unitWords = map[Dialect]map[Unit]string{
 		Second: "SECOND", Minute: "MINUTE", Hour: "HOUR", Day: "DAY", Week: "WEEK(MONDAY)",
 		Month: "MONTH", Quarter: "QUARTER", Year: "YEAR",
 	},
+	ClickHouse: {
+		Second: "'second'", Minute: "'minute'", Hour: "'hour'", Day: "'day'", Week: "'week'",
+		Month: "'month'", Quarter: "'quarter'", Year: "'year'",
+	},
 }
 
 // truncation is one date_trunc of a column.
@@ -49,6 +54,9 @@ type truncation struct {
 	grain Unit
 	// written is the whole call.
 	written string
+	// args is what the call is given, for one whose unit is its function's name,
+	// as in ClickHouse's toStartOfMonth(created_at). unit is then the whole call.
+	args string
 	// plain is whether nothing is around the call but a cast or a time zone, so
 	// that another unit gives the same thing by that unit.
 	plain bool
@@ -93,6 +101,7 @@ func grainTargets(scopeKey, place string, found []truncation) []Target {
 		}
 		for _, t := range group {
 			target.Conditions = append(target.Conditions, t.unit)
+			target.args = append(target.args, t.args)
 		}
 		targets = append(targets, target)
 	}

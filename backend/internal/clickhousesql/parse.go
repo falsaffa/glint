@@ -227,6 +227,16 @@ func Unwrapped(tokens []Token) []Token {
 	return tokens
 }
 
+// Same reports whether text, on its own, is the expression e.
+func Same(text string, e parser.Expr) bool {
+	q, err := Read("SELECT " + text)
+	if err != nil || len(q.Statements) != 1 {
+		return false
+	}
+	query, ok := q.Statements[0].(*parser.SelectQuery)
+	return ok && len(query.SelectItems) == 1 && query.SelectItems[0].Alias == nil && parser.Format(query.SelectItems[0].Expr) == parser.Format(e)
+}
+
 // Walk calls visit for e and everything under it. When visit returns false, it
 // skips what's under that part.
 func Walk(e parser.Expr, visit func(parser.Expr) bool) { walk(reflect.ValueOf(e), visit) }

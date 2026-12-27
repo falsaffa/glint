@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/schema.proto.
  */
 export const file_glint_v1_schema: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zY2hlbWEucHJvdG8SCGdsaW50LnYxIsQBCgVUYWJsZRIKCgJpZBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEbmFtZRgDIAEoCRIhCgRraW5kGAQgASgOMhMuZ2xpbnQudjEuVGFibGVLaW5kEg8KB2NvbW1lbnQYBSABKAkSIQoHY29sdW1ucxgGIAMoCzIQLmdsaW50LnYxLkNvbHVtbhIqCgxmb3JlaWduX2tleXMYByADKAsyFC5nbGludC52MS5Gb3JlaWduS2V5Eg4KBmVuZ2luZRgIIAEoCSJcCgZDb2x1bW4SDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEhAKCG51bGxhYmxlGAMgASgIEhMKC3ByaW1hcnlfa2V5GAQgASgIEg8KB2NvbW1lbnQYBSABKAkicAoKRm9yZWlnbktleRIMCgRuYW1lGAEgASgJEg8KB2NvbHVtbnMYAiADKAkSFQoNdGFyZ2V0X3NjaGVtYRgDIAEoCRIUCgx0YXJnZXRfdGFibGUYBCABKAkSFgoOdGFyZ2V0X2NvbHVtbnMYBSADKAkiTQoQR2V0U2NoZW1hUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEg4KBnRhYmxlcxgCIAMoCRISCgpuYW1lc19vbmx5GAMgASgIImAKEUdldFNjaGVtYVJlc3BvbnNlEh8KBnRhYmxlcxgBIAMoCzIPLmdsaW50LnYxLlRhYmxlEioKB2NvbnRleHQYAiADKAsyGS5nbGludC52MS5Db250ZXh0Rm9yVGFibGUiKgoRU3luY1NjaGVtYVJlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSIUChJTeW5jU2NoZW1hUmVzcG9uc2UqkgEKCVRhYmxlS2luZBIaChZUQUJMRV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQVEFCTEVfS0lORF9UQUJMRRABEhMKD1RBQkxFX0tJTkRfVklFVxACEiAKHFRBQkxFX0tJTkRfTUFURVJJQUxJWkVEX1ZJRVcQAxIcChhUQUJMRV9LSU5EX0ZPUkVJR05fVEFCTEUQBDKuAQoNU2NoZW1hU2VydmljZRJMCglHZXRTY2hlbWESGi5nbGludC52MS5HZXRTY2hlbWFSZXF1ZXN0GhsuZ2xpbnQudjEuR2V0U2NoZW1hUmVzcG9uc2UiBoq1GAIIARJPCgpTeW5jU2NoZW1hEhsuZ2xpbnQudjEuU3luY1NjaGVtYVJlcXVlc3QaHC5nbGludC52MS5TeW5jU2NoZW1hUmVzcG9uc2UiBoq1GAIIAkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_context, file_glint_v1_mcp]);
+  fileDesc("ChVnbGludC92MS9zY2hlbWEucHJvdG8SCGdsaW50LnYxIsQBCgVUYWJsZRIKCgJpZBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEbmFtZRgDIAEoCRIhCgRraW5kGAQgASgOMhMuZ2xpbnQudjEuVGFibGVLaW5kEg8KB2NvbW1lbnQYBSABKAkSIQoHY29sdW1ucxgGIAMoCzIQLmdsaW50LnYxLkNvbHVtbhIqCgxmb3JlaWduX2tleXMYByADKAsyFC5nbGludC52MS5Gb3JlaWduS2V5Eg4KBmVuZ2luZRgIIAEoCSJcCgZDb2x1bW4SDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEhAKCG51bGxhYmxlGAMgASgIEhMKC3ByaW1hcnlfa2V5GAQgASgIEg8KB2NvbW1lbnQYBSABKAkicAoKRm9yZWlnbktleRIMCgRuYW1lGAEgASgJEg8KB2NvbHVtbnMYAiADKAkSFQoNdGFyZ2V0X3NjaGVtYRgDIAEoCRIUCgx0YXJnZXRfdGFibGUYBCABKAkSFgoOdGFyZ2V0X2NvbHVtbnMYBSADKAkiTQoQR2V0U2NoZW1hUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEg4KBnRhYmxlcxgCIAMoCRISCgpuYW1lc19vbmx5GAMgASgIInMKEUdldFNjaGVtYVJlc3BvbnNlEh8KBnRhYmxlcxgBIAMoCzIPLmdsaW50LnYxLlRhYmxlEioKB2NvbnRleHQYAiADKAsyGS5nbGludC52MS5Db250ZXh0Rm9yVGFibGUSEQoJc3FsX25vdGVzGAMgASgJIioKEVN5bmNTY2hlbWFSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiFAoSU3luY1NjaGVtYVJlc3BvbnNlKpIBCglUYWJsZUtpbmQSGgoWVEFCTEVfS0lORF9VTlNQRUNJRklFRBAAEhQKEFRBQkxFX0tJTkRfVEFCTEUQARITCg9UQUJMRV9LSU5EX1ZJRVcQAhIgChxUQUJMRV9LSU5EX01BVEVSSUFMSVpFRF9WSUVXEAMSHAoYVEFCTEVfS0lORF9GT1JFSUdOX1RBQkxFEAQyrgEKDVNjaGVtYVNlcnZpY2USTAoJR2V0U2NoZW1hEhouZ2xpbnQudjEuR2V0U2NoZW1hUmVxdWVzdBobLmdsaW50LnYxLkdldFNjaGVtYVJlc3BvbnNlIgaKtRgCCAESTwoKU3luY1NjaGVtYRIbLmdsaW50LnYxLlN5bmNTY2hlbWFSZXF1ZXN0GhwuZ2xpbnQudjEuU3luY1NjaGVtYVJlc3BvbnNlIgaKtRgCCAJCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_context, file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.Table
@@ -55,9 +55,8 @@ export type Table = Message<"glint.v1.Table"> & {
   foreignKeys: ForeignKey[];
 
   /**
-   * ClickHouse's. If it has Replacing, Collapsing, Summing, Aggregating, or
-   * Coalescing in it, rows can repeat: write FINAL after the table's name to
-   * read each once.
+   * How a ClickHouse table stores its rows, such as MergeTree. With some, a row
+   * can be there more than once. Empty for other databases.
    *
    * @generated from field: string engine = 8;
    */
@@ -196,6 +195,13 @@ export type GetSchemaResponse = Message<"glint.v1.GetSchemaResponse"> & {
    * @generated from field: repeated glint.v1.ContextForTable context = 2;
    */
   context: ContextForTable[];
+
+  /**
+   * For AI apps, what's easy to get wrong in this kind of database's SQL.
+   *
+   * @generated from field: string sql_notes = 3;
+   */
+  sqlNotes: string;
 };
 
 /**

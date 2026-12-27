@@ -144,12 +144,14 @@ type Target struct {
 	// it's the first date_trunc as written.
 	WrittenSQL string
 	// Conditions are where the conditions are. For a time grain, they're where
-	// its units are.
+	// its units are, or the whole call when the unit is the function's name.
 	Conditions []Span
 	// typ, sure, and wrap are as in condition.
 	typ  source.Type
 	sure bool
 	wrap string
+	// args are as in truncation, one for each of a time grain's Conditions.
+	args []string
 }
 
 type Result struct {

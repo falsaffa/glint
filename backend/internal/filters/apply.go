@@ -217,8 +217,12 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 				if !ok {
 					return Applied{}, failf("%s can't show %s by %s on this kind of database.", v.filterName(), t.Column, v.Grain)
 				}
-				for _, unit := range t.Conditions {
-					replacements = append(replacements, replacement{span: unit, text: word})
+				for i, unit := range t.Conditions {
+					text := word
+					if args := t.args[i]; args != "" {
+						text = startOf[v.Grain] + args + ")"
+					}
+					replacements = append(replacements, replacement{span: unit, text: text})
 				}
 				continue
 			}

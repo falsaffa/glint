@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 )
 
@@ -134,6 +135,14 @@ type StoredTable struct {
 	ID string
 	source.Table
 	ForeignKeys []source.ForeignKey
+}
+
+// engine is a ClickHouse table's, and empty for others and for unknown tables.
+func (s *Store) engine(ctx context.Context, connectionID string, t filters.Table) (engine string, err error) {
+	err = s.pool.QueryRow(ctx, `
+		SELECT coalesce(max(engine), '') FROM source_tables
+		WHERE connection_id = $1 AND schema_name = $2 AND name = $3 AND removed_at IS NULL`, connectionID, t.Schema, t.Name).Scan(&engine)
+	return engine, err
 }
 
 // Schema returns the last synced schema, without anything that was removed.

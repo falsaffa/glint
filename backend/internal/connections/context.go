@@ -15,6 +15,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 )
 
 // Context is what the organization's words mean, which AI apps get along with
@@ -101,15 +102,19 @@ func (s *Service) CheckCondition(ctx context.Context, connectionID string, table
 		return err
 	}
 	sql := "SELECT 1 FROM " + filters.QuoteTable(conn.dialect(), table) + " WHERE " + filters.ConditionSQL(condition)
-	if cfg, ok := conn.Source.(bigquery.Config); ok {
+	switch cfg := conn.Source.(type) {
+	case bigquery.Config:
 		err = cfg.Check(ctx, sql)
-	} else {
+	case clickhouse.Config:
+		_, _, err = s.Store.query(ctx, conn, "EXPLAIN "+sql, nil, s.Limits)
+	default:
 		_, _, err = s.Store.query(ctx, conn, sql+" LIMIT 0", nil, s.Limits)
 	}
 	return conditionError(conn, err)
 }
 
-// CountRows counts a table's rows, and those that a condition matches.
+// CountRows counts a table's rows, and those that a condition matches. It counts
+// each once, also in a ClickHouse table that can have a row several times.
 func (s *Service) CountRows(ctx context.Context, connectionID string, table filters.Table, condition string) (matching, total int64, err error) {
 	conn, err := s.get(ctx, connectionID)
 	if err != nil {
@@ -119,6 +124,11 @@ func (s *Service) CountRows(ctx context.Context, connectionID string, table filt
 		return 0, 0, err
 	}
 	sql := "SELECT count(CASE WHEN " + filters.ConditionSQL(condition) + " THEN 1 END), count(*) FROM " + filters.QuoteTable(conn.dialect(), table)
+	if engine, err := s.Store.engine(ctx, conn.ID, table); err != nil {
+		return 0, 0, fail("count rows", err)
+	} else if clickhouse.RepeatsRows(engine) {
+		sql += " FINAL"
+	}
 	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql})
 	result, waited, err := s.Store.query(ctx, conn, sql, nil, s.Limits)
 	running.Waited(waited)

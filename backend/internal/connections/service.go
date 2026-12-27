@@ -460,6 +460,14 @@ func (s *Service) SyncSchema(ctx context.Context, req *connect.Request[glintv1.S
 	return connect.NewResponse(&glintv1.SyncSchemaResponse{}), nil
 }
 
+// clickHouseNotes are what surprises people who know other databases, which AI
+// apps get with the schema. Everything else about SQL, they know.
+const clickHouseNotes = `This is ClickHouse. What's easy to get wrong:
+- When a table's engine has Replacing, Collapsing, Summing, Aggregating, or Coalescing in its name, a row can be there more than once. Write FINAL after the table's name and alias to read each once: FROM orders AS o FINAL.
+- A primary key is what a table is sorted by. Many rows can share one.
+- A LEFT JOIN gives 0 or '' where nothing matched, not NULL, unless the SQL ends with SETTINGS join_use_nulls = 1. WITH ROLLUP does the same for what a row totals over, unless it ends with SETTINGS group_by_use_nulls = 1.
+- SETTINGS goes at the very end of the SQL. FORMAT isn't accepted.`
+
 func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.GetSchemaRequest]) (*connect.Response[glintv1.GetSchemaResponse], error) {
 	conn, err := s.queryable(ctx, req.Msg.ConnectionId)
 	if err != nil {
@@ -493,6 +501,9 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 		}
 		res.Tables = append(res.Tables, out)
 		returned = append(returned, filters.Table{Schema: t.Schema, Name: t.Name})
+	}
+	if _, ok := conn.Source.(clickhouse.Config); ok && auth.FromApp(ctx) {
+		res.SqlNotes = clickHouseNotes
 	}
 	if s.Context != nil && auth.FromApp(ctx) && len(returned) > 0 {
 		if res.Context, err = s.Context.ForTables(ctx, conn.ID, returned); err != nil {

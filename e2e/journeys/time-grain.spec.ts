@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
+import { clickHouseConnection } from '../support/clickhouse.ts';
 import { clickSwitch } from '../support/switches.ts';
-import { barColor, expect, samples, test } from '../support/test.ts';
+import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
 
 // The sample's six orders are in three months, five weeks, and one quarter.
 const byMonth = `SELECT date_trunc('month', ordered_at) AS month, sum(amount) AS total FROM orders
@@ -77,6 +78,27 @@ test('a time grain in the SQL becomes a choice above the chart, and is saved wit
   await page.getByText('Table', { exact: true }).click();
   await expect(periods).toHaveCount(5);
   await expect(sql).toContainText("GROUP BY date_trunc('month', ordered_at)");
+});
+
+test('a time grain in ClickHouse’s SQL, written as a function, changes to every other unit', async ({ page, request }) => {
+  await page.goto(`/query/${await clickHouseConnection(request, `Shop events ${madeUpWord()}`)}`);
+  const sql = page.getByRole('textbox', { name: 'SQL' });
+  await sql.fill('SELECT toStartOfMonth(ordered_at) AS month, count() AS orders FROM orders GROUP BY month ORDER BY month');
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await clickSwitch(page, 'Change the time grain of ordered_at in the main query');
+  const chip = page.getByRole('group', { name: 'Chart filters' }).getByRole('button', { name: /^Group by: / });
+  await expect(chip).toHaveText('Group by:Month');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  // The orders are an hour apart, from January 1 to 9, which are in two weeks.
+  const periods = page.getByText(/^202\d-\d\d-\d\d( 00:00:00.*)?$/);
+  await expect(periods).toHaveCount(1);
+  for (const [unit, count] of [['Week', 2], ['Day', 9], ['Year', 1]] as const) {
+    await chip.click();
+    await page.getByRole('group', { name: 'Group time by' }).getByRole('button', { name: unit, exact: true }).click();
+    await expect(chip).toHaveText(`Group by:${unit}`);
+    await expect(periods).toHaveCount(count);
+  }
+  await expect(sql).toContainText('toStartOfMonth(ordered_at)');
 });
 
 test('SQL that groups dates offers nothing finer than a day', async ({ page, data }) => {

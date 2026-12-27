@@ -90,3 +90,17 @@ func kindOf(engine string) string {
 	}
 	return "table"
 }
+
+// RepeatsRows reports whether a table with this engine can have a row more than
+// once until ClickHouse merges its parts, so that reading each once takes FINAL.
+func RepeatsRows(engine string) bool {
+	if !strings.HasSuffix(engine, "MergeTree") {
+		return false
+	}
+	for _, word := range []string{"Replacing", "Collapsing", "Summing", "Aggregating", "Coalescing"} {
+		if strings.Contains(engine, word) {
+			return true
+		}
+	}
+	return false
+}

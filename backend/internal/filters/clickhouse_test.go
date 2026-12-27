@@ -2,6 +2,7 @@ package filters
 
 import (
 	"fmt"
+	"github.com/falsaffa/glint/backend/internal/clickhousesql"
 	"strings"
 	"testing"
 	"time"
@@ -242,8 +243,11 @@ func TestClickHouseTargetsKeepTheirKeys(t *testing.T) {
 	if len(before.Targets) != 1 || len(after.Targets) != 2 || before.Targets[0].Key != after.Targets[1].Key {
 		t.Errorf("got %+v and %+v", before, after)
 	}
-	if name := after.Targets[1].ColumnName; name != "day" {
-		t.Errorf("the column's name is %q", name)
+	// It's also the name of a unit, as in date_sub(DAY, 1, day).
+	for _, sql := range []string{"toStartOfMonth( c.`day` ) < today()", "toStartOfMonth(day) < today()", "date_sub(DAY, 1, day) < today()", "day < today()"} {
+		if name := Find(ClickHouse, "SELECT 1 FROM clicks c WHERE "+sql, clicks).Targets[0].ColumnName; name != "day" {
+			t.Errorf("%s: the column's name is %q", sql, name)
+		}
 	}
 }
 
@@ -263,6 +267,40 @@ func TestClickHouseSQLThatCantBeFiltered(t *testing.T) {
 	for sql, want := range tests {
 		if res := Find(ClickHouse, sql, nil); res.Unreadable != want || len(res.Targets) != 0 {
 			t.Errorf("%.60q: got %q and %d targets, want %q", sql, res.Unreadable, len(res.Targets), want)
+		}
+	}
+}
+
+// However the SQL is written, finding its filters and time grains takes no time.
+func TestFindingInHostileClickHouseSQL(t *testing.T) {
+	chain := func(link string) string {
+		var out strings.Builder
+		for i := range 300 {
+			fmt.Fprintf(&out, ", "+link+" AS a%[2]d", fmt.Sprintf("a%d", i), i+1)
+		}
+		return out.String()
+	}
+	for name, sql := range map[string]string{
+		"names of names":        "SELECT toStartOfMonth(at) AS a0" + chain("%[1]s + %[1]s + %[1]s + %[1]s") + " FROM clicks WHERE a300 = 1 AND a20 > 2",
+		"names in functions":    "SELECT toStartOfMonth(at) AS a0" + chain("max(%[1]s, %[1]s, %[1]s)") + ", toStartOfMonth(a9) AS z FROM clicks WHERE a300 = 1 AND max(a20) > 2",
+		"names of one function": "SELECT at AS a0" + chain("max(%[1]s)") + ", toStartOfMonth(a300) AS z FROM clicks WHERE a300 = 1 AND max(a300) > 2",
+		"each the other":        "SELECT a AS b, b AS a, toStartOfMonth(a) FROM clicks WHERE a > '2026-01-01' AND b = 1",
+		"itself":                "SELECT max(a) AS a, toStartOfMonth(a) AS a FROM clicks WHERE a > '2026-01-01'",
+		"many grains":           "SELECT 1" + strings.Repeat(", toStartOfMonth(at)", 5000) + " FROM clicks",
+		"many filters":          "SELECT 1 FROM clicks WHERE id > 1" + strings.Repeat(" AND id > 1", 10000),
+		"many subqueries":       "SELECT 1 FROM clicks" + strings.Repeat(" JOIN (SELECT toStartOfMonth(at) AS m FROM clicks WHERE id = 1) x ON x.m = '2026-01-01'", 1000),
+	} {
+		start := time.Now()
+		res := Find(ClickHouse, sql, clicks)
+		// Each takes under 0.1 seconds, and more than anyone waits if it forgets what
+		// it has followed.
+		if took := time.Since(start); took > 10*time.Second || res.Unreadable != "" {
+			t.Errorf("%s took %v %s", name, took, res.Unreadable)
+		}
+		start = time.Now()
+		Read(ClickHouse, sql, clicks)
+		if took := time.Since(start); took > 10*time.Second {
+			t.Errorf("reading %s took %v", name, took)
 		}
 	}
 }
@@ -357,9 +395,27 @@ func FuzzClickHouseSQL(f *testing.F) {
 	for _, tt := range clickHouseFinds {
 		f.Add("SELECT 1 FROM clicks AS o WHERE " + tt.where)
 	}
+	for _, tt := range clickHouseGrainsFound {
+		f.Add(tt.sql)
+	}
 	f.Add("WITH a AS (SELECT day AS x FROM clicks), 1 AS y SELECT x AS z FROM a LEFT JOIN b ON a.x = b.x AND b.y = 1, c ARRAY JOIN d AS e PREWHERE x > '2026-01-01' HAVING max(z) > 1 UNION ALL (SELECT 1)")
+	f.Add("status = 'a' AND id IN (SELECT id FROM clicks) -- (")
 	f.Fuzz(func(t *testing.T, sql string) {
+		Read(ClickHouse, sql, clicks)
+		if _, err := ReadCondition(ClickHouse, Table{"shop", "clicks"}, sql, clicks); err == nil {
+			// The parentheses around it still close after all of it.
+			around := clickhousesql.Tokens(ConditionSQL(sql))
+			if len(clickhousesql.Unwrapped(around)) > len(around)-2 {
+				t.Fatalf("%q leaves its parentheses", sql)
+			}
+		}
 		for _, target := range Find(ClickHouse, sql, clicks).Targets {
+			if target.Kind == Grain {
+				if _, err := Apply(ClickHouse, sql, clicks, []Value{{Targets: []string{target.Key}, Grain: Year}}, time.Now(), time.UTC); err != nil {
+					t.Fatalf("%q by year: %v", sql, err)
+				}
+				continue
+			}
 			applied, err := Apply(ClickHouse, sql, clicks, []Value{{Targets: []string{target.Key}, Range: Range{AllTime: target.Kind == Date}, Any: target.Kind != Date}}, time.Now(), time.UTC)
 			if err != nil {
 				// Such as a = ''AND b, where TRUE would touch the AND. It says so.

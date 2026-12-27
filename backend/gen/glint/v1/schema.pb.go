@@ -85,9 +85,8 @@ type Table struct {
 	Comment     string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
 	Columns     []*Column              `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
 	ForeignKeys []*ForeignKey          `protobuf:"bytes,7,rep,name=foreign_keys,json=foreignKeys,proto3" json:"foreign_keys,omitempty"`
-	// ClickHouse's. If it has Replacing, Collapsing, Summing, Aggregating, or
-	// Coalescing in it, rows can repeat: write FINAL after the table's name to
-	// read each once.
+	// How a ClickHouse table stores its rows, such as MergeTree. With some, a row
+	// can be there more than once. Empty for other databases.
 	Engine        string `protobuf:"bytes,8,opt,name=engine,proto3" json:"engine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -401,7 +400,9 @@ type GetSchemaResponse struct {
 	Tables []*Table               `protobuf:"bytes,1,rep,name=tables,proto3" json:"tables,omitempty"`
 	// For AI apps, the organization's notes and segments for these tables. It
 	// needs their columns, so it's left out with names_only.
-	Context       []*ContextForTable `protobuf:"bytes,2,rep,name=context,proto3" json:"context,omitempty"`
+	Context []*ContextForTable `protobuf:"bytes,2,rep,name=context,proto3" json:"context,omitempty"`
+	// For AI apps, what's easy to get wrong in this kind of database's SQL.
+	SqlNotes      string `protobuf:"bytes,3,opt,name=sql_notes,json=sqlNotes,proto3" json:"sql_notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -448,6 +449,13 @@ func (x *GetSchemaResponse) GetContext() []*ContextForTable {
 		return x.Context
 	}
 	return nil
+}
+
+func (x *GetSchemaResponse) GetSqlNotes() string {
+	if x != nil {
+		return x.SqlNotes
+	}
+	return ""
 }
 
 type SyncSchemaRequest struct {
@@ -562,10 +570,11 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06tables\x18\x02 \x03(\tR\x06tables\x12\x1d\n" +
 	"\n" +
-	"names_only\x18\x03 \x01(\bR\tnamesOnly\"q\n" +
+	"names_only\x18\x03 \x01(\bR\tnamesOnly\"\x8e\x01\n" +
 	"\x11GetSchemaResponse\x12'\n" +
 	"\x06tables\x18\x01 \x03(\v2\x0f.glint.v1.TableR\x06tables\x123\n" +
-	"\acontext\x18\x02 \x03(\v2\x19.glint.v1.ContextForTableR\acontext\"8\n" +
+	"\acontext\x18\x02 \x03(\v2\x19.glint.v1.ContextForTableR\acontext\x12\x1b\n" +
+	"\tsql_notes\x18\x03 \x01(\tR\bsqlNotes\"8\n" +
 	"\x11SyncSchemaRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\"\x14\n" +
 	"\x12SyncSchemaResponse*\x92\x01\n" +

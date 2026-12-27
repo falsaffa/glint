@@ -129,15 +129,19 @@ As in [Time Grain](20261225152618-time-grain.md), with ClickHouse's ways of writ
 | `toStartOfWeek(created_at)`, `toStartOfFifteenMinutes(created_at)`, `toStartOfInterval(created_at, INTERVAL 15 MINUTE)` | Offered, showing its SQL |
 | `toYYYYMM(created_at)`, `formatDateTime(created_at, …)` | Silent |
 | Any grain in a `SELECT` whose `ORDER BY` has `WITH FILL` | Silent. Its step would still be the old unit, so the chart would have made-up gaps |
+| A grain whose name is used in a condition or inside something else, as `month` is in `HAVING month > '2026-01-01'` | Silent. ClickHouse lets other parts of a query use a name from `SELECT`, and another unit would change what they mean |
+| A grain named in `WITH`, or with a function other than a cast around it, such as `toTimeZone(toStartOfMonth(created_at), 'UTC')` | Silent. The last is an error when the unit gives a date |
 
 All take a time zone, which is kept. A cast around one, such as `toDate(toStartOfMonth(created_at))`, is fine, as now. Units go from second to year, and no finer than a day where the SQL has only days.
+
+Glint changes a grain to the same kind of SQL that it's written in: `toStartOfMonth(created_at)` by week is `toMonday(created_at)`, and `date_trunc('month', created_at)` by week is `date_trunc('week', created_at)`. ClickHouse 24.8 takes a `Date32` in the first kind and not in the second.
 
 ### Context and AI apps
 
 - Segments, metrics, notes about tables, and the check for a missing condition work. Checking a segment's condition reads no rows.
 - **Counting a segment's rows** counts each row once: Glint reads tables whose engine can repeat rows, such as `ReplacingMergeTree`, with `FINAL`.
 - AI apps can add a ClickHouse connection, but not change or delete one, as now.
-- **AI apps are told what surprises people who know Postgres:** add `FINAL` for the engines that repeat rows, a `LEFT JOIN` fills in `0` and `''` rather than NULL, a primary key isn't unique, `SETTINGS` goes at the end, and `FORMAT` isn't accepted.
+- **AI apps are told what surprises people who know Postgres:** add `FINAL` for the engines that repeat rows, a `LEFT JOIN` fills in `0` and `''` rather than NULL, a primary key isn't unique, `SETTINGS` goes at the end, and `FORMAT` isn't accepted. It comes with a ClickHouse connection's schema, so other conversations don't carry it.
 - Glint's instructions to AI apps say "PostgreSQL databases". They'll say "databases", which BigQuery needs too.
 
 ### Everything else
@@ -290,7 +294,7 @@ BigQuery made room for a second kind of database. Several places still ask "is i
 | Where | Change |
 |---|---|
 | `proto/glint/v1/connection.proto` | `CONNECTION_KIND_CLICKHOUSE`. The host, port, database, username, password, SSL, and queries at once are shared with Postgres, so there's no new message. Verify and Disable are the only SSL modes it takes |
-| `proto/glint/v1/schema.proto` | `Table.engine`, with a comment that tells AI apps about `FINAL`, and one on `primary_key` that it isn't always unique |
+| `proto/glint/v1/schema.proto` | `Table.engine`, and `sql_notes` beside the tables, which only AI apps get. They never see the comments on a result's fields, only those on what they send |
 | `backend/migrations` | One migration: `clickhouse` in the three checks on `connections`, and `engine` on `source_tables` |
 | `source/clickhouse` | New: connecting, errors, schema, queries, settings |
 | `connections/store.go`, `service.go` | Storing, reading, and checking the new kind, and the audit log's words for a changed password |
@@ -301,7 +305,7 @@ BigQuery made room for a second kind of database. Several places still ask "is i
 | `connections/filters.go` | The list of values, the dialect, and asking for types |
 | `connections/context.go` | Checking a condition with `EXPLAIN`, and counting with `FINAL` |
 | `filters/clickhouse.go` | New: finding conditions and time grains, and reading what SQL uses, by the same rules as the other two |
-| `filters/apply.go`, `reads.go`, `grain.go` | Parameters, quoting, and types for ClickHouse. A time grain can now replace a whole call, since in `toStartOfMonth(…)` the unit is the function's name. Glint writes `date_trunc` with one of its fixed words |
+| `filters/apply.go`, `reads.go`, `grain.go` | Parameters, quoting, and types for ClickHouse. A time grain can now replace a whole call, since in `toStartOfMonth(…)` the unit is the function's name. Glint writes one of its own fixed functions or words |
 | `filters`, finding a table by its name alone | The connection's database, where Postgres has `public` |
 | `mcpserver` | The instructions, and a limit of 88 KB for the tools, which stays |
 | `website`: `connectionForm.ts`, `ConnectionFormPage.tsx`, `ConnectionsPage.tsx`, `connectionsSlice.ts` | The form, with `ClickHouseFields.tsx` |
@@ -337,7 +341,11 @@ Found while testing, and easy to lose:
 - **Positions** in syntax errors count bytes from 1, not characters.
 - **The Go parser's positions:** `HAVING` has the wrong start and its condition is inside a list of one, a name in quotes leaves out the quotes, and `CASE` has no end. A chain such as `a < 1 = 1` has no column to filter.
 - **`date_trunc` can give another type** than the function it replaces, such as `Date32` for `Date`, or `Date` for `DateTime`. The groups are the same.
-- **`toStartOfSecond`** refuses a `DateTime`, and `toStartOfWeek` takes a time zone only after its mode. `date_trunc` takes every unit and a time zone, which is why Glint writes that.
+- **`toStartOfSecond`** refuses a `DateTime`, and `toStartOfWeek` takes a time zone only after its mode. Seconds are the one unit that Glint writes as `date_trunc` in place of a function.
+- **`date_trunc` with an hour or finer** refuses a `Date`, and on 24.8 it refuses a `Date32` with any unit.
+- **`EXPLAIN`** finds wrong names and types in a condition without reading the table.
+- **`FINAL`** goes after the alias: `FROM orders AS o FINAL`.
+- **Names given to other names,** each used several times, can stand for more SQL than anyone can wait for. `clickHouseGrains` remembers what it has followed, and `clickHouseReader` stops after 200,000 expressions and gives no hints.
 - **Errors** look like `Code: 47. DB::Exception: … In scope SELECT …. (UNKNOWN_IDENTIFIER) (version …)`. The scope repeats the whole query. Codes used: 62 syntax, 81 no database, 159 time limit, 164 read-only, 202 too many queries, 516 sign-in, 691 not in the enum.
 
 ## Acceptance Criteria
@@ -370,16 +378,16 @@ Filters and time grains:
 - [x] A filter on the column a table is sorted by still uses its index, where the same condition in SQL does.
 - [x] When ClickHouse's answer doesn't name a column's type, the filter fails with a message, and never runs with a guess.
 - [x] A name in `SELECT` that hides a column is filtered as ClickHouse does.
-- [ ] Each way of writing a time grain can be changed to every unit, and Glint is silent where the table says so.
-- [ ] `toStartOfWeek(…)` without a mode isn't shown as a week.
+- [x] Each way of writing a time grain can be changed to every unit, and Glint is silent where the table says so.
+- [x] `toStartOfWeek(…)` without a mode isn't shown as a week.
 
 Everything else:
 
-- [ ] Someone without Can query on the connection can't query it or read its schema.
-- [ ] Segments, metrics, and hints about a missing condition work, and a segment's count doesn't count a repeated row twice.
-- [ ] An AI app can add a ClickHouse connection and query it, but can't change or delete it. The tools' descriptions stay under 88 KB.
-- [ ] Everything on Postgres and BigQuery works as before, and all existing tests pass unchanged.
-- [x] Its main journeys have end-to-end tests: connecting, querying and charting, and a dashboard filter with values from a column.
+- [x] Someone without Can query on the connection can't query it or read its schema.
+- [x] Segments, metrics, and hints about a missing condition work, and a segment's count doesn't count a repeated row twice.
+- [x] An AI app can add a ClickHouse connection and query it, but can't change or delete it. The tools' descriptions stay under 88 KB.
+- [x] Everything on Postgres and BigQuery works as before, and all existing tests pass unchanged.
+- [x] Its main journeys have end-to-end tests: connecting, querying and charting, and a dashboard filter with values from a column, a time grain, and an AI app that adds one.
 
 ## Build Order
 
@@ -389,17 +397,13 @@ Each step is its own branch.
 2. **Connecting.** Done on December 27, 2026. The kind, the migration, the form, the connection test, the schema with engines, and the servers for tests.
 3. **Querying.** Done on December 27, 2026. Running, the layers of read-only, settings, totals, limits, cancelling, taking turns, errors, the editor, and charts. ClickHouse is usable from here, without filters.
 4. **Filters.** Done on December 27, 2026. Finding them, sending values, asking for types, and lists of values.
-5. **Time grains and context.** Time grains, segments, metrics, `FINAL`, and what AI apps are told. Then the check on ClickHouse Cloud.
+5. **Time grains and context.** Done on December 27, 2026. Time grains, segments, metrics, `FINAL`, and what AI apps are told. The check on ClickHouse Cloud is left.
 
-### Where step 4 left things
+### What's left
 
-ClickHouse works, with filters, and without time grains and context. What's left fails with words rather than being read as Postgres: `Read` and `ReadCondition` in `filters/reads.go` say that ClickHouse's SQL isn't supported yet, which `TestClickHouseSaysWhatItCantDoYet` checks.
-
-- **`filters/clickhouse.go`** already reads the start of a unit in `truncation`, and which names `SELECT` and `WITH` hide in `clickHouseScope`. Time grains and segments can use both.
-- **Only conditions are checked for their place.** A time grain is in `SELECT`, so it needs the same check with a marker.
+- **ClickHouse Cloud,** by hand on a trial service: SSL, waking up, and `SHOW GRANTS` for its default user.
 - **The descriptions of the tools for AI apps are almost at their limit,** which a test checks. New comments in `proto/` have to be short, or replace others.
 - **A browser test's connection needs a name that sorts after "Sample shop",** such as "Shop events". A new chart starts on the first connection, also in other tests.
-- **The release note** says that time grains and context don't work yet. Each step updates it.
 
 ## Decisions
 
@@ -411,4 +415,4 @@ ClickHouse works, with filters, and without time grains and context. What's left
 - **`nan` still stops a chart,** with better advice.
 - **Glint uses the AfterShip parser,** with its own code around it.
 
-Still open: **ClickHouse Cloud hasn't been tried.** The check in step 5 needs a trial account.
+Still open: **ClickHouse Cloud hasn't been tried.** It needs a trial account.

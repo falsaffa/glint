@@ -31,18 +31,20 @@ func findClickHouse(sql string, tables Tables) Result {
 	if !ok {
 		return Result{Unreadable: "Only SELECT queries can have filters."}
 	}
-	usesParams := false
+	usesParams, fills := false, false
 	clickhousesql.Walk(query, func(e ch.Expr) bool {
-		switch e.(type) {
+		switch n := e.(type) {
 		case *ch.QueryParam, *ch.PlaceHolder, *ch.TypedPlaceholder:
 			usesParams = true
+		case *ch.OrderExpr:
+			fills = fills || n.Fill != nil
 		}
 		return !usesParams
 	})
 	if usesParams {
 		return Result{Unreadable: "This SQL already uses parameters such as {name:String}, so Glint can't add filters to it."}
 	}
-	f := &clickHouseFinder{Query: q, tables: tables, home: tables.home()}
+	f := &clickHouseFinder{Query: q, tables: tables, home: tables.home(), fills: fills}
 	f.query(query, clickHouseScope{key: "main", place: "main query"})
 	return Result{Targets: inOrder(f.targets)}
 }
@@ -81,8 +83,12 @@ func (s clickHouseScope) child(key, place string) clickHouseScope {
 
 type clickHouseFinder struct {
 	*clickhousesql.Query
-	tables  Tables
-	home    string
+	tables Tables
+	home   string
+	// fills is whether an ORDER BY has WITH FILL.
+	fills bool
+	// each, if there is one, gets every SELECT.
+	each    func(q *ch.SelectQuery, ons []clickHouseOn, sc clickHouseScope)
 	targets []Target
 }
 
@@ -123,22 +129,32 @@ func (f *clickHouseFinder) query(q *ch.SelectQuery, sc clickHouseScope) {
 	}
 }
 
-// withs reads WITH, which names queries and also expressions.
+// withs finds the filters in WITH's queries, and gives the scope after it.
 func (f *clickHouseFinder) withs(q *ch.SelectQuery, sc clickHouseScope) clickHouseScope {
+	sc, queries := sc.withs(q)
+	for _, n := range queries {
+		f.query(n.query, sc.child(n.key, n.place))
+	}
+	return sc
+}
+
+type clickHouseCTE struct {
+	key, place string
+	query      *ch.SelectQuery
+}
+
+// withs reads WITH, which names queries and also expressions.
+func (sc clickHouseScope) withs(q *ch.SelectQuery) (clickHouseScope, []clickHouseCTE) {
 	if q.With == nil {
-		return sc
+		return sc, nil
 	}
 	sc.ctes, sc.with = clone(sc.ctes), clone(sc.with)
-	type named struct {
-		key, place string
-		query      *ch.SelectQuery
-	}
-	var queries []named
+	var queries []clickHouseCTE
 	for _, cte := range q.With.CTEs {
 		if query, ok := cte.Alias.(*ch.SelectQuery); ok {
 			if name, ok := cte.Expr.(*ch.Ident); ok {
 				sc.ctes[name.Name] = true
-				queries = append(queries, named{"cte:" + name.Name, "CTE " + name.Name, query})
+				queries = append(queries, clickHouseCTE{"cte:" + name.Name, "CTE " + name.Name, query})
 			}
 			continue
 		}
@@ -149,13 +165,10 @@ func (f *clickHouseFinder) withs(q *ch.SelectQuery, sc clickHouseScope) clickHou
 		sc.with[name.Name] = cte.Expr
 		if query := subquery(cte.Expr); query != nil {
 			sc.with[name.Name] = nil
-			queries = append(queries, named{"with:" + name.Name, "subquery " + name.Name, query})
+			queries = append(queries, clickHouseCTE{"with:" + name.Name, "subquery " + name.Name, query})
 		}
 	}
-	for _, n := range queries {
-		f.query(n.query, sc.child(n.key, n.place))
-	}
-	return sc
+	return sc, queries
 }
 
 func clone[V any](m map[string]V) map[string]V {
@@ -175,11 +188,9 @@ func subquery(e ch.Expr) *ch.SelectQuery {
 	return nil
 }
 
-func (f *clickHouseFinder) selects(q *ch.SelectQuery, sc clickHouseScope) {
-	var (
-		items []clickHouseItem
-		ons   []clickHouseOn
-	)
+// open reads what a SELECT can name: what FROM joins, and what it gives names to
+// itself. It also gives the queries in it, apart from FROM's.
+func (f *clickHouseFinder) open(q *ch.SelectQuery, sc clickHouseScope) (in clickHouseScope, items []clickHouseItem, ons []clickHouseOn, found []*ch.SelectQuery) {
 	if q.From != nil {
 		items, ons = fromItems(q.From.Expr)
 	}
@@ -210,7 +221,6 @@ func (f *clickHouseFinder) selects(q *ch.SelectQuery, sc clickHouseScope) {
 	for _, on := range ons {
 		parts = append(parts, on.clause.Expr)
 	}
-	var found []*ch.SelectQuery
 	give := func(name *ch.Ident, e ch.Expr) {
 		if name != nil {
 			sc.given[name.Name] = e
@@ -237,6 +247,14 @@ func (f *clickHouseFinder) selects(q *ch.SelectQuery, sc clickHouseScope) {
 		})
 	}
 
+	return sc, items, ons, found
+}
+
+func (f *clickHouseFinder) selects(q *ch.SelectQuery, sc clickHouseScope) {
+	sc, items, ons, found := f.open(q, sc)
+	if f.each != nil {
+		f.each(q, ons, sc)
+	}
 	subqueries := 0
 	for _, item := range items {
 		if item.query == nil {
@@ -263,6 +281,8 @@ func (f *clickHouseFinder) selects(q *ch.SelectQuery, sc clickHouseScope) {
 	if q.Having != nil {
 		f.clause(sc, "having", sc.place+", in HAVING", clickhousesql.Clause{Keyword: "HAVING", Expr: q.Having.Expr})
 	}
+
+	f.grains(q, ons, sc)
 
 	// Subqueries elsewhere, such as WHERE id IN (SELECT …), numbered in order.
 	slices.SortStableFunc(found, func(a, b *ch.SelectQuery) int { return cmp.Compare(a.Pos(), b.Pos()) })
@@ -559,8 +579,8 @@ func namesIn(e ch.Expr) []string {
 			return false
 		}
 		if call, ok := e.(*ch.FunctionExpr); ok {
-			for _, arg := range argsOf(call) {
-				if names == nil && !isClickHouseConstant(arg) && !isUnit(arg) {
+			for _, arg := range valuesOf(call) {
+				if names == nil && !isClickHouseConstant(arg) {
 					names = namesIn(arg)
 				}
 			}
@@ -735,13 +755,18 @@ func isUnit(e ch.Expr) bool {
 	return false
 }
 
-func takesUnit(call *ch.FunctionExpr) bool {
+// valuesOf are a call's arguments without the unit that some start with. Only
+// the first can be one: the last in date_add(DAY, 1, day) is a column.
+func valuesOf(call *ch.FunctionExpr) []ch.Expr {
+	args := argsOf(call)
 	switch nameOf(call) {
 	case "date_add", "dateadd", "date_sub", "datesub", "timestamp_add", "timestampadd", "timestamp_sub", "timestampsub",
 		"date_diff", "datediff", "timestamp_diff", "timestampdiff":
-		return true
+		if len(args) > 0 && isUnit(args[0]) {
+			return args[1:]
+		}
 	}
-	return false
+	return args
 }
 
 func isClickHouseConstant(e ch.Expr) bool {
@@ -845,8 +870,8 @@ func (f *clickHouseFinder) column(sc clickHouseScope, e ch.Expr) (clickHouseSide
 		return sideOfClickHouse("UInt64"), ok
 	case *ch.FunctionExpr:
 		var column ch.Expr
-		for _, arg := range argsOf(n) {
-			if isClickHouseConstant(arg) || takesUnit(n) && isUnit(arg) {
+		for _, arg := range valuesOf(n) {
+			if isClickHouseConstant(arg) {
 				continue
 			}
 			if column != nil {
@@ -1167,8 +1192,8 @@ func isFixed(e ch.Expr) bool {
 	case *ch.IntervalExpr:
 		return isFixed(n.Expr)
 	case *ch.FunctionExpr:
-		for _, arg := range argsOf(n) {
-			if !isFixed(arg) && !(takesUnit(n) && isUnit(arg)) {
+		for _, arg := range valuesOf(n) {
+			if !isFixed(arg) {
 				return false
 			}
 		}

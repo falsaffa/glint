@@ -1,6 +1,7 @@
 package connections_test
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse/clickhousetest"
 )
@@ -156,13 +158,59 @@ func TestAClickHouseThatWasAsleep(t *testing.T) {
 
 // Until filters support its SQL, ClickHouse's must fail with words, and never be
 // read as another database's.
-func TestClickHouseSaysWhatItCantDoYet(t *testing.T) {
-	f, db := newClickHouse(t)
+func TestAnAIAppIsToldAboutClickHouse(t *testing.T) {
+	f, _ := newClickHouse(t)
+	app := auth.WithApp(admin(t), "Claude")
+	res, err := f.CreateConnection(app, connect.NewRequest(&glintv1.CreateConnectionRequest{Input: f.input}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Msg.Connection.Id
+	f.settle(t, id)
+	notes := func(ctx context.Context, id string) string {
+		t.Helper()
+		res, err := f.GetSchema(ctx, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.SqlNotes
+	}
+	for _, says := range []string{"FROM orders AS o FINAL", "join_use_nulls", "group_by_use_nulls", "SETTINGS", "FORMAT"} {
+		if got := notes(app, id); !strings.Contains(got, says) {
+			t.Errorf("got %q without %s", got, says)
+		}
+	}
+	// What it's told runs.
+	for sql, missing := range map[string]bool{
+		"SELECT max(e.number) FROM orders AS o FINAL RIGHT JOIN numbers(1) AS n ON n.number = o.id LEFT JOIN numbers(1, 1) AS e ON e.number = n.number":                             false,
+		"SELECT max(e.number) FROM orders AS o FINAL RIGHT JOIN numbers(1) AS n ON n.number = o.id LEFT JOIN numbers(1, 1) AS e ON e.number = n.number SETTINGS join_use_nulls = 1": true,
+	} {
+		if result, queryErr := f.query(t, id, sql); queryErr != nil || len(result.Rows) != 1 || (result.Rows[0].Values[0].Text == nil) != missing {
+			t.Errorf("%s: got %v, %v", sql, result, queryErr)
+		}
+	}
+	if got := notes(admin(t), id); got != "" {
+		t.Errorf("the website got %q", got)
+	}
+	postgres := newFixture(t)
+	id = postgres.create(t)
+	postgres.settle(t, id)
+	f = postgres
+	if got := notes(app, id); got != "" {
+		t.Errorf("Postgres got %q", got)
+	}
+}
+
+func TestClickHouseIsForThoseWhoCanQuery(t *testing.T) {
+	f, _ := newClickHouse(t)
 	id := f.create(t)
 	f.settle(t, id)
-	err := f.CheckCondition(admin(t), id, filters.Table{Schema: db.Name, Name: "orders"}, "id > 1")
-	if err == nil || !strings.Contains(err.Error(), "ClickHouse's SQL isn't supported yet.") {
-		t.Errorf("got %v", err)
+	editor := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: auth.RoleEditor})
+	if _, err := f.RunQuery(editor, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: "SELECT 1"})); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("someone without Can query ran a query: %v", err)
+	}
+	if _, err := f.GetSchema(editor, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id})); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("someone without Can query read the schema: %v", err)
 	}
 }
 
