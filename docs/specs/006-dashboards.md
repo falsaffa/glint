@@ -91,7 +91,7 @@ At `/dashboards/{id}`.
 ## Browse
 
 - Dashboards appear in folders with charts, with their own icon, and Kind shows "Dashboard". They sort with charts, below folders.
-- **New dashboard** sits beside New folder. It asks for a name and a folder, creates an empty dashboard, and opens it in edit mode.
+- **Dashboard**, in the menu of the plus beside New folder and in the header's **New**, asks for a name and a folder, creates an empty dashboard, and opens it in edit mode.
 - Dashboards can be renamed, moved, dragged, and deleted like charts. Deleting a dashboard deletes its charts, after a confirmation that says how many.
 - **Save as…** for a dashboard copies all of its charts.
 

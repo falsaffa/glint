@@ -56,10 +56,9 @@ export function FolderOutline() {
           {/* Viewers can't create anything, so they have no buttons here. */}
           {role !== 'viewer' && (
             <Group gap="xs">
-              <Skeleton h={36} w={91} />
-              <Skeleton h={36} w={140} />
-              <Skeleton h={36} w={144} />
-              <Skeleton h={36} w={112} />
+              <Skeleton h={34} w={34} />
+              <Skeleton h={34} w={34} />
+              <Skeleton h={34} w={34} />
             </Group>
           )}
         </Group>

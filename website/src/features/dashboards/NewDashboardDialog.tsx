@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 
 import { dashboardClient } from '../../api/clients';
 import { CreateFolderDialog } from '../folders/FolderDialogs';
-import { myFolderOf } from '../folders/tree';
+import { folderForNew } from '../folders/tree';
 import { useFolders } from '../folders/useFolders';
 
 interface Props {
@@ -18,14 +18,13 @@ export function NewDashboardDialog({ folderId, onClose }: Props) {
   if (!items) {
     return null;
   }
-  const suggested = items.some((folder) => folder.id === folderId) ? folderId! : (myFolderOf(items)?.id ?? '');
   return (
     <CreateFolderDialog
       title="New dashboard"
       action="Create dashboard"
       allowTop={false}
       folders={items}
-      initialLocation={suggested}
+      initialLocation={folderForNew(items, folderId)}
       onClose={onClose}
       onSubmit={async (folderId, name) => {
         const { dashboard } = await dashboardClient.createDashboard({

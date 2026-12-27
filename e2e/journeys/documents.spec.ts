@@ -127,7 +127,7 @@ test('charts run as they come near the screen, and not before', async ({ page, d
 test('a document is made from New, and found in Browse, bookmarks, and Recently opened', async ({ page, data }) => {
   const name = madeUpWord();
   await page.goto(`/browse/${data.folder.id}`);
-  await page.getByRole('button', { name: 'New document' }).click();
+  await chooseFromMenu(page.getByRole('button', { name: 'New in this folder' }), 'Document');
   const dialog = page.getByRole('dialog', { name: 'New document' });
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
   await dialog.getByRole('button', { name: 'Create document' }).click();
