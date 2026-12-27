@@ -1,8 +1,9 @@
-import { ActionIcon, Button, MantineProvider, Menu } from '@mantine/core';
+import { ActionIcon, Autocomplete, Button, MantineProvider, Menu, TextInput } from '@mantine/core';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 
+import { forPasswordManagers } from './passwordManagers';
 import { theme } from './theme';
 
 const renderThemed = (ui: ReactNode) => render(<MantineProvider theme={theme}>{ui}</MantineProvider>);
@@ -38,4 +39,16 @@ test('menus float', () => {
     </Menu>,
   );
   expect(screen.getByRole('menu').classList.contains('glint-floating')).toBe(true);
+});
+
+test('1Password skips text fields, except those that ask for it', () => {
+  renderThemed(
+    <>
+      <TextInput label="Folder name" />
+      <Autocomplete label="Column" />
+      <TextInput {...forPasswordManagers} label="Your name" />
+    </>,
+  );
+  const skipped = (name: string) => screen.getByLabelText(name, { selector: 'input' }).hasAttribute('data-1p-ignore');
+  expect(['Folder name', 'Column', 'Your name'].map(skipped)).toEqual([true, true, false]);
 });

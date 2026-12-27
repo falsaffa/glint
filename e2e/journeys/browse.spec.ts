@@ -11,6 +11,8 @@ test('a chart is moved into a new folder, found there, and opened', async ({ pag
 
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
   const creating = page.getByRole('dialog', { name: 'New folder' });
+  // 1Password would offer someone's own name.
+  await expect(creating.getByRole('textbox', { name: 'Name' })).toHaveAttribute('data-1p-ignore');
   await creating.getByRole('textbox', { name: 'Name' }).fill('Reports');
   await creating.getByRole('button', { name: 'Create folder' }).click();
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
