@@ -1,12 +1,22 @@
 package connections_test
 
 import (
+	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
@@ -58,15 +68,94 @@ func TestClickHouseConnection(t *testing.T) {
 	}
 }
 
-// Until its SQL is supported, ClickHouse's must fail with words, and never be
+func TestQueryingClickHouse(t *testing.T) {
+	f, db := newClickHouse(t)
+	db.Exec(t, "INSERT INTO orders VALUES (18446744073709551615, '2026-01-01 09:00:00'), (2, '2026-01-02 09:00:00')")
+	id := f.create(t)
+	f.settle(t, id)
+	result, queryErr := f.query(t, id, "SELECT toDate(at) AS day, max(id) AS top FROM orders GROUP BY day WITH TOTALS ORDER BY day SETTINGS max_threads = 1")
+	if queryErr != nil {
+		t.Fatal(queryErr)
+	}
+	want := `columns:{name:"day" type:"date"} columns:{name:"top" type:"uint64"} ` +
+		`rows:{values:{text:"2026-01-01"} values:{text:"18446744073709551615"}} rows:{values:{text:"2026-01-02"} values:{text:"2"}} ` +
+		`totals:{values:{text:"1970-01-01"} values:{text:"18446744073709551615"}}`
+	result.DurationMs = 0
+	if got := strings.Join(strings.Fields(prototext.MarshalOptions{}.Format(result)), " "); got != want {
+		t.Errorf("got %s", got)
+	}
+	_, queryErr = f.query(t, id, "SELECT 'é' FROM")
+	if queryErr == nil || queryErr.Message != "Syntax error at the end of the query." || queryErr.Position != 16 {
+		t.Errorf("got %v", queryErr)
+	}
+	if _, queryErr = f.query(t, id, "KILL QUERY WHERE 1"); queryErr == nil || !strings.HasPrefix(queryErr.Message, "Glint only runs read-only queries") {
+		t.Errorf("got %v", queryErr)
+	}
+}
+
+// ClickHouse counts them, since only it knows how many it's running.
+func TestOnlySoManyClickHouseQueriesRunAtOnce(t *testing.T) {
+	f, db := newClickHouse(t)
+	f.input.QueriesAtOnce = 3
+	id := f.create(t)
+	f.settle(t, id)
+	var asking sync.WaitGroup
+	for range 12 {
+		asking.Go(func() {
+			if _, queryErr := f.query(t, id, "SELECT sleep(0.3)"); queryErr != nil {
+				t.Error(queryErr)
+			}
+		})
+	}
+	done := make(chan struct{})
+	go func() { asking.Wait(); close(done) }()
+	most := 0
+	for ended := false; !ended; {
+		n, _ := strconv.Atoi(db.Ask(t, "SELECT count() FROM system.processes WHERE user = '"+f.input.Username+"'"))
+		most = max(most, n)
+		select {
+		case <-done:
+			ended = true
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if most != 3 {
+		t.Errorf("%d ran at once, want 3", most)
+	}
+}
+
+// A ClickHouse Cloud service that was asleep holds the request until it's awake,
+// which takes longer than a query may.
+func TestAClickHouseThatWasAsleep(t *testing.T) {
+	f, db := newClickHouse(t)
+	target, _ := url.Parse(fmt.Sprintf("http://%s:%d", db.Host, db.Port))
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	var asleep atomic.Bool
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asleep.Load() {
+			time.Sleep(2500 * time.Millisecond)
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	defer front.Close()
+	address, _ := url.Parse(front.URL)
+	port, _ := strconv.Atoi(address.Port())
+	f.input.Host, f.input.Port = address.Hostname(), uint32(port)
+	id := f.create(t)
+	f.settle(t, id)
+	asleep.Store(true)
+	f.Limits.Duration = time.Second
+	if result, queryErr := f.query(t, id, "SELECT 1"); queryErr != nil || len(result.Rows) != 1 {
+		t.Errorf("got %v, %v", result, queryErr)
+	}
+}
+
+// Until filters support its SQL, ClickHouse's must fail with words, and never be
 // read as another database's.
 func TestClickHouseSaysWhatItCantDoYet(t *testing.T) {
 	f, db := newClickHouse(t)
 	id := f.create(t)
 	f.settle(t, id)
-	if _, queryErr := f.query(t, id, "SELECT 1"); queryErr == nil || queryErr.Message != "Glint can't run SQL on ClickHouse yet." {
-		t.Errorf("got %v", queryErr)
-	}
 	found, err := f.FindTargets(admin(t), id, "SELECT * FROM orders WHERE at > '2026-01-01'")
 	if err != nil || len(found.Targets) != 0 || found.Unreadable != "Glint can't find filters in ClickHouse's SQL yet." {
 		t.Errorf("got %v, %v", found, err)

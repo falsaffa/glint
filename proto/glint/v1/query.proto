@@ -40,6 +40,8 @@ message QueryResult {
   // Whether rows were left out because a limit was reached.
   bool truncated = 3;
   int64 duration_ms = 4;
+  // The row that ClickHouse's WITH TOTALS adds. It isn't among the rows.
+  ResultRow totals = 5;
 }
 
 message ResultColumn {

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { call } from '../support/api.ts';
 import { clickHouseConnection } from '../support/clickhouse.ts';
-import { bigQuery, bigQueryURL, sampleDatabase } from '../support/settings.ts';
+import { bigQuery, bigQueryURL, clickHouse, sampleDatabase } from '../support/settings.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
 // The sample database has no SSL, and a new connection starts by needing it.
@@ -172,6 +172,31 @@ test('an admin adds a BigQuery connection from a key file, and sees its tables',
   const schema = page.getByRole('tree');
   await expect(schema.getByText('shop.orders', { exact: true })).toBeVisible();
   await expect(schema.getByText('shop.events_*', { exact: true })).toBeVisible();
+});
+
+test('an admin adds a ClickHouse connection and sees its tables', async ({ page }) => {
+  const name = `Shop events ${madeUpWord()}`;
+  await page.goto('/settings/connections/new');
+  await page.getByText('ClickHouse', { exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Host').fill(clickHouse.host);
+  await expect(page.getByLabel('Port')).toHaveValue('8443');
+  await withoutSSL(page);
+  await expect(page.getByLabel('Port')).toHaveValue('8123');
+  await page.getByLabel('Port').fill(String(clickHouse.port));
+  await page.getByLabel('Username').fill(clickHouse.username);
+  await page.getByRole('textbox', { name: 'Password' }).fill(clickHouse.password);
+  // The database can stay as it starts, since every one that the user can read is listed.
+  await expect(page.getByLabel('Database', { exact: true })).toHaveValue('default');
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await expect(page.getByText('Glint can connect')).toBeVisible();
+  await page.getByRole('button', { name: 'Add connection' }).click();
+
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText('Synced', { exact: true })).toBeVisible();
+  await row.getByRole('link', { name: 'Query' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
+  await expect(page.getByRole('tree').getByText('glint_e2e.orders', { exact: true })).toBeVisible();
 });
 
 test('a ClickHouse connection shows its tables, and an admin edits it', async ({ page, request, problems }) => {

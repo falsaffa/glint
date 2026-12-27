@@ -16,11 +16,11 @@ export function parseNumber(text: string): number | null {
   return numberPattern.test(text) ? Number(text) : null;
 }
 
-const timePattern = /^(\d{4,6})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,6}))?)?)?(?:Z|[+-]\d\d(?::?\d\d){0,2})?$/;
+const timePattern = /^(\d{4,6})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?)?(?:Z|[+-]\d\d(?::?\d\d){0,2})?$/;
 
 /**
- * Reads a date or timestamp as Postgres prints it, or returns null. The result
- * stands for the clock time that Postgres showed: the offset is left out on
+ * Reads a date or timestamp as the database prints it, or returns null. The result
+ * stands for the clock time that it showed: the offset is left out on
  * purpose, so that charts never shift times to another zone.
  */
 export function parseTime(text: string): number | null {

@@ -574,13 +574,20 @@ func (s *Service) ask(ctx context.Context, conn Connection, sql string, values [
 		out.Columns = append(out.Columns, &glintv1.ResultColumn{Name: c.Name, Type: c.Type})
 	}
 	for _, row := range result.Rows {
-		values := make([]*glintv1.ResultValue, len(row))
-		for i, text := range row {
-			values[i] = &glintv1.ResultValue{Text: text}
-		}
-		out.Rows = append(out.Rows, &glintv1.ResultRow{Values: values})
+		out.Rows = append(out.Rows, resultRow(row))
+	}
+	if result.Totals != nil {
+		out.Totals = resultRow(result.Totals)
 	}
 	return answer{result: out, ranAt: asked.Add(waited), waited: waited}
+}
+
+func resultRow(row []*string) *glintv1.ResultRow {
+	values := make([]*glintv1.ResultValue, len(row))
+	for i, text := range row {
+		values[i] = &glintv1.ResultValue{Text: text}
+	}
+	return &glintv1.ResultRow{Values: values}
 }
 
 // explain turns why a query didn't work into a QueryError, if it's the

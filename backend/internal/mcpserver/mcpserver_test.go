@@ -193,6 +193,32 @@ func TestLongResultsSayWhatIsMissing(t *testing.T) {
 	}
 }
 
+func TestTotalsAreApart(t *testing.T) {
+	row := func(texts ...string) *glintv1.ResultRow {
+		out := &glintv1.ResultRow{}
+		for _, s := range texts {
+			out.Values = append(out.Values, &glintv1.ResultValue{Text: &s})
+		}
+		return out
+	}
+	result := &glintv1.QueryResult{
+		Columns: []*glintv1.ResultColumn{{Name: "city", Type: "string"}, {Name: "n", Type: "uint64"}},
+		Rows:    []*glintv1.ResultRow{row("Jeddah", "2"), row("Riyadh", "3")}, Totals: row("", "5"),
+	}
+	got := renderRows(result.ProtoReflect())
+	if text, _ := toJSON(got); got["row_count"] != 2 || !strings.Contains(string(text), `"totals":["","5"]`) {
+		t.Errorf("got %s", text)
+	}
+	shown := showChart(&glintv1.ShowChartResponse{Outcome: &glintv1.ShowChartResponse_Chart{Chart: &glintv1.ShownChart{Config: `{}`, Result: result}}})
+	if data := shown.Meta[chartKey].(chartData); len(data.Rows) != 2 || len(data.Totals) != 2 || *data.Totals[1] != "5" {
+		t.Errorf("got %+v", data)
+	}
+	result.Totals = nil
+	if text, _ := toJSON(renderRows(result.ProtoReflect())); strings.Contains(string(text), "totals") {
+		t.Errorf("got %s", text)
+	}
+}
+
 func TestAShownChartIsNeverDrawnInPart(t *testing.T) {
 	text := func(s string) *glintv1.ResultValue { return &glintv1.ResultValue{Text: &s} }
 	show := func(rows, width int, analysis string) (string, chartData) {

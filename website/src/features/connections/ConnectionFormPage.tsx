@@ -21,7 +21,7 @@ import type { TestConnectionResponse } from '../../gen/glint/v1/connection_pb';
 import { useAppDispatch } from '../../store';
 import { BigQueryFields, ReadOnlyServiceAccount } from './BigQueryFields';
 import { ClickHouseFields, ReadOnlyClickHouseUser } from './ClickHouseFields';
-import { bigQueryValues, commonValues, serverValues, toInput, validate, type FormValues } from './connectionForm';
+import { bigQueryValues, commonValues, serverStarts, serverValues, toInput, validate, type FormValues } from './connectionForm';
 import { fetchConnections, type Connection } from './connectionsSlice';
 import { PostgresFields, ReadOnlyPostgresUser } from './PostgresFields';
 import { useConnections } from './useConnections';
@@ -62,6 +62,16 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
     onValuesChange: () => setOutcome(null),
   });
   const { kind } = form.values;
+  // Each kind keeps its own port, database, and SSL while someone goes back and forth.
+  const [ofKinds, setOfKinds] = useState(serverStarts);
+
+  function changeKind(next: Connection['kind']) {
+    const { port, database, sslMode } = form.values;
+    const kept = kind === 'bigquery' ? ofKinds : { ...ofKinds, [kind]: { port, database, sslMode } };
+    setOfKinds(kept);
+    form.setValues({ kind: next, ...(next !== 'bigquery' && kept[next]) });
+    form.clearErrors();
+  }
 
   async function test(values: FormValues) {
     setBusy('testing');
@@ -103,12 +113,13 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
               <SegmentedControl
                 aria-label="Kind of database"
                 mt={4}
-                // ClickHouse joins them once Glint can run its SQL.
                 data={[
                   { value: 'postgres', label: 'Postgres' },
                   { value: 'bigquery', label: 'BigQuery' },
+                  { value: 'clickhouse', label: 'ClickHouse' },
                 ]}
-                {...form.getInputProps('kind')}
+                value={kind}
+                onChange={(value) => changeKind(value as Connection['kind'])}
               />
             </Input.Wrapper>
           )}

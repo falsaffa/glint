@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
+import type { Connection } from '../connections/connectionsSlice';
 import { countInSql, targetInside, targetOutside } from './countInSql';
 
 const counted = (sql: string, column = 'total') => countInSql(sql, column, 'postgres')?.sql ?? null;
 const google = (sql: string, column = 'total') => countInSql(sql, column, 'bigquery')?.sql ?? null;
 /** How a column's name is written in the new query. */
-const grouped = (name: string, kind: 'postgres' | 'bigquery') =>
+const grouped = (name: string, kind: Connection['kind']) =>
   /GROUP BY (.*)/.exec(countInSql('SELECT 1', name, kind)!.sql)![1];
 
 describe('counting in the SQL', () => {
@@ -152,4 +153,46 @@ describe('counting in BigQuery’s SQL', () => {
   test('refuses a column without a name, which the query around it can’t use', () => {
     expect(google('SELECT total * 2 FROM shop.orders', 'f0_')).toBeNull();
   });
+});
+
+describe('counting in ClickHouse’s SQL', () => {
+  const clickHouse = (sql: string, column = 'total') => countInSql(sql, column, 'clickhouse')?.sql ?? null;
+
+  test('quotes names in backticks, and only when needed', () => {
+    const names = ['total', 'eventDate', '_2', 'order', 'date', 'all', 'Rollup', 'null', 'a b', '2nd', 'count()', 'a`b', 'items.price'];
+    expect(names.map((name) => grouped(name, 'clickhouse'))).toEqual([
+      ...['total', 'eventDate', '_2', 'order', 'date', '`all`', '`Rollup`', '`null`', '`a b`', '`2nd`', '`count()`', '`a\\`b`'],
+      '`items.price`',
+    ]);
+  });
+
+  test.each([
+    ["SELECT total FROM orders WHERE note = 'it\\'s; b'"],
+    ['SELECT total FROM orders // first; second\'s'],
+    ['SELECT total FROM orders # first; second\'s'],
+    ['SELECT total FROM orders WHERE note = $a$it\'s; b$a$'],
+    ['SELECT total FROM orders WHERE note = ‘it\'s; b’'],
+    ['FROM orders SELECT total'],
+    ['SELECT total, settings FROM orders WHERE settings = 1'],
+    ['SELECT total FROM (SELECT total FROM orders SETTINGS final = 1)'],
+    ['SELECT total FROM orders GROUP BY total WITH TOTALS'],
+  ])('leaves everything inside alone: %s', (sql) => {
+    expect(clickHouse(sql)).toBe(`SELECT total, count(*) AS count\nFROM (\n  ${sql}\n) AS q\nGROUP BY total\nORDER BY total`);
+  });
+
+  test('keeps SETTINGS at the end, where they apply to all of it', () => {
+    const end = '\n) AS q\nGROUP BY total\nORDER BY total\nSETTINGS final = 1, `max_threads` = 2';
+    for (const semicolon of ['', ';', ' ; -- done']) {
+      const counts = clickHouse(`SELECT total FROM orders\nSETTINGS final = 1, \`max_threads\` = 2${semicolon}`)!;
+      expect(counts.endsWith(end)).toBe(true);
+      expect(counts.split('SETTINGS')).toHaveLength(2);
+    }
+  });
+
+  test.each([['SHOW TABLES'], ['DESCRIBE orders'], ['SELECT 1; SELECT 2'], ["SELECT 'never closed"], ['SELECT $a$never closed']])(
+    'refuses %s',
+    (sql) => {
+      expect(clickHouse(sql)).toBeNull();
+    },
+  );
 });

@@ -608,8 +608,6 @@ export enum ConnectionKind {
   BIGQUERY = 2,
 
   /**
-   * Can't run queries yet, so don't add one.
-   *
    * @generated from enum value: CONNECTION_KIND_CLICKHOUSE = 3;
    */
   CLICKHOUSE = 3,

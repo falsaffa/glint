@@ -34,7 +34,12 @@ export function suggestions(tables: SchemaTable[], dialect: Dialect): SQLNamespa
 
 function language(tables: SchemaTable[], dialect: Dialect) {
   return [
-    sql({ dialect: dialect.editor, schema: suggestions(tables, dialect), defaultSchema: dialect.defaultSchema }),
+    sql({
+      dialect: dialect.editor,
+      schema: suggestions(tables, dialect),
+      defaultSchema: dialect.defaultSchema,
+      keywordCompletion: dialect.word,
+    }),
     // Ahead of the editor's own keys, as the browser may use this one too.
     Prec.highest(keymap.of([{ key: 'Mod-Shift-f', run: (view) => format(view, dialect) }])),
   ];

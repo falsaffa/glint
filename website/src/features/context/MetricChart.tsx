@@ -9,6 +9,7 @@ import { Callout } from '../../components/Callout';
 import { FilterValueSchema, type FilterValue } from '../../gen/glint/v1/filter_pb';
 import { openConfig } from '../dashboards/DashboardBox';
 import type { QueryResult } from '../query/querySlice';
+import { readResult } from '../query/result';
 
 interface Props {
   connectionId: string;
@@ -37,16 +38,7 @@ export function MetricChart({ connectionId, sql, config, filters = noFilters, he
           setRun({ of: key, failure: outcome.value?.message ?? 'Glint sent an empty answer. Try again.' });
           return;
         }
-        const { columns, rows, truncated, durationMs } = outcome.value;
-        setRun({
-          of: key,
-          result: {
-            columns: columns.map(({ name, type }) => ({ name, type })),
-            rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
-            truncated,
-            durationMs: Number(durationMs),
-          },
-        });
+        setRun({ of: key, result: readResult(outcome.value) });
       },
       (error: unknown) => !running.signal.aborted && setRun({ of: key, failure: errorMessage(error) }),
     );

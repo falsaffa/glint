@@ -42,6 +42,17 @@ describe('the table', () => {
     expect(column(1)).toEqual(['null']);
   });
 
+  test('keeps the row of totals last, on every page and however it is sorted', () => {
+    show({ ...table, rowsPerPage: 25 }, { ...data(...rows(30)), totals: ['', '465'] });
+    const last = () => screen.getAllByRole('row').slice(-2).map((row) => row.textContent);
+    expect(last()).toEqual(['Totals', '465']);
+    expect(screen.getByText('Rows 1–25 of 30')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by n' }));
+    expect(screen.getAllByRole('cell')[1]!.textContent).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: '2' }));
+    expect(last()).toEqual(['Totals', '465']);
+  });
+
   test('sorts by a heading, and back the other way, without changing the chart', () => {
     show(table, data(['b', '10'], ['a', '9'], ['c', '100']));
     const heading = screen.getByRole('button', { name: 'Sort by n' });

@@ -143,9 +143,3 @@ func writes(grants [][]string) bool {
 func quote(name string) string {
 	return "`" + strings.NewReplacer(`\`, `\\`, "`", "\\`").Replace(name) + "`"
 }
-
-// Query says that this isn't built yet: see the build order in
-// docs/specs/20261227091926-clickhouse-connections.md.
-func (cfg Config) Query(context.Context, string, []source.Param, source.Limits) (*source.Result, error) {
-	return nil, &source.QueryError{Message: "Glint can't run SQL on ClickHouse yet."}
-}

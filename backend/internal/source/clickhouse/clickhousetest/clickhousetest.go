@@ -75,7 +75,13 @@ func (db *Database) User(t *testing.T, settings string, grants ...string) string
 	return name
 }
 
-func (db *Database) run(t *testing.T, database, sql string) {
+// Ask runs one query as that account, and returns its answer as text.
+func (db *Database) Ask(t *testing.T, sql string) string {
+	t.Helper()
+	return strings.TrimSpace(db.run(t, db.Name, sql))
+}
+
+func (db *Database) run(t *testing.T, database, sql string) string {
 	t.Helper()
 	address := url.URL{Scheme: "http", Host: db.Host + ":" + strconv.Itoa(int(db.Port)), Path: "/", RawQuery: url.Values{"database": {database}}.Encode()}
 	// Cleaning up runs after the test's own context has ended.
@@ -93,4 +99,5 @@ func (db *Database) run(t *testing.T, database, sql string) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("%s: %s", sql, answer)
 	}
+	return string(answer)
 }

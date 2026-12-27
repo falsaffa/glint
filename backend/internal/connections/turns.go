@@ -29,7 +29,10 @@ var errBusy = source.NewConnectError("This database is busy with other queries. 
 // long that took to come. Everything that reads a customer's database goes through here or
 // readSchema, so that Glint never runs more at once than the connection allows.
 func (s *Store) query(ctx context.Context, conn Connection, sql string, params []source.Param, limits source.Limits) (result *source.Result, waited time.Duration, err error) {
+	asked := time.Now()
 	waited, err = s.turns.run(ctx, conn, func() (err error) {
+		// A database that's waking up gets what's left of the time to wait.
+		limits.Wait = max(0, maxWait-time.Since(asked))
 		result, err = conn.Source.Query(ctx, sql, params, limits)
 		return err
 	})

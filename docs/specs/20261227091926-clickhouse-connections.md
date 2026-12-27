@@ -15,7 +15,7 @@ ClickHouse differs in four ways that shape this spec:
 - **Its read-only setting has gaps,** so Glint needs more than one layer.
 - **It can hold the same row several times** until it tidies up in the background, so a plain count can be too high.
 
-The uncertain parts were tried on real servers, 24.8 and 26.12, and steps 1 and 2 of the build, testing the parser and connecting, are done. See [What the tests found](#what-the-tests-found).
+The uncertain parts were tried on real servers, 24.8 and 26.12, and steps 1 to 3 of the build, testing the parser, connecting, and querying, are done. See [What the tests found](#what-the-tests-found).
 
 ## Requirements
 
@@ -71,6 +71,7 @@ GRANT SELECT ON shop.* TO glint_reader;
 ### Running SQL
 
 - One statement at a time, read-only, with Glint's limits on time, rows, and size. `SELECT`, `WITH`, `FROM … SELECT`, `SHOW`, `DESCRIBE`, `EXISTS`, and `EXPLAIN` run. Nothing else does.
+- **`DESCRIBE` works on tables and on queries in parentheses,** and not on table functions such as `url(…)`, which 24.8 then reads from.
 - Cancelling, or leaving the page, stops the query in ClickHouse too.
 - **`SETTINGS` works** at the end of a query, as in `SETTINGS join_use_nulls = 1`, for any setting except the ones Glint needs for itself: the time and row limits, `readonly`, and how results are sent. Those are refused by name: "Leave out max_execution_time. Glint sets it."
 - **`SETTINGS` inside a subquery** is refused: "Move SETTINGS to the end of the query. There it applies to all of it." An admin can allow one setting inside subqueries, with `ALTER USER glint_reader SETTINGS join_use_nulls CHANGEABLE_IN_READONLY`.
@@ -169,6 +170,9 @@ Run on December 27, 2026, on ClickHouse 24.8.14 and 26.12.9 in Docker, with an a
 | `user` and `password` sent beside a query on 26.12 | **They replace the account that was signed in.** 24.8 refuses |
 | `WITH TOTALS` | Comes as a separate `totals` in the result, on both |
 | Two statements | Refused by ClickHouse |
+| `SETTINGS` in a subquery with `readonly=1`, on 26.8 | **Accepted and ignored,** so the result can be wrong without saying so. 24.8 applies it. So Glint refuses it itself |
+| `DESCRIBE url(…)` with `readonly=1` | **24.8 reads from the address.** 26.8 refuses |
+| `WITH … INSERT INTO` | 26.8 takes it for an insert, though it starts with `WITH`. `readonly=1` refuses it |
 | Hanging up during a query | It keeps running, for at least 8 seconds. With `cancel_http_readonly_queries_on_client_close`, it stops within 0.2 seconds |
 | An error halfway through a result | Arrives as text inside the result, after a success status. With `wait_end_of_query`, it's a proper error |
 | A period sent as a moment, to a `Date` column | **Leaves out that day,** with no error |
@@ -209,12 +213,13 @@ Each query sends:
 With `readonly=1`, ClickHouse accepts a `SETTINGS` clause only if it changes nothing. So Glint reads the clause at the end of the query and sends the same settings beside it. The SQL isn't changed, and everything that `readonly=1` refuses is still refused. The clause is read from the SQL's tokens, so it also works in SQL that the parser can't read.
 
 - **Only real settings are sent.** ClickHouse takes names such as `user`, `password`, `role`, and `session_id` in the same place, and on 26.12 sending `user` signs in as someone else. So a name is sent only if it's in the server's `system.settings`, which a reader can see, and isn't on Glint's own list. That list has what Glint sets itself, names that HTTP uses, such as `database` and `default_format`, and those that change how SQL or results are read: `dialect`, `extremes`, `output_format_…`, and `format_…`.
-- **Settings in subqueries are left alone,** so ClickHouse refuses them, or accepts them if an admin allowed it. Glint only rewords the error.
+- **Settings in subqueries are refused by Glint,** since newer versions accept and ignore them. This includes the first part of a `UNION`. `system.settings` says in the same lookup which ones the user may change, and those are left alone.
+- **Numbers are sent as HTTP takes them.** SQL allows `0x10`, `1_0`, and `1e3`, and HTTP only `16`, `10`, and `1000`.
 - **Asking for a type and checking a condition** send the same settings as the query itself, since `join_use_nulls` changes types.
 
 ### Read-only, in layers
 
-1. **The statement.** Glint reads the SQL first and runs only the kinds listed under Running SQL. This is what stops `KILL QUERY`. If the parser can't read it, the first word after comments and parentheses decides.
+1. **The statement.** Glint reads the SQL's tokens first (`backend/internal/clickhousesql`) and runs only the kinds listed under Running SQL. The first word after comments and parentheses decides, and `INSERT INTO` anywhere is refused. This is what stops `KILL QUERY`, and `DESCRIBE` on a table function.
 2. **The setting.** `readonly=1` on every query. A user whose profile has `readonly=2` can't be given 1, so ClickHouse refuses, and Glint sends the query again with 2. Layers 1 and 3 cover the difference.
 3. **The user.** The form asks for one with only `SELECT`.
 
@@ -279,6 +284,7 @@ BigQuery made room for a second kind of database. Several places still ask "is i
 | `source/clickhouse` | New: connecting, errors, schema, queries, settings |
 | `connections/store.go`, `service.go` | Storing, reading, and checking the new kind, and the audit log's words for a changed password |
 | `connections/service.go`, `rejectedFilter` | Naming the filter when 24.8 refuses a value that isn't in an `Enum` |
+| `clickhousesql` | New: splitting ClickHouse's SQL into tokens, which kinds of statement only read, and its `SETTINGS` |
 | `proto/glint/v1/query.proto`, `source.Result`, `connections/service.go`, `mcpserver/convert.go` | The totals row, apart from the rows. The results kept for dashboards hold it too |
 | `connections/turns.go` | The limit now applies only to `postgres.Config`. It takes the limit from any source that has one, and passes on how long is left to wait. ClickHouse's "too many simultaneous queries" waits and tries again, as Postgres's does |
 | `connections/filters.go` | The list of values, the dialect, and asking for types |
@@ -309,6 +315,8 @@ Found while testing, and easy to lose:
 
 - **Escaping:** a parameter that's a `String` needs `\`, tabs, and line breaks escaped, or it fails. One that's an `Array(String)` needs `\` and `'` escaped once inside its quotes, and nothing more.
 - **Form fields** are refused past 128 KB, and `http_max_field_value_size` in the address doesn't change that. It applies to the SQL too.
+- **ClickHouse 24.8 puts an error inside an empty JSON result** when the SQL is sent as a form, whatever `http_write_exception_in_output_format` says. `tidy` takes it out.
+- **`WITH TOTALS` in a subquery** gives its totals to the whole result if the query around it only selects, and not if it groups.
 - **`FORMAT` and `INTO OUTFILE`** in SQL change the format of the answer. The header `X-ClickHouse-Format` says so, even when the parser can't.
 - **`SHOW GRANTS`** works for any user. A role is listed by its name, so follow with `SHOW GRANTS FOR` each one. `SHOW GRANTS FINAL` does both, but not on 24.8. A reader can't see `system.grants` or `system.server_settings`, so Glint can't warn that too many queries are allowed at once.
 - **Positions** in syntax errors count bytes from 1, not characters.
@@ -321,7 +329,7 @@ Found while testing, and easy to lose:
 
 Connecting:
 
-- [ ] An admin can add a ClickHouse connection and see its tables without reloading.
+- [x] An admin can add a ClickHouse connection and see its tables without reloading.
 - [x] Each problem in the table above shows its own message, and nothing is saved.
 - [x] The password isn't readable in the Glint database, and isn't in API responses, logs, or addresses. Changing the host, port, or SSL needs it again.
 - [x] A connection to a server that isn't ClickHouse never shows what that server answered, and a redirect isn't followed.
@@ -329,16 +337,16 @@ Connecting:
 
 Querying:
 
-- [ ] A `SELECT` returns correct results, including nulls, `UInt64` above 2^53, `UInt256`, `Decimal`, `DateTime64(9)`, arrays, maps, tuples, `nan`, and bytes that aren't text.
-- [ ] Writes, `KILL QUERY`, `INSERT INTO FUNCTION`, reading `url(…)`, and several statements are refused on both versions, with an account that may do them all.
-- [ ] Cancelling and the time limit stop the query in ClickHouse.
-- [ ] An error after the first rows is shown as an error, and never as data.
-- [ ] `SETTINGS` at the end of a query works, and gives the same result as in ClickHouse's own client. In a subquery, it's refused with what to do.
-- [ ] `SETTINGS` can't change the account, the time and row limits, or read-only, with `user`, `role`, or any other name that HTTP uses.
-- [ ] `WITH TOTALS` shows its row apart from the others in results and table charts, other charts say it's left out, and AI apps get it. A result that was cut off has no totals. `WITH ROLLUP` rows are shown and drawn like any other.
-- [ ] `FORMAT` is refused with what to do.
-- [ ] No more than the chosen number of queries run at once, counted in ClickHouse.
-- [ ] Every chart type works on ClickHouse results.
+- [x] A `SELECT` returns correct results, including nulls, `UInt64` above 2^53, `UInt256`, `Decimal`, `DateTime64(9)`, arrays, maps, tuples, `nan`, and bytes that aren't text.
+- [x] Writes, `KILL QUERY`, `INSERT INTO FUNCTION`, reading `url(…)`, and several statements are refused on both versions, with an account that may do them all.
+- [x] Cancelling and the time limit stop the query in ClickHouse.
+- [x] An error after the first rows is shown as an error, and never as data.
+- [x] `SETTINGS` at the end of a query works, and gives the same result as in ClickHouse's own client. In a subquery, it's refused with what to do.
+- [x] `SETTINGS` can't change the account, the time and row limits, or read-only, with `user`, `role`, or any other name that HTTP uses.
+- [x] `WITH TOTALS` shows its row apart from the others in results and table charts, other charts say it's left out, and AI apps get it. A result that was cut off has no totals. `WITH ROLLUP` rows are shown and drawn like any other.
+- [x] `FORMAT` is refused with what to do.
+- [x] No more than the chosen number of queries run at once, counted in ClickHouse.
+- [x] Every chart type works on ClickHouse results.
 
 Filters and time grains:
 
@@ -360,39 +368,31 @@ Everything else:
 
 ## Build Order
 
-Each step is its own branch. ClickHouse is hidden in the form until step 3 is done.
+Each step is its own branch.
 
 1. **Try the parser.** Done on December 27, 2026: it's good enough with Glint's own code around it. See [Reading ClickHouse's SQL](#reading-clickhouses-sql).
-2. **Connecting.** Done on December 27, 2026, with the form's choice of ClickHouse still hidden. The kind, the migration, the form, the connection test, the schema with engines, and the servers for tests.
-3. **Querying.** Running, the layers of read-only, settings, totals, limits, cancelling, taking turns, errors, the editor, and charts. ClickHouse is usable from here, without filters.
+2. **Connecting.** Done on December 27, 2026. The kind, the migration, the form, the connection test, the schema with engines, and the servers for tests.
+3. **Querying.** Done on December 27, 2026. Running, the layers of read-only, settings, totals, limits, cancelling, taking turns, errors, the editor, and charts. ClickHouse is usable from here, without filters.
 4. **Filters.** Finding them, sending values, asking for types, and lists of values.
 5. **Time grains and context.** Time grains, segments, metrics, `FINAL`, and what AI apps are told. Then the check on ClickHouse Cloud.
 
-### Where step 2 left things
+### Where step 3 left things
 
-These stand in until their step, and each fails with words rather than being read as Postgres:
+ClickHouse is usable, without filters. These stand in until their step, and each fails with words rather than being read as Postgres:
 
 | Where | Now | Step |
 |---|---|---|
-| `Config.Query` in `source/clickhouse/clickhouse.go` | "Glint can't run SQL on ClickHouse yet." | 3 |
-| The choice of database in `ConnectionFormPage.tsx` | Leaves out ClickHouse, and a test says so. Editing one already works | 3 |
-| The comment on `CONNECTION_KIND_CLICKHOUSE` in `connection.proto` | Tells AI apps not to add one | 3 |
-| `dialects.ts` | CodeMirror's `StandardSQL`, and no default schema | 3 |
-| `countInSql.ts` | Always quotes names, and doesn't know that `SETTINGS`, `FORMAT`, or `WITH TOTALS` can end a query | 3 |
-| `turns.go` | Limits ClickHouse's queries, but doesn't pass on how long is left to wait | 3 |
-| `Find` in `filters/filters.go`, `Read` and `ReadCondition` in `filters/reads.go` | Say that ClickHouse's SQL isn't supported yet | 4 and 5 |
+| `Find` in `filters/filters.go` | "Glint can't find filters in ClickHouse's SQL yet." | 4 |
+| `Config.Query` in `source/clickhouse/query.go` | Fails if it's given parameters, which nothing does yet | 4 |
+| `Read` and `ReadCondition` in `filters/reads.go` | Say that ClickHouse's SQL isn't supported yet | 5 |
 
 `TestClickHouseSaysWhatItCantDoYet` checks the first and last of these, so it goes when they do.
 
-For step 3:
-
-- **Offering ClickHouse in the form:** Postgres and ClickHouse share the form's fields, which start as Postgres's: port 5432, no database, and Require. Choosing ClickHouse has to change them to 8443, `default`, and Verify, and back, without losing what someone typed. The port already follows SSL.
-- **`send` in `client.go` is ready for queries.** It sends the settings that every query needs, tries again with `readonly=2` where it must, and tells ClickHouse's answers from others. Still to add are the row and size limits, quoting large numbers, decimals, and `nan`, and filter values, which are fields named `param_glint_1` in the same form as the SQL.
-- **`ask` is only for Glint's own questions.** It reads the whole answer into memory. `Query` has to read rows one at a time and stop at Glint's limits.
-- **A `refusal` has ClickHouse's message, which can quote the SQL.** `Error()` leaves it out, since errors are logged. For the user, put it in a `source.QueryError`, without "In scope" and what follows.
+- **Filter values** go in the same form as the SQL, as fields named `param_glint_1`.
+- **`clickhousesql.Tokens`** has the exact place of every token, which filters need. `Token.Value` reads a text or a quoted name.
 - **The descriptions of the tools for AI apps are almost at their limit,** which a test checks. New comments in `proto/` have to be short, or replace others.
 - **A browser test's connection needs a name that sorts after "Sample shop",** such as "Shop events". A new chart starts on the first connection, also in other tests.
-- **The release note** becomes `added` once the form offers ClickHouse.
+- **The release note** says that filters and time grains don't work yet. Each step updates it.
 
 ## Decisions
 

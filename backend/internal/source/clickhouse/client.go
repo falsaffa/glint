@@ -27,7 +27,8 @@ const (
 	// maxMetadata is the most Glint reads of an answer to its own questions,
 	// which is far more than the largest schemas need.
 	maxMetadata = 256 << 20
-	maxRefusal  = 64 << 10
+	// maxRefusal is room for an error that repeats the longest SQL a few times.
+	maxRefusal = 1 << 20
 )
 
 // roots are the certificates to trust. Nil means the system's. Only tests
@@ -60,10 +61,14 @@ func (e *refusal) Error() string { return fmt.Sprintf("ClickHouse: code %d", e.c
 
 // ClickHouse's codes for what went wrong.
 const (
+	codeSyntax          = 62
 	codeUnknownDatabase = 81
+	codeTimeout         = 159
 	codeReadonly        = 164
 	codeTooManyQueries  = 202
+	codeIntoOutfile     = 358
 	codeSignIn          = 516
+	codeRequest         = 1000
 )
 
 var (
@@ -91,19 +96,23 @@ func (cfg Config) send(ctx context.Context, sql string, settings url.Values) (*h
 }
 
 func (cfg Config) sendAs(ctx context.Context, readonly, sql string, settings url.Values) (*http.Response, error) {
-	query := url.Values{
-		"readonly": {readonly},
-		"database": {cfg.Database},
-		// The status is then sure: without it, an error can come after the
-		// first rows, as part of a result that looks like it worked.
-		"wait_end_of_query": {"1"},
-		// Hanging up stops the query, rather than only ignoring its result.
-		"cancel_http_readonly_queries_on_client_close": {"1"},
-		"default_format": {"JSONCompact"},
-		"log_comment":    {"glint"},
-	}
+	query := url.Values{}
 	for name, values := range settings {
 		query[name] = values
+	}
+	// These come last, so that nothing a query sets for itself replaces them.
+	for name, value := range map[string]string{
+		"readonly": readonly,
+		"database": cfg.Database,
+		// The status is then sure: without it, an error can come after the
+		// first rows, as part of a result that looks like it worked.
+		"wait_end_of_query": "1",
+		// Hanging up stops the query, rather than only ignoring its result.
+		"cancel_http_readonly_queries_on_client_close": "1",
+		"default_format": "JSONCompact",
+		"log_comment":    "glint",
+	} {
+		query.Set(name, value)
 	}
 	// The SQL goes in the body, since proxies log addresses.
 	var body bytes.Buffer
@@ -160,6 +169,11 @@ var (
 // tidy leaves out what surrounds ClickHouse's message: its code, which comes
 // twice, and its version.
 func tidy(message string) string {
+	// Older versions put it inside an empty result.
+	var result struct{ Exception string }
+	if strings.HasPrefix(message, "{") && json.Unmarshal([]byte(message), &result) == nil && result.Exception != "" {
+		message = result.Exception
+	}
 	return after.ReplaceAllString(before.ReplaceAllString(strings.ToValidUTF8(message, "�"), ""), "")
 }
 

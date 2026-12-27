@@ -483,3 +483,27 @@ test('counts whole characters when locating an error', () => {
   expect(locate("SELECT '🙂', x", 13)).toEqual({ line: 1, column: 13 });
   expect(locate('SELECT 1', 0)).toBeNull();
 });
+
+test('shows a row of totals under the results, without counting it', async () => {
+  const row = (...values: (string | undefined)[]) => ({ values: values.map((text) => ({ text })) });
+  api.runQuery.mockResolvedValue({
+    outcome: {
+      case: 'result',
+      value: {
+        columns: [
+          { name: 'city', type: 'string' },
+          { name: 'n', type: 'uint64' },
+        ],
+        rows: [row('Jeddah', '2'), row('Riyadh', '3')],
+        totals: row('', '5'),
+        truncated: false,
+        durationMs: 5n,
+      },
+    },
+    context: [],
+  });
+  renderPage();
+  await run('SELECT city, count() AS n FROM orders GROUP BY city WITH TOTALS');
+  await screen.findByText('Totals');
+  expect(screen.getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Jeddah2', 'Riyadh3', 'Totals', '5']);
+});

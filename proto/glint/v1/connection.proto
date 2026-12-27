@@ -63,7 +63,6 @@ enum ConnectionKind {
   CONNECTION_KIND_UNSPECIFIED = 0;
   CONNECTION_KIND_POSTGRES = 1;
   CONNECTION_KIND_BIGQUERY = 2;
-  // Can't run queries yet, so don't add one.
   CONNECTION_KIND_CLICKHOUSE = 3;
 }
 

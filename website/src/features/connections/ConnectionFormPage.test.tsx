@@ -292,7 +292,43 @@ test.each([
   expect(await screen.findByText(warning)).toBeTruthy();
 });
 
-test('doesn’t offer ClickHouse until Glint can run its SQL', () => {
+test('adds a ClickHouse connection, which starts with its own port, database, and SSL', async () => {
   renderRoutes([{ path: '*', element: <ConnectionFormPage /> }], '/connections/new');
-  expect(screen.getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value)).toEqual(['postgres', 'bigquery']);
+  const pick = (kind: string) => fireEvent.click(screen.getByRole('radio', { name: kind }));
+  const details = () =>
+    ['Port', 'Database', 'SSL'].map(
+      (name) => screen.getByRole<HTMLInputElement>(name === 'SSL' ? 'combobox' : 'textbox', { name }).value,
+    );
+  const postgres = details();
+  type('Host', 'db.example.com');
+  type('Database', 'shop');
+  pick('ClickHouse');
+  expect(details()).toEqual(['8443', 'default', verify]);
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Host' }).value).toBe('db.example.com');
+  // What someone typed for a kind is there when they come back to it.
+  await choose(screen.getByRole('combobox', { name: 'SSL' }), disable);
+  pick('Postgres');
+  expect(details()).toEqual([postgres[0], 'shop', postgres[2]]);
+  pick('BigQuery');
+  pick('ClickHouse');
+  expect(details()).toEqual(['8123', 'default', disable]);
+
+  type('Name', 'Events');
+  type('Username', 'glint_reader');
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0]).toEqual({
+    input: {
+      name: 'Events',
+      timeZone: 'UTC',
+      kind: ConnectionKind.CLICKHOUSE,
+      host: 'db.example.com',
+      port: 8123,
+      database: 'default',
+      username: 'glint_reader',
+      password: '',
+      sslMode: SslMode.DISABLE,
+      queriesAtOnce: 8,
+    },
+  });
 });

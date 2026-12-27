@@ -57,11 +57,17 @@ type Limits struct {
 	Duration time.Duration
 	Rows     int
 	Bytes    int
+	// Wait is how much longer the database may take to start, such as when it was
+	// asleep. Only ClickHouse uses it.
+	Wait time.Duration
 }
 
 type Result struct {
 	Columns []ResultColumn
 	Rows    [][]*string
+	// Totals is the row that ClickHouse's WITH TOTALS adds apart from the others.
+	// Nil means there is none, or that rows were left out, so it can't be trusted.
+	Totals []*string
 	// Truncated means a limit was reached and rows were left out.
 	Truncated bool
 	Duration  time.Duration

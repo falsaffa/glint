@@ -31,8 +31,7 @@ const (
 	ConnectionKind_CONNECTION_KIND_UNSPECIFIED ConnectionKind = 0
 	ConnectionKind_CONNECTION_KIND_POSTGRES    ConnectionKind = 1
 	ConnectionKind_CONNECTION_KIND_BIGQUERY    ConnectionKind = 2
-	// Can't run queries yet, so don't add one.
-	ConnectionKind_CONNECTION_KIND_CLICKHOUSE ConnectionKind = 3
+	ConnectionKind_CONNECTION_KIND_CLICKHOUSE  ConnectionKind = 3
 )
 
 // Enum value maps for ConnectionKind.

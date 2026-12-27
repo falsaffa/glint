@@ -1,5 +1,5 @@
 ---
-kind: internal
+kind: added
 ---
 
-A spec for connecting to ClickHouse, and its first part: Glint can connect and read the schema, but the form doesn't offer it yet.
+**ClickHouse** is a third kind of database that Glint connects to, beside Postgres and BigQuery: a server of your own from version 24.8, or ClickHouse Cloud. Add one in Settings › Connections with a host, a username, and a password. Its SQL runs as in ClickHouse, including `SETTINGS` at the end, `WITH ROLLUP`, and `WITH TOTALS`, whose row is shown apart under the others. Every type of chart works on it. Filters and time grains don't yet.

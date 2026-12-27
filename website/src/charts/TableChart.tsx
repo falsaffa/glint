@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useChartTheme } from './ChartColorsProvider';
 import { lightestShade, mix, parseColor, readableText, toCss, toHex, withContrast, type Rgb } from './colors';
 import type { TableChartConfig } from './config';
-import { sortRows, type ShadeKey, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell } from './resolve';
+import { sortRows, type ShadeKey, type MatrixCell, type ResolvedMatrix, type ResolvedTable, type TableCell, type TableColumn } from './resolve';
 import { configColor, type ChartTheme } from './theme';
 
 type Sort = ResolvedTable['sort'];
@@ -93,6 +93,7 @@ export function TableChart({ chart }: { chart: ResolvedTable }) {
               </Table.Tr>
             ))}
           </Table.Tbody>
+          {chart.totals && <TotalsRow values={chart.totals} alignments={columns.map((column) => column.align)} />}
         </Table>
       </Box>
       <ShadeKeys keys={chart.shadeKeys} />
@@ -106,6 +107,34 @@ export function TableChart({ chart }: { chart: ResolvedTable }) {
         </Group>
       )}
     </Stack>
+  );
+}
+
+/** The row from ClickHouse's WITH TOTALS, under all the others on every page. */
+export function TotalsRow({ values, alignments }: { values: (string | null)[]; alignments?: TableColumn['align'][] }) {
+  return (
+    <Table.Tfoot>
+      <Table.Tr style={{ borderTop: '2px solid var(--table-border-color)', borderBottom: 'none' }}>
+        <Table.Th colSpan={values.length} scope="rowgroup" pb={0}>
+          <Text c="dimmed" fz="xs" fw={600}>
+            Totals
+          </Text>
+        </Table.Th>
+      </Table.Tr>
+      <Table.Tr>
+        {values.map((value, i) => (
+          <Table.Td key={i} ta={alignments?.[i]} fw={600}>
+            {value === null ? (
+              <Text span c="dimmed" fz="sm">
+                null
+              </Text>
+            ) : (
+              value
+            )}
+          </Table.Td>
+        ))}
+      </Table.Tr>
+    </Table.Tfoot>
   );
 }
 

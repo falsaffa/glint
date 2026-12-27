@@ -19,7 +19,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery, useReducedMotion, type UseSplitterReturnValue } from '@mantine/hooks';
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { chartClient } from '../../api/clients';
@@ -60,7 +60,7 @@ import {
   type QueryFailure,
   type ResultView,
 } from './querySlice';
-import { dialects } from './dialects';
+import { dialectOf } from './dialects';
 import { ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
@@ -333,6 +333,9 @@ export function Workspace({
   const splitter = useRef<UseSplitterReturnValue>(null);
   const abort = useRef<(() => void) | null>(null);
   const tables = connection && schema.connectionId === connection.id ? schema.tables : null;
+  const { kind, database } = connection ?? { kind: 'postgres', database: '' };
+  // The same one each time, since the editor starts over with another.
+  const dialect = useMemo(() => dialectOf(kind, database), [kind, database]);
   // A locked chart's database isn't among those the user can query, but it still runs there as saved.
   const lockedConnection = useAppSelector((state) => (locked ? state.query.connectionId : null));
   const connectionId = connection?.id ?? lockedConnection;
@@ -572,7 +575,7 @@ export function Workspace({
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
-            dialect={dialects[connection?.kind ?? 'postgres']}
+            dialect={dialect}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
