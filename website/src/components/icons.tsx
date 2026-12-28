@@ -102,6 +102,24 @@ export function FolderIcon(props: IconProps) {
   );
 }
 
+/** A folder with a plus in it, for making one. */
+export function NewFolderIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M12 10.25v5.5M9.25 13h5.5" />
+    </Icon>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
 /** Bars with a line across them, for a bar and line chart. */
 export function BarLineChartIcon(props: IconProps) {
   return (

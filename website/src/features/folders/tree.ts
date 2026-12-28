@@ -56,3 +56,16 @@ export function withDescendants(folders: Folder[], id: string): Set<string> {
 }
 
 export const myFolderOf = (folders: Folder[]) => folders.find((folder) => folder.myFolder);
+
+/**
+ * The folder that Browse shows for the one in its address. With none there,
+ * that's My Folder, or for a Viewer, who has none, the first folder they can see.
+ */
+export const browsedFolder = (folders: Folder[], id: string | undefined): Folder | undefined =>
+  id ? folders.find((folder) => folder.id === id) : (myFolderOf(folders) ?? childrenOf(folders, null)[0]);
+
+/** Where something new goes until another folder is chosen: the one suggested, if the user can add to it, or My Folder. */
+export function folderForNew(folders: Folder[], suggested: string | null | undefined): string {
+  const folder = folders.find(({ id }) => id === suggested);
+  return folder && atLeast(folder.access, 'editor') ? folder.id : (myFolderOf(folders)?.id ?? '');
+}

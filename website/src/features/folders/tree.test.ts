@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Folder } from './foldersSlice';
-import { childrenOf, pathTo, withDescendants } from './tree';
+import { browsedFolder, childrenOf, folderForNew, pathTo, withDescendants } from './tree';
 
 const folder = (id: string, name: string, parentId: string | null = null, myFolder = false): Folder => ({
   id,
@@ -36,4 +36,19 @@ test('finds the path down to a folder', () => {
 test('finds a folder and everything inside it', () => {
   expect([...withDescendants(folders, 'f')].sort()).toEqual(['f', 'q', 'q10', 'r']);
   expect([...withDescendants(folders, 'a')]).toEqual(['a']);
+});
+
+test('Browse opens on My Folder, or the first folder for someone without one', () => {
+  expect(browsedFolder(folders, undefined)?.id).toBe('m');
+  expect(browsedFolder(folders, 'r')?.id).toBe('r');
+  expect(browsedFolder(folders, 'gone')).toBeUndefined();
+  expect(browsedFolder([folder('f', 'finance'), folder('a', 'Analytics')], undefined)?.id).toBe('a');
+});
+
+test('suggests a folder for something new only if it can be added to', () => {
+  const some = [...folders, { ...folder('v', 'Viewed'), access: 'viewer' as const }];
+  expect(folderForNew(some, 'r')).toBe('r');
+  for (const other of ['v', 'gone', null, undefined]) {
+    expect(folderForNew(some, other)).toBe('m');
+  }
 });

@@ -20,6 +20,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { identityProviderClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Callout } from '../../components/Callout';
+import { forPasswordManagers } from '../../design/passwordManagers';
 import type { IdentityProvider } from '../../gen/glint/v1/identity_provider_pb';
 import { roleFromProto, roleToProto, type UserRole } from '../session/sessionSlice';
 
@@ -315,6 +316,7 @@ function AddDialog({
             required
           />
           <TextInput
+            {...forPasswordManagers}
             label="Client ID"
             value={clientId}
             onChange={(e) => setClientId(e.currentTarget.value)}
@@ -407,7 +409,7 @@ function EditDialog({
               People&apos;s accounts there are tied to it, so it can&apos;t change. For another one, add a provider.
             </Text>
           </Stack>
-          <TextInput label="Client ID" value={clientId} onChange={(e) => setClientId(e.currentTarget.value)} required />
+          <TextInput {...forPasswordManagers} label="Client ID" value={clientId} onChange={(e) => setClientId(e.currentTarget.value)} required />
           <PasswordInput
             label="Client secret"
             placeholder="Leave it blank to keep the one Glint has"

@@ -111,7 +111,7 @@ beforeEach(() => {
   api.updateChart.mockReset();
 });
 
-function renderPage(path: string) {
+function renderPage(path: Parameters<typeof renderRoutes>[1]) {
   return renderRoutes(
     [
       { path: '/query/:connectionId?', element: <QueryPage /> },
@@ -161,6 +161,20 @@ test('saves a new chart in My Folder, and then shows it as saved', async () => {
   expect(screen.getByText('Oslo')).toBeTruthy();
   expect(api.getChart).not.toHaveBeenCalled();
   expect(api.runQuery).toHaveBeenCalledTimes(1);
+});
+
+test('a chart started from a folder is saved there, even after switching databases', async () => {
+  const { router } = renderPage({ pathname: '/query', state: { folderId: 'f' } });
+  fireEvent.click(await screen.findByRole('combobox', { name: 'Database' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Warehouse' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/query/c2'));
+  fireEvent.change(await screen.findByLabelText('SQL'), { target: { value: 'SELECT city, total FROM t' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+  await screen.findByText('Oslo');
+  await waitFor(async () => expect((await saveButton()).hasAttribute('disabled')).toBe(false));
+  fireEvent.click(await saveButton());
+  const dialog = await screen.findByRole('dialog', { name: 'Save chart' });
+  expect(await within(dialog).findByRole('button', { name: 'Folder: Organization › Finance' })).toBeTruthy();
 });
 
 test('saves a new chart whose results have nothing to draw, as a table', async () => {

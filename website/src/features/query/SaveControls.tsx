@@ -14,7 +14,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
@@ -24,7 +24,7 @@ import { newMetricPath } from '../context/entries';
 import { AddToDocumentDialog } from '../documents/AddToDocumentDialog';
 import { chartFromEditor } from '../documents/fromEditor';
 import { FolderPicker } from '../folders/FolderPicker';
-import { myFolderOf } from '../folders/tree';
+import { folderForNew } from '../folders/tree';
 import { useFolders } from '../folders/useFolders';
 import { useRole } from '../session/useRole';
 import { hasChanges } from './changes';
@@ -242,9 +242,10 @@ export function SaveDialog({ copy, title, connectionId, onClose }: SaveDialogPro
     copy && query.saved ? `${query.name || query.saved.name} (copy)` : query.name,
   );
   const [description, setDescription] = useState(query.description);
-  // Until chosen, Save as… keeps the original's folder, and a new chart goes in My Folder.
+  // Until chosen, Save as… keeps the original's folder, and a new chart goes in the one it was started from, or My Folder.
+  const startedFrom = (useLocation().state as { folderId?: string } | null)?.folderId;
   const [chosen, setChosen] = useState<string | null>(null);
-  const folderId = chosen ?? (copy ? query.saved?.folderId || undefined : undefined) ?? (folders && myFolderOf(folders)?.id) ?? '';
+  const folderId = chosen ?? (folders ? folderForNew(folders, copy ? query.saved?.folderId : startedFrom) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

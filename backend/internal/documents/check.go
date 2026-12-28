@@ -25,8 +25,8 @@ const (
 	// MaxText is how many characters of text a document can hold in all, and
 	// MaxTextBlock how many one block can.
 	MaxText, MaxTextBlock = 100_000, 20_000
-	// MaxCaption is how many characters a chart's or an image's caption can
-	// hold, and MaxDescription an image's description.
+	// MaxCaption is how many characters a chart's, an image's, or a link
+	// card's caption can hold, and MaxDescription an image's description.
 	MaxCaption, MaxDescription = 1_000, images.MaxDescription
 	// MaxTags is how many tags a document can have, and MaxTag how many
 	// characters each can.
@@ -172,6 +172,10 @@ func checkLink(l *glintv1.LinkCard) (Link, error) {
 	case kind != LinkChart && len(l.FixedValues) > 0:
 		return Link{}, invalid("Only a link to a chart has values for filters. Leave them out.")
 	}
+	caption, err := checkCaption(l.Caption)
+	if err != nil {
+		return Link{}, err
+	}
 	// The values are checked against the chart's filters once it's found.
 	var fixed []FixedValue
 	for _, v := range l.FixedValues {
@@ -184,7 +188,7 @@ func checkLink(l *glintv1.LinkCard) (Link, error) {
 		}
 		fixed = append(fixed, FixedValue{FilterID: v.FilterId, Value: data})
 	}
-	return Link{Kind: kind, TargetID: l.TargetId, FixedValues: fixed}, nil
+	return Link{Kind: kind, TargetID: l.TargetId, FixedValues: fixed, Caption: caption}, nil
 }
 
 var alignsFromProto = map[glintv1.TableAlign]string{
@@ -293,7 +297,7 @@ func checkImage(img *glintv1.DocumentImage) (Image, error) {
 	return Image{ID: img.Id, Description: description, Caption: caption}, nil
 }
 
-// checkCaption tidies a chart's or an image's caption.
+// checkCaption tidies a chart's, an image's, or a link card's caption.
 func checkCaption(text string) (string, error) {
 	caption := strings.TrimSpace(text)
 	switch {

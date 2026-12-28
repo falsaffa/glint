@@ -48,6 +48,7 @@ const blocks: Block[] = [
       connectionId: null,
     },
     fixedValues: [],
+    caption: 'For **comparison**.',
   },
 ];
 

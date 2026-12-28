@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { DashboardChartSchema } from '../../gen/glint/v1/dashboard_content_pb';
 import { DocumentSchema } from '../../gen/glint/v1/document_pb';
-import { type DocumentBlock } from '../../gen/glint/v1/document_content_pb';
+import { DocumentBlockSchema, LinkKind, LinkState, type DocumentBlock } from '../../gen/glint/v1/document_content_pb';
 import { FolderAccess } from '../../gen/glint/v1/folder_pb';
 import type { ChartFilter } from '../query/querySlice';
 import {
@@ -300,5 +300,28 @@ test('an image and a wide row are read as they were saved', () => {
         },
       ],
     },
+  ]);
+});
+
+test('a link card’s caption is read as it was saved, whether or not the reader can open what it points to, and saved back', () => {
+  const card = (id: string, state: LinkState, caption: string): DocumentBlock =>
+    create(DocumentBlockSchema, {
+      id,
+      content: {
+        case: 'link',
+        value: { kind: LinkKind.DOCUMENT, targetId: `doc-${id}`, target: { state, name: 'Last year' }, caption },
+      },
+    });
+  const read = fromMessage(
+    create(DocumentSchema, {
+      id: 'd1',
+      blocks: [card('l1', LinkState.OPEN, 'For **comparison**.'), card('l2', LinkState.NO_ACCESS, 'Ask Ada.'), card('l3', LinkState.OPEN, '')],
+    }),
+  );
+  expect(read.blocks.map((b) => (b.kind === 'link' ? b.caption : null))).toEqual(['For **comparison**.', 'Ask Ada.', '']);
+  expect(toInput(read).blocks.map((b) => (b.content.case === 'link' ? b.content.value.caption : null))).toEqual([
+    'For **comparison**.',
+    'Ask Ada.',
+    '',
   ]);
 });

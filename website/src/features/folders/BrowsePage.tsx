@@ -3,7 +3,6 @@ import {
   ActionIcon,
   Anchor,
   Breadcrumbs,
-  Button,
   Card,
   Grid,
   Group,
@@ -13,7 +12,6 @@ import {
   Table,
   Text,
   Title,
-  Tooltip,
   UnstyledButton,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
@@ -27,37 +25,41 @@ import { hasChanges } from '../query/changes';
 import { newChartStarted } from '../query/querySlice';
 import { errorMessage } from '../../api/errors';
 import { chartIconOf } from '../../components/chartIcons';
-import { DashboardIcon, DocumentIcon, FolderIcon } from '../../components/icons';
+import { HeaderIconButton } from '../../components/HeaderIconButton';
+import {
+  DashboardIcon,
+  DocumentIcon,
+  FolderIcon,
+  NewFolderIcon,
+  PlusIcon,
+  ShareIcon,
+} from '../../components/icons';
 import { newMetricPath } from '../context/entries';
 import { BookmarkButton, useBookmark } from '../bookmarks/BookmarkButton';
 import type { BookmarkTarget } from '../bookmarks/bookmarksSlice';
-import { NewDashboardDialog } from '../dashboards/NewDashboardDialog';
-import { NewDocumentDialog } from '../documents/NewDocumentDialog';
 import { DragMoveProvider, mergeDragProps, useDragSource, useDropTarget, type Dragged } from './dragMove';
 import { ConfirmMoveDialog, CreateFolderDialog, DeleteDialog, MoveDialog, NameDialog } from './FolderDialogs';
 import { locationLabel, organizationTop } from './FolderPicker';
 import { atLeast, type Folder } from './foldersSlice';
 import { FolderTree } from './FolderTree';
+import { cannotCreateHere, NewItemMenu } from './NewItemMenu';
 import { previewMove, type AccessChange } from './sharing';
 import { FolderOutline, LoadingStatus, RowsOutline, TreeOutline } from './BrowseOutline';
 import { Row } from './BrowseRow';
 import { ItemShareDialog } from './ItemShareDialog';
 import { SharedWithMe, sharedWithMe } from './SharedWithMe';
 import { ShareDialog } from './ShareDialog';
-import { childrenOf, myFolderOf, pathTo } from './tree';
+import { browsedFolder, childrenOf, pathTo } from './tree';
 import { itemKind, itemPath, useCharts, type ChartRow } from './useCharts';
 import { useFolders } from './useFolders';
 
 type Dialog =
-  | { kind: 'create' | 'create-dashboard' | 'create-document'; location: string }
+  | { kind: 'create'; location: string }
   | { kind: 'rename' | 'move' | 'delete' | 'share'; folder: Folder }
   | { kind: 'rename-chart' | 'move-chart' | 'delete-chart' | 'share-chart'; chart: ChartRow }
   | { kind: 'confirm-move'; item: Dragged; target: string; changes: AccessChange[] };
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-/** Where Browse opens: My Folder, or for a Viewer, who has none, the first folder they can see. */
-const home = (folders: Folder[]) => myFolderOf(folders) ?? childrenOf(folders, null)[0];
 
 /** My Folder, folders shared with the user, and the organization's folders, and what's in them. */
 export function BrowsePage() {
@@ -68,10 +70,7 @@ export function BrowsePage() {
   const [moveError, setMoveError] = useState<string | null>(null);
   // Shared with me has an address of its own beside the folders'.
   const sharedView = folderId === sharedWithMe;
-  const current =
-    items && !sharedView
-      ? (items.find((folder) => folder.id === folderId) ?? (folderId ? undefined : home(items)))
-      : undefined;
+  const current = items && !sharedView ? browsedFolder(items, folderId) : undefined;
   // A folder shown only on the way to others shows nothing else.
   const listed = current && atLeast(current.access, 'viewer') ? current.id : undefined;
   const charts = useCharts(listed);
@@ -213,8 +212,6 @@ export function BrowsePage() {
             }}
           />
         )}
-        {dialog?.kind === 'create-dashboard' && <NewDashboardDialog folderId={dialog.location} onClose={close} />}
-        {dialog?.kind === 'create-document' && <NewDocumentDialog folderId={dialog.location} onClose={close} />}
         {dialog?.kind === 'rename' && (
           <NameDialog
             title={`Rename ${dialog.folder.name}`}
@@ -403,20 +400,8 @@ function FolderView({ folder, folders, charts, loading, loadingSince, onAction }
   const role = useRole();
   const canEdit = atLeast(folder.access, 'editor');
   // Viewers can't create anything anywhere, so New isn't for them. Others are told why it's off.
-  const newButton = (label: string, onClick: () => void, variant?: string) =>
-    role === 'viewer' || pathOnly ? null : (
-      <Tooltip label="You can only view this folder." disabled={canEdit}>
-        {/* A disabled button gets no hover, so this one only looks and acts disabled, to keep its tooltip. */}
-        <Button
-          variant={variant}
-          data-disabled={!canEdit || undefined}
-          aria-disabled={!canEdit || undefined}
-          onClick={(event) => (canEdit ? onClick() : event.preventDefault())}
-        >
-          {label}
-        </Button>
-      </Tooltip>
-    );
+  const showNew = role !== 'viewer' && !pathOnly;
+  const disabledReason = canEdit ? undefined : cannotCreateHere;
   return (
     <Stack>
       {path.length > 1 && (
@@ -437,14 +422,22 @@ function FolderView({ folder, folders, charts, loading, loadingSince, onAction }
             <FolderMenu folder={folder} folders={folders} onAction={onAction} />
           </Group>
           <Group gap="xs">
-          {atLeast(folder.access, 'admin') && (
-            <Button variant="default" onClick={() => onAction({ kind: 'share', folder })}>
-              Share…
-            </Button>
-          )}
-          {newButton('New document', () => onAction({ kind: 'create-document', location: folder.id }), 'default')}
-          {newButton('New dashboard', () => onAction({ kind: 'create-dashboard', location: folder.id }), 'default')}
-          {newButton('New folder', () => onAction({ kind: 'create', location: folder.id }))}
+            {atLeast(folder.access, 'admin') && (
+              <HeaderIconButton label="Share…" icon={ShareIcon} onClick={() => onAction({ kind: 'share', folder })} />
+            )}
+            {showNew && (
+              <>
+                <HeaderIconButton
+                  label="New folder"
+                  icon={NewFolderIcon}
+                  disabledReason={disabledReason}
+                  onClick={() => onAction({ kind: 'create', location: folder.id })}
+                />
+                <NewItemMenu folderId={folder.id}>
+                  <HeaderIconButton primary label="New in this folder" icon={PlusIcon} disabledReason={disabledReason} />
+                </NewItemMenu>
+              </>
+            )}
           </Group>
         </Group>
         <Text size="sm" c="dimmed">

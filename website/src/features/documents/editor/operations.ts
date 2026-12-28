@@ -9,6 +9,7 @@ import {
   type DocumentChart,
   type DocumentImage,
   type Figure,
+  type LinkBlock,
   type RowBlock,
 } from '../documentSlice';
 import type { Side } from '../rows';
@@ -255,6 +256,24 @@ export function changeImage(
     }),
     { typing },
   );
+}
+
+/**
+ * Changes the link card at pos, such as its caption as it's typed, which
+ * groups with the typing around it unless typing is false.
+ */
+export function changeLink(
+  editor: Editor,
+  pos: number,
+  change: Partial<Pick<LinkBlock, 'caption' | 'fixedValues'>>,
+  { typing = true }: { typing?: boolean } = {},
+) {
+  const found = blockAt(editor, pos);
+  if (found?.node.type.name === linkNode) {
+    const link = found.node.attrs.block as LinkBlock;
+    const tr = editor.state.tr.setNodeMarkup(pos, undefined, { block: { ...link, ...change } });
+    editor.view.dispatch(typing ? tr : closeHistory(tr));
+  }
 }
 
 /** Puts a chart beside the one in the row at pos, if the row has room, half and half. */

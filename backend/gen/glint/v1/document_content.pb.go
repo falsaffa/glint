@@ -355,8 +355,8 @@ func (x *DocumentText) GetMarkdown() string {
 	return ""
 }
 
-// DocumentTable is a table in a document, between its text. Its text counts
-// toward the document's 100,000 characters.
+// DocumentTable is a table between a document's text, which counts toward
+// its 100,000 characters.
 type DocumentTable struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the first row is a header, drawn shaded.
@@ -921,7 +921,9 @@ type LinkCard struct {
 	// it's always shown with here, as a document chart's fixed values are.
 	// Readers can't change them. Empty for a caller who can't open the chart,
 	// and then kept as they are when the caller saves.
-	FixedValues   []*DashboardFilterValue `protobuf:"bytes,4,rep,name=fixed_values,json=fixedValues,proto3" json:"fixed_values,omitempty"`
+	FixedValues []*DashboardFilterValue `protobuf:"bytes,4,rep,name=fixed_values,json=fixedValues,proto3" json:"fixed_values,omitempty"`
+	// As a chart's caption.
+	Caption       string `protobuf:"bytes,5,opt,name=caption,proto3" json:"caption,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -982,6 +984,13 @@ func (x *LinkCard) GetFixedValues() []*DashboardFilterValue {
 		return x.FixedValues
 	}
 	return nil
+}
+
+func (x *LinkCard) GetCaption() string {
+	if x != nil {
+		return x.Caption
+	}
+	return ""
 }
 
 // LinkTarget is a link card's item, as the caller may see it.
@@ -1201,12 +1210,13 @@ const file_glint_v1_document_content_proto_rawDesc = "" +
 	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12A\n" +
 	"\ffixed_values\x18\t \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\x12!\n" +
 	"\tcan_query\x18\n" +
-	" \x01(\bB\x04\x90\xb5\x18\x01R\bcanQuery\"\xc6\x01\n" +
+	" \x01(\bB\x04\x90\xb5\x18\x01R\bcanQuery\"\xe0\x01\n" +
 	"\bLinkCard\x12&\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x12.glint.v1.LinkKindR\x04kind\x12\x1b\n" +
 	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x122\n" +
 	"\x06target\x18\x03 \x01(\v2\x14.glint.v1.LinkTargetB\x04\x90\xb5\x18\x01R\x06target\x12A\n" +
-	"\ffixed_values\x18\x04 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\"\xa1\x02\n" +
+	"\ffixed_values\x18\x04 \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\x12\x18\n" +
+	"\acaption\x18\x05 \x01(\tR\acaption\"\xa1\x02\n" +
 	"\n" +
 	"LinkTarget\x12)\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x13.glint.v1.LinkStateR\x05state\x12\x12\n" +

@@ -34,7 +34,7 @@ func heldDocument(blocks []documents.Block) Held {
 		case documents.TableBlock:
 			block.Table = b.Table
 		case documents.LinkBlock:
-			block.Link = documents.Link{Kind: b.Link.Kind, TargetID: b.Link.TargetID}
+			block.Link = documents.Link{Kind: b.Link.Kind, TargetID: b.Link.TargetID, Caption: b.Link.Caption}
 		case documents.RowBlock:
 			block.Row = b.Row
 		}
@@ -138,7 +138,7 @@ func (s *Service) ownCharts(ctx context.Context, blocks []documents.Block) ([]do
 			return nil, err
 		}
 		own := &documents.Chart{
-			ID: uuid.NewString(), Title: chart.Name, Description: chart.Description,
+			ID: uuid.NewString(), Title: chart.Name, Description: chart.Description, Caption: b.Link.Caption,
 			ConnectionID: chart.ConnectionID, SQL: chart.SQL, Config: chart.Config, Filters: chart.Filters,
 		}
 		// The chart may have lost a filter since it was linked.

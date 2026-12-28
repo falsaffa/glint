@@ -128,6 +128,12 @@ async function moveHere(dialog: HTMLElement) {
   fireEvent.click(button);
 }
 
+/** Chooses what to make in the folder being shown. */
+async function chooseNew(what: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'New in this folder' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: what }));
+}
+
 function renderBrowse(path = '/browse') {
   return renderRoutes([{ path: '/browse/:folderId?', element: <BrowsePage /> }], path);
 }
@@ -519,7 +525,7 @@ test('creates a dashboard in the folder being shown, and opens it to edit', asyn
     ],
     '/browse/r',
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'New dashboard' }));
+  await chooseNew('Dashboard');
   const dialog = await screen.findByRole('dialog', { name: 'New dashboard' });
   expect(within(dialog).getByRole('button', { name: 'Location: Organization › Finance › Revenue' })).toBeTruthy();
   fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'Overview' } });
@@ -595,6 +601,19 @@ test('lists My Folder, then folders shared from others’ My Folders, then the o
   expect(screen.queryByRole('button', { name: 'Share…' })).toBeNull();
 });
 
+test('starts a chart from the folder being shown, which the chart remembers', async () => {
+  const { router } = renderRoutes(
+    [
+      { path: '/browse/:folderId?', element: <BrowsePage /> },
+      { path: '/query', element: <p>Query page</p> },
+    ],
+    '/browse/r',
+  );
+  await chooseNew('Chart');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/query'));
+  expect(router.state.location.state).toEqual({ folderId: 'r' });
+});
+
 test('a folder shown on the way to another shows nothing else', async () => {
   folders = [
     wire('f', 'Finance', '', { access: FolderAccess.UNSPECIFIED }),
@@ -616,10 +635,19 @@ test('with Viewer access, nothing can be changed, and New says why', async () =>
   renderBrowse('/browse/f');
   await within(await screen.findByRole('table')).findByRole('link', { name: 'Shares' });
   expect(screen.getByText('You can view what’s in this folder.')).toBeTruthy();
-  const button = screen.getByRole('button', { name: 'New folder' });
-  expect(button.getAttribute('aria-disabled')).toBe('true');
-  fireEvent.click(button);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  for (const name of ['New folder', 'New in this folder']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.mouseEnter(button);
+    expect((await screen.findByRole('tooltip')).textContent).toBe(
+      'You don’t have access to create anything in this folder.',
+    );
+    fireEvent.mouseLeave(button);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+  }
   expect(screen.queryByRole('button', { name: 'Actions for Revenue' })).toBeNull();
   // A chart can still be shared, up to the Viewer access they have.
   fireEvent.click(screen.getByRole('button', { name: 'Actions for Shares' }));
@@ -657,7 +685,7 @@ test('a Viewer with no My Folder opens on the first folder shared with them, wit
   renderRoutes([{ path: '/browse/:folderId?', element: <BrowsePage /> }], '/browse', store);
   expect(await screen.findByRole('heading', { name: 'Finance' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'New folder' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'New dashboard' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New in this folder' })).toBeNull();
 });
 
 test('shares a folder', async () => {
@@ -889,7 +917,7 @@ test('creates a document in the folder being shown, and opens it', async () => {
     ],
     '/browse/r',
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'New document' }));
+  await chooseNew('Document');
   const dialog = await screen.findByRole('dialog', { name: 'New document' });
   expect(within(dialog).getByRole('button', { name: 'Location: Organization › Finance › Revenue' })).toBeTruthy();
   fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: 'Why refunds rose' } });

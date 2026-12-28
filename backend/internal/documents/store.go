@@ -155,6 +155,7 @@ type Link struct {
 	TargetID string `json:"targetId"`
 	// For a chart: the values it's shown with, as a document chart's are.
 	FixedValues []FixedValue `json:"fixedValues,omitempty"`
+	Caption     string       `json:"caption,omitempty"`
 }
 
 // pointsTo is what a link points to, without the values it's shown with.
@@ -249,7 +250,7 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT id, kind, coalesce(markdown, ''), coalesce(height, 0), coalesce(split, 0), wide, coalesce(link_kind, ''),
-			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text, coalesce(link_fixed_values, '[]'), table_content
+			coalesce(link_chart_id, link_dashboard_id, link_document_id)::text, coalesce(link_fixed_values, '[]'), link_caption, table_content
 		FROM document_blocks WHERE document_id = $1 ORDER BY position`, id)
 	if err != nil {
 		return Document{}, err
@@ -261,7 +262,7 @@ func read(ctx context.Context, tx pgx.Tx, id string) (Document, error) {
 			fixed  []byte
 			table  []byte
 		)
-		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Row.Wide, &b.Link.Kind, &target, &fixed, &table); err != nil {
+		if err := row.Scan(&b.ID, &b.Kind, &b.Markdown, &b.Row.Height, &b.Row.Split, &b.Row.Wide, &b.Link.Kind, &target, &fixed, &b.Link.Caption, &table); err != nil {
 			return b, err
 		}
 		if target != nil {
@@ -567,8 +568,9 @@ func writeBody(ctx context.Context, tx pgx.Tx, userID, documentID string, ownBlo
 			}
 			batch.Queue(`
 				INSERT INTO document_blocks (id, document_id, position, kind, link_kind, link_chart_id, link_dashboard_id, link_document_id,
-					link_fixed_values)
-				VALUES ($1, $2, $3, 'link', $4, $5, $6, $7, $8::jsonb)`, id, documentID, i, b.Link.Kind, chartID, dashboardID, docID, fixed)
+					link_fixed_values, link_caption)
+				VALUES ($1, $2, $3, 'link', $4, $5, $6, $7, $8::jsonb, $9)`, id, documentID, i, b.Link.Kind, chartID, dashboardID, docID, fixed,
+				b.Link.Caption)
 		case TableBlock:
 			data, err := json.Marshal(b.Table)
 			if err != nil {

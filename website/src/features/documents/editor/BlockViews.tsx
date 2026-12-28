@@ -27,6 +27,7 @@ import {
   canGoBesideAbove,
   changeChart,
   changeImage,
+  changeLink,
   changeRow,
   duplicateBlock,
   duplicateFigure,
@@ -56,18 +57,22 @@ function focusChartHandle(editor: Editor, figureId: string) {
 
 /**
  * A row or a link card in the editor. Pointing at it, selecting it, or
- * reaching its handle with the keyboard shows the handle: drag it to move the
- * block, or use the arrow keys, and click it for the rest.
+ * reaching its handle with the keyboard shows its tools: Caption, for a link
+ * card, and the handle. Drag the handle to move the block, or use the arrow
+ * keys, and click it for the rest.
  */
 function BlockFrame({
   node,
   editor,
   getPos,
   tools = true,
+  caption,
   children,
 }: Pick<NodeViewProps, 'node' | 'editor' | 'getPos'> & {
   /** False for a row, whose charts each have their own. */
   tools?: boolean;
+  /** Whether it has a caption, which Caption turns on and off. */
+  caption?: { on: boolean; onChange: (on: boolean) => void };
   children: ReactNode;
 }) {
   const block = node.attrs.block as Block;
@@ -103,37 +108,50 @@ function BlockFrame({
       {/* Its tools float over it, as text's do on a dashboard, so the block keeps its size and place. */}
       {tools && (
         <Paper withBorder className="glint-block-tools glint-card" p={2} contentEditable={false}>
-          <Menu position="bottom-start" returnFocus={false}>
-            <Menu.Target>
-              <ActionIcon
-                variant="subtle"
+          <Group gap={2} wrap="nowrap">
+            {caption && (
+              <ToggleIconButton
+                label="Caption"
+                name={`Caption for ${name}`}
+                on={caption.on}
+                onChange={caption.onChange}
+                icon={<CaptionIcon size={14} />}
                 color="gray"
                 size="sm"
-                data-drag-handle
-                draggable
-                aria-label={`Move ${name}`}
-                title="Drag to move, or use the arrow keys. Click for more."
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    move(event.key === 'ArrowUp' ? -1 : 1);
-                  }
-                }}
-              >
-                ⠿
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item onClick={() => move(-1)}>Move up</Menu.Item>
-              <Menu.Item onClick={() => move(1)}>Move down</Menu.Item>
-              <Menu.Item onClick={duplicate}>Duplicate</Menu.Item>
-              <Menu.Divider />
-              <Menu.Item color="red" onClick={remove}>
-                Remove
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+              />
+            )}
+            <Menu position="bottom-start" returnFocus={false}>
+              <Menu.Target>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size="sm"
+                  data-drag-handle
+                  draggable
+                  aria-label={`Move ${name}`}
+                  title="Drag to move, or use the arrow keys. Click for more."
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      move(event.key === 'ArrowUp' ? -1 : 1);
+                    }
+                  }}
+                >
+                  ⠿
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item onClick={() => move(-1)}>Move up</Menu.Item>
+                <Menu.Item onClick={() => move(1)}>Move down</Menu.Item>
+                <Menu.Item onClick={duplicate}>Duplicate</Menu.Item>
+                <Menu.Divider />
+                <Menu.Item color="red" onClick={remove}>
+                  Remove
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Paper>
       )}
       {children}
@@ -472,13 +490,43 @@ export function RowView({ node, editor, getPos }: NodeViewProps) {
 }
 
 export function LinkView({ node, editor, getPos, updateAttributes }: NodeViewProps) {
+  const actions = use(ChartActionsContext);
   const block = node.attrs.block as LinkBlock;
+  /**
+   * Whether its caption was turned on with nothing in it yet, and whether to
+   * write in it at once. A caption with words in it is on anyway.
+   */
+  const [opened, setOpened] = useState<'no' | 'yes' | 'writing'>('no');
+  const captioned = block.caption !== '' || opened !== 'no';
+  const setCaption = (caption: string, options?: { typing: boolean }) => {
+    const pos = getPos();
+    if (typeof pos === 'number') {
+      changeLink(editor, pos, { caption }, options);
+    }
+  };
+  /** On, it's ready to write. Off, its words go, in a step of their own, which Undo brings back. */
+  const turnCaption = (on: boolean) => {
+    if (!on && block.caption !== '') {
+      setCaption('', { typing: false });
+    }
+    setOpened(on ? 'writing' : 'no');
+  };
   return (
-    <BlockFrame node={node} editor={editor} getPos={getPos}>
+    <BlockFrame node={node} editor={editor} getPos={getPos} caption={{ on: captioned, onChange: turnCaption }}>
       <LinkCard
         block={block}
         editing
         onValues={(fixedValues) => updateAttributes({ block: { ...block, fixedValues } })}
+        caption={
+          captioned ? (
+            <CaptionEditor
+              documentId={actions.documentId}
+              caption={block.caption}
+              autoFocus={opened === 'writing'}
+              onChange={(caption) => setCaption(caption)}
+            />
+          ) : null
+        }
       />
     </BlockFrame>
   );

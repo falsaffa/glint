@@ -442,7 +442,7 @@ export default function DocumentEditor({ documentId, blocks, onWritten, actions,
     const slash = linking?.slash ?? null;
     setLinking(null);
     const id = crypto.randomUUID();
-    insertBlock(editor, { kind: 'link', id, target, targetId: item.id, shown, fixedValues: [] }, slash);
+    insertBlock(editor, { kind: 'link', id, target, targetId: item.id, shown, fixedValues: [], caption: '' }, slash);
     return null;
   };
 

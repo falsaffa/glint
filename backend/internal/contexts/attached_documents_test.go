@@ -207,7 +207,11 @@ func TestADocumentsLinksInAnEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := f.saveDocument(f.ada, "Links", linkTo(documents.LinkChart, sales.ID, documents.FixedValue{FilterID: filter.ID, Value: value}), linkTo(documents.LinkDashboard, board.ID))
+	chartCard := linkTo(documents.LinkChart, sales.ID, documents.FixedValue{FilterID: filter.ID, Value: value})
+	chartCard.Link.Caption = "Paid orders **only**."
+	boardCard := linkTo(documents.LinkDashboard, board.ID)
+	boardCard.Link.Caption = "For the whole year."
+	d := f.saveDocument(f.ada, "Links", chartCard, boardCard)
 	in := word("ARR")
 	in.Attachments = []*glintv1.ContextAttachment{copyDocument(d.ID)}
 	e := f.mustCreate(in)
@@ -220,6 +224,13 @@ func TestADocumentsLinksInAnEntry(t *testing.T) {
 	a := f.open(f.ada, e.Id, id)
 	if list := chartsOf(a); len(list) != 1 || list[0].Title != "Sales" || list[0].Sql != salesSQL || len(list[0].Filters) != 1 || len(list[0].FixedValues) != 1 {
 		t.Fatalf("got %v", list)
+	}
+	// Each keeps the caption the document gave it.
+	if got := chartsOf(a)[0].Caption; got != "Paid orders **only**." {
+		t.Errorf("the chart's caption is %q", got)
+	}
+	if got := a.GetDocument().Blocks[1].GetLink().Caption; got != "For the whole year." {
+		t.Errorf("the card's caption is %q", got)
 	}
 	// A card to a dashboard is still only that. Whoever can't open it isn't told its name.
 	link := func(ctx context.Context) *glintv1.LinkTarget {

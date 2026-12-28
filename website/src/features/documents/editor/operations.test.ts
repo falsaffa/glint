@@ -45,6 +45,7 @@ const card = (id: string): Block => ({
     connectionId: null,
   },
   fixedValues: [],
+  caption: '',
 });
 
 const line = (text?: string): JSONContent =>
