@@ -28,8 +28,10 @@ export interface Language {
   tables: string;
   /** A condition a filter can change, for the Filters tab. */
   conditionExample: string;
-  /** A time grain, for the Filters tab, where Glint finds them. */
-  grainExample?: string;
+  /** A time grain, for the Filters tab. */
+  grainExample: string;
+  /** Where filters' conditions are found, for people, with code in backticks. */
+  conditionsFound: string;
   /** For formatting SQL. Each is imported on its own, so others stay out of the bundle. */
   formatter?: DialectOptions;
   /** The schema whose tables a query can name on their own. */
@@ -51,6 +53,8 @@ function counter(kind: SqlKind): Language['countIn'] {
 /** The languages of the databases Glint can connect to, by their connections' kind. */
 const sqlCondition = "WHERE created_at >= '2026-01-01'";
 const sqlGrain = "date_trunc('month', created_at)";
+const sqlConditions =
+  'Glint finds conditions in a `WHERE`, `JOIN … ON`, or `HAVING` that compare a column with a date, text, a number, or true/false. For another filter, add its condition to the SQL.';
 
 export const languages = {
   postgres: {
@@ -59,6 +63,7 @@ export const languages = {
     tables: 'tables',
     conditionExample: sqlCondition,
     grainExample: sqlGrain,
+    conditionsFound: sqlConditions,
     editor: PostgreSQL,
     formatter: postgresql,
     defaultSchema: 'public',
@@ -70,6 +75,7 @@ export const languages = {
     tables: 'tables',
     conditionExample: sqlCondition,
     grainExample: sqlGrain,
+    conditionsFound: sqlConditions,
     editor: GoogleSQL,
     formatter: bigquery,
     hasRecords: true,
@@ -81,6 +87,8 @@ export const languages = {
     tables: 'tables',
     conditionExample: sqlCondition,
     grainExample: 'toStartOfMonth(created_at)',
+    conditionsFound:
+      'Glint finds conditions in a `WHERE`, `PREWHERE`, `JOIN … ON`, or `HAVING` that compare a column with a date, text, a number, or true/false. For another filter, add its condition to the SQL.',
     editor: ClickHouseSQL,
     completion: clickHouseWord,
     formatter: clickhouse,
@@ -92,6 +100,9 @@ export const languages = {
     label: 'Query',
     tables: 'collections',
     conditionExample: '{"$match": {"created_at": {"$gte": {"$date": "2026-01-01T00:00:00Z"}}}}',
+    grainExample: '{"$dateTrunc": {"date": "$created_at", "unit": "month"}}',
+    conditionsFound:
+      'Glint finds conditions in each `$match`, also in `$expr` and in the pipelines of `$lookup`, `$unionWith`, and `$facet`, that compare a field with a date, text, a number, or true/false. For another filter, add its condition to the query.',
     namesWithoutSchema: true,
     countIn: countInPipeline,
   },

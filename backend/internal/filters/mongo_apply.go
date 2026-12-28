@@ -35,7 +35,10 @@ func applyMongo(text string, tables Tables, values []Value, now time.Time, loc *
 	var params []Param
 	for _, u := range uses {
 		if u.kind == Grain {
-			return Applied{}, failf("%s can't change MongoDB's time grains yet.", u.value.filterName())
+			for _, span := range u.target.Conditions {
+				e.exprs[span.Start] = grainArgs(text, q.truncs[span.Start], u.value.Grain)
+			}
+			continue
 		}
 		add := func(p Param) string {
 			p.filter = u.value.filterName()

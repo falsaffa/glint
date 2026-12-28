@@ -117,13 +117,8 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
             {empty
               ? `There’s no ${word} yet. Give it a condition`
               : `Glint didn’t find any conditions to filter. Add one to the ${word}`}
-            , such as <Code>{conditionExample}</Code>, and it shows here.
-            {grainExample && (
-              <>
-                {' '}
-                So does a time grain, such as <Code>{grainExample}</Code>.
-              </>
-            )}
+            , such as <Code>{conditionExample}</Code>, and it shows here. So does a time grain, such as{' '}
+            <Code>{grainExample}</Code>.
           </Text>
         )}
       </Stack>
@@ -139,7 +134,7 @@ function given({ query: { filters } }: RootState): string {
 /** What filters are, and how they work for those who ask. */
 function About({ looking }: { looking: boolean }) {
   const [opened, setOpened] = useState(false);
-  const { word } = useLanguage();
+  const { word, grainExample, conditionsFound } = useLanguage();
   return (
     <Stack gap="xs">
       <Text size="sm">
@@ -174,15 +169,14 @@ function About({ looking }: { looking: boolean }) {
       <Collapse expanded={opened}>
         <List size="sm" c="dimmed" spacing={4} pr="xs">
           <List.Item>
-            Glint finds conditions in a <Code>WHERE</Code>, <Code>JOIN … ON</Code>, or <Code>HAVING</Code> that compare
-            a column with a date, text, a number, or true/false. For another filter, add its condition to the SQL.
+            {conditionsFound.split('`').map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}
           </List.Item>
           <List.Item>
-            Glint also finds the SQL’s time grain: the unit it groups time by, as in{' '}
-            <Code>date_trunc(&apos;month&apos;, created_at)</Code>. It isn’t a condition, but it works the same way,
-            and lets people see the chart by another unit, from second to year.
+            Glint also finds the {word}’s time grain: the unit it groups time by, as in <Code>{grainExample}</Code>. It
+            isn’t a condition, but it works the same way, and lets people see the chart by another unit, from second to
+            year.
           </List.Item>
-          <List.Item>Switch one on, and it shows above the chart, starting with the value in the SQL.</List.Item>
+          <List.Item>Switch one on, and it shows above the chart, starting with the value in the {word}.</List.Item>
           <List.Item>On a dashboard, one dashboard filter can change the filters of several charts.</List.Item>
         </List>
       </Collapse>

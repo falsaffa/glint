@@ -44,6 +44,8 @@ type mongoFound struct {
 	// inExpr has the conditions inside $expr, by where they start. The others
 	// are a field of a query document, from its key to the end of its value.
 	inExpr map[int]bool
+	// truncs are the time grains' $dateTrunc objects, by where they start.
+	truncs map[int]*pipeline.Node
 }
 
 func findMongo(text string, tables Tables, zone string) (Result, *mongoFound) {
@@ -64,7 +66,7 @@ func findMongo(text string, tables Tables, zone string) (Result, *mongoFound) {
 	if uses {
 		return Result{Unreadable: "This query already has " + placeholder + " in it, so Glint can't add filters to it."}, nil
 	}
-	f := &mongoFinder{text: text, tables: tables, zone: zone, found: &mongoFound{root: q.Root, inExpr: map[int]bool{}}, keys: map[string]int{}}
+	f := &mongoFinder{text: text, tables: tables, zone: zone, found: &mongoFound{root: q.Root, inExpr: map[int]bool{}, truncs: map[int]*pipeline.Node{}}, keys: map[string]int{}}
 	start := docState{}
 	if table, ok := f.table(q.Collection); ok {
 		start.table = &table
@@ -107,6 +109,9 @@ type docState struct {
 	// once a stage, such as $group, makes documents of its own.
 	table   *Table
 	changed []string
+	// only are the fields a $project kept, when it named those it keeps. Nil
+	// means every field.
+	only []string
 }
 
 // changes says that a stage makes or changes a field.
@@ -117,6 +122,9 @@ func (d *docState) changes(path string) {
 // fromCollection reports whether a field is still the collection's own.
 func (d docState) fromCollection(path string) bool {
 	if d.table == nil {
+		return false
+	}
+	if d.only != nil && !slices.ContainsFunc(d.only, func(k string) bool { return path == k || strings.HasPrefix(path, k+".") }) {
 		return false
 	}
 	for _, c := range d.changed {
@@ -137,9 +145,17 @@ func (s mongoScope) child(key, place string) mongoScope {
 // pipeline reads each stage's conditions, keeping track of what each stage
 // does to the documents' fields.
 func (f *mongoFinder) pipeline(stages []*pipeline.Node, s mongoScope) {
-	matches := 0
+	matches, made := 0, map[string]int{}
 	for i, stage := range stages {
 		name, body := stage.Fields[0].Key, stage.Fields[0].Value
+		if grainStages[name] {
+			made[name]++
+			place := fmt.Sprintf("%s of stage %d", name, i+1)
+			if s.place != "" {
+				place = s.place + " › " + place
+			}
+			f.grains(body, fmt.Sprintf("%s%s%d", s.key, strings.TrimPrefix(name, "$"), made[name]), place, s.docs)
+		}
 		switch name {
 		case "$match":
 			matches++
@@ -201,11 +217,25 @@ func (f *mongoFinder) pipeline(stages []*pipeline.Node, s mongoScope) {
 				s.docs = docState{}
 			}
 		case "$project":
+			// 1 and true keep a field, and 0 and false leave it out. Anything
+			// else makes it. Naming a field to keep or make leaves out the
+			// rest, but for _id.
+			var kept []string
+			including := false
 			for _, field := range body.Fields {
-				// 1, 0, true, and false keep a field or leave it out. Anything else makes it.
-				if v := field.Value; v.Kind != pipeline.Bool && !(v.Kind == pipeline.Number && (v.Text == "0" || v.Text == "1")) {
+				v := field.Value
+				switch {
+				case v.Kind == pipeline.Bool && v.Text == "true", v.Kind == pipeline.Number && v.Text == "1":
+					kept = append(kept, field.Key)
+					including = including || field.Key != "_id"
+				case v.Kind == pipeline.Bool, v.Kind == pipeline.Number && v.Text == "0":
+				default:
 					s.docs.changes(field.Key)
+					including = true
 				}
+			}
+			if including {
+				s.docs.only = append(append([]string{"_id"}, kept...), s.docs.changed...)
 			}
 		case "$setWindowFields":
 			for _, field := range fieldsOf(body.Get("output")) {

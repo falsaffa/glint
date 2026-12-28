@@ -434,3 +434,109 @@ func TestMongoDBValuesAreSentAsTheFieldsType(t *testing.T) {
 		t.Errorf("a value is in the query: %s", applied.SQL)
 	}
 }
+
+func TestFindingMongoDBTimeGrains(t *testing.T) {
+	trunc := func(unit string, more ...string) string {
+		return `{"$dateTrunc": {"date": "$created_at", "unit": "` + unit + `"` + strings.Join(append([]string{""}, more...), ", ") + `}}`
+	}
+	tests := []struct {
+		name  string
+		query string
+		want  []string
+	}{
+		{
+			name:  "a $group's _id",
+			query: mongo(`{"$group": {"_id": ` + trunc("month") + `, "n": {"$sum": 1}}}`),
+			want:  []string{"$group of stage 1 | created_at | month | " + trunc("month") + " | orders.created_at"},
+		},
+		{
+			name:  "a field of a $group's _id, after a $match's condition",
+			query: mongo(`{"$match": {"status": "paid"}}`, `{"$group": {"_id": {"status": "$status", "at": {"day": `+trunc("day", `"timezone": "Europe/Lisbon"`)+`}}}}`),
+			want: []string{
+				`$match of stage 1 | status | `,
+				"$group of stage 2 | created_at | day | " + trunc("day", `"timezone": "Europe/Lisbon"`) + " | orders.created_at",
+			},
+		},
+		{
+			name:  "$project, $set, and $setWindowFields",
+			query: mongo(`{"$project": {"m": `+trunc("year")+`, "created_at": 1}}`, `{"$set": {"q": `+trunc("quarter")+`}}`, `{"$project": {"m": 1}}`, `{"$setWindowFields": {"partitionBy": `+trunc("hour")+`, "output": {"n": {"$count": {}}}}}`),
+			want: []string{
+				"$project of stage 1 | created_at | year | " + trunc("year") + " | orders.created_at",
+				"$set of stage 2 | created_at | quarter | " + trunc("quarter") + " | orders.created_at",
+				// The $project of stage 3 left it out.
+				"$setWindowFields of stage 4 | created_at | hour | " + trunc("hour") + " | written",
+			},
+		},
+		{
+			name:  "a week is a week when it starts on Monday",
+			query: mongo(`{"$group": {"_id": `+trunc("week")+`}}`, `{"$group": {"_id": `+trunc("week", `"startOfWeek": "Monday"`)+`}}`),
+			want: []string{
+				"$group of stage 1 | created_at | ? | " + trunc("week") + " | orders.created_at",
+				"$group of stage 2 | created_at | week | " + trunc("week", `"startOfWeek": "Monday"`) + " | written",
+			},
+		},
+		{
+			name: "not inside another expression, by bins, or by a unit that isn't written",
+			query: mongo(
+				`{"$group": {"_id": {"$dateToString": {"date": `+trunc("month")+`, "format": "%Y-%m"}}}}`,
+				`{"$group": {"_id": `+trunc("month", `"binSize": 2`)+`}}`,
+				`{"$group": {"_id": {"$dateTrunc": {"date": "$created_at", "unit": "$unit"}}}}`,
+				`{"$group": {"_id": {"$dateTrunc": {"date": "$$NOW", "unit": "day"}}}}`,
+			),
+		},
+		{
+			name:  "nor by two units at once",
+			query: mongo(`{"$group": {"_id": {"m": ` + trunc("month") + `, "d": ` + trunc("day") + `}}}`),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			found := FindMongo(tt.query, webShop, "UTC")
+			if found.Unreadable != "" {
+				t.Fatal(found.Unreadable)
+			}
+			var got []string
+			for _, target := range found.Targets {
+				if target.Kind != Grain {
+					got = append(got, target.Place+" | "+target.Column+" | ")
+					continue
+				}
+				unit := string(target.WrittenGrain)
+				if unit == "" {
+					unit = "?"
+				}
+				from := "written"
+				if target.Source != nil {
+					from = target.Source.Table.Name + "." + target.Source.Column
+				}
+				got = append(got, strings.Join([]string{target.Place, target.Column, unit, target.WrittenSQL, from}, " | "))
+				if len(target.Units) != 8 {
+					t.Errorf("%s: units %v", target.Column, target.Units)
+				}
+			}
+			if strings.Join(got, "\n") != strings.Join(tt.want, "\n") {
+				t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+			}
+		})
+	}
+}
+
+func TestApplyingMongoDBTimeGrains(t *testing.T) {
+	query := mongo(`{"$group": {"_id": {"$dateTrunc": {"date": "$created_at", "unit": "week", "startOfWeek": "monday", "timezone": "Europe/Lisbon"}}, "n": {"$sum": 1}}}`)
+	key := FindMongo(query, webShop, "UTC").Targets[0].Key
+	for unit, want := range map[Unit]string{
+		Month: `{"date": "$created_at", "unit": "month", "timezone": "Europe/Lisbon"}`,
+		Week:  `{"date": "$created_at", "unit": "week", "startOfWeek": "monday", "timezone": "Europe/Lisbon"}`,
+	} {
+		applied, err := Apply(Mongo, query, webShop, []Value{{Targets: []string{key}, Grain: unit}}, now, newYork)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := mongo(`{"$group": {"_id": {"$dateTrunc": ` + want + `}, "n": {"$sum": 1}}}`); applied.SQL != want {
+			t.Errorf("by %s: got\n%s\nwant\n%s", unit, applied.SQL, want)
+		}
+		if len(applied.Params) != 0 {
+			t.Errorf("by %s: %d parameters", unit, len(applied.Params))
+		}
+	}
+}
