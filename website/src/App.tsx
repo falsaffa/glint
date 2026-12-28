@@ -21,6 +21,7 @@ import { fetchChartColors } from './features/session/chartColorsSlice';
 import { fetchCurrentUser } from './features/session/sessionSlice';
 import { Header } from './features/shell/Header';
 import { InvitePage, SetupPage, SignInLinkPage } from './features/session/LinkPages';
+import { SchemaPage } from './features/schema/SchemaPage';
 import { SignInPage, takeReturnPath } from './features/session/SignInPage';
 import { AuthorizePage } from './features/apps/AuthorizePage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -153,6 +154,7 @@ function SignedInApp() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/browse/:folderId?" element={<BrowsePage />} />
+          <Route path="/schema/:connectionId?" element={<SchemaPage />} />
           <Route path="/query/:connectionId?" element={<QueryPage />} />
           <Route path="/charts/:chartId" element={<SavedChartPage />} />
           {/* Links that AI apps give people, to charts that aren't saved. */}

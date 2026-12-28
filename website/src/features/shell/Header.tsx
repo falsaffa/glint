@@ -6,14 +6,16 @@ import { Brand } from '../../design/brand';
 import { BookmarksMenu } from '../bookmarks/BookmarksMenu';
 import { NotificationsMenu } from '../notifications/NotificationsMenu';
 import { SearchBox } from '../search/SearchBox';
-import type { CurrentUser } from '../session/sessionSlice';
+import type { CurrentUser, UserRole } from '../session/sessionSlice';
 import { UserMenu } from '../session/UserMenu';
 import { NewMenu } from './NewMenu';
 
-const pages = [
+const pages: { label: string; path: string; for?: UserRole[] }[] = [
   { label: 'Browse', path: '/browse' },
+  // Viewers can't query a connection, so they have no schemas to see.
+  { label: 'Schema', path: '/schema', for: ['admin', 'editor'] },
   { label: 'Context', path: '/context' },
-  { label: 'Settings', path: '/settings', adminOnly: true },
+  { label: 'Settings', path: '/settings', for: ['admin'] },
 ];
 
 /**
@@ -41,7 +43,7 @@ export function Header({ user }: { user: CurrentUser }) {
             Home
           </UnstyledButton>
           {pages
-            .filter(({ adminOnly }) => !adminOnly || user.role === 'admin')
+            .filter((page) => !page.for || page.for.includes(user.role))
             .map(({ label, path }) => (
               <UnstyledButton
                 key={path}

@@ -73,8 +73,9 @@ test('browses a schema', async () => {
             schema: 'public',
             name: 'customers',
             kind: 'table',
+            foreignKeys: [],
             comment: '',
-            columns: [{ name: 'email', type: 'text', primaryKey: false, comment: '', references: null }],
+            columns: [{ name: 'email', type: 'text', primaryKey: false, comment: '', nullable: true }],
           },
         ]}
       />
@@ -85,13 +86,13 @@ test('browses a schema', async () => {
 });
 
 test('pointing at a ClickHouse table shows its engine, and what its primary key means', async () => {
-  const id = { name: 'id', type: 'UInt64', primaryKey: true, comment: 'From the shop', references: null };
+  const id = { name: 'id', type: 'UInt64', primaryKey: true, comment: 'From the shop', nullable: false };
   render(
     <MantineProvider env="test">
       <SchemaBrowser
         tables={[
-          { id: 't1', schema: 'shop', name: 'orders', kind: 'table', comment: 'Every order', engine: 'ReplacingMergeTree', columns: [id] },
-          { id: 't2', schema: 'public', name: 'people', kind: 'table', comment: '', columns: [{ ...id, name: 'person', comment: '' }] },
+          { id: 't1', schema: 'shop', name: 'orders', kind: 'table', foreignKeys: [], comment: 'Every order', engine: 'ReplacingMergeTree', columns: [id] },
+          { id: 't2', schema: 'public', name: 'people', kind: 'table', foreignKeys: [], comment: '', columns: [{ ...id, name: 'person', comment: '' }] },
         ]}
       />
     </MantineProvider>,
@@ -151,14 +152,14 @@ test('by the database’s title, a quiet icon says when queries are recorded', a
 });
 
 test('searching marks what matches, and opens tables found by a column', async () => {
-  const column = (name: string) => ({ name, type: 'text', primaryKey: false, comment: '', references: null });
+  const column = (name: string) => ({ name, type: 'text', primaryKey: false, comment: '', nullable: true });
   render(
     <MantineProvider env="test">
       <SchemaBrowser
         tables={[
-          { id: 't1', schema: 'public', name: 'orders', kind: 'table', comment: '', columns: [column('total')] },
-          { id: 't2', schema: 'public', name: 'totals', kind: 'view', comment: '', columns: [column('day')] },
-          { id: 't3', schema: 'public', name: 'shops', kind: 'table', comment: '', columns: [column('city')] },
+          { id: 't1', schema: 'public', name: 'orders', kind: 'table', foreignKeys: [], comment: '', columns: [column('total')] },
+          { id: 't2', schema: 'public', name: 'totals', kind: 'view', foreignKeys: [], comment: '', columns: [column('day')] },
+          { id: 't3', schema: 'public', name: 'shops', kind: 'table', foreignKeys: [], comment: '', columns: [column('city')] },
         ]}
       />
     </MantineProvider>,
@@ -184,8 +185,9 @@ test('a search opens at most 10 tables, however many it finds by a column', asyn
     schema: 'public',
     name: `table_${i}`,
     kind: 'table' as const,
+    foreignKeys: [],
     comment: '',
-    columns: [{ name: 'customer_id', type: 'uuid', primaryKey: false, comment: '', references: null }],
+    columns: [{ name: 'customer_id', type: 'uuid', primaryKey: false, comment: '', nullable: true }],
   }));
   render(
     <MantineProvider env="test">

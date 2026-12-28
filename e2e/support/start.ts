@@ -54,6 +54,8 @@ newDatabase('source-oldest', 'glint_e2e_source');
 // `make answers` has a made-up company of its own.
 const sample = new URL(process.env.E2E_SAMPLE ?? 'sample.sql', import.meta.url);
 psql('source-oldest', 'glint_e2e_source', readFileSync(sample, 'utf8'));
+newDatabase('source-oldest', 'glint_e2e_relations');
+psql('source-oldest', 'glint_e2e_relations', readFileSync(new URL('relations.sql', import.meta.url), 'utf8'));
 newClickHouse();
 
 // Kept out of the test results, and shown if Glint stops by itself.

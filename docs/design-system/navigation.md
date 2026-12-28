@@ -9,7 +9,7 @@ The header has three parts, each with its own job: Glint's name on the left, the
 | Part | Holds | Looks |
 |---|---|---|
 | Left | Glint's mark and name, which go home. | The [mark](brand.md), a four-pointed star on a violet tile, beside the name in semibold. It's plain text on the page until it's hovered, when it lifts as a pill, to show it's a link. |
-| Middle | Where you can go: Home, Browse, Context, and Settings for admins, then search, which finds anything in them. | A rounded track, centered on the page. The page you're on sits in it as a solid chip, as the chosen segment of a segmented control does. The others are muted text, and darken on hover. The whole track lifts on hover. |
+| Middle | Where you can go: Home, Browse, Schema for those who can query a database, Context, and Settings for admins, then search, which finds anything in them. | A rounded track, centered on the page. The page you're on sits in it as a solid chip, as the chosen segment of a segmented control does. The others are muted text, and darken on hover. The whole track lifts on hover. |
 | Right | What's yours or what you start: New, then your bookmarks, the bell, and your avatar and its menu. | New is a pill in Glint's color, the one filled button in the header. Bookmarks is a quiet icon, always outlined, since filled means that something is bookmarked. The bell is one too, with a count of what's unread: see [notifications](notifications.md). The avatar is last, at the far edge. |
 
 ## Why
