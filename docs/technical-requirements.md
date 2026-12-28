@@ -5,7 +5,7 @@
 - Single-tenant: each customer runs their own Glint instance with its own Glint database.
 - Should be able to merge into a single container via Docker. With ports for (1) client: 1228, (2) ConnectRPC: 1229, (3) MCP: 1230. The client port also serves the other two, so it's the only one the image exposes, and the only one a deployed Glint needs.
 - API definitions live in `proto/`, and generate both the Go and TypeScript code.
-- Local development secrets come from 1Password, using the 1Password CLI. Secrets are never written to disk or committed.
+- Local development needs Go, Node, and Docker, and no secrets from anyone. The local encryption key is made on the first run and kept on the computer, outside the repo. Secrets are never committed. See [Run without 1Password](specs/20261228080621-run-without-1password.md).
 - Auth:
   - Passkeys built in, and never passwords. Any OpenID Connect provider, such as PocketID, as an option. See [Sign in without PocketID](specs/20261223144432-sign-in-without-pocketid.md).
   - Should support Google auth (postponed; a custom OpenID Connect provider comes first)

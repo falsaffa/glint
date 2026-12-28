@@ -4,11 +4,10 @@ AI-first analytics for small and medium businesses.
 
 ## Run it locally
 
-You need Go, Node, Docker, and the [1Password CLI](https://developer.1password.com/docs/cli/get-started/) with desktop app integration turned on.
+You need Go, Node, and Docker.
 
 ```sh
 make install
-make secrets   # creates a "Glint" vault in 1Password, with the local secrets
 make dev
 ```
 
@@ -16,7 +15,9 @@ The first time, `make dev` prints a setup link. Open it, enter your name and ema
 
 If your local Glint was set up with PocketID, which it no longer uses, run `make sign-in-link email=you@example.com` and open the link to add a passkey.
 
-Run `make secrets` again whenever `dev.env` gains a secret.
+The first `make dev` also makes an encryption key, which protects the passwords of the databases you connect, and says where it's kept. Every clone of Glint on your computer uses it. If you delete it, you have to enter those passwords again.
+
+If your local Glint got its secrets from 1Password, [move it](docs/specs/20261228080621-run-without-1password.md#moving-an-existing-local-glint) before you run `make dev`.
 
 ## Sign in with an identity provider
 

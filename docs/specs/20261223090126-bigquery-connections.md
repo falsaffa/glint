@@ -164,7 +164,7 @@ The schema tables already fit.
 
 ### Testing
 
-`make test` can't reach BigQuery, so the Go tests and the browser tests use a small stand-in for its REST API, `backend/internal/source/bigquery/bigquerytest`. The browser tests point Glint at it with `GLINT_BIGQUERY_TEST_URL`, which only takes an address on the same computer. It proves how Glint behaves, not how Google does. A second set of tests runs against a real project with `make test-bigquery`, and skips itself without a key. Its key comes from 1Password. It covers what only Google can answer: the read-only token, cancelling, the data limit, and errors.
+`make test` can't reach BigQuery, so the Go tests and the browser tests use a small stand-in for its REST API, `backend/internal/source/bigquery/bigquerytest`. The browser tests point Glint at it with `GLINT_BIGQUERY_TEST_URL`, which only takes an address on the same computer. It proves how Glint behaves, not how Google does. A second set of tests runs against a real project with `make test-bigquery`, and skips itself without a key. Its key comes from `GLINT_TEST_BIGQUERY_KEY`. It covers what only Google can answer: the read-only token, cancelling, the data limit, and errors.
 
 ## Build Order
 
@@ -211,4 +211,4 @@ Found while testing, and easy to lose:
 
 - Each query can read up to 100 GB to start. At Google's usual $6.25 per TB, that's at most about 60 cents a query, and the first TB each month is free. It's a limit for each query, not a budget: a dashboard with 20 charts runs 20 queries. BigQuery's own quotas can cap the total.
 - Filters came last, in step 5.
-- Tests against a real project use a key in the Glint vault in 1Password. Their dataset is kept between runs, and tests change nothing else in the project.
+- Tests against a real project use a key that whoever runs them supplies. Their dataset is kept between runs, and tests change nothing else in the project.
