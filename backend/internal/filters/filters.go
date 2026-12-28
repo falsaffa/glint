@@ -19,8 +19,9 @@ import (
 type Dialect string
 
 const (
-	Postgres Dialect = "postgres"
-	BigQuery Dialect = "bigquery"
+	Postgres   Dialect = "postgres"
+	BigQuery   Dialect = "bigquery"
+	ClickHouse Dialect = "clickhouse"
 )
 
 // Kind is what a target's column holds, which says what values a filter on it takes.
@@ -143,11 +144,14 @@ type Target struct {
 	// it's the first date_trunc as written.
 	WrittenSQL string
 	// Conditions are where the conditions are. For a time grain, they're where
-	// its units are.
+	// its units are, or the whole call when the unit is the function's name.
 	Conditions []Span
-	// typ and sure are the column side's type, as in condition.
+	// typ, sure, and wrap are as in condition.
 	typ  source.Type
 	sure bool
+	wrap string
+	// args are as in truncation, one for each of a time grain's Conditions.
+	args []string
 }
 
 type Result struct {
@@ -168,16 +172,31 @@ type Table struct{ Schema, Name string }
 // Tables holds the synced schema's column types, by table and then column, as
 // the schema has them. It is used to tell which columns hold times. It may be
 // nil. BigQuery's tables are also there with their project before the dataset,
-// as in "my-project.shop", since SQL can name them either way.
+// as in "my-project.shop", since SQL can name them either way. For
+// ClickHouse, an entry with a schema and no name says which database SQL means
+// when it names a table on its own.
 type Tables map[Table]map[string]string
+
+// home is that database, or "".
+func (t Tables) home() string {
+	for table := range t {
+		if table.Name == "" {
+			return table.Schema
+		}
+	}
+	return ""
+}
 
 // Warm loads the parser, which takes a moment the first time.
 func Warm() { _, _ = pgquery.Parse("SELECT 1") }
 
 // Find lists the conditions in sql that a filter can change, and its time grains.
 func Find(dialect Dialect, sql string, tables Tables) Result {
-	if dialect == BigQuery {
+	switch dialect {
+	case BigQuery:
 		return findGoogle(sql, tables)
+	case ClickHouse:
+		return findClickHouse(sql, tables)
 	}
 	q, reason := read(sql)
 	if q == nil {

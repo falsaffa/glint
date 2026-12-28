@@ -18,6 +18,7 @@ interface ShownData {
   columns: ChartData['columns'] | null;
   /** Null if there are too many to send. */
   rows: ChartData['rows'] | null;
+  totals?: ChartData['totals'];
   rowCount: number;
   truncated: boolean;
   colors: Parameters<typeof colorsFrom>[0];
@@ -58,7 +59,7 @@ export function readAnswer(result: ToolResult): Answer {
   if (typeof shown !== 'object' || shown === null) {
     return { kind: 'missing', url: webAddress(read?.url) };
   }
-  const { name, columns, rows, truncated, rowCount, colors, url, analysis } = shown;
+  const { name, columns, rows, totals, truncated, rowCount, colors, url, analysis } = shown;
   const config = readConfig(shown.config);
   return {
     kind: 'chart',
@@ -66,7 +67,7 @@ export function readAnswer(result: ToolResult): Answer {
       name,
       url: webAddress(url),
       config,
-      data: rows && { columns: columns ?? [], rows, truncated },
+      data: rows && { columns: columns ?? [], rows, truncated, ...(totals && { totals }) },
       rowCount,
       colors: colorsFrom(colors),
       answers: config.ok ? readAnswers(config.value, [analysis ?? []].flat()) : new Map<string, Analysis>(),

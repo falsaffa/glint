@@ -1208,3 +1208,70 @@ describe('editing help', () => {
     expect(locateSyntaxError(EditorState.create({ doc: '{"a": }', extensions: [json()] }))).not.toBeNull();
   });
 });
+
+describe('what only ClickHouse gives', () => {
+  const line: ChartConfig = { version: 1, type: 'series', x: { column: 'day' }, series: [{ type: 'line', column: 'rate' }] };
+  const types = { day: 'date', rate: 'float64' };
+
+  test('every example draws the same with its names for types', () => {
+    const names: Record<string, string> = {
+      ...{ int2: 'int16', int4: 'int32', int8: 'uint64', float4: 'float32', float8: 'float64', numeric: 'decimal' },
+      ...{ text: 'string', varchar: 'string', bool: 'bool', date: 'date32', timestamp: 'datetime64', timestamptz: 'datetime' },
+    };
+    expect(examples.length).toBeGreaterThan(10);
+    for (const { config, data } of examples) {
+      const columns = data.columns.map(({ name, type }) => ({ name, type: names[type]! }));
+      expect(columns.every(({ type }) => type)).toBe(true);
+      // As text, since a chart also has functions, which are never equal.
+      expect(JSON.stringify(resolveChart(config, { ...data, columns }))).toBe(JSON.stringify(resolveChart(config, data)));
+    }
+  });
+
+  test('times with up to 9 decimals of a second', () => {
+    expect(parseTime('2026-01-02 03:04:05.123456789')).toBe(Date.UTC(2026, 0, 2, 3, 4, 5, 123));
+    expect(parseTime('2026-01-02 03:04:05.1234567890')).toBeNull();
+  });
+
+  test.each([
+    ['nan', 'dividing zero by zero'],
+    ['inf', 'dividing by zero'],
+    ['-inf', 'dividing by zero'],
+  ])('%s says where it comes from, and how to leave it empty', (value, from) => {
+    const data = table(types, ['2026-01-01', '1'], ['2026-01-02', value]);
+    const advice = `"rate" contains "${value}", which comes from ${from}. Divide by nullIf(…, 0) to leave it empty.`;
+    const rate = { column: 'rate' };
+    const configs: ChartConfig[] = [
+      line,
+      { version: 1, type: 'pie', slices: { column: 'day' }, value: rate },
+      { version: 1, type: 'distribution', values: rate },
+      { version: 1, type: 'scatter', x: rate, y: rate },
+      { version: 1, type: 'number', value: rate, over: { column: 'day' } },
+      { version: 1, type: 'treemap', tiles: { column: 'day' }, value: rate },
+    ];
+    for (const config of configs) {
+      expect(resolveError(config, data), config.type).toContain(advice);
+    }
+  });
+
+  test('a row of totals is left out of charts, which say so, and kept apart in tables', () => {
+    const data = { ...table(types, ['2026-01-01', '1'], ['2026-01-02', '2']), totals: ['1970-01-01', '3'] };
+    const chart = resolved(line, data);
+    expect(chart.type === 'series' && chart.series[0]!.points).toHaveLength(2);
+    expect(chart.warnings).toEqual(['This chart leaves out the row from WITH TOTALS.']);
+    expect(resolved(line, table(types, ['2026-01-01', '1'])).warnings).toEqual([]);
+
+    const columns = [{ column: 'rate', format: { type: 'currency' as const, currency: 'USD' } }, { column: 'day' }];
+    const shown = resolveChart({ version: 1, type: 'table', columns }, data);
+    expect(shown.ok && shown.value.type === 'table' && [shown.value.rows.length, shown.value.totals, shown.value.warnings]).toEqual([
+      2,
+      ['$3.00', '1970-01-01'],
+      [],
+    ]);
+  });
+
+  test('text that holds numbers isn’t sent to a cast that would round it', () => {
+    const config: ChartConfig = { version: 1, type: 'distribution', values: { column: 'a' }, bins: { count: 2 } };
+    expect(resolveError(config, table({ a: 'string' }, ['1.5']))).toMatch(/turn them into numbers in the SQL\.$/);
+    expect(resolveError(config, table({ a: 'text' }, ['1.5']))).toMatch(/such as with a::numeric\.$/);
+  });
+});

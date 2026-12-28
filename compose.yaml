@@ -70,6 +70,58 @@ services:
     tmpfs: ["/data"]
     healthcheck: *images-healthcheck
 
+  # Stand in for a customer's ClickHouse, on the oldest supported version and on
+  # the newest with long-term support. As with source-oldest, a new version gets a
+  # new name and port. They hold only throwaway test data.
+  clickhouse-24-8:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    profiles: [test]
+    environment: &clickhouse-environment
+      CLICKHOUSE_USER: glint
+      CLICKHOUSE_PASSWORD: test
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports: ["127.0.0.1:1244:8123"]
+    tmpfs: ["/var/lib/clickhouse"]
+    mem_limit: 2g
+    configs: &clickhouse-configs
+      - source: clickhouse-test
+        target: /etc/clickhouse-server/config.d/glint-test.xml
+    healthcheck: &clickhouse-healthcheck
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8123/ping"]
+      interval: 1s
+      retries: 60
+
+  clickhouse-26-8:
+    image: clickhouse/clickhouse-server:26.8-alpine
+    profiles: [test]
+    environment: *clickhouse-environment
+    ports: ["127.0.0.1:1245:8123"]
+    tmpfs: ["/var/lib/clickhouse"]
+    mem_limit: 2g
+    configs: *clickhouse-configs
+    healthcheck: *clickhouse-healthcheck
+
+configs:
+  # Without the logs that ClickHouse keeps about itself, which would fill the
+  # memory that the tests' data is in.
+  clickhouse-test:
+    content: |
+      <clickhouse>
+        <asynchronous_metric_log remove="1"/>
+        <background_schedule_pool_log remove="1"/>
+        <error_log remove="1"/>
+        <latency_log remove="1"/>
+        <metric_log remove="1"/>
+        <part_log remove="1"/>
+        <processors_profile_log remove="1"/>
+        <query_log remove="1"/>
+        <query_metric_log remove="1"/>
+        <query_thread_log remove="1"/>
+        <query_views_log remove="1"/>
+        <text_log remove="1"/>
+        <trace_log remove="1"/>
+      </clickhouse>
+
 volumes:
   postgres:
   images:

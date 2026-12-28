@@ -1,6 +1,7 @@
 package filters
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -10,9 +11,11 @@ import (
 
 	pgquery "github.com/wasilibs/go-pgquery"
 
+	"github.com/falsaffa/glint/backend/internal/clickhousesql"
 	"github.com/falsaffa/glint/backend/internal/googlesql"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 )
 
 // Value is what to use in place of what some targets' SQL says. It holds one
@@ -83,8 +86,21 @@ type Unsure struct {
 	// Params are the parameters that need the type, counted from 0.
 	Params []int
 	Tests  []TypeTest
-	// Failure is what to say when none of them would run.
+	// Ask is SQL that ClickHouse refuses with the column's type, instead of Tests.
+	Ask string
+	// Failure is what to say when the type isn't found.
 	Failure error
+	// what says which filter and column it is, for Not.
+	what [3]string
+}
+
+// Not is the error for a column that ClickHouse says holds typ, which isn't a
+// date or time. It can be "" when ClickHouse didn't say.
+func (u Unsure) Not(typ string) error {
+	if typ == "" {
+		return u.Failure
+	}
+	return failf("%s can't be used, because %s holds %s in the %s, which isn't a date or time.", u.what[0], u.what[1], typ, u.what[2])
 }
 
 // TypeTest is SQL that's valid only if a column is of a type. It isn't for running.
@@ -95,7 +111,7 @@ type TypeTest struct {
 
 // Param is one value for a parameter, worked out for one run.
 type Param struct {
-	// Type is what to send it as, for BigQuery. It's Unknown for Postgres, and
+	// Type is what to send it as. It's Unknown for Postgres, which says, and
 	// for the parameters in Unsure.
 	Type source.Type
 	kind paramKind
@@ -201,8 +217,12 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 				if !ok {
 					return Applied{}, failf("%s can't show %s by %s on this kind of database.", v.filterName(), t.Column, v.Grain)
 				}
-				for _, unit := range t.Conditions {
-					replacements = append(replacements, replacement{span: unit, text: word})
+				for i, unit := range t.Conditions {
+					text := word
+					if args := t.args[i]; args != "" {
+						text = startOf[v.Grain] + args + ")"
+					}
+					replacements = append(replacements, replacement{span: unit, text: text})
 				}
 				continue
 			}
@@ -210,52 +230,60 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 			// add makes p the next parameter, and gives its placeholder.
 			add := func(p Param) string {
 				p.filter = v.filterName()
-				if dialect == BigQuery {
+				switch dialect {
+				case BigQuery:
 					p.Type = typeFor(p, t)
+				case ClickHouse:
+					p.Type = clickHouseTypeFor(p, t)
 				}
 				params = append(params, p)
 				return dialect.placeholder(len(params))
 			}
 			before := len(params)
 			var parts []string
+			column := t.Column
+			if t.wrap != "" {
+				column = t.wrap + "(" + column + ")"
+			}
 			switch {
 			case !hasKind:
 				// Any: no condition.
 			case kind == Text && v.Text.Negated:
-				parts = append(parts, fmt.Sprintf(dialect.noneOf(), t.Column, add(Param{kind: textList, list: v.Text.Values})))
+				parts = append(parts, fmt.Sprintf(dialect.noneOf(), column, add(Param{kind: textList, list: v.Text.Values})))
 			case kind == Text:
-				parts = append(parts, fmt.Sprintf(dialect.anyOf(), t.Column, add(Param{kind: textList, list: v.Text.Values})))
+				parts = append(parts, fmt.Sprintf(dialect.anyOf(), column, add(Param{kind: textList, list: v.Text.Values})))
 			case kind == Number && v.Number.equals():
-				parts = append(parts, fmt.Sprintf("%s = %s", t.Column, add(Param{kind: number, number: v.Number.From.Value})))
+				parts = append(parts, fmt.Sprintf("%s = %s", column, add(Param{kind: number, number: v.Number.From.Value})))
 			case kind == Number:
 				if b := v.Number.From; b != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", t.Column, map[bool]string{true: ">=", false: ">"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
+					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: ">=", false: ">"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
 				}
 				if b := v.Number.To; b != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", t.Column, map[bool]string{true: "<=", false: "<"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
+					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: "<=", false: "<"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
 				}
 			case kind == Boolean:
 				p := add(Param{kind: boolean, boolean: v.Bool.Value})
 				if v.Bool.OrEmpty {
-					parts = append(parts, fmt.Sprintf("(%s = %s OR %s IS NULL)", t.Column, p, t.Column))
+					parts = append(parts, fmt.Sprintf("(%s = %s OR %s IS NULL)", column, p, column))
 				} else {
-					parts = append(parts, fmt.Sprintf("%s = %s", t.Column, p))
+					parts = append(parts, fmt.Sprintf("%s = %s", column, p))
 				}
 			default:
 				if from != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", t.Column, map[bool]string{true: ">=", false: ">"}[from.inclusive], add(from.param)))
+					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: ">=", false: ">"}[from.inclusive], add(from.param)))
 				}
 				if to != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", t.Column, map[bool]string{true: "<=", false: "<"}[to.inclusive], add(to.param)))
+					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: "<=", false: "<"}[to.inclusive], add(to.param)))
 				}
 			}
 			text := "TRUE"
 			if len(parts) > 0 {
 				text = "(" + strings.Join(parts, " AND ") + ")"
 			}
-			if dialect == BigQuery {
-				if u, ok := unsureOf(sql, t, params, before); ok {
+			if dialect != Postgres {
+				if u, ok := unsureOf(dialect, sql, t, params, before); ok {
 					u.Failure = failf("%s can't be used, because Glint couldn't tell what kind of date or time %s holds in the %s.", v.filterName(), t.Column, t.Place)
+					u.what = [3]string{v.filterName(), t.Column, t.Place}
 					unsure = append(unsure, u)
 				}
 			}
@@ -281,32 +309,45 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 
 // placeholder is how SQL refers to its nth parameter, counted from 1.
 func (d Dialect) placeholder(n int) string {
-	if d == BigQuery {
+	switch d {
+	case BigQuery:
 		return "@" + bigquery.ParamName(n)
+	case ClickHouse:
+		return clickhouse.Placeholder(n)
 	}
 	return fmt.Sprintf("$%d", n)
 }
 
 // anyOf is the condition that a column has one of a list's values.
 func (d Dialect) anyOf() string {
-	if d == BigQuery {
+	switch d {
+	case BigQuery:
 		return "%s IN UNNEST(%s)"
+	case ClickHouse:
+		return "%s IN %s"
 	}
 	return "%s = ANY(%s)"
 }
 
 // noneOf is the condition that a column has none of a list's values.
 func (d Dialect) noneOf() string {
-	if d == BigQuery {
+	switch d {
+	case BigQuery:
 		return "%s NOT IN UNNEST(%s)"
+	case ClickHouse:
+		return "%s NOT IN %s"
 	}
 	return "%s <> ALL(%s)"
 }
 
 // reads reports whether sql can still be read.
 func (d Dialect) reads(sql string) bool {
-	if d == BigQuery {
+	switch d {
+	case BigQuery:
 		_, err := googlesql.Parse(sql)
+		return err == nil
+	case ClickHouse:
+		_, err := clickhousesql.Read(clickhouse.WithTypes(sql, func(int) string { return "String" }))
 		return err == nil
 	}
 	_, err := pgquery.Parse(sql)
@@ -340,9 +381,26 @@ func typeFor(p Param, t Target) source.Type {
 	return t.typ
 }
 
+// clickHouseTypeFor is typeFor for ClickHouse, which compares any two kinds of
+// time without a word, so Glint never guesses which one a column holds.
+func clickHouseTypeFor(p Param, t Target) source.Type {
+	switch p.kind {
+	case textList:
+		if t.typ == source.UUID {
+			return source.UUID
+		}
+		return source.Text
+	case boolean:
+		return source.Bool
+	case number:
+		return cmp.Or(t.typ, source.Number)
+	}
+	return t.typ
+}
+
 // unsureOf says how to find a target's type if any of its parameters, which
 // start at first, still needs it.
-func unsureOf(sql string, t Target, params []Param, first int) (Unsure, bool) {
+func unsureOf(dialect Dialect, sql string, t Target, params []Param, first int) (Unsure, bool) {
 	var u Unsure
 	for i := first; i < len(params); i++ {
 		if params[i].Type == source.Unknown {
@@ -353,6 +411,12 @@ func unsureOf(sql string, t Target, params []Param, first int) (Unsure, bool) {
 		return u, false
 	}
 	at := t.Conditions[0]
+	if dialect == ClickHouse {
+		// lower never takes a list, so ClickHouse says what it got, such as
+		// Array(DateTime), without running anything.
+		u.Ask = sql[:at.Start] + "(lower([" + t.Column + "]) = '')" + sql[at.End:]
+		return u, true
+	}
 	for _, test := range []struct {
 		typ       source.Type
 		condition string
@@ -639,7 +703,7 @@ func (p Param) formatNumber(typ source.Type, v string) (string, error) {
 			}
 			return "", failf("%s needs a whole number in its column's range, and “%s” isn't one.", p.filter, v)
 		}
-	case typ == source.Decimal:
+	case typ == source.Decimal, typ == source.Float32, typ == source.Float64, typ == source.Number:
 		if !decimal.MatchString(v) {
 			return "", failf("%s needs a number, and “%s” isn't one.", p.filter, v)
 		}

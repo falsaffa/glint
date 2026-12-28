@@ -23,6 +23,7 @@ import {
   type Kind,
 } from '../filters/value';
 import type { ChartFilter, QueryResult } from '../query/querySlice';
+import { readResult } from '../query/result';
 import { accessFromProto, type Access } from '../folders/foldersSlice';
 import { arrange, floatUp, placeAt, placeAtBottom, type GridBox, type Place, type Placed } from './layout';
 
@@ -377,17 +378,7 @@ type Answer =
 /** What a chart shows for the server's answer to its query. */
 export function toRun(outcome: Answer, ranAt?: Timestamp): ChartRun {
   if (outcome.case === 'result') {
-    const { columns, rows, truncated, durationMs } = outcome.value;
-    return {
-      kind: 'result',
-      result: {
-        columns: columns.map(({ name, type }) => ({ name, type })),
-        rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
-        truncated,
-        durationMs: Number(durationMs),
-      },
-      ranAt: ranAt && timestampMs(ranAt),
-    };
+    return { kind: 'result', result: readResult(outcome.value), ranAt: ranAt && timestampMs(ranAt) };
   }
   if (outcome.case === 'error') {
     return { kind: 'failure', message: outcome.value.message };

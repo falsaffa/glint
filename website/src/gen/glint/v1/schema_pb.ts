@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/schema.proto.
  */
 export const file_glint_v1_schema: GenFile = /*@__PURE__*/
-  fileDesc("ChVnbGludC92MS9zY2hlbWEucHJvdG8SCGdsaW50LnYxIrQBCgVUYWJsZRIKCgJpZBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEbmFtZRgDIAEoCRIhCgRraW5kGAQgASgOMhMuZ2xpbnQudjEuVGFibGVLaW5kEg8KB2NvbW1lbnQYBSABKAkSIQoHY29sdW1ucxgGIAMoCzIQLmdsaW50LnYxLkNvbHVtbhIqCgxmb3JlaWduX2tleXMYByADKAsyFC5nbGludC52MS5Gb3JlaWduS2V5IlwKBkNvbHVtbhIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSEwoLcHJpbWFyeV9rZXkYBCABKAgSDwoHY29tbWVudBgFIAEoCSJwCgpGb3JlaWduS2V5EgwKBG5hbWUYASABKAkSDwoHY29sdW1ucxgCIAMoCRIVCg10YXJnZXRfc2NoZW1hGAMgASgJEhQKDHRhcmdldF90YWJsZRgEIAEoCRIWCg50YXJnZXRfY29sdW1ucxgFIAMoCSJNChBHZXRTY2hlbWFSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSDgoGdGFibGVzGAIgAygJEhIKCm5hbWVzX29ubHkYAyABKAgiYAoRR2V0U2NoZW1hUmVzcG9uc2USHwoGdGFibGVzGAEgAygLMg8uZ2xpbnQudjEuVGFibGUSKgoHY29udGV4dBgCIAMoCzIZLmdsaW50LnYxLkNvbnRleHRGb3JUYWJsZSIqChFTeW5jU2NoZW1hUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJIhQKElN5bmNTY2hlbWFSZXNwb25zZSqSAQoJVGFibGVLaW5kEhoKFlRBQkxFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBUQUJMRV9LSU5EX1RBQkxFEAESEwoPVEFCTEVfS0lORF9WSUVXEAISIAocVEFCTEVfS0lORF9NQVRFUklBTElaRURfVklFVxADEhwKGFRBQkxFX0tJTkRfRk9SRUlHTl9UQUJMRRAEMq4BCg1TY2hlbWFTZXJ2aWNlEkwKCUdldFNjaGVtYRIaLmdsaW50LnYxLkdldFNjaGVtYVJlcXVlc3QaGy5nbGludC52MS5HZXRTY2hlbWFSZXNwb25zZSIGirUYAggBEk8KClN5bmNTY2hlbWESGy5nbGludC52MS5TeW5jU2NoZW1hUmVxdWVzdBocLmdsaW50LnYxLlN5bmNTY2hlbWFSZXNwb25zZSIGirUYAggCQjhaNmdpdGh1Yi5jb20vZmFsc2FmZmEvZ2xpbnQvYmFja2VuZC9nZW4vZ2xpbnQvdjE7Z2xpbnR2MWIGcHJvdG8z", [file_glint_v1_context, file_glint_v1_mcp]);
+  fileDesc("ChVnbGludC92MS9zY2hlbWEucHJvdG8SCGdsaW50LnYxIsQBCgVUYWJsZRIKCgJpZBgBIAEoCRIOCgZzY2hlbWEYAiABKAkSDAoEbmFtZRgDIAEoCRIhCgRraW5kGAQgASgOMhMuZ2xpbnQudjEuVGFibGVLaW5kEg8KB2NvbW1lbnQYBSABKAkSIQoHY29sdW1ucxgGIAMoCzIQLmdsaW50LnYxLkNvbHVtbhIqCgxmb3JlaWduX2tleXMYByADKAsyFC5nbGludC52MS5Gb3JlaWduS2V5Eg4KBmVuZ2luZRgIIAEoCSJcCgZDb2x1bW4SDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEhAKCG51bGxhYmxlGAMgASgIEhMKC3ByaW1hcnlfa2V5GAQgASgIEg8KB2NvbW1lbnQYBSABKAkicAoKRm9yZWlnbktleRIMCgRuYW1lGAEgASgJEg8KB2NvbHVtbnMYAiADKAkSFQoNdGFyZ2V0X3NjaGVtYRgDIAEoCRIUCgx0YXJnZXRfdGFibGUYBCABKAkSFgoOdGFyZ2V0X2NvbHVtbnMYBSADKAkiTQoQR2V0U2NoZW1hUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEg4KBnRhYmxlcxgCIAMoCRISCgpuYW1lc19vbmx5GAMgASgIInMKEUdldFNjaGVtYVJlc3BvbnNlEh8KBnRhYmxlcxgBIAMoCzIPLmdsaW50LnYxLlRhYmxlEioKB2NvbnRleHQYAiADKAsyGS5nbGludC52MS5Db250ZXh0Rm9yVGFibGUSEQoJc3FsX25vdGVzGAMgASgJIioKEVN5bmNTY2hlbWFSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkiFAoSU3luY1NjaGVtYVJlc3BvbnNlKpIBCglUYWJsZUtpbmQSGgoWVEFCTEVfS0lORF9VTlNQRUNJRklFRBAAEhQKEFRBQkxFX0tJTkRfVEFCTEUQARITCg9UQUJMRV9LSU5EX1ZJRVcQAhIgChxUQUJMRV9LSU5EX01BVEVSSUFMSVpFRF9WSUVXEAMSHAoYVEFCTEVfS0lORF9GT1JFSUdOX1RBQkxFEAQyrgEKDVNjaGVtYVNlcnZpY2USTAoJR2V0U2NoZW1hEhouZ2xpbnQudjEuR2V0U2NoZW1hUmVxdWVzdBobLmdsaW50LnYxLkdldFNjaGVtYVJlc3BvbnNlIgaKtRgCCAESTwoKU3luY1NjaGVtYRIbLmdsaW50LnYxLlN5bmNTY2hlbWFSZXF1ZXN0GhwuZ2xpbnQudjEuU3luY1NjaGVtYVJlc3BvbnNlIgaKtRgCCAJCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_context, file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.Table
@@ -53,6 +53,14 @@ export type Table = Message<"glint.v1.Table"> & {
    * @generated from field: repeated glint.v1.ForeignKey foreign_keys = 7;
    */
   foreignKeys: ForeignKey[];
+
+  /**
+   * How a ClickHouse table stores its rows, such as MergeTree. With some, a row
+   * can be there more than once. Empty for other databases.
+   *
+   * @generated from field: string engine = 8;
+   */
+  engine: string;
 };
 
 /**
@@ -82,6 +90,8 @@ export type Column = Message<"glint.v1.Column"> & {
   nullable: boolean;
 
   /**
+   * In ClickHouse, rows can share one.
+   *
    * @generated from field: bool primary_key = 4;
    */
   primaryKey: boolean;
@@ -185,6 +195,13 @@ export type GetSchemaResponse = Message<"glint.v1.GetSchemaResponse"> & {
    * @generated from field: repeated glint.v1.ContextForTable context = 2;
    */
   context: ContextForTable[];
+
+  /**
+   * For AI apps, what's easy to get wrong in this kind of database's SQL.
+   *
+   * @generated from field: string sql_notes = 3;
+   */
+  sqlNotes: string;
 };
 
 /**

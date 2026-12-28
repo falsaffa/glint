@@ -1,6 +1,7 @@
 import { Group, Pagination, ScrollArea, Stack, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 
+import { TotalsRow } from '../../charts/TableChart';
 import { CutOffWarning } from './CutOffWarning';
 import type { QueryResult } from './querySlice';
 
@@ -9,7 +10,7 @@ const pageSize = 100;
 /** Shows query results in pages. It fills the height of its parent. */
 export function ResultsTable({ result }: { result: QueryResult }) {
   const [page, setPage] = useState(1);
-  const { columns, rows, truncated } = result;
+  const { columns, rows, totals, truncated } = result;
   const first = (page - 1) * pageSize;
 
   return (
@@ -49,6 +50,7 @@ export function ResultsTable({ result }: { result: QueryResult }) {
                 </Table.Tr>
               ))}
             </Table.Tbody>
+            {totals && <TotalsRow values={totals} />}
           </Table>
         </ScrollArea>
       )}

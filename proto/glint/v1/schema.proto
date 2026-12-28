@@ -37,12 +37,16 @@ message Table {
   string comment = 5;
   repeated Column columns = 6;
   repeated ForeignKey foreign_keys = 7;
+  // How a ClickHouse table stores its rows, such as MergeTree. With some, a row
+  // can be there more than once. Empty for other databases.
+  string engine = 8;
 }
 
 message Column {
   string name = 1;
   string type = 2;
   bool nullable = 3;
+  // In ClickHouse, rows can share one.
   bool primary_key = 4;
   string comment = 5;
 }
@@ -70,6 +74,8 @@ message GetSchemaResponse {
   // For AI apps, the organization's notes and segments for these tables. It
   // needs their columns, so it's left out with names_only.
   repeated ContextForTable context = 2;
+  // For AI apps, what's easy to get wrong in this kind of database's SQL.
+  string sql_notes = 3;
 }
 
 message SyncSchemaRequest {

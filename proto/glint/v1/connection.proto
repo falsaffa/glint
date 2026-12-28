@@ -57,17 +57,19 @@ service ConnectionService {
 }
 
 // ConnectionKind is what a connection is to, which also says what SQL it takes:
-// PostgreSQL's, or GoogleSQL for BigQuery.
+// PostgreSQL's, GoogleSQL for BigQuery, or ClickHouse's.
 enum ConnectionKind {
   // Means Postgres in an input.
   CONNECTION_KIND_UNSPECIFIED = 0;
   CONNECTION_KIND_POSTGRES = 1;
   CONNECTION_KIND_BIGQUERY = 2;
+  CONNECTION_KIND_CLICKHOUSE = 3;
 }
 
 // SslMode is how Glint uses SSL with a Postgres server. In every mode but
 // VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
-// server that asks for the password itself.
+// server that asks for the password itself. ClickHouse always gets the password,
+// so it takes only VERIFY_FULL and DISABLE.
 enum SslMode {
   SSL_MODE_UNSPECIFIED = 0;
   // Never uses SSL.
@@ -91,7 +93,7 @@ enum SyncState {
 message Connection {
   string id = 1;
   string name = 2;
-  // host, port, database, username, and ssl_mode are only for Postgres.
+  // host, port, database, username, and ssl_mode are for Postgres and ClickHouse.
   string host = 3;
   uint32 port = 4;
   string database = 5;
@@ -108,7 +110,7 @@ message Connection {
   ConnectionKind kind = 12;
   // Set for BigQuery.
   BigQueryDetails bigquery = 13;
-  // The most queries Glint runs at once on a Postgres database.
+  // The most queries Glint runs at once. Zero for BigQuery, which has no limit.
   uint32 queries_at_once = 14;
 }
 
@@ -128,25 +130,25 @@ message BigQueryInput {
   // keep the stored one.
   string service_account_key = 2;
   // The most data one query can read, in bytes, and at least 10485760. Zero
-  // means no limit. Unset means 107374182400, which is 100 GB. BigQuery charges
-  // for what queries read.
+  // means no limit. Unset means 100 GB. BigQuery charges for what queries read.
   optional int64 max_query_bytes = 3;
 }
 
 message ConnectionInput {
   string name = 1;
-  // host, port, database, username, password, and ssl_mode are only for Postgres.
+  // host, port, database, username, password, and ssl_mode aren't for BigQuery.
   string host = 2;
+  // ClickHouse's is for HTTP, usually 8443.
   uint32 port = 3;
   string database = 4;
   string username = 5;
   // When editing, leave empty to keep the stored password. That isn't allowed
   // if the host, port, or SSL mode changes.
   string password = 6;
-  // Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
-  // where SSL_MODE_PREFER goes without if the server doesn't offer it.
-  // SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
-  // one that works with a server that asks for the password itself, not a hash.
+  // For ClickHouse, use SSL_MODE_VERIFY_FULL. For Postgres, SSL_MODE_REQUIRE,
+  // unless the user chooses another. SSL_MODE_PREFER goes without SSL if the
+  // server doesn't offer it. SSL_MODE_VERIFY_FULL also checks the server's
+  // certificate, and only it works if the server asks for the password itself.
   SslMode ssl_mode = 7;
   // An IANA time zone. Empty means UTC.
   string time_zone = 8;
@@ -154,7 +156,7 @@ message ConnectionInput {
   ConnectionKind kind = 9;
   // For BigQuery.
   BigQueryInput bigquery = 10;
-  // For Postgres, up to 100. 0 means 8, or no change.
+  // Up to 100. 0 means 8, or no change. Not for BigQuery.
   uint32 queries_at_once = 11;
 }
 
@@ -167,7 +169,8 @@ message TestConnectionRequest {
 message TestConnectionResponse {
   // Whether the database user is able to change data.
   bool can_write = 1;
-  // Whether a BigQuery service account can't see any datasets.
+  // Whether a BigQuery service account can't see any datasets, or a ClickHouse
+  // user any tables.
   bool sees_nothing = 2;
   // How many connections a Postgres database lets this user have open. Zero if
   // it doesn't say.

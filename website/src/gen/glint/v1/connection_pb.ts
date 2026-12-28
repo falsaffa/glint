@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/connection.proto.
  */
 export const file_glint_v1_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChlnbGludC92MS9jb25uZWN0aW9uLnByb3RvEghnbGludC52MSL4AgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDAoEcG9ydBgEIAEoDRIQCghkYXRhYmFzZRgFIAEoCRIQCgh1c2VybmFtZRgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSJwoKc3luY19zdGF0ZRgIIAEoDjITLmdsaW50LnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAkgASgJEi0KCXN5bmNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJEiYKBGtpbmQYDCABKA4yGC5nbGludC52MS5Db25uZWN0aW9uS2luZBIrCghiaWdxdWVyeRgNIAEoCzIZLmdsaW50LnYxLkJpZ1F1ZXJ5RGV0YWlscxIXCg9xdWVyaWVzX2F0X29uY2UYDiABKA0iVAoPQmlnUXVlcnlEZXRhaWxzEg8KB3Byb2plY3QYASABKAkSFwoPc2VydmljZV9hY2NvdW50GAIgASgJEhcKD21heF9xdWVyeV9ieXRlcxgDIAEoAyJvCg1CaWdRdWVyeUlucHV0Eg8KB3Byb2plY3QYASABKAkSGwoTc2VydmljZV9hY2NvdW50X2tleRgCIAEoCRIcCg9tYXhfcXVlcnlfYnl0ZXMYAyABKANIAIgBAUISChBfbWF4X3F1ZXJ5X2J5dGVzIpUCCg9Db25uZWN0aW9uSW5wdXQSDAoEbmFtZRgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0SEAoIZGF0YWJhc2UYBCABKAkSEAoIdXNlcm5hbWUYBSABKAkSEAoIcGFzc3dvcmQYBiABKAkSIwoIc3NsX21vZGUYByABKA4yES5nbGludC52MS5Tc2xNb2RlEhEKCXRpbWVfem9uZRgIIAEoCRImCgRraW5kGAkgASgOMhguZ2xpbnQudjEuQ29ubmVjdGlvbktpbmQSKQoIYmlncXVlcnkYCiABKAsyFy5nbGludC52MS5CaWdRdWVyeUlucHV0EhcKD3F1ZXJpZXNfYXRfb25jZRgLIAEoDSJNChVUZXN0Q29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkSKAoFaW5wdXQYAiABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiWwoWVGVzdENvbm5lY3Rpb25SZXNwb25zZRIRCgljYW5fd3JpdGUYASABKAgSFAoMc2Vlc19ub3RoaW5nGAIgASgIEhgKEG1vc3RfY29ubmVjdGlvbnMYAyABKA0iQwoXQ3JlYXRlQ29ubmVjdGlvblJlcXVlc3QSKAoFaW5wdXQYASABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiRAoYQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEigKCmNvbm5lY3Rpb24YASABKAsyFC5nbGludC52MS5Db25uZWN0aW9uIiIKFEdldENvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJIkEKFUdldENvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIYChZMaXN0Q29ubmVjdGlvbnNSZXF1ZXN0IooBChdMaXN0Q29ubmVjdGlvbnNSZXNwb25zZRIpCgtjb25uZWN0aW9ucxgBIAMoCzIULmdsaW50LnYxLkNvbm5lY3Rpb24SKgoHY29udGV4dBgCIAEoCzIZLmdsaW50LnYxLkNvbnRleHRPdmVydmlldxIYChBxdWVyaWVzX3JlY29yZGVkGAMgASgIIk8KF1VwZGF0ZUNvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJEigKBWlucHV0GAIgASgLMhkuZ2xpbnQudjEuQ29ubmVjdGlvbklucHV0IkQKGFVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIlChdEZWxldGVDb25uZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhEZWxldGVDb25uZWN0aW9uUmVzcG9uc2UiMwoaR2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSJGChtHZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2USJwoKcHJpbmNpcGFscxgBIAMoCzITLmdsaW50LnYxLlByaW5jaXBhbCJcChpTZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEicKCnByaW5jaXBhbHMYAiADKAsyEy5nbGludC52MS5QcmluY2lwYWwiHQobU2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlKm0KDkNvbm5lY3Rpb25LaW5kEh8KG0NPTk5FQ1RJT05fS0lORF9VTlNQRUNJRklFRBAAEhwKGENPTk5FQ1RJT05fS0lORF9QT1NUR1JFUxABEhwKGENPTk5FQ1RJT05fS0lORF9CSUdRVUVSWRACKn4KB1NzbE1vZGUSGAoUU1NMX01PREVfVU5TUEVDSUZJRUQQABIUChBTU0xfTU9ERV9ESVNBQkxFEAESEwoPU1NMX01PREVfUFJFRkVSEAISFAoQU1NMX01PREVfUkVRVUlSRRADEhgKFFNTTF9NT0RFX1ZFUklGWV9GVUxMEAQqiAEKCVN5bmNTdGF0ZRIaChZTWU5DX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU1lOQ19TVEFURV9QRU5ESU5HEAESFgoSU1lOQ19TVEFURV9SVU5OSU5HEAISGAoUU1lOQ19TVEFURV9TVUNDRUVERUQQAxIVChFTWU5DX1NUQVRFX0ZBSUxFRBAEMrkIChFDb25uZWN0aW9uU2VydmljZRKCAQoOVGVzdENvbm5lY3Rpb24SHy5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlcXVlc3QaIC5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlc3BvbnNlIi2KtRgpEidDcmVhdGluZyBhIGNvbm5lY3Rpb24gYWxyZWFkeSB0ZXN0cyBpdC4SYQoQQ3JlYXRlQ29ubmVjdGlvbhIhLmdsaW50LnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiIuZ2xpbnQudjEuQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlIgaKtRgCCAISWAoNR2V0Q29ubmVjdGlvbhIeLmdsaW50LnYxLkdldENvbm5lY3Rpb25SZXF1ZXN0Gh8uZ2xpbnQudjEuR2V0Q29ubmVjdGlvblJlc3BvbnNlIgaKtRgCCAESXgoPTGlzdENvbm5lY3Rpb25zEiAuZ2xpbnQudjEuTGlzdENvbm5lY3Rpb25zUmVxdWVzdBohLmdsaW50LnYxLkxpc3RDb25uZWN0aW9uc1Jlc3BvbnNlIgaKtRgCCAESqAEKEFVwZGF0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5VcGRhdGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZSJNirUYSRJHQUkgYXBwcyBjYW4gYWRkIGNvbm5lY3Rpb25zLCBidXQgb25seSBwZW9wbGUgY2FuIGNoYW5nZSBvciBkZWxldGUgdGhlbS4SqAEKEERlbGV0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5EZWxldGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLkRlbGV0ZUNvbm5lY3Rpb25SZXNwb25zZSJNirUYSRJHQUkgYXBwcyBjYW4gYWRkIGNvbm5lY3Rpb25zLCBidXQgb25seSBwZW9wbGUgY2FuIGNoYW5nZSBvciBkZWxldGUgdGhlbS4SlAEKE0dldENvbm5lY3Rpb25HcmFudHMSJC5nbGludC52MS5HZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBolLmdsaW50LnYxLkdldENvbm5lY3Rpb25HcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuEpQBChNTZXRDb25uZWN0aW9uR3JhbnRzEiQuZ2xpbnQudjEuU2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QaJS5nbGludC52MS5TZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2UiMIq1GCwSKk9ubHkgcGVvcGxlIGRlY2lkZSB3aG8gaGFzIGFjY2VzcyB0byB3aGF0LkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_context, file_glint_v1_folder, file_glint_v1_mcp, file_google_protobuf_timestamp]);
+  fileDesc("ChlnbGludC92MS9jb25uZWN0aW9uLnByb3RvEghnbGludC52MSL4AgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBGhvc3QYAyABKAkSDAoEcG9ydBgEIAEoDRIQCghkYXRhYmFzZRgFIAEoCRIQCgh1c2VybmFtZRgGIAEoCRIjCghzc2xfbW9kZRgHIAEoDjIRLmdsaW50LnYxLlNzbE1vZGUSJwoKc3luY19zdGF0ZRgIIAEoDjITLmdsaW50LnYxLlN5bmNTdGF0ZRISCgpzeW5jX2Vycm9yGAkgASgJEi0KCXN5bmNlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAsgASgJEiYKBGtpbmQYDCABKA4yGC5nbGludC52MS5Db25uZWN0aW9uS2luZBIrCghiaWdxdWVyeRgNIAEoCzIZLmdsaW50LnYxLkJpZ1F1ZXJ5RGV0YWlscxIXCg9xdWVyaWVzX2F0X29uY2UYDiABKA0iVAoPQmlnUXVlcnlEZXRhaWxzEg8KB3Byb2plY3QYASABKAkSFwoPc2VydmljZV9hY2NvdW50GAIgASgJEhcKD21heF9xdWVyeV9ieXRlcxgDIAEoAyJvCg1CaWdRdWVyeUlucHV0Eg8KB3Byb2plY3QYASABKAkSGwoTc2VydmljZV9hY2NvdW50X2tleRgCIAEoCRIcCg9tYXhfcXVlcnlfYnl0ZXMYAyABKANIAIgBAUISChBfbWF4X3F1ZXJ5X2J5dGVzIpUCCg9Db25uZWN0aW9uSW5wdXQSDAoEbmFtZRgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0SEAoIZGF0YWJhc2UYBCABKAkSEAoIdXNlcm5hbWUYBSABKAkSEAoIcGFzc3dvcmQYBiABKAkSIwoIc3NsX21vZGUYByABKA4yES5nbGludC52MS5Tc2xNb2RlEhEKCXRpbWVfem9uZRgIIAEoCRImCgRraW5kGAkgASgOMhguZ2xpbnQudjEuQ29ubmVjdGlvbktpbmQSKQoIYmlncXVlcnkYCiABKAsyFy5nbGludC52MS5CaWdRdWVyeUlucHV0EhcKD3F1ZXJpZXNfYXRfb25jZRgLIAEoDSJNChVUZXN0Q29ubmVjdGlvblJlcXVlc3QSCgoCaWQYASABKAkSKAoFaW5wdXQYAiABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiWwoWVGVzdENvbm5lY3Rpb25SZXNwb25zZRIRCgljYW5fd3JpdGUYASABKAgSFAoMc2Vlc19ub3RoaW5nGAIgASgIEhgKEG1vc3RfY29ubmVjdGlvbnMYAyABKA0iQwoXQ3JlYXRlQ29ubmVjdGlvblJlcXVlc3QSKAoFaW5wdXQYASABKAsyGS5nbGludC52MS5Db25uZWN0aW9uSW5wdXQiRAoYQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEigKCmNvbm5lY3Rpb24YASABKAsyFC5nbGludC52MS5Db25uZWN0aW9uIiIKFEdldENvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJIkEKFUdldENvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIYChZMaXN0Q29ubmVjdGlvbnNSZXF1ZXN0IooBChdMaXN0Q29ubmVjdGlvbnNSZXNwb25zZRIpCgtjb25uZWN0aW9ucxgBIAMoCzIULmdsaW50LnYxLkNvbm5lY3Rpb24SKgoHY29udGV4dBgCIAEoCzIZLmdsaW50LnYxLkNvbnRleHRPdmVydmlldxIYChBxdWVyaWVzX3JlY29yZGVkGAMgASgIIk8KF1VwZGF0ZUNvbm5lY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJEigKBWlucHV0GAIgASgLMhkuZ2xpbnQudjEuQ29ubmVjdGlvbklucHV0IkQKGFVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQuZ2xpbnQudjEuQ29ubmVjdGlvbiIlChdEZWxldGVDb25uZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhEZWxldGVDb25uZWN0aW9uUmVzcG9uc2UiMwoaR2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QSFQoNY29ubmVjdGlvbl9pZBgBIAEoCSJGChtHZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2USJwoKcHJpbmNpcGFscxgBIAMoCzITLmdsaW50LnYxLlByaW5jaXBhbCJcChpTZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEicKCnByaW5jaXBhbHMYAiADKAsyEy5nbGludC52MS5QcmluY2lwYWwiHQobU2V0Q29ubmVjdGlvbkdyYW50c1Jlc3BvbnNlKo0BCg5Db25uZWN0aW9uS2luZBIfChtDT05ORUNUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIcChhDT05ORUNUSU9OX0tJTkRfUE9TVEdSRVMQARIcChhDT05ORUNUSU9OX0tJTkRfQklHUVVFUlkQAhIeChpDT05ORUNUSU9OX0tJTkRfQ0xJQ0tIT1VTRRADKn4KB1NzbE1vZGUSGAoUU1NMX01PREVfVU5TUEVDSUZJRUQQABIUChBTU0xfTU9ERV9ESVNBQkxFEAESEwoPU1NMX01PREVfUFJFRkVSEAISFAoQU1NMX01PREVfUkVRVUlSRRADEhgKFFNTTF9NT0RFX1ZFUklGWV9GVUxMEAQqiAEKCVN5bmNTdGF0ZRIaChZTWU5DX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU1lOQ19TVEFURV9QRU5ESU5HEAESFgoSU1lOQ19TVEFURV9SVU5OSU5HEAISGAoUU1lOQ19TVEFURV9TVUNDRUVERUQQAxIVChFTWU5DX1NUQVRFX0ZBSUxFRBAEMrkIChFDb25uZWN0aW9uU2VydmljZRKCAQoOVGVzdENvbm5lY3Rpb24SHy5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlcXVlc3QaIC5nbGludC52MS5UZXN0Q29ubmVjdGlvblJlc3BvbnNlIi2KtRgpEidDcmVhdGluZyBhIGNvbm5lY3Rpb24gYWxyZWFkeSB0ZXN0cyBpdC4SYQoQQ3JlYXRlQ29ubmVjdGlvbhIhLmdsaW50LnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiIuZ2xpbnQudjEuQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlIgaKtRgCCAISWAoNR2V0Q29ubmVjdGlvbhIeLmdsaW50LnYxLkdldENvbm5lY3Rpb25SZXF1ZXN0Gh8uZ2xpbnQudjEuR2V0Q29ubmVjdGlvblJlc3BvbnNlIgaKtRgCCAESXgoPTGlzdENvbm5lY3Rpb25zEiAuZ2xpbnQudjEuTGlzdENvbm5lY3Rpb25zUmVxdWVzdBohLmdsaW50LnYxLkxpc3RDb25uZWN0aW9uc1Jlc3BvbnNlIgaKtRgCCAESqAEKEFVwZGF0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5VcGRhdGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZSJNirUYSRJHQUkgYXBwcyBjYW4gYWRkIGNvbm5lY3Rpb25zLCBidXQgb25seSBwZW9wbGUgY2FuIGNoYW5nZSBvciBkZWxldGUgdGhlbS4SqAEKEERlbGV0ZUNvbm5lY3Rpb24SIS5nbGludC52MS5EZWxldGVDb25uZWN0aW9uUmVxdWVzdBoiLmdsaW50LnYxLkRlbGV0ZUNvbm5lY3Rpb25SZXNwb25zZSJNirUYSRJHQUkgYXBwcyBjYW4gYWRkIGNvbm5lY3Rpb25zLCBidXQgb25seSBwZW9wbGUgY2FuIGNoYW5nZSBvciBkZWxldGUgdGhlbS4SlAEKE0dldENvbm5lY3Rpb25HcmFudHMSJC5nbGludC52MS5HZXRDb25uZWN0aW9uR3JhbnRzUmVxdWVzdBolLmdsaW50LnYxLkdldENvbm5lY3Rpb25HcmFudHNSZXNwb25zZSIwirUYLBIqT25seSBwZW9wbGUgZGVjaWRlIHdobyBoYXMgYWNjZXNzIHRvIHdoYXQuEpQBChNTZXRDb25uZWN0aW9uR3JhbnRzEiQuZ2xpbnQudjEuU2V0Q29ubmVjdGlvbkdyYW50c1JlcXVlc3QaJS5nbGludC52MS5TZXRDb25uZWN0aW9uR3JhbnRzUmVzcG9uc2UiMIq1GCwSKk9ubHkgcGVvcGxlIGRlY2lkZSB3aG8gaGFzIGFjY2VzcyB0byB3aGF0LkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_context, file_glint_v1_folder, file_glint_v1_mcp, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message glint.v1.Connection
@@ -34,7 +34,7 @@ export type Connection = Message<"glint.v1.Connection"> & {
   name: string;
 
   /**
-   * host, port, database, username, and ssl_mode are only for Postgres.
+   * host, port, database, username, and ssl_mode are for Postgres and ClickHouse.
    *
    * @generated from field: string host = 3;
    */
@@ -100,7 +100,7 @@ export type Connection = Message<"glint.v1.Connection"> & {
   bigquery?: BigQueryDetails | undefined;
 
   /**
-   * The most queries Glint runs at once on a Postgres database.
+   * The most queries Glint runs at once. Zero for BigQuery, which has no limit.
    *
    * @generated from field: uint32 queries_at_once = 14;
    */
@@ -168,8 +168,7 @@ export type BigQueryInput = Message<"glint.v1.BigQueryInput"> & {
 
   /**
    * The most data one query can read, in bytes, and at least 10485760. Zero
-   * means no limit. Unset means 107374182400, which is 100 GB. BigQuery charges
-   * for what queries read.
+   * means no limit. Unset means 100 GB. BigQuery charges for what queries read.
    *
    * @generated from field: optional int64 max_query_bytes = 3;
    */
@@ -193,13 +192,15 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
   name: string;
 
   /**
-   * host, port, database, username, password, and ssl_mode are only for Postgres.
+   * host, port, database, username, password, and ssl_mode aren't for BigQuery.
    *
    * @generated from field: string host = 2;
    */
   host: string;
 
   /**
+   * ClickHouse's is for HTTP, usually 8443.
+   *
    * @generated from field: uint32 port = 3;
    */
   port: number;
@@ -223,10 +224,10 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
   password: string;
 
   /**
-   * Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
-   * where SSL_MODE_PREFER goes without if the server doesn't offer it.
-   * SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
-   * one that works with a server that asks for the password itself, not a hash.
+   * For ClickHouse, use SSL_MODE_VERIFY_FULL. For Postgres, SSL_MODE_REQUIRE,
+   * unless the user chooses another. SSL_MODE_PREFER goes without SSL if the
+   * server doesn't offer it. SSL_MODE_VERIFY_FULL also checks the server's
+   * certificate, and only it works if the server asks for the password itself.
    *
    * @generated from field: glint.v1.SslMode ssl_mode = 7;
    */
@@ -254,7 +255,7 @@ export type ConnectionInput = Message<"glint.v1.ConnectionInput"> & {
   bigquery?: BigQueryInput | undefined;
 
   /**
-   * For Postgres, up to 100. 0 means 8, or no change.
+   * Up to 100. 0 means 8, or no change. Not for BigQuery.
    *
    * @generated from field: uint32 queries_at_once = 11;
    */
@@ -304,7 +305,8 @@ export type TestConnectionResponse = Message<"glint.v1.TestConnectionResponse"> 
   canWrite: boolean;
 
   /**
-   * Whether a BigQuery service account can't see any datasets.
+   * Whether a BigQuery service account can't see any datasets, or a ClickHouse
+   * user any tables.
    *
    * @generated from field: bool sees_nothing = 2;
    */
@@ -583,7 +585,7 @@ export const SetConnectionGrantsResponseSchema: GenMessage<SetConnectionGrantsRe
 
 /**
  * ConnectionKind is what a connection is to, which also says what SQL it takes:
- * PostgreSQL's, or GoogleSQL for BigQuery.
+ * PostgreSQL's, GoogleSQL for BigQuery, or ClickHouse's.
  *
  * @generated from enum glint.v1.ConnectionKind
  */
@@ -604,6 +606,11 @@ export enum ConnectionKind {
    * @generated from enum value: CONNECTION_KIND_BIGQUERY = 2;
    */
   BIGQUERY = 2,
+
+  /**
+   * @generated from enum value: CONNECTION_KIND_CLICKHOUSE = 3;
+   */
+  CLICKHOUSE = 3,
 }
 
 /**
@@ -615,7 +622,8 @@ export const ConnectionKindSchema: GenEnum<ConnectionKind> = /*@__PURE__*/
 /**
  * SslMode is how Glint uses SSL with a Postgres server. In every mode but
  * VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
- * server that asks for the password itself.
+ * server that asks for the password itself. ClickHouse always gets the password,
+ * so it takes only VERIFY_FULL and DISABLE.
  *
  * @generated from enum glint.v1.SslMode
  */

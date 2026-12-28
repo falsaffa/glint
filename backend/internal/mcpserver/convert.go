@@ -192,6 +192,14 @@ func renderRows(m protoreflect.Message) map[string]any {
 	return renderSomeRows(&result, maxRows, maxRowBytes, "Aggregate, filter, or select fewer columns to see all of it.")
 }
 
+func texts(row *glintv1.ResultRow) []*string {
+	out := make([]*string, len(row.Values))
+	for i, v := range row.Values {
+		out[i] = v.Text
+	}
+	return out
+}
+
 // renderSomeRows writes at most this many rows and bytes of them. If it leaves
 // any out, it says how many, and then rest.
 func renderSomeRows(result *glintv1.QueryResult, most, mostBytes int, rest string) map[string]any {
@@ -201,9 +209,8 @@ func renderSomeRows(result *glintv1.QueryResult, most, mostBytes int, rest strin
 	}
 	rows, size := [][]*string{}, 0
 	for _, row := range result.Rows {
-		values := make([]*string, len(row.Values))
-		for i, v := range row.Values {
-			values[i] = v.Text
+		values := texts(row)
+		for _, v := range row.Values {
 			size += len(v.GetText()) + 3
 		}
 		if len(rows) == most || size > mostBytes {
@@ -212,6 +219,9 @@ func renderSomeRows(result *glintv1.QueryResult, most, mostBytes int, rest strin
 		rows = append(rows, values)
 	}
 	out := map[string]any{"columns": columns, "rows": rows, "row_count": len(result.Rows), "duration_ms": result.DurationMs}
+	if result.Totals != nil {
+		out["totals"] = texts(result.Totals)
+	}
 	var notes []string
 	if left := len(result.Rows) - len(rows); left > 0 {
 		notes = append(notes, fmt.Sprintf("Only the first %d of %d rows are here. %s", len(rows), len(result.Rows), rest))

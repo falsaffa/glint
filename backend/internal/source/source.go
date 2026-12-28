@@ -57,11 +57,17 @@ type Limits struct {
 	Duration time.Duration
 	Rows     int
 	Bytes    int
+	// Wait is how much longer the database may take to start, such as when it was
+	// asleep. Only ClickHouse uses it.
+	Wait time.Duration
 }
 
 type Result struct {
 	Columns []ResultColumn
 	Rows    [][]*string
+	// Totals is the row that ClickHouse's WITH TOTALS adds apart from the others.
+	// Nil means there is none, or that rows were left out, so it can't be trusted.
+	Totals []*string
 	// Truncated means a limit was reached and rows were left out.
 	Truncated bool
 	Duration  time.Duration
@@ -89,7 +95,7 @@ type QueryError struct {
 	Hint    string
 	// Position counts characters from 1. Zero means it isn't known.
 	Position int32
-	// Code is Postgres's SQLSTATE, when Postgres gave the error.
+	// Code is Postgres's SQLSTATE, or ClickHouse's number for the error.
 	Code string
 }
 
@@ -110,9 +116,13 @@ const (
 	Int32   Type = "int32"
 	Int64   Type = "int64"
 	Decimal Type = "decimal"
-	Bool    Type = "bool"
-	Text    Type = "text"
-	UUID    Type = "uuid"
+	Float32 Type = "float32"
+	Float64 Type = "float64"
+	// Number is one whose column can hold any kind.
+	Number Type = "number"
+	Bool   Type = "bool"
+	Text   Type = "text"
+	UUID   Type = "uuid"
 )
 
 // Param is a value for a statement's parameter.
@@ -146,6 +156,8 @@ type Table struct {
 	// Kind is table, view, materialized_view, or foreign_table.
 	Kind    string
 	Comment string
+	// Engine is how a ClickHouse table stores its rows. Other databases have none.
+	Engine  string
 	Columns []Column
 }
 
@@ -154,7 +166,8 @@ type Column struct {
 	Type     string
 	Nullable bool
 	Position int32
-	// PrimaryKeyPosition is nil for columns outside the primary key.
+	// PrimaryKeyPosition is nil for columns outside the primary key. In ClickHouse,
+	// rows can share one.
 	PrimaryKeyPosition *int32
 	Comment            string
 }

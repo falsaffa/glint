@@ -56,7 +56,9 @@ type chartData struct {
 	Config  json.RawMessage `json:"config"`
 	Columns []chartColumn   `json:"columns"`
 	// Rows is nil if there are too many to send, which RowCount then counts.
-	Rows      [][]*string     `json:"rows"`
+	Rows [][]*string `json:"rows"`
+	// Totals is the row from ClickHouse's WITH TOTALS.
+	Totals    []*string       `json:"totals,omitempty"`
 	RowCount  int             `json:"rowCount"`
 	Truncated bool            `json:"truncated"`
 	Colors    chartColors     `json:"colors"`
@@ -112,11 +114,10 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 		data.Columns = append(data.Columns, chartColumn{c.Name, c.Type})
 	}
 	for _, row := range result.Rows {
-		values := make([]*string, len(row.Values))
-		for i, v := range row.Values {
-			values[i] = v.Text
-		}
-		data.Rows = append(data.Rows, values)
+		data.Rows = append(data.Rows, texts(row))
+	}
+	if result.Totals != nil {
+		data.Totals = texts(result.Totals)
 	}
 	size := func() int {
 		text, err := toJSON(data)
@@ -132,7 +133,7 @@ func showChart(message proto.Message) *mcp.CallToolResult {
 	}
 	rest, note := "The chart draws all of them.", "In an app that can show Glint's charts, the user now sees this chart, so don't draw it or list its values again. Otherwise, give them the url, which opens it in Glint."
 	if size() > maxChartBytes {
-		data.Rows = nil
+		data.Rows, data.Totals = nil, nil
 		rest, note = "Use the matching run tool to read more.", fmt.Sprintf("The chart has too much data to show here, so the user doesn't see it: %d rows. Give them the url, which opens it in Glint, or aggregate more in the SQL and show it again.", data.RowCount)
 	}
 	rows := renderSomeRows(result, shownRows, shownRowBytes, rest)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -25,14 +26,36 @@ const (
 var errBusy = source.NewConnectError("This database is busy with other queries. Try again in a moment.", nil)
 
 // query runs a statement on conn's database when it's its turn, and says how
-// long that took to come. Everything that reads a customer's database goes through here or
-// readSchema, so that Glint never runs more at once than the connection allows.
+// long that took to come. Everything that reads a customer's database goes through here,
+// typesAsked, or readSchema, so that Glint never runs more at once than the connection allows.
 func (s *Store) query(ctx context.Context, conn Connection, sql string, params []source.Param, limits source.Limits) (result *source.Result, waited time.Duration, err error) {
+	asked := time.Now()
 	waited, err = s.turns.run(ctx, conn, func() (err error) {
+		// A database that's waking up gets what's left of the time to wait.
+		limits.Wait = max(0, maxWait-time.Since(asked))
 		result, err = conn.Source.Query(ctx, sql, params, limits)
 		return err
 	})
 	return result, waited, err
+}
+
+// typesAsked asks ClickHouse what types columns hold, when it's its turn. Each
+// SQL is as clickhouse.Config.TypeAsked wants it.
+func (s *Store) typesAsked(ctx context.Context, conn Connection, cfg clickhouse.Config, asks []string, limits source.Limits) (types []string, err error) {
+	asked := time.Now()
+	_, err = s.turns.run(ctx, conn, func() error {
+		types = nil
+		for _, sql := range asks {
+			limits.Wait = max(0, maxWait-time.Since(asked))
+			typ, err := cfg.TypeAsked(ctx, sql, limits)
+			if err != nil {
+				return err
+			}
+			types = append(types, typ)
+		}
+		return nil
+	})
+	return types, err
 }
 
 // readSchema reads the schema of conn's database when it's its turn, and then
@@ -81,8 +104,13 @@ type waiter struct {
 // run calls read, which opens one connection to conn's database, when it's its
 // turn. It says how long that took to come.
 func (t *turns) run(ctx context.Context, conn Connection, read func() error) (waited time.Duration, err error) {
-	cfg, ok := conn.Source.(postgres.Config)
-	if !ok {
+	var most int
+	switch cfg := conn.Source.(type) {
+	case postgres.Config:
+		most = cfg.MaxQueries
+	case clickhouse.Config:
+		most = cfg.MaxQueries
+	default:
 		// Google lines up BigQuery's queries itself.
 		return 0, read()
 	}
@@ -97,7 +125,7 @@ func (t *turns) run(ctx context.Context, conn Connection, read func() error) (wa
 		return time.Since(asked), why
 	}
 	// An AI app's queries are its person's. A schema sync is nobody's.
-	done := t.take(patience, conn.ID, auth.CurrentUser(ctx).ID, cfg.MaxQueries)
+	done := t.take(patience, conn.ID, auth.CurrentUser(ctx).ID, most)
 	if done == nil {
 		return gaveUp(errBusy)
 	}

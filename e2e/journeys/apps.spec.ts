@@ -2,10 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import type { APIRequestContext } from '@playwright/test';
 
+import { connectAIApp } from '../support/aiApp.ts';
 import { call } from '../support/api.ts';
 import { chooseFromMenu } from '../support/menu.ts';
-import { admin, glintURL, mcpPort } from '../support/settings.ts';
-import { expect, test } from '../support/test.ts';
+import { waitForSchema } from '../support/schema.ts';
+import { admin, clickHouse, glintURL, mcpPort } from '../support/settings.ts';
+import { expect, madeUpWord, test } from '../support/test.ts';
 
 /** Where the AI app, Glint's own MCP client, waits for its code. Nothing listens there: the test catches it. */
 const callback = 'http://localhost:4199/callback';
@@ -126,4 +128,32 @@ test('an AI app is approved in Glint, works for the person, and stops when they 
   // At once, the app can't use Glint.
   expect((await startMCP(request, token)).status()).toBe(401);
   expect((await startMCP(request, token, mcpOnWebsite)).status()).toBe(401);
+});
+
+test('an AI app adds a ClickHouse connection and queries it, but can’t change or delete it', async ({ request }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const app = await connectAIApp(request, { change: true });
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError, result.content[0]!.text).toBeFalsy();
+    return JSON.parse(result.content[0]!.text) as Record<string, unknown>;
+  };
+  const input = { ...clickHouse, name: `Shop events ${madeUpWord()}`, kind: 'CONNECTION_KIND_CLICKHOUSE', ssl_mode: 'SSL_MODE_DISABLE' };
+  const added = await ask('create_connection', { input });
+  const { id } = added.connection as { id: string };
+  expect(JSON.stringify(added)).not.toContain('password');
+  await waitForSchema(request, id);
+
+  // It's told what's different about ClickHouse, along with the tables.
+  const schema = await ask('get_schema', { connection_id: id, tables: ['orders'] });
+  expect(schema).toMatchObject({ tables: [{ name: 'orders', engine: 'ReplacingMergeTree' }] });
+  expect(schema.sql_notes).toContain('FROM orders AS o FINAL');
+  const sql = "SELECT count() AS orders FROM orders AS o FINAL WHERE status = 'paid'";
+  expect(JSON.stringify(await ask('run_query', { connection_id: id, sql }))).toContain('67');
+
+  for (const name of ['update_connection', 'delete_connection']) {
+    await expect(app.callTool(name, { id, input })).rejects.toThrow(/unknown tool/i);
+  }
+  const { connection } = await call<{ connection: { name: string } }>(request, 'ConnectionService/GetConnection', { id });
+  expect(connection.name).toBe(input.name);
 });

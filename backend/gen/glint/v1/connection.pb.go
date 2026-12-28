@@ -23,7 +23,7 @@ const (
 )
 
 // ConnectionKind is what a connection is to, which also says what SQL it takes:
-// PostgreSQL's, or GoogleSQL for BigQuery.
+// PostgreSQL's, GoogleSQL for BigQuery, or ClickHouse's.
 type ConnectionKind int32
 
 const (
@@ -31,6 +31,7 @@ const (
 	ConnectionKind_CONNECTION_KIND_UNSPECIFIED ConnectionKind = 0
 	ConnectionKind_CONNECTION_KIND_POSTGRES    ConnectionKind = 1
 	ConnectionKind_CONNECTION_KIND_BIGQUERY    ConnectionKind = 2
+	ConnectionKind_CONNECTION_KIND_CLICKHOUSE  ConnectionKind = 3
 )
 
 // Enum value maps for ConnectionKind.
@@ -39,11 +40,13 @@ var (
 		0: "CONNECTION_KIND_UNSPECIFIED",
 		1: "CONNECTION_KIND_POSTGRES",
 		2: "CONNECTION_KIND_BIGQUERY",
+		3: "CONNECTION_KIND_CLICKHOUSE",
 	}
 	ConnectionKind_value = map[string]int32{
 		"CONNECTION_KIND_UNSPECIFIED": 0,
 		"CONNECTION_KIND_POSTGRES":    1,
 		"CONNECTION_KIND_BIGQUERY":    2,
+		"CONNECTION_KIND_CLICKHOUSE":  3,
 	}
 )
 
@@ -76,7 +79,8 @@ func (ConnectionKind) EnumDescriptor() ([]byte, []int) {
 
 // SslMode is how Glint uses SSL with a Postgres server. In every mode but
 // VERIFY_FULL, Glint proves the password with a hash, and won't connect to a
-// server that asks for the password itself.
+// server that asks for the password itself. ClickHouse always gets the password,
+// so it takes only VERIFY_FULL and DISABLE.
 type SslMode int32
 
 const (
@@ -195,7 +199,7 @@ type Connection struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// host, port, database, username, and ssl_mode are only for Postgres.
+	// host, port, database, username, and ssl_mode are for Postgres and ClickHouse.
 	Host      string    `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
 	Port      uint32    `protobuf:"varint,4,opt,name=port,proto3" json:"port,omitempty"`
 	Database  string    `protobuf:"bytes,5,opt,name=database,proto3" json:"database,omitempty"`
@@ -212,7 +216,7 @@ type Connection struct {
 	Kind     ConnectionKind `protobuf:"varint,12,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
 	// Set for BigQuery.
 	Bigquery *BigQueryDetails `protobuf:"bytes,13,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
-	// The most queries Glint runs at once on a Postgres database.
+	// The most queries Glint runs at once. Zero for BigQuery, which has no limit.
 	QueriesAtOnce uint32 `protobuf:"varint,14,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -417,8 +421,7 @@ type BigQueryInput struct {
 	// keep the stored one.
 	ServiceAccountKey string `protobuf:"bytes,2,opt,name=service_account_key,json=serviceAccountKey,proto3" json:"service_account_key,omitempty"`
 	// The most data one query can read, in bytes, and at least 10485760. Zero
-	// means no limit. Unset means 107374182400, which is 100 GB. BigQuery charges
-	// for what queries read.
+	// means no limit. Unset means 100 GB. BigQuery charges for what queries read.
 	MaxQueryBytes *int64 `protobuf:"varint,3,opt,name=max_query_bytes,json=maxQueryBytes,proto3,oneof" json:"max_query_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -478,18 +481,19 @@ func (x *BigQueryInput) GetMaxQueryBytes() int64 {
 type ConnectionInput struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// host, port, database, username, password, and ssl_mode are only for Postgres.
-	Host     string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// host, port, database, username, password, and ssl_mode aren't for BigQuery.
+	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	// ClickHouse's is for HTTP, usually 8443.
 	Port     uint32 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
 	Database string `protobuf:"bytes,4,opt,name=database,proto3" json:"database,omitempty"`
 	Username string `protobuf:"bytes,5,opt,name=username,proto3" json:"username,omitempty"`
 	// When editing, leave empty to keep the stored password. That isn't allowed
 	// if the host, port, or SSL mode changes.
 	Password string `protobuf:"bytes,6,opt,name=password,proto3" json:"password,omitempty"`
-	// Use SSL_MODE_REQUIRE unless the user chooses another. It always uses SSL,
-	// where SSL_MODE_PREFER goes without if the server doesn't offer it.
-	// SSL_MODE_VERIFY_FULL also checks the server's certificate, and is the only
-	// one that works with a server that asks for the password itself, not a hash.
+	// For ClickHouse, use SSL_MODE_VERIFY_FULL. For Postgres, SSL_MODE_REQUIRE,
+	// unless the user chooses another. SSL_MODE_PREFER goes without SSL if the
+	// server doesn't offer it. SSL_MODE_VERIFY_FULL also checks the server's
+	// certificate, and only it works if the server asks for the password itself.
 	SslMode SslMode `protobuf:"varint,7,opt,name=ssl_mode,json=sslMode,proto3,enum=glint.v1.SslMode" json:"ssl_mode,omitempty"`
 	// An IANA time zone. Empty means UTC.
 	TimeZone string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
@@ -497,7 +501,7 @@ type ConnectionInput struct {
 	Kind ConnectionKind `protobuf:"varint,9,opt,name=kind,proto3,enum=glint.v1.ConnectionKind" json:"kind,omitempty"`
 	// For BigQuery.
 	Bigquery *BigQueryInput `protobuf:"bytes,10,opt,name=bigquery,proto3" json:"bigquery,omitempty"`
-	// For Postgres, up to 100. 0 means 8, or no change.
+	// Up to 100. 0 means 8, or no change. Not for BigQuery.
 	QueriesAtOnce uint32 `protobuf:"varint,11,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -667,7 +671,8 @@ type TestConnectionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether the database user is able to change data.
 	CanWrite bool `protobuf:"varint,1,opt,name=can_write,json=canWrite,proto3" json:"can_write,omitempty"`
-	// Whether a BigQuery service account can't see any datasets.
+	// Whether a BigQuery service account can't see any datasets, or a ClickHouse
+	// user any tables.
 	SeesNothing bool `protobuf:"varint,2,opt,name=sees_nothing,json=seesNothing,proto3" json:"sees_nothing,omitempty"`
 	// How many connections a Postgres database lets this user have open. Zero if
 	// it doesn't say.
@@ -1447,11 +1452,12 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
 	"principals\x18\x02 \x03(\v2\x13.glint.v1.PrincipalR\n" +
 	"principals\"\x1d\n" +
-	"\x1bSetConnectionGrantsResponse*m\n" +
+	"\x1bSetConnectionGrantsResponse*\x8d\x01\n" +
 	"\x0eConnectionKind\x12\x1f\n" +
 	"\x1bCONNECTION_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18CONNECTION_KIND_POSTGRES\x10\x01\x12\x1c\n" +
-	"\x18CONNECTION_KIND_BIGQUERY\x10\x02*~\n" +
+	"\x18CONNECTION_KIND_BIGQUERY\x10\x02\x12\x1e\n" +
+	"\x1aCONNECTION_KIND_CLICKHOUSE\x10\x03*~\n" +
 	"\aSslMode\x12\x18\n" +
 	"\x14SSL_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10SSL_MODE_DISABLE\x10\x01\x12\x13\n" +

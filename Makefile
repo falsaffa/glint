@@ -48,8 +48,8 @@ release: ## Combine the pending release notes into a version, as in `make releas
 
 test: test-backend test-website ## Run all tests
 
-test-backend: ## Run the Go tests, with throwaway Postgres servers
-	docker compose --profile test up --detach --wait postgres-test source-oldest images-test
+test-backend: ## Run the Go tests, with throwaway Postgres and ClickHouse servers
+	docker compose --profile test up --detach --wait postgres-test source-oldest images-test clickhouse-24-8 clickhouse-26-8
 	cd backend && go test -race ./...
 
 test-website: ## Run the website's tests
@@ -87,7 +87,7 @@ e2e-website:
 	npm --prefix website run build -- --logLevel error
 
 e2e-databases:
-	docker compose --profile test up --detach --wait postgres-test source-oldest images-test
+	docker compose --profile test up --detach --wait postgres-test source-oldest images-test clickhouse-24-8 clickhouse-26-8
 
 screenshots: e2e-website ## Check that charts look the same as in their screenshots
 	./scripts/screenshots.sh

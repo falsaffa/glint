@@ -1,4 +1,5 @@
 import { bigQueryConnection } from '../support/bigquery.ts';
+import { clickHouseConnection } from '../support/clickhouse.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
@@ -68,4 +69,47 @@ test('a BigQuery query is run, charted, and explained when it’s wrong or reads
   await expect(page.getByRole('cell', { name: 'refunded' })).toBeVisible();
   await page.getByText('Visualize', { exact: true }).click();
   await expectDrawn(page.getByRole('img', { name: /bar chart of orders by status, with 3 categories/ }), firstColor);
+});
+
+test('a ClickHouse query is run, charted with its totals apart, and explained when it’s wrong', async ({ page, request }) => {
+  await page.goto(`/query/${await clickHouseConnection(request, `Shop events ${madeUpWord()}`)}`);
+  const sql = page.getByRole('textbox', { name: 'SQL' });
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  await sql.fill("SELECT status, 'é' FROM orders WHERE");
+  await run.click();
+  await expect(page.getByText('Syntax error at the end of the query.')).toBeVisible();
+  await expect(page.getByText('Line 1, column 37')).toBeVisible();
+
+  await sql.fill('KILL QUERY WHERE 1');
+  await run.click();
+  await expect(page.getByText('Glint only runs read-only queries')).toBeVisible();
+
+  await sql.fill('SELECT * FROM (SELECT status FROM orders SETTINGS final = 1)');
+  await run.click();
+  await expect(page.getByText('Move SETTINGS to the end of the query.')).toBeVisible();
+
+  await sql.fill('SELECT status, count() AS orders FROM orders GROUP BY status WITH TOTALS ORDER BY status SETTINGS final = 1');
+  await run.click();
+  await page.getByText('Table', { exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'returned' })).toContainText('66');
+  await expect(page.getByRole('rowgroup').filter({ hasText: 'Totals' })).toContainText('200');
+
+  await page.getByText('Visualize', { exact: true }).click();
+  await expectDrawn(page.getByRole('img', { name: /bar chart of orders by status, with 3 categories/ }), firstColor);
+  await expect(page.getByText('This chart leaves out the row from WITH TOTALS.')).toBeVisible();
+});
+
+test('a large ClickHouse result is counted in the SQL, with its settings still at the end', async ({ page, request }) => {
+  await page.goto(`/query/${await clickHouseConnection(request, `Shop events ${madeUpWord()}`)}`);
+  const sql = page.getByRole('textbox', { name: 'SQL' });
+  await sql.fill('SELECT number % 5 AS items FROM numbers(20000) SETTINGS max_threads = 1');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByText('Visualize', { exact: true }).click();
+  await expect(page.getByText('This shows only the first 10,000 rows')).toBeVisible();
+  await page.getByRole('button', { name: 'Count in the SQL' }).click();
+  await expect(sql).toContainText('ORDER BY itemsSETTINGS max_threads = 1');
+  await expect(page.getByText('This shows only the first 10,000 rows')).toBeHidden();
+  await expectDrawn(page.getByRole('img', { name: /^A distribution of 20,000 values of items/ }), firstColor);
+  await page.getByText('Table', { exact: true }).click();
+  await expect(page.getByRole('cell', { name: '4000', exact: true })).toHaveCount(5);
 });

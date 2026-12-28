@@ -12,11 +12,14 @@ import { grainFromProto, utf16Positions, type Grain } from '../filters/time';
 import { fits, kindFromProto, writtenChoice, type FilterChoice, type Kind } from '../filters/value';
 import type { Access } from '../folders/foldersSlice';
 import { targetInside, targetOutside } from './countInSql';
+import { readResult } from './result';
 
 export interface QueryResult {
   columns: { name: string; type: string }[];
   /** Values as Postgres prints them. Null means NULL. */
   rows: (string | null)[][];
+  /** The row that ClickHouse's WITH TOTALS adds, which isn't among the rows. */
+  totals?: (string | null)[];
   truncated: boolean;
   durationMs: number;
 }
@@ -331,19 +334,7 @@ export const runQuery = createAsyncThunk(
               )
             : await runFromEditor();
       if (outcome.case === 'result') {
-        const { columns, rows, truncated, durationMs } = outcome.value;
-        return {
-          kind: 'result',
-          id: requestId,
-          sql,
-          result: {
-            columns: columns.map(({ name, type }) => ({ name, type })),
-            rows: rows.map((row) => row.values.map((value) => value.text ?? null)),
-            truncated,
-            durationMs: Number(durationMs),
-          },
-          context,
-        };
+        return { kind: 'result', id: requestId, sql, result: readResult(outcome.value), context };
       }
       if (outcome.case === 'error') {
         const { message, detail, hint, position } = outcome.value;

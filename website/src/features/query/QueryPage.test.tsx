@@ -84,6 +84,29 @@ test('browses a schema', async () => {
   expect(await screen.findByText('email')).toBeTruthy();
 });
 
+test('pointing at a ClickHouse table shows its engine, and what its primary key means', async () => {
+  const id = { name: 'id', type: 'UInt64', primaryKey: true, comment: 'From the shop', references: null };
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser
+        tables={[
+          { id: 't1', schema: 'shop', name: 'orders', kind: 'table', comment: 'Every order', engine: 'ReplacingMergeTree', columns: [id] },
+          { id: 't2', schema: 'public', name: 'people', kind: 'table', comment: '', columns: [{ ...id, name: 'person', comment: '' }] },
+        ]}
+      />
+    </MantineProvider>,
+  );
+  const orders = await screen.findByText('shop.orders');
+  expect(orders.closest('[title]')!.getAttribute('title')).toBe('Every order\nReplacingMergeTree');
+  fireEvent.click(orders);
+  expect((await screen.findByText('id')).closest('[title]')!.getAttribute('title')).toBe(
+    'From the shop\nPrimary key. ClickHouse sorts by it, and rows can share one.',
+  );
+  // Another database's primary key means what people expect.
+  fireEvent.click(screen.getByText('people'));
+  expect((await screen.findByText('person')).closest('[title]')).toBeNull();
+});
+
 test('the Connection tab shows the database’s schema', async () => {
   api.getSchema.mockResolvedValue({
     tables: [
@@ -459,4 +482,28 @@ describe('the chart view', () => {
 test('counts whole characters when locating an error', () => {
   expect(locate("SELECT '🙂', x", 13)).toEqual({ line: 1, column: 13 });
   expect(locate('SELECT 1', 0)).toBeNull();
+});
+
+test('shows a row of totals under the results, without counting it', async () => {
+  const row = (...values: (string | undefined)[]) => ({ values: values.map((text) => ({ text })) });
+  api.runQuery.mockResolvedValue({
+    outcome: {
+      case: 'result',
+      value: {
+        columns: [
+          { name: 'city', type: 'string' },
+          { name: 'n', type: 'uint64' },
+        ],
+        rows: [row('Jeddah', '2'), row('Riyadh', '3')],
+        totals: row('', '5'),
+        truncated: false,
+        durationMs: 5n,
+      },
+    },
+    context: [],
+  });
+  renderPage();
+  await run('SELECT city, count() AS n FROM orders GROUP BY city WITH TOTALS');
+  await screen.findByText('Totals');
+  expect(screen.getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Jeddah2', 'Riyadh3', 'Totals', '5']);
 });

@@ -77,14 +77,17 @@ func (TableKind) EnumDescriptor() ([]byte, []int) {
 }
 
 type Table struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Schema        string                 `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          TableKind              `protobuf:"varint,4,opt,name=kind,proto3,enum=glint.v1.TableKind" json:"kind,omitempty"`
-	Comment       string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
-	Columns       []*Column              `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
-	ForeignKeys   []*ForeignKey          `protobuf:"bytes,7,rep,name=foreign_keys,json=foreignKeys,proto3" json:"foreign_keys,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Schema      string                 `protobuf:"bytes,2,opt,name=schema,proto3" json:"schema,omitempty"`
+	Name        string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Kind        TableKind              `protobuf:"varint,4,opt,name=kind,proto3,enum=glint.v1.TableKind" json:"kind,omitempty"`
+	Comment     string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	Columns     []*Column              `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
+	ForeignKeys []*ForeignKey          `protobuf:"bytes,7,rep,name=foreign_keys,json=foreignKeys,proto3" json:"foreign_keys,omitempty"`
+	// How a ClickHouse table stores its rows, such as MergeTree. With some, a row
+	// can be there more than once. Empty for other databases.
+	Engine        string `protobuf:"bytes,8,opt,name=engine,proto3" json:"engine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -168,13 +171,21 @@ func (x *Table) GetForeignKeys() []*ForeignKey {
 	return nil
 }
 
+func (x *Table) GetEngine() string {
+	if x != nil {
+		return x.Engine
+	}
+	return ""
+}
+
 type Column struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	Nullable      bool                   `protobuf:"varint,3,opt,name=nullable,proto3" json:"nullable,omitempty"`
-	PrimaryKey    bool                   `protobuf:"varint,4,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
-	Comment       string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type     string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	Nullable bool                   `protobuf:"varint,3,opt,name=nullable,proto3" json:"nullable,omitempty"`
+	// In ClickHouse, rows can share one.
+	PrimaryKey    bool   `protobuf:"varint,4,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
+	Comment       string `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -389,7 +400,9 @@ type GetSchemaResponse struct {
 	Tables []*Table               `protobuf:"bytes,1,rep,name=tables,proto3" json:"tables,omitempty"`
 	// For AI apps, the organization's notes and segments for these tables. It
 	// needs their columns, so it's left out with names_only.
-	Context       []*ContextForTable `protobuf:"bytes,2,rep,name=context,proto3" json:"context,omitempty"`
+	Context []*ContextForTable `protobuf:"bytes,2,rep,name=context,proto3" json:"context,omitempty"`
+	// For AI apps, what's easy to get wrong in this kind of database's SQL.
+	SqlNotes      string `protobuf:"bytes,3,opt,name=sql_notes,json=sqlNotes,proto3" json:"sql_notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -436,6 +449,13 @@ func (x *GetSchemaResponse) GetContext() []*ContextForTable {
 		return x.Context
 	}
 	return nil
+}
+
+func (x *GetSchemaResponse) GetSqlNotes() string {
+	if x != nil {
+		return x.SqlNotes
+	}
+	return ""
 }
 
 type SyncSchemaRequest struct {
@@ -522,7 +542,7 @@ var File_glint_v1_schema_proto protoreflect.FileDescriptor
 
 const file_glint_v1_schema_proto_rawDesc = "" +
 	"\n" +
-	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\"\xeb\x01\n" +
+	"\x15glint/v1/schema.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x12glint/v1/mcp.proto\"\x83\x02\n" +
 	"\x05Table\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +
@@ -530,7 +550,8 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\x04kind\x18\x04 \x01(\x0e2\x13.glint.v1.TableKindR\x04kind\x12\x18\n" +
 	"\acomment\x18\x05 \x01(\tR\acomment\x12*\n" +
 	"\acolumns\x18\x06 \x03(\v2\x10.glint.v1.ColumnR\acolumns\x127\n" +
-	"\fforeign_keys\x18\a \x03(\v2\x14.glint.v1.ForeignKeyR\vforeignKeys\"\x87\x01\n" +
+	"\fforeign_keys\x18\a \x03(\v2\x14.glint.v1.ForeignKeyR\vforeignKeys\x12\x16\n" +
+	"\x06engine\x18\b \x01(\tR\x06engine\"\x87\x01\n" +
 	"\x06Column\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1a\n" +
@@ -549,10 +570,11 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06tables\x18\x02 \x03(\tR\x06tables\x12\x1d\n" +
 	"\n" +
-	"names_only\x18\x03 \x01(\bR\tnamesOnly\"q\n" +
+	"names_only\x18\x03 \x01(\bR\tnamesOnly\"\x8e\x01\n" +
 	"\x11GetSchemaResponse\x12'\n" +
 	"\x06tables\x18\x01 \x03(\v2\x0f.glint.v1.TableR\x06tables\x123\n" +
-	"\acontext\x18\x02 \x03(\v2\x19.glint.v1.ContextForTableR\acontext\"8\n" +
+	"\acontext\x18\x02 \x03(\v2\x19.glint.v1.ContextForTableR\acontext\x12\x1b\n" +
+	"\tsql_notes\x18\x03 \x01(\tR\bsqlNotes\"8\n" +
 	"\x11SyncSchemaRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\"\x14\n" +
 	"\x12SyncSchemaResponse*\x92\x01\n" +

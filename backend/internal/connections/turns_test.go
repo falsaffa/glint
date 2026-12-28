@@ -17,6 +17,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -81,6 +82,20 @@ func TestWhoeverHasTheFewestRunningIsNext(t *testing.T) {
 		q.ask(t.Context(), shop(2), "vera", "vera0")
 		// Ben and Vera go before the rest of Ada's, though hers have waited longer.
 		q.expect(t, "ada0 ada1 ben0 vera0 ada2 ben1 ada3 ada4")
+	})
+}
+
+func TestClickHouseTakesTurnsToo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var q queued
+		conn := Connection{ID: "events", Source: clickhouse.Config{MaxQueries: 2}}
+		q.ask(t.Context(), conn, "ada", "a1")
+		q.ask(t.Context(), conn, "ada", "a2")
+		q.ask(t.Context(), conn, "ada", "a3")
+		if got := strings.Join(q.soFar(), " "); got != "a1 a2" {
+			t.Errorf("started %s, want a1 a2", got)
+		}
+		q.expect(t, "a1 a2 a3")
 	})
 }
 

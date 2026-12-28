@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { call } from '../support/api.ts';
 import { bigQueryConnection } from '../support/bigquery.ts';
 import { expectDrawn } from '../support/chart.ts';
+import { clickHouseConnection } from '../support/clickhouse.ts';
 import { clickSwitch } from '../support/switches.ts';
-import { barColor, expect, samples, test } from '../support/test.ts';
+import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
 
 test('a dashboard filter changes the charts linked to it, and only those', async ({ page, data, request }) => {
   const sql = `SELECT region, sum(amount) AS total FROM orders
@@ -146,6 +147,76 @@ test('a dashboard filter changes a chart of BigQuery data, with values from its 
   await page.getByRole('button', { name: 'Save to the dashboard' }).click();
   await expect(page).toHaveURL(`/dashboards/${dashboard.id}`);
   await expectDrawn(page.getByRole('region', { name: 'Orders by status', exact: true }).getByRole('img'), barColor);
+});
+
+test('a dashboard filter changes a chart of ClickHouse data, with values from its column', async ({ page, data, request }) => {
+  const connectionId = await clickHouseConnection(request, `Shop events ${madeUpWord()}`);
+  const sql = `WITH recent AS (SELECT status, ordered_at AS seen FROM orders WHERE status IN ('paid', 'sent'))
+    SELECT status, count() AS orders FROM recent WHERE seen >= '2026-01-01' GROUP BY status ORDER BY status`;
+  const { targets } = await call<{ targets: { target: string }[] }>(request, 'FilterService/FindFilters', { connectionId, sql });
+  const filterIds = [randomUUID(), randomUUID()];
+  const chartId = randomUUID();
+  const link = (name: string, kind: string, filterId: string) => ({ id: randomUUID(), name, kind, links: [{ chartId, filterId }] });
+  const { dashboard } = await call<{ dashboard: { id: string } }>(request, 'DashboardService/CreateDashboard', {
+    folderId: data.folder.id,
+    input: {
+      name: 'Events',
+      charts: [
+        {
+          id: chartId,
+          title: 'By status',
+          connectionId,
+          sql,
+          config: JSON.stringify({ version: 1, type: 'series', x: { column: 'status' }, series: [{ type: 'bar', column: 'orders', color: barColor }] }),
+          place: { column: 0, row: 0, width: 16, height: 12 },
+          filters: [
+            { id: filterIds[0], name: 'Status', kind: 'FILTER_KIND_TEXT', targets: [targets[0]!.target] },
+            { id: filterIds[1], name: 'Ordered', kind: 'FILTER_KIND_DATE', targets: [targets[1]!.target] },
+          ],
+        },
+      ],
+      filters: [link('Where', 'FILTER_KIND_TEXT', filterIds[0]!), link('When', 'FILTER_KIND_DATE', filterIds[1]!)],
+    },
+  });
+  await page.goto(`/dashboards/${dashboard.id}`);
+  const chart = page.getByRole('region', { name: 'By status', exact: true }).getByRole('img');
+  await expect(chart).toHaveAccessibleName(/with 2 categories/);
+  await page.getByRole('button', { name: /^Where: / }).click();
+  await page.getByRole('combobox', { name: 'Values' }).click();
+  await page.getByRole('option', { name: 'returned' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(chart).toHaveAccessibleName(/with 1 categories/);
+  await expectDrawn(chart, barColor);
+
+  // ClickHouse is asked what the CTE's column holds. The last order is on January 9.
+  const ran = page.waitForResponse((response) => response.url().endsWith('/RunDashboardChart'));
+  await page.getByRole('button', { name: /^When: / }).click();
+  await page.getByLabel('From', { exact: true }).fill('2026-01-09');
+  await page.getByLabel('To', { exact: true }).fill('2026-01-31');
+  await page.getByRole('dialog', { name: /^When: / }).getByRole('button', { name: 'Apply' }).click();
+  expect(await (await ran).json()).toMatchObject({ result: { rows: [{ values: [{ text: 'returned' }, { text: '2' }] }] } });
+});
+
+test('a condition in ClickHouse’s SQL becomes a filter above the chart', async ({ page, request }) => {
+  await page.goto(`/query/${await clickHouseConnection(request, `Shop events ${madeUpWord()}`)}`);
+  await page.getByRole('textbox', { name: 'SQL' }).fill(
+    `SELECT status, count() AS orders FROM orders PREWHERE total > 295 WHERE ordered_at >= '2026-01-01' GROUP BY status ORDER BY status`,
+  );
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await expect(page.getByRole('switch')).toHaveCount(2);
+  await clickSwitch(page, 'Filter by total in the main query, in PREWHERE');
+  const chip = page.getByRole('group', { name: 'Chart filters' }).getByRole('button');
+  await expect(chip).toHaveCount(1);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByText('Visualize', { exact: true }).click();
+  // Orders 197, 198, and 199 cost more than 295, and only 199 more than 298.
+  const chart = page.getByRole('img', { name: /orders by status/i });
+  await expect(chart).toHaveAccessibleName(/with 3 categories/);
+  await chip.click();
+  await page.getByRole('textbox', { name: 'Number' }).fill('298');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(chart).toHaveAccessibleName(/with 1 categories/);
 });
 
 test('a condition in the SQL becomes a filter above the chart, and is saved with it', async ({ page, data }) => {

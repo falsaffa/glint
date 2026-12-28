@@ -29,7 +29,7 @@ func settingsOf(d Details, r row) []audit.Change {
 	}
 	out := []audit.Change{{What: "Name", After: d.Name}}
 	switch r.kind {
-	case KindPostgres:
+	case KindPostgres, KindClickHouse:
 		port := ""
 		if r.port != nil {
 			port = strconv.Itoa(int(*r.port))

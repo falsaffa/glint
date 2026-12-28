@@ -292,7 +292,7 @@ func TestApplyingToGoogleSQL(t *testing.T) {
 func TestKeysInsideCounting(t *testing.T) {
 	const sql = "WITH big AS (SELECT * FROM shop.orders WHERE total > 5) SELECT total FROM big WHERE status = 'paid'"
 	const union = sql + " UNION ALL (SELECT total FROM shop.orders WHERE status = 'open')"
-	for _, dialect := range []Dialect{Postgres, BigQuery} {
+	for dialect, shop := range map[Dialect]Tables{Postgres: shop, BigQuery: shop, ClickHouse: nil} {
 		for _, sql := range []string{sql, union} {
 			keys := func(sql string) (keys []string) {
 				res := Find(dialect, sql, shop)

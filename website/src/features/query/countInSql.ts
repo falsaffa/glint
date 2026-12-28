@@ -20,6 +20,8 @@ interface Syntax {
   block?: RegExp;
   nestedComments: boolean;
   quoteName: (name: string) => string;
+  /** Whether SETTINGS can end a query, which then has to stay at the end. */
+  hasSettings?: boolean;
   /** A name the database made up for a column without one, which SQL around it can't use. */
   unnamed?: RegExp;
 }
@@ -39,14 +41,15 @@ export function countInSql(
     return null;
   }
   // A comment can come after the last semicolon, so take out only the semicolon itself.
-  const body = `${sql.slice(0, read.end)}${sql.slice(read.end).replace(/^;/, '')}`.trim();
+  const body = `${sql.slice(0, read.settings ?? read.end)}${sql.slice(read.end).replace(/^;/, '')}`.trim();
+  const settings = read.settings === null ? '' : `\n${sql.slice(read.settings, read.end).trim()}`;
   // Indenting would change text that runs over several lines.
   const lines = read.longText ? body : body.replace(/^(?=.*\S)/gm, '  ');
   const name = syntax.quoteName(column);
   // BigQuery's names are the same in any case.
   const counts = column.toLowerCase() === 'count' ? 'how_many' : 'count';
   return {
-    sql: `SELECT ${name}, count(*) AS ${counts}\nFROM (\n${lines}\n) AS ${inner}\nGROUP BY ${name}\nORDER BY ${name}`,
+    sql: `SELECT ${name}, count(*) AS ${counts}\nFROM (\n${lines}\n) AS ${inner}\nGROUP BY ${name}\nORDER BY ${name}${settings}`,
     counts,
   };
 }
@@ -67,13 +70,17 @@ interface Read {
   start: string;
   /** Where the statement ends: at its semicolon, or at the end of the text. */
   end: number;
+  /** Where the SETTINGS that end it start, if there are any. */
+  settings: number | null;
   /** Whether a quoted text or name runs over several lines. */
   longText: boolean;
 }
 
 /** Reads just enough SQL to tell quotes and comments from the rest. Returns null for several statements, or none. */
-function readSql(sql: string, { part, lineComment, block, nestedComments }: Syntax): Read | null {
+function readSql(sql: string, { part, lineComment, block, nestedComments, hasSettings }: Syntax): Read | null {
   let start = '';
+  let settings: number | null = null;
+  let depth = 0;
   let end: number | null = null;
   let longText = false;
   for (let at = 0; at < sql.length; at = part.lastIndex) {
@@ -98,6 +105,14 @@ function readSql(sql: string, { part, lineComment, block, nestedComments }: Synt
       return null; // A second statement, or a quote that never closes.
     }
     start ||= text;
+    depth += text === '(' ? 1 : text === ')' ? -1 : 0;
+    if (hasSettings && depth === 0) {
+      if (/^settings$/i.test(text) && /^\s+[`"]?\w+[`"]?\s*=/.test(sql.slice(part.lastIndex))) {
+        settings ??= at;
+      } else if (/^(union|except|intersect)$/i.test(text)) {
+        settings = null; // They were only the first query's.
+      }
+    }
     if (block?.test(text)) {
       const close = sql.indexOf(text, at + text.length);
       if (close < 0) {
@@ -109,10 +124,10 @@ function readSql(sql: string, { part, lineComment, block, nestedComments }: Synt
       longText ||= text.includes('\n');
     }
   }
-  return start ? { start, end: end ?? sql.length, longText } : null;
+  return start ? { start, end: end ?? sql.length, settings, longText } : null;
 }
 
-/** Where a comment ends. Postgres allows comments inside comments, and BigQuery doesn't. */
+/** Where a comment ends. Only Postgres allows comments inside comments. */
 function endOfComment(sql: string, from: number, nested: boolean): number | null {
   if (!nested) {
     const close = sql.indexOf('*/', from + 2);
@@ -171,6 +186,16 @@ const googleKeywords = new Set(
     unbounded union unnest using when where window with within`.split(/\s+/),
 );
 
+/** Quotes a column's name only if ClickHouse would otherwise read it as something else. */
+function quoteClickHouse(name: string): string {
+  return /^[a-z_]\w*$/i.test(name) && !clickHouseWords.has(name.toLowerCase())
+    ? name
+    : `\`${name.replace(/[\\`]/g, '\\$&')}\``;
+}
+
+/** Each of ClickHouse's keywords was tried as a column's name, on 24.8 and 26.8, and only these weren't read as one. */
+const clickHouseWords = new Set('all cube distinct false inf nan not null rollup top true'.split(' '));
+
 const syntaxes: Record<Connection['kind'], Syntax> = {
   postgres: {
     start: /^(select|with|values|table|\()$/i,
@@ -189,5 +214,14 @@ const syntaxes: Record<Connection['kind'], Syntax> = {
     nestedComments: false,
     quoteName: quoteGoogle,
     unnamed: /^f\d+_$/,
+  },
+  clickhouse: {
+    start: /^(select|with|from|\()$/i,
+    part: /--[^\n]*|\/\/[^\n]*|#[ !][^\n]*|\/\*|\$\w*\$|‘[^’]*’|“[^”]*”|'(?:[^'\\]|\\[^]|'')*'|"(?:[^"\\]|\\[^]|"")*"|`(?:[^`\\]|\\[^]|``)*`|[A-Za-z_]\w*|\s+|[^]/y,
+    lineComment: /^(--|\/\/|#[ !])/,
+    block: /^\$.*\$$/,
+    nestedComments: false,
+    quoteName: quoteClickHouse,
+    hasSettings: true,
   },
 };

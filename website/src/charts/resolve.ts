@@ -40,6 +40,8 @@ export interface ChartData {
   columns: { name: string; type: string }[];
   /** Values as the database prints them. Null means NULL. */
   rows: (string | null)[][];
+  /** The row that ClickHouse's WITH TOTALS adds, which isn't among the rows. */
+  totals?: (string | null)[];
   /** Whether the query result was cut off at a limit. */
   truncated?: boolean;
 }
@@ -163,6 +165,8 @@ export interface ResolvedTable {
   columns: TableColumn[];
   /** In the query's order. Sorting is up to the view. */
   rows: TableCell[][];
+  /** The row from WITH TOTALS, as shown. It isn't sorted, colored, or counted with the rows. */
+  totals: (string | null)[] | null;
   /** The starting sort: a place in columns, or null for the query's order. */
   sort: { column: number; direction: 'ascending' | 'descending' } | null;
   shadeKeys: ShadeKey[];
@@ -419,11 +423,14 @@ export const maxTiles = 200;
 const tinyShare = 0.0001;
 /** How many chart colors there are, unless an organization adds more. */
 export const paletteSize = 8;
-/** Types that hold dates, and those that hold numbers, by Postgres's names and BigQuery's. */
-export const timeTypes = new Set(['date', 'timestamp', 'timestamptz', 'datetime']);
+/** Types that hold dates, and those that hold numbers, by Postgres's names, BigQuery's, and ClickHouse's. */
+export const timeTypes = new Set(['date', 'timestamp', 'timestamptz', 'datetime', 'date32', 'datetime64']);
 export const numericTypes = new Set([
   ...['int2', 'int4', 'int8', 'float4', 'float8', 'numeric'],
   ...['int64', 'float64', 'bignumeric'],
+  // Except for int8 and int64, which are above. ClickHouse's int8 is smaller than Postgres's.
+  ...['int16', 'int32', 'int128', 'int256', 'uint8', 'uint16', 'uint32', 'uint64', 'uint128', 'uint256'],
+  ...['float32', 'bfloat16', 'decimal'],
 ]);
 
 /** Collects problems, so that someone sees all of them at once. */
@@ -440,6 +447,15 @@ class Unresolvable extends Error {
  * silently. Things past the number of chart colors are gray, with a warning.
  */
 export function resolveChart(config: ChartConfig, data: ChartData, colorCount = paletteSize): Checked<ResolvedChart> {
+  const chart = resolveRows(config, data, colorCount);
+  if (chart.ok && data.totals && chart.value.type !== 'table') {
+    // As one more bar or slice, it would double the sum.
+    chart.value.warnings.push('This chart leaves out the row from WITH TOTALS.');
+  }
+  return chart;
+}
+
+function resolveRows(config: ChartConfig, data: ChartData, colorCount: number): Checked<ResolvedChart> {
   try {
     switch (config.type) {
       case 'series':
@@ -646,7 +662,7 @@ function readPoint(text: string | null, x: number, series: number, column: strin
   if (y === null) {
     throw new Unresolvable({
       path: ['series', series, 'column'],
-      message: `"${column}" contains ${quote(text)}, which isn't a number.`,
+      message: notANumber(column, text),
     });
   }
   if (axis.scale === 'log' && y <= 0) {
@@ -680,6 +696,15 @@ function checkRepeats(series: ResolvedSeries, x: ResolvedX, config: SeriesChartC
     });
   }
   warnings.push(`"${series.name}" has several values at the same place, such as ${times} at ${place}.`);
+}
+
+/** What to say about a value that a chart can't draw as a number. */
+function notANumber(column: string, text: string, otherwise = "which isn't a number"): string {
+  // As ClickHouse writes them. Postgres gives NULL or an error where it gives these.
+  const from = { nan: 'dividing zero by zero', inf: 'dividing by zero', '-inf': 'dividing by zero' }[text];
+  return from
+    ? `"${column}" contains ${quote(text)}, which comes from ${from}. Divide by nullIf(…, 0) to leave it empty.`
+    : `"${column}" contains ${quote(text)}, ${otherwise}.`;
 }
 
 function initialWarnings(data: ChartData): string[] {
@@ -742,7 +767,7 @@ function resolvePie(config: PieChartConfig, data: ChartData, colorCount: number)
     }
     const value = parseNumber(text);
     if (value === null) {
-      throw new Unresolvable({ path: ['value', 'column'], message: `"${config.value.column}" contains ${quote(text)}, which isn't a number.` });
+      throw new Unresolvable({ path: ['value', 'column'], message: notANumber(config.value.column, text) });
     }
     if (value < 0) {
       throw new Unresolvable({
@@ -808,7 +833,7 @@ function resolveTreemap(config: TreemapChartConfig, data: ChartData, colorCount:
     if (value === null) {
       throw new Unresolvable({
         path: ['value', 'column'],
-        message: `"${config.value.column}" contains ${quote(text!)}, which isn't a number.`,
+        message: notANumber(config.value.column, text!),
       });
     }
     if (value < 0) {
@@ -921,7 +946,7 @@ function resolveFunnel(config: FunnelChartConfig, data: ChartData): ResolvedFunn
       if (value === null) {
         throw new Unresolvable({
           path: ['value', 'column'],
-          message: `"${config.value.column}" contains ${quote(text)}, which isn't a number.`,
+          message: notANumber(config.value.column, text),
         });
       }
       if (value < 0) {
@@ -999,7 +1024,7 @@ function resolveNumber(config: NumberChartConfig, data: ChartData): ResolvedNumb
     }
     const value = parseNumber(text);
     if (value === null) {
-      throw new Unresolvable({ path, message: `"${column}" contains ${quote(text)}, which isn't a number.` });
+      throw new Unresolvable({ path, message: notANumber(column, text) });
     }
     return value;
   };
@@ -1160,7 +1185,7 @@ const fewValues = 20;
 /** Text values past this are too many to compare as bars. */
 const maxTextBars = 50;
 /** Lengths and times of day, which have no axis yet. */
-const durationTypes = new Set(['interval', 'time', 'timetz']);
+const durationTypes = new Set(['interval', 'time', 'timetz', 'time64']);
 
 function resolveDistribution(config: DistributionChartConfig, data: ChartData): ResolvedDistribution {
   const problems: Problem[] = [];
@@ -1185,7 +1210,7 @@ function resolveDistribution(config: DistributionChartConfig, data: ChartData): 
   if (durationTypes.has(type)) {
     throw new Unresolvable({
       path: ['values', 'column'],
-      message: `"${column}" holds times, which a distribution can't show yet. Turn them into numbers in the SQL, such as minutes with extract(epoch from ${column}) / 60.`,
+      message: `"${column}" holds times, which a distribution can't show yet. Turn them into numbers in the SQL${type === 'time64' ? '' : `, such as minutes with extract(epoch from ${column}) / 60`}.`,
     });
   }
   if (data.rows.length === 0) {
@@ -1234,19 +1259,26 @@ function resolveDistribution(config: DistributionChartConfig, data: ChartData): 
 
   return numericTypes.has(type)
     ? { ...spreadNumbers(config, items, total), type: 'distribution', config, total, warnings }
-    : { ...countTexts(config, items, total), type: 'distribution', config, total, warnings };
+    : { ...countTexts(config, items, total, type), type: 'distribution', config, total, warnings };
 }
 
 type Spread = Pick<ResolvedDistribution, 'bars' | 'slots' | 'ticks' | 'lines' | 'range'>;
 
 /** One bar for each text, in the query's order or the largest first. */
-function countTexts(config: DistributionChartConfig, items: { text: string; count: number }[], total: number): Spread {
+function countTexts(
+  config: DistributionChartConfig,
+  items: { text: string; count: number }[],
+  total: number,
+  type: string,
+): Spread {
   const { column } = config.values;
+  // That's how Postgres does it. In ClickHouse it would round them.
+  const how = type === 'string' ? '' : `, such as with ${column}::numeric`;
   for (const setting of ['bins', 'markers'] as const) {
     if (config[setting]) {
       throw new Unresolvable({
         path: [setting],
-        message: `${setting === 'bins' ? 'Bins' : 'Lines'} only work with numbers, and "${column}" holds text. If its values are numbers, turn them into numbers in the SQL, such as with ${column}::numeric.`,
+        message: `${setting === 'bins' ? 'Bins' : 'Lines'} only work with numbers, and "${column}" holds text. If its values are numbers, turn them into numbers in the SQL${how}.`,
       });
     }
   }
@@ -1283,7 +1315,7 @@ function spreadNumbers(config: DistributionChartConfig, items: { text: string; c
       if (value === null) {
         throw new Unresolvable({
           path: ['values', 'column'],
-          message: `"${column}" contains ${quote(text)}, which can't be placed among the other numbers. Leave it out in the SQL.`,
+          message: notANumber(column, text, "which can't be placed among the other numbers. Leave it out in the SQL"),
         });
       }
       decimals = Math.max(decimals, decimalsOf(value));
@@ -1701,7 +1733,14 @@ function resolveTable(config: TableChartConfig, data: ChartData): ResolvedTable 
     }
   });
 
-  return { type: 'table', config, columns, rows, sort, shadeKeys, warnings: initialWarnings(data) };
+  const totals = data.totals
+    ? sources.map((source, i) => {
+        const raw = data.totals![source] ?? null;
+        return raw === null ? null : writers[i]!(raw).text;
+      })
+    : null;
+
+  return { type: 'table', config, columns, rows, totals, sort, shadeKeys, warnings: initialWarnings(data) };
 }
 
 /**
@@ -1794,7 +1833,7 @@ function resolveMatrix(config: MatrixChartConfig, data: ChartData): ResolvedMatr
       if (value === null) {
         throw new Unresolvable({
           path: ['value', 'column'],
-          message: `"${config.value.column}" contains ${quote(text)}, which isn't a number.`,
+          message: notANumber(config.value.column, text),
         });
       }
       bucket.values.push(value);
@@ -2002,7 +2041,7 @@ function resolveScatter(config: ScatterChartConfig, data: ChartData, colorCount:
     if (value === null) {
       throw new Unresolvable({
         path: [axis, 'column'],
-        message: `"${column}" contains ${quote(text)}, which isn't ${time ? 'a date' : 'a number'}.`,
+        message: time ? `"${column}" contains ${quote(text)}, which isn't a date.` : notANumber(column, text),
       });
     }
     if (scale === 'log' && value <= 0) {
@@ -2037,7 +2076,7 @@ function resolveScatter(config: ScatterChartConfig, data: ChartData, colorCount:
         if (size === null) {
           throw new Unresolvable({
             path: ['size', 'column'],
-            message: `"${config.size!.column}" contains ${quote(sizeText)}, which isn't a number.`,
+            message: notANumber(config.size!.column, sizeText),
           });
         }
         if (size < 0) {

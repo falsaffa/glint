@@ -10,6 +10,8 @@ export interface SchemaTable {
   name: string;
   kind: 'table' | 'view';
   comment: string;
+  /** How ClickHouse stores its rows, such as ReplacingMergeTree. Other databases don't say. */
+  engine?: string;
   columns: SchemaColumn[];
 }
 
@@ -47,6 +49,7 @@ export const fetchSchema = createAsyncThunk('schema/fetch', async (connectionId:
         name: table.name,
         kind: table.kind === TableKind.VIEW || table.kind === TableKind.MATERIALIZED_VIEW ? 'view' : 'table',
         comment: table.comment,
+        engine: table.engine || undefined,
         columns: table.columns.map(({ name, type, primaryKey, comment }) => ({
           name,
           type,

@@ -94,3 +94,10 @@ describe('suggesting a chart', () => {
     expect(suggest(table(['name text'], 'Ada'))).toBeNull();
   });
 });
+
+test('knows ClickHouse’s names for dates and numbers', () => {
+  const data = table(['n uint64', 'at datetime64', 'total decimal'], '7 2026-01-31T07:30:00.123456789 1.5', '7 2026-02-28T00:00:00 2');
+  expect(suggest(data)).toEqual(['line', 'at', 'n', undefined, true]);
+  expect(suggest(table(['city string', 'share float32'], 'Oslo 0.5'))).toEqual(['bar', 'city', 'share', undefined, true]);
+  expect(suggest(table(['day date32', 'n uint256'], '1900-01-01 5'))).toEqual(['line', 'day', 'n', undefined, true]);
+});

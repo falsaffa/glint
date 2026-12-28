@@ -19,6 +19,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
+	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 )
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
@@ -102,9 +103,12 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 		return &glintv1.ListFilterValuesResponse{}, nil
 	}
 	query, wait := valuesSQL(*target.Source, MaxFilterValues+1), 5*time.Second
-	if conn.dialect() == filters.BigQuery {
+	switch conn.dialect() {
+	case filters.BigQuery:
 		// Even a small query takes BigQuery a second or two.
 		query, wait = bigQueryValuesSQL(*target.Source, MaxFilterValues+1), 15*time.Second
+	case filters.ClickHouse:
+		query = clickHouseValuesSQL(*target.Source, MaxFilterValues+1)
 	}
 	limits := source.Limits{Duration: wait, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
 	running := s.startQuery(ctx, conn, audit.Query{
@@ -150,6 +154,12 @@ func bigQueryValuesSQL(src filters.Source, limit int) string {
 	}
 	return fmt.Sprintf("SELECT DISTINCT CAST(%s AS STRING) FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d",
 		column, quote(src.Table.Schema+"."+src.Table.Name), column, limit)
+}
+
+// clickHouseValuesSQL is valuesSQL for ClickHouse.
+func clickHouseValuesSQL(src filters.Source, limit int) string {
+	column, table := clickhouse.QuoteName(src.Column), filters.QuoteTable(filters.ClickHouse, src.Table)
+	return fmt.Sprintf("SELECT DISTINCT toString(%s) FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d", column, table, column, limit)
 }
 
 // charOffsets converts byte offsets in s into offsets in Unicode characters.
@@ -295,13 +305,19 @@ func (s *Service) tables(ctx context.Context, conn Connection) (filters.Tables, 
 			tables[filters.Table{Schema: cfg.Project + "." + t.Schema, Name: t.Name}] = columns
 		}
 	}
+	if cfg, ok := conn.Source.(clickhouse.Config); ok {
+		tables[filters.Table{Schema: cfg.Database}] = nil
+	}
 	return tables, nil
 }
 
 // dialect is the kind of SQL a connection takes.
 func (c Connection) dialect() filters.Dialect {
-	if _, ok := c.Source.(bigquery.Config); ok {
+	switch c.Source.(type) {
+	case bigquery.Config:
 		return filters.BigQuery
+	case clickhouse.Config:
+		return filters.ClickHouse
 	}
 	return filters.Postgres
 }
@@ -332,8 +348,14 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 	if err != nil {
 		return "", nil, err
 	}
-	if cfg, ok := conn.Source.(bigquery.Config); ok {
-		if err := findTypes(ctx, cfg, sql, &applied); err != nil {
+	if len(applied.Unsure) > 0 {
+		switch cfg := conn.Source.(type) {
+		case bigquery.Config:
+			err = findTypes(ctx, cfg, sql, &applied)
+		case clickhouse.Config:
+			err = s.askTypes(ctx, conn, cfg, &applied)
+		}
+		if err != nil {
 			return "", nil, err
 		}
 	}
@@ -367,9 +389,6 @@ func (s *Service) LocalNow(ctx context.Context, connectionID string) (time.Time,
 // findTypes asks BigQuery which type of time the columns hold that neither the
 // schema nor the SQL gives away. Its checks are free, and run nothing.
 func findTypes(ctx context.Context, cfg bigquery.Config, sql string, applied *filters.Applied) error {
-	if len(applied.Unsure) == 0 {
-		return nil
-	}
 	var (
 		wg       sync.WaitGroup
 		mu       sync.Mutex
@@ -406,6 +425,30 @@ func findTypes(ctx context.Context, cfg bigquery.Config, sql string, applied *fi
 			typ = u.Tests[j].Type
 		} else if valid {
 			return u.Failure
+		}
+		for _, p := range u.Params {
+			applied.Params[p].Type = typ
+		}
+	}
+	return nil
+}
+
+// askTypes asks ClickHouse which type of time the columns hold that neither the
+// schema nor the SQL gives away. It compares any two without a word, so a
+// wrong guess would leave out rows.
+func (s *Service) askTypes(ctx context.Context, conn Connection, cfg clickhouse.Config, applied *filters.Applied) error {
+	var asks []string
+	for _, u := range applied.Unsure {
+		asks = append(asks, u.Ask)
+	}
+	types, err := s.Store.typesAsked(ctx, conn, cfg, asks, s.Limits)
+	if err != nil {
+		return err
+	}
+	for i, u := range applied.Unsure {
+		typ := filters.TimeType(types[i])
+		if typ == source.Unknown {
+			return u.Not(types[i])
 		}
 		for _, p := range u.Params {
 			applied.Params[p].Type = typ

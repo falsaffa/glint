@@ -179,8 +179,10 @@ type QueryResult struct {
 	Columns []*ResultColumn        `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
 	Rows    []*ResultRow           `protobuf:"bytes,2,rep,name=rows,proto3" json:"rows,omitempty"`
 	// Whether rows were left out because a limit was reached.
-	Truncated     bool  `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	DurationMs    int64 `protobuf:"varint,4,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	Truncated  bool  `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	DurationMs int64 `protobuf:"varint,4,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// The row that ClickHouse's WITH TOTALS adds. It isn't among the rows.
+	Totals        *ResultRow `protobuf:"bytes,5,opt,name=totals,proto3" json:"totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -241,6 +243,13 @@ func (x *QueryResult) GetDurationMs() int64 {
 		return x.DurationMs
 	}
 	return 0
+}
+
+func (x *QueryResult) GetTotals() *ResultRow {
+	if x != nil {
+		return x.Totals
+	}
+	return nil
 }
 
 type ResultColumn struct {
@@ -468,13 +477,14 @@ const file_glint_v1_query_proto_rawDesc = "" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05error\x123\n" +
 	"\acontext\x18\x03 \x03(\v2\x19.glint.v1.ContextForTableR\acontextB\t\n" +
-	"\aoutcome\"\xa7\x01\n" +
+	"\aoutcome\"\xd4\x01\n" +
 	"\vQueryResult\x120\n" +
 	"\acolumns\x18\x01 \x03(\v2\x16.glint.v1.ResultColumnR\acolumns\x12'\n" +
 	"\x04rows\x18\x02 \x03(\v2\x13.glint.v1.ResultRowR\x04rows\x12\x1c\n" +
 	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x12\x1f\n" +
 	"\vduration_ms\x18\x04 \x01(\x03R\n" +
-	"durationMs\"6\n" +
+	"durationMs\x12+\n" +
+	"\x06totals\x18\x05 \x01(\v2\x13.glint.v1.ResultRowR\x06totals\"6\n" +
 	"\fResultColumn\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\":\n" +
@@ -523,14 +533,15 @@ var file_glint_v1_query_proto_depIdxs = []int32{
 	8, // 3: glint.v1.RunQueryResponse.context:type_name -> glint.v1.ContextForTable
 	3, // 4: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
 	4, // 5: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
-	5, // 6: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
-	0, // 7: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
-	1, // 8: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
-	8, // [8:9] is the sub-list for method output_type
-	7, // [7:8] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	4, // 6: glint.v1.QueryResult.totals:type_name -> glint.v1.ResultRow
+	5, // 7: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
+	0, // 8: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
+	1, // 9: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
+	9, // [9:10] is the sub-list for method output_type
+	8, // [8:9] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_query_proto_init() }

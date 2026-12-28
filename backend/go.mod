@@ -10,6 +10,7 @@ tool (
 
 require (
 	connectrpc.com/connect v1.21.1
+	github.com/AfterShip/clickhouse-sql-parser v0.5.9-0.20261227063628-ff6c6fa0e7b2
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/goccy/go-googlesql v0.4.0

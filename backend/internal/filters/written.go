@@ -32,6 +32,9 @@ type condition struct {
 	typ source.Type
 	// sure is false when typ is only a guess from the values.
 	sure bool
+	// wrap is a function to put the column side in before comparing it. Only
+	// ClickHouse needs it.
+	wrap string
 }
 
 var flipped = map[string]string{"=": "=", "<>": "<>", "<": ">", "<=": ">=", ">": "<", ">=": "<="}
@@ -391,7 +394,7 @@ func targetsOf(clause, place string, conditions []condition) []Target {
 			key += "#" + string(g[0].kind)
 		}
 		keys[key] = true
-		t := Target{Key: key, Place: place, Column: g[0].column, ColumnName: g[0].name, Kind: g[0].kind, Source: g[0].source, typ: g[0].typ, sure: g[0].sure}
+		t := Target{Key: key, Place: place, Column: g[0].column, ColumnName: g[0].name, Kind: g[0].kind, Source: g[0].source, typ: g[0].typ, sure: g[0].sure, wrap: g[0].wrap}
 		switch t.Kind {
 		case Date:
 			t.Written = written(g)
