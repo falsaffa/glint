@@ -17,11 +17,10 @@ Read before starting work:
 | Command | Does |
 |---|---|
 | `make install` | Install dependencies |
-| `make secrets` | Create any missing local secrets in 1Password. Safe to repeat |
-| `make dev` | Run everything at http://localhost:1228 |
+| `make dev` | Run everything at http://localhost:1228. The first time, it makes the local encryption key |
 | `make sign-in-link email=…` | Print a link that lets a local Admin add a passkey, such as to get back into a Glint set up before passkeys. A new Glint's setup link is printed by `make dev` |
 | `make test` | Run all tests (starts throwaway servers: Postgres on 5433 and 5435, and ClickHouse on 1244 and 1245). `make test-backend` and `make test-website` run half each |
-| `make test-bigquery` | Test against the real BigQuery, with the key in 1Password. Run it after changing `backend/internal/source/bigquery` or how filters read GoogleSQL. It isn't part of `make check` |
+| `make test-bigquery` | Test against the real BigQuery, with a service account's JSON key in `GLINT_TEST_BIGQUERY_KEY`. Run it after changing `backend/internal/source/bigquery` or how filters read GoogleSQL. It isn't part of `make check` |
 | `make e2e` | Test Glint in a real browser, on ports 1238 to 1242, so it works beside `make dev`. `make e2e-report` shows the results, and `make e2e-ui` runs tests one by one |
 | `make e2e-speed` | Time moving and resizing charts on the busiest dashboard. Also part of `make e2e` |
 | `make e2e-repeat` | Run each browser test 10 times, to find any that only pass sometimes |
@@ -84,7 +83,7 @@ Read before starting work:
 - Context is where the organization's definitions live (`backend/internal/contexts`, and `website/src/features/context`). A metric is stored with its own chart, never with a value. Charts, dashboards, and documents attached to an entry are its own copies, never links, and change only inside it. A chart that a document links to is copied too, and so are its images. See `docs/specs/20261226211745-context-attachments.md`. An entry's words are for everyone, and its SQL and tables only for those who can query their connection. An entry is the organization's, or one person's own (`owner_id`), which only they and their AI apps get; admins can read it on the website. Only admins change what holds for everyone, on the website or by approving a suggestion through an AI app that they gave the `review` permission. AI apps can't change the organization's entries in any other way. Removing one archives it, and only an admin on the website can delete it for good. Conditions are looked for in SQL only by `backend/internal/filters`, which stays silent when it isn't sure. Words that AI apps look up and nobody has defined are counted for admins, never with the question or its SQL. See `docs/specs/20261224090028-context.md`.
 - Glint isn't a data warehouse. Keep rows from a customer's database only for a purpose that helps the people using Glint, set out in a spec that says where they're kept and for how long, and never just because they pass through. So far that's one thing: dashboards' results, in memory, for at most 24 hours. See `docs/specs/20261225155221-cache-dashboard-results.md`. Never log rows, SQL, or filter values. The audit log keeps SQL and filter values, which can quote a row, in Glint's own database, and only while an Admin has **Record every query** on.
 - The website loads nothing from other addresses, and its Content-Security-Policy (`backend/internal/server/headers.go`) enforces that. Don't loosen it to make something work without asking.
-- Secrets come from 1Password. `dev.env` holds only `op://` references.
+- Developing Glint needs no secret from anyone. `dev.env` holds only made-up values for services on the computer itself. The local encryption key is made on the first `make dev` and kept outside the repo. Any other secret comes from the environment of whoever runs the command. Never commit one.
 - Every branch adds a release note, made with `make release-note`, or updates the pending one it continues. It says what's different for the people who use or run Glint, and is written for the public: no customers, people, or internal addresses. Changes they wouldn't notice are `internal`. See `docs/releases/README.md`.
 - Each build step gets its own branch. `make check` must pass before it's done. Everything runs locally: there's no CI, so don't add any without being asked.
 

@@ -3,7 +3,7 @@ dist/
 /backend/bin/
 .DS_Store
 
-# Secrets live in 1Password. dev.env holds only op:// references and is committed.
+# May hold secrets. dev.env never does, and is committed.
 .env
 .env.*
 
