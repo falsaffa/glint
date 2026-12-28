@@ -370,7 +370,7 @@ func TestDashboardsAreChecked(t *testing.T) {
 		{"too tall", []*glintv1.DashboardChart{chart("A", "", 0, 0, 4, 49)}, "4 to 48 boxes high"},
 		{"no place", []*glintv1.DashboardChart{{Title: "A", Query: "SELECT 1", Config: config}}, "place on the grid"},
 		{"no title", []*glintv1.DashboardChart{chart(" ", "", 0, 0, 4, 4)}, "A chart: Enter a name."},
-		{"no SQL", []*glintv1.DashboardChart{{Title: "A", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "Write the chart's SQL"},
+		{"no SQL", []*glintv1.DashboardChart{{Title: "A", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "Write the chart's query"},
 		{"newer config", []*glintv1.DashboardChart{{Title: "A", Query: "SELECT 1", Config: `{"version": 99}`, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "newer release"},
 		{"bad id", []*glintv1.DashboardChart{{Id: "x", Title: "A", Query: "SELECT 1", Config: config, Place: &glintv1.GridPlace{Width: 4, Height: 4}}}, "id isn't one Glint made"},
 	}

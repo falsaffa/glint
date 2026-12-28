@@ -38,7 +38,7 @@ import (
 // cuts off the rest, without telling anyone.
 const maxInstructions = 4096
 
-const instructions = `Glint is an analytics tool: it runs read-only SQL on the organization's databases, and keeps charts, dashboards, and documents.
+const instructions = `Glint is an analytics tool: it runs read-only queries on the organization's databases, and keeps charts, dashboards, and documents.
 
 - Start with list_connections, then get_schema for the tables. In a large database, first ask get_schema for names_only, then for the tables you need.
 - The organization's own definitions are in Glint's context, and list_connections has their names. Before writing SQL, look up every business word in the question, such as customer, active, or revenue, with find_context, and open what fits with get_context. Use a definition's SQL as it is, and tell the user which definitions you used.

@@ -276,7 +276,7 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 		if queryErr.Hint != "" {
 			message += " " + queryErr.Hint
 		}
-		return Chart{}, nil, invalid("The chart's SQL doesn't run: " + message)
+		return Chart{}, nil, invalid("The chart's query doesn't run: " + message)
 	}
 	if err := charts.CheckColumns(in.Config, result); err != nil {
 		return Chart{}, nil, err

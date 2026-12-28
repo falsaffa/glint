@@ -13,6 +13,7 @@ import {
   type GetSuggestionResponse,
   type ListAffectedChartsResponse,
 } from '../../gen/glint/v1/suggestion_pb';
+import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { Compare } from './Compare';
 import { namesOf, writtenDate } from './entries';
@@ -22,6 +23,8 @@ import { suggestionPath, whatItDoes, whose } from './suggestions';
 export function SuggestionPage() {
   const { suggestionId = '' } = useParams();
   const isAdmin = useRole() === 'admin';
+  // Which kind each connection is, to word its segments.
+  useConnections();
   const navigate = useNavigate();
   const [opened, setOpened] = useState<GetSuggestionResponse | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);

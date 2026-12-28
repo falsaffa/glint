@@ -45,6 +45,11 @@ export interface Language {
   countIn: (query: string, column: string) => { sql: string; counts: string } | null;
   /** Its queries are pipelines of stages, which can be shown and built as steps. */
   hasSteps?: boolean;
+  /**
+   * For a segment: what a table is called, its rows, what its condition is, with an example, and the words between
+   * the table and its condition when shown, as in "Rows of customers where".
+   */
+  segment: { table: string; rows: string; condition: string; example: string; joins: string };
 }
 
 /** countInSql, for one kind of database. */
@@ -55,6 +60,13 @@ function counter(kind: SqlKind): Language['countIn'] {
 /** The languages of the databases Glint can connect to, by their connections' kind. */
 const sqlCondition = "WHERE created_at >= '2026-01-01'";
 const sqlGrain = "date_trunc('month', created_at)";
+const sqlSegment = {
+  table: 'Table',
+  rows: 'rows',
+  condition: 'What goes after WHERE',
+  example: "canceled_at IS NULL AND plan <> 'trial'",
+  joins: 'where',
+};
 const sqlConditions =
   'Glint finds conditions in a `WHERE`, `JOIN … ON`, or `HAVING` that compare a column with a date, text, a number, or true/false. For another filter, add its condition to the SQL.';
 
@@ -70,6 +82,7 @@ export const languages = {
     formatter: postgresql,
     defaultSchema: 'public',
     countIn: counter('postgres'),
+    segment: sqlSegment,
   },
   bigquery: {
     word: 'SQL',
@@ -82,6 +95,7 @@ export const languages = {
     formatter: bigquery,
     hasRecords: true,
     countIn: counter('bigquery'),
+    segment: sqlSegment,
   },
   clickhouse: {
     word: 'SQL',
@@ -95,6 +109,7 @@ export const languages = {
     completion: clickHouseWord,
     formatter: clickhouse,
     countIn: counter('clickhouse'),
+    segment: sqlSegment,
   },
   // A collection and an aggregation pipeline, in JSON.
   mongodb: {
@@ -108,6 +123,13 @@ export const languages = {
     namesWithoutSchema: true,
     countIn: countInPipeline,
     hasSteps: true,
+    segment: {
+      table: 'Collection',
+      rows: 'documents',
+      condition: 'What goes in $match',
+      example: '{"canceled_at": null, "plan": {"$ne": "trial"}}',
+      joins: 'that match',
+    },
   },
 } satisfies Record<Connection['kind'], Language>;
 

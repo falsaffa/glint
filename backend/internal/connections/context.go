@@ -160,7 +160,7 @@ func (s *Service) isCondition(ctx context.Context, conn Connection, table filter
 	}
 	_, err = conn.language().readCondition(table, condition, tables)
 	if errors.Is(err, filters.ErrNotCondition) {
-		return invalid("Write only a condition, as it goes after WHERE, such as status = 'active'.")
+		return invalid(conn.language().conditionHelp())
 	}
 	if err != nil {
 		return invalid("Glint couldn't read the condition: " + strings.TrimSuffix(err.Error(), ".") + ".")

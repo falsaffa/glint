@@ -39,7 +39,7 @@ A MongoDB query in Glint is one aggregation pipeline on one collection, written 
 
 ### Adding a connection
 
-- **Add connection** offers Postgres, BigQuery, and MongoDB. The kind can't change later, as now.
+- **Add connection** offers Postgres, BigQuery, ClickHouse, and MongoDB. The kind can't change later, as now.
 - A MongoDB connection has these fields:
 
 | Field | Notes |
@@ -245,9 +245,9 @@ In MongoDB, "now" can only be written inside `$expr`, so relative periods are fo
 
 ### AI apps
 
-- `list_connections` says each connection's kind. For a MongoDB connection, it also gives the query's format and one example, so only apps with a MongoDB connection read about it.
-- `run_query`, `show_new_chart`, and the tools that save charts take the query in `query`, for every kind. Its description says that it holds SQL, or a JSON pipeline for MongoDB.
-- The instructions say Glint runs "SQL on PostgreSQL and BigQuery, and aggregation pipelines on MongoDB". They stay under their 4 KB limit, and the tools stay under their 88 KB limit.
+- `list_connections` says each connection's kind. For a MongoDB connection, it also gives the query's format and one example, in `query_format`, so only apps with a MongoDB connection read about it. It tells them to write such a query wherever the instructions say SQL.
+- `run_query`, `show_new_chart`, and the tools that save charts take the query in `query`, for every kind. `show_new_chart`'s says it's a statement or a MongoDB pipeline. The others say nothing more, since the tools had only bytes to spare under their limit, and `query_format` says it.
+- The instructions say Glint runs "read-only queries on the organization's databases", which also holds for ClickHouse, and is what fits. They stay under their 4 KB limit, and the tools under theirs, of 88 KB, or 92 KB with those for reviewing context. Only a few bytes of those 92 are left.
 - AI apps can add a MongoDB connection but not change or delete one, as now. The password would become part of the conversation, so the tool tells the app to first offer adding it on the website, as for BigQuery.
 - Charts in AI apps need no change, since their page draws results.
 
@@ -428,38 +428,38 @@ Each step is its own branch.
 6. (Done) **Filters.** Finding and reading `$match` conditions, placeholders, rewriting, text value lists, and dashboards.
 7. (Done) **Time grain.** `$dateTrunc`.
 8. (Done) **Steps.** The Multi-step aggregates switch, `ReadSteps`, the strip, adding, removing, and moving steps, the results after a step, and the forms for Group, Match, Sort, and Limit, with stacked Groups. It comes after filters and time grain, so that the steps' Matches and Groups are found as those from the start.
-9. **Context and AI apps.** Segments, hints, and metrics. The tools' descriptions, the instructions, and `create_connection`.
+9. (Done) **Context and AI apps.** Segments, hints, and metrics. The tools' descriptions, the instructions, and `create_connection`.
 
 ## Acceptance Criteria
 
-- [ ] An admin can add a MongoDB connection by pasting a connection string or filling in the fields, and sees its collections without reloading.
-- [ ] Each problem with the address, password, TLS, version, or kind of server shows its own message, and nothing is saved.
-- [ ] A connection string with an option that names a file, or a sign-in other than SCRAM, is refused, and the option is named.
-- [ ] The password isn't readable in the Glint database, and isn't in API responses, logs, or Redux. Changing the address needs it again.
-- [ ] Collections, nested fields, fields in arrays, mixed types, and validators are listed as described. Sampling keeps no values, and an object keyed by data is one field.
-- [ ] A pipeline returns correct results, including `long` above 2^53, `decimal`, dates, ObjectIds, missing fields, mixed types, and `$group`'s object `_id` as columns.
-- [ ] `$out`, `$merge`, server-side JavaScript, server stages, and stages Glint doesn't know are refused, also inside `$lookup`, `$unionWith`, and `$facet`.
-- [ ] Cancelling, and the time limit, stop the query in MongoDB.
-- [ ] Every chart type works on MongoDB results, and so does Analyze.
-- [ ] Date, text, number, and true or false filters work on charts and dashboards, in `$match`, in `$expr`, in `$lookup`, `$unionWith`, and `$facet` pipelines, and after `$group`.
-- [ ] A filter's value reaches MongoDB only as a typed value. A test shows that a value like `{"$ne": null}` or `$password` is treated only as text.
-- [ ] "Before" and "None of" leave out documents without the field, in `$match` and in `$expr`.
-- [ ] Fields with mixed types, dates as strings, arrays, and ObjectIds get no filter, and the Filters tab says why.
-- [ ] A time grain changes `$dateTrunc`'s unit, and only `"startOfWeek": "monday"` is read as a week.
-- [ ] Every `sql` field has a `query` beside it. Requests with only `sql` still work, answers have both, and AI apps see only `query`.
-- [ ] A MongoDB chart shows its query as one step until its editor switches **Multi-step aggregates** on in the Connection tab, and the choice stays for that person's next chart.
-- [ ] The strip above the query shows each stage as a step, in words, also while the query is hidden, and clicking one selects it in the query.
-- [ ] Steps can be added, removed, and moved, each as one change in the editor that one undo brings back and that enables Save.
-- [ ] The Group, Match, Sort, and Limit forms write the stages described, and reopen for any stage they can take whole, whoever wrote it.
-- [ ] Two Group steps in a row give, for example, the average per month of each customer's sum, and the second form offers the first's output fields.
-- [ ] The results after a step run the pipeline up to it, say so, and are never used by a saved chart's, a dashboard's, or a document's run.
-- [ ] A chart built only with steps has its Match conditions found as filters, and its Group by month as a time grain.
-- [ ] A value typed into a form stays a value in the JSON, whatever characters it has.
-- [ ] A segment on a collection can be checked and counted, and its condition is found in a query whatever the spacing or key order.
-- [ ] An AI app can add a MongoDB connection, query it, and make a chart, but can't change or delete it. The tools stay under 88 KB.
-- [ ] Someone without Can query on the connection can't query it or read its schema.
-- [ ] Pipelines, filter values, and results aren't logged, and nothing from MongoDB is kept beyond what Postgres keeps.
-- [ ] Everything on Postgres and BigQuery connections works as before, and all existing tests pass.
+- [x] An admin can add a MongoDB connection by pasting a connection string or filling in the fields, and sees its collections without reloading.
+- [x] Each problem with the address, password, TLS, version, or kind of server shows its own message, and nothing is saved.
+- [x] A connection string with an option that names a file, or a sign-in other than SCRAM, is refused, and the option is named.
+- [x] The password isn't readable in the Glint database, and isn't in API responses, logs, or Redux. Changing the address needs it again.
+- [x] Collections, nested fields, fields in arrays, mixed types, and validators are listed as described. Sampling keeps no values, and an object keyed by data is one field.
+- [x] A pipeline returns correct results, including `long` above 2^53, `decimal`, dates, ObjectIds, missing fields, mixed types, and `$group`'s object `_id` as columns.
+- [x] `$out`, `$merge`, server-side JavaScript, server stages, and stages Glint doesn't know are refused, also inside `$lookup`, `$unionWith`, and `$facet`.
+- [x] Cancelling, and the time limit, stop the query in MongoDB.
+- [x] Every chart type works on MongoDB results, and so does Analyze.
+- [x] Date, text, number, and true or false filters work on charts and dashboards, in `$match`, in `$expr`, in `$lookup`, `$unionWith`, and `$facet` pipelines, and after `$group`.
+- [x] A filter's value reaches MongoDB only as a typed value. A test shows that a value like `{"$ne": null}` or `$password` is treated only as text.
+- [x] "Before" and "None of" leave out documents without the field, in `$match` and in `$expr`.
+- [x] Fields with mixed types, dates as strings, arrays, and ObjectIds get no filter, and the Filters tab says why.
+- [x] A time grain changes `$dateTrunc`'s unit, and only `"startOfWeek": "monday"` is read as a week.
+- [x] Every `sql` field has a `query` beside it. Requests with only `sql` still work, answers have both, and AI apps see only `query`.
+- [x] A MongoDB chart shows its query as one step until its editor switches **Multi-step aggregates** on in the Connection tab, and the choice stays for that person's next chart.
+- [x] The strip above the query shows each stage as a step, in words, also while the query is hidden, and clicking one selects it in the query.
+- [x] Steps can be added, removed, and moved, each as one change in the editor that one undo brings back and that enables Save.
+- [x] The Group, Match, Sort, and Limit forms write the stages described, and reopen for any stage they can take whole, whoever wrote it.
+- [x] Two Group steps in a row give, for example, the average per month of each customer's sum, and the second form offers the first's output fields.
+- [x] The results after a step run the pipeline up to it, say so, and are never used by a saved chart's, a dashboard's, or a document's run.
+- [x] A chart built only with steps has its Match conditions found as filters, and its Group by month as a time grain.
+- [x] A value typed into a form stays a value in the JSON, whatever characters it has.
+- [x] A segment on a collection can be checked and counted, and its condition is found in a query whatever the spacing or key order.
+- [x] An AI app can add a MongoDB connection, query it, and make a chart, but can't change or delete it. The tools stay under 88 KB.
+- [x] Someone without Can query on the connection can't query it or read its schema.
+- [x] Pipelines, filter values, and results aren't logged, and nothing from MongoDB is kept beyond what Postgres keeps.
+- [x] Everything on Postgres, BigQuery, and ClickHouse connections works as before, and all existing tests pass.
 
 ## Decisions
 

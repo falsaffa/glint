@@ -46,6 +46,10 @@ type language interface {
 	home() string
 	// hasSteps says whether its queries are stages, which can be read as steps.
 	hasSteps() bool
+	// conditionHelp says what a segment's condition is, for one that's more.
+	conditionHelp() string
+	// queryFormat says how its queries are written, for AI apps, when that isn't SQL.
+	queryFormat() string
 }
 
 // asker asks a database what type each column in asks holds, in their order.
@@ -104,6 +108,12 @@ func (postgresSQL) alsoNamed(filters.Table) []filters.Table { return nil }
 func (postgresSQL) home() string   { return "" }
 func (postgresSQL) hasSteps() bool { return false }
 
+const sqlConditionHelp = "Write only a condition, as it goes after WHERE, such as status = 'active'."
+
+func (postgresSQL) conditionHelp() string { return sqlConditionHelp }
+
+func (postgresSQL) queryFormat() string { return "" }
+
 // googleSQL is BigQuery's SQL. Its checks are BigQuery's dry runs, which are
 // free and read nothing.
 type googleSQL struct {
@@ -158,6 +168,10 @@ func (googleSQL) countQuery(table filters.Table, _, condition string) string {
 
 func (googleSQL) home() string   { return "" }
 func (googleSQL) hasSteps() bool { return false }
+
+func (googleSQL) conditionHelp() string { return sqlConditionHelp }
+
+func (googleSQL) queryFormat() string { return "" }
 
 // alsoNamed has a table with its project, as in `project.dataset.table`.
 func (g googleSQL) alsoNamed(table filters.Table) []filters.Table {
@@ -221,16 +235,17 @@ func (c clickHouseSQL) home() string { return c.cfg.Database }
 
 func (clickHouseSQL) hasSteps() bool { return false }
 
-// mongoPipeline is MongoDB's aggregation pipelines, written as JSON. Filters
-// work on them. Segments don't yet.
+func (clickHouseSQL) conditionHelp() string { return sqlConditionHelp }
+
+func (clickHouseSQL) queryFormat() string { return "" }
+
+// mongoPipeline is MongoDB's aggregation pipelines, written as JSON. A
+// segment's condition is a $match document.
 type mongoPipeline struct {
 	// zone is the connection's time zone, which says whether a $dateTrunc of
 	// now is a period people mean.
 	zone string
 }
-
-// errNoSegments is why a MongoDB connection has no segments for now.
-var errNoSegments = &filters.Error{Message: "Segments aren't available for MongoDB yet."}
 
 func (mongoPipeline) word() string { return "query" }
 
@@ -238,12 +253,12 @@ func (m mongoPipeline) find(query string, tables filters.Tables) filters.Result 
 	return filters.FindMongo(query, tables, m.zone)
 }
 
-func (mongoPipeline) read(string, filters.Tables) (filters.Reading, bool) {
-	return filters.Reading{}, false
+func (mongoPipeline) read(query string, tables filters.Tables) (filters.Reading, bool) {
+	return filters.ReadMongo(query, tables)
 }
 
-func (mongoPipeline) readCondition(filters.Table, string, filters.Tables) (filters.Condition, error) {
-	return filters.Condition{}, errNoSegments
+func (mongoPipeline) readCondition(table filters.Table, condition string, _ filters.Tables) (filters.Condition, error) {
+	return filters.ReadMongoCondition(table, condition)
 }
 
 func (mongoPipeline) apply(_ context.Context, query string, tables filters.Tables, values []filters.Value, now time.Time, loc *time.Location, _ asker) (filters.Applied, error) {
@@ -261,16 +276,30 @@ func (mongoPipeline) valuesQuery(src filters.Source, limit int) (string, time.Du
 		quote(src.Table.Name), quote(src.Column), quote("$"+src.Column), limit), 5 * time.Second
 }
 
-func (mongoPipeline) checkCondition(context.Context, filters.Table, string, func(string) error) error {
-	return errNoSegments
+// checkCondition runs the condition on one document at most, and gives back
+// only a count of it.
+func (mongoPipeline) checkCondition(_ context.Context, table filters.Table, condition string, run func(string) error) error {
+	return run(filters.MongoConditionQuery(table, condition, `{"$limit": 1}`, `{"$count": "n"}`))
 }
 
-func (mongoPipeline) countQuery(filters.Table, string, string) string { return "" }
+func (mongoPipeline) countQuery(table filters.Table, _, condition string) string {
+	return filters.MongoCountQuery(table, condition)
+}
+
+func (mongoPipeline) conditionHelp() string {
+	return `Write only a condition, as it goes in $match, such as {"status": "active"}.`
+}
 
 func (mongoPipeline) alsoNamed(filters.Table) []filters.Table { return nil }
 
 func (mongoPipeline) home() string   { return "" }
 func (mongoPipeline) hasSteps() bool { return true }
+
+// queryFormat is all an AI app needs to write a pipeline Glint reads well. It's
+// given only with a MongoDB connection, so other apps never read it.
+func (mongoPipeline) queryFormat() string {
+	return `A JSON object with the collection and an aggregation pipeline, such as {"collection": "orders", "pipeline": [{"$match": {"placed_at": {"$gte": {"$date": "2026-01-01T00:00:00Z"}}}}, {"$group": {"_id": {"$dateTrunc": {"date": "$placed_at", "unit": "month"}}, "total": {"$sum": "$total"}}}, {"$sort": {"_id": 1}}]}. Glint runs only stages that read. Filters are found in $match, and time grains in $dateTrunc. A segment's condition is a $match document. Fields of objects, such as _id's, become columns named by their path. Write such a query wherever Glint's instructions say SQL.`
+}
 
 // filterType is a column's type, as filters read it. MongoDB's fields inside
 // arrays are arrays to filters, since a condition on one matches any element.

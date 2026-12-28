@@ -23,6 +23,7 @@ import (
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"golang.org/x/oauth2"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
@@ -687,6 +688,52 @@ func TestAIAppsCanUseBigQuery(t *testing.T) {
 	}
 	if list, _ := use(t, changer, "list_connections", nil); strings.Contains(list, "PRIVATE KEY") || !strings.Contains(list, bigquerytest.Email) {
 		t.Errorf("the connections are %s", list)
+	}
+}
+
+// An AI app adds a MongoDB connection, learns how its queries are written, queries it, and saves a chart of it.
+func TestAIAppsCanUseMongoDB(t *testing.T) {
+	m := newMCPApp(t)
+	db := testdb.NewMongos(t)[1]
+	if _, err := db.DB().Collection("orders").InsertMany(t.Context(), []any{
+		bson.D{{Key: "region", Value: "North"}, {Key: "total", Value: int32(10)}},
+		bson.D{{Key: "region", Value: "North"}, {Key: "total", Value: int32(5)}},
+		bson.D{{Key: "region", Value: "South"}, {Key: "total", Value: int32(7)}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	changer := m.connectAI(t, "read change")
+	made := ask(t, changer, "create_connection", map[string]any{"input": map[string]any{
+		"name": "Orders", "kind": "CONNECTION_KIND_MONGODB", "mongodb": map[string]any{
+			"address": db.Address, "username": db.User("read"), "password": testdb.MongoPassword,
+			"database": db.Database, "auth_database": db.Database, "tls": "MONGO_TLS_OFF",
+		},
+	}})
+	id := made["connection"].(map[string]any)["id"]
+	list, _ := use(t, changer, "list_connections", nil)
+	if strings.Contains(list, testdb.MongoPassword) || !strings.Contains(list, `"query_format":"A JSON object with the collection and an aggregation pipeline`) {
+		t.Errorf("the connections are %s", list)
+	}
+
+	query := `{"collection": "orders", "pipeline": [{"$group": {"_id": "$region", "total": {"$sum": "$total"}}}, {"$sort": {"_id": 1}}]}`
+	if text, failed := use(t, changer, "run_query", map[string]any{"connection_id": id, "query": query}); failed || !strings.Contains(text, `"North"`) || !strings.Contains(text, `"15"`) {
+		t.Errorf("got %v %s", failed, text)
+	}
+	if text, failed := use(t, changer, "run_query", map[string]any{"connection_id": id, "query": `{"collection": "orders", "pipeline": [{"$out": "copy"}]}`}); !failed || !strings.Contains(text, "$out") {
+		t.Errorf("a write went through: %v %s", failed, text)
+	}
+	var folder string
+	for _, f := range ask(t, changer, "list_folders", nil)["folders"].([]any) {
+		if f := f.(map[string]any); f["my_folder"] == true {
+			folder = f["id"].(string)
+		}
+	}
+	chart := ask(t, changer, "create_chart", map[string]any{"folder_id": folder, "input": map[string]any{
+		"name": "Sales by region", "connection_id": id, "query": query,
+		"config": map[string]any{"version": 1, "type": "pie", "slices": map[string]any{"column": "_id"}, "value": map[string]any{"column": "total"}},
+	}})["chart"].(map[string]any)
+	if text, failed := use(t, changer, "run_chart", map[string]any{"chart_id": chart["id"]}); failed || !strings.Contains(text, `"South"`) {
+		t.Errorf("got %v %s", failed, text)
 	}
 }
 

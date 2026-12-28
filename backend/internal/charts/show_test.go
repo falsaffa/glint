@@ -204,7 +204,7 @@ func TestANewChartIsCheckedBeforeItsKept(t *testing.T) {
 			r.Config = `{"version": 1, "type": "table", "columns": [{"column": "x"}, {"column": "z"}]}`
 		}, `"z"`},
 		"no name":     {func(r *glintv1.ShowNewChartRequest) { r.Name = " " }, "name"},
-		"no SQL":      {func(r *glintv1.ShowNewChartRequest) { r.Query = "" }, "SQL"},
+		"no query":    {func(r *glintv1.ShowNewChartRequest) { r.Query = "" }, "query"},
 		"no config":   {func(r *glintv1.ShowNewChartRequest) { r.Config = "" }, "config"},
 		"no database": {func(r *glintv1.ShowNewChartRequest) { r.ConnectionId = "" }, "doesn't exist"},
 	}

@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { ContextEvent, ContextInputSchema, ContextStatus, ContextType } from '../../gen/glint/v1/context_pb';
-import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
 import { FilterKind, RelativeKind, TimeUnit } from '../../gen/glint/v1/filter_pb';
 import { SuggestionKind, SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
 import { Role } from '../../gen/glint/v1/session_pb';
@@ -372,6 +372,33 @@ test('an entry shows its SQL one connection at a time, and counts its rows when 
   // The count was the other condition's.
   fireEvent.click(screen.getByRole('radio', { name: 'Production' }));
   expect(screen.queryByText('812 of 1,204 rows match')).toBeNull();
+});
+
+test('a segment on MongoDB is a $match on a collection, and counts its documents', async () => {
+  const orders = { ...connection('c3', 'Orders'), kind: ConnectionKind.MONGODB, mongodb: { address: 'db:27017', database: 'shop' } };
+  api.listConnections.mockResolvedValue({ connections: [connection('c1', 'Production'), orders] });
+  api.getSchema.mockResolvedValue({ tables: [{ schema: 'shop', name: 'orders' }] });
+  const paying = create(ContextInputSchema, {
+    type: ContextType.SEGMENT,
+    name: 'Paying',
+    meaning: 'An order that was paid.',
+    connectionIds: ['c3'],
+    segments: [{ connectionId: 'c3', table: 'shop.orders', condition: '{"status": "paid"}' }],
+  });
+  api.getContext.mockResolvedValue({ ...opened(paying), connections: [{ id: 'c3', name: 'Orders' }] });
+  api.countSegment.mockResolvedValue({ matching: 3n, total: 5n });
+  await render('/context/e1');
+  expect(await screen.findByText('that match', { exact: false })).toBeTruthy();
+  expect(screen.getByText('Documents of', { exact: false })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Count documents' }));
+  expect(await screen.findByText('3 of 5 documents match')).toBeTruthy();
+
+  // Its form asks for a collection, and what goes in $match.
+  fireEvent.click(screen.getByRole('link', { name: 'Edit' }));
+  const card = within(await screen.findByRole('group', { name: 'Condition' }));
+  expect(card.getByRole('combobox', { name: 'Collection' })).toBeTruthy();
+  expect(card.getByText('What goes in $match')).toBeTruthy();
+  expect(card.getByRole('button', { name: 'Count documents' })).toBeTruthy();
 });
 
 test('a metric draws its chart', async () => {

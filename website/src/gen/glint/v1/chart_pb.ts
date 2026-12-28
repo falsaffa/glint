@@ -861,8 +861,8 @@ export type ShowNewChartRequest = Message<"glint.v1.ShowNewChartRequest"> & {
   connectionId: string;
 
   /**
-   * One read-only statement. Aggregate in it, so that it returns only what the
-   * chart draws.
+   * One read-only statement or MongoDB pipeline. Aggregate in it, so that it
+   * returns only what the chart draws.
    *
    * @generated from field: string query = 5;
    */

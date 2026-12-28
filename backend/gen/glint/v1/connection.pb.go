@@ -327,7 +327,9 @@ type Connection struct {
 	// The most queries Glint runs at once. Zero for BigQuery, which has no limit.
 	QueriesAtOnce uint32 `protobuf:"varint,14,opt,name=queries_at_once,json=queriesAtOnce,proto3" json:"queries_at_once,omitempty"`
 	// Set for MongoDB.
-	Mongodb       *MongoDetails `protobuf:"bytes,15,opt,name=mongodb,proto3" json:"mongodb,omitempty"`
+	Mongodb *MongoDetails `protobuf:"bytes,15,opt,name=mongodb,proto3" json:"mongodb,omitempty"`
+	// How its queries are written, when that isn't SQL.
+	QueryFormat   string `protobuf:"bytes,16,opt,name=query_format,json=queryFormat,proto3" json:"query_format,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -465,6 +467,13 @@ func (x *Connection) GetMongodb() *MongoDetails {
 		return x.Mongodb
 	}
 	return nil
+}
+
+func (x *Connection) GetQueryFormat() string {
+	if x != nil {
+		return x.QueryFormat
+	}
+	return ""
 }
 
 type MongoDetails struct {
@@ -1683,7 +1692,7 @@ var File_glint_v1_connection_proto protoreflect.FileDescriptor
 
 const file_glint_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x04\n" +
+	"\x19glint/v1/connection.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/folder.proto\x1a\x12glint/v1/mcp.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x04\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1703,7 +1712,8 @@ const file_glint_v1_connection_proto_rawDesc = "" +
 	"\x04kind\x18\f \x01(\x0e2\x18.glint.v1.ConnectionKindR\x04kind\x125\n" +
 	"\bbigquery\x18\r \x01(\v2\x19.glint.v1.BigQueryDetailsR\bbigquery\x12&\n" +
 	"\x0fqueries_at_once\x18\x0e \x01(\rR\rqueriesAtOnce\x120\n" +
-	"\amongodb\x18\x0f \x01(\v2\x16.glint.v1.MongoDetailsR\amongodb\"\x82\x02\n" +
+	"\amongodb\x18\x0f \x01(\v2\x16.glint.v1.MongoDetailsR\amongodb\x12!\n" +
+	"\fquery_format\x18\x10 \x01(\tR\vqueryFormat\"\x82\x02\n" +
 	"\fMongoDetails\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +

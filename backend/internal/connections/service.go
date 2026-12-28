@@ -121,6 +121,7 @@ func toProto(c Connection) *glintv1.Connection {
 			Tls: keyOf(mongoTLS, cfg.TLS), ReadFrom: keyOf(mongoReadFrom, cfg.ReadFrom), ReplicaSet: cfg.ReplicaSet,
 		}
 	}
+	out.QueryFormat = c.language().queryFormat()
 	if c.SyncedAt != nil {
 		out.SyncedAt = timestamppb.New(*c.SyncedAt)
 	}

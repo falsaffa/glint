@@ -1844,8 +1844,8 @@ type ShowNewChartRequest struct {
 	// A short title that says what the chart shows.
 	Name         string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// One read-only statement. Aggregate in it, so that it returns only what the
-	// chart draws.
+	// One read-only statement or MongoDB pipeline. Aggregate in it, so that it
+	// returns only what the chart draws.
 	Query string `protobuf:"bytes,5,opt,name=query,proto3" json:"query,omitempty"`
 	// Deprecated: Marked as deprecated in glint/v1/chart.proto.
 	Sql string `protobuf:"bytes,3,opt,name=sql,proto3" json:"sql,omitempty"`

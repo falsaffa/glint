@@ -249,7 +249,7 @@ func TestSyncFollowsTheSource(t *testing.T) {
 		CREATE TABLE events (at date) PARTITION BY RANGE (at);
 		CREATE TABLE events_2026 PARTITION OF events FOR VALUES FROM ('2026-01-01') TO ('2027-01-01');`)
 	id := f.create(t)
-	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED || conn.SyncedAt == nil {
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED || conn.SyncedAt == nil || conn.QueryFormat != "" {
 		t.Fatalf("got %v", conn)
 	}
 	got, tables := f.schema(t, id)

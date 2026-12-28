@@ -135,6 +135,8 @@ message Connection {
   uint32 queries_at_once = 14;
   // Set for MongoDB.
   MongoDetails mongodb = 15;
+  // How its queries are written, when that isn't SQL.
+  string query_format = 16;
 }
 
 message MongoDetails {

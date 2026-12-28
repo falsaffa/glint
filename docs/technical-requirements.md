@@ -21,6 +21,7 @@
 - Models should be hand written, I don't want a DB dependency like sqlboiler.
 - Everything people can make and open is searchable, including every new kind of thing added later. See `docs/specs/013-search.md`.
 - All queries to a customer's database go through the Glint server, read-only. The browser never connects to it directly or receives its credentials.
+- Customers' databases can be PostgreSQL, BigQuery, ClickHouse 24.8 and later, or MongoDB 5.0 and later. MongoDB is queried with aggregation pipelines written as JSON, through the official Go driver. See [the spec](specs/20261227091211-mongodb-connections.md).
 
 ## Website
 
@@ -35,6 +36,6 @@
 
 ## Testing
 
-- Go tests run against real Postgres and ClickHouse, on the oldest version Glint supports and a new one. Website tests use Vitest.
+- Go tests run against real Postgres, ClickHouse, and MongoDB, on the oldest version Glint supports and a new one. Website tests use Vitest.
 - End-to-end tests use Playwright, against the built website and the real server. See [the spec](specs/20261223075200-end-to-end-tests.md).
 - Every check runs locally with `make check`. There's no CI yet.

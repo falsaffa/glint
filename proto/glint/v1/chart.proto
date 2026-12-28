@@ -324,8 +324,8 @@ message ShowNewChartRequest {
   // A short title that says what the chart shows.
   string name = 1;
   string connection_id = 2;
-  // One read-only statement. Aggregate in it, so that it returns only what the
-  // chart draws.
+  // One read-only statement or MongoDB pipeline. Aggregate in it, so that it
+  // returns only what the chart draws.
   string query = 5;
   string sql = 3 [deprecated = true, (replaced_by) = "query"];
   // Its columns must be ones the query returns.

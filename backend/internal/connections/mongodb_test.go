@@ -12,6 +12,7 @@ import (
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/auth"
+	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 )
 
@@ -52,6 +53,10 @@ func TestMongoDBConnection(t *testing.T) {
 	if conn.Kind != glintv1.ConnectionKind_CONNECTION_KIND_MONGODB || !proto.Equal(conn.Mongodb, want) ||
 		conn.QueriesAtOnce != 8 || conn.SyncError != "" || conn.Host != "" {
 		t.Errorf("got %v", conn)
+	}
+	// AI apps read how to write its queries, since they aren't SQL.
+	if !strings.Contains(conn.QueryFormat, `{"collection": "orders", "pipeline": [`) {
+		t.Errorf("the connection says its queries are written as %q", conn.QueryFormat)
 	}
 	schema, tables := f.schema(t, id)
 	if want := m.Database + ".orders(_id objectId, status string, total int)"; schema != want {
@@ -310,5 +315,34 @@ func TestMongoDBSteps(t *testing.T) {
 	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: query, StopAfterStep: 4}))
 	if err != nil || !strings.Contains(res.Msg.GetError().GetMessage(), "has 3 steps") {
 		t.Errorf("step 4: %v, %v", res, err)
+	}
+}
+
+func TestMongoDBSegments(t *testing.T) {
+	f, m := newMongo(t)
+	id := f.create(t)
+	f.settle(t, id)
+	orders := filters.Table{Schema: m.Database, Name: "orders"}
+	ctx := admin(t)
+	if err := f.CheckCondition(ctx, id, orders, `{"status": "paid", "total": {"$gt": 100}}`); err != nil {
+		t.Errorf("a condition was refused: %v", err)
+	}
+	matching, total, err := f.CountRows(ctx, id, orders, `{"total": {"$exists": true}}`)
+	if err != nil || matching != 1 || total != 2 {
+		t.Errorf("counted %d of %d: %v", matching, total, err)
+	}
+	if matching, total, err = f.CountRows(ctx, id, orders, `{"status": "lost"}`); err != nil || matching != 0 || total != 2 {
+		t.Errorf("counted %d of %d: %v", matching, total, err)
+	}
+	for condition, want := range map[string]string{
+		`status = 'paid'`:                         "Glint couldn't read the condition",
+		`[{"status": "paid"}]`:                    `as it goes in $match, such as {"status": "active"}`,
+		`{"$where": "this.status == 'paid'"}`:     "The condition doesn't run in Shop",
+		`{"status": "paid"}}, {"$out": "copy"`:    "Glint couldn't read the condition",
+		`{"total": {"$gt": {"$numberInt": "x"}}}`: "The condition doesn't run in Shop",
+	} {
+		if err := f.CheckCondition(ctx, id, orders, condition); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", condition, err)
+		}
 	}
 }

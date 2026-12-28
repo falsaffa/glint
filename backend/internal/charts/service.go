@@ -353,13 +353,13 @@ func CleanDescription(description string) (string, error) {
 	return description, nil
 }
 
-// CheckSQL checks that a chart has SQL, and not too much of it.
+// CheckSQL checks that a chart has a query, SQL or a pipeline, and not too much of it.
 func CheckSQL(sql string) error {
 	switch {
 	case strings.TrimSpace(sql) == "":
-		return invalid("Write the chart's SQL before saving it.")
+		return invalid("Write the chart's query before saving it.")
 	case len(sql) > MaxSQLSize:
-		return invalid("Use SQL of at most 100 KB.")
+		return invalid("Use a query of at most 100 KB.")
 	}
 	return nil
 }
