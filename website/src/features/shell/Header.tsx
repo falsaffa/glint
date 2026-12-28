@@ -40,7 +40,6 @@ export function Header({ user }: { user: CurrentUser }) {
           >
             Home
           </UnstyledButton>
-          <BookmarksMenu />
           {pages
             .filter(({ adminOnly }) => !adminOnly || user.role === 'admin')
             .map(({ label, path }) => (
@@ -60,6 +59,7 @@ export function Header({ user }: { user: CurrentUser }) {
         <Group gap="sm" wrap="nowrap" justify="flex-end">
           {/* Viewers can't create anything. */}
           {user.role !== 'viewer' && <NewMenu />}
+          <BookmarksMenu />
           <NotificationsMenu />
           <UserMenu user={user} />
         </Group>
