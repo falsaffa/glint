@@ -6,7 +6,7 @@ How Glint looks and feels, and why. It grows one idea at a time: each idea gets 
 
 - **One idea per file.** Each says what the idea is, why, the rules that follow from it, and what's still open.
 - **Tried before decided.** `/playground/design` shows each idea on real components, in light and dark. It's public and runs in the browser alone, like `/playground/charts`, so it never calls the API.
-- **Built on Mantine.** Glint uses Mantine's components and its defaults. An idea changes Mantine's look through the theme in `website/src/design/theme.ts` and the CSS beside it, never by replacing components.
+- **Built on Mantine.** Glint uses Mantine's components and its defaults. An idea changes Mantine's look through the theme in `website/src/design/theme.ts` and the CSS beside it, never by replacing components. Only something niche that Mantine doesn't have, such as a diagram, comes from another library, styled to match: see [technical requirements](../technical-requirements.md#website).
 - **Tokens, not values.** Each idea puts its values, such as shadows and timings, in CSS variables named `--glint-…`. Pages use the tokens or the classes that use them, never the raw values, so the idea can change in one place.
 - **Both color schemes, and reduced motion.** An idea works in light and dark mode, and without motion for people who ask for less.
 
