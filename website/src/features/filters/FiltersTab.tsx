@@ -48,7 +48,7 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
   const { list, off, found, finding } = useAppSelector((state) => state.query.filters);
   const sql = useAppSelector((state) => state.query.sql);
   const empty = !sql.trim();
-  const { word } = useLanguage();
+  const { word, conditionExample, grainExample } = useLanguage();
   // While the server reads new SQL, what it found in the last stays.
   const targets = empty ? [] : (found?.targets ?? []);
   const current = found?.sql === sql;
@@ -96,13 +96,34 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
             onHighlight={current ? onHighlight : () => onHighlight(null)}
           />
         ))}
+        {current && found.skipped && found.skipped.length > 0 && (
+          <Stack gap={4} role="list" aria-label="Conditions that can’t be filters">
+            {found.skipped.map((skipped) => (
+              <Text
+                key={`${skipped.place}/${skipped.column}/${skipped.range?.from}`}
+                role="listitem"
+                size="sm"
+                c="dimmed"
+                onMouseEnter={() => onHighlight(skipped.range ? [skipped.range] : null)}
+                onMouseLeave={() => onHighlight(null)}
+              >
+                {skipped.reason} It’s in the {skipped.place}.
+              </Text>
+            ))}
+          </Stack>
+        )}
         {(empty || (current && !found.unreadable && targets.length === 0)) && (
           <Text size="sm" c="dimmed">
             {empty
               ? `There’s no ${word} yet. Give it a condition`
               : `Glint didn’t find any conditions to filter. Add one to the ${word}`}
-            , such as <Code>WHERE created_at &gt;= &apos;2026-01-01&apos;</Code>, and it shows here. So does a time
-            grain, such as <Code>date_trunc(&apos;month&apos;, created_at)</Code>.
+            , such as <Code>{conditionExample}</Code>, and it shows here.
+            {grainExample && (
+              <>
+                {' '}
+                So does a time grain, such as <Code>{grainExample}</Code>.
+              </>
+            )}
           </Text>
         )}
       </Stack>

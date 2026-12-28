@@ -53,8 +53,20 @@ message FindFiltersRequest {
 
 message FindFiltersResponse {
   repeated FilterTarget targets = 1;
-  // Why the SQL couldn't be read, if it couldn't. Empty otherwise.
+  // Why the query couldn't be read, if it couldn't. Empty otherwise.
   string unreadable = 2;
+  // Conditions that can't be filters, such as those on a MongoDB field that
+  // holds more than one type.
+  repeated SkippedCondition skipped = 3;
+}
+
+// SkippedCondition is a condition that can't be a filter, and why.
+message SkippedCondition {
+  string column = 1;
+  string place = 2;
+  string reason = 3;
+  // Where it is in the query, in characters.
+  TextRange range = 4;
 }
 
 // ChartFilter is conditions in a chart's SQL whose value can change.

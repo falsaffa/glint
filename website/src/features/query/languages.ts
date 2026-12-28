@@ -26,6 +26,10 @@ export interface Language {
   namesWithoutSchema?: boolean;
   /** What a database's tables are called, as in “can't read any tables”. */
   tables: string;
+  /** A condition a filter can change, for the Filters tab. */
+  conditionExample: string;
+  /** A time grain, for the Filters tab, where Glint finds them. */
+  grainExample?: string;
   /** For formatting SQL. Each is imported on its own, so others stay out of the bundle. */
   formatter?: DialectOptions;
   /** The schema whose tables a query can name on their own. */
@@ -45,11 +49,16 @@ function counter(kind: SqlKind): Language['countIn'] {
 }
 
 /** The languages of the databases Glint can connect to, by their connections' kind. */
+const sqlCondition = "WHERE created_at >= '2026-01-01'";
+const sqlGrain = "date_trunc('month', created_at)";
+
 export const languages = {
   postgres: {
     word: 'SQL',
     label: 'SQL',
     tables: 'tables',
+    conditionExample: sqlCondition,
+    grainExample: sqlGrain,
     editor: PostgreSQL,
     formatter: postgresql,
     defaultSchema: 'public',
@@ -59,6 +68,8 @@ export const languages = {
     word: 'SQL',
     label: 'SQL',
     tables: 'tables',
+    conditionExample: sqlCondition,
+    grainExample: sqlGrain,
     editor: GoogleSQL,
     formatter: bigquery,
     hasRecords: true,
@@ -68,13 +79,22 @@ export const languages = {
     word: 'SQL',
     label: 'SQL',
     tables: 'tables',
+    conditionExample: sqlCondition,
+    grainExample: 'toStartOfMonth(created_at)',
     editor: ClickHouseSQL,
     completion: clickHouseWord,
     formatter: clickhouse,
     countIn: counter('clickhouse'),
   },
   // A collection and an aggregation pipeline, in JSON.
-  mongodb: { word: 'query', label: 'Query', tables: 'collections', namesWithoutSchema: true, countIn: countInPipeline },
+  mongodb: {
+    word: 'query',
+    label: 'Query',
+    tables: 'collections',
+    conditionExample: '{"$match": {"created_at": {"$gte": {"$date": "2026-01-01T00:00:00Z"}}}}',
+    namesWithoutSchema: true,
+    countIn: countInPipeline,
+  },
 } satisfies Record<Connection['kind'], Language>;
 
 /**

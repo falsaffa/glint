@@ -187,3 +187,57 @@ func TestMongoDBNeedsCanQuery(t *testing.T) {
 		t.Error("someone without Can query read the schema")
 	}
 }
+
+func TestFilteringMongoDB(t *testing.T) {
+	f, m := newMongo(t)
+	if _, err := m.DB().Collection("orders").InsertOne(t.Context(), bson.D{
+		{Key: "status", Value: "sent"}, {Key: "total", Value: int32(5)}, {Key: "tags", Value: bson.A{"vip"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	id := f.create(t)
+	f.settle(t, id)
+	query := `{"collection": "orders", "pipeline": [{"$match": {"status": "paid", "total": {"$gte": 0}, "tags": "vip"}}, {"$project": {"_id": 0, "status": 1}}]}`
+	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: query}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets := map[string]*glintv1.FilterTarget{}
+	for _, target := range found.Msg.Targets {
+		targets[target.Column] = target
+	}
+	status := targets["status"]
+	if len(found.Msg.Targets) != 2 || status == nil || status.Kind != glintv1.FilterKind_FILTER_KIND_TEXT || targets["total"].GetKind() != glintv1.FilterKind_FILTER_KIND_NUMBER {
+		t.Fatalf("got %v", found.Msg.Targets)
+	}
+	if status.Place != "$match of stage 1" || status.WrittenQuery != `"status": "paid"` || status.Ranges[0].Start != int32(strings.Index(query, `"status"`)) {
+		t.Errorf("status: %v", status)
+	}
+	// A field in an array is said to be one.
+	if skipped := found.Msg.Skipped; len(skipped) != 1 || skipped[0].Column != "tags" || !strings.Contains(skipped[0].Reason, "array") {
+		t.Errorf("skipped: %v", skipped)
+	}
+
+	values, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Query: query, Target: status.Target}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(values.Msg.Values, ", "); got != "paid, refunded, sent" || !values.Msg.FromColumn || values.Msg.More {
+		t.Errorf("values: %s, %v", got, values.Msg)
+	}
+
+	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: query, Filters: []*glintv1.FilterValue{
+		{Targets: []string{status.Target}, Value: &glintv1.FilterValue_Text{Text: &glintv1.TextValues{Values: []string{"sent", "refunded"}}}},
+		{Targets: []string{targets["total"].Target}, Value: &glintv1.FilterValue_Any{Any: &glintv1.AnyValue{}}},
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetError() != nil {
+		t.Fatal(res.Msg.GetError())
+	}
+	rows := res.Msg.GetResult().Rows
+	if len(rows) != 1 || rows[0].Values[0].GetText() != "sent" {
+		t.Errorf("got %v", rows)
+	}
+}

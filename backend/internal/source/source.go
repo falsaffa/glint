@@ -117,6 +117,7 @@ const (
 	Int64   Type = "int64"
 	Decimal Type = "decimal"
 	Float32 Type = "float32"
+	// Float64 is also MongoDB's double, as it keeps most numbers.
 	Float64 Type = "float64"
 	// Number is one whose column can hold any kind.
 	Number Type = "number"

@@ -203,7 +203,7 @@ func TestSchemaComesFromDocuments(t *testing.T) {
 		check("address", "object", 1, false, "")
 		check("address.city", "string", 1, false, "")
 		check("items", "array", 1, false, "")
-		check("items.price", "double", 1, false, inArray)
+		check("items.price", "double", 1, false, InArray)
 		// Its keys are data, so there's only the object.
 		check("by_customer", "object", 1, false, "")
 		for name := range orders {
@@ -219,7 +219,7 @@ func TestSchemaComesFromDocuments(t *testing.T) {
 		if c := products["name"]; c.Type != "string" || c.Nullable || c.Seen != nil {
 			t.Errorf("from the validator, name: %+v", c)
 		}
-		if c := products["tags.label"]; c.Type != "string, null" || !c.Nullable || c.Comment != inArray {
+		if c := products["tags.label"]; c.Type != "string, null" || !c.Nullable || c.Comment != InArray {
 			t.Errorf("from the validator, tags.label: %+v", c)
 		}
 	})

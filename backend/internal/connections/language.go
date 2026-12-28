@@ -2,6 +2,7 @@ package connections
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/falsaffa/glint/backend/internal/filters"
+	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 	"github.com/falsaffa/glint/backend/internal/source/mongodb"
@@ -55,7 +57,7 @@ func (c Connection) language() language {
 	case clickhouse.Config:
 		return clickHouseSQL{cfg: cfg}
 	case mongodb.Config:
-		return mongoPipeline{}
+		return mongoPipeline{zone: c.TimeZone}
 	}
 	return postgresSQL{}
 }
@@ -213,17 +215,21 @@ func (clickHouseSQL) alsoNamed(filters.Table) []filters.Table { return nil }
 // home is the connection's database.
 func (c clickHouseSQL) home() string { return c.cfg.Database }
 
-// mongoPipeline is MongoDB's aggregation pipelines, written as JSON. Glint
-// doesn't read them yet, so it finds no filters or segments in them.
-type mongoPipeline struct{}
+// mongoPipeline is MongoDB's aggregation pipelines, written as JSON. Filters
+// work on them. Segments don't yet.
+type mongoPipeline struct {
+	// zone is the connection's time zone, which says whether a $dateTrunc of
+	// now is a period people mean.
+	zone string
+}
 
-// errNotYet is why a MongoDB query has no filters or segments for now.
-var errNotYet = &filters.Error{Message: "Filters and segments aren't available for MongoDB yet."}
+// errNoSegments is why a MongoDB connection has no segments for now.
+var errNoSegments = &filters.Error{Message: "Segments aren't available for MongoDB yet."}
 
 func (mongoPipeline) word() string { return "query" }
 
-func (mongoPipeline) find(string, filters.Tables) filters.Result {
-	return filters.Result{Unreadable: errNotYet.Error()}
+func (m mongoPipeline) find(query string, tables filters.Tables) filters.Result {
+	return filters.FindMongo(query, tables, m.zone)
 }
 
 func (mongoPipeline) read(string, filters.Tables) (filters.Reading, bool) {
@@ -231,17 +237,26 @@ func (mongoPipeline) read(string, filters.Tables) (filters.Reading, bool) {
 }
 
 func (mongoPipeline) readCondition(filters.Table, string, filters.Tables) (filters.Condition, error) {
-	return filters.Condition{}, errNotYet
+	return filters.Condition{}, errNoSegments
 }
 
-func (mongoPipeline) apply(context.Context, string, filters.Tables, []filters.Value, time.Time, *time.Location, asker) (filters.Applied, error) {
-	return filters.Applied{}, errNotYet
+func (mongoPipeline) apply(_ context.Context, query string, tables filters.Tables, values []filters.Value, now time.Time, loc *time.Location, _ asker) (filters.Applied, error) {
+	return filters.Apply(filters.Mongo, query, tables, values, now, loc)
 }
 
-func (mongoPipeline) valuesQuery(filters.Source, int) (string, time.Duration) { return "", 0 }
+// valuesQuery groups a collection by a field, which filters name only when
+// its path is safe to write. Each name is written with json.Marshal.
+func (mongoPipeline) valuesQuery(src filters.Source, limit int) (string, time.Duration) {
+	quote := func(s string) string {
+		b, _ := json.Marshal(s)
+		return string(b)
+	}
+	return fmt.Sprintf(`{"collection": %s, "pipeline": [{"$match": {%s: {"$type": "string"}}}, {"$group": {"_id": %s}}, {"$sort": {"_id": 1}}, {"$limit": %d}, {"$project": {"_id": 0, "value": "$_id"}}]}`,
+		quote(src.Table.Name), quote(src.Column), quote("$"+src.Column), limit), 5 * time.Second
+}
 
 func (mongoPipeline) checkCondition(context.Context, filters.Table, string, func(string) error) error {
-	return errNotYet
+	return errNoSegments
 }
 
 func (mongoPipeline) countQuery(filters.Table, string, string) string { return "" }
@@ -249,6 +264,15 @@ func (mongoPipeline) countQuery(filters.Table, string, string) string { return "
 func (mongoPipeline) alsoNamed(filters.Table) []filters.Table { return nil }
 
 func (mongoPipeline) home() string { return "" }
+
+// filterType is a column's type, as filters read it. MongoDB's fields inside
+// arrays are arrays to filters, since a condition on one matches any element.
+func (c Connection) filterType(col source.Column) string {
+	if _, ok := c.Source.(mongodb.Config); ok && col.Comment == mongodb.InArray {
+		return "array"
+	}
+	return col.Type
+}
 
 // conditionSQL selects nothing from a table, where a condition holds.
 func conditionSQL(dialect filters.Dialect, table filters.Table, condition string) string {

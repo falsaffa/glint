@@ -76,16 +76,27 @@ func (cfg Config) prepare(text string, params []source.Param) (bson.A, any, erro
 	if perr := check(q, cfg.Database); perr != nil {
 		return nil, nil, refuse(perr)
 	}
-	if len(params) > 0 {
-		return nil, nil, &source.QueryError{Message: "Filters aren't available for MongoDB yet."}
+	values, err := paramValues(params)
+	if err != nil {
+		return nil, nil, err
 	}
 	var stages bson.A
+	used := make([]bool, len(values))
 	for _, stage := range q.Stages() {
 		var doc bson.D
 		if err := bson.UnmarshalExtJSON([]byte(text[stage.Start:stage.End]), false, &doc); err != nil {
 			return nil, nil, refuse(&pipeline.Error{Message: "MongoDB can't read this stage: " + err.Error() + ".", Offset: stage.Start})
 		}
-		stages = append(stages, doc)
+		filled, err := fill(doc, values, used)
+		if err != nil {
+			return nil, nil, err
+		}
+		stages = append(stages, filled)
+	}
+	for i, ok := range used {
+		if !ok {
+			return nil, nil, fmt.Errorf("parameter %d isn't in the query", i+1)
+		}
 	}
 	// A pipeline of its own documents runs on the database.
 	var collection any = q.Collection

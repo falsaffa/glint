@@ -4,6 +4,7 @@ import { call } from '../support/api.ts';
 import { bigQueryConnection } from '../support/bigquery.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { clickHouseConnection } from '../support/clickhouse.ts';
+import { mongoConnection } from '../support/mongodb.ts';
 import { clickSwitch } from '../support/switches.ts';
 import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
 
@@ -217,6 +218,70 @@ test('a condition in ClickHouse’s SQL becomes a filter above the chart', async
   await page.getByRole('textbox', { name: 'Number' }).fill('298');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(chart).toHaveAccessibleName(/with 1 categories/);
+});
+
+test('a dashboard filter changes a chart of MongoDB data, with values from its collection', async ({ page, data, request }) => {
+  const connectionId = await mongoConnection(request);
+  const query = `{"collection": "orders", "pipeline": [
+  {"$match": {"status": {"$in": ["paid", "shipped"]}, "placed_at": {"$gte": {"$date": "2026-01-01T00:00:00Z"}}, "items.quantity": {"$gte": 1}}},
+  {"$group": {"_id": "$status", "orders": {"$sum": 1}}},
+  {"$sort": {"_id": 1}},
+  {"$project": {"_id": 0, "status": "$_id", "orders": 1}}
+]}`;
+  const { targets, skipped } = await call<{
+    targets: { target: string; columnName: string; place: string }[];
+    skipped: { column: string }[];
+  }>(request, 'FilterService/FindFilters', { connectionId, query });
+  expect(targets.map(({ columnName, place }) => `${columnName} in the ${place}`)).toEqual([
+    'status in the $match of stage 1',
+    'placed_at in the $match of stage 1',
+  ]);
+  // A field inside an array matches when any element does, which no filter says.
+  expect(skipped.map(({ column }) => column)).toEqual(['items.quantity']);
+
+  const filterId = randomUUID();
+  const chartId = randomUUID();
+  const { dashboard } = await call<{ dashboard: { id: string } }>(request, 'DashboardService/CreateDashboard', {
+    folderId: data.folder.id,
+    input: {
+      name: 'Web orders',
+      charts: [
+        {
+          id: chartId,
+          title: 'By status',
+          connectionId,
+          query,
+          config: JSON.stringify({
+            version: 1,
+            type: 'series',
+            x: { column: 'status' },
+            series: [{ type: 'bar', column: 'orders', color: barColor }],
+          }),
+          place: { column: 0, row: 0, width: 16, height: 12 },
+          filters: [{ id: filterId, name: 'Status', kind: 'FILTER_KIND_TEXT', targets: [targets[0]!.target] }],
+        },
+      ],
+      filters: [{ id: randomUUID(), name: 'Where', kind: 'FILTER_KIND_TEXT', links: [{ chartId, filterId }] }],
+    },
+  });
+  await page.goto(`/dashboards/${dashboard.id}`);
+  const chart = page.getByRole('region', { name: 'By status', exact: true }).getByRole('img');
+  await expect(chart).toHaveAccessibleName(/with 2 categories/);
+  await page.getByRole('button', { name: /^Where: / }).click();
+  await page.getByRole('combobox', { name: 'Values' }).click();
+  // Refunded orders aren't in the chart, but they're in the collection.
+  await page.getByRole('option', { name: 'refunded' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(chart).toHaveAccessibleName(/with 1 categories/);
+  await expectDrawn(chart, barColor);
+
+  // The chart's Filters tab says which conditions it has, and why one isn't offered.
+  await page.getByRole('link', { name: 'By status', exact: true }).click();
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await expect(page.getByRole('switch', { name: 'Filter by placed_at in the $match of stage 1' })).toBeVisible();
+  const why = page.getByRole('list', { name: 'Conditions that can’t be filters' }).getByRole('listitem');
+  await expect(why).toHaveText(/^Glint doesn't offer a filter on items\.quantity, because it's an array, or inside one/);
 });
 
 test('a condition in the SQL becomes a filter above the chart, and is saved with it', async ({ page, data }) => {

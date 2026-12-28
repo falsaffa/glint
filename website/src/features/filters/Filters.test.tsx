@@ -389,3 +389,23 @@ test('says why it can’t look for filters', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
   expect(await screen.findByText('Glint couldn’t read this SQL: syntax error.')).toBeTruthy();
 });
+
+test('says why a condition isn’t offered, and where it is', async () => {
+  const reason = 'Glint doesn’t offer a filter on tags, because it’s an array.';
+  api.findFilters.mockResolvedValue({
+    targets: [],
+    unreadable: '',
+    skipped: [{ column: 'tags', place: '$match of stage 1', reason, range: { start: 3, end: 9 } }],
+  });
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+  await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
+  const list = await screen.findByRole('list', { name: 'Conditions that can’t be filters' });
+  const why = within(list).getByRole('listitem');
+  expect(why.textContent).toBe(`${reason} It’s in the $match of stage 1.`);
+  fireEvent.mouseEnter(why);
+  expect(screen.getByLabelText('SQL').dataset.highlighted).toBe(JSON.stringify([{ from: 3, to: 9 }]));
+  fireEvent.mouseLeave(why);
+  expect(screen.getByLabelText('SQL').dataset.highlighted).toBe('null');
+});

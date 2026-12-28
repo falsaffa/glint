@@ -180,7 +180,7 @@ The other steps, such as Unwind and Look up, add the stage's shape to the query 
 
 Glint finds the same kinds of filters as on SQL, in the same places, and they work on charts, dashboards, documents, and metrics. As in SQL, a condition is offered only where Glint is sure what changing it does.
 
-**Where conditions are:** in `$match` stages, wherever they are in the pipeline, and in the pipelines of `$lookup`, `$unionWith`, and each `$facet` branch. They take the place of SQL's CTEs and subqueries. Each target says where it is: "stage 1, `$match`", "`$lookup` from `refunds`, stage 2", or "`$facet` branch `byRegion`". A `$match` after a `$group` works as SQL's `HAVING` does.
+**Where conditions are:** in `$match` stages, wherever they are in the pipeline, and in the pipelines of `$lookup`, `$unionWith`, and each `$facet` branch. They take the place of SQL's CTEs and subqueries. Each target says where it is, after "in the", as SQL's do: "`$match` of stage 1", "`$lookup` from `refunds` › `$match` of stage 2", or "`$facet` branch `byRegion` › `$match` of stage 1". Its key counts `$match` stages rather than all stages, so a filter stays on its conditions when a `$sort` is added before them. A `$match` after a `$group` works as SQL's `HAVING` does.
 
 **What counts:** a field compared with a value, joined with the other conditions by being in the same `$match`, or inside a top-level `$and`. Conditions inside `$or`, `$nor`, or `$not` aren't offered, as in SQL.
 
@@ -425,7 +425,7 @@ Each step is its own branch.
 3. (Done) **Room for three.** The language for each kind, in the server and the website, with Postgres and BigQuery working exactly as before. No MongoDB yet.
 4. (Done) **Connecting.** The migration, the form and the connection string, the options it accepts, Test connection, the client, and schema sampling.
 5. (Done) **Querying.** Reading and checking pipelines, running, limits, cancelling, errors, results, the editor, every chart type, and Analyze. MongoDB is usable from here, without filters.
-6. **Filters.** Finding and reading `$match` conditions, placeholders, rewriting, text value lists, and dashboards.
+6. (Done) **Filters.** Finding and reading `$match` conditions, placeholders, rewriting, text value lists, and dashboards.
 7. **Time grain.** `$dateTrunc`.
 8. **Steps.** The Multi-step aggregates switch, `ReadSteps`, the strip, adding, removing, and moving steps, the results after a step, and the forms for Group, Match, Sort, and Limit, with stacked Groups. It comes after filters and time grain, so that the steps' Matches and Groups are found as those from the start.
 9. **Context and AI apps.** Segments, hints, and metrics. The tools' descriptions, the instructions, and `create_connection`.

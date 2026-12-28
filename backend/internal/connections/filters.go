@@ -52,6 +52,12 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 		}
 		res.Targets = append(res.Targets, out)
 	}
+	for _, sk := range found.Skipped {
+		res.Skipped = append(res.Skipped, &glintv1.SkippedCondition{
+			Column: sk.Column, Place: sk.Place, Reason: sk.Reason,
+			Range: &glintv1.TextRange{Start: chars(sk.Span.Start), End: chars(sk.Span.End)},
+		})
+	}
 	return connect.NewResponse(res), nil
 }
 
@@ -263,7 +269,7 @@ func (s *Service) tables(ctx context.Context, conn Connection) (filters.Tables, 
 	for _, t := range stored {
 		columns := make(map[string]string, len(t.Columns))
 		for _, c := range t.Columns {
-			columns[c.Name] = c.Type
+			columns[c.Name] = conn.filterType(c)
 		}
 		table := filters.Table{Schema: t.Schema, Name: t.Name}
 		tables[table] = columns

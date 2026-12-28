@@ -32,8 +32,8 @@ const (
 	deepest    = 20
 )
 
-// inArray is a field's comment when it's inside documents in an array.
-const inArray = "Inside an array: a condition on it matches any element."
+// InArray is a field's comment when it's inside documents in an array.
+const InArray = "Inside an array: a condition on it matches any element."
 
 // ReadSchema describes each collection from 1,000 of its documents, picked by
 // MongoDB, or from its $jsonSchema validator if it has one. It keeps fields'
@@ -222,7 +222,7 @@ func (s *sampling) columns(documents int) []source.Column {
 			c.PrimaryKeyPosition = &one
 		}
 		if f.inArray {
-			c.Comment = inArray
+			c.Comment = InArray
 		}
 		out = append(out, c)
 	}
@@ -360,7 +360,7 @@ func describeObject(schema bson.Raw, prefix string, arrayed bool, depth int, out
 			Nullable: !required[e.Key()] || slices.Contains(types, "null"),
 		}
 		if arrayed {
-			c.Comment = inArray
+			c.Comment = InArray
 		}
 		*out = append(*out, c)
 		describeObject(prop, c.Name+".", arrayed, depth+1, out)
