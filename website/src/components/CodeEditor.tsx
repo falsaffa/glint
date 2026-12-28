@@ -1,5 +1,5 @@
 import { closeCompletion } from '@codemirror/autocomplete';
-import { Compartment, EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { Decoration, EditorView, keymap, type DecorationSet } from '@codemirror/view';
 import { Box, useComputedColorScheme } from '@mantine/core';
@@ -12,25 +12,38 @@ export interface TextSpan {
   to: number;
 }
 
-const setHighlights = StateEffect.define<TextSpan[]>();
-const highlightMark = Decoration.mark({ class: 'cm-pointed-out' });
-const highlights = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(marks, tr) {
-    marks = marks.map(tr.changes);
-    for (const effect of tr.effects) {
-      if (effect.is(setHighlights)) {
-        const length = tr.state.doc.length;
-        marks = Decoration.set(
-          effect.value.filter((s) => s.from < s.to && s.to <= length).map((s) => highlightMark.range(s.from, s.to)),
-          true,
-        );
+/** Marks parts of the text with a class, set by an effect and moved with each change. */
+function marking(className: string) {
+  const set = StateEffect.define<TextSpan[]>();
+  const mark = Decoration.mark({ class: className });
+  const field = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(marks, tr) {
+      marks = marks.map(tr.changes);
+      for (const effect of tr.effects) {
+        if (effect.is(set)) {
+          const length = tr.state.doc.length;
+          marks = Decoration.set(
+            effect.value.filter((s) => s.from < s.to && s.to <= length).map((s) => mark.range(s.from, s.to)),
+            true,
+          );
+        }
       }
-    }
-    return marks;
-  },
-  provide: (field) => EditorView.decorations.from(field),
-});
+      return marks;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+  return { set, field };
+}
+
+const highlights = marking('cm-pointed-out');
+const dimming = marking('cm-dimmed');
+
+/** Text to select. A new object selects it again, even where it was. */
+export interface Selection extends TextSpan {
+  /** Whether to move the keyboard into the editor, to type there. */
+  focus: boolean;
+}
 
 interface Props {
   value: string;
@@ -45,6 +58,10 @@ interface Props {
   extensions: Extension;
   /** Parts of the text to point out, such as the conditions a filter changes. */
   highlighted?: TextSpan[] | null;
+  /** Parts of the text to show faintly, such as steps that don't run. */
+  dimmed?: TextSpan[] | null;
+  /** Text to select and scroll to. */
+  selection?: Selection | null;
   /** Whether it sits under a header that draws its top edge, as one frame. */
   underHeader?: boolean;
 }
@@ -58,6 +75,8 @@ export function CodeEditor({
   height,
   extensions,
   highlighted,
+  dimmed,
+  selection,
   underHeader = false,
 }: Props) {
   const parent = useRef<HTMLDivElement>(null);
@@ -93,7 +112,8 @@ export function CodeEditor({
           ),
           basicSetup,
           compartments.extra.of([]),
-          highlights,
+          highlights.field,
+          dimming.field,
           EditorView.theme({
             '&': { height: '100%', fontSize: '14px' },
             '.cm-scroller': { overflow: 'auto' },
@@ -101,6 +121,7 @@ export function CodeEditor({
               backgroundColor: 'color-mix(in srgb, var(--mantine-color-yellow-5) 40%, transparent)',
               borderRadius: '2px',
             },
+            '.cm-dimmed': { opacity: 0.45 },
           }),
           compartments.theme.of([]),
           EditorView.lineWrapping,
@@ -133,9 +154,27 @@ export function CodeEditor({
     const spans = highlighted ?? [];
     const first = spans.find((s) => s.to <= editor.state.doc.length);
     editor.dispatch({
-      effects: [setHighlights.of(spans), ...(first ? [EditorView.scrollIntoView(first.from, { y: 'nearest' })] : [])],
+      effects: [highlights.set.of(spans), ...(first ? [EditorView.scrollIntoView(first.from, { y: 'nearest' })] : [])],
     });
   }, [highlighted]);
+
+  useEffect(() => {
+    view.current!.dispatch({ effects: dimming.set.of(dimmed ?? []) });
+  }, [dimmed]);
+
+  useEffect(() => {
+    const editor = view.current!;
+    if (!selection || selection.to > editor.state.doc.length) {
+      return;
+    }
+    editor.dispatch({
+      selection: EditorSelection.single(selection.from, selection.to),
+      effects: EditorView.scrollIntoView(selection.from, { y: 'nearest' }),
+    });
+    if (selection.focus) {
+      editor.focus();
+    }
+  }, [selection]);
 
   useEffect(() => {
     view.current!.dispatch({ effects: compartments.extra.reconfigure(extensions) });

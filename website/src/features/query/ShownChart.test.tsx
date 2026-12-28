@@ -72,7 +72,7 @@ beforeEach(() => {
     chart: {
       name: 'Sales by region',
       connectionId: 'c2',
-      sql: 'SELECT region, total FROM sales',
+      query: 'SELECT region, total FROM sales',
       config: '{"version": 1, "type": "pie", "slices": {"column": "region"}, "value": {"column": "total"}}',
     },
   });
@@ -92,7 +92,7 @@ test('a link from an AI app opens its chart in the editor, and runs it on its da
   const { store, router } = open();
   expect(await screen.findByRole('img', { name: /A pie chart of total by region/ })).toBeTruthy();
   expect(api.getShownChart).toHaveBeenCalledWith({ id: 's1' }, expect.anything());
-  expect(api.runQuery.mock.calls[0]![0]).toMatchObject({ connectionId: 'c2', sql: 'SELECT region, total FROM sales' });
+  expect(api.runQuery.mock.calls[0]![0]).toMatchObject({ connectionId: 'c2', query: 'SELECT region, total FROM sales' });
   // It isn't saved, so it can be.
   expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy();
 

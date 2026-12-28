@@ -44,7 +44,7 @@ const period = {
   columnName: 'created_at',
   kind: FilterKind.DATE,
   written: toProto({ kind: 'absolute', from: { value: '2026-01-01', inclusive: true }, to: null }),
-  writtenSql: "created_at >= '2026-01-01'",
+  writtenQuery: "created_at >= '2026-01-01'",
   ranges: [{ start: 81, end: 107 }],
 };
 
@@ -60,7 +60,7 @@ function grain(key: string, place: string, unit: GrainUnit | null = GrainUnit.MO
     kind: FilterKind.TIME_GRAIN,
     writtenGrain: unit === null ? undefined : { unit },
     grainUnits,
-    writtenSql: "date_trunc('month', created_at)",
+    writtenQuery: "date_trunc('month', created_at)",
     ranges: [
       { start: 18, end: 25 },
       { start: 128, end: 135 },
@@ -101,7 +101,7 @@ beforeEach(() => {
 
 function lastRun() {
   return api.runQuery.mock.lastCall![0] as {
-    sql: string;
+    query: string;
     filters?: { targets: string[]; name: string; value: { case: string; value: unknown } }[];
   };
 }
@@ -135,7 +135,7 @@ test('a time grain is switched on like a filter, and changes the unit for one ru
   fireEvent.click(units.getByRole('button', { name: 'Week' }));
 
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
-  expect(lastRun().sql).toBe(sql);
+  expect(lastRun().query).toBe(sql);
   expect(lastRun().filters).toEqual([
     expect.objectContaining({
       targets: ['main/grain/created_at'],
@@ -207,7 +207,7 @@ test('only the units that everything it changes can be given are offered', async
 });
 
 test('a unit Glint has no word for shows as its SQL, and can still be changed', async () => {
-  api.findFilters.mockResolvedValue({ targets: [{ ...grain('main/grain/created_at', 'main query', null), writtenSql: "date_trunc('decade', created_at)" }], unreadable: '' });
+  api.findFilters.mockResolvedValue({ targets: [{ ...grain('main/grain/created_at', 'main query', null), writtenQuery: "date_trunc('decade', created_at)" }], unreadable: '' });
   await open();
   fireEvent.click(await screen.findByRole('switch', { name: grainSwitch }));
   fireEvent.click(await screen.findByRole('button', { name: "Group by: date_trunc('decade', created_at)" }));

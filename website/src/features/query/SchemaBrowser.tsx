@@ -18,7 +18,17 @@ import {
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import { CollapseAllIcon, ColumnIcon, KeyIcon, SearchIcon, TableIcon, ViewIcon } from '../../components/icons';
-import { clickHouseKey, findTables, fullName, openedBy, referencesOf, shortName, toWanted } from '../schema/schema';
+import {
+  clickHouseKey,
+  findTables,
+  fullName,
+  openedBy,
+  referencesOf,
+  seenShare,
+  shortName,
+  toWanted,
+} from '../schema/schema';
+import { useLanguage } from './languages';
 import type { SchemaColumn, SchemaTable } from './schemaSlice';
 
 /** More than this is too slow to draw, and too long to scroll through. */
@@ -29,6 +39,7 @@ type Item = { table: SchemaTable } | { table: SchemaTable; column: SchemaColumn 
 
 /** The schema's tables, each opening to its columns and their types. */
 export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
+  const language = useLanguage();
   const [filter, setFilter] = useState('');
   const tree = useTree();
 
@@ -43,7 +54,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
       items.set(table.id, { table });
       return {
         value: table.id,
-        label: shortName(table),
+        label: shortName(table, language),
         children: table.columns.map((column) => {
           // Column names are unique within a table, and table IDs are unique.
           const value = `${table.id}\u0000${column.name}`;
@@ -55,7 +66,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
     // Tables found by a column are opened, so the column shows.
     const opened = wanted ? Object.fromEntries(openedBy(matches.slice(0, maxShown)).map((id) => [id, true])) : null;
     return { matches, data, items, opened };
-  }, [tables, wanted]);
+  }, [tables, wanted, language]);
 
   const openMatches = useEffectEvent(() => {
     if (opened) {
@@ -86,7 +97,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
       <ScrollArea flex={1} mih={0} type="scroll">
         {matches.length === 0 && (
           <Text size="sm" c="dimmed">
-            {tables.length === 0 ? 'This user can’t read any tables in this database.' : 'Nothing matches.'}
+            {tables.length === 0 ? `This user can’t read any ${language.tables} in this database.` : 'Nothing matches.'}
           </Text>
         )}
         <Tree
@@ -202,6 +213,11 @@ function ColumnRow({
           → {fullName(to.table)}.{to.column}
         </Text>
       ))}
+      {column.seen !== undefined && Math.round(column.seen * 100) < 100 && (
+        <Text size="xs" c="dimmed" truncate pl={19}>
+          In {seenShare(column.seen)} of sampled documents
+        </Text>
+      )}
     </Box>
   );
 }

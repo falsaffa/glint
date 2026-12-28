@@ -6,6 +6,8 @@ import { connectAIApp, showInConversation } from '../support/aiApp.ts';
 import { call, signIn } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { chooseFromMenu } from '../support/menu.ts';
+import { mongoConnection } from '../support/mongodb.ts';
+import { sampleMongo } from '../support/settings.ts';
 import { barColor, expect, lineColor, madeUpWord, samples, test } from '../support/test.ts';
 
 /** The sample database's name, which the form asks for. */
@@ -88,6 +90,58 @@ test('an admin defines a word on the Context page, and AI apps then use it', asy
   await page.getByRole('dialog').getByRole('button', { name: 'Archive entry' }).click();
   await expect(page.getByRole('heading', { name: 'Context', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: word })).toHaveCount(0);
+});
+
+test('a segment on MongoDB is a $match on a collection, which AI apps are reminded of', async ({ page, request, problems }) => {
+  await call(request, 'SettingsService/UpdateAiSettings', { settings: { mcpEnabled: true } });
+  const shop = await mongoConnection(request);
+  const app = await connectAIApp(request);
+  const ask = async (name: string, args: object) => {
+    const result = await app.callTool(name, args);
+    expect(result.isError).toBeFalsy();
+    return result.content[0]!.text;
+  };
+  const word = madeUpWord();
+
+  await page.goto('/context/new');
+  await page.getByText('Segment', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(word);
+  await page.getByRole('textbox', { name: 'Meaning' }).fill('An order whose money went back.');
+  await page.getByRole('radio', { name: 'Only on some connections' }).check();
+  await page.getByRole('button', { name: 'Add a condition' }).click();
+  const condition = page.getByRole('group', { name: 'Condition' });
+  await condition.getByRole('combobox', { name: 'Connection' }).click();
+  await page.getByRole('option', { name: await connectionName(page, shop), exact: true }).click();
+  // It's a collection, and its condition is what goes in $match.
+  await condition.getByRole('combobox', { name: 'Collection' }).click();
+  await page.getByRole('option', { name: `${sampleMongo.database}.orders`, exact: true }).click();
+  await expect(condition.getByText('What goes in $match')).toBeVisible();
+
+  // SQL isn't a condition here.
+  await condition.getByRole('textbox', { name: 'Condition' }).fill("status = 'refunded'");
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('alert')).toContainText("Glint couldn't read the condition");
+  problems.expect(/error response: 400 .*CreateContext$/);
+
+  await condition.getByRole('textbox', { name: 'Condition' }).fill('{"status": "refunded"}');
+  await condition.getByRole('button', { name: 'Count documents' }).click();
+  await expect(condition.getByText('16 of 50 documents match')).toBeVisible();
+  await page.getByRole('button', { name: 'Add entry' }).click();
+  await expect(page.getByRole('heading', { name: word })).toBeVisible();
+  await expect(page.getByText(`Documents of ${sampleMongo.database}.orders that match`)).toBeVisible();
+  await expect(page.getByLabel('Condition')).toHaveText('{"status": "refunded"}');
+
+  // An AI app is told how the connection's queries are written, and reminded when its pipeline leaves the condition out.
+  const { connections } = JSON.parse(await ask('list_connections', {})) as { connections: { id: string; query_format?: string }[] };
+  expect(connections.find(({ id }) => id === shop)!.query_format).toContain('aggregation pipeline');
+  const hintFor = async (pipeline: object[]) => {
+    const { context } = JSON.parse(
+      await ask('run_query', { connection_id: shop, query: JSON.stringify({ collection: 'orders', pipeline }) }),
+    ) as { context: { name: string; condition_not_found?: boolean }[] };
+    return context.find(({ name }) => name === word)!;
+  };
+  expect(await hintFor([{ $count: 'orders' }])).toMatchObject({ condition_not_found: true });
+  expect(await hintFor([{ $match: { status: 'refunded' } }, { $count: 'orders' }])).not.toHaveProperty('condition_not_found');
 });
 
 test('an archived entry isn’t used by AI apps until it’s restored, and can be deleted for good', async ({ page, request }) => {

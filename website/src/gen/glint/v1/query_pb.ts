@@ -6,7 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ContextForTable } from "./context_pb";
 import { file_glint_v1_context } from "./context_pb";
-import type { FilterValue } from "./filter_pb";
+import type { FilterValue, TextRange } from "./filter_pb";
 import { file_glint_v1_filter } from "./filter_pb";
 import { file_glint_v1_mcp } from "./mcp_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file glint/v1/query.proto.
  */
 export const file_glint_v1_query: GenFile = /*@__PURE__*/
-  fileDesc("ChRnbGludC92MS9xdWVyeS5wcm90bxIIZ2xpbnQudjEiXQoPUnVuUXVlcnlSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSCwoDc3FsGAIgASgJEiYKB2ZpbHRlcnMYAyADKAsyFS5nbGludC52MS5GaWx0ZXJWYWx1ZSKZAQoQUnVuUXVlcnlSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAEioKB2NvbnRleHQYAyADKAsyGS5nbGludC52MS5Db250ZXh0Rm9yVGFibGVCCQoHb3V0Y29tZSKmAQoLUXVlcnlSZXN1bHQSJwoHY29sdW1ucxgBIAMoCzIWLmdsaW50LnYxLlJlc3VsdENvbHVtbhIhCgRyb3dzGAIgAygLMhMuZ2xpbnQudjEuUmVzdWx0Um93EhEKCXRydW5jYXRlZBgDIAEoCBITCgtkdXJhdGlvbl9tcxgEIAEoAxIjCgZ0b3RhbHMYBSABKAsyEy5nbGludC52MS5SZXN1bHRSb3ciKgoMUmVzdWx0Q29sdW1uEgwKBG5hbWUYASABKAkSDAoEdHlwZRgCIAEoCSIyCglSZXN1bHRSb3cSJQoGdmFsdWVzGAEgAygLMhUuZ2xpbnQudjEuUmVzdWx0VmFsdWUiKQoLUmVzdWx0VmFsdWUSEQoEdGV4dBgBIAEoCUgAiAEBQgcKBV90ZXh0Ik0KClF1ZXJ5RXJyb3ISDwoHbWVzc2FnZRgBIAEoCRIOCgZkZXRhaWwYAiABKAkSDAoEaGludBgDIAEoCRIQCghwb3NpdGlvbhgEIAEoBTJZCgxRdWVyeVNlcnZpY2USSQoIUnVuUXVlcnkSGS5nbGludC52MS5SdW5RdWVyeVJlcXVlc3QaGi5nbGludC52MS5SdW5RdWVyeVJlc3BvbnNlIgaKtRgCCAFCOFo2Z2l0aHViLmNvbS9mYWxzYWZmYS9nbGludC9iYWNrZW5kL2dlbi9nbGludC92MTtnbGludHYxYgZwcm90bzM", [file_glint_v1_context, file_glint_v1_filter, file_glint_v1_mcp]);
+  fileDesc("ChRnbGludC92MS9xdWVyeS5wcm90bxIIZ2xpbnQudjEimAEKD1J1blF1ZXJ5UmVxdWVzdBIVCg1jb25uZWN0aW9uX2lkGAEgASgJEg0KBXF1ZXJ5GAQgASgJEhgKA3NxbBgCIAEoCUILGAGitRgFcXVlcnkSJgoHZmlsdGVycxgDIAMoCzIVLmdsaW50LnYxLkZpbHRlclZhbHVlEh0KD3N0b3BfYWZ0ZXJfc3RlcBgFIAEoBUIEmLUYASI4ChBSZWFkU3RlcHNSZXF1ZXN0EhUKDWNvbm5lY3Rpb25faWQYASABKAkSDQoFcXVlcnkYAiABKAkicwoRUmVhZFN0ZXBzUmVzcG9uc2USHQoFc3RlcHMYASADKAsyDi5nbGludC52MS5TdGVwEhIKCnVucmVhZGFibGUYAiABKAkSKwoNZmllbGRzX2JlZm9yZRgDIAEoCzIULmdsaW50LnYxLlN0ZXBGaWVsZHMiogIKBFN0ZXASDQoFc3RhZ2UYASABKAkSIgoFcmFuZ2UYAiABKAsyEy5nbGludC52MS5UZXh0UmFuZ2USDAoEa2luZBgDIAEoCRIPCgdzdW1tYXJ5GAQgASgJEiQKBWdyb3VwGAUgASgLMhMuZ2xpbnQudjEuR3JvdXBGb3JtSAASJAoFbWF0Y2gYBiABKAsyEy5nbGludC52MS5NYXRjaEZvcm1IABIiCgRzb3J0GAcgASgLMhIuZ2xpbnQudjEuU29ydEZvcm1IABIkCgVsaW1pdBgIIAEoCzITLmdsaW50LnYxLkxpbWl0Rm9ybUgAEioKDGZpZWxkc19hZnRlchgJIAEoCzIULmdsaW50LnYxLlN0ZXBGaWVsZHNCBgoEZm9ybSJACgpTdGVwRmllbGRzEg0KBWtub3duGAEgASgIEiMKBmZpZWxkcxgCIAMoCzITLmdsaW50LnYxLlN0ZXBGaWVsZCInCglTdGVwRmllbGQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJIlMKCUdyb3VwRm9ybRIgCgRrZXlzGAEgAygLMhIuZ2xpbnQudjEuR3JvdXBLZXkSJAoGdmFsdWVzGAIgAygLMhQuZ2xpbnQudjEuR3JvdXBWYWx1ZSJICghHcm91cEtleRIMCgRuYW1lGAEgASgJEg0KBWZpZWxkGAIgASgJEgwKBHVuaXQYAyABKAkSEQoJdGltZV96b25lGAQgASgJIjUKCkdyb3VwVmFsdWUSDAoEbmFtZRgBIAEoCRIKCgJvcBgCIAEoCRINCgVmaWVsZBgDIAEoCSI5CglNYXRjaEZvcm0SLAoKY29uZGl0aW9ucxgBIAMoCzIYLmdsaW50LnYxLk1hdGNoQ29uZGl0aW9uIlEKDk1hdGNoQ29uZGl0aW9uEg0KBWZpZWxkGAEgASgJEgoKAm9wGAIgASgJEiQKBnZhbHVlcxgDIAMoCzIULmdsaW50LnYxLk1hdGNoVmFsdWUiKAoKTWF0Y2hWYWx1ZRIMCgR0ZXh0GAEgASgJEgwKBHR5cGUYAiABKAkiKwoIU29ydEZvcm0SHwoEa2V5cxgBIAMoCzIRLmdsaW50LnYxLlNvcnRLZXkiLAoHU29ydEtleRINCgVmaWVsZBgBIAEoCRISCgpkZXNjZW5kaW5nGAIgASgIIhoKCUxpbWl0Rm9ybRINCgVsaW1pdBgBIAEoAyKZAQoQUnVuUXVlcnlSZXNwb25zZRInCgZyZXN1bHQYASABKAsyFS5nbGludC52MS5RdWVyeVJlc3VsdEgAEiUKBWVycm9yGAIgASgLMhQuZ2xpbnQudjEuUXVlcnlFcnJvckgAEioKB2NvbnRleHQYAyADKAsyGS5nbGludC52MS5Db250ZXh0Rm9yVGFibGVCCQoHb3V0Y29tZSKmAQoLUXVlcnlSZXN1bHQSJwoHY29sdW1ucxgBIAMoCzIWLmdsaW50LnYxLlJlc3VsdENvbHVtbhIhCgRyb3dzGAIgAygLMhMuZ2xpbnQudjEuUmVzdWx0Um93EhEKCXRydW5jYXRlZBgDIAEoCBITCgtkdXJhdGlvbl9tcxgEIAEoAxIjCgZ0b3RhbHMYBSABKAsyEy5nbGludC52MS5SZXN1bHRSb3ciKgoMUmVzdWx0Q29sdW1uEgwKBG5hbWUYASABKAkSDAoEdHlwZRgCIAEoCSIyCglSZXN1bHRSb3cSJQoGdmFsdWVzGAEgAygLMhUuZ2xpbnQudjEuUmVzdWx0VmFsdWUiKQoLUmVzdWx0VmFsdWUSEQoEdGV4dBgBIAEoCUgAiAEBQgcKBV90ZXh0Ik0KClF1ZXJ5RXJyb3ISDwoHbWVzc2FnZRgBIAEoCRIOCgZkZXRhaWwYAiABKAkSDAoEaGludBgDIAEoCRIQCghwb3NpdGlvbhgEIAEoBTLSAQoMUXVlcnlTZXJ2aWNlEkkKCFJ1blF1ZXJ5EhkuZ2xpbnQudjEuUnVuUXVlcnlSZXF1ZXN0GhouZ2xpbnQudjEuUnVuUXVlcnlSZXNwb25zZSIGirUYAggBEncKCVJlYWRTdGVwcxIaLmdsaW50LnYxLlJlYWRTdGVwc1JlcXVlc3QaGy5nbGludC52MS5SZWFkU3RlcHNSZXNwb25zZSIxirUYLRIrQUkgYXBwcyByZWFkIGFuZCB3cml0ZSB0aGUgcGlwZWxpbmUgaXRzZWxmLkI4WjZnaXRodWIuY29tL2ZhbHNhZmZhL2dsaW50L2JhY2tlbmQvZ2VuL2dsaW50L3YxO2dsaW50djFiBnByb3RvMw", [file_glint_v1_context, file_glint_v1_filter, file_glint_v1_mcp]);
 
 /**
  * @generated from message glint.v1.RunQueryRequest
@@ -27,7 +27,13 @@ export type RunQueryRequest = Message<"glint.v1.RunQueryRequest"> & {
   connectionId: string;
 
   /**
-   * @generated from field: string sql = 2;
+   * @generated from field: string query = 4;
+   */
+  query: string;
+
+  /**
+   * @generated from field: string sql = 2 [deprecated = true];
+   * @deprecated
    */
   sql: string;
 
@@ -38,6 +44,15 @@ export type RunQueryRequest = Message<"glint.v1.RunQueryRequest"> & {
    * @generated from field: repeated glint.v1.FilterValue filters = 3;
    */
   filters: FilterValue[];
+
+  /**
+   * For MongoDB, runs the pipeline only up to this step, counted from 1, to
+   * check it while building. Filters apply to the steps that are left. 0 runs
+   * them all.
+   *
+   * @generated from field: int32 stop_after_step = 5;
+   */
+  stopAfterStep: number;
 };
 
 /**
@@ -46,6 +61,412 @@ export type RunQueryRequest = Message<"glint.v1.RunQueryRequest"> & {
  */
 export const RunQueryRequestSchema: GenMessage<RunQueryRequest> = /*@__PURE__*/
   messageDesc(file_glint_v1_query, 0);
+
+/**
+ * @generated from message glint.v1.ReadStepsRequest
+ */
+export type ReadStepsRequest = Message<"glint.v1.ReadStepsRequest"> & {
+  /**
+   * Its synced schema says which fields the pipeline starts with. Optional.
+   *
+   * @generated from field: string connection_id = 1;
+   */
+  connectionId: string;
+
+  /**
+   * @generated from field: string query = 2;
+   */
+  query: string;
+};
+
+/**
+ * Describes the message glint.v1.ReadStepsRequest.
+ * Use `create(ReadStepsRequestSchema)` to create a new message.
+ */
+export const ReadStepsRequestSchema: GenMessage<ReadStepsRequest> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 1);
+
+/**
+ * @generated from message glint.v1.ReadStepsResponse
+ */
+export type ReadStepsResponse = Message<"glint.v1.ReadStepsResponse"> & {
+  /**
+   * @generated from field: repeated glint.v1.Step steps = 1;
+   */
+  steps: Step[];
+
+  /**
+   * Why the query couldn't be read, if it couldn't. Empty otherwise.
+   *
+   * @generated from field: string unreadable = 2;
+   */
+  unreadable: string;
+
+  /**
+   * The fields of the collection's documents, from its synced schema.
+   *
+   * @generated from field: glint.v1.StepFields fields_before = 3;
+   */
+  fieldsBefore?: StepFields | undefined;
+};
+
+/**
+ * Describes the message glint.v1.ReadStepsResponse.
+ * Use `create(ReadStepsResponseSchema)` to create a new message.
+ */
+export const ReadStepsResponseSchema: GenMessage<ReadStepsResponse> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 2);
+
+/**
+ * Step is one stage of a pipeline.
+ *
+ * @generated from message glint.v1.Step
+ */
+export type Step = Message<"glint.v1.Step"> & {
+  /**
+   * The stage's name, such as $group.
+   *
+   * @generated from field: string stage = 1;
+   */
+  stage: string;
+
+  /**
+   * Where it is in the query, in characters.
+   *
+   * @generated from field: glint.v1.TextRange range = 2;
+   */
+  range?: TextRange | undefined;
+
+  /**
+   * What it does, in words, such as "Group", and what it does it with, such
+   * as "by month of created_at: sum of total". The summary may be empty.
+   *
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string summary = 4;
+   */
+  summary: string;
+
+  /**
+   * The form that can take the stage whole, if one can.
+   *
+   * @generated from oneof glint.v1.Step.form
+   */
+  form: {
+    /**
+     * @generated from field: glint.v1.GroupForm group = 5;
+     */
+    value: GroupForm;
+    case: "group";
+  } | {
+    /**
+     * @generated from field: glint.v1.MatchForm match = 6;
+     */
+    value: MatchForm;
+    case: "match";
+  } | {
+    /**
+     * @generated from field: glint.v1.SortForm sort = 7;
+     */
+    value: SortForm;
+    case: "sort";
+  } | {
+    /**
+     * @generated from field: glint.v1.LimitForm limit = 8;
+     */
+    value: LimitForm;
+    case: "limit";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * The fields that come out of it.
+   *
+   * @generated from field: glint.v1.StepFields fields_after = 9;
+   */
+  fieldsAfter?: StepFields | undefined;
+};
+
+/**
+ * Describes the message glint.v1.Step.
+ * Use `create(StepSchema)` to create a new message.
+ */
+export const StepSchema: GenMessage<Step> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 3);
+
+/**
+ * @generated from message glint.v1.StepFields
+ */
+export type StepFields = Message<"glint.v1.StepFields"> & {
+  /**
+   * Whether Glint can tell what they are, as it can't after a $replaceRoot.
+   *
+   * @generated from field: bool known = 1;
+   */
+  known: boolean;
+
+  /**
+   * @generated from field: repeated glint.v1.StepField fields = 2;
+   */
+  fields: StepField[];
+};
+
+/**
+ * Describes the message glint.v1.StepFields.
+ * Use `create(StepFieldsSchema)` to create a new message.
+ */
+export const StepFieldsSchema: GenMessage<StepFields> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 4);
+
+/**
+ * @generated from message glint.v1.StepField
+ */
+export type StepField = Message<"glint.v1.StepField"> & {
+  /**
+   * A path, such as customer.city.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * date, string, number, bool, or another BSON type. Empty when unknown.
+   *
+   * @generated from field: string type = 2;
+   */
+  type: string;
+};
+
+/**
+ * Describes the message glint.v1.StepField.
+ * Use `create(StepFieldSchema)` to create a new message.
+ */
+export const StepFieldSchema: GenMessage<StepField> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 5);
+
+/**
+ * @generated from message glint.v1.GroupForm
+ */
+export type GroupForm = Message<"glint.v1.GroupForm"> & {
+  /**
+   * None means one group of everything.
+   *
+   * @generated from field: repeated glint.v1.GroupKey keys = 1;
+   */
+  keys: GroupKey[];
+
+  /**
+   * @generated from field: repeated glint.v1.GroupValue values = 2;
+   */
+  values: GroupValue[];
+};
+
+/**
+ * Describes the message glint.v1.GroupForm.
+ * Use `create(GroupFormSchema)` to create a new message.
+ */
+export const GroupFormSchema: GenMessage<GroupForm> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 6);
+
+/**
+ * @generated from message glint.v1.GroupKey
+ */
+export type GroupKey = Message<"glint.v1.GroupKey"> & {
+  /**
+   * Its name in _id. Empty when _id is the field itself.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string field = 2;
+   */
+  field: string;
+
+  /**
+   * A date's unit, from second to year. Empty for the value as it is.
+   *
+   * @generated from field: string unit = 3;
+   */
+  unit: string;
+
+  /**
+   * A date's time zone, as written. Empty for UTC.
+   *
+   * @generated from field: string time_zone = 4;
+   */
+  timeZone: string;
+};
+
+/**
+ * Describes the message glint.v1.GroupKey.
+ * Use `create(GroupKeySchema)` to create a new message.
+ */
+export const GroupKeySchema: GenMessage<GroupKey> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 7);
+
+/**
+ * @generated from message glint.v1.GroupValue
+ */
+export type GroupValue = Message<"glint.v1.GroupValue"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * count, sum, avg, min, or max.
+   *
+   * @generated from field: string op = 2;
+   */
+  op: string;
+
+  /**
+   * Empty for count.
+   *
+   * @generated from field: string field = 3;
+   */
+  field: string;
+};
+
+/**
+ * Describes the message glint.v1.GroupValue.
+ * Use `create(GroupValueSchema)` to create a new message.
+ */
+export const GroupValueSchema: GenMessage<GroupValue> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 8);
+
+/**
+ * @generated from message glint.v1.MatchForm
+ */
+export type MatchForm = Message<"glint.v1.MatchForm"> & {
+  /**
+   * @generated from field: repeated glint.v1.MatchCondition conditions = 1;
+   */
+  conditions: MatchCondition[];
+};
+
+/**
+ * Describes the message glint.v1.MatchForm.
+ * Use `create(MatchFormSchema)` to create a new message.
+ */
+export const MatchFormSchema: GenMessage<MatchForm> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 9);
+
+/**
+ * @generated from message glint.v1.MatchCondition
+ */
+export type MatchCondition = Message<"glint.v1.MatchCondition"> & {
+  /**
+   * @generated from field: string field = 1;
+   */
+  field: string;
+
+  /**
+   * is, is_not, one_of, more_than, less_than, between, since, or before.
+   *
+   * @generated from field: string op = 2;
+   */
+  op: string;
+
+  /**
+   * @generated from field: repeated glint.v1.MatchValue values = 3;
+   */
+  values: MatchValue[];
+};
+
+/**
+ * Describes the message glint.v1.MatchCondition.
+ * Use `create(MatchConditionSchema)` to create a new message.
+ */
+export const MatchConditionSchema: GenMessage<MatchCondition> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 10);
+
+/**
+ * @generated from message glint.v1.MatchValue
+ */
+export type MatchValue = Message<"glint.v1.MatchValue"> & {
+  /**
+   * A string, a number as written, true or false, or a date and time such as
+   * 2026-01-01T00:00:00Z.
+   *
+   * @generated from field: string text = 1;
+   */
+  text: string;
+
+  /**
+   * string, number, bool, or date.
+   *
+   * @generated from field: string type = 2;
+   */
+  type: string;
+};
+
+/**
+ * Describes the message glint.v1.MatchValue.
+ * Use `create(MatchValueSchema)` to create a new message.
+ */
+export const MatchValueSchema: GenMessage<MatchValue> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 11);
+
+/**
+ * @generated from message glint.v1.SortForm
+ */
+export type SortForm = Message<"glint.v1.SortForm"> & {
+  /**
+   * @generated from field: repeated glint.v1.SortKey keys = 1;
+   */
+  keys: SortKey[];
+};
+
+/**
+ * Describes the message glint.v1.SortForm.
+ * Use `create(SortFormSchema)` to create a new message.
+ */
+export const SortFormSchema: GenMessage<SortForm> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 12);
+
+/**
+ * @generated from message glint.v1.SortKey
+ */
+export type SortKey = Message<"glint.v1.SortKey"> & {
+  /**
+   * @generated from field: string field = 1;
+   */
+  field: string;
+
+  /**
+   * @generated from field: bool descending = 2;
+   */
+  descending: boolean;
+};
+
+/**
+ * Describes the message glint.v1.SortKey.
+ * Use `create(SortKeySchema)` to create a new message.
+ */
+export const SortKeySchema: GenMessage<SortKey> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 13);
+
+/**
+ * @generated from message glint.v1.LimitForm
+ */
+export type LimitForm = Message<"glint.v1.LimitForm"> & {
+  /**
+   * @generated from field: int64 limit = 1;
+   */
+  limit: bigint;
+};
+
+/**
+ * Describes the message glint.v1.LimitForm.
+ * Use `create(LimitFormSchema)` to create a new message.
+ */
+export const LimitFormSchema: GenMessage<LimitForm> = /*@__PURE__*/
+  messageDesc(file_glint_v1_query, 14);
 
 /**
  * @generated from message glint.v1.RunQueryResponse
@@ -81,7 +502,7 @@ export type RunQueryResponse = Message<"glint.v1.RunQueryResponse"> & {
  * Use `create(RunQueryResponseSchema)` to create a new message.
  */
 export const RunQueryResponseSchema: GenMessage<RunQueryResponse> = /*@__PURE__*/
-  messageDesc(file_glint_v1_query, 1);
+  messageDesc(file_glint_v1_query, 15);
 
 /**
  * @generated from message glint.v1.QueryResult
@@ -122,7 +543,7 @@ export type QueryResult = Message<"glint.v1.QueryResult"> & {
  * Use `create(QueryResultSchema)` to create a new message.
  */
 export const QueryResultSchema: GenMessage<QueryResult> = /*@__PURE__*/
-  messageDesc(file_glint_v1_query, 2);
+  messageDesc(file_glint_v1_query, 16);
 
 /**
  * @generated from message glint.v1.ResultColumn
@@ -144,7 +565,7 @@ export type ResultColumn = Message<"glint.v1.ResultColumn"> & {
  * Use `create(ResultColumnSchema)` to create a new message.
  */
 export const ResultColumnSchema: GenMessage<ResultColumn> = /*@__PURE__*/
-  messageDesc(file_glint_v1_query, 3);
+  messageDesc(file_glint_v1_query, 17);
 
 /**
  * @generated from message glint.v1.ResultRow
@@ -161,7 +582,7 @@ export type ResultRow = Message<"glint.v1.ResultRow"> & {
  * Use `create(ResultRowSchema)` to create a new message.
  */
 export const ResultRowSchema: GenMessage<ResultRow> = /*@__PURE__*/
-  messageDesc(file_glint_v1_query, 4);
+  messageDesc(file_glint_v1_query, 18);
 
 /**
  * ResultValue holds a value as the database prints it, which keeps the precision of
@@ -181,7 +602,7 @@ export type ResultValue = Message<"glint.v1.ResultValue"> & {
  * Use `create(ResultValueSchema)` to create a new message.
  */
 export const ResultValueSchema: GenMessage<ResultValue> = /*@__PURE__*/
-  messageDesc(file_glint_v1_query, 5);
+  messageDesc(file_glint_v1_query, 19);
 
 /**
  * QueryError explains why the database didn't complete the query.
@@ -217,7 +638,7 @@ export type QueryError = Message<"glint.v1.QueryError"> & {
  * Use `create(QueryErrorSchema)` to create a new message.
  */
 export const QueryErrorSchema: GenMessage<QueryError> = /*@__PURE__*/
-  messageDesc(file_glint_v1_query, 6);
+  messageDesc(file_glint_v1_query, 20);
 
 /**
  * QueryService runs SQL on a customer database on the user's behalf. Results
@@ -235,6 +656,17 @@ export const QueryService: GenService<{
     methodKind: "unary";
     input: typeof RunQueryRequestSchema;
     output: typeof RunQueryResponseSchema;
+  },
+  /**
+   * ReadSteps reads a MongoDB query's stages as steps, for the editor, with
+   * the fields that come out of each. It runs nothing.
+   *
+   * @generated from rpc glint.v1.QueryService.ReadSteps
+   */
+  readSteps: {
+    methodKind: "unary";
+    input: typeof ReadStepsRequestSchema;
+    output: typeof ReadStepsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_glint_v1_query, 0);

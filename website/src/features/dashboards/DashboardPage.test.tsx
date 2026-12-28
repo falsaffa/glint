@@ -42,7 +42,7 @@ const chart = (id: string, title: string, column: number, row: number, extra = {
   title,
   description: '',
   connectionId: 'c1',
-  sql: `SELECT '${title}'`,
+  query: `SELECT '${title}'`,
   config,
   place: { column, row, width: 16, height: 12 },
   filters: [],
@@ -343,13 +343,14 @@ test('duplicates and removes charts, and a copy gets its id from the server', as
 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByRole('button', { name: 'Edit' });
-  const charts = api.updateDashboard.mock.lastCall![0].input.charts as { id: string; title: string; sql: string }[];
+  const charts = api.updateDashboard.mock.lastCall![0].input.charts as { id: string; title: string; query: string }[];
   expect(charts.map(({ id, title }) => [id, title])).toEqual([
     ['a', 'Revenue'],
     ['c', 'Refunds'],
     [expect.stringMatching(/^[0-9a-f-]{36}$/), 'Revenue (copy)'],
   ]);
-  expect(charts[2]!.sql).toBe(charts[0]!.sql);
+  expect(charts[2]!.query).toBe(charts[0]!.query);
+  expect(charts[0]!.query).toBeTruthy();
   // The saved copy keeps its results under its new id.
   expect(within(box('Revenue (copy)')).getByRole('img')).toBeTruthy();
 });

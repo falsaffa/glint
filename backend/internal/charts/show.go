@@ -116,7 +116,7 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	if !validID(req.Msg.ConnectionId) {
 		return nil, fail(action, ErrNoConnection)
 	}
-	if err := CheckSQL(req.Msg.Sql); err != nil {
+	if err := CheckSQL(req.Msg.Query); err != nil {
 		return nil, err
 	}
 	if err := CheckConfig(req.Msg.Config); err != nil {
@@ -124,13 +124,13 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	}
 	if err := s.requireOwnQuery(ctx, req.Msg.ConnectionId); err != nil {
 		if connect.CodeOf(err) == connect.CodePermissionDenied {
-			if err := s.Store.recordRefused(ctx, req.Msg.ConnectionId, req.Msg.Sql); err != nil {
+			if err := s.Store.recordRefused(ctx, req.Msg.ConnectionId, req.Msg.Query); err != nil {
 				return nil, fail(action, err)
 			}
 		}
 		return nil, fail(action, err)
 	}
-	result, queryErr, err := s.Runner.Run(ctx, req.Msg.ConnectionId, req.Msg.Sql, nil)
+	result, queryErr, err := s.Runner.Run(ctx, req.Msg.ConnectionId, req.Msg.Query, nil)
 	switch {
 	case err != nil:
 		return nil, fail(action, err)
@@ -140,7 +140,7 @@ func (s *Service) ShowNewChart(ctx context.Context, req *connect.Request[glintv1
 	if err := CheckColumns(req.Msg.Config, result); err != nil {
 		return nil, err
 	}
-	in := Input{Name: name, ConnectionID: req.Msg.ConnectionId, SQL: req.Msg.Sql, Config: req.Msg.Config}
+	in := Input{Name: name, ConnectionID: req.Msg.ConnectionId, SQL: req.Msg.Query, Config: req.Msg.Config}
 	id, err := s.Store.KeepShown(ctx, auth.CurrentUser(ctx).ID, in)
 	if err != nil {
 		return nil, fail(action, err)
@@ -173,7 +173,7 @@ func (s *Service) GetShownChart(ctx context.Context, req *connect.Request[glintv
 		return nil, fail(action, err)
 	}
 	return connect.NewResponse(&glintv1.GetShownChartResponse{Chart: &glintv1.ChartInput{
-		Name: in.Name, ConnectionId: in.ConnectionID, Sql: in.SQL, Config: in.Config,
+		Name: in.Name, ConnectionId: in.ConnectionID, Query: in.SQL, Config: in.Config,
 	}}), nil
 }
 

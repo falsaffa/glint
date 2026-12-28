@@ -18,7 +18,7 @@ import (
 const lineConfig = `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"type": "line", "column": "y"}]}`
 
 func newChart(connectionID string) *glintv1.ShowNewChartRequest {
-	return &glintv1.ShowNewChartRequest{Name: "Revenue", ConnectionId: connectionID, Sql: "SELECT x, y FROM t", Config: lineConfig}
+	return &glintv1.ShowNewChartRequest{Name: "Revenue", ConnectionId: connectionID, Query: "SELECT x, y FROM t", Config: lineConfig}
 }
 
 func twoColumns() *glintv1.QueryResult {
@@ -139,7 +139,7 @@ func TestShowingANewChartKeepsOnlyItsLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := open.Msg.Chart; c.Name != "Revenue" || c.ConnectionId != shop || c.Sql != "SELECT x, y FROM t" || !json.Valid([]byte(c.Config)) {
+	if c := open.Msg.Chart; c.Name != "Revenue" || c.ConnectionId != shop || c.Query != "SELECT x, y FROM t" || !json.Valid([]byte(c.Config)) {
 		t.Errorf("got %+v", c)
 	}
 	if _, err := f.GetShownChart(bob, connect.NewRequest(&glintv1.GetShownChartRequest{Id: id})); connect.CodeOf(err) != connect.CodeNotFound {
@@ -204,7 +204,7 @@ func TestANewChartIsCheckedBeforeItsKept(t *testing.T) {
 			r.Config = `{"version": 1, "type": "table", "columns": [{"column": "x"}, {"column": "z"}]}`
 		}, `"z"`},
 		"no name":     {func(r *glintv1.ShowNewChartRequest) { r.Name = " " }, "name"},
-		"no SQL":      {func(r *glintv1.ShowNewChartRequest) { r.Sql = "" }, "SQL"},
+		"no query":    {func(r *glintv1.ShowNewChartRequest) { r.Query = "" }, "query"},
 		"no config":   {func(r *glintv1.ShowNewChartRequest) { r.Config = "" }, "config"},
 		"no database": {func(r *glintv1.ShowNewChartRequest) { r.ConnectionId = "" }, "doesn't exist"},
 	}

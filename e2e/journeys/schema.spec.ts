@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { call } from '../support/api.ts';
 import { clickHouseConnection } from '../support/clickhouse.ts';
+import { mongoConnection } from '../support/mongodb.ts';
 import { relatedConnection } from '../support/schema.ts';
 import { editorSession, largeDatabase } from '../support/settings.ts';
 import { expect, madeUpWord, test } from '../support/test.ts';
@@ -281,6 +282,21 @@ test('without foreign keys, the list opens first, and the diagram says why it ha
   await page.getByText('Diagram', { exact: true }).click();
   await expect(page.getByText('ClickHouse has no foreign keys, so Glint can’t tell how its tables connect.')).toBeVisible();
   await expect(page.locator('.glint-diagram-table').first()).toBeInViewport();
+  await expect(lines(page)).toHaveCount(0);
+});
+
+test('a MongoDB connection shows its collections, and how many documents have each field', async ({ page, request }) => {
+  await page.goto(`/schema/${await mongoConnection(request)}`);
+  // Without foreign keys, the list opens first. Collections are named without their one database.
+  await expect(page.getByText(/^\d+ collections$/)).toBeVisible();
+  await page.getByRole('button', { name: /^orders/ }).click();
+  const orders = page.getByRole('table', { name: 'Columns of orders' });
+  await expect(orders.getByRole('columnheader', { name: 'In sampled documents' })).toBeVisible();
+  await expect(orders.getByRole('row', { name: /^_id/ })).toContainText('100%');
+  await orders.scrollIntoViewIfNeeded();
+  await page.getByRole('link', { name: 'Show in diagram' }).click();
+  await expect(page.getByText('MongoDB has no foreign keys, so Glint can’t tell how its collections connect.')).toBeVisible();
+  await expect(box(page, 'orders')).toHaveAttribute('data-look', 'chosen');
   await expect(lines(page)).toHaveCount(0);
 });
 

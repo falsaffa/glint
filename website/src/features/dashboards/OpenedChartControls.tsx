@@ -72,7 +72,7 @@ export function OpenedChartControls({ dashboard, chartId, connectionId, blocked,
           title: query.name.trim(),
           description: query.description.trim(),
           connectionId: connectionId ?? '',
-          sql: query.sql,
+          query: query.sql,
           config: ready.input.config,
           filters: query.filters.list.map(({ id, name, kind, targets }) => ({
             id,

@@ -69,7 +69,7 @@ const maxRequestBytes = 1 << 20
 // context. Never serve it without a check in front.
 func methods(a *auth.Auth, services Services, database, queue Check) http.Handler {
 	rpc := http.NewServeMux()
-	limit := connect.WithReadMaxBytes(maxRequestBytes)
+	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), replacedFields)
 	rpc.Handle(glintv1connect.NewSessionServiceHandler(&auth.SessionService{Auth: a}, limit))
 	rpc.Handle(glintv1connect.NewAccountServiceHandler(&auth.AccountService{Store: a.Store()}, limit))
 	rpc.Handle(glintv1connect.NewAppServiceHandler(&appauth.Service{Server: services.Apps}, limit))
@@ -82,7 +82,7 @@ func methods(a *auth.Auth, services Services, database, queue Check) http.Handle
 	rpc.Handle(glintv1connect.NewChartServiceHandler(services.Charts, limit))
 	rpc.Handle(glintv1connect.NewDashboardServiceHandler(services.Dashboards, limit))
 	// AI apps send images in the request.
-	rpc.Handle(glintv1connect.NewDocumentServiceHandler(services.Documents, connect.WithReadMaxBytes(documents.MaxRequestBytes)))
+	rpc.Handle(glintv1connect.NewDocumentServiceHandler(services.Documents, connect.WithReadMaxBytes(documents.MaxRequestBytes), replacedFields))
 	rpc.Handle(glintv1connect.NewSettingsServiceHandler(services.Settings, limit))
 	rpc.Handle(glintv1connect.NewIdentityProviderServiceHandler(services.IdentityProviders, limit))
 	rpc.Handle(glintv1connect.NewEmailServiceHandler(services.Email, limit))

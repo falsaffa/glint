@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { ConnectionKind, SslMode, SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, MongoReadFrom, MongoTls, SslMode, SyncState } from '../../gen/glint/v1/connection_pb';
 import { renderRoutes } from '../../test-utils';
 import { ConnectionFormPage } from './ConnectionFormPage';
 import { readServiceAccountKey } from './serviceAccountKey';
@@ -331,4 +331,149 @@ test('adds a ClickHouse connection, which starts with its own port, database, an
       queriesAtOnce: 8,
     },
   });
+});
+
+function addMongo() {
+  renderRoutes([{ path: '*', element: <ConnectionFormPage /> }], '/connections/new');
+  fireEvent.click(screen.getByRole('radio', { name: 'MongoDB' }));
+  type('Name', 'Orders');
+}
+
+const value = (label: string) => screen.getByRole<HTMLInputElement>('textbox', { name: label }).value;
+
+test('adds a MongoDB connection from a pasted connection string, which then leaves the screen', async () => {
+  addMongo();
+  type('Connection string', 'mongodb+srv://glint_reader:s3cret%21@cluster0.abcd.mongodb.net/shop?retryWrites=true&w=majority');
+  expect(value('Connection string')).toBe('');
+  // The string's own text, with its password still encoded, is gone.
+  expect(document.body.innerHTML).not.toContain('s3cret%21');
+  expect(screen.getByText(/Filled in the fields below/)).toBeTruthy();
+  expect(value('Address')).toBe('mongodb+srv://cluster0.abcd.mongodb.net');
+  expect(value('Database')).toBe('shop');
+  expect(value('Username')).toBe('glint_reader');
+  expect(value('Sign-in database')).toBe('admin');
+  expect(screen.getByText(/only accepts connections from the addresses on the cluster's IP access list/)).toBeTruthy();
+
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0]).toEqual({
+    input: {
+      name: 'Orders',
+      timeZone: 'UTC',
+      kind: ConnectionKind.MONGODB,
+      queriesAtOnce: 8,
+      mongodb: {
+        address: 'mongodb+srv://cluster0.abcd.mongodb.net',
+        username: 'glint_reader',
+        password: 's3cret!',
+        database: 'shop',
+        authDatabase: 'admin',
+        tls: MongoTls.VERIFY,
+        readFrom: MongoReadFrom.SECONDARY_PREFERRED,
+        replicaSet: '',
+      },
+    },
+  });
+});
+
+test('names the option in a connection string that Glint refuses, and fills in nothing', () => {
+  addMongo();
+  type('Connection string', 'mongodb://glint_reader:pw@db.example.com/shop?authMechanism=MONGODB-AWS');
+  expect(screen.getByText('Glint signs in to MongoDB only with a username and password, not with MONGODB-AWS.')).toBeTruthy();
+  expect(value('Address')).toBe('');
+  type('Connection string', 'mongodb://db.example.com/?tlsCAFile=/etc/ssl/ca.pem');
+  expect(screen.getByText('Glint can’t use tlsCAFile, because it names a file on Glint’s own server.')).toBeTruthy();
+  click('Add connection');
+  expect(api.createConnection).not.toHaveBeenCalled();
+});
+
+test('fills in a MongoDB connection by hand, and an SRV address only checks the certificate', async () => {
+  addMongo();
+  click('Add connection');
+  expect(screen.getByText('Enter the address')).toBeTruthy();
+  expect(screen.getByText('Enter the database to read')).toBeTruthy();
+  expect(screen.getByText('Enter the password')).toBeTruthy();
+  type('Address', 'mongodb+srv://cluster0.abcd.mongodb.net');
+  type('Database', 'shop');
+  type('Username', 'glint_reader');
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'TLS' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Off: never use TLS', hidden: true }));
+  click('Add connection');
+  expect(screen.getByText('A mongodb+srv:// address always checks the server’s certificate')).toBeTruthy();
+  expect(api.createConnection).not.toHaveBeenCalled();
+  type('Address', 'db1.example.com:27017,db2.example.com:27017');
+  type('Replica set', 'rs0');
+  fireEvent.click(screen.getByRole('combobox', { name: 'Read from' }));
+  fireEvent.click(screen.getByRole('option', { name: 'The primary', hidden: true }));
+  click('Add connection');
+  await waitFor(() => expect(api.createConnection).toHaveBeenCalled());
+  expect(api.createConnection.mock.calls[0]![0].input.mongodb).toMatchObject({
+    address: 'db1.example.com:27017,db2.example.com:27017',
+    replicaSet: 'rs0',
+    tls: MongoTls.OFF,
+    readFrom: MongoReadFrom.PRIMARY,
+  });
+});
+
+const orders = {
+  id: 'c3',
+  name: 'Orders',
+  kind: ConnectionKind.MONGODB,
+  mongodb: {
+    address: 'db.example.com:27017',
+    username: 'glint_reader',
+    database: 'shop',
+    authDatabase: 'users',
+    tls: MongoTls.REQUIRE,
+    readFrom: MongoReadFrom.PRIMARY,
+    replicaSet: 'rs0',
+  },
+  queriesAtOnce: 4,
+  timeZone: 'UTC',
+  syncState: SyncState.SUCCEEDED,
+  syncError: '',
+};
+
+test('editing MongoDB keeps the password, until the address changes', async () => {
+  api.listConnections.mockResolvedValue({ connections: [orders] });
+  renderRoutes([{ path: '/connections/:connectionId', element: <ConnectionFormPage /> }], '/connections/c3');
+  expect((await screen.findByRole<HTMLInputElement>('textbox', { name: 'Address' })).value).toBe('db.example.com:27017');
+  expect(value('Sign-in database')).toBe('users');
+  expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'TLS' }).value).toBe(
+    'Require: use TLS without checking the certificate',
+  );
+  type('Address', 'elsewhere.example.com:27017');
+  click('Save changes');
+  expect(screen.getByText('Enter the password again, because the address, replica set, or TLS changed')).toBeTruthy();
+  type('Address', 'db.example.com:27017');
+  click('Save changes');
+  await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+  expect(api.updateConnection.mock.calls[0]![0].input).toMatchObject({
+    queriesAtOnce: 4,
+    mongodb: {
+      address: 'db.example.com:27017',
+      username: 'glint_reader',
+      password: '',
+      database: 'shop',
+      authDatabase: 'users',
+      tls: MongoTls.REQUIRE,
+      readFrom: MongoReadFrom.PRIMARY,
+      replicaSet: 'rs0',
+    },
+  });
+});
+
+test.each([
+  [{ canWrite: true, seesNothing: false }, "This user can change data. Glint won't, but one with only the read role is safer."],
+  [{ canWrite: false, seesNothing: true }, "But glint_reader can't read any collections in shop. Give it the read role on that database, or add collections to it."],
+])('testing MongoDB warns of %o', async (report, warning) => {
+  api.testConnection.mockResolvedValue({ ...report, mostConnections: 0 });
+  addMongo();
+  type('Address', 'db.example.com:27017');
+  type('Database', 'shop');
+  type('Username', 'glint_reader');
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+  click('Test connection');
+  expect(await screen.findByText(warning)).toBeTruthy();
 });

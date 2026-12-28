@@ -75,7 +75,7 @@ func toProto(e Event) (*glintv1.AuditEvent, error) {
 	if q := e.Query; q != nil {
 		out.Query = &glintv1.AuditQuery{
 			Outcome:   enum[glintv1.AuditOutcome](glintv1.AuditOutcome_value, "AUDIT_OUTCOME_", q.Outcome),
-			ErrorCode: q.ErrorCode, Rows: q.Rows, DurationMs: q.Duration, For: targetToProto(q.For), Sql: q.SQL,
+			ErrorCode: q.ErrorCode, Rows: q.Rows, DurationMs: q.Duration, For: targetToProto(q.For), Query: q.SQL,
 		}
 		if q.KeptFrom != nil {
 			out.Query.KeptFrom = timestamppb.New(*q.KeptFrom)

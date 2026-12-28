@@ -31,9 +31,10 @@ import '@xyflow/react/dist/base.css';
 import { memo, useCallback, useEffect, useMemo, useRef, type CSSProperties, type FocusEvent } from 'react';
 
 import { ExpandIcon, KeyIcon, LinkIcon, MinusIcon, PlusIcon, TableIcon, ViewIcon } from '../../components/icons';
+import { useLanguage, type Language } from '../query/languages';
 import type { SchemaColumn, SchemaForeignKey, SchemaTable } from '../query/schemaSlice';
 import { boxHeight, boxWidth, lineId, placeTables, type Place, type Route } from './places';
-import { clickHouseKey, fullName, referencesOf, shortName, type Match } from './schema';
+import { clickHouseKey, fullName, referencesOf, seenShare, shortName, type Match } from './schema';
 
 interface Props {
   /** The tables to draw. */
@@ -70,6 +71,7 @@ export default function SchemaDiagram(props: Props) {
 
 function Diagram({ tables, found, wanted, chosen, onChoose, onFollow }: Props) {
   const flow = useReactFlow<BoxNode | HeadingNode, LineEdge>();
+  const language = useLanguage();
   const still = useReducedMotion();
   const colorScheme = useComputedColorScheme('light');
   const frame = useRef<HTMLDivElement>(null);
@@ -156,12 +158,12 @@ function Diagram({ tables, found, wanted, chosen, onChoose, onFollow }: Props) {
               markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16, markerUnits: 'userSpaceOnUse' },
               style: { stroke: color, strokeWidth: strong ? 2 : 1.25 },
               className: faded ? 'glint-diagram-faded' : undefined,
-              data: { label: pairsOf(table, key), route: routes.get(lineId(table, i)) },
+              data: { label: pairsOf(table, key, language), route: routes.get(lineId(table, i)) },
             },
           ];
         });
       }),
-    [tables, drawn, at, routes, focus, found, matched],
+    [tables, drawn, at, routes, focus, found, matched, language],
   );
 
   /** Brings everything into view, with room around it, and never larger than it's drawn. */
@@ -290,9 +292,9 @@ function ZoomButton({ label, icon: Icon, onClick }: { label: string; icon: typeo
 const handleId = (column: string, side: 'left' | 'right') => `${side}\u0000${column}`;
 
 /** What a line joins, such as "orders.customer_id → customers.id", with a row for each pair of columns. */
-const pairsOf = (table: SchemaTable, key: SchemaForeignKey) =>
+const pairsOf = (table: SchemaTable, key: SchemaForeignKey, language: Language) =>
   key.columns
-    .map((column, i) => `${shortName(table)}.${column} → ${shortName(key.target)}.${key.targetColumns[i]}`)
+    .map((column, i) => `${shortName(table, language)}.${column} → ${shortName(key.target, language)}.${key.targetColumns[i]}`)
     .join('\n');
 
 type LineEdge = Edge<{ label: string; route: Route | undefined }, 'line'>;
@@ -344,9 +346,10 @@ const none = new Set<string>();
 
 /** A table: its name, and all its columns, in the database's order. */
 const TableBox = memo(function TableBox({ data: { table, joined, look, wanted } }: NodeProps<BoxNode>) {
+  const language = useLanguage();
   const Icon = table.kind === 'view' ? ViewIcon : TableIcon;
-  const name = shortName(table);
-  const refersTo = [...new Set(table.foreignKeys.map(({ target }) => shortName(target)))];
+  const name = shortName(table, language);
+  const refersTo = [...new Set(table.foreignKeys.map(({ target }) => shortName(target, language)))];
   return (
     <div className="glint-diagram-table glint-lift" data-look={look} data-table={fullName(table)}>
       {/* From far away, the name takes the size that suits its length. */}
@@ -386,10 +389,16 @@ function ColumnRow({
   wanted: string;
   joined: boolean;
 }) {
+  const language = useLanguage();
   const refersTo = [...new Map(referencesOf(table, column.name).map((reference) => [fullName(reference.table), reference.table]))];
   const refers = refersTo.length > 0;
   // The type too, since a long one is cut short.
-  const about = [`${column.name}: ${column.type}`, column.comment, column.primaryKey && (table.engine ? clickHouseKey : 'Primary key')].filter(Boolean);
+  const about = [
+    `${column.name}: ${column.type}`,
+    column.seen !== undefined && `In ${seenShare(column.seen)} of sampled documents`,
+    column.comment,
+    column.primaryKey && (table.engine ? clickHouseKey : 'Primary key'),
+  ].filter(Boolean);
   const inside = (
     <>
       {joined &&
@@ -422,7 +431,7 @@ function ColumnRow({
       </div>
     );
   }
-  const names = refersTo.map(([, target]) => shortName(target));
+  const names = refersTo.map(([, target]) => shortName(target, language));
   // The diagram follows what's clicked with a data-to.
   const button = (to?: string) => (
     <UnstyledButton
@@ -444,7 +453,7 @@ function ColumnRow({
       <Menu.Dropdown>
         {refersTo.map(([to, target]) => (
           <Menu.Item key={to} data-to={to}>
-            {shortName(target)}
+            {shortName(target, language)}
           </Menu.Item>
         ))}
       </Menu.Dropdown>

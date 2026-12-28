@@ -21,8 +21,18 @@ import type { TestConnectionResponse } from '../../gen/glint/v1/connection_pb';
 import { useAppDispatch } from '../../store';
 import { BigQueryFields, ReadOnlyServiceAccount } from './BigQueryFields';
 import { ClickHouseFields, ReadOnlyClickHouseUser } from './ClickHouseFields';
-import { bigQueryValues, commonValues, serverStarts, serverValues, toInput, validate, type FormValues } from './connectionForm';
+import {
+  bigQueryValues,
+  commonValues,
+  mongoValues,
+  serverStarts,
+  serverValues,
+  toInput,
+  validate,
+  type FormValues,
+} from './connectionForm';
 import { fetchConnections, type Connection } from './connectionsSlice';
+import { MongoFields, ReadOnlyMongoUser } from './MongoFields';
 import { PostgresFields, ReadOnlyPostgresUser } from './PostgresFields';
 import { useConnections } from './useConnections';
 
@@ -56,7 +66,12 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
   const [busy, setBusy] = useState<'testing' | 'saving' | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; warning?: string; message?: string } | null>(null);
   const form = useForm<FormValues>({
-    initialValues: { ...commonValues(existing), ...serverValues(existing), ...bigQueryValues(existing) },
+    initialValues: {
+      ...commonValues(existing),
+      ...serverValues(existing),
+      ...bigQueryValues(existing),
+      ...mongoValues(existing),
+    },
     validate: (values) => validate(values, existing),
     // A result says nothing about details that were edited since.
     onValuesChange: () => setOutcome(null),
@@ -117,6 +132,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
                   { value: 'postgres', label: 'Postgres' },
                   { value: 'bigquery', label: 'BigQuery' },
                   { value: 'clickhouse', label: 'ClickHouse' },
+                  { value: 'mongodb', label: 'MongoDB' },
                 ]}
                 value={kind}
                 onChange={(value) => changeKind(value as Connection['kind'])}
@@ -126,9 +142,8 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
           <TextInput label="Name" description="What your team calls this database" {...form.getInputProps('name')} />
           {kind === 'postgres' && <PostgresFields form={form} editing={existing !== undefined} />}
           {kind === 'clickhouse' && <ClickHouseFields form={form} editing={existing !== undefined} />}
-          {kind === 'bigquery' && (
-            <BigQueryFields form={form} storedAccount={existing?.bigquery?.serviceAccount} />
-          )}
+          {kind === 'bigquery' && <BigQueryFields form={form} storedAccount={existing?.bigquery?.serviceAccount} />}
+          {kind === 'mongodb' && <MongoFields form={form} editing={existing !== undefined} />}
           <Select
             label="Time zone"
             description="Where the data's days start. Filters such as “This month” use it."
@@ -140,6 +155,7 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
           {kind === 'postgres' && <ReadOnlyPostgresUser />}
           {kind === 'clickhouse' && <ReadOnlyClickHouseUser />}
           {kind === 'bigquery' && <ReadOnlyServiceAccount />}
+          {kind === 'mongodb' && <ReadOnlyMongoUser database={form.values.database} address={form.values.address} />}
           {outcome && !outcome.ok && (
             <Callout kind="error" title={busy === null ? "That didn't work" : undefined}>
               {outcome.message}
@@ -174,12 +190,15 @@ function ConnectionForm({ existing }: { existing?: Connection }) {
 
 /** What to know about a database that Glint can reach. */
 function warningFor(
-  { kind, username, queriesAtOnce }: FormValues,
+  { kind, username, database, queriesAtOnce }: FormValues,
   { canWrite, seesNothing, mostConnections }: TestConnectionResponse,
 ): string | undefined {
   if (seesNothing) {
     if (kind === 'clickhouse') {
       return "But this user can't see any tables. Grant it SELECT on each database Glint should see.";
+    }
+    if (kind === 'mongodb') {
+      return `But ${username} can't read any collections in ${database.trim()}. Give it the read role on that database, or add collections to it.`;
     }
     return "But this service account can't see any datasets. Give it the role BigQuery Data Viewer on the project, or on the datasets Glint should see.";
   }
@@ -195,7 +214,9 @@ function warningFor(
     warnings.push(
       kind === 'bigquery'
         ? "This service account can change data. Glint won't, but one with only the two roles above is safer."
-        : "This user can change data. Glint won't, but a read-only user is safer.",
+        : kind === 'mongodb'
+          ? "This user can change data. Glint won't, but one with only the read role is safer."
+          : "This user can change data. Glint won't, but a read-only user is safer.",
     );
   }
   return warnings.join(' ') || undefined;

@@ -20,7 +20,7 @@ function listValues(source: TextSource) {
   if ('chartId' in source) {
     return chartClient.listChartFilterValues(source);
   }
-  return filterClient.listFilterValues({ connectionId: source.connectionId!, sql: source.sql, target: source.target });
+  return filterClient.listFilterValues({ connectionId: source.connectionId!, query: source.sql, target: source.target });
 }
 
 /**

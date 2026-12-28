@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { call } from '../support/api.ts';
 import { clickHouseConnection } from '../support/clickhouse.ts';
-import { bigQuery, bigQueryURL, clickHouse, sampleDatabase } from '../support/settings.ts';
+import { bigQuery, bigQueryURL, clickHouse, sampleDatabase, sampleMongo } from '../support/settings.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
 // The sample database has no SSL, and a new connection starts by needing it.
@@ -232,4 +232,66 @@ test('a ClickHouse connection shows its tables, and an admin edits it', async ({
   await page.getByLabel('Queries at once').fill('4');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(row.getByText('Synced', { exact: true })).toBeVisible();
+});
+
+// A new chart starts on the first connection by name, so a MongoDB one is named
+// to come after the SQL ones that other journeys write SQL for.
+const mongoName = () => `Web orders ${madeUpWord()}`;
+
+test('an admin adds a MongoDB connection from a connection string, and sees its collections', async ({ page }) => {
+  const name = mongoName();
+  await page.goto('/settings/connections/new');
+  await page.getByText('MongoDB', { exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+
+  // An option that would make Glint read a file of its own is refused by name.
+  const pasted = page.getByLabel('Connection string');
+  await pasted.fill(`${sampleMongo.connectionString}&tlsCAFile=/etc/ssl/cert.pem`);
+  await expect(page.getByText('Glint can’t use tlsCAFile, because it names a file on Glint’s own server.')).toBeVisible();
+  await expect(page.getByLabel('Address')).toHaveValue('');
+
+  // A string Glint can use fills in the fields, and leaves the screen.
+  await pasted.fill(sampleMongo.connectionString);
+  await expect(pasted).toHaveValue('');
+  await expect(page.getByLabel('Address')).toHaveValue(`127.0.0.1:${sampleMongo.port}`);
+  await expect(page.getByLabel('Database', { exact: true })).toHaveValue(sampleMongo.database);
+  await expect(page.getByLabel('Username')).toHaveValue(sampleMongo.username);
+  await expect(page.getByLabel('Replica set')).toHaveValue('rs0');
+  await expect(page.getByRole('combobox', { name: 'TLS' })).toHaveValue('Off: never use TLS');
+
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  // The user can only read, so there's nothing to warn of.
+  await expect(page.getByRole('alert').filter({ hasText: 'Glint can connect' })).toBeVisible();
+  await expect(page.getByText('can change data')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add connection' }).click();
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText('Synced', { exact: true })).toBeVisible();
+  await expect(row.getByText(`MongoDB, as ${sampleMongo.username} on 127.0.0.1:${sampleMongo.port}`)).toBeVisible();
+
+  await row.getByRole('link', { name: 'Query' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
+  await page.getByRole('textbox', { name: 'Find a table or column' }).fill('coupon');
+  const schema = page.getByRole('tree');
+  // A collection is named on its own, as queries name it.
+  await expect(schema.getByText('orders', { exact: true })).toBeVisible();
+  await expect(schema.getByText('In 40% of sampled documents')).toBeVisible();
+});
+
+test('a MongoDB user that can change data is warned about, and a wrong password is explained', async ({ page, problems }) => {
+  await page.goto('/settings/connections/new');
+  await page.getByText('MongoDB', { exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill(mongoName());
+  await page.getByLabel('Address').fill(`127.0.0.1:${sampleMongo.port}`);
+  await page.getByLabel('Database', { exact: true }).fill(sampleMongo.database);
+  await page.getByLabel('Username').fill('glint');
+  await page.getByRole('textbox', { name: 'Password' }).fill('wrong');
+  await page.getByRole('combobox', { name: 'TLS' }).click();
+  await page.getByRole('option', { name: 'Off: never use TLS' }).click();
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: "That didn't work" })).toContainText('password');
+  problems.expect(/error response: 4\d\d .*TestConnection$/);
+
+  await page.getByRole('textbox', { name: 'Password' }).fill('test');
+  await page.getByRole('button', { name: 'Test connection' }).click();
+  await expect(page.getByText("This user can change data. Glint won't, but one with only the read role is safer.")).toBeVisible();
 });

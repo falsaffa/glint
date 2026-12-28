@@ -46,8 +46,9 @@ message DashboardChart {
   string description = 3;
   // Empty if its connection was deleted.
   string connection_id = 4;
-  // Empty for Viewers, who never get a chart's SQL.
-  string sql = 5;
+  // Empty for Viewers.
+  string query = 10;
+  string sql = 5 [deprecated = true, (replaced_by) = "query"];
   // The chart config as JSON, in any version from 1 to the latest.
   string config = 6 [(chart_config) = true];
   GridPlace place = 7;

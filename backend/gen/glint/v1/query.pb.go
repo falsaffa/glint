@@ -24,10 +24,16 @@ const (
 type RunQueryRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	Sql          string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Query        string                 `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/query.proto.
+	Sql string `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
 	// Periods to use in place of what the SQL says. Relative ones are worked out
 	// when the query runs, in the connection's time zone.
-	Filters       []*FilterValue `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
+	Filters []*FilterValue `protobuf:"bytes,3,rep,name=filters,proto3" json:"filters,omitempty"`
+	// For MongoDB, runs the pipeline only up to this step, counted from 1, to
+	// check it while building. Filters apply to the steps that are left. 0 runs
+	// them all.
+	StopAfterStep int32 `protobuf:"varint,5,opt,name=stop_after_step,json=stopAfterStep,proto3" json:"stop_after_step,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -69,6 +75,14 @@ func (x *RunQueryRequest) GetConnectionId() string {
 	return ""
 }
 
+func (x *RunQueryRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/query.proto.
 func (x *RunQueryRequest) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -81,6 +95,883 @@ func (x *RunQueryRequest) GetFilters() []*FilterValue {
 		return x.Filters
 	}
 	return nil
+}
+
+func (x *RunQueryRequest) GetStopAfterStep() int32 {
+	if x != nil {
+		return x.StopAfterStep
+	}
+	return 0
+}
+
+type ReadStepsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its synced schema says which fields the pipeline starts with. Optional.
+	ConnectionId  string `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	Query         string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadStepsRequest) Reset() {
+	*x = ReadStepsRequest{}
+	mi := &file_glint_v1_query_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadStepsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadStepsRequest) ProtoMessage() {}
+
+func (x *ReadStepsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadStepsRequest.ProtoReflect.Descriptor instead.
+func (*ReadStepsRequest) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReadStepsRequest) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *ReadStepsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+type ReadStepsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Steps []*Step                `protobuf:"bytes,1,rep,name=steps,proto3" json:"steps,omitempty"`
+	// Why the query couldn't be read, if it couldn't. Empty otherwise.
+	Unreadable string `protobuf:"bytes,2,opt,name=unreadable,proto3" json:"unreadable,omitempty"`
+	// The fields of the collection's documents, from its synced schema.
+	FieldsBefore  *StepFields `protobuf:"bytes,3,opt,name=fields_before,json=fieldsBefore,proto3" json:"fields_before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadStepsResponse) Reset() {
+	*x = ReadStepsResponse{}
+	mi := &file_glint_v1_query_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadStepsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadStepsResponse) ProtoMessage() {}
+
+func (x *ReadStepsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadStepsResponse.ProtoReflect.Descriptor instead.
+func (*ReadStepsResponse) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReadStepsResponse) GetSteps() []*Step {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *ReadStepsResponse) GetUnreadable() string {
+	if x != nil {
+		return x.Unreadable
+	}
+	return ""
+}
+
+func (x *ReadStepsResponse) GetFieldsBefore() *StepFields {
+	if x != nil {
+		return x.FieldsBefore
+	}
+	return nil
+}
+
+// Step is one stage of a pipeline.
+type Step struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The stage's name, such as $group.
+	Stage string `protobuf:"bytes,1,opt,name=stage,proto3" json:"stage,omitempty"`
+	// Where it is in the query, in characters.
+	Range *TextRange `protobuf:"bytes,2,opt,name=range,proto3" json:"range,omitempty"`
+	// What it does, in words, such as "Group", and what it does it with, such
+	// as "by month of created_at: sum of total". The summary may be empty.
+	Kind    string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Summary string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	// The form that can take the stage whole, if one can.
+	//
+	// Types that are valid to be assigned to Form:
+	//
+	//	*Step_Group
+	//	*Step_Match
+	//	*Step_Sort
+	//	*Step_Limit
+	Form isStep_Form `protobuf_oneof:"form"`
+	// The fields that come out of it.
+	FieldsAfter   *StepFields `protobuf:"bytes,9,opt,name=fields_after,json=fieldsAfter,proto3" json:"fields_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Step) Reset() {
+	*x = Step{}
+	mi := &file_glint_v1_query_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Step) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Step) ProtoMessage() {}
+
+func (x *Step) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Step.ProtoReflect.Descriptor instead.
+func (*Step) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Step) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *Step) GetRange() *TextRange {
+	if x != nil {
+		return x.Range
+	}
+	return nil
+}
+
+func (x *Step) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Step) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *Step) GetForm() isStep_Form {
+	if x != nil {
+		return x.Form
+	}
+	return nil
+}
+
+func (x *Step) GetGroup() *GroupForm {
+	if x != nil {
+		if x, ok := x.Form.(*Step_Group); ok {
+			return x.Group
+		}
+	}
+	return nil
+}
+
+func (x *Step) GetMatch() *MatchForm {
+	if x != nil {
+		if x, ok := x.Form.(*Step_Match); ok {
+			return x.Match
+		}
+	}
+	return nil
+}
+
+func (x *Step) GetSort() *SortForm {
+	if x != nil {
+		if x, ok := x.Form.(*Step_Sort); ok {
+			return x.Sort
+		}
+	}
+	return nil
+}
+
+func (x *Step) GetLimit() *LimitForm {
+	if x != nil {
+		if x, ok := x.Form.(*Step_Limit); ok {
+			return x.Limit
+		}
+	}
+	return nil
+}
+
+func (x *Step) GetFieldsAfter() *StepFields {
+	if x != nil {
+		return x.FieldsAfter
+	}
+	return nil
+}
+
+type isStep_Form interface {
+	isStep_Form()
+}
+
+type Step_Group struct {
+	Group *GroupForm `protobuf:"bytes,5,opt,name=group,proto3,oneof"`
+}
+
+type Step_Match struct {
+	Match *MatchForm `protobuf:"bytes,6,opt,name=match,proto3,oneof"`
+}
+
+type Step_Sort struct {
+	Sort *SortForm `protobuf:"bytes,7,opt,name=sort,proto3,oneof"`
+}
+
+type Step_Limit struct {
+	Limit *LimitForm `protobuf:"bytes,8,opt,name=limit,proto3,oneof"`
+}
+
+func (*Step_Group) isStep_Form() {}
+
+func (*Step_Match) isStep_Form() {}
+
+func (*Step_Sort) isStep_Form() {}
+
+func (*Step_Limit) isStep_Form() {}
+
+type StepFields struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether Glint can tell what they are, as it can't after a $replaceRoot.
+	Known         bool         `protobuf:"varint,1,opt,name=known,proto3" json:"known,omitempty"`
+	Fields        []*StepField `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepFields) Reset() {
+	*x = StepFields{}
+	mi := &file_glint_v1_query_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepFields) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepFields) ProtoMessage() {}
+
+func (x *StepFields) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepFields.ProtoReflect.Descriptor instead.
+func (*StepFields) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StepFields) GetKnown() bool {
+	if x != nil {
+		return x.Known
+	}
+	return false
+}
+
+func (x *StepFields) GetFields() []*StepField {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+type StepField struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A path, such as customer.city.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// date, string, number, bool, or another BSON type. Empty when unknown.
+	Type          string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StepField) Reset() {
+	*x = StepField{}
+	mi := &file_glint_v1_query_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StepField) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StepField) ProtoMessage() {}
+
+func (x *StepField) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StepField.ProtoReflect.Descriptor instead.
+func (*StepField) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *StepField) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *StepField) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+type GroupForm struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// None means one group of everything.
+	Keys          []*GroupKey   `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty"`
+	Values        []*GroupValue `protobuf:"bytes,2,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupForm) Reset() {
+	*x = GroupForm{}
+	mi := &file_glint_v1_query_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupForm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupForm) ProtoMessage() {}
+
+func (x *GroupForm) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupForm.ProtoReflect.Descriptor instead.
+func (*GroupForm) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GroupForm) GetKeys() []*GroupKey {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+func (x *GroupForm) GetValues() []*GroupValue {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+type GroupKey struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its name in _id. Empty when _id is the field itself.
+	Name  string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Field string `protobuf:"bytes,2,opt,name=field,proto3" json:"field,omitempty"`
+	// A date's unit, from second to year. Empty for the value as it is.
+	Unit string `protobuf:"bytes,3,opt,name=unit,proto3" json:"unit,omitempty"`
+	// A date's time zone, as written. Empty for UTC.
+	TimeZone      string `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupKey) Reset() {
+	*x = GroupKey{}
+	mi := &file_glint_v1_query_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupKey) ProtoMessage() {}
+
+func (x *GroupKey) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupKey.ProtoReflect.Descriptor instead.
+func (*GroupKey) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GroupKey) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GroupKey) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *GroupKey) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *GroupKey) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+type GroupValue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// count, sum, avg, min, or max.
+	Op string `protobuf:"bytes,2,opt,name=op,proto3" json:"op,omitempty"`
+	// Empty for count.
+	Field         string `protobuf:"bytes,3,opt,name=field,proto3" json:"field,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupValue) Reset() {
+	*x = GroupValue{}
+	mi := &file_glint_v1_query_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupValue) ProtoMessage() {}
+
+func (x *GroupValue) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupValue.ProtoReflect.Descriptor instead.
+func (*GroupValue) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GroupValue) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GroupValue) GetOp() string {
+	if x != nil {
+		return x.Op
+	}
+	return ""
+}
+
+func (x *GroupValue) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+type MatchForm struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Conditions    []*MatchCondition      `protobuf:"bytes,1,rep,name=conditions,proto3" json:"conditions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MatchForm) Reset() {
+	*x = MatchForm{}
+	mi := &file_glint_v1_query_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MatchForm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MatchForm) ProtoMessage() {}
+
+func (x *MatchForm) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MatchForm.ProtoReflect.Descriptor instead.
+func (*MatchForm) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *MatchForm) GetConditions() []*MatchCondition {
+	if x != nil {
+		return x.Conditions
+	}
+	return nil
+}
+
+type MatchCondition struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Field string                 `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
+	// is, is_not, one_of, more_than, less_than, between, since, or before.
+	Op            string        `protobuf:"bytes,2,opt,name=op,proto3" json:"op,omitempty"`
+	Values        []*MatchValue `protobuf:"bytes,3,rep,name=values,proto3" json:"values,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MatchCondition) Reset() {
+	*x = MatchCondition{}
+	mi := &file_glint_v1_query_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MatchCondition) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MatchCondition) ProtoMessage() {}
+
+func (x *MatchCondition) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MatchCondition.ProtoReflect.Descriptor instead.
+func (*MatchCondition) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *MatchCondition) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *MatchCondition) GetOp() string {
+	if x != nil {
+		return x.Op
+	}
+	return ""
+}
+
+func (x *MatchCondition) GetValues() []*MatchValue {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+type MatchValue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A string, a number as written, true or false, or a date and time such as
+	// 2026-01-01T00:00:00Z.
+	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// string, number, bool, or date.
+	Type          string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MatchValue) Reset() {
+	*x = MatchValue{}
+	mi := &file_glint_v1_query_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MatchValue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MatchValue) ProtoMessage() {}
+
+func (x *MatchValue) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MatchValue.ProtoReflect.Descriptor instead.
+func (*MatchValue) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *MatchValue) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *MatchValue) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+type SortForm struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          []*SortKey             `protobuf:"bytes,1,rep,name=keys,proto3" json:"keys,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SortForm) Reset() {
+	*x = SortForm{}
+	mi := &file_glint_v1_query_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SortForm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SortForm) ProtoMessage() {}
+
+func (x *SortForm) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SortForm.ProtoReflect.Descriptor instead.
+func (*SortForm) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SortForm) GetKeys() []*SortKey {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+type SortKey struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Field         string                 `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
+	Descending    bool                   `protobuf:"varint,2,opt,name=descending,proto3" json:"descending,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SortKey) Reset() {
+	*x = SortKey{}
+	mi := &file_glint_v1_query_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SortKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SortKey) ProtoMessage() {}
+
+func (x *SortKey) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SortKey.ProtoReflect.Descriptor instead.
+func (*SortKey) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SortKey) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *SortKey) GetDescending() bool {
+	if x != nil {
+		return x.Descending
+	}
+	return false
+}
+
+type LimitForm struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         int64                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LimitForm) Reset() {
+	*x = LimitForm{}
+	mi := &file_glint_v1_query_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LimitForm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LimitForm) ProtoMessage() {}
+
+func (x *LimitForm) ProtoReflect() protoreflect.Message {
+	mi := &file_glint_v1_query_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LimitForm.ProtoReflect.Descriptor instead.
+func (*LimitForm) Descriptor() ([]byte, []int) {
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LimitForm) GetLimit() int64 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
 }
 
 type RunQueryResponse struct {
@@ -98,7 +989,7 @@ type RunQueryResponse struct {
 
 func (x *RunQueryResponse) Reset() {
 	*x = RunQueryResponse{}
-	mi := &file_glint_v1_query_proto_msgTypes[1]
+	mi := &file_glint_v1_query_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -110,7 +1001,7 @@ func (x *RunQueryResponse) String() string {
 func (*RunQueryResponse) ProtoMessage() {}
 
 func (x *RunQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_query_proto_msgTypes[1]
+	mi := &file_glint_v1_query_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -123,7 +1014,7 @@ func (x *RunQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunQueryResponse.ProtoReflect.Descriptor instead.
 func (*RunQueryResponse) Descriptor() ([]byte, []int) {
-	return file_glint_v1_query_proto_rawDescGZIP(), []int{1}
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RunQueryResponse) GetOutcome() isRunQueryResponse_Outcome {
@@ -189,7 +1080,7 @@ type QueryResult struct {
 
 func (x *QueryResult) Reset() {
 	*x = QueryResult{}
-	mi := &file_glint_v1_query_proto_msgTypes[2]
+	mi := &file_glint_v1_query_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -201,7 +1092,7 @@ func (x *QueryResult) String() string {
 func (*QueryResult) ProtoMessage() {}
 
 func (x *QueryResult) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_query_proto_msgTypes[2]
+	mi := &file_glint_v1_query_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -214,7 +1105,7 @@ func (x *QueryResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryResult.ProtoReflect.Descriptor instead.
 func (*QueryResult) Descriptor() ([]byte, []int) {
-	return file_glint_v1_query_proto_rawDescGZIP(), []int{2}
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *QueryResult) GetColumns() []*ResultColumn {
@@ -262,7 +1153,7 @@ type ResultColumn struct {
 
 func (x *ResultColumn) Reset() {
 	*x = ResultColumn{}
-	mi := &file_glint_v1_query_proto_msgTypes[3]
+	mi := &file_glint_v1_query_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +1165,7 @@ func (x *ResultColumn) String() string {
 func (*ResultColumn) ProtoMessage() {}
 
 func (x *ResultColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_query_proto_msgTypes[3]
+	mi := &file_glint_v1_query_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +1178,7 @@ func (x *ResultColumn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultColumn.ProtoReflect.Descriptor instead.
 func (*ResultColumn) Descriptor() ([]byte, []int) {
-	return file_glint_v1_query_proto_rawDescGZIP(), []int{3}
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ResultColumn) GetName() string {
@@ -313,7 +1204,7 @@ type ResultRow struct {
 
 func (x *ResultRow) Reset() {
 	*x = ResultRow{}
-	mi := &file_glint_v1_query_proto_msgTypes[4]
+	mi := &file_glint_v1_query_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -325,7 +1216,7 @@ func (x *ResultRow) String() string {
 func (*ResultRow) ProtoMessage() {}
 
 func (x *ResultRow) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_query_proto_msgTypes[4]
+	mi := &file_glint_v1_query_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -338,7 +1229,7 @@ func (x *ResultRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultRow.ProtoReflect.Descriptor instead.
 func (*ResultRow) Descriptor() ([]byte, []int) {
-	return file_glint_v1_query_proto_rawDescGZIP(), []int{4}
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ResultRow) GetValues() []*ResultValue {
@@ -359,7 +1250,7 @@ type ResultValue struct {
 
 func (x *ResultValue) Reset() {
 	*x = ResultValue{}
-	mi := &file_glint_v1_query_proto_msgTypes[5]
+	mi := &file_glint_v1_query_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -371,7 +1262,7 @@ func (x *ResultValue) String() string {
 func (*ResultValue) ProtoMessage() {}
 
 func (x *ResultValue) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_query_proto_msgTypes[5]
+	mi := &file_glint_v1_query_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -384,7 +1275,7 @@ func (x *ResultValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultValue.ProtoReflect.Descriptor instead.
 func (*ResultValue) Descriptor() ([]byte, []int) {
-	return file_glint_v1_query_proto_rawDescGZIP(), []int{5}
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResultValue) GetText() string {
@@ -408,7 +1299,7 @@ type QueryError struct {
 
 func (x *QueryError) Reset() {
 	*x = QueryError{}
-	mi := &file_glint_v1_query_proto_msgTypes[6]
+	mi := &file_glint_v1_query_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -420,7 +1311,7 @@ func (x *QueryError) String() string {
 func (*QueryError) ProtoMessage() {}
 
 func (x *QueryError) ProtoReflect() protoreflect.Message {
-	mi := &file_glint_v1_query_proto_msgTypes[6]
+	mi := &file_glint_v1_query_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -433,7 +1324,7 @@ func (x *QueryError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryError.ProtoReflect.Descriptor instead.
 func (*QueryError) Descriptor() ([]byte, []int) {
-	return file_glint_v1_query_proto_rawDescGZIP(), []int{6}
+	return file_glint_v1_query_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *QueryError) GetMessage() string {
@@ -468,11 +1359,74 @@ var File_glint_v1_query_proto protoreflect.FileDescriptor
 
 const file_glint_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"y\n" +
+	"\x14glint/v1/query.proto\x12\bglint.v1\x1a\x16glint/v1/context.proto\x1a\x15glint/v1/filter.proto\x1a\x12glint/v1/mcp.proto\"\xca\x01\n" +
 	"\x0fRunQueryRequest\x12#\n" +
-	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x02 \x01(\tR\x03sql\x12/\n" +
-	"\afilters\x18\x03 \x03(\v2\x15.glint.v1.FilterValueR\afilters\"\xb1\x01\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x04 \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x02 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12/\n" +
+	"\afilters\x18\x03 \x03(\v2\x15.glint.v1.FilterValueR\afilters\x12,\n" +
+	"\x0fstop_after_step\x18\x05 \x01(\x05B\x04\x98\xb5\x18\x01R\rstopAfterStep\"M\n" +
+	"\x10ReadStepsRequest\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\"\x94\x01\n" +
+	"\x11ReadStepsResponse\x12$\n" +
+	"\x05steps\x18\x01 \x03(\v2\x0e.glint.v1.StepR\x05steps\x12\x1e\n" +
+	"\n" +
+	"unreadable\x18\x02 \x01(\tR\n" +
+	"unreadable\x129\n" +
+	"\rfields_before\x18\x03 \x01(\v2\x14.glint.v1.StepFieldsR\ffieldsBefore\"\xe7\x02\n" +
+	"\x04Step\x12\x14\n" +
+	"\x05stage\x18\x01 \x01(\tR\x05stage\x12)\n" +
+	"\x05range\x18\x02 \x01(\v2\x13.glint.v1.TextRangeR\x05range\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12+\n" +
+	"\x05group\x18\x05 \x01(\v2\x13.glint.v1.GroupFormH\x00R\x05group\x12+\n" +
+	"\x05match\x18\x06 \x01(\v2\x13.glint.v1.MatchFormH\x00R\x05match\x12(\n" +
+	"\x04sort\x18\a \x01(\v2\x12.glint.v1.SortFormH\x00R\x04sort\x12+\n" +
+	"\x05limit\x18\b \x01(\v2\x13.glint.v1.LimitFormH\x00R\x05limit\x127\n" +
+	"\ffields_after\x18\t \x01(\v2\x14.glint.v1.StepFieldsR\vfieldsAfterB\x06\n" +
+	"\x04form\"O\n" +
+	"\n" +
+	"StepFields\x12\x14\n" +
+	"\x05known\x18\x01 \x01(\bR\x05known\x12+\n" +
+	"\x06fields\x18\x02 \x03(\v2\x13.glint.v1.StepFieldR\x06fields\"3\n" +
+	"\tStepField\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\"a\n" +
+	"\tGroupForm\x12&\n" +
+	"\x04keys\x18\x01 \x03(\v2\x12.glint.v1.GroupKeyR\x04keys\x12,\n" +
+	"\x06values\x18\x02 \x03(\v2\x14.glint.v1.GroupValueR\x06values\"e\n" +
+	"\bGroupKey\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05field\x18\x02 \x01(\tR\x05field\x12\x12\n" +
+	"\x04unit\x18\x03 \x01(\tR\x04unit\x12\x1b\n" +
+	"\ttime_zone\x18\x04 \x01(\tR\btimeZone\"F\n" +
+	"\n" +
+	"GroupValue\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02op\x18\x02 \x01(\tR\x02op\x12\x14\n" +
+	"\x05field\x18\x03 \x01(\tR\x05field\"E\n" +
+	"\tMatchForm\x128\n" +
+	"\n" +
+	"conditions\x18\x01 \x03(\v2\x18.glint.v1.MatchConditionR\n" +
+	"conditions\"d\n" +
+	"\x0eMatchCondition\x12\x14\n" +
+	"\x05field\x18\x01 \x01(\tR\x05field\x12\x0e\n" +
+	"\x02op\x18\x02 \x01(\tR\x02op\x12,\n" +
+	"\x06values\x18\x03 \x03(\v2\x14.glint.v1.MatchValueR\x06values\"4\n" +
+	"\n" +
+	"MatchValue\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\"1\n" +
+	"\bSortForm\x12%\n" +
+	"\x04keys\x18\x01 \x03(\v2\x11.glint.v1.SortKeyR\x04keys\"?\n" +
+	"\aSortKey\x12\x14\n" +
+	"\x05field\x18\x01 \x01(\tR\x05field\x12\x1e\n" +
+	"\n" +
+	"descending\x18\x02 \x01(\bR\n" +
+	"descending\"!\n" +
+	"\tLimitForm\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x03R\x05limit\"\xb1\x01\n" +
 	"\x10RunQueryResponse\x12/\n" +
 	"\x06result\x18\x01 \x01(\v2\x15.glint.v1.QueryResultH\x00R\x06result\x12,\n" +
 	"\x05error\x18\x02 \x01(\v2\x14.glint.v1.QueryErrorH\x00R\x05error\x123\n" +
@@ -498,9 +1452,10 @@ const file_glint_v1_query_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12\x12\n" +
 	"\x04hint\x18\x03 \x01(\tR\x04hint\x12\x1a\n" +
-	"\bposition\x18\x04 \x01(\x05R\bposition2Y\n" +
+	"\bposition\x18\x04 \x01(\x05R\bposition2\xd2\x01\n" +
 	"\fQueryService\x12I\n" +
-	"\bRunQuery\x12\x19.glint.v1.RunQueryRequest\x1a\x1a.glint.v1.RunQueryResponse\"\x06\x8a\xb5\x18\x02\b\x01B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\bRunQuery\x12\x19.glint.v1.RunQueryRequest\x1a\x1a.glint.v1.RunQueryResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12w\n" +
+	"\tReadSteps\x12\x1a.glint.v1.ReadStepsRequest\x1a\x1b.glint.v1.ReadStepsResponse\"1\x8a\xb5\x18-\x12+AI apps read and write the pipeline itself.B8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_query_proto_rawDescOnce sync.Once
@@ -514,34 +1469,65 @@ func file_glint_v1_query_proto_rawDescGZIP() []byte {
 	return file_glint_v1_query_proto_rawDescData
 }
 
-var file_glint_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_glint_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_glint_v1_query_proto_goTypes = []any{
-	(*RunQueryRequest)(nil),  // 0: glint.v1.RunQueryRequest
-	(*RunQueryResponse)(nil), // 1: glint.v1.RunQueryResponse
-	(*QueryResult)(nil),      // 2: glint.v1.QueryResult
-	(*ResultColumn)(nil),     // 3: glint.v1.ResultColumn
-	(*ResultRow)(nil),        // 4: glint.v1.ResultRow
-	(*ResultValue)(nil),      // 5: glint.v1.ResultValue
-	(*QueryError)(nil),       // 6: glint.v1.QueryError
-	(*FilterValue)(nil),      // 7: glint.v1.FilterValue
-	(*ContextForTable)(nil),  // 8: glint.v1.ContextForTable
+	(*RunQueryRequest)(nil),   // 0: glint.v1.RunQueryRequest
+	(*ReadStepsRequest)(nil),  // 1: glint.v1.ReadStepsRequest
+	(*ReadStepsResponse)(nil), // 2: glint.v1.ReadStepsResponse
+	(*Step)(nil),              // 3: glint.v1.Step
+	(*StepFields)(nil),        // 4: glint.v1.StepFields
+	(*StepField)(nil),         // 5: glint.v1.StepField
+	(*GroupForm)(nil),         // 6: glint.v1.GroupForm
+	(*GroupKey)(nil),          // 7: glint.v1.GroupKey
+	(*GroupValue)(nil),        // 8: glint.v1.GroupValue
+	(*MatchForm)(nil),         // 9: glint.v1.MatchForm
+	(*MatchCondition)(nil),    // 10: glint.v1.MatchCondition
+	(*MatchValue)(nil),        // 11: glint.v1.MatchValue
+	(*SortForm)(nil),          // 12: glint.v1.SortForm
+	(*SortKey)(nil),           // 13: glint.v1.SortKey
+	(*LimitForm)(nil),         // 14: glint.v1.LimitForm
+	(*RunQueryResponse)(nil),  // 15: glint.v1.RunQueryResponse
+	(*QueryResult)(nil),       // 16: glint.v1.QueryResult
+	(*ResultColumn)(nil),      // 17: glint.v1.ResultColumn
+	(*ResultRow)(nil),         // 18: glint.v1.ResultRow
+	(*ResultValue)(nil),       // 19: glint.v1.ResultValue
+	(*QueryError)(nil),        // 20: glint.v1.QueryError
+	(*FilterValue)(nil),       // 21: glint.v1.FilterValue
+	(*TextRange)(nil),         // 22: glint.v1.TextRange
+	(*ContextForTable)(nil),   // 23: glint.v1.ContextForTable
 }
 var file_glint_v1_query_proto_depIdxs = []int32{
-	7, // 0: glint.v1.RunQueryRequest.filters:type_name -> glint.v1.FilterValue
-	2, // 1: glint.v1.RunQueryResponse.result:type_name -> glint.v1.QueryResult
-	6, // 2: glint.v1.RunQueryResponse.error:type_name -> glint.v1.QueryError
-	8, // 3: glint.v1.RunQueryResponse.context:type_name -> glint.v1.ContextForTable
-	3, // 4: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
-	4, // 5: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
-	4, // 6: glint.v1.QueryResult.totals:type_name -> glint.v1.ResultRow
-	5, // 7: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
-	0, // 8: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
-	1, // 9: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
-	9, // [9:10] is the sub-list for method output_type
-	8, // [8:9] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	21, // 0: glint.v1.RunQueryRequest.filters:type_name -> glint.v1.FilterValue
+	3,  // 1: glint.v1.ReadStepsResponse.steps:type_name -> glint.v1.Step
+	4,  // 2: glint.v1.ReadStepsResponse.fields_before:type_name -> glint.v1.StepFields
+	22, // 3: glint.v1.Step.range:type_name -> glint.v1.TextRange
+	6,  // 4: glint.v1.Step.group:type_name -> glint.v1.GroupForm
+	9,  // 5: glint.v1.Step.match:type_name -> glint.v1.MatchForm
+	12, // 6: glint.v1.Step.sort:type_name -> glint.v1.SortForm
+	14, // 7: glint.v1.Step.limit:type_name -> glint.v1.LimitForm
+	4,  // 8: glint.v1.Step.fields_after:type_name -> glint.v1.StepFields
+	5,  // 9: glint.v1.StepFields.fields:type_name -> glint.v1.StepField
+	7,  // 10: glint.v1.GroupForm.keys:type_name -> glint.v1.GroupKey
+	8,  // 11: glint.v1.GroupForm.values:type_name -> glint.v1.GroupValue
+	10, // 12: glint.v1.MatchForm.conditions:type_name -> glint.v1.MatchCondition
+	11, // 13: glint.v1.MatchCondition.values:type_name -> glint.v1.MatchValue
+	13, // 14: glint.v1.SortForm.keys:type_name -> glint.v1.SortKey
+	16, // 15: glint.v1.RunQueryResponse.result:type_name -> glint.v1.QueryResult
+	20, // 16: glint.v1.RunQueryResponse.error:type_name -> glint.v1.QueryError
+	23, // 17: glint.v1.RunQueryResponse.context:type_name -> glint.v1.ContextForTable
+	17, // 18: glint.v1.QueryResult.columns:type_name -> glint.v1.ResultColumn
+	18, // 19: glint.v1.QueryResult.rows:type_name -> glint.v1.ResultRow
+	18, // 20: glint.v1.QueryResult.totals:type_name -> glint.v1.ResultRow
+	19, // 21: glint.v1.ResultRow.values:type_name -> glint.v1.ResultValue
+	0,  // 22: glint.v1.QueryService.RunQuery:input_type -> glint.v1.RunQueryRequest
+	1,  // 23: glint.v1.QueryService.ReadSteps:input_type -> glint.v1.ReadStepsRequest
+	15, // 24: glint.v1.QueryService.RunQuery:output_type -> glint.v1.RunQueryResponse
+	2,  // 25: glint.v1.QueryService.ReadSteps:output_type -> glint.v1.ReadStepsResponse
+	24, // [24:26] is the sub-list for method output_type
+	22, // [22:24] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_glint_v1_query_proto_init() }
@@ -552,18 +1538,24 @@ func file_glint_v1_query_proto_init() {
 	file_glint_v1_context_proto_init()
 	file_glint_v1_filter_proto_init()
 	file_glint_v1_mcp_proto_init()
-	file_glint_v1_query_proto_msgTypes[1].OneofWrappers = []any{
+	file_glint_v1_query_proto_msgTypes[3].OneofWrappers = []any{
+		(*Step_Group)(nil),
+		(*Step_Match)(nil),
+		(*Step_Sort)(nil),
+		(*Step_Limit)(nil),
+	}
+	file_glint_v1_query_proto_msgTypes[15].OneofWrappers = []any{
 		(*RunQueryResponse_Result)(nil),
 		(*RunQueryResponse_Error)(nil),
 	}
-	file_glint_v1_query_proto_msgTypes[5].OneofWrappers = []any{}
+	file_glint_v1_query_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_query_proto_rawDesc), len(file_glint_v1_query_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

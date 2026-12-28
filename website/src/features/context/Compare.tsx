@@ -8,6 +8,7 @@ import { AttachedSide } from './AttachedList';
 import { sameAttachment, type Holder } from './attachments';
 import { entryTypes, listed, nameOf, placeOf, sameChart, type ConnectionNames, type EntryType } from './entries';
 import { MetricChart } from './MetricChart';
+import { capitalized, useSegmentWords } from './useSegmentWords';
 
 interface Props {
   /** The entry as it is. None for a new one. */
@@ -72,8 +73,8 @@ export function Compare({ now, next, names, holders }: Props) {
             <Condition segment={segment} />
           ) : chart ? (
             <Stack gap="xs">
-              {chart.connectionId && <MetricChart connectionId={chart.connectionId} sql={chart.sql} config={chart.config} height={220} />}
-              <Code block>{chart.sql}</Code>
+              {chart.connectionId && <MetricChart connectionId={chart.connectionId} sql={chart.query} config={chart.config} height={220} />}
+              <Code block>{chart.query}</Code>
               <Text size="xs" c="dimmed">
                 {chart.addsUp ? 'Its periods add up into longer ones.' : 'Its periods can’t be added up into longer ones.'}
               </Text>
@@ -158,6 +159,7 @@ const count = new Intl.NumberFormat();
 /** A segment's condition, and how many rows it matches as soon as it's shown. */
 function Condition({ segment }: { segment: ContextSegment }) {
   const { connectionId, table, condition } = segment;
+  const words = useSegmentWords(connectionId);
   const [counted, setCounted] = useState<{ text: string; failed: boolean } | null>(null);
 
   useEffect(() => {
@@ -167,21 +169,21 @@ function Condition({ segment }: { segment: ContextSegment }) {
     const counting = new AbortController();
     contextClient.countSegment({ segment: { connectionId, table, condition } }, { signal: counting.signal }).then(
       ({ matching, total }) =>
-        setCounted({ text: `${count.format(matching)} of ${count.format(total)} rows match`, failed: false }),
+        setCounted({ text: `${count.format(matching)} of ${count.format(total)} ${words.rows} match`, failed: false }),
       (error: unknown) => !counting.signal.aborted && setCounted({ text: errorMessage(error), failed: true }),
     );
     return () => counting.abort();
-  }, [connectionId, table, condition]);
+  }, [connectionId, table, condition, words.rows]);
 
   return (
     <Stack gap="xs">
       <Text size="sm">
-        Rows of <Code>{table}</Code> where
+        {capitalized(words.rows)} of <Code>{table}</Code> {words.joins}
       </Text>
       <Code block>{condition}</Code>
       {connectionId && (
         <Text size="sm" fw={500} c={counted?.failed ? 'red' : undefined} role="status" style={{ whiteSpace: 'pre-wrap' }}>
-          {counted?.text ?? 'Counting rows…'}
+          {counted?.text ?? `Counting ${words.rows}…`}
         </Text>
       )}
     </Stack>

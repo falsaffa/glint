@@ -78,7 +78,7 @@ func placeToProto(p Place) *glintv1.GridPlace {
 // the caller can query it.
 func ChartToProto(c Chart) *glintv1.DashboardChart {
 	return &glintv1.DashboardChart{
-		Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Sql: c.SQL, Config: c.Config,
+		Id: c.ID, Title: c.Title, Description: c.Description, ConnectionId: c.ConnectionID, Query: c.SQL, Config: c.Config,
 		Place: placeToProto(c.Place), Filters: charts.FiltersToProto(c.Filters),
 	}
 }
@@ -111,7 +111,7 @@ func (s *Service) present(ctx context.Context, d Dashboard) (*glintv1.Dashboard,
 	viewer := auth.CurrentUser(ctx).Role == auth.RoleViewer
 	for _, c := range out.Charts {
 		if viewer {
-			c.Sql = ""
+			c.Query = ""
 		}
 		if c.CanQuery, err = s.Store.CanQuery(ctx, c.ConnectionId); err != nil {
 			return nil, err
@@ -577,7 +577,7 @@ func CheckChartContent(c *glintv1.DashboardChart) (Chart, error) {
 	if c.ConnectionId != "" && !validID(c.ConnectionId) {
 		return Chart{}, fail("save dashboard", ErrNoConnection)
 	}
-	if err := charts.CheckSQL(c.Sql); err != nil {
+	if err := charts.CheckSQL(c.Query); err != nil {
 		return Chart{}, inChart(err)
 	}
 	if err := charts.CheckConfig(c.Config); err != nil {
@@ -588,7 +588,7 @@ func CheckChartContent(c *glintv1.DashboardChart) (Chart, error) {
 		return Chart{}, inChart(err)
 	}
 	return Chart{
-		ID: c.Id, Title: title, Description: description, ConnectionID: c.ConnectionId, SQL: c.Sql, Config: c.Config,
+		ID: c.Id, Title: title, Description: description, ConnectionID: c.ConnectionId, SQL: c.Query, Config: c.Config,
 		Filters: filters,
 	}, nil
 }

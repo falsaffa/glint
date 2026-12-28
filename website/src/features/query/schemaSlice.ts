@@ -26,6 +26,8 @@ export interface SchemaColumn {
   nullable: boolean;
   primaryKey: boolean;
   comment: string;
+  /** For a field of documents, the share of the sampled ones that have it, from 0 to 1. */
+  seen?: number;
 }
 
 /** Columns of a table that refer to those of another, in the same order. */
@@ -56,12 +58,13 @@ export const fetchSchema = createAsyncThunk('schema/fetch', async (connectionId:
         kind: table.kind === TableKind.VIEW || table.kind === TableKind.MATERIALIZED_VIEW ? 'view' : 'table',
         comment: table.comment,
         engine: table.engine || undefined,
-        columns: table.columns.map(({ name, type, nullable, primaryKey, comment }) => ({
+        columns: table.columns.map(({ name, type, nullable, primaryKey, comment, seen }) => ({
           name,
           type,
           nullable,
           primaryKey,
           comment,
+          ...(seen !== undefined && { seen }),
         })),
         foreignKeys: table.foreignKeys.map(({ name, columns, targetSchema, targetTable, targetColumns }) => ({
           name,

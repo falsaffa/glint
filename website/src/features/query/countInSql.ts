@@ -33,7 +33,7 @@ interface Syntax {
 export function countInSql(
   sql: string,
   column: string,
-  kind: Connection['kind'],
+  kind: SqlKind,
 ): { sql: string; counts: string } | null {
   const syntax = syntaxes[kind];
   const read = readSql(sql, syntax);
@@ -196,7 +196,10 @@ function quoteClickHouse(name: string): string {
 /** Each of ClickHouse's keywords was tried as a column's name, on 24.8 and 26.8, and only these weren't read as one. */
 const clickHouseWords = new Set('all cube distinct false inf nan not null rollup top true'.split(' '));
 
-const syntaxes: Record<Connection['kind'], Syntax> = {
+/** The kinds of connection whose queries are SQL. */
+export type SqlKind = Exclude<Connection['kind'], 'mongodb'>;
+
+const syntaxes: Record<SqlKind, Syntax> = {
   postgres: {
     start: /^(select|with|values|table|\()$/i,
     part: /--[^\n]*|\/\*|\$(?:[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$|[eE]'(?:[^'\\]|\\[^]|'')*'|'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z_\u0080-\uffff][\w$\u0080-\uffff]*|\s+|[^]/y,

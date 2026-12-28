@@ -204,7 +204,8 @@ message AuditQuery {
   // that isn't in one.
   AuditTarget for = 5;
   // The rest is only in GetAuditEvent.
-  string sql = 6;
+  string query = 9;
+  string sql = 6 [deprecated = true, (replaced_by) = "query"];
   repeated FilterValue filters = 7;
   // When the database was asked, if this person got a result that was already
   // kept or on its way for someone else. Unset when it was asked for them.

@@ -341,7 +341,7 @@ func TestAffectedCharts(t *testing.T) {
 		exec(`INSERT INTO charts (name, sql, config, connection_id, folder_id) VALUES ($1, $2, $3, $4, $5)`, c[0], c[1], config, f.production, c[2])
 	}
 	in := f.sales(f.production)
-	in.Name, in.Charts[0].Sql = "Customers over time", "SELECT date_trunc('month', trial_ends_at) AS month, count(*) AS sales FROM companies WHERE status = 'active' AND trial_ends_at < now() GROUP BY 1"
+	in.Name, in.Charts[0].Query = "Customers over time", "SELECT date_trunc('month', trial_ends_at) AS month, count(*) AS sales FROM companies WHERE status = 'active' AND trial_ends_at < now() GROUP BY 1"
 	f.mustCreate(in)
 
 	id := f.mustSuggest(f.ben, changed(customer, func(in *glintv1.ContextInput) { in.Segments[0].Condition = "status = 'active'" }))

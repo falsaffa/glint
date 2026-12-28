@@ -727,6 +727,8 @@ type AuditQuery struct {
 	// that isn't in one.
 	For *AuditTarget `protobuf:"bytes,5,opt,name=for,proto3" json:"for,omitempty"`
 	// The rest is only in GetAuditEvent.
+	Query string `protobuf:"bytes,9,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/audit.proto.
 	Sql     string         `protobuf:"bytes,6,opt,name=sql,proto3" json:"sql,omitempty"`
 	Filters []*FilterValue `protobuf:"bytes,7,rep,name=filters,proto3" json:"filters,omitempty"`
 	// When the database was asked, if this person got a result that was already
@@ -801,6 +803,14 @@ func (x *AuditQuery) GetFor() *AuditTarget {
 	return nil
 }
 
+func (x *AuditQuery) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/audit.proto.
 func (x *AuditQuery) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -1555,7 +1565,7 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\vAuditChange\x12\x12\n" +
 	"\x04what\x18\x01 \x01(\tR\x04what\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x03 \x01(\tR\x05after\"\xda\x02\n" +
+	"\x05after\x18\x03 \x01(\tR\x05after\"\xfd\x02\n" +
 	"\n" +
 	"AuditQuery\x120\n" +
 	"\aoutcome\x18\x01 \x01(\x0e2\x16.glint.v1.AuditOutcomeR\aoutcome\x12\x1d\n" +
@@ -1564,8 +1574,9 @@ const file_glint_v1_audit_proto_rawDesc = "" +
 	"\x04rows\x18\x03 \x01(\x05H\x00R\x04rows\x88\x01\x01\x12$\n" +
 	"\vduration_ms\x18\x04 \x01(\x03H\x01R\n" +
 	"durationMs\x88\x01\x01\x12'\n" +
-	"\x03for\x18\x05 \x01(\v2\x15.glint.v1.AuditTargetR\x03for\x12\x10\n" +
-	"\x03sql\x18\x06 \x01(\tR\x03sql\x12/\n" +
+	"\x03for\x18\x05 \x01(\v2\x15.glint.v1.AuditTargetR\x03for\x12\x14\n" +
+	"\x05query\x18\t \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x06 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12/\n" +
 	"\afilters\x18\a \x03(\v2\x15.glint.v1.FilterValueR\afilters\x127\n" +
 	"\tkept_from\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\bkeptFromB\a\n" +
 	"\x05_rowsB\x0e\n" +

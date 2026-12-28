@@ -26,6 +26,7 @@ import { AddConnection } from '../connections/AddConnection';
 import { fetchConnections, type Connection } from '../connections/connectionsSlice';
 import { useConnections } from '../connections/useConnections';
 import { timeAgo } from '../notifications/look';
+import { LanguageContext, languageOf, useLanguage } from '../query/languages';
 import { fetchSchema, type SchemaTable, type TableName } from '../query/schemaSlice';
 import { useIsAdmin } from '../session/useIsAdmin';
 import { useRole } from '../session/useRole';
@@ -82,7 +83,9 @@ export function SchemaPage() {
   );
   return connection ? (
     // The search and the rest are about one connection.
-    <SchemaView key={connection.id} connection={connection} picker={picker} />
+    <LanguageContext value={languageOf(connection)}>
+      <SchemaView key={connection.id} connection={connection} picker={picker} />
+    </LanguageContext>
   ) : (
     <Stack align="flex-start">
       {picker}
@@ -100,12 +103,17 @@ const schemaWords: Record<Connection['kind'], string> = {
   postgres: 'schemas',
   bigquery: 'datasets',
   clickhouse: 'databases',
+  mongodb: 'databases',
 };
+
+/** The kinds that never have foreign keys. */
+const withoutForeignKeys: Partial<Record<Connection['kind'], string>> = { clickhouse: 'ClickHouse', mongodb: 'MongoDB' };
 
 const noTables: SchemaTable[] = [];
 
 function SchemaView({ connection, picker }: { connection: Connection; picker: ReactNode }) {
   const dispatch = useAppDispatch();
+  const language = useLanguage();
   const schema = useAppSelector((state) => state.schema);
   const [search, setSearch] = useSearchParams();
   const [text, setText] = useState('');
@@ -214,7 +222,7 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
         )}
         {loaded && loaded.length > 0 && (
           <Text size="sm" c="dimmed" aria-live="polite">
-            {counted(matches.length, tables.length)}
+            {counted(matches.length, tables.length, language.tables)}
           </Text>
         )}
         <Group gap="sm" ml="auto" wrap="nowrap">
@@ -261,7 +269,7 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
         <ScrollArea flex={1} mih={0} type="auto" offsetScrollbars>
           {matches.length === 0 ? (
             <Text size="sm" c="dimmed">
-              {tables.length === 0 ? 'This connection’s user can’t read any tables in this database.' : 'Nothing matches.'}
+              {tables.length === 0 ? `This connection’s user can’t read any ${language.tables} in this database.` : 'Nothing matches.'}
             </Text>
           ) : (
             <SchemaTables
@@ -307,6 +315,7 @@ function DiagramView({
   onChoose: (table: string | null) => void;
   onFollow: (from: string, to: string) => void;
 }) {
+  const language = useLanguage();
   // The same picture until there's another to draw, since choosing a table in it changes only how it looks.
   const drawing = useMemo(() => toDraw(tables, tables.length > mostDrawn ? chosen : null), [tables, chosen]);
   const out = useMemo(() => (drawing ? leadingOut(all, drawing.tables) : 0), [all, drawing]);
@@ -314,7 +323,7 @@ function DiagramView({
     return (
       <Center flex={1} mih={0}>
         <Stack align="center" gap={6} maw={440} ta="center">
-          <Text fw={600}>{tables.length.toLocaleString()} tables are too many for one picture</Text>
+          <Text fw={600}>{tables.length.toLocaleString()} {language.tables} are too many for one picture</Text>
           <Text size="sm" c="dimmed">
             Find a table above to see it with those it connects to
             {new Set(all.map((table) => table.schema)).size > 1 && `, or choose some of the ${schemaWords[kind]}`}. The
@@ -327,7 +336,7 @@ function DiagramView({
   const { around } = drawing;
   const notes = [
     around &&
-      `${shortName(around.table)} and what it connects to, of ${tables.length.toLocaleString()} tables. Choose another to go on to it.`,
+      `${shortName(around.table, language)} and what it connects to, of ${tables.length.toLocaleString()} ${language.tables}. Choose another to go on to it.`,
     around && around.left > 0 && `${around.left.toLocaleString()} more connect to it than can be shown.`,
     out > 0 && (out === 1 ? '1 foreign key leads to a table that isn’t shown.' : `${out.toLocaleString()} foreign keys lead to tables that aren’t shown.`),
   ].filter(Boolean);
@@ -335,8 +344,8 @@ function DiagramView({
     <>
       {all.every((table) => table.foreignKeys.length === 0) && (
         <Callout kind="info">
-          {kind === 'clickhouse' ? 'ClickHouse has no foreign keys' : 'This database doesn’t declare any foreign keys'}, so
-          Glint can’t tell how its tables connect.
+          {withoutForeignKeys[kind] ? `${withoutForeignKeys[kind]} has no foreign keys` : 'This database doesn’t declare any foreign keys'},
+          so Glint can’t tell how its {language.tables} connect.
         </Callout>
       )}
       {notes.length > 0 && (
@@ -360,8 +369,9 @@ function DiagramView({
   );
 }
 
-function counted(found: number, all: number) {
-  const tables = all === 1 ? '1 table' : `${all.toLocaleString()} tables`;
+/** What's found of all there is, in the database's own word for tables, which are all plural. */
+function counted(found: number, all: number, word: string) {
+  const tables = all === 1 ? `1 ${word.replace(/s$/, '')}` : `${all.toLocaleString()} ${word}`;
   return found === all ? tables : `${found.toLocaleString()} of ${tables}`;
 }
 

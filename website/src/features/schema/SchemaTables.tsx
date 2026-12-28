@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, type To } from 'react-router';
 
 import { KeyIcon, TableIcon, ViewIcon } from '../../components/icons';
+import { useLanguage } from '../query/languages';
 import type { SchemaColumn, SchemaTable, TableName } from '../query/schemaSlice';
-import { clickHouseKey, fullName, openedBy, referencesOf, shortName, type Match, type Reference } from './schema';
+import { clickHouseKey, fullName, openedBy, referencesOf, seenShare, shortName, type Match, type Reference } from './schema';
 
 /** How many tables show at first, and how many more each time. */
 const step = 200;
@@ -28,6 +29,7 @@ interface Props {
 
 /** The schema's tables, as wide as the page, each opening to its columns and what refers to it. */
 export function SchemaTables({ matches, wanted, referredBy, chosen, onChoose, linkTo, diagramOf, onFollow }: Props) {
+  const language = useLanguage();
   const chosenAt = chosen === null ? -1 : matches.findIndex(({ table }) => fullName(table) === chosen);
   const chosenId = matches[chosenAt]?.table.id;
   const [limit, setLimit] = useState(step);
@@ -76,7 +78,7 @@ export function SchemaTables({ matches, wanted, referredBy, chosen, onChoose, li
   const shown = Math.max(limit, chosenAt + 1);
   const reference = (to: Reference, key: number) => (
     <Anchor key={key} component={Link} to={linkTo(to.table)} size="sm" onClick={() => onFollow(to.table)}>
-      {shortName(to.table)}.{to.column}
+      {shortName(to.table, language)}.{to.column}
     </Anchor>
   );
   return (
@@ -126,6 +128,7 @@ export function SchemaTables({ matches, wanted, referredBy, chosen, onChoose, li
 }
 
 function TableHeading({ table, wanted }: { table: SchemaTable; wanted: string }) {
+  const language = useLanguage();
   const Icon = table.kind === 'view' ? ViewIcon : TableIcon;
   const about = [
     table.kind === 'view' && 'View',
@@ -138,7 +141,7 @@ function TableHeading({ table, wanted }: { table: SchemaTable; wanted: string })
         <Icon size={16} />
       </Box>
       <Highlight highlight={wanted} size="sm" fw={500} truncate maw="50%" flex="none">
-        {shortName(table)}
+        {shortName(table, language)}
       </Highlight>
       <Text size="xs" c="dimmed" flex="none">
         {about.filter(Boolean).join(' · ')}
@@ -154,18 +157,22 @@ type ShowReference = (to: Reference, key: number) => React.ReactNode;
 
 /** A table's columns. A heading with nothing under it is left out. */
 function Columns({ table, wanted, reference }: { table: SchemaTable; wanted: string; reference: ShowReference }) {
+  const language = useLanguage();
   // Databases say that any column of a view can be empty, whether or not it can.
   const nullable = table.kind !== 'view';
+  // Fields of documents come from a sample, so how many have each says more.
+  const sampled = table.columns.some(({ seen }) => seen !== undefined);
   const refers = table.foreignKeys.length > 0;
   const comments = table.columns.some(({ comment }) => comment);
   return (
     <Table.ScrollContainer minWidth={480}>
-      <Table aria-label={`Columns of ${shortName(table)}`}>
+      <Table aria-label={`Columns of ${shortName(table, language)}`}>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Column</Table.Th>
             <Table.Th>Type</Table.Th>
             {nullable && <Table.Th>Can be empty</Table.Th>}
+            {sampled && <Table.Th>In sampled documents</Table.Th>}
             {refers && <Table.Th>Refers to</Table.Th>}
             {comments && <Table.Th w="40%">Comment</Table.Th>}
           </Table.Tr>
@@ -187,6 +194,11 @@ function Columns({ table, wanted, reference }: { table: SchemaTable; wanted: str
                 </Text>
               </Table.Td>
               {nullable && <Table.Td>{canBeEmpty(column)}</Table.Td>}
+              {sampled && (
+                <Table.Td>
+                  <Text size="sm">{column.seen !== undefined && seenShare(column.seen)}</Text>
+                </Table.Td>
+              )}
               {refers && (
                 <Table.Td>
                   <Stack gap={2} align="flex-start">

@@ -148,8 +148,8 @@ func TestAChartSharedAsEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Access != editor || got.Sql == "" {
-		t.Errorf("Ben sees access %v, SQL %q", got.Access, got.Sql)
+	if got.Access != editor || got.Query == "" {
+		t.Errorf("Ben sees access %v, SQL %q", got.Access, got.Query)
 	}
 	// Moving and deleting need the folder.
 	wantCode(t, f.move(ben, chart.Id, f.myFolder(t, ben)), connect.CodePermissionDenied)
@@ -174,8 +174,8 @@ func TestAViewerRoleCapsAChartGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Access != viewer || got.Sql != "" {
-		t.Errorf("Cy sees access %v, SQL %q", got.Access, got.Sql)
+	if got.Access != viewer || got.Query != "" {
+		t.Errorf("Cy sees access %v, SQL %q", got.Access, got.Query)
 	}
 	wantCode(t, f.update(cy, chart, "Mine"), connect.CodePermissionDenied)
 	wantCode(t, f.share(t, cy, chart.Id, to(person(dee), editor)), connect.CodePermissionDenied)

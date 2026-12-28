@@ -27,7 +27,7 @@ const chart = (id: string, title: string, column: number, filters: object[]) => 
   title,
   description: '',
   connectionId: 'c1',
-  sql: `SELECT '${title}'`,
+  query: `SELECT '${title}'`,
   config,
   place: { column, row: 0, width: 16, height: 12 },
   filters,

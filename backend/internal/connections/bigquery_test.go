@@ -124,14 +124,14 @@ const orders = "SELECT status, COUNT(*) AS orders FROM shop.orders WHERE status 
 
 func (f *fixture) filtered(t *testing.T, id, sql string, values ...*glintv1.FilterValue) (string, string) {
 	t.Helper()
-	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: sql}))
 	if err != nil || found.Msg.Unreadable != "" {
 		t.Fatal(err, found)
 	}
 	for i, v := range values {
 		v.Targets = []string{found.Msg.Targets[i].Target}
 	}
-	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql, Filters: values}))
+	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: sql, Filters: values}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,12 +174,12 @@ func TestBigQueryFilters(t *testing.T) {
 		t.Errorf("the parameters are %+v", p)
 	}
 
-	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: orders}))
+	found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: orders}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	listed, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{
-		ConnectionId: id, Sql: orders, Target: found.Msg.Targets[0].Target,
+		ConnectionId: id, Query: orders, Target: found.Msg.Targets[0].Target,
 	}))
 	if err != nil || strings.Join(listed.Msg.Values, " ") != "open paid refunded" {
 		t.Errorf("the values are %v, %v", listed, err)
@@ -228,7 +228,7 @@ func TestBigQueryNeedsCanQuery(t *testing.T) {
 	f.settle(t, id)
 	before := len(shop.Requests())
 	viewer := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: auth.RoleEditor})
-	if _, err := f.RunQuery(viewer, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: orders})); err == nil {
+	if _, err := f.RunQuery(viewer, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: orders})); err == nil {
 		t.Error("someone without Can query ran a query")
 	}
 	if _, err := f.GetSchema(viewer, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id})); err == nil {

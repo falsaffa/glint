@@ -5,6 +5,7 @@ import { shallowEqual } from 'react-redux';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { filterValueChanged, type ChartFilter, type FoundTarget } from '../query/querySlice';
 import { hasChanges } from '../query/changes';
+import { useLanguage } from '../query/languages';
 import { ClearHalf } from './ClearHalf';
 import { foundTextOptions, savedTextOptions } from './options';
 import { missingTargets } from './request';
@@ -77,12 +78,13 @@ export function FilterButton({ filter, value, missing, targets, loadOptions, onC
   const { closeOnEscape, onListOpen } = useListOpen();
   const target = targets[0];
   const name = filter.name.trim() || 'Untitled filter';
+  const { word } = useLanguage();
 
   // What the SQL says, or what replaces it for now.
   const text = value
     ? describeChoice(value)
     : missing
-      ? 'Not found in the SQL'
+      ? `Not found in the ${word}`
       : target?.written
         ? describeChoice(target.written)
         : (target?.writtenSql ?? 'As written');

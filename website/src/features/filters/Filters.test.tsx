@@ -43,7 +43,7 @@ function target(key: string, place: string) {
     column: 'created_at',
     columnName: 'created_at',
     written: toProto(since2026),
-    writtenSql: "created_at >= '2026-01-01'",
+    writtenQuery: "created_at >= '2026-01-01'",
     ranges: [{ start: 0, end: 10 }],
   };
 }
@@ -88,7 +88,7 @@ async function writeSql(text: string) {
 
 function lastRun() {
   return api.runQuery.mock.lastCall![0] as {
-    sql: string;
+    query: string;
     filters?: { targets: string[]; value: { value: unknown } }[];
   };
 }
@@ -117,11 +117,11 @@ test('finds a time condition and changes its period without changing the SQL', a
   await switchOn('created_at');
 
   expect(await screen.findByRole('button', { name: 'Created at: Since Jan 1, 2026' })).toBeTruthy();
-  expect(api.findFilters).toHaveBeenLastCalledWith({ connectionId: 'c1', sql }, expect.anything());
+  expect(api.findFilters).toHaveBeenLastCalledWith({ connectionId: 'c1', query: sql }, expect.anything());
 
   await choose('Created at: Since Jan 1, 2026', 'Last 30 days');
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
-  expect(lastRun().sql).toBe(sql);
+  expect(lastRun().query).toBe(sql);
   expect(lastRun().filters).toEqual([
     expect.objectContaining({
       targets: ['main/where/created_at'],
@@ -147,9 +147,9 @@ test('filters stay on their conditions when the values are counted in the SQL, a
     },
   });
   // The server names a condition by its place, so it moves with the query.
-  api.findFilters.mockImplementation(({ sql }: { sql: string }) =>
+  api.findFilters.mockImplementation(({ query }: { query: string }) =>
     Promise.resolve({
-      targets: [sql === plain ? main : target('main/from:q/where/created_at', 'subquery q')],
+      targets: [query === plain ? main : target('main/from:q/where/created_at', 'subquery q')],
       unreadable: '',
     }),
   );
@@ -162,7 +162,7 @@ test('filters stay on their conditions when the values are counted in the SQL, a
   fireEvent.click(await screen.findByRole('radio', { name: 'Visualize' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Count in the SQL' }));
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(2));
-  const counted = lastRun().sql;
+  const counted = lastRun().query;
   expect(counted).toContain('GROUP BY total');
   expect(lastRun().filters).toEqual([expect.objectContaining({ targets: ['main/from:q/where/created_at'] })]);
 
@@ -172,7 +172,7 @@ test('filters stay on their conditions when the values are counted in the SQL, a
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
   expect(api.findFilters.mock.calls.length).toBe(searches);
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(3));
-  expect(lastRun().sql).toBe(plain);
+  expect(lastRun().query).toBe(plain);
   expect(lastRun().filters).toEqual([expect.objectContaining({ targets: ['main/where/created_at'] })]);
   // Once the server has read it, there's still only the one filter.
   await waitFor(() => expect(api.findFilters.mock.calls.length).toBeGreaterThan(searches));
@@ -192,7 +192,7 @@ function ofKind(key: string, column: string, kind: FilterKind, written: object) 
     columnName: column,
     kind,
     written: undefined,
-    writtenSql: `${column} …`,
+    writtenQuery: `${column} …`,
     ...written,
   };
 }
@@ -214,7 +214,7 @@ test('a text filter offers the column’s values, and takes typed ones', async (
 
   fireEvent.click(await screen.findByRole('button', { name: 'Status: paid' }));
   await waitFor(() =>
-    expect(api.listFilterValues).toHaveBeenCalledWith({ connectionId: 'c1', sql, target: 'main/where/status' }),
+    expect(api.listFilterValues).toHaveBeenCalledWith({ connectionId: 'c1', query: sql, target: 'main/where/status' }),
   );
   expect(await screen.findByText('This column has more than 3 values. Type one that isn’t listed.')).toBeTruthy();
   const input = screen.getByRole('combobox', { name: 'Values' });
@@ -227,7 +227,7 @@ test('a text filter offers the column’s values, and takes typed ones', async (
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
   await waitFor(() => expect(api.runQuery).toHaveBeenCalledTimes(1));
-  expect(lastRun().sql).toBe(sql);
+  expect(lastRun().query).toBe(sql);
   expect(lastRun().filters).toEqual([
     expect.objectContaining({
       targets: ['main/where/status'],
@@ -388,4 +388,24 @@ test('says why it can’t look for filters', async () => {
   await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
   expect(await screen.findByText('Glint couldn’t read this SQL: syntax error.')).toBeTruthy();
+});
+
+test('says why a condition isn’t offered, and where it is', async () => {
+  const reason = 'Glint doesn’t offer a filter on tags, because it’s an array.';
+  api.findFilters.mockResolvedValue({
+    targets: [],
+    unreadable: '',
+    skipped: [{ column: 'tags', place: '$match of stage 1', reason, range: { start: 3, end: 9 } }],
+  });
+  renderRoutes([{ path: '/query/:connectionId?', element: <QueryPage /> }], '/query/c1');
+  await writeSql(sql);
+  await waitFor(() => expect(api.findFilters).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('tab', { name: 'Filters' }));
+  const list = await screen.findByRole('list', { name: 'Conditions that can’t be filters' });
+  const why = within(list).getByRole('listitem');
+  expect(why.textContent).toBe(`${reason} It’s in the $match of stage 1.`);
+  fireEvent.mouseEnter(why);
+  expect(screen.getByLabelText('SQL').dataset.highlighted).toBe(JSON.stringify([{ from: 3, to: 9 }]));
+  fireEvent.mouseLeave(why);
+  expect(screen.getByLabelText('SQL').dataset.highlighted).toBe('null');
 });

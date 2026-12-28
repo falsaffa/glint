@@ -163,7 +163,7 @@ func (f *fixture) connection(t *testing.T, name string) string {
 func input(name string) *glintv1.ChartInput {
 	return &glintv1.ChartInput{
 		Name:   name,
-		Sql:    "SELECT 1 AS x, 2 AS y",
+		Query:  "SELECT 1 AS x, 2 AS y",
 		Config: `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"column": "y"}]}`,
 	}
 }
@@ -210,7 +210,7 @@ func TestSavingAndOpeningAChart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Sql != in.Sql || got.ConnectionId != conn || got.Description != "For the board" || !strings.Contains(got.Config, `"type": "series"`) {
+	if got.Query != in.Query || got.ConnectionId != conn || got.Description != "For the board" || !strings.Contains(got.Config, `"type": "series"`) {
 		t.Fatalf("got %+v", got)
 	}
 
@@ -329,8 +329,8 @@ func TestNamesAndTextAreChecked(t *testing.T) {
 		"no name":          func(in *glintv1.ChartInput) { in.Name = " " },
 		"long name":        func(in *glintv1.ChartInput) { in.Name = strings.Repeat("a", 101) },
 		"long description": func(in *glintv1.ChartInput) { in.Description = strings.Repeat("a", 1001) },
-		"no SQL":           func(in *glintv1.ChartInput) { in.Sql = "  " },
-		"long SQL":         func(in *glintv1.ChartInput) { in.Sql = "SELECT " + strings.Repeat("1", charts.MaxSQLSize) },
+		"no SQL":           func(in *glintv1.ChartInput) { in.Query = "  " },
+		"long SQL":         func(in *glintv1.ChartInput) { in.Query = "SELECT " + strings.Repeat("1", charts.MaxSQLSize) },
 		"bad connection":   func(in *glintv1.ChartInput) { in.ConnectionId = "nope" },
 	} {
 		in := input("Chart")
@@ -424,7 +424,7 @@ const filteredSQL = "SELECT count(*) AS n FROM orders WHERE created_at >= '2026-
 
 func filtered(connectionID string, list ...*glintv1.ChartFilter) *glintv1.ChartInput {
 	in := input("Orders")
-	in.Sql, in.ConnectionId, in.Filters = filteredSQL, connectionID, list
+	in.Query, in.ConnectionId, in.Filters = filteredSQL, connectionID, list
 	return in
 }
 
@@ -449,13 +449,13 @@ func TestFiltersAreSavedAndChecked(t *testing.T) {
 
 	// Taking the condition out of the SQL can't leave a filter that changes nothing.
 	gone := filtered(conn, orderDate())
-	gone.Sql = "SELECT count(*) AS n FROM orders"
+	gone.Query = "SELECT count(*) AS n FROM orders"
 	_, err = f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: gone}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "The filter “Order date” isn't in the SQL any more") {
 		t.Errorf("saving without the condition gave %v", err)
 	}
 	unreadable := filtered(conn, orderDate())
-	unreadable.Sql = "SELECT FROM WHERE"
+	unreadable.Query = "SELECT FROM WHERE"
 	_, err = f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: unreadable}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("saving filters with SQL Glint can't read gave %v", err)
@@ -474,7 +474,7 @@ func TestFiltersAreSavedAndChecked(t *testing.T) {
 	withStatus := filtered(conn, orderDate(), &glintv1.ChartFilter{
 		Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"},
 	})
-	withStatus.Sql = "SELECT count(*) AS n FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
+	withStatus.Query = "SELECT count(*) AS n FROM orders WHERE created_at >= '2026-01-01' AND status = 'paid'"
 	current, err := f.GetChart(ctx, connect.NewRequest(&glintv1.GetChartRequest{Id: chart.Id}))
 	if err != nil {
 		t.Fatal(err)
@@ -572,9 +572,9 @@ func TestViewersNeverGetTheSQL(t *testing.T) {
 	in := filtered(conn, &glintv1.ChartFilter{
 		Id: "0b6c7c8e-1d5a-4c3e-8f2a-9e1b2c3d4e5f", Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"},
 	})
-	in.Sql = "SELECT count(*) AS n FROM orders WHERE status = 'paid'"
+	in.Query = "SELECT count(*) AS n FROM orders WHERE status = 'paid'"
 	chart := f.create(t, ada, finance, in)
-	if chart.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || chart.Sql == "" {
+	if chart.Access != glintv1.FolderAccess_FOLDER_ACCESS_ADMIN || chart.Query == "" {
 		t.Fatalf("Ada's chart: %v", chart)
 	}
 
@@ -587,7 +587,7 @@ func TestViewersNeverGetTheSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Finance is shared with Everyone as Editor, but Cy is a Viewer.
-	if got.Sql != "" || got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || len(got.Filters) != 1 {
+	if got.Query != "" || got.Access != glintv1.FolderAccess_FOLDER_ACCESS_VIEWER || len(got.Filters) != 1 {
 		t.Fatalf("Cy got %v", got)
 	}
 
@@ -596,7 +596,7 @@ func TestViewersNeverGetTheSQL(t *testing.T) {
 	if err != nil || len(res.Msg.Values) != 2 || !res.Msg.FromColumn {
 		t.Fatalf("got %v, %v", res, err)
 	}
-	if want := (run{connectionID: conn, sql: in.Sql + " main/where/status"}); len(f.runner.listed) != 1 || f.runner.listed[0].sql != want.sql {
+	if want := (run{connectionID: conn, sql: in.Query + " main/where/status"}); len(f.runner.listed) != 1 || f.runner.listed[0].sql != want.sql {
 		t.Fatalf("listed %v", f.runner.listed)
 	}
 	// But only for its filters' targets.
@@ -617,7 +617,7 @@ func TestWithoutCanQueryTheSQLCantChange(t *testing.T) {
 	}
 
 	got, err := f.get(ben, chart.Id)
-	if err != nil || got.CanQuery || got.Sql == "" {
+	if err != nil || got.CanQuery || got.Query == "" {
 		t.Fatalf("Ben got %v, %v", got, err)
 	}
 	// He can still change how it's drawn, and it still runs.
@@ -632,7 +632,7 @@ func TestWithoutCanQueryTheSQLCantChange(t *testing.T) {
 	}
 	// But not its SQL, nor make a chart with SQL of his own.
 	rewritten := filtered(conn)
-	rewritten.Sql = "SELECT * FROM customers"
+	rewritten.Query = "SELECT * FROM customers"
 	_, err = f.UpdateChart(ben, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: saved.Msg.Chart.Version, Input: rewritten}))
 	wantCode(t, err, connect.CodePermissionDenied)
 	_, err = f.CreateChart(ben, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: finance, Input: rewritten}))

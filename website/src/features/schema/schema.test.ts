@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { languages } from '../query/languages';
 import type { SchemaTable } from '../query/schemaSlice';
 import { findTables, fullName, leadingOut, listResults, mostDrawn, openedBy, referencesOf, referrers, shortName, toDraw } from './schema';
 
@@ -47,8 +48,15 @@ test('a table has what refers to it, itself included', () => {
   expect(referrers(tables).get('public.visits')).toBeUndefined();
 });
 
+test('a table’s name has its schema only where that says something', () => {
+  expect(shortName({ schema: 'public', name: 'people' }, languages.postgres)).toBe('people');
+  expect(shortName({ schema: 'club', name: 'members' }, languages.postgres)).toBe('club.members');
+  // A MongoDB connection has one database, so it's the same for all.
+  expect(shortName({ schema: 'shop', name: 'orders' }, languages.mongodb)).toBe('orders');
+});
+
 test('finds tables by any part of their name, their schema, or a column', () => {
-  const found = (wanted: string) => findTables(tables, wanted).map(({ table, columns }) => [shortName(table), ...columns]);
+  const found = (wanted: string) => findTables(tables, wanted).map(({ table, columns }) => [shortName(table, languages.postgres), ...columns]);
   expect(found('')).toEqual([['club.members'], ['people'], ['visits']]);
   expect(found('club.mem')).toEqual([['club.members']]);
   expect(found('person')).toEqual([['club.members', 'person_id'], ['visits', 'person_id']]);

@@ -116,13 +116,27 @@ export interface FoundTarget {
   ranges: { from: number; to: number }[];
 }
 
+/** A condition that can't be a filter, and why, as the server reads it. */
+export interface SkippedCondition {
+  column: string;
+  place: string;
+  reason: string;
+  range: { from: number; to: number } | null;
+}
+
 interface FiltersState {
   /** The chart's filters. */
   list: ChartFilter[];
   /** Values chosen for this viewing, by filter. They aren't changes to the chart. */
   values: Record<string, FilterChoice>;
   /** What the server found in the SQL most recently looked at. */
-  found: { sql: string; connectionId: string | null; targets: FoundTarget[]; unreadable: string } | null;
+  found: {
+    sql: string;
+    connectionId: string | null;
+    targets: FoundTarget[];
+    unreadable: string;
+    skipped?: SkippedCondition[];
+  } | null;
   /** Identifies the current search. Null when not looking. */
   finding: string | null;
   /** Filters switched off since the chart was opened. They aren't part of the chart. */
@@ -283,20 +297,27 @@ interface RunArgs {
   documentChart?: { documentId: string; chartId: string; filters: DashboardFilterValue[] };
   /** Why the query can't run, such as a filter that's no longer in the SQL. */
   refuse?: string;
+  /** Runs a MongoDB pipeline only up to this step, counted from 1, to check it while building. */
+  stopAfterStep?: number;
 }
 
 /** Runs SQL through the Glint server. Aborting the returned promise cancels it. */
 export const runQuery = createAsyncThunk(
   'query/run',
   async (
-    { connectionId, sql, filters, chart, dashboardChart, documentChart, refuse }: RunArgs,
+    { connectionId, sql, filters, chart, dashboardChart, documentChart, refuse, stopAfterStep }: RunArgs,
     { signal, requestId },
   ): Promise<Outcome> => {
     if (refuse) {
       return failure(refuse);
     }
     try {
-      const request = filters?.length ? { connectionId, sql, filters } : { connectionId, sql };
+      const request = {
+        connectionId,
+        query: sql,
+        ...(filters?.length ? { filters } : {}),
+        ...(stopAfterStep ? { stopAfterStep } : {}),
+      };
       let context: TableContext[] = [];
       const runFromEditor = async () => {
         const answer = await queryClient.runQuery(request, { signal });
@@ -357,7 +378,7 @@ export function foundTargets(sql: string, targets: FilterTarget[]): FoundTarget[
     columnName: t.columnName,
     kind: kindFromProto(t.kind),
     written: writtenChoice(t),
-    writtenSql: t.writtenSql,
+    writtenSql: t.writtenQuery,
     grains: (t.grainUnits ?? []).map(grainFromProto).filter((grain) => grain !== null),
     ranges: t.ranges.map((r) => ({ from: position(r.start), to: position(r.end) })),
   }));
@@ -368,13 +389,21 @@ export const findFilters = createAsyncThunk(
   'query/findFilters',
   async ({ connectionId, sql }: { connectionId: string | null; sql: string }, { signal }) => {
     try {
-      const { unreadable, targets } = await filterClient.findFilters({ connectionId: connectionId ?? '', sql }, { signal });
-      return { unreadable, targets: foundTargets(sql, targets) };
+      const found = await filterClient.findFilters({ connectionId: connectionId ?? '', query: sql }, { signal });
+      const position = utf16Positions(sql);
+      // Tests' stand-ins for the server leave skipped out.
+      const skipped = (found.skipped ?? []).map((s) => ({
+        column: s.column,
+        place: s.place,
+        reason: s.reason,
+        range: s.range ? { from: position(s.range.start), to: position(s.range.end) } : null,
+      }));
+      return { unreadable: found.unreadable, targets: foundTargets(sql, found.targets), skipped };
     } catch (error) {
       if (signal.aborted) {
         throw error;
       }
-      return { unreadable: `Glint couldn’t look for filters: ${errorMessage(error)}`, targets: [] };
+      return { unreadable: `Glint couldn’t look for filters: ${errorMessage(error)}`, targets: [], skipped: [] };
     }
   },
 );
@@ -679,7 +708,7 @@ const querySlice = createSlice({
           return;
         }
         filters.finding = null;
-        filters.found = { ...meta.arg, targets: payload.targets, unreadable: payload.unreadable };
+        filters.found = { ...meta.arg, ...payload };
       })
       .addCase(runQuery.pending, (state, { meta }) => {
         state.running = meta.requestId;

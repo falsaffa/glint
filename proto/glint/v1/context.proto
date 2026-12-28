@@ -150,7 +150,8 @@ message ContextSegment {
 // empty if that was deleted.
 message ContextChart {
   string connection_id = 1;
-  string sql = 2;
+  string query = 6;
+  string sql = 2 [deprecated = true, (replaced_by) = "query"];
   string config = 3 [(chart_config) = true];
   repeated ChartFilter filters = 4;
   // Whether its periods add up into longer ones, as sales do and active
@@ -205,12 +206,13 @@ message AttachmentOutline {
   string fingerprint = 4;
 }
 
-// AttachedChart has no SQL, config, or filters for those who can't query its
+// AttachedChart has no query, config, or filters for those who can't query its
 // connection.
 message AttachedChart {
   // Empty if it was deleted.
   string connection_id = 1;
-  string sql = 2;
+  string query = 6;
+  string sql = 2 [deprecated = true, (replaced_by) = "query"];
   string config = 3 [(chart_config) = true];
   repeated ChartFilter filters = 4;
   // Whether the caller can query its connection. Ignored when saving.
@@ -293,8 +295,9 @@ message ContextSummary {
   // Whether it applies on every connection. Otherwise, only on connection_ids.
   bool everywhere = 6;
   repeated string connection_ids = 7;
-  // The connections it has SQL for. On others, only its meaning holds.
-  repeated string sql_connection_ids = 8;
+  // The connections it has a query for. On others, only its meaning holds.
+  repeated string query_connection_ids = 18;
+  repeated string sql_connection_ids = 8 [deprecated = true, (replaced_by) = "query_connection_ids"];
   // What's wrong with it, such as a table that's gone.
   repeated string needs_attention = 9;
   // Whether someone suggested a change to it, which no admin has decided on.

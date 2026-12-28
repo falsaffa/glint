@@ -88,7 +88,7 @@ beforeEach(() => {
           title: 'Revenue',
           description: 'By city',
           connectionId: 'c1',
-          sql: 'SELECT city, total FROM t',
+          query: 'SELECT city, total FROM t',
           config,
           place: { column: 0, row: 0, width: 16, height: 12 },
           filters: [],
@@ -117,7 +117,7 @@ beforeEach(() => {
       name: 'Refunds',
       description: 'Money back',
       connectionId: 'c1',
-      sql: 'SELECT city, total FROM refunds',
+      query: 'SELECT city, total FROM refunds',
       config,
       version: 1n, texts: [], access: FolderAccess.ADMIN,
       filters: [{ id: 'x', name: 'Created at', targets: ['main/where/created_at'] }],
@@ -164,7 +164,7 @@ const sentCharts = () =>
   api.updateDashboard.mock.lastCall![0].input.charts as {
     id: string;
     title: string;
-    sql: string;
+    query: string;
     place: object;
     filters: object[];
   }[];
@@ -195,7 +195,7 @@ test('a chart is changed in the chart editor, and saved with the dashboard', asy
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
   await waitFor(() => expect(done().getAttribute('aria-disabled')).toBe('false'));
   expect(api.runQuery).toHaveBeenCalledWith(
-    { connectionId: 'c1', sql: 'SELECT city, total FROM t2' },
+    { connectionId: 'c1', query: 'SELECT city, total FROM t2' },
     expect.anything(),
   );
   fireEvent.change(screen.getByLabelText('Chart name'), { target: { value: 'Revenue, again' } });
@@ -206,7 +206,7 @@ test('a chart is changed in the chart editor, and saved with the dashboard', asy
   expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   expect(api.getDashboard).toHaveBeenCalledTimes(1);
   await save();
-  expect(sentCharts().map(({ id, title, sql: s }) => [id, title, s])).toEqual([
+  expect(sentCharts().map(({ id, title, query: s }) => [id, title, s])).toEqual([
     ['a', 'Revenue, again', 'SELECT city, total FROM t2'],
   ]);
   expect(api.runChart).not.toHaveBeenCalled();
@@ -221,7 +221,7 @@ test('a dashboard chart’s filters are made in its editor, and saved with the d
         column: 'created_at',
         columnName: 'created_at',
         kind: FilterKind.DATE,
-        writtenSql: "created_at >= '2026-01-01'",
+        writtenQuery: "created_at >= '2026-01-01'",
         ranges: [],
       },
     ],
@@ -309,10 +309,10 @@ test('a saved chart is copied in, with its filters, and runs', async () => {
   expect(await within(copy).findByRole('img')).toBeTruthy();
   expect(api.getChart).toHaveBeenCalledWith({ id: 'k1' });
   // It isn't saved yet, so its SQL goes with the run.
-  expect(api.runQuery).toHaveBeenCalledWith({ connectionId: 'c1', sql: 'SELECT city, total FROM refunds' });
+  expect(api.runQuery).toHaveBeenCalledWith({ connectionId: 'c1', query: 'SELECT city, total FROM refunds' });
   await save();
   const sent = sentCharts();
-  expect(sent.map(({ id, title, sql }) => [id, title, sql])).toEqual([
+  expect(sent.map(({ id, title, query }) => [id, title, query])).toEqual([
     ['a', 'Revenue', 'SELECT city, total FROM t'],
     [expect.stringMatching(/^[0-9a-f-]{36}$/), 'Refunds', 'SELECT city, total FROM refunds'],
   ]);
@@ -451,7 +451,7 @@ test('Save to the dashboard saves that chart alone, and goes back to the dashboa
   fireEvent.click(screen.getByRole('button', { name: 'Save to the dashboard' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/dashboards/b1'));
   const { dashboardId, chart } = api.updateDashboardChart.mock.lastCall![0];
-  expect([dashboardId, chart.id, chart.title, chart.sql, chart.connectionId]).toEqual([
+  expect([dashboardId, chart.id, chart.title, chart.query, chart.connectionId]).toEqual([
     'b1',
     'a',
     'Revenue by city',
@@ -500,7 +500,7 @@ test('someone who can view the dashboard saves its chart as a new chart of their
   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/charts/k9'));
   const { folderId, input } = api.createChart.mock.lastCall![0];
-  expect([folderId, input.name, input.sql]).toEqual(['m', 'Revenue', 'SELECT city, total FROM t']);
+  expect([folderId, input.name, input.query]).toEqual(['m', 'Revenue', 'SELECT city, total FROM t']);
   // The dashboard is as it was.
   expect(api.updateDashboardChart).not.toHaveBeenCalled();
 });

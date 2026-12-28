@@ -1,10 +1,17 @@
+import type { Language } from '../query/languages';
 import type { SchemaTable, TableName } from '../query/schemaSlice';
 
 /** A table's whole name, such as "public.orders", as the address and references have it. */
 export const fullName = ({ schema, name }: TableName) => `${schema}.${name}`;
 
-/** A table's name as people read it, without the schema that Postgres looks in anyway. */
-export const shortName = (table: TableName) => (table.schema === 'public' ? table.name : fullName(table));
+/** A table's name as people read it, without the schema that Postgres looks in anyway, or MongoDB's only one. */
+export const shortName = (table: TableName, language: Language) =>
+  table.schema === 'public' || language.namesWithoutSchema ? table.name : fullName(table);
+
+/** How many of the sampled documents have a field, where one in a few is never said to be in none. */
+export function seenShare(seen: number): string {
+  return seen > 0 && seen < 0.01 ? 'under 1%' : `${Math.round(seen * 100)}%`;
+}
 
 /** What a primary key means in ClickHouse, where people would expect it to be unique. */
 export const clickHouseKey = 'Primary key. ClickHouse sorts by it, and rows can share one.';

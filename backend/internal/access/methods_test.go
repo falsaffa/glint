@@ -132,7 +132,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	}
 	chartInput := &glintv1.ChartInput{
 		Name:   "Revenue",
-		Sql:    "SELECT 1 AS x, 2 AS y",
+		Query:  "SELECT 1 AS x, 2 AS y",
 		Config: `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"column": "y"}]}`,
 	}
 	madeChart, err := c.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: finance, Input: chartInput}))
@@ -141,7 +141,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	}
 	chart := madeChart.Msg.Chart
 	dashboardInput := &glintv1.DashboardInput{Name: "Overview", Charts: []*glintv1.DashboardChart{{
-		Title: "Sales", Sql: "SELECT 1", Config: `{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}`,
+		Title: "Sales", Query: "SELECT 1", Config: `{"version": 1, "type": "pie", "slices": {"column": "city"}, "value": {"column": "total"}}`,
 		Place: &glintv1.GridPlace{Column: 0, Row: 0, Width: 8, Height: 6},
 	}}}
 	madeDashboard, err := d.CreateDashboard(ada, connect.NewRequest(&glintv1.CreateDashboardRequest{FolderId: finance, Input: dashboardInput}))
@@ -152,7 +152,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 	documentInput := &glintv1.DocumentInput{Name: "Why refunds rose", Tags: []string{"layoffs"}, Blocks: []*glintv1.DocumentBlock{
 		{Content: &glintv1.DocumentBlock_Text{Text: &glintv1.DocumentText{Markdown: "They rose on **December 14**."}}},
 		{Content: &glintv1.DocumentBlock_Row{Row: &glintv1.FigureRow{Height: 360, Split: 6, Figures: []*glintv1.Figure{{
-			Content: &glintv1.Figure_Chart{Chart: &glintv1.DocumentChart{Title: "Refunds", Sql: "SELECT 1", Config: dashboardInput.Charts[0].Config}},
+			Content: &glintv1.Figure_Chart{Chart: &glintv1.DocumentChart{Title: "Refunds", Query: "SELECT 1", Config: dashboardInput.Charts[0].Config}},
 		}}}}},
 	}}
 	madeDocument, err := doc.CreateDocument(ada, connect.NewRequest(&glintv1.CreateDocumentRequest{FolderId: finance, Input: documentInput}))
@@ -325,7 +325,7 @@ func TestEveryMethodChecksAccess(t *testing.T) {
 		},
 		"ShowNewChart": func() error {
 			_, err := c.ShowNewChart(ben, connect.NewRequest(&glintv1.ShowNewChartRequest{
-				Name: "Mine", ConnectionId: uuid.NewString(), Sql: chartInput.Sql, Config: chartInput.Config,
+				Name: "Mine", ConnectionId: uuid.NewString(), Query: chartInput.Query, Config: chartInput.Config,
 			}))
 			return err
 		},

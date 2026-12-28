@@ -108,6 +108,32 @@ test('pointing at a ClickHouse table shows its engine, and what its primary key 
   expect((await screen.findByText('person')).closest('[title]')).toBeNull();
 });
 
+test('says how many sampled documents have each field of a collection', async () => {
+  const field = (name: string, seen: number) => ({ name, type: 'string', nullable: true, primaryKey: false, comment: '', seen });
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser
+        tables={[
+          {
+            id: 't1',
+            schema: 'shop',
+            name: 'orders',
+            kind: 'table',
+            comment: '',
+            columns: [field('_id', 1), field('coupon', 0.4), field('refund', 0.002), field('note', 0.996)],
+            foreignKeys: [],
+          },
+        ]}
+      />
+    </MantineProvider>,
+  );
+  fireEvent.click(await screen.findByText('shop.orders'));
+  expect(await screen.findByText('In 40% of sampled documents')).toBeTruthy();
+  expect(screen.getByText('In under 1% of sampled documents')).toBeTruthy();
+  // A field in every document, or nearly, says nothing.
+  expect(screen.getAllByText(/of sampled documents/)).toHaveLength(2);
+});
+
 test('the Connection tab shows the database’s schema', async () => {
   api.getSchema.mockResolvedValue({
     tables: [
@@ -223,7 +249,7 @@ test('tells null apart from empty text and warns about missing rows', async () =
   expect(screen.queryByText(/Glint only loads/)).toBeNull();
   fireEvent.mouseEnter(warning.parentElement!);
   expect(await screen.findByText(/^Glint only loads the first 2 rows of this result\./)).toBeTruthy();
-  expect(api.runQuery.mock.calls[0]![0]).toEqual({ connectionId: 'c1', sql: 'SELECT 1' });
+  expect(api.runQuery.mock.calls[0]![0]).toEqual({ connectionId: 'c1', query: 'SELECT 1' });
 });
 
 test('says what’s defined about the tables that the SQL read, with links', async () => {
@@ -308,7 +334,7 @@ test('switching database keeps the SQL and clears the results', async () => {
   expect((screen.getByLabelText('SQL') as HTMLTextAreaElement).value).toBe('SELECT 1');
   expect(api.runQuery).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Run' }));
-  await waitFor(() => expect(api.runQuery.mock.calls[1]![0]).toEqual({ connectionId: 'c2', sql: 'SELECT 1' }));
+  await waitFor(() => expect(api.runQuery.mock.calls[1]![0]).toEqual({ connectionId: 'c2', query: 'SELECT 1' }));
 });
 
 test('runs a query while the SQL is hidden', async () => {
@@ -415,7 +441,7 @@ describe('the chart view', () => {
     // What runs is what the editor shows.
     expect(editor.value).toContain('SELECT total, count(*) AS count\nFROM (\n  SELECT total FROM orders\n) AS q');
     expect(await screen.findByRole('img', { name: /^A distribution of 50,000 values of total/ })).toBeTruthy();
-    expect(api.runQuery.mock.lastCall![0]).toMatchObject({ sql: editor.value });
+    expect(api.runQuery.mock.lastCall![0]).toMatchObject({ query: editor.value });
     expect(screen.queryByText(/^This shows only/)).toBeNull();
 
     // With the old SQL back, as after an undo, each row counts as one again. Doing it again counts them again.

@@ -22,8 +22,17 @@ import { contextClient, suggestionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { BackLink } from '../../components/BackLink';
 import { Callout } from '../../components/Callout';
-import { ContextEvent, ContextStatus, ContextType, type ContextEntry, type ContextInput, type ContextVersion } from '../../gen/glint/v1/context_pb';
+import {
+  ContextEvent,
+  ContextStatus,
+  ContextType,
+  type ContextEntry,
+  type ContextInput,
+  type ContextSegment,
+  type ContextVersion,
+} from '../../gen/glint/v1/context_pb';
 import type { Suggestion } from '../../gen/glint/v1/suggestion_pb';
+import { useConnections } from '../connections/useConnections';
 import { useRole } from '../session/useRole';
 import { AttachedList } from './AttachedList';
 import { CountRows } from './CountRows';
@@ -43,6 +52,7 @@ import {
 } from './entries';
 import { FilteredMetricChart, writeConnectionToAddress } from './FilteredMetricChart';
 import { suggestionPath, whatItDoes, whose } from './suggestions';
+import { capitalized, useSegmentWords } from './useSegmentWords';
 
 interface Opened {
   entry: ContextEntry;
@@ -55,6 +65,8 @@ interface Opened {
 export function ContextEntryPage() {
   const { entryId = '' } = useParams();
   const isAdmin = useRole() === 'admin';
+  // Which kind each connection is, to word its segments.
+  useConnections();
   const [opened, setOpened] = useState<Opened | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -215,6 +227,29 @@ export function ContextEntryPage() {
   );
 }
 
+/** Which rows of a table a segment is, and how many of them match, when asked. */
+function SegmentCondition({ segment }: { segment: ContextSegment }) {
+  const words = useSegmentWords(segment.connectionId);
+  return (
+    <>
+      <Text size="sm">
+        {capitalized(words.rows)} of <Code>{segment.table}</Code> {words.joins}
+      </Text>
+      <Code block aria-label="Condition">
+        {segment.condition}
+      </Code>
+      {segment.connectionId && (
+        <CountRows
+          connectionId={segment.connectionId}
+          table={segment.table}
+          condition={segment.condition}
+          rows={words.rows}
+        />
+      )}
+    </>
+  );
+}
+
 /** A segment's condition or a metric's chart, for one connection at a time. */
 function Sql({ content, names }: { content: ContextInput; names: ConnectionNames }) {
   const list = content.type === ContextType.METRIC ? content.charts : content.segments;
@@ -245,19 +280,7 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
             {nameOf(names, list[0]!.connectionId)}
           </Text>
         )}
-        {segment && (
-          <>
-            <Text size="sm">
-              Rows of <Code>{segment.table}</Code> where
-            </Text>
-            <Code block aria-label="Condition">
-              {segment.condition}
-            </Code>
-            {segment.connectionId && (
-              <CountRows connectionId={segment.connectionId} table={segment.table} condition={segment.condition} />
-            )}
-          </>
-        )}
+        {segment && <SegmentCondition segment={segment} />}
         {chart && (
           <>
             {chart.connectionId && <FilteredMetricChart key={chart.connectionId} chart={chart} />}
@@ -267,7 +290,7 @@ function Sql({ content, names }: { content: ContextInput; names: ConnectionNames
                 : 'Its periods can’t be added up into longer ones.'}
             </Text>
             <Code block aria-label="SQL">
-              {chart.sql}
+              {chart.query}
             </Code>
           </>
         )}

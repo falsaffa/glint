@@ -158,6 +158,8 @@ type Result struct {
 	Targets []Target
 	// Unreadable says why no targets could be looked for, if they couldn't.
 	Unreadable string
+	// Skipped are conditions that aren't targets, with why.
+	Skipped []Skipped
 }
 
 // Source is a column of a table in the synced schema.
@@ -190,13 +192,16 @@ func (t Tables) home() string {
 // Warm loads the parser, which takes a moment the first time.
 func Warm() { _, _ = pgquery.Parse("SELECT 1") }
 
-// Find lists the conditions in sql that a filter can change, and its time grains.
+// Find lists the conditions in sql that a filter can change, and its time
+// grains. MongoDB's are read as in UTC: FindMongo takes the connection's time zone.
 func Find(dialect Dialect, sql string, tables Tables) Result {
 	switch dialect {
 	case BigQuery:
 		return findGoogle(sql, tables)
 	case ClickHouse:
 		return findClickHouse(sql, tables)
+	case Mongo:
+		return FindMongo(sql, tables, "UTC")
 	}
 	q, reason := read(sql)
 	if q == nil {

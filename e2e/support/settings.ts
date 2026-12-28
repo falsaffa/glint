@@ -22,6 +22,19 @@ export const relatedDatabase = { ...sampleDatabase, database: 'glint_e2e_relatio
 /** One with more tables than the schema's diagram draws at once. */
 export const largeDatabase = { ...sampleDatabase, database: 'glint_e2e_many' };
 
+/** A sample MongoDB database, on the newest server from compose.yaml, with a user that can only read it. */
+export const sampleMongo = {
+  service: 'mongodb-9-0',
+  port: 27190,
+  database: 'glint_e2e_shop',
+  username: 'glint_e2e_reader',
+  password: 'only-for-tests',
+  /** As an admin would paste it. The server is a replica set of one, without TLS. */
+  get connectionString() {
+    return `mongodb://${this.username}:${this.password}@127.0.0.1:${this.port}/${this.database}?replicaSet=rs0&tls=false&retryWrites=true`;
+  },
+};
+
 /** Whose key it gives out, and the project that's from. */
 export const bigQuery = { project: 'glint-test-shop', account: 'glint@glint-test-shop.iam.gserviceaccount.com' };
 

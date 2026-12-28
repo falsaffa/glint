@@ -3,6 +3,7 @@ import { useHotkeys } from '@mantine/hooks';
 import { useRef } from 'react';
 
 import { ColumnIcon, SearchIcon, TableIcon, ViewIcon } from '../../components/icons';
+import { useLanguage } from '../query/languages';
 import type { TableName } from '../query/schemaSlice';
 import { fullName, shortName, type Results } from './schema';
 
@@ -21,6 +22,7 @@ const takesText = 'input:not([type="radio"], [readonly]), textarea, [contentedit
 
 /** Finds a table or column. On the diagram, it lists what it finds, to go to one. */
 export function SchemaSearch({ text, onChange, wanted, results, onPick }: Props) {
+  const language = useLanguage();
   const box = useRef<HTMLInputElement>(null);
   const toBox = (event: KeyboardEvent) => {
     if (!document.activeElement?.matches(takesText)) {
@@ -72,7 +74,7 @@ export function SchemaSearch({ text, onChange, wanted, results, onPick }: Props)
                     <Icon size={14} />
                   </Text>
                   <Highlight component="span" highlight={wanted} size="sm" truncate>
-                    {column ? `${shortName(table)}.${column}` : shortName(table)}
+                    {column ? `${shortName(table, language)}.${column}` : shortName(table, language)}
                   </Highlight>
                 </Group>
               </Combobox.Option>

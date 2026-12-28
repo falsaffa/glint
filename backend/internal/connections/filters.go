@@ -5,13 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
 	"github.com/falsaffa/glint/backend/internal/audit"
@@ -19,7 +17,6 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
-	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 )
 
 // FindFilters reads SQL for conditions a filter can change. It doesn't run it.
@@ -33,7 +30,7 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 			return nil, fail("find filters", err)
 		}
 	}
-	sql := req.Msg.Sql
+	sql := req.Msg.Query
 	found, err := s.FindTargets(ctx, req.Msg.ConnectionId, sql)
 	if err != nil {
 		return nil, fail("find filters", err)
@@ -42,7 +39,7 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 	chars := charOffsets(sql)
 	for _, t := range found.Targets {
 		out := &glintv1.FilterTarget{
-			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenSql: t.WrittenSQL,
+			Target: t.Key, Place: t.Place, Column: t.Column, ColumnName: t.ColumnName, WrittenQuery: t.WrittenSQL,
 			Kind: KindToProto[t.Kind], Written: TimeRangeToProto(t.Written), WrittenText: TextValuesToProto(t.WrittenText),
 			WrittenNumber: NumberRangeToProto(t.WrittenNumber), WrittenBoolean: BoolValueToProto(t.WrittenBool),
 			WrittenGrain: GrainToProto(t.WrittenGrain),
@@ -55,6 +52,12 @@ func (s *Service) FindFilters(ctx context.Context, req *connect.Request[glintv1.
 		}
 		res.Targets = append(res.Targets, out)
 	}
+	for _, sk := range found.Skipped {
+		res.Skipped = append(res.Skipped, &glintv1.SkippedCondition{
+			Column: sk.Column, Place: sk.Place, Reason: sk.Reason,
+			Range: &glintv1.TextRange{Start: chars(sk.Span.Start), End: chars(sk.Span.End)},
+		})
+	}
 	return connect.NewResponse(res), nil
 }
 
@@ -66,10 +69,10 @@ const MaxFilterValues = 500
 // services, which call ListValues with the SQL they saved.
 func (s *Service) ListFilterValues(ctx context.Context, req *connect.Request[glintv1.ListFilterValuesRequest]) (*connect.Response[glintv1.ListFilterValuesResponse], error) {
 	if _, err := s.queryable(ctx, req.Msg.ConnectionId); err != nil {
-		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Sql, nil)
+		s.refused(ctx, err, glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, req.Msg.ConnectionId, req.Msg.Query, nil)
 		return nil, fail("list filter values", err)
 	}
-	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Sql, req.Msg.Target)
+	res, err := s.ListValues(ctx, req.Msg.ConnectionId, req.Msg.Query, req.Msg.Target)
 	if err != nil {
 		return nil, err
 	}
@@ -96,20 +99,13 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 	}
 	switch {
 	case target == nil:
-		return nil, invalid("These conditions aren't in the SQL any more.")
+		return nil, invalid(fmt.Sprintf("These conditions aren't in the %s any more.", conn.language().word()))
 	case target.Kind != filters.Text:
 		return nil, invalid("Glint lists values only for text filters.")
 	case target.Source == nil:
 		return &glintv1.ListFilterValuesResponse{}, nil
 	}
-	query, wait := valuesSQL(*target.Source, MaxFilterValues+1), 5*time.Second
-	switch conn.dialect() {
-	case filters.BigQuery:
-		// Even a small query takes BigQuery a second or two.
-		query, wait = bigQueryValuesSQL(*target.Source, MaxFilterValues+1), 15*time.Second
-	case filters.ClickHouse:
-		query = clickHouseValuesSQL(*target.Source, MaxFilterValues+1)
-	}
+	query, wait := conn.language().valuesQuery(*target.Source, MaxFilterValues+1)
 	limits := source.Limits{Duration: wait, Rows: MaxFilterValues + 1, Bytes: s.Limits.Bytes}
 	running := s.startQuery(ctx, conn, audit.Query{
 		Action: glintv1.AuditAction_AUDIT_ACTION_VALUES_LISTED, SQL: query, Detail: target.Source.Table.Name + "." + target.Source.Column,
@@ -135,31 +131,6 @@ func (s *Service) ListValues(ctx context.Context, connectionID, sql, key string)
 		}
 	}
 	return res, nil
-}
-
-// valuesSQL reads a column's distinct values, from names that are quoted.
-func valuesSQL(src filters.Source, limit int) string {
-	column := pgx.Identifier{src.Column}.Sanitize()
-	return fmt.Sprintf("SELECT DISTINCT %s::text FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d",
-		column, pgx.Identifier{src.Table.Schema, src.Table.Name}.Sanitize(), column, limit)
-}
-
-// bigQueryValuesSQL is valuesSQL for BigQuery, whose names can't have
-// backticks in them. A column can be a field of a record, such as device.category.
-func bigQueryValuesSQL(src filters.Source, limit int) string {
-	quote := func(name string) string { return "`" + strings.NewReplacer("`", "", `\`, "").Replace(name) + "`" }
-	column := quote(src.Column)
-	if strings.Contains(src.Column, ".") {
-		column = strings.ReplaceAll(column, ".", "`.`")
-	}
-	return fmt.Sprintf("SELECT DISTINCT CAST(%s AS STRING) FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d",
-		column, quote(src.Table.Schema+"."+src.Table.Name), column, limit)
-}
-
-// clickHouseValuesSQL is valuesSQL for ClickHouse.
-func clickHouseValuesSQL(src filters.Source, limit int) string {
-	column, table := clickhouse.QuoteName(src.Column), filters.QuoteTable(filters.ClickHouse, src.Table)
-	return fmt.Sprintf("SELECT DISTINCT toString(%s) FROM %s WHERE %s IS NOT NULL ORDER BY 1 LIMIT %d", column, table, column, limit)
 }
 
 // charOffsets converts byte offsets in s into offsets in Unicode characters.
@@ -272,20 +243,20 @@ func TimeRangeToProto(r *filters.Range) *glintv1.TimeRange {
 // connection's synced schema. An empty connectionID reads it without one.
 func (s *Service) FindTargets(ctx context.Context, connectionID, sql string) (filters.Result, error) {
 	var (
-		tables  filters.Tables
-		dialect = filters.Postgres
+		tables filters.Tables
+		lang   language = postgresSQL{}
 	)
 	if connectionID != "" {
 		conn, err := s.get(ctx, connectionID)
 		if err != nil {
 			return filters.Result{}, err
 		}
-		dialect = conn.dialect()
+		lang = conn.language()
 		if tables, err = s.tables(ctx, conn); err != nil {
 			return filters.Result{}, err
 		}
 	}
-	return filters.Find(dialect, sql, tables), nil
+	return lang.find(sql, tables), nil
 }
 
 // tables are the column types of a connection's synced schema, for filters.
@@ -298,28 +269,18 @@ func (s *Service) tables(ctx context.Context, conn Connection) (filters.Tables, 
 	for _, t := range stored {
 		columns := make(map[string]string, len(t.Columns))
 		for _, c := range t.Columns {
-			columns[c.Name] = c.Type
+			columns[c.Name] = conn.filterType(c)
 		}
-		tables[filters.Table{Schema: t.Schema, Name: t.Name}] = columns
-		if cfg, ok := conn.Source.(bigquery.Config); ok {
-			tables[filters.Table{Schema: cfg.Project + "." + t.Schema, Name: t.Name}] = columns
+		table := filters.Table{Schema: t.Schema, Name: t.Name}
+		tables[table] = columns
+		for _, other := range conn.language().alsoNamed(table) {
+			tables[other] = columns
 		}
 	}
-	if cfg, ok := conn.Source.(clickhouse.Config); ok {
-		tables[filters.Table{Schema: cfg.Database}] = nil
+	if home := conn.language().home(); home != "" {
+		tables[filters.Table{Schema: home}] = nil
 	}
 	return tables, nil
-}
-
-// dialect is the kind of SQL a connection takes.
-func (c Connection) dialect() filters.Dialect {
-	switch c.Source.(type) {
-	case bigquery.Config:
-		return filters.BigQuery
-	case clickhouse.Config:
-		return filters.ClickHouse
-	}
-	return filters.Postgres
 }
 
 // applyFilters puts filter values into sql. Values become parameters, which
@@ -344,20 +305,10 @@ func (s *Service) applyFilters(ctx context.Context, conn Connection, sql string,
 	if err != nil {
 		return "", nil, err
 	}
-	applied, err := filters.Apply(conn.dialect(), sql, tables, in, s.now(), loc)
+	ask := func(asks []string) ([]string, error) { return s.Store.typesAsked(ctx, conn, asks, s.Limits) }
+	applied, err := conn.language().apply(ctx, sql, tables, in, s.now(), loc, ask)
 	if err != nil {
 		return "", nil, err
-	}
-	if len(applied.Unsure) > 0 {
-		switch cfg := conn.Source.(type) {
-		case bigquery.Config:
-			err = findTypes(ctx, cfg, sql, &applied)
-		case clickhouse.Config:
-			err = s.askTypes(ctx, conn, cfg, &applied)
-		}
-		if err != nil {
-			return "", nil, err
-		}
 	}
 	var params []source.Param
 	for _, p := range applied.Params {
@@ -436,12 +387,12 @@ func findTypes(ctx context.Context, cfg bigquery.Config, sql string, applied *fi
 // askTypes asks ClickHouse which type of time the columns hold that neither the
 // schema nor the SQL gives away. It compares any two without a word, so a
 // wrong guess would leave out rows.
-func (s *Service) askTypes(ctx context.Context, conn Connection, cfg clickhouse.Config, applied *filters.Applied) error {
+func askTypes(applied *filters.Applied, ask asker) error {
 	var asks []string
 	for _, u := range applied.Unsure {
 		asks = append(asks, u.Ask)
 	}
-	types, err := s.Store.typesAsked(ctx, conn, cfg, asks, s.Limits)
+	types, err := ask(asks)
 	if err != nil {
 		return err
 	}

@@ -35,12 +35,17 @@ const (
 const (
 	// QueryServiceRunQueryProcedure is the fully-qualified name of the QueryService's RunQuery RPC.
 	QueryServiceRunQueryProcedure = "/glint.v1.QueryService/RunQuery"
+	// QueryServiceReadStepsProcedure is the fully-qualified name of the QueryService's ReadSteps RPC.
+	QueryServiceReadStepsProcedure = "/glint.v1.QueryService/ReadSteps"
 )
 
 // QueryServiceClient is a client for the glint.v1.QueryService service.
 type QueryServiceClient interface {
 	// RunQuery runs one read-only statement. Abandoning the call cancels it.
 	RunQuery(context.Context, *connect.Request[v1.RunQueryRequest]) (*connect.Response[v1.RunQueryResponse], error)
+	// ReadSteps reads a MongoDB query's stages as steps, for the editor, with
+	// the fields that come out of each. It runs nothing.
+	ReadSteps(context.Context, *connect.Request[v1.ReadStepsRequest]) (*connect.Response[v1.ReadStepsResponse], error)
 }
 
 // NewQueryServiceClient constructs a client for the glint.v1.QueryService service. By default, it
@@ -60,12 +65,19 @@ func NewQueryServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(queryServiceMethods.ByName("RunQuery")),
 			connect.WithClientOptions(opts...),
 		),
+		readSteps: connect.NewClient[v1.ReadStepsRequest, v1.ReadStepsResponse](
+			httpClient,
+			baseURL+QueryServiceReadStepsProcedure,
+			connect.WithSchema(queryServiceMethods.ByName("ReadSteps")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // queryServiceClient implements QueryServiceClient.
 type queryServiceClient struct {
-	runQuery *connect.Client[v1.RunQueryRequest, v1.RunQueryResponse]
+	runQuery  *connect.Client[v1.RunQueryRequest, v1.RunQueryResponse]
+	readSteps *connect.Client[v1.ReadStepsRequest, v1.ReadStepsResponse]
 }
 
 // RunQuery calls glint.v1.QueryService.RunQuery.
@@ -73,10 +85,18 @@ func (c *queryServiceClient) RunQuery(ctx context.Context, req *connect.Request[
 	return c.runQuery.CallUnary(ctx, req)
 }
 
+// ReadSteps calls glint.v1.QueryService.ReadSteps.
+func (c *queryServiceClient) ReadSteps(ctx context.Context, req *connect.Request[v1.ReadStepsRequest]) (*connect.Response[v1.ReadStepsResponse], error) {
+	return c.readSteps.CallUnary(ctx, req)
+}
+
 // QueryServiceHandler is an implementation of the glint.v1.QueryService service.
 type QueryServiceHandler interface {
 	// RunQuery runs one read-only statement. Abandoning the call cancels it.
 	RunQuery(context.Context, *connect.Request[v1.RunQueryRequest]) (*connect.Response[v1.RunQueryResponse], error)
+	// ReadSteps reads a MongoDB query's stages as steps, for the editor, with
+	// the fields that come out of each. It runs nothing.
+	ReadSteps(context.Context, *connect.Request[v1.ReadStepsRequest]) (*connect.Response[v1.ReadStepsResponse], error)
 }
 
 // NewQueryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -92,10 +112,18 @@ func NewQueryServiceHandler(svc QueryServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(queryServiceMethods.ByName("RunQuery")),
 		connect.WithHandlerOptions(opts...),
 	)
+	queryServiceReadStepsHandler := connect.NewUnaryHandler(
+		QueryServiceReadStepsProcedure,
+		svc.ReadSteps,
+		connect.WithSchema(queryServiceMethods.ByName("ReadSteps")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/glint.v1.QueryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case QueryServiceRunQueryProcedure:
 			queryServiceRunQueryHandler.ServeHTTP(w, r)
+		case QueryServiceReadStepsProcedure:
+			queryServiceReadStepsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -107,4 +135,8 @@ type UnimplementedQueryServiceHandler struct{}
 
 func (UnimplementedQueryServiceHandler) RunQuery(context.Context, *connect.Request[v1.RunQueryRequest]) (*connect.Response[v1.RunQueryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.QueryService.RunQuery is not implemented"))
+}
+
+func (UnimplementedQueryServiceHandler) ReadSteps(context.Context, *connect.Request[v1.ReadStepsRequest]) (*connect.Response[v1.ReadStepsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("glint.v1.QueryService.ReadSteps is not implemented"))
 }

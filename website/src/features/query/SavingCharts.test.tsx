@@ -83,7 +83,7 @@ const stored = (changes = {}) => ({
   name: 'Totals',
   description: 'By city',
   connectionId: 'c1',
-  sql: 'SELECT city, total FROM t',
+  query: 'SELECT city, total FROM t',
   // As Postgres returns jsonb: its own spacing and key order.
   config: '{"type": "pie", "value": {"column": "total"}, "slices": {"column": "city"}, "version": 1}',
   version: 3n, access: FolderAccess.ADMIN,
@@ -151,7 +151,7 @@ test('saves a new chart in My Folder, and then shows it as saved', async () => {
     name: 'Totals',
     description: 'By city',
     connectionId: 'c1',
-    sql: 'SELECT city, total FROM t',
+    query: 'SELECT city, total FROM t',
   });
   // The suggested chart, as the format describes it.
   expect(JSON.parse(input.config)).toMatchObject({ version: 1, type: 'series', x: { column: 'city' } });
@@ -242,7 +242,7 @@ test('saves changes over the saved chart, and discards them', async () => {
   expect(await screen.findByText('Chart saved')).toBeTruthy();
   expect(api.updateChart).toHaveBeenCalledTimes(1);
   const { id, version, input } = api.updateChart.mock.calls[0]![0];
-  expect([id, version, input.sql, input.name]).toEqual(['k1', 3n, 'SELECT city, total FROM t2', 'Totals']);
+  expect([id, version, input.query, input.name]).toEqual(['k1', 3n, 'SELECT city, total FROM t2', 'Totals']);
   expect(JSON.parse(input.config)).toEqual(config);
 
   // The next save starts from the version just saved.
@@ -277,7 +277,7 @@ test('offers Save as when someone else saved first', async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe('/charts/copy'));
   expect(api.createChart.mock.calls[0]![0]).toMatchObject({
     folderId: 'f',
-    input: { name: 'Totals (copy)', sql: 'SELECT 2' },
+    input: { name: 'Totals (copy)', query: 'SELECT 2' },
   });
 });
 
@@ -293,7 +293,7 @@ test('asks for a database when the chart’s connection was deleted', async () =
   fireEvent.click(await screen.findByRole('option', { name: 'Warehouse' }));
   // Choosing one runs the query, and is a change to save.
   await waitFor(() =>
-    expect(api.runQuery).toHaveBeenCalledWith({ connectionId: 'c2', sql: stored().sql }, expect.anything()),
+    expect(api.runQuery).toHaveBeenCalledWith({ connectionId: 'c2', query: stored().query }, expect.anything()),
   );
   expect(await saveButton()).toBeTruthy();
 });
@@ -356,7 +356,7 @@ function renderAs(role: 'viewer' | 'editor', path: string) {
 test('a Viewer sees a chart and its filters, but no SQL, chart editor, or Save', async () => {
   api.getChart.mockResolvedValue({
     chart: stored({
-      sql: '',
+      query: '',
       access: FolderAccess.VIEWER,
       filters: [{ id: 'f1', name: 'Status', kind: 2, targets: ['main/where/status'] }],
     }),
@@ -385,7 +385,7 @@ const dailyConfig = { version: 1, type: 'series', x: { column: 'day' }, series: 
 
 test('a Viewer can analyze a chart, from the results already there', async () => {
   api.getChart.mockResolvedValue({
-    chart: stored({ sql: '', access: FolderAccess.VIEWER, config: JSON.stringify(dailyConfig) }),
+    chart: stored({ query: '', access: FolderAccess.VIEWER, config: JSON.stringify(dailyConfig) }),
   });
   api.runChart.mockResolvedValue(daily);
   renderAs('viewer', '/charts/k1');

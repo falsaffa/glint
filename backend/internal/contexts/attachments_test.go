@@ -116,7 +116,7 @@ func TestAttachingToEveryType(t *testing.T) {
 		if got[0].Content != nil || got[1].Content != nil {
 			t.Errorf("%s: got %v", in.Name, got)
 		}
-		if c := f.open(f.ada, e.Id, got[1].Id).GetChart(); c.GetSql() != "SELECT * FROM orders" || c.ConnectionId != f.production || !c.CanQuery {
+		if c := f.open(f.ada, e.Id, got[1].Id).GetChart(); c.GetQuery() != "SELECT * FROM orders" || c.ConnectionId != f.production || !c.CanQuery {
 			t.Errorf("%s: got %v", in.Name, c)
 		}
 		d := f.open(f.ada, e.Id, got[0].Id).GetDashboard()
@@ -168,7 +168,7 @@ func TestAnAttachmentIsACopy(t *testing.T) {
 	if !proto.Equal(now.Entry, e.Entry) || now.Version != 1 {
 		t.Errorf("got %v, want %v", now, e)
 	}
-	if got := f.open(f.ada, e.Id, e.Entry.Attachments[0].Id); got.Name != "Orders" || got.GetChart().GetSql() != "SELECT id FROM orders" {
+	if got := f.open(f.ada, e.Id, e.Entry.Attachments[0].Id); got.Name != "Orders" || got.GetChart().GetQuery() != "SELECT id FROM orders" {
 		t.Errorf("got %v", got)
 	}
 	board := f.open(f.ada, e.Id, e.Entry.Attachments[1].Id)
@@ -179,19 +179,19 @@ func TestAnAttachmentIsACopy(t *testing.T) {
 	// Changing the copies changes nothing in the originals, and is in the entry's history.
 	next, err := f.update(now, 1, func(in *glintv1.ContextInput) {
 		c := f.open(f.ada, e.Id, e.Entry.Attachments[0].Id)
-		c.GetChart().Sql = "SELECT cents FROM orders"
+		c.GetChart().Query = "SELECT cents FROM orders"
 		d := proto.Clone(board).(*glintv1.ContextAttachment)
 		first := d.GetDashboard().Charts[0]
 		first.Title = "Renamed"
 		d.GetDashboard().Charts = append(d.GetDashboard().Charts, &glintv1.DashboardChart{
-			Title: "New", ConnectionId: f.production, Sql: "SELECT 1 AS one", Config: tableConfig, Place: &glintv1.GridPlace{Row: 40, Width: 8, Height: 8},
+			Title: "New", ConnectionId: f.production, Query: "SELECT 1 AS one", Config: tableConfig, Place: &glintv1.GridPlace{Row: 40, Width: 8, Height: 8},
 		})
 		in.Attachments = []*glintv1.ContextAttachment{c, d}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := f.open(f.ada, e.Id, e.Entry.Attachments[0].Id); c.GetChart().GetSql() != "SELECT cents FROM orders" {
+	if c := f.open(f.ada, e.Id, e.Entry.Attachments[0].Id); c.GetChart().GetQuery() != "SELECT cents FROM orders" {
 		t.Errorf("got %v", c)
 	}
 	if o := next.Entry.Attachments[1].Outline; !slices.Equal(o.Charts, []string{"Renamed", "New"}) || o.Fingerprint == board.Outline.Fingerprint {
@@ -264,13 +264,13 @@ func TestWhatCantBeAttached(t *testing.T) {
 		"no Can query for one of it": {f.ben, copyDashboard(benBoard.ID), connect.CodePermissionDenied, "“Both 2”"},
 		"another entry's":            {f.ben, &glintv1.ContextAttachment{Id: uuid.NewString()}, connect.CodeFailedPrecondition, "isn't on this entry"},
 		"a config that's wrong": {f.ben, &glintv1.ContextAttachment{Name: "Wrong", Content: &glintv1.ContextAttachment_Chart{Chart: &glintv1.AttachedChart{
-			ConnectionId: f.production, Sql: "SELECT 1", Config: "nope",
+			ConnectionId: f.production, Query: "SELECT 1", Config: "nope",
 		}}}, connect.CodeInvalidArgument, ""},
 		"no name": {f.ben, &glintv1.ContextAttachment{Content: &glintv1.ContextAttachment_Chart{Chart: &glintv1.AttachedChart{
-			ConnectionId: f.production, Sql: "SELECT 1", Config: tableConfig,
+			ConnectionId: f.production, Query: "SELECT 1", Config: tableConfig,
 		}}}, connect.CodeInvalidArgument, "Name each attachment"},
 		"a new chart without Can query": {f.ben, &glintv1.ContextAttachment{Name: "New", Content: &glintv1.ContextAttachment_Chart{Chart: &glintv1.AttachedChart{
-			ConnectionId: f.warehouse, Sql: "SELECT 1", Config: tableConfig,
+			ConnectionId: f.warehouse, Query: "SELECT 1", Config: tableConfig,
 		}}}, connect.CodePermissionDenied, "“New”"},
 	} {
 		in := word("ARR")
@@ -304,42 +304,42 @@ func TestAttachedSQLIsForThoseWhoCanQuery(t *testing.T) {
 	}
 	e := f.mustCreate(in)
 	chart, board := e.Entry.Attachments[0].Id, e.Entry.Attachments[1].Id
-	if got := f.open(f.ben, e.Id, chart); got.Name != "Warehouse orders" || got.GetChart().GetSql() != "" || got.GetChart().GetConfig() != "" || got.GetChart().GetCanQuery() {
+	if got := f.open(f.ben, e.Id, chart); got.Name != "Warehouse orders" || got.GetChart().GetQuery() != "" || got.GetChart().GetConfig() != "" || got.GetChart().GetCanQuery() {
 		t.Errorf("Ben got %v", got)
 	}
 	d := f.open(f.ben, e.Id, board).GetDashboard()
-	if d.Charts[0].Sql == "" || !d.Charts[0].CanQuery || d.Charts[1].Sql != "" || d.Charts[1].Config != "" || d.Charts[1].Title != "Overview 2" {
+	if d.Charts[0].Query == "" || !d.Charts[0].CanQuery || d.Charts[1].Query != "" || d.Charts[1].Config != "" || d.Charts[1].Title != "Overview 2" {
 		t.Errorf("Ben got %v", d)
 	}
 	for _, c := range f.open(f.vera, e.Id, board).GetDashboard().Charts {
-		if c.Sql != "" || c.Config != "" || c.Title == "" {
+		if c.Query != "" || c.Config != "" || c.Title == "" {
 			t.Errorf("Vera got %v", c)
 		}
 	}
 
 	// Ben changes the rest of the dashboard. The chart that he can't see stays.
 	id := f.mustSuggest(f.ben, changed(f.get(f.ben, e.Id), func(in *glintv1.ContextInput) {
-		d.Charts[0].Sql, d.Charts[1].Place.Column = "SELECT cents FROM orders", 16
+		d.Charts[0].Query, d.Charts[1].Place.Column = "SELECT cents FROM orders", 16
 		in.Attachments[1] = &glintv1.ContextAttachment{Id: board, Name: "Overview", Content: &glintv1.ContextAttachment_Dashboard{Dashboard: d}}
 	}))
 	// The review opens what would be attached. Nothing has changed yet.
 	res, err := f.GetContextAttachment(f.ada, connect.NewRequest(&glintv1.GetContextAttachmentRequest{SuggestionId: id, Id: board}))
-	if err != nil || res.Msg.Attachment.GetDashboard().Charts[0].Sql != "SELECT cents FROM orders" {
+	if err != nil || res.Msg.Attachment.GetDashboard().Charts[0].Query != "SELECT cents FROM orders" {
 		t.Errorf("got %v, %v", res, err)
 	}
-	if now := f.open(f.ada, e.Id, board).GetDashboard(); now.Charts[0].Sql != "SELECT * FROM orders" {
+	if now := f.open(f.ada, e.Id, board).GetDashboard(); now.Charts[0].Query != "SELECT * FROM orders" {
 		t.Errorf("it changed already: %v", now)
 	}
 	if _, err := f.approve(id, 1, nil); err != nil {
 		t.Fatal(err)
 	}
 	now := f.open(f.ada, e.Id, board).GetDashboard()
-	if now.Charts[0].Sql != "SELECT cents FROM orders" || now.Charts[1].Sql != "SELECT * FROM orders" || now.Charts[1].ConnectionId != f.warehouse || now.Charts[1].Place.Column != 16 {
+	if now.Charts[0].Query != "SELECT cents FROM orders" || now.Charts[1].Query != "SELECT * FROM orders" || now.Charts[1].ConnectionId != f.warehouse || now.Charts[1].Place.Column != 16 {
 		t.Errorf("got %v", now)
 	}
 
 	// He can't move a chart he can't see to a database that he can.
-	d.Charts[1].ConnectionId, d.Charts[1].Sql, d.Charts[1].Config = f.production, "SELECT 1", tableConfig
+	d.Charts[1].ConnectionId, d.Charts[1].Query, d.Charts[1].Config = f.production, "SELECT 1", tableConfig
 	d.Charts[0].Title = "Orders"
 	id = f.mustSuggest(f.ben, changed(f.get(f.ben, e.Id), func(in *glintv1.ContextInput) {
 		in.Attachments[1] = &glintv1.ContextAttachment{Id: board, Name: "Overview", Content: &glintv1.ContextAttachment_Dashboard{Dashboard: d}}
@@ -347,7 +347,7 @@ func TestAttachedSQLIsForThoseWhoCanQuery(t *testing.T) {
 	if _, err := f.approve(id, 2, nil); err != nil {
 		t.Fatal(err)
 	}
-	if now := f.open(f.ada, e.Id, board).GetDashboard(); now.Charts[1].ConnectionId != f.warehouse || now.Charts[1].Sql != "SELECT * FROM orders" || now.Charts[0].Title != "Orders" {
+	if now := f.open(f.ada, e.Id, board).GetDashboard(); now.Charts[1].ConnectionId != f.warehouse || now.Charts[1].Query != "SELECT * FROM orders" || now.Charts[0].Title != "Orders" {
 		t.Errorf("got %v", now)
 	}
 }
@@ -377,7 +377,7 @@ func TestSuggestingAnAttachment(t *testing.T) {
 	if now := f.get(f.ada, e.Id); !slices.Equal(names(now.Entry.Attachments), []string{"Orders"}) {
 		t.Errorf("got %v", now)
 	}
-	if got := f.open(f.ada, e.Id, attached.Id); got.GetChart().GetSql() != "SELECT id FROM orders" {
+	if got := f.open(f.ada, e.Id, attached.Id); got.GetChart().GetQuery() != "SELECT id FROM orders" {
 		t.Errorf("got %v", got)
 	}
 	// Suggesting what's there already changes nothing.
@@ -435,7 +435,7 @@ func TestAttachmentsWhoseConnectionIsDeleted(t *testing.T) {
 	}
 	board := f.open(f.ada, e.Id, now.Entry.Attachments[0].Id)
 	gone := board.GetDashboard().Charts[1]
-	if gone.ConnectionId != "" || gone.Sql == "" || gone.CanQuery {
+	if gone.ConnectionId != "" || gone.Query == "" || gone.CanQuery {
 		t.Errorf("got %v", gone)
 	}
 	// The rest can still be changed, and choosing another database fixes it.
@@ -476,14 +476,14 @@ func TestAttachedChartsWithAnOldCondition(t *testing.T) {
 
 func TestAttachedFiltersAreChecked(t *testing.T) {
 	f := newFixture(t)
-	found, err := f.Connections.FindFilters(f.ada, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: f.production, Sql: salesSQL}))
+	found, err := f.Connections.FindFilters(f.ada, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: f.production, Query: salesSQL}))
 	if err != nil || len(found.Msg.Targets) == 0 {
 		t.Fatalf("got %v, %v", found, err)
 	}
 	with := func(target string) *glintv1.ContextInput {
 		in := word("ARR")
 		in.Attachments = []*glintv1.ContextAttachment{{Name: "Sales", Content: &glintv1.ContextAttachment_Chart{Chart: &glintv1.AttachedChart{
-			ConnectionId: f.production, Sql: salesSQL, Config: salesConfig, Filters: []*glintv1.ChartFilter{{Id: uuid.NewString(), Name: "Paid", Targets: []string{target}}},
+			ConnectionId: f.production, Query: salesSQL, Config: salesConfig, Filters: []*glintv1.ChartFilter{{Id: uuid.NewString(), Name: "Paid", Targets: []string{target}}},
 		}}}}
 		return in
 	}

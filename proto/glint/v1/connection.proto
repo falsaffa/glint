@@ -17,10 +17,9 @@ service ConnectionService {
     option (mcp) = {hidden_because: "Creating a connection already tests it."};
   }
   // CreateConnection saves a connection, if Glint can connect with it, and
-  // starts a schema sync. For admins. AI apps: the password or service account
-  // key becomes part of the conversation, so first offer that the user adds the
-  // connection in Glint instead. Never look for a password or key the user
-  // didn't give you.
+  // starts a schema sync. For admins. AI apps: a password or key becomes part
+  // of the conversation, so first offer that the user adds the connection in
+  // Glint instead. Never look for a password or key the user didn't give you.
   rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse) {
     option (mcp) = {effect: MCP_EFFECT_ADDS};
   }
@@ -35,6 +34,10 @@ service ConnectionService {
     option (mcp) = {effect: MCP_EFFECT_READS};
   }
   // UpdateConnection replaces a connection's details and starts a schema sync.
+  // Its kind can't change, and 0 queries at once keeps the stored number. An
+  // empty password or service account key keeps the stored one, except for a
+  // password when where it would be sent changes: a Postgres or ClickHouse host,
+  // port, or SSL mode, or a MongoDB address, replica set, or TLS.
   rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse) {
     option (mcp) = {hidden_because: "AI apps can add connections, but only people can change or delete them."};
   }
@@ -56,14 +59,32 @@ service ConnectionService {
   }
 }
 
-// ConnectionKind is what a connection is to, which also says what SQL it takes:
-// PostgreSQL's, GoogleSQL for BigQuery, or ClickHouse's.
+// ConnectionKind is what a connection is to, which also says how it's queried:
+// PostgreSQL's SQL, GoogleSQL for BigQuery, ClickHouse's SQL, or MongoDB's
+// aggregation pipelines.
 enum ConnectionKind {
   // Means Postgres in an input.
   CONNECTION_KIND_UNSPECIFIED = 0;
   CONNECTION_KIND_POSTGRES = 1;
   CONNECTION_KIND_BIGQUERY = 2;
   CONNECTION_KIND_CLICKHOUSE = 3;
+  CONNECTION_KIND_MONGODB = 4;
+}
+
+// MongoTls is how Glint uses TLS with MongoDB. Require doesn't check the
+// certificate, and mongodb+srv:// takes only Verify.
+enum MongoTls {
+  MONGO_TLS_UNSPECIFIED = 0;
+  MONGO_TLS_VERIFY = 1;
+  MONGO_TLS_REQUIRE = 2;
+  MONGO_TLS_OFF = 3;
+}
+
+// MongoReadFrom is which server of a replica set Glint reads from.
+enum MongoReadFrom {
+  MONGO_READ_FROM_UNSPECIFIED = 0;
+  MONGO_READ_FROM_SECONDARY_PREFERRED = 1;
+  MONGO_READ_FROM_PRIMARY = 2;
 }
 
 // SslMode is how Glint uses SSL with a Postgres server. In every mode but
@@ -112,6 +133,35 @@ message Connection {
   BigQueryDetails bigquery = 13;
   // The most queries Glint runs at once. Zero for BigQuery, which has no limit.
   uint32 queries_at_once = 14;
+  // Set for MongoDB.
+  MongoDetails mongodb = 15;
+  // How its queries are written, when that isn't SQL.
+  string query_format = 16;
+}
+
+message MongoDetails {
+  // A mongodb+srv:// address, or host:port pairs separated by commas.
+  string address = 1;
+  string username = 2;
+  string database = 3;
+  // Where the user is defined.
+  string auth_database = 4;
+  MongoTls tls = 5;
+  MongoReadFrom read_from = 6;
+  string replica_set = 7;
+}
+
+message MongoInput {
+  string address = 1;
+  string username = 2;
+  string password = 3;
+  string database = 4;
+  string auth_database = 5;
+  MongoTls tls = 6;
+  // Unset means SECONDARY_PREFERRED. AI apps leave this and the replica set to
+  // their defaults, which admins can change in Glint.
+  MongoReadFrom read_from = 7 [(not_from_apps) = true];
+  string replica_set = 8 [(not_from_apps) = true];
 }
 
 message BigQueryDetails {
@@ -124,40 +174,38 @@ message BigQueryDetails {
 }
 
 message BigQueryInput {
-  // Empty means the project the key is from.
+  // Empty means the key's project.
   string project = 1;
-  // The whole JSON key file of a service account. When editing, leave empty to
-  // keep the stored one.
+  // The whole JSON key file of a service account.
   string service_account_key = 2;
-  // The most data one query can read, in bytes, and at least 10485760. Zero
-  // means no limit. Unset means 100 GB. BigQuery charges for what queries read.
+  // The most data one query can read, in bytes, from 10485760. 0 means no
+  // limit. Unset means 100 GB.
   optional int64 max_query_bytes = 3;
 }
 
 message ConnectionInput {
   string name = 1;
-  // host, port, database, username, password, and ssl_mode aren't for BigQuery.
+  // host, port, database, username, password, and ssl_mode are for Postgres and ClickHouse.
   string host = 2;
   // ClickHouse's is for HTTP, usually 8443.
   uint32 port = 3;
   string database = 4;
   string username = 5;
-  // When editing, leave empty to keep the stored password. That isn't allowed
-  // if the host, port, or SSL mode changes.
   string password = 6;
-  // For ClickHouse, use SSL_MODE_VERIFY_FULL. For Postgres, SSL_MODE_REQUIRE,
-  // unless the user chooses another. SSL_MODE_PREFER goes without SSL if the
-  // server doesn't offer it. SSL_MODE_VERIFY_FULL also checks the server's
-  // certificate, and only it works if the server asks for the password itself.
+  // SSL_MODE_REQUIRE for Postgres and SSL_MODE_VERIFY_FULL for ClickHouse,
+  // unless the user chooses. PREFER skips SSL if the server lacks it.
+  // VERIFY_FULL also checks the certificate, and is the only one for a server
+  // that asks for the password itself.
   SslMode ssl_mode = 7;
   // An IANA time zone. Empty means UTC.
   string time_zone = 8;
-  // Can't be changed when editing.
   ConnectionKind kind = 9;
   // For BigQuery.
   BigQueryInput bigquery = 10;
-  // Up to 100. 0 means 8, or no change. Not for BigQuery.
+  // Up to 100. 0 means 8. Not for BigQuery.
   uint32 queries_at_once = 11;
+  // For MongoDB. Empty auth_database means admin, and tls VERIFY.
+  MongoInput mongodb = 12;
 }
 
 message TestConnectionRequest {

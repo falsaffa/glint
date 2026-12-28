@@ -141,6 +141,9 @@ func render(m protoreflect.Message) map[string]any {
 	}
 	out := map[string]any{}
 	m.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		if deprecated(field) {
+			return true
+		}
 		if field.IsList() {
 			items := make([]any, value.List().Len())
 			for i := range items {

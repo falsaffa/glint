@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import type { Connection } from '../connections/connectionsSlice';
-import { countInSql, targetInside, targetOutside } from './countInSql';
+import { countInSql, targetInside, targetOutside, type SqlKind } from './countInSql';
 
 const counted = (sql: string, column = 'total') => countInSql(sql, column, 'postgres')?.sql ?? null;
 const google = (sql: string, column = 'total') => countInSql(sql, column, 'bigquery')?.sql ?? null;
 /** How a column's name is written in the new query. */
-const grouped = (name: string, kind: Connection['kind']) =>
+const grouped = (name: string, kind: SqlKind) =>
   /GROUP BY (.*)/.exec(countInSql('SELECT 1', name, kind)!.sql)![1];
 
 describe('counting in the SQL', () => {
