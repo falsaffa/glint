@@ -98,6 +98,15 @@ async function expectStill(page: Page) {
   }).toPass({ timeout: 5000 });
 }
 
+/** Checks that a table is in the middle of the diagram, at full size, where choosing it brings it. */
+const expectInMiddle = (page: Page, name: string) =>
+  expect(async () => {
+    const [area, table] = [(await page.locator('.glint-diagram').boundingBox())!, (await box(page, name).boundingBox())!];
+    expect(Math.abs(table.x + table.width / 2 - area.x - area.width / 2)).toBeLessThan(3);
+    expect(Math.abs(table.y + table.height / 2 - area.y - area.height / 2)).toBeLessThan(3);
+    expect(table.width).toBeGreaterThanOrEqual(299);
+  }).toPass({ timeout: 5000 });
+
 test('the diagram shows how tables connect, and finds a column in them', async ({ page, request }) => {
   await page.goto(`/schema/${await relatedConnection(request, newName())}`);
   // Everything is in view, and each foreign key once: two between the same tables, one of two columns, and one from a table to itself.
@@ -123,13 +132,19 @@ test('the diagram shows how tables connect, and finds a column in them', async (
   }
 
   // A click on it chooses it, and its connections stand out.
+  expect((await box(page, 'orders').boundingBox())!.width).toBeLessThan(250);
   await nameOf(page, 'orders').click();
   await expect(page).toHaveURL(/table=public\.orders/);
+  await expectInMiddle(page, 'orders');
   await expect(box(page, 'customers')).toHaveAttribute('data-look', 'plain');
   await expect(box(page, 'products')).toHaveAttribute('data-look', 'faded');
   await expect(page.locator('.react-flow__edge:not(.glint-diagram-faded)')).toHaveCount(3);
+  // Another one, though it's in view already.
+  await nameOf(page, 'order_items').click();
+  await expectInMiddle(page, 'order_items');
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'faded');
   await page.keyboard.press('Escape');
-  await expect(box(page, 'products')).toHaveAttribute('data-look', 'plain');
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'plain');
 
   // Typing marks what matches where it is, and Enter goes to the first in the list.
   await page.keyboard.press('/');
@@ -150,20 +165,12 @@ test('the diagram shows how tables connect, and finds a column in them', async (
 test('a foreign key in the diagram leads to the table it refers to, and Back returns', async ({ page, request }) => {
   await page.goto(`/schema/${await relatedConnection(request, newName())}`);
   await expectAllInView(page);
-  /** Whether a table is in the middle of the diagram, where a foreign key brings it. */
-  const expectInMiddle = (name: string) =>
-    expect(async () => {
-      const [area, table] = [(await page.locator('.glint-diagram').boundingBox())!, (await box(page, name).boundingBox())!];
-      expect(Math.abs(table.x + table.width / 2 - area.x - area.width / 2)).toBeLessThan(3);
-      expect(Math.abs(table.y + table.height / 2 - area.y - area.height / 2)).toBeLessThan(3);
-    }).toPass({ timeout: 5000 });
-
   await box(page, 'refunds').getByRole('button', { name: /^order_id/ }).click();
   await expect(box(page, 'order_items')).toHaveAttribute('data-look', 'chosen');
-  await expectInMiddle('order_items');
+  await expectInMiddle(page, 'order_items');
   await box(page, 'order_items').getByRole('button', { name: /^product_id/ }).click();
   await expect(box(page, 'products')).toHaveAttribute('data-look', 'chosen');
-  await expectInMiddle('products');
+  await expectInMiddle(page, 'products');
   await page.goBack();
   await expect(box(page, 'order_items')).toHaveAttribute('data-look', 'chosen');
   await page.goBack();
@@ -173,7 +180,7 @@ test('a foreign key in the diagram leads to the table it refers to, and Back ret
   await box(page, 'customers').getByRole('button', { name: /^referred_by/ }).focus();
   await page.keyboard.press('Enter');
   await expect(box(page, 'customers')).toHaveAttribute('data-look', 'chosen');
-  await expectInMiddle('customers');
+  await expectInMiddle(page, 'customers');
 
   // Its line leads there too. A column that refers to nothing only chooses its table.
   await page.getByRole('button', { name: 'Show everything' }).click();
@@ -199,7 +206,7 @@ test('a foreign key in the diagram leads to the table it refers to, and Back ret
   await expectStill(page);
   await page.mouse.click(start.x + 60, start.y);
   await expect(box(page, 'customers')).toHaveAttribute('data-look', 'chosen');
-  await expectInMiddle('customers');
+  await expectInMiddle(page, 'customers');
   await page.getByRole('button', { name: 'Show everything' }).click();
   await expectAllInView(page);
   await box(page, 'refunds').getByText('reason').click();

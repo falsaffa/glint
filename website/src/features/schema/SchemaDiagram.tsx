@@ -49,7 +49,7 @@ interface Props {
   onFollow: (from: string, to: string) => void;
 }
 
-/** At this zoom and below, a table's columns are too small to read, so its name is larger, and going to it moves closer. */
+/** At this zoom and below, a table's columns are too small to read, so its name is larger. */
 const far = 0.45;
 
 const minZoom = 0.05;
@@ -175,52 +175,35 @@ function Diagram({ tables, found, wanted, chosen, onChoose, onFollow }: Props) {
     [flow, width, height],
   );
 
-  /** Brings a table to the middle, close enough to read. */
+  /** Brings a table to the middle, at full size or closer. */
   const goTo = useCallback(
     (name: string, duration: number) => {
       const place = at.get(name)!;
       const height = Math.min(boxHeight(drawn.get(name)!.columns.length), 420);
-      void flow.setCenter(place.x + boxWidth / 2, place.y + height / 2, { zoom: Math.max(flow.getViewport().zoom, 0.85), duration });
+      void flow.setCenter(place.x + boxWidth / 2, place.y + height / 2, { zoom: Math.max(flow.getViewport().zoom, 1), duration });
     },
     [flow, at, drawn],
   );
 
-  /** The table that a foreign key is leading to, until it's there. */
-  const leading = useRef<string | null>(null);
   const follow = (from: string, to: string) => {
     if (to === focus) {
       goTo(to, duration);
     } else {
-      leading.current = to;
       onFollow(from, to);
     }
   };
 
-  // Everything in view, to start with and whenever other tables are drawn.
+  // The chosen table in the middle, or else everything in view, to start with and whenever other tables are drawn.
   const placed = useRef<typeof at | null>(null);
   useEffect(() => {
     const first = placed.current !== at;
     placed.current = at;
-    const place = focus ? at.get(focus) : undefined;
-    if (!place) {
-      if (first) {
-        showAll(0);
-      }
-      return;
+    if (focus) {
+      goTo(focus, first ? 0 : duration);
+    } else if (first) {
+      showAll(0);
     }
-    const table = drawn.get(focus!)!;
-    const height = Math.min(boxHeight(table.columns.length), 420);
-    const { x, y, zoom } = flow.getViewport();
-    const area = frame.current!.getBoundingClientRect();
-    const [left, top] = [place.x * zoom + x, place.y * zoom + y];
-    const inView = left >= 0 && top >= 0 && left + boxWidth * zoom <= area.width && top + height * zoom <= area.height;
-    const led = leading.current === focus;
-    leading.current = null;
-    // One clicked on is in view already, so the picture stays where it is.
-    if (first || led || !inView || zoom <= far) {
-      goTo(focus!, first ? 0 : duration);
-    }
-  }, [flow, at, drawn, focus, duration, showAll, goTo]);
+  }, [at, focus, duration, showAll, goTo]);
 
   // From anywhere on the page, since clicking a box doesn't give it the keyboard.
   useHotkeys([['Escape', () => focus && onChoose(null), { preventDefault: false }]]);
