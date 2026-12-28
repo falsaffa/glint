@@ -87,3 +87,18 @@ test('email settings that don’t work aren’t saved, and Glint says why', alon
   await expect(page.getByText("Email isn't set up")).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Server' })).toHaveValue('');
 });
+
+test('the password can be seen before there’s a username, and goes away without encryption', alone, async ({ page, request }) => {
+  await startWithout(request);
+  await page.goto('/settings/email');
+  const username = page.getByRole('textbox', { name: 'Username' });
+  const password = page.getByRole('textbox', { name: 'Password' });
+  await expect(username).toHaveValue('');
+  await expect(password).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Encryption' }).click();
+  await page.getByRole('option', { name: /^None/ }).click();
+  await expect(page.getByText("Email won't be encrypted")).toBeVisible();
+  await expect(username).toBeHidden();
+  await expect(password).toBeHidden();
+});

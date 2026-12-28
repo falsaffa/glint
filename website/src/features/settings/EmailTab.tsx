@@ -217,27 +217,27 @@ export function EmailTab() {
               <TextInput
                 {...forPasswordManagers}
                 label="Username"
-                description="Leave it empty if the server lets Glint in without one."
+                description="Leave this and the password empty if the server lets Glint in without them."
                 value={form.username}
                 onChange={(e) => set({ username: e.currentTarget.value })}
                 autoComplete="off"
+                // Otherwise a password without one would be left out silently.
+                required={form.password !== ''}
               />
-              {username !== '' && (
-                <PasswordInput
-                  label="Password"
-                  description={
-                    keepsPassword
-                      ? 'Leave it empty to keep the current one.'
-                      : hasPassword
-                        ? 'Enter it again, because the server, port, encryption, or username changed.'
-                        : 'Glint keeps it encrypted, and never shows it again.'
-                  }
-                  value={form.password}
-                  onChange={(e) => set({ password: e.currentTarget.value })}
-                  autoComplete="new-password"
-                  required={!keepsPassword}
-                />
-              )}
+              <PasswordInput
+                label="Password"
+                description={
+                  keepsPassword
+                    ? 'Leave it empty to keep the current one.'
+                    : hasPassword && username !== ''
+                      ? 'Enter it again, because the server, port, encryption, or username changed.'
+                      : 'Glint keeps it encrypted, and never shows it again.'
+                }
+                value={form.password}
+                onChange={(e) => set({ password: e.currentTarget.value })}
+                autoComplete="new-password"
+                required={username !== '' && !keepsPassword}
+              />
             </>
           ) : (
             <Callout kind="warning" title="Email won't be encrypted">
