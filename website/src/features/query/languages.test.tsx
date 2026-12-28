@@ -15,7 +15,7 @@ test('each kind of connection has its language, and a chart without a connection
   expect(languageOf({ kind: 'mongodb', database: 'shop' })).toBe(languages.mongodb);
   expect(languageOf(null).word).toBe('SQL');
   expect(Object.values(languages).map((l) => l.word)).toEqual(['SQL', 'SQL', 'SQL', 'query']);
-  expect(formatQuery('{"collection": "orders"}', languages.mongodb)).toBeNull();
+  expect(formatQuery('{"collection":"orders"}', languages.mongodb)).toBe('{"collection": "orders"}');
 });
 
 test('what’s said about a query calls it as its language does', () => {

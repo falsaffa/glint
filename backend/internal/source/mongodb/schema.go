@@ -295,7 +295,9 @@ func typeName(t bson.Type) string {
 	case bson.TypeInt32:
 		return "int"
 	case bson.TypeTimestamp:
-		return "timestamp"
+		// MongoDB's own, which rarely holds people's data. Elsewhere, timestamp
+		// means a date and time, and charts would read it as one.
+		return "bson-timestamp"
 	case bson.TypeInt64:
 		return "long"
 	case bson.TypeDecimal128:

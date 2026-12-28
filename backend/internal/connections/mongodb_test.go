@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/testdb"
 )
 
@@ -64,10 +65,6 @@ func TestMongoDBConnection(t *testing.T) {
 		if total := table.Columns[2]; total.GetSeen() != 0.5 || !total.Nullable {
 			t.Errorf("total is in half the documents: %v", total)
 		}
-	}
-	// Querying comes in its own step, and says so.
-	if _, queryErr := f.query(t, id, `{"collection": "orders", "pipeline": []}`); queryErr == nil || !strings.Contains(queryErr.Message, "can't run queries on MongoDB yet") {
-		t.Errorf("got %v", queryErr)
 	}
 }
 
@@ -149,5 +146,44 @@ func TestMongoDBPasswordStaysSecret(t *testing.T) {
 		if !strings.Contains(changes, setting) {
 			t.Errorf("the audit log doesn't name %q: %s", setting, changes)
 		}
+	}
+}
+
+func TestQueryingMongoDB(t *testing.T) {
+	f, _ := newMongo(t)
+	id := f.create(t)
+	f.settle(t, id)
+	result, queryErr := f.query(t, id, `{"collection": "orders", "pipeline": [{"$sort": {"status": 1}}, {"$project": {"_id": 0}}]}`)
+	if queryErr != nil {
+		t.Fatal(queryErr)
+	}
+	var got []string
+	for _, c := range result.Columns {
+		got = append(got, c.Name+" "+c.Type)
+	}
+	if strings.Join(got, ", ") != "status string, total int" || len(result.Rows) != 2 {
+		t.Fatalf("got %v, %v", got, result.Rows)
+	}
+	if refunded := result.Rows[1].Values; refunded[0].GetText() != "refunded" || refunded[1].Text != nil {
+		t.Errorf("a missing total is null: %v", refunded)
+	}
+	// What Glint won't run says why, and where.
+	query := `{"collection": "orders", "pipeline": [{"$out": "copy"}]}`
+	_, queryErr = f.query(t, id, query)
+	if queryErr == nil || !strings.Contains(queryErr.Message, "writes") || queryErr.Position != int32(strings.Index(query, `"$out"`)+1) {
+		t.Errorf("$out: %v", queryErr)
+	}
+}
+
+func TestMongoDBNeedsCanQuery(t *testing.T) {
+	f, _ := newMongo(t)
+	id := f.create(t)
+	f.settle(t, id)
+	viewer := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: auth.RoleEditor})
+	if _, err := f.RunQuery(viewer, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: `{"collection": "orders", "pipeline": []}`})); err == nil {
+		t.Error("someone without Can query ran a query")
+	}
+	if _, err := f.GetSchema(viewer, connect.NewRequest(&glintv1.GetSchemaRequest{ConnectionId: id})); err == nil {
+		t.Error("someone without Can query read the schema")
 	}
 }

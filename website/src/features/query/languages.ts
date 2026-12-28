@@ -7,6 +7,7 @@ import type { Connection } from '../connections/connectionsSlice';
 import { ClickHouseSQL, clickHouseWord } from './clickhouseSql';
 import { countInSql, type SqlKind } from './countInSql';
 import { GoogleSQL } from './googleSql';
+import { countInPipeline, formatPipeline } from './pipeline';
 
 /**
  * How a kind of connection is queried: what the editor and the words around it
@@ -15,10 +16,16 @@ import { GoogleSQL } from './googleSql';
 export interface Language {
   /** What people call its queries, as in “Count in the SQL”. */
   word: string;
+  /** The editor's name, as a label. */
+  label: string;
   /** The SQL it's written in, for highlighting and suggestions. A query without one is JSON, as for MongoDB. */
   editor?: SQLDialect;
   /** How to suggest a keyword or function, if not in lowercase. */
   completion?: (word: string, type: string) => Completion;
+  /** Tables are named on their own, without their schema, as a MongoDB connection's one database is. */
+  namesWithoutSchema?: boolean;
+  /** What a database's tables are called, as in “can't read any tables”. */
+  tables: string;
   /** For formatting SQL. Each is imported on its own, so others stay out of the bundle. */
   formatter?: DialectOptions;
   /** The schema whose tables a query can name on their own. */
@@ -41,21 +48,33 @@ function counter(kind: SqlKind): Language['countIn'] {
 export const languages = {
   postgres: {
     word: 'SQL',
+    label: 'SQL',
+    tables: 'tables',
     editor: PostgreSQL,
     formatter: postgresql,
     defaultSchema: 'public',
     countIn: counter('postgres'),
   },
-  bigquery: { word: 'SQL', editor: GoogleSQL, formatter: bigquery, hasRecords: true, countIn: counter('bigquery') },
+  bigquery: {
+    word: 'SQL',
+    label: 'SQL',
+    tables: 'tables',
+    editor: GoogleSQL,
+    formatter: bigquery,
+    hasRecords: true,
+    countIn: counter('bigquery'),
+  },
   clickhouse: {
     word: 'SQL',
+    label: 'SQL',
+    tables: 'tables',
     editor: ClickHouseSQL,
     completion: clickHouseWord,
     formatter: clickhouse,
     countIn: counter('clickhouse'),
   },
-  // An aggregation pipeline in JSON. Formatting it and Count in the query come with querying MongoDB.
-  mongodb: { word: 'query', countIn: () => null },
+  // A collection and an aggregation pipeline, in JSON.
+  mongodb: { word: 'query', label: 'Query', tables: 'collections', namesWithoutSchema: true, countIn: countInPipeline },
 } satisfies Record<Connection['kind'], Language>;
 
 /**
@@ -82,7 +101,7 @@ export function useLanguage(): Language {
  */
 export function formatQuery(query: string, language: Language): string | null {
   if (!language.formatter) {
-    return null;
+    return language.editor ? null : formatPipeline(query);
   }
   try {
     return formatDialect(query, { dialect: language.formatter, tabWidth: 2, keywordCase: 'preserve' });

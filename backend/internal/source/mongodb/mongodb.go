@@ -394,8 +394,3 @@ func explain(cfg Config, err error) error {
 	}
 	return say("Glint couldn't connect to %s.%s", cfg.Address, accessList)
 }
-
-// Query runs nothing yet: Glint reads MongoDB's schemas, and queries come next.
-func (cfg Config) Query(context.Context, string, []source.Param, source.Limits) (*source.Result, error) {
-	return nil, &source.QueryError{Message: "Glint can't run queries on MongoDB yet. It reads its collections and fields for now."}
-}

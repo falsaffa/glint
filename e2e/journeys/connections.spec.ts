@@ -272,7 +272,8 @@ test('an admin adds a MongoDB connection from a connection string, and sees its 
   await page.getByRole('tab', { name: 'Connection' }).click();
   await page.getByRole('textbox', { name: 'Find a table or column' }).fill('coupon');
   const schema = page.getByRole('tree');
-  await expect(schema.getByText(`${sampleMongo.database}.orders`, { exact: true })).toBeVisible();
+  // A collection is named on its own, as queries name it.
+  await expect(schema.getByText('orders', { exact: true })).toBeVisible();
   await expect(schema.getByText('In 40% of sampled documents')).toBeVisible();
 });
 

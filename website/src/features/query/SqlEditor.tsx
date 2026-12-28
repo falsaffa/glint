@@ -1,5 +1,5 @@
 import type { Completion } from '@codemirror/autocomplete';
-import { json } from '@codemirror/lang-json';
+import { json, jsonLanguage } from '@codemirror/lang-json';
 import { sql, type SQLNamespace } from '@codemirror/lang-sql';
 import { EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import { CodeEditor, type TextSpan } from '../../components/CodeEditor';
 import { formatQuery, type Language } from './languages';
+import { pipelineCompletions } from './pipeline';
 import type { SchemaTable } from './schemaSlice';
 
 interface Props {
@@ -42,7 +43,7 @@ function languageExtensions(tables: SchemaTable[], language: Language) {
           defaultSchema: language.defaultSchema,
           keywordCompletion: language.completion,
         })
-      : json(),
+      : [json(), jsonLanguage.data.of({ autocomplete: pipelineCompletions(tables) })],
     // Ahead of the editor's own keys, as the browser may use this one too.
     Prec.highest(keymap.of([{ key: 'Mod-Shift-f', run: (view) => format(view, language) }])),
   ];
@@ -67,7 +68,7 @@ export function SqlEditor({ value, tables, language, onChange, onRun, highlighte
   );
   return (
     <CodeEditor
-      label="SQL"
+      label={language.label}
       height="100%"
       value={value}
       onChange={onChange}

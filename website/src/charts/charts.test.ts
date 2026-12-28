@@ -158,6 +158,15 @@ describe('resolving', () => {
     expect(chart.series[0]!.points.map((point) => point.y)).toEqual([1, 2]);
   });
 
+  test('reads MongoDB’s dates as times and its numbers as numbers, keeping every digit', () => {
+    const chart = resolved(base, table({ x: 'date', y: 'decimal' }, ['2026-02-01T00:00:00Z', '2.5'], ['2026-01-01T00:00:00.123Z', '1.25']));
+    expect(chart.x.type).toBe('time');
+    expect(chart.series[0]!.points.map((point) => point.y)).toEqual([1.25, 2.5]);
+    for (const type of ['int', 'long', 'double']) {
+      expect(resolved(base, table({ x: 'string', y: type }, ['a', '9007199254740993'])).series[0]!.points[0]!.text).toBe('9007199254740993');
+    }
+  });
+
   test("keeps the query's order for categories unless asked", () => {
     const data = table({ x: 'int4', y: 'int8' }, ['10', '1'], ['9', '2'], [null, '3']);
     const labels = (sort?: 'ascending' | 'descending') => {
