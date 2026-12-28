@@ -2,7 +2,7 @@
 kind: added
 ---
 
-**Email is set up in Settings › Email**, with your own mail server or email service, and with no restart. Saving sends you a test email, and if the mail server refuses it, Glint says why and saves nothing. The password is kept encrypted, and the other Admins are told when the settings change.
+**Email is set up in Settings › Email**, with your own mail server or email service, and with no restart. Saving sends you a test email, and if the mail server refuses it, Glint says why and saves nothing. Enter a username and password if your mail server needs them. The password is kept encrypted, and the other Admins are told when the settings change.
 
 Glint emails what it did before: invitations, and links to add a way to sign in.
 

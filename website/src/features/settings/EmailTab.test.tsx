@@ -52,8 +52,9 @@ test('sets up email, and says where the test went', async () => {
   api.updateEmailSettings.mockResolvedValue({ settings: saved, sentTo: 'ada@example.com' });
   type(await renderTab(), 'smtp.example.com');
   expect(screen.getByText("Email isn't set up")).toBeTruthy();
-  expect(password()).toBeNull();
+  expect(password()!.required).toBe(false);
   type(field('Username'), 'glint');
+  expect(password()!.required).toBe(true);
   type(password()!, 'hush');
   type(field(/^From address/), 'glint@example.com');
   fireEvent.click(saveButton());
@@ -71,6 +72,27 @@ test('sets up email, and says where the test went', async () => {
   // The password isn't kept on the page.
   expect(password()!.value).toBe('');
   expect(screen.queryByText("Email isn't set up")).toBeNull();
+});
+
+test('a password needs a username, and neither is needed', async () => {
+  type(await renderTab(), 'smtp.example.com');
+  type(field(/^From address/), 'glint@example.com');
+  type(password()!, 'hush');
+  expect(field(/^Username/).required).toBe(true);
+  fireEvent.click(saveButton());
+  expect(api.updateEmailSettings).not.toHaveBeenCalled();
+  type(password()!, '');
+  expect(field('Username').required).toBe(false);
+  fireEvent.click(saveButton());
+  await waitFor(() => expect(api.updateEmailSettings).toHaveBeenCalled());
+  expect(api.updateEmailSettings.mock.calls[0]![0]).toMatchObject({ username: '', password: undefined });
+});
+
+test('removing the username doesn’t ask for a password', async () => {
+  await renderTab(saved);
+  type(field('Username'), '');
+  expect(password()!.required).toBe(false);
+  expect(screen.queryByText(/Enter it again/)).toBeNull();
 });
 
 test('says why nothing was saved, and keeps what was typed', async () => {
@@ -101,6 +123,7 @@ test('without encryption there’s a warning, and no username is sent', async ()
   await choose(/^None/);
   expect(screen.getByText("Email won't be encrypted")).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Username' })).toBeNull();
+  expect(password()).toBeNull();
   fireEvent.click(saveButton());
   await waitFor(() => expect(api.updateEmailSettings).toHaveBeenCalled());
   expect(api.updateEmailSettings.mock.calls[0]![0]).toMatchObject({ username: '', password: undefined, port: 25 });
