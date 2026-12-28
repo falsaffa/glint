@@ -18,14 +18,21 @@ import {
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from 'react';
 
 import { CollapseAllIcon, ColumnIcon, KeyIcon, SearchIcon, TableIcon, ViewIcon } from '../../components/icons';
+import {
+  clickHouseKey,
+  findTables,
+  fullName,
+  openedBy,
+  referencesOf,
+  seenShare,
+  shortName,
+  toWanted,
+} from '../schema/schema';
 import { useLanguage } from './languages';
 import type { SchemaColumn, SchemaTable } from './schemaSlice';
 
 /** More than this is too slow to draw, and too long to scroll through. */
 const maxShown = 200;
-
-/** At most this many tables open to show a column the search found. */
-const maxOpened = 10;
 
 /** What each node in the tree stands for, by its value. */
 type Item = { table: SchemaTable } | { table: SchemaTable; column: SchemaColumn };
@@ -38,20 +45,16 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
 
   // The box shows each key at once; the tree catches up when there's time, and a
   // new key drops a tree still being made for the last.
-  const wanted = useDeferredValue(filter.trim().toLowerCase());
+  const wanted = useDeferredValue(toWanted(filter));
   // Made again only when the tables or the search change: Tree starts over with new data.
   const { matches, data, items, opened } = useMemo(() => {
-    const matches = tables.filter(
-      (table) =>
-        `${table.schema}.${table.name}`.toLowerCase().includes(wanted) ||
-        table.columns.some((column) => column.name.toLowerCase().includes(wanted)),
-    );
+    const matches = findTables(tables, wanted);
     const items = new Map<string, Item>();
-    const data: TreeNodeData[] = matches.slice(0, maxShown).map((table) => {
+    const data: TreeNodeData[] = matches.slice(0, maxShown).map(({ table }) => {
       items.set(table.id, { table });
       return {
         value: table.id,
-        label: table.schema === 'public' || language.namesWithoutSchema ? table.name : `${table.schema}.${table.name}`,
+        label: shortName(table, language),
         children: table.columns.map((column) => {
           // Column names are unique within a table, and table IDs are unique.
           const value = `${table.id}\u0000${column.name}`;
@@ -61,17 +64,7 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
       };
     });
     // Tables found by a column are opened, so the column shows.
-    const opened = wanted
-      ? Object.fromEntries(
-          matches
-            .slice(0, maxShown)
-            .filter((table) => table.columns.some((column) => column.name.toLowerCase().includes(wanted)))
-            // A short search can find a column in nearly every table, and opening them
-            // all draws thousands of rows. The rest stay closed.
-            .slice(0, maxOpened)
-            .map((table) => [table.id, true]),
-        )
-      : null;
+    const opened = wanted ? Object.fromEntries(openedBy(matches.slice(0, maxShown)).map((id) => [id, true])) : null;
     return { matches, data, items, opened };
   }, [tables, wanted, language]);
 
@@ -141,9 +134,6 @@ export function SchemaBrowser({ tables }: { tables: SchemaTable[] }) {
     </Stack>
   );
 }
-
-/** What a primary key means in ClickHouse, where people would expect it to be unique. */
-const clickHouseKey = 'Primary key. ClickHouse sorts by it, and rows can share one.';
 
 /** What shows when pointing at a row, or nothing. */
 const lines = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join('\n') || undefined;
@@ -218,11 +208,11 @@ function ColumnRow({
           {column.type}
         </Text>
       </Group>
-      {column.references && (
-        <Text size="xs" c="dimmed" truncate pl={19}>
-          → {column.references}
+      {referencesOf(table, column.name).map((to, i) => (
+        <Text key={i} size="xs" c="dimmed" truncate pl={19}>
+          → {fullName(to.table)}.{to.column}
         </Text>
-      )}
+      ))}
       {column.seen !== undefined && Math.round(column.seen * 100) < 100 && (
         <Text size="xs" c="dimmed" truncate pl={19}>
           In {seenShare(column.seen)} of sampled documents
@@ -230,9 +220,4 @@ function ColumnRow({
       )}
     </Box>
   );
-}
-
-/** A share of documents, where a field in a few is never said to be in none. */
-function seenShare(seen: number): string {
-  return seen > 0 && seen < 0.01 ? 'under 1%' : `${Math.round(seen * 100)}%`;
 }

@@ -57,7 +57,7 @@
   box-shadow: var(--glint-press-shadow, var(--glint-shadow-pressed));
   transform: translateY(var(--glint-lift-rise-pressed));
 }
-/* The name and the bell are bare at the top of the page. Over other things they need the track's surface and edge. */
+/* The name, Bookmarks, and the bell are bare at the top of the page. Over other things they need the track's surface and edge. */
 .glint-header-root[data-scrolled] :where(.glint-brand, .glint-icon) {
   --glint-header-part-edge: inset 0 0 0 1px var(--glint-nav-track-edge);
   --glint-lift-shadow: var(--glint-shadow-lifted), var(--glint-header-part-edge);
@@ -97,7 +97,7 @@
   transition-duration: var(--glint-lift-duration);
   transition-timing-function: var(--glint-lift-ease);
 }
-.glint-nav-item:where(:hover, [aria-expanded='true']) {
+.glint-nav-item:where(:hover) {
   color: var(--mantine-color-text);
   background-color: color-mix(in srgb, var(--glint-nav-chosen) 30%, transparent);
 }
@@ -144,17 +144,17 @@ span.glint-nav-search-label {
     padding-inline-end: 9px;
   }
   .glint-nav-item:not(.glint-nav-search) {
-    padding-inline: 10px;
+    padding-inline: 9px;
   }
 }
 
-/* The track stays lifted while the keyboard is in it, or a menu in it is open. */
-.glint-nav:where(:has(:focus-visible), :has([aria-expanded='true'])) {
+/* The track stays lifted while the keyboard is in it. */
+.glint-nav:where(:has(:focus-visible)) {
   box-shadow: var(--glint-shadow-lifted);
   transform: translateY(var(--glint-lift-rise));
 }
 @media (prefers-reduced-motion: reduce) {
-  .glint-nav:where(:has(:focus-visible), :has([aria-expanded='true'])) {
+  .glint-nav:where(:has(:focus-visible)) {
     transform: none;
   }
 }

@@ -32,6 +32,7 @@ test('once scrolled, the header’s parts float over the page, which shows betwe
     page.getByRole('button', { name: 'New', exact: true }),
     page.getByRole('button', { name: /^Notifications/ }),
     page.getByRole('button', { name: 'Ada Admin' }),
+    page.getByRole('button', { name: 'Bookmarks', exact: true }),
   ];
   expect(await gap(page)).toEqual([0, 255]);
   for (const part of parts) {
@@ -47,6 +48,7 @@ test('once scrolled, the header’s parts float over the page, which shows betwe
   for (const bare of [parts[0]!, parts[3]!]) {
     await expect(bare).toHaveCSS('background-color', /^rgb\(/);
   }
+  await expect(parts[5]!).toHaveCSS('background-color', /^rgb\(/);
   expect(await gap(page)).toEqual([0, 255]);
   // What shows between the parts can be clicked.
   expect(await page.evaluate(() => document.elementFromPoint(200, 30)?.closest('header') ?? null)).toBeNull();

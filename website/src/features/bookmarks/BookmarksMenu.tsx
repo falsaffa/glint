@@ -9,9 +9,8 @@ import {
   Text,
   Tooltip,
   VisuallyHidden,
-  UnstyledButton,
 } from '@mantine/core';
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type ComponentPropsWithRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 
 import { Callout } from '../../components/Callout';
@@ -28,7 +27,7 @@ import {
 import { bookmarkIconOf, bookmarkPath } from './look';
 import { moved, useBookmarkDrag } from './useBookmarkDrag';
 
-/** The header's Bookmarks: everything the user bookmarked, in an order they can change. */
+/** The header's Bookmarks, beside the bell: everything the user bookmarked, in an order they can change. */
 export function BookmarksMenu() {
   const dispatch = useAppDispatch();
   const { items, error } = useAppSelector((state) => state.bookmarks);
@@ -48,12 +47,9 @@ export function BookmarksMenu() {
   };
 
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" width={340} shadow="md" trapFocus>
+    <Popover opened={opened} onChange={setOpened} position="bottom-end" width={340} shadow="md" trapFocus>
       <Popover.Target>
-        <UnstyledButton className="glint-nav-item" onClick={toggle}>
-          <BookmarkIcon />
-          Bookmarks
-        </UnstyledButton>
+        <BookmarksButton onClick={toggle} />
       </Popover.Target>
       <Popover.Dropdown p={6} aria-label="Bookmarks">
         {error && (
@@ -80,6 +76,22 @@ export function BookmarksMenu() {
         )}
       </Popover.Dropdown>
     </Popover>
+  );
+}
+
+/** The icon that opens the list, which gives it the rest of its props. It's never filled in: that means bookmarked. */
+function BookmarksButton(target: Omit<ComponentPropsWithRef<'button'>, 'color' | 'style'>) {
+  return (
+    <Tooltip
+      label="Bookmarks"
+      events={{ hover: true, focus: true, touch: false }}
+      // Its open list says enough.
+      disabled={target['aria-expanded'] === true}
+    >
+      <ActionIcon {...target} variant="subtle" color="gray" size={34} radius="xl" aria-label="Bookmarks">
+        <BookmarkIcon size={18} />
+      </ActionIcon>
+    </Tooltip>
   );
 }
 

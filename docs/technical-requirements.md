@@ -26,7 +26,12 @@
 ## Website
 
 - React typescript with Vite
-- Mantine 9.9.x for UI components strictly. The exceptions are CodeMirror for code editors (SQL and JSON) and Apache ECharts for charts.
+- Mantine 9.9.x for UI components. It provides all the core ones, and as much of the rest as possible.
+- Something niche that Mantine doesn't have comes from the library that's best at that one thing, used for nothing else. Its spec says why it was chosen. So far:
+  - CodeMirror for code editors (SQL and JSON)
+  - Tiptap, through Mantine's own editor, for documents
+  - Apache ECharts for charts
+  - React Flow for the diagram of a database's schema, with dagre to work out where tables go. See [the spec](specs/20261228080159-schema-viewer.md).
 - React redux for state management.
 
 ## Chart analysis

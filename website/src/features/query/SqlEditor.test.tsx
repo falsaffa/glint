@@ -80,10 +80,10 @@ group by
 });
 
 test('suggests BigQuery names in backticks where they’re needed, but not fields of a record', async () => {
-  const column = (name: string) => ({ name, type: 'STRING', primaryKey: false, comment: '', references: null });
+  const column = (name: string) => ({ name, type: 'STRING', primaryKey: false, comment: '', nullable: true });
   const tables: SchemaTable[] = [
-    { id: '1', schema: 'web', name: 'events_*', kind: 'table', comment: '', columns: [column('device.category')] },
-    { id: '2', schema: 'web', name: 'Visits', kind: 'table', comment: '', columns: [column('device.category'), column('odd name')] },
+    { id: '1', schema: 'web', name: 'events_*', kind: 'table', foreignKeys: [], comment: '', columns: [column('device.category')] },
+    { id: '2', schema: 'web', name: 'Visits', kind: 'table', foreignKeys: [], comment: '', columns: [column('device.category'), column('odd name')] },
   ];
   const { editor } = languages.bigquery;
   const inserted = async (doc: string) => {
@@ -105,10 +105,10 @@ test('formats ClickHouse’s SQL', () => {
 });
 
 test('suggests ClickHouse’s tables and functions as it needs them written', async () => {
-  const column = (name: string) => ({ name, type: 'String', primaryKey: false, comment: '', references: null });
+  const column = (name: string) => ({ name, type: 'String', primaryKey: false, comment: '', nullable: true });
   const tables: SchemaTable[] = [
-    { id: '1', schema: 'shop', name: 'orders', kind: 'table', comment: '', columns: [column('eventDate'), column('items.price')] },
-    { id: '2', schema: 'web', name: 'visits', kind: 'table', comment: '', columns: [] },
+    { id: '1', schema: 'shop', name: 'orders', kind: 'table', foreignKeys: [], comment: '', columns: [column('eventDate'), column('items.price')] },
+    { id: '2', schema: 'web', name: 'visits', kind: 'table', foreignKeys: [], comment: '', columns: [] },
   ];
   const language = languageOf({ kind: 'clickhouse', database: 'shop' });
   const { editor } = languages.clickhouse;

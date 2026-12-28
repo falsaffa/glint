@@ -198,11 +198,19 @@ test('the header has Settings for admins, in place of Connections and Status', a
   api.listFolders.mockResolvedValue({ folders: [] });
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Context', 'Settings']);
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Schema', 'Context', 'Settings']);
 });
 
 test('the header has no Settings for anyone else', async () => {
   api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.EDITOR } });
+  api.listFolders.mockResolvedValue({ folders: [] });
+  renderApp('/browse');
+  const nav = await screen.findByRole('navigation', { name: 'Main' });
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Browse', 'Schema', 'Context']);
+});
+
+test('Viewers have no Schema in the header, since they can’t query a connection', async () => {
+  api.getCurrentUser.mockResolvedValue({ user: { ...user, role: Role.VIEWER } });
   api.listFolders.mockResolvedValue({ folders: [] });
   renderApp('/browse');
   const nav = await screen.findByRole('navigation', { name: 'Main' });

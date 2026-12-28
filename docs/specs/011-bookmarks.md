@@ -8,7 +8,7 @@ People come back to the same few charts, dashboards, and folders. Bookmarks keep
 
 ## Requirements
 
-- **Bookmarks** comes first in the header, before Browse. It opens a list of everything the user bookmarked, each with its icon and the folder it's in.
+- **Bookmarks** is an icon in the header, just left of the bell. It opens a list of everything the user bookmarked, each with its icon and the folder it's in.
 - Charts, dashboards, and folders can be bookmarked. A bookmark icon is filled in for what's bookmarked, and clicking it again removes the bookmark. It's:
   - beside the name of an open folder or dashboard, and of a chart the user can only view
   - beside Save on a saved chart that's open in the editor

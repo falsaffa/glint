@@ -16,6 +16,12 @@ export const identityProvider = { id: 'acme-sso', name: 'Acme SSO', issuer: prov
 /** The stand-in for a customer's database, as Glint connects to it. */
 export const sampleDatabase = { host: 'localhost', port: 5435, database: 'glint_e2e_source', username: 'glint', password: 'test' };
 
+/** Another one, whose tables refer to each other. */
+export const relatedDatabase = { ...sampleDatabase, database: 'glint_e2e_relations' };
+
+/** One with more tables than the schema's diagram draws at once. */
+export const largeDatabase = { ...sampleDatabase, database: 'glint_e2e_many' };
+
 /** A sample MongoDB database, on the newest server from compose.yaml, with a user that can only read it. */
 export const sampleMongo = {
   service: 'mongodb-9-0',

@@ -4,26 +4,38 @@ import { schemaClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { TableKind } from '../../gen/glint/v1/schema_pb';
 
-export interface SchemaTable {
-  id: string;
+export interface TableName {
   schema: string;
   name: string;
+}
+
+export interface SchemaTable extends TableName {
+  id: string;
   kind: 'table' | 'view';
   comment: string;
   /** How ClickHouse stores its rows, such as ReplacingMergeTree. Other databases don't say. */
   engine?: string;
   columns: SchemaColumn[];
+  foreignKeys: SchemaForeignKey[];
 }
 
 export interface SchemaColumn {
   name: string;
   type: string;
+  /** Whether it can be null. */
+  nullable: boolean;
   primaryKey: boolean;
   comment: string;
-  /** The column this one refers to, such as "public.customers.id". */
-  references: string | null;
   /** For a field of documents, the share of the sampled ones that have it, from 0 to 1. */
   seen?: number;
+}
+
+/** Columns of a table that refer to those of another, in the same order. */
+export interface SchemaForeignKey {
+  name: string;
+  columns: string[];
+  target: TableName;
+  targetColumns: string[];
 }
 
 interface SchemaState {
@@ -38,30 +50,30 @@ const initialState: SchemaState = { connectionId: null, tables: null, error: nul
 export const fetchSchema = createAsyncThunk('schema/fetch', async (connectionId: string, api) => {
   try {
     const { tables } = await schemaClient.getSchema({ connectionId });
-    return tables.map((table): SchemaTable => {
-      const references = new Map<string, string>();
-      for (const key of table.foreignKeys) {
-        key.columns.forEach((column, i) =>
-          references.set(column, `${key.targetSchema}.${key.targetTable}.${key.targetColumns[i]}`),
-        );
-      }
-      return {
+    return tables.map(
+      (table): SchemaTable => ({
         id: table.id,
         schema: table.schema,
         name: table.name,
         kind: table.kind === TableKind.VIEW || table.kind === TableKind.MATERIALIZED_VIEW ? 'view' : 'table',
         comment: table.comment,
         engine: table.engine || undefined,
-        columns: table.columns.map(({ name, type, primaryKey, comment, seen }) => ({
+        columns: table.columns.map(({ name, type, nullable, primaryKey, comment, seen }) => ({
           name,
           type,
+          nullable,
           primaryKey,
           comment,
-          references: references.get(name) ?? null,
           ...(seen !== undefined && { seen }),
         })),
-      };
-    });
+        foreignKeys: table.foreignKeys.map(({ name, columns, targetSchema, targetTable, targetColumns }) => ({
+          name,
+          columns,
+          target: { schema: targetSchema, name: targetTable },
+          targetColumns,
+        })),
+      }),
+    );
   } catch (error) {
     return api.rejectWithValue(errorMessage(error));
   }

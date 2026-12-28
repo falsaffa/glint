@@ -74,10 +74,10 @@ test('Count in the query adds stages that count each value, keeping the columnâ€
 });
 
 test('suggests collections, fields, and stages where each goes', async () => {
-  const column = (name: string) => ({ name, type: 'string', primaryKey: false, comment: '', references: null });
+  const column = (name: string) => ({ name, type: 'string', nullable: true, primaryKey: false, comment: '' });
   const tables: SchemaTable[] = [
-    { id: '1', schema: 'shop', name: 'orders', kind: 'table', comment: '', columns: [column('created_at'), column('customer.city')] },
-    { id: '2', schema: 'shop', name: 'customers', kind: 'table', comment: '', columns: [column('name')] },
+    { id: '1', schema: 'shop', name: 'orders', kind: 'table', comment: '', columns: [column('created_at'), column('customer.city')], foreignKeys: [] },
+    { id: '2', schema: 'shop', name: 'customers', kind: 'table', comment: '', columns: [column('name')], foreignKeys: [] },
   ];
   const source = pipelineCompletions(tables);
   const suggested = async (doc: string) => {
