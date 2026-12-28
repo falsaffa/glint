@@ -155,11 +155,20 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
     params.set('view', next);
     return params;
   };
-  const onFollow = (table: TableName) => {
-    if (!matches.some((match) => fullName(match.table) === fullName(table))) {
+  /** Clears the search and the schemas if they leave a table out, so that it shows. */
+  const uncover = (table: string) => {
+    if (!matches.some((match) => fullName(match.table) === table)) {
       setText('');
       setSchemas([]);
     }
+  };
+  const follow = (from: string, to: string) => {
+    uncover(to);
+    // So that Back returns to the table with the reference.
+    if (from !== chosen) {
+      setSearch(withTable(from), { replace: true });
+    }
+    setSearch(withTable(to));
   };
 
   const readError = schema.connectionId === id ? schema.error : null;
@@ -245,6 +254,7 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
           wanted={wanted}
           chosen={chosen}
           onChoose={choose}
+          onFollow={follow}
         />
       )}
       {loaded && (loaded.length === 0 || view === 'tables') && (
@@ -266,7 +276,7 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
                 params.set('view', 'diagram');
                 return { search: params.toString() };
               }}
-              onFollow={onFollow}
+              onFollow={(table: TableName) => uncover(fullName(table))}
             />
           )}
         </ScrollArea>
@@ -284,6 +294,7 @@ function DiagramView({
   wanted,
   chosen,
   onChoose,
+  onFollow,
 }: {
   kind: Connection['kind'];
   /** Every table in the database. */
@@ -294,6 +305,7 @@ function DiagramView({
   wanted: string;
   chosen: string | null;
   onChoose: (table: string | null) => void;
+  onFollow: (from: string, to: string) => void;
 }) {
   // The same picture until there's another to draw, since choosing a table in it changes only how it looks.
   const drawing = useMemo(() => toDraw(tables, tables.length > mostDrawn ? chosen : null), [tables, chosen]);
@@ -334,7 +346,14 @@ function DiagramView({
       )}
       <Box flex={1} mih={0}>
         <Suspense fallback={<Loader size="sm" aria-label="Loading the diagram" />}>
-          <SchemaDiagram tables={drawing.tables} found={found} wanted={wanted} chosen={chosen} onChoose={onChoose} />
+          <SchemaDiagram
+            tables={drawing.tables}
+            found={found}
+            wanted={wanted}
+            chosen={chosen}
+            onChoose={onChoose}
+            onFollow={onFollow}
+          />
         </Suspense>
       </Box>
     </>

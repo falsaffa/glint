@@ -92,6 +92,23 @@
   height: 32px;
   padding-inline: 16px;
 }
+/* A foreign key, which leads to the table it refers to. */
+button.glint-diagram-row {
+  width: 100%;
+}
+button.glint-diagram-row:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+button.glint-diagram-row:hover .mantine-Highlight-root {
+  text-decoration: underline;
+}
+button.glint-diagram-row:focus-visible {
+  outline: 2px solid var(--glint-diagram-chosen);
+  outline-offset: -2px;
+}
+.glint-diagram .react-flow__edge {
+  cursor: pointer;
+}
 
 /* Far away, the names are larger, so they can still be read. */
 .glint-diagram[data-far] .glint-diagram-name > * {

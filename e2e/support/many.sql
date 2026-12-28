@@ -16,4 +16,6 @@ BEGIN
     EXECUTE format('CREATE TABLE archive.old_%s (id integer PRIMARY KEY, part_id integer REFERENCES shop.part_%s (id))',
       lpad(i::text, 2, '0'), lpad((i % 3 + 1)::text, 3, '0'));
   END LOOP;
+  -- One column in foreign keys to two tables.
+  ALTER TABLE archive.old_30 ADD FOREIGN KEY (part_id) REFERENCES archive.old_29 (id);
 END $$;

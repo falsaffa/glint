@@ -77,12 +77,25 @@ test('a schema opens only for those who can query its connection', async ({ requ
 const box = (page: Page, name: string) =>
   page.locator('.glint-diagram-table').filter({ has: page.getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')}(\\W|$)`) }) });
 
+/** What chooses it. Its foreign keys lead elsewhere, so a click in the middle of its box may too. */
+const nameOf = (page: Page, table: string) => box(page, table).locator('.glint-diagram-name');
+
 const lines = (page: Page) => page.locator('.react-flow__edge');
 
 async function expectAllInView(page: Page) {
   for (const name of ['customers', 'orders', 'order_items', 'products', 'refunds', 'best_sellers', 'support.tickets', 'support.canned_replies']) {
     await expect(box(page, name)).toBeInViewport({ ratio: 0.999 });
   }
+}
+
+/** Waits until the picture stops moving, so that places measured in it hold. */
+async function expectStill(page: Page) {
+  const where = () => page.locator('.react-flow__viewport').getAttribute('style');
+  await expect(async () => {
+    const before = await where();
+    await page.waitForTimeout(100);
+    expect(await where()).toBe(before);
+  }).toPass({ timeout: 5000 });
 }
 
 test('the diagram shows how tables connect, and finds a column in them', async ({ page, request }) => {
@@ -110,7 +123,7 @@ test('the diagram shows how tables connect, and finds a column in them', async (
   }
 
   // A click on it chooses it, and its connections stand out.
-  await box(page, 'orders').click();
+  await nameOf(page, 'orders').click();
   await expect(page).toHaveURL(/table=public\.orders/);
   await expect(box(page, 'customers')).toHaveAttribute('data-look', 'plain');
   await expect(box(page, 'products')).toHaveAttribute('data-look', 'faded');
@@ -132,6 +145,86 @@ test('the diagram shows how tables connect, and finds a column in them', async (
   await expect(page.getByRole('table', { name: 'Columns of refunds' }).locator('mark')).toHaveText('reas');
   await page.getByRole('link', { name: 'Show in diagram' }).click();
   await expect(box(page, 'refunds')).toHaveAttribute('data-look', 'chosen');
+});
+
+test('a foreign key in the diagram leads to the table it refers to, and Back returns', async ({ page, request }) => {
+  await page.goto(`/schema/${await relatedConnection(request, newName())}`);
+  await expectAllInView(page);
+  /** Whether a table is in the middle of the diagram, where a foreign key brings it. */
+  const expectInMiddle = (name: string) =>
+    expect(async () => {
+      const [area, table] = [(await page.locator('.glint-diagram').boundingBox())!, (await box(page, name).boundingBox())!];
+      expect(Math.abs(table.x + table.width / 2 - area.x - area.width / 2)).toBeLessThan(3);
+      expect(Math.abs(table.y + table.height / 2 - area.y - area.height / 2)).toBeLessThan(3);
+    }).toPass({ timeout: 5000 });
+
+  await box(page, 'refunds').getByRole('button', { name: /^order_id/ }).click();
+  await expect(box(page, 'order_items')).toHaveAttribute('data-look', 'chosen');
+  await expectInMiddle('order_items');
+  await box(page, 'order_items').getByRole('button', { name: /^product_id/ }).click();
+  await expect(box(page, 'products')).toHaveAttribute('data-look', 'chosen');
+  await expectInMiddle('products');
+  await page.goBack();
+  await expect(box(page, 'order_items')).toHaveAttribute('data-look', 'chosen');
+  await page.goBack();
+  await expect(box(page, 'refunds')).toHaveAttribute('data-look', 'chosen');
+
+  // From the keyboard, and to its own table.
+  await box(page, 'customers').getByRole('button', { name: /^referred_by/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'chosen');
+  await expectInMiddle('customers');
+
+  // Its line leads there too. A column that refers to nothing only chooses its table.
+  await page.getByRole('button', { name: 'Show everything' }).click();
+  await expectAllInView(page);
+  await expectStill(page);
+  const line = lines(page).filter({ hasText: 'support.tickets.customer_id' }).locator('.react-flow__edge-interaction');
+  const start = await line.evaluate((path: SVGPathElement) => {
+    const { x, y } = path.getPointAtLength(20).matrixTransform(path.getScreenCTM()!);
+    return { x, y };
+  });
+  const area = (await page.locator('.glint-diagram').boundingBox())!;
+  await page.mouse.click(area.x + 10, area.y + 10);
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'plain');
+  // Dragged, it moves the picture as the background does.
+  const left = (await box(page, 'customers').boundingBox())!.x;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 60, start.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await box(page, 'customers').boundingBox())!.x - left)).toBe(60);
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'plain');
+  // A click at the very moment a drag ends is part of the drag.
+  await expectStill(page);
+  await page.mouse.click(start.x + 60, start.y);
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'chosen');
+  await expectInMiddle('customers');
+  await page.getByRole('button', { name: 'Show everything' }).click();
+  await expectAllInView(page);
+  await box(page, 'refunds').getByText('reason').click();
+  await expect(box(page, 'refunds')).toHaveAttribute('data-look', 'chosen');
+
+  // A table that the chosen schemas leave out comes back.
+  await page.getByRole('combobox', { name: 'Only these schemas' }).click();
+  await page.getByRole('option', { name: 'support' }).click();
+  await expect(page.locator('.glint-diagram-table')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await box(page, 'support.tickets').getByRole('button', { name: /^customer_id/ }).click();
+  await expect(box(page, 'customers')).toHaveAttribute('data-look', 'chosen');
+  await expect(page.locator('.glint-diagram-table')).toHaveCount(8);
+});
+
+test('a column in foreign keys to two tables asks which to go to', async ({ page, request }) => {
+  await page.goto(`/schema/${await relatedConnection(request, newName(), largeDatabase)}?table=archive.old_30`);
+  await box(page, 'archive.old_30').getByRole('button', { name: /^part_id/ }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['shop.part_001', 'archive.old_29']);
+  await expect(box(page, 'archive.old_30')).toHaveAttribute('data-look', 'chosen');
+  await page.getByRole('menuitem', { name: 'archive.old_29' }).click();
+  await expect(box(page, 'archive.old_29')).toHaveAttribute('data-look', 'chosen');
+  await expect(page.getByText(/^archive\.old_29 and what it connects to/)).toBeVisible();
+  await page.goBack();
+  await expect(box(page, 'archive.old_30')).toHaveAttribute('data-look', 'chosen');
 });
 
 test('the diagram works from the keyboard, and brings what’s reached into view', async ({ page, request }) => {
@@ -164,7 +257,7 @@ test('a database with too many tables is explored from one of them, or a schema'
   await expect(box(page, 'shop.part_001')).toBeVisible();
   const around = await page.locator('.glint-diagram-table').count();
   // Another goes on to its own connections.
-  await box(page, 'shop.part_001').click();
+  await nameOf(page, 'shop.part_001').click();
   await expect(page.getByText(/^shop\.part_001 and what it connects to/)).toBeVisible();
   await expect(box(page, 'shop.part_003')).toBeVisible();
   expect(around).toBeLessThan(30);
@@ -204,7 +297,7 @@ test('the diagram works by touch', async ({ browser, problems, request }) => {
 
   await page.getByRole('button', { name: 'Show everything' }).tap();
   await expectAllInView(page);
-  await box(page, 'orders').tap();
+  await nameOf(page, 'orders').tap();
   await expect(box(page, 'orders')).toHaveAttribute('data-look', 'chosen');
   await context.close();
 });

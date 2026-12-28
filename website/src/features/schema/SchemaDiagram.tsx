@@ -1,4 +1,15 @@
-import { ActionIcon, Box, Highlight, Paper, Text, Tooltip, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import {
+  ActionIcon,
+  Box,
+  Highlight,
+  Menu,
+  Paper,
+  Text,
+  Tooltip,
+  UnstyledButton,
+  useComputedColorScheme,
+  VisuallyHidden,
+} from '@mantine/core';
 import { useHotkeys, useReducedMotion } from '@mantine/hooks';
 import {
   BaseEdge,
@@ -34,6 +45,8 @@ interface Props {
   /** The whole name of the chosen table, whose connections stand out. */
   chosen: string | null;
   onChoose: (table: string | null) => void;
+  /** Goes from one table to another that it refers to, which may not be drawn. */
+  onFollow: (from: string, to: string) => void;
 }
 
 /** At this zoom and below, a table's columns are too small to read, so its name is larger, and going to it moves closer. */
@@ -55,7 +68,7 @@ export default function SchemaDiagram(props: Props) {
   );
 }
 
-function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
+function Diagram({ tables, found, wanted, chosen, onChoose, onFollow }: Props) {
   const flow = useReactFlow<BoxNode | HeadingNode, LineEdge>();
   const still = useReducedMotion();
   const colorScheme = useComputedColorScheme('light');
@@ -162,6 +175,27 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
     [flow, width, height],
   );
 
+  /** Brings a table to the middle, close enough to read. */
+  const goTo = useCallback(
+    (name: string, duration: number) => {
+      const place = at.get(name)!;
+      const height = Math.min(boxHeight(drawn.get(name)!.columns.length), 420);
+      void flow.setCenter(place.x + boxWidth / 2, place.y + height / 2, { zoom: Math.max(flow.getViewport().zoom, 0.85), duration });
+    },
+    [flow, at, drawn],
+  );
+
+  /** The table that a foreign key is leading to, until it's there. */
+  const leading = useRef<string | null>(null);
+  const follow = (from: string, to: string) => {
+    if (to === focus) {
+      goTo(to, duration);
+    } else {
+      leading.current = to;
+      onFollow(from, to);
+    }
+  };
+
   // Everything in view, to start with and whenever other tables are drawn.
   const placed = useRef<typeof at | null>(null);
   useEffect(() => {
@@ -180,11 +214,13 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
     const area = frame.current!.getBoundingClientRect();
     const [left, top] = [place.x * zoom + x, place.y * zoom + y];
     const inView = left >= 0 && top >= 0 && left + boxWidth * zoom <= area.width && top + height * zoom <= area.height;
+    const led = leading.current === focus;
+    leading.current = null;
     // One clicked on is in view already, so the picture stays where it is.
-    if (first || !inView || zoom <= far) {
-      void flow.setCenter(place.x + boxWidth / 2, place.y + height / 2, { zoom: Math.max(zoom, 0.85), duration: first ? 0 : duration });
+    if (first || led || !inView || zoom <= far) {
+      goTo(focus!, first ? 0 : duration);
     }
-  }, [flow, at, drawn, focus, duration, showAll]);
+  }, [flow, at, drawn, focus, duration, showAll, goTo]);
 
   // From anywhere on the page, since clicking a box doesn't give it the keyboard.
   useHotkeys([['Escape', () => focus && onChoose(null), { preventDefault: false }]]);
@@ -194,7 +230,8 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
     const name = event.target.closest<HTMLElement>('[data-table]')?.dataset.table;
     const place = name && event.target.matches(':focus-visible') ? at.get(name) : undefined;
     if (place) {
-      void flow.setCenter(place.x + boxWidth / 2, place.y + 60, { zoom: Math.max(flow.getViewport().zoom, 0.85), duration });
+      const row = event.target instanceof HTMLElement ? event.target.offsetTop : 0;
+      void flow.setCenter(place.x + boxWidth / 2, place.y + row + 60, { zoom: Math.max(flow.getViewport().zoom, 0.85), duration });
     }
   };
 
@@ -215,13 +252,24 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         className={colorScheme}
-        onNodeClick={(_, node) => node.type === 'table' && onChoose(node.id === focus ? null : node.id)}
+        onNodeClick={(event, node) => {
+          const clicked = event.target as Element;
+          const to = clicked.closest<HTMLElement>('[data-to]')?.dataset.to;
+          if (to) {
+            follow(node.id, to);
+          } else if (node.type === 'table' && !clicked.closest('[aria-haspopup]')) {
+            onChoose(node.id === focus ? null : node.id);
+          }
+        }}
+        onEdgeClick={(_, edge) => follow(edge.source, edge.target)}
         onPaneClick={() => onChoose(null)}
         onMove={(_, viewport) => zoomed(viewport)}
         minZoom={minZoom}
         maxZoom={1.75}
         panOnScroll
         zoomOnDoubleClick={false}
+        // Lines can be clicked, and React Flow would otherwise not move the picture from one.
+        noPanClassName=""
         // Only for looking.
         nodesDraggable={false}
         nodesConnectable={false}
@@ -355,11 +403,12 @@ function ColumnRow({
   wanted: string;
   joined: boolean;
 }) {
-  const refers = referencesOf(table, column.name).length > 0;
+  const refersTo = [...new Map(referencesOf(table, column.name).map((reference) => [fullName(reference.table), reference.table]))];
+  const refers = refersTo.length > 0;
   // The type too, since a long one is cut short.
   const about = [`${column.name}: ${column.type}`, column.comment, column.primaryKey && (table.engine ? clickHouseKey : 'Primary key')].filter(Boolean);
-  return (
-    <div className="glint-diagram-row" title={about.join('\n')}>
+  const inside = (
+    <>
       {joined &&
         (['left', 'right'] as const).flatMap((side) =>
           (['source', 'target'] as const).map((type) => (
@@ -381,7 +430,42 @@ function ColumnRow({
       <Text component="span" size="xs" c="dimmed" truncate flex="0 1000 auto" miw={48} ta="right">
         {column.type}
       </Text>
-    </div>
+    </>
+  );
+  if (!refers) {
+    return (
+      <div className="glint-diagram-row" title={about.join('\n')}>
+        {inside}
+      </div>
+    );
+  }
+  const names = refersTo.map(([, target]) => shortName(target));
+  // The diagram follows what's clicked with a data-to.
+  const button = (to?: string) => (
+    <UnstyledButton
+      className="glint-diagram-row"
+      data-to={to}
+      aria-label={`${column.name}, ${column.type}, go to ${names.join(' or ')}`}
+      title={[...about, `Go to ${names.join(' or ')}`].join('\n')}
+    >
+      {inside}
+    </UnstyledButton>
+  );
+  if (refersTo.length === 1) {
+    return button(refersTo[0]![0]);
+  }
+  // Seldom, a column is in foreign keys to several tables, so it asks which.
+  return (
+    <Menu position="bottom-start">
+      <Menu.Target>{button()}</Menu.Target>
+      <Menu.Dropdown>
+        {refersTo.map(([to, target]) => (
+          <Menu.Item key={to} data-to={to}>
+            {shortName(target)}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 

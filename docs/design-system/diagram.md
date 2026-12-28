@@ -26,6 +26,7 @@ A database's tables are boxes, joined by lines where one refers to another. The 
 - **Lines never cross a table.** They go up and down between columns of tables, and pass a column above, below, or between its tables.
 - **Violet is for what's chosen,** as [color](color.md) has it. Lines don't get colors of their own, which would seem to mean something.
 - **It says what it leaves out,** such as foreign keys that lead to tables in other schemas.
+- **A foreign key leads to the table it refers to,** from its row or its line, and Back returns. Its name is underlined when hovered, as a link's is.
 - **Boxes [lift](lift.md)** when hovered, as anything that can be clicked does.
 
 ## In the code
