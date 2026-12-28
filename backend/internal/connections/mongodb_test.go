@@ -1,0 +1,153 @@
+package connections_test
+
+import (
+	"log/slog"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	glintv1 "github.com/falsaffa/glint/backend/gen/glint/v1"
+	"github.com/falsaffa/glint/backend/internal/testdb"
+)
+
+// newMongo is newFixture with an input for a database on the newest test
+// MongoDB, with a collection of orders, read by a user that can only read.
+func newMongo(t *testing.T) (*fixture, *testdb.Mongo) {
+	t.Helper()
+	f, m := newFixture(t), testdb.NewMongos(t)[1]
+	_, err := m.DB().Collection("orders").InsertMany(t.Context(), []any{
+		bson.D{{Key: "status", Value: "paid"}, {Key: "total", Value: int32(120)}},
+		bson.D{{Key: "status", Value: "refunded"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.input = &glintv1.ConnectionInput{
+		Name: "Shop", Kind: glintv1.ConnectionKind_CONNECTION_KIND_MONGODB,
+		Mongodb: &glintv1.MongoInput{
+			Address: m.Address, Username: m.User("read"), Password: testdb.MongoPassword,
+			Database: m.Database, AuthDatabase: m.Database, Tls: glintv1.MongoTls_MONGO_TLS_OFF,
+		},
+	}
+	return f, m
+}
+
+func TestMongoDBConnection(t *testing.T) {
+	f, m := newMongo(t)
+	tested, err := f.TestConnection(admin(t), connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
+	if err != nil || tested.Msg.CanWrite || tested.Msg.SeesNothing {
+		t.Fatalf("test: %v, %v", tested, err)
+	}
+	id := f.create(t)
+	conn := f.settle(t, id)
+	want := &glintv1.MongoDetails{
+		Address: m.Address, Username: f.input.Mongodb.Username, Database: m.Database, AuthDatabase: m.Database,
+		Tls: glintv1.MongoTls_MONGO_TLS_OFF, ReadFrom: glintv1.MongoReadFrom_MONGO_READ_FROM_SECONDARY_PREFERRED,
+	}
+	if conn.Kind != glintv1.ConnectionKind_CONNECTION_KIND_MONGODB || !proto.Equal(conn.Mongodb, want) ||
+		conn.QueriesAtOnce != 8 || conn.SyncError != "" || conn.Host != "" {
+		t.Errorf("got %v", conn)
+	}
+	schema, tables := f.schema(t, id)
+	if want := m.Database + ".orders(_id objectId, status string, total int)"; schema != want {
+		t.Errorf("got %s", schema)
+	}
+	if len(tables) == 1 {
+		table := tables[0]
+		if table.Kind != glintv1.TableKind_TABLE_KIND_COLLECTION || !table.Columns[0].PrimaryKey {
+			t.Errorf("got %v", table)
+		}
+		if total := table.Columns[2]; total.GetSeen() != 0.5 || !total.Nullable {
+			t.Errorf("total is in half the documents: %v", total)
+		}
+	}
+	// Querying comes in its own step, and says so.
+	if _, queryErr := f.query(t, id, `{"collection": "orders", "pipeline": []}`); queryErr == nil || !strings.Contains(queryErr.Message, "can't run queries on MongoDB yet") {
+		t.Errorf("got %v", queryErr)
+	}
+}
+
+func TestAMongoDBWriterIsWarnedAbout(t *testing.T) {
+	f, m := newMongo(t)
+	f.input.Mongodb.Username = m.User("readWrite")
+	tested, err := f.TestConnection(admin(t), connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
+	if err != nil || !tested.Msg.CanWrite {
+		t.Errorf("got %v, %v", tested, err)
+	}
+}
+
+func TestEditingMongoDB(t *testing.T) {
+	f, m := newMongo(t)
+	id := f.create(t)
+	f.settle(t, id)
+	update := func(change func(*glintv1.ConnectionInput)) error {
+		in := proto.Clone(f.input).(*glintv1.ConnectionInput)
+		in.Mongodb.Password = ""
+		change(in)
+		_, err := f.UpdateConnection(admin(t), connect.NewRequest(&glintv1.UpdateConnectionRequest{Id: id, Input: in}))
+		return err
+	}
+	// The stored password is kept.
+	if err := update(func(in *glintv1.ConnectionInput) { in.Name, in.QueriesAtOnce = "Renamed", 3 }); err != nil {
+		t.Fatal(err)
+	}
+	if conn := f.settle(t, id); conn.Name != "Renamed" || conn.QueriesAtOnce != 3 || conn.SyncError != "" {
+		t.Errorf("got %v", conn)
+	}
+	for name, c := range map[string]struct {
+		change func(*glintv1.ConnectionInput)
+		want   string
+	}{
+		"another address":      {func(in *glintv1.ConnectionInput) { in.Mongodb.Address = "127.0.0.1:27150" }, "password again"},
+		"another replica set":  {func(in *glintv1.ConnectionInput) { in.Mongodb.ReplicaSet = "rs1" }, "password again"},
+		"TLS turned on":        {func(in *glintv1.ConnectionInput) { in.Mongodb.Tls = glintv1.MongoTls_MONGO_TLS_REQUIRE }, "password again"},
+		"another kind":         {func(in *glintv1.ConnectionInput) { in.Kind = glintv1.ConnectionKind_CONNECTION_KIND_POSTGRES }, "kind can't change"},
+		"a path in an address": {func(in *glintv1.ConnectionInput) { in.Mongodb.Address = m.Address + "/shop" }, "host and port"},
+		"SRV without checking": {func(in *glintv1.ConnectionInput) {
+			in.Mongodb.Address, in.Mongodb.Tls = "mongodb+srv://cluster0.example.invalid", glintv1.MongoTls_MONGO_TLS_REQUIRE
+		}, "Choose Verify"},
+		"no database":       {func(in *glintv1.ConnectionInput) { in.Mongodb.Database = "" }, "database"},
+		"a database's path": {func(in *glintv1.ConnectionInput) { in.Mongodb.Database = "shop/../admin" }, "only the database's name"},
+		"too many at once":  {func(in *glintv1.ConnectionInput) { in.QueriesAtOnce = 101 }, "between 1 and 100"},
+	} {
+		if err := update(c.change); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", name, err, c.want)
+		}
+	}
+}
+
+func TestMongoDBPasswordStaysSecret(t *testing.T) {
+	var logs lockedBuffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(previous)
+
+	f, _ := newMongo(t)
+	id := f.create(t)
+	conn := f.settle(t, id)
+	f.input.Mongodb.Password = "wrong-" + testdb.MongoPassword[:4]
+	_, _ = f.TestConnection(admin(t), connect.NewRequest(&glintv1.TestConnectionRequest{Input: f.input}))
+
+	var stored, changes string
+	if err := f.glint.QueryRow(t.Context(), `SELECT c::text || encode(secret_encrypted, 'escape') FROM connections c`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.glint.QueryRow(t.Context(), `SELECT string_agg(changes::text, ' ') FROM audit_events WHERE action = 'connection_created'`).Scan(&changes); err != nil {
+		t.Fatal(err)
+	}
+	response, _ := protojson.Marshal(conn)
+	for where, text := range map[string]string{"database": stored, "response": string(response), "logs": logs.String(), "audit log": changes} {
+		if strings.Contains(text, testdb.MongoPassword) {
+			t.Errorf("the password is in the %s", where)
+		}
+	}
+	for _, setting := range []string{"Address", "Sign-in database", "Read from", "A secondary when there is one", "TLS"} {
+		if !strings.Contains(changes, setting) {
+			t.Errorf("the audit log doesn't name %q: %s", setting, changes)
+		}
+	}
+}

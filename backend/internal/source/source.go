@@ -153,7 +153,7 @@ type TableName struct {
 
 type Table struct {
 	TableName
-	// Kind is table, view, materialized_view, or foreign_table.
+	// Kind is table, view, materialized_view, foreign_table, collection, or time_series.
 	Kind    string
 	Comment string
 	// Engine is how a ClickHouse table stores its rows. Other databases have none.
@@ -170,6 +170,9 @@ type Column struct {
 	// rows can share one.
 	PrimaryKeyPosition *int32
 	Comment            string
+	// Seen is the share of sampled documents that have the field, from 0 to 1,
+	// for a database whose columns come from its rows. Nil for the others.
+	Seen *float64
 }
 
 type ForeignKey struct {

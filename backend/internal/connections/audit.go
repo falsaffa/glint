@@ -12,6 +12,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/access"
 	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/source"
+	"github.com/falsaffa/glint/backend/internal/source/mongodb"
 )
 
 func target(id, name string) audit.Target {
@@ -48,8 +49,21 @@ func settingsOf(d Details, r row) []audit.Change {
 			{What: "Project", After: text(r.project)}, {What: "Service account", After: text(r.serviceAccount)},
 			{What: "Most a query can read", After: most},
 		}...)
+	case KindMongoDB:
+		out = append(out, []audit.Change{
+			{What: "Address", After: text(r.host)}, {What: "Username", After: text(r.username)},
+			{What: "Database", After: text(r.database)}, {What: "Sign-in database", After: text(r.authDatabase)},
+			{What: "Replica set", After: text(r.replicaSet)}, {What: "TLS", After: mongoWords[text(r.tlsMode)]},
+			{What: "Read from", After: mongoWords[text(r.readFrom)]}, {What: "Queries at once", After: strconv.Itoa(*r.maxQueries)},
+		}...)
 	}
 	return append(out, audit.Change{What: "Time zone", After: d.TimeZone})
+}
+
+// mongoWords are MongoDB's settings as the form names them.
+var mongoWords = map[string]string{
+	string(mongodb.TLSVerify): "Verify", string(mongodb.TLSRequire): "Require", string(mongodb.TLSOff): "Off",
+	string(mongodb.ReadSecondary): "A secondary when there is one", string(mongodb.ReadPrimary): "The primary",
 }
 
 // changed compares two lists from settingsOf for the same kind.

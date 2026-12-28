@@ -111,7 +111,7 @@ test('suggests ClickHouse’s tables and functions as it needs them written', as
     { id: '2', schema: 'web', name: 'visits', kind: 'table', comment: '', columns: [] },
   ];
   const language = languageOf({ kind: 'clickhouse', database: 'shop' });
-  const { editor } = language;
+  const { editor } = languages.clickhouse;
   const offered = async (source: CompletionSource, doc: string) => {
     const context = new CompletionContext(EditorState.create({ doc, extensions: editor.extension }), doc.length, true);
     const result = (await source(context)) as CompletionResult | null;

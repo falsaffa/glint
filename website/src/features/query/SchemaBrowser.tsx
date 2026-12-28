@@ -221,6 +221,16 @@ function ColumnRow({
           → {column.references}
         </Text>
       )}
+      {column.seen !== undefined && Math.round(column.seen * 100) < 100 && (
+        <Text size="xs" c="dimmed" truncate pl={19}>
+          In {seenShare(column.seen)} of sampled documents
+        </Text>
+      )}
     </Box>
   );
+}
+
+/** A share of documents, where a field in a few is never said to be in none. */
+function seenShare(seen: number): string {
+  return seen > 0 && seen < 0.01 ? 'under 1%' : `${Math.round(seen * 100)}%`;
 }

@@ -5,7 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync } from 'node:fs';
 
 import { startProvider } from './provider.ts';
-import { bigQueryPort, glintBinary, glintEnvironment, imageBucket } from './settings.ts';
+import { bigQueryPort, glintBinary, glintEnvironment, imageBucket, sampleMongo } from './settings.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 
@@ -22,6 +22,35 @@ function newClickHouse() {
     'docker',
     ['compose', '--profile', 'test', 'exec', '-T', 'clickhouse-24-8', 'clickhouse-client', '--user=glint', '--password=test', '--multiquery'],
     { cwd: root, input: readFileSync(new URL('clickhouse.sql', import.meta.url)), stdio: ['pipe', 'inherit', 'inherit'] },
+  );
+}
+
+/** Makes the sample MongoDB database again, with a user that can only read it. */
+function newMongo() {
+  const { database, username, password } = sampleMongo;
+  const script = `
+const shop = db.getSiblingDB(${JSON.stringify(database)});
+shop.dropDatabase();
+if (db.getSiblingDB('admin').getUser(${JSON.stringify(username)})) {
+  db.getSiblingDB('admin').dropUser(${JSON.stringify(username)});
+}
+db.getSiblingDB('admin').createUser({ user: ${JSON.stringify(username)}, pwd: ${JSON.stringify(password)}, roles: [{ role: 'read', db: ${JSON.stringify(database)} }] });
+// Two in five orders have a coupon, so the schema says how often it's seen.
+shop.orders.insertMany(Array.from({ length: 50 }, (_, i) => ({
+  number: i + 1,
+  status: ['paid', 'shipped', 'refunded'][i % 3],
+  total: NumberDecimal(String(10 + i)),
+  placed_at: new Date(Date.UTC(2026, i % 12, 1 + (i % 28))),
+  customer: { name: 'Customer ' + (i % 7), city: ['Lisbon', 'Osaka', 'Lagos'][i % 3] },
+  items: [{ sku: 'A' + (i % 5), quantity: 1 + (i % 3) }],
+  ...(i % 5 < 2 ? { coupon: 'SAVE' + (i % 4) } : {}),
+})));
+shop.customers.insertMany(Array.from({ length: 7 }, (_, i) => ({ name: 'Customer ' + i, since: new Date(Date.UTC(2025, i, 1)) })));
+`;
+  execFileSync(
+    'docker',
+    ['compose', '--profile', 'test', 'exec', '-T', sampleMongo.service, 'mongosh', '--port', String(sampleMongo.port), '-u', 'glint', '-p', 'test', '--quiet'],
+    { cwd: root, input: script, stdio: ['pipe', 'ignore', 'inherit'] },
   );
 }
 
@@ -55,6 +84,7 @@ newDatabase('source-oldest', 'glint_e2e_source');
 const sample = new URL(process.env.E2E_SAMPLE ?? 'sample.sql', import.meta.url);
 psql('source-oldest', 'glint_e2e_source', readFileSync(sample, 'utf8'));
 newClickHouse();
+newMongo();
 
 // Kept out of the test results, and shown if Glint stops by itself.
 const state = new URL('../.state/', import.meta.url).pathname;

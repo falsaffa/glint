@@ -1,4 +1,5 @@
 import type { Completion } from '@codemirror/autocomplete';
+import { json } from '@codemirror/lang-json';
 import { sql, type SQLNamespace } from '@codemirror/lang-sql';
 import { EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
@@ -34,12 +35,14 @@ export function suggestions(tables: SchemaTable[], language: Language): SQLNames
 
 function languageExtensions(tables: SchemaTable[], language: Language) {
   return [
-    sql({
-      dialect: language.editor,
-      schema: suggestions(tables, language),
-      defaultSchema: language.defaultSchema,
-      keywordCompletion: language.completion,
-    }),
+    language.editor
+      ? sql({
+          dialect: language.editor,
+          schema: suggestions(tables, language),
+          defaultSchema: language.defaultSchema,
+          keywordCompletion: language.completion,
+        })
+      : json(),
     // Ahead of the editor's own keys, as the browser may use this one too.
     Prec.highest(keymap.of([{ key: 'Mod-Shift-f', run: (view) => format(view, language) }])),
   ];

@@ -40,6 +40,50 @@ services:
     tmpfs: ["/var/lib/postgresql/data"]
     healthcheck: *postgres-healthcheck
 
+  # Stand in for a customer's MongoDB, on the oldest supported version and the
+  # newest. Each is a replica set of one, as Atlas and production are, so that
+  # sessions and Read from work. It listens on the same port inside and out, so
+  # that the driver finds it by the name the set gives it. Only throwaway data,
+  # so the password isn't a secret. Their names have the version, since every
+  # clone of Glint on a computer shares them.
+  mongodb-5-0:
+    image: mongo:5.0
+    profiles: [test]
+    entrypoint: &mongodb-entrypoint
+      - sh
+      - -c
+      # Signing in to a replica set needs a key between its members, though there's only one.
+      - >-
+        head -c 756 /dev/urandom | base64 > /tmp/keyfile && chmod 400 /tmp/keyfile && chown mongodb /tmp/keyfile &&
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /tmp/keyfile --bind_ip_all --port $$PORT
+    environment: &mongodb-environment
+      MONGO_INITDB_ROOT_USERNAME: glint
+      MONGO_INITDB_ROOT_PASSWORD: test
+      PORT: 27150
+    ports: ["127.0.0.1:27150:27150"]
+    tmpfs: ["/data/db", "/data/configdb"]
+    healthcheck: &mongodb-healthcheck
+      # Starts the set the first time, and is healthy once its one member takes writes.
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --port $$PORT -u glint -p test --quiet --eval
+          "try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: '127.0.0.1:' + process.env.PORT}]}) }
+          quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 1s
+      retries: 60
+
+  mongodb-9-0:
+    image: mongo:9.0
+    profiles: [test]
+    entrypoint: *mongodb-entrypoint
+    environment:
+      <<: *mongodb-environment
+      PORT: 27190
+    ports: ["127.0.0.1:27190:27190"]
+    tmpfs: ["/data/db", "/data/configdb"]
+    healthcheck: *mongodb-healthcheck
+
   # The image bucket, as an organization's S3-compatible service would be. Only
   # the website at the same port as `make dev`'s may send it files.
   images:

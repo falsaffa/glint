@@ -11,6 +11,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
+	"github.com/falsaffa/glint/backend/internal/source/mongodb"
 )
 
 // A language is how a kind of connection is queried. Only this file asks which
@@ -53,6 +54,8 @@ func (c Connection) language() language {
 		return googleSQL{cfg: cfg}
 	case clickhouse.Config:
 		return clickHouseSQL{cfg: cfg}
+	case mongodb.Config:
+		return mongoPipeline{}
 	}
 	return postgresSQL{}
 }
@@ -209,6 +212,43 @@ func (clickHouseSQL) alsoNamed(filters.Table) []filters.Table { return nil }
 
 // home is the connection's database.
 func (c clickHouseSQL) home() string { return c.cfg.Database }
+
+// mongoPipeline is MongoDB's aggregation pipelines, written as JSON. Glint
+// doesn't read them yet, so it finds no filters or segments in them.
+type mongoPipeline struct{}
+
+// errNotYet is why a MongoDB query has no filters or segments for now.
+var errNotYet = &filters.Error{Message: "Filters and segments aren't available for MongoDB yet."}
+
+func (mongoPipeline) word() string { return "query" }
+
+func (mongoPipeline) find(string, filters.Tables) filters.Result {
+	return filters.Result{Unreadable: errNotYet.Error()}
+}
+
+func (mongoPipeline) read(string, filters.Tables) (filters.Reading, bool) {
+	return filters.Reading{}, false
+}
+
+func (mongoPipeline) readCondition(filters.Table, string, filters.Tables) (filters.Condition, error) {
+	return filters.Condition{}, errNotYet
+}
+
+func (mongoPipeline) apply(context.Context, string, filters.Tables, []filters.Value, time.Time, *time.Location, asker) (filters.Applied, error) {
+	return filters.Applied{}, errNotYet
+}
+
+func (mongoPipeline) valuesQuery(filters.Source, int) (string, time.Duration) { return "", 0 }
+
+func (mongoPipeline) checkCondition(context.Context, filters.Table, string, func(string) error) error {
+	return errNotYet
+}
+
+func (mongoPipeline) countQuery(filters.Table, string, string) string { return "" }
+
+func (mongoPipeline) alsoNamed(filters.Table) []filters.Table { return nil }
+
+func (mongoPipeline) home() string { return "" }
 
 // conditionSQL selects nothing from a table, where a condition holds.
 func conditionSQL(dialect filters.Dialect, table filters.Table, condition string) string {

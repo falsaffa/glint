@@ -80,6 +80,7 @@ func saveColumns(ctx context.Context, tx pgx.Tx, connectionID string, tables []s
 		nullable                        []bool
 		positions                       []int32
 		keyPositions                    []*int32
+		seen                            []*float64
 	)
 	for _, t := range tables {
 		for _, c := range t.Columns {
@@ -90,6 +91,7 @@ func saveColumns(ctx context.Context, tx pgx.Tx, connectionID string, tables []s
 			positions = append(positions, c.Position)
 			keyPositions = append(keyPositions, c.PrimaryKeyPosition)
 			comments = append(comments, c.Comment)
+			seen = append(seen, c.Seen)
 		}
 	}
 	// Marking everything as removed first leaves only the missing ones marked.
@@ -103,12 +105,13 @@ func saveColumns(ctx context.Context, tx pgx.Tx, connectionID string, tables []s
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO source_columns (table_id, name, data_type, nullable, position, primary_key_position, comment)
-		SELECT * FROM unnest($1::uuid[], $2::text[], $3::text[], $4::boolean[], $5::integer[], $6::integer[], $7::text[])
+		INSERT INTO source_columns (table_id, name, data_type, nullable, position, primary_key_position, comment, seen)
+		SELECT * FROM unnest($1::uuid[], $2::text[], $3::text[], $4::boolean[], $5::integer[], $6::integer[], $7::text[], $8::real[])
 		ON CONFLICT (table_id, name) DO UPDATE
 		SET data_type = excluded.data_type, nullable = excluded.nullable, position = excluded.position,
-			primary_key_position = excluded.primary_key_position, comment = excluded.comment, removed_at = NULL`,
-		tableID, names, types, nullable, positions, keyPositions, comments)
+			primary_key_position = excluded.primary_key_position, comment = excluded.comment, seen = excluded.seen,
+			removed_at = NULL`,
+		tableID, names, types, nullable, positions, keyPositions, comments, seen)
 	return err
 }
 
@@ -170,7 +173,7 @@ func (s *Store) Schema(ctx context.Context, connectionID string) ([]StoredTable,
 		}
 
 		rows, err = tx.Query(ctx, `
-			SELECT c.table_id, c.name, c.data_type, c.nullable, c.position, c.primary_key_position, c.comment
+			SELECT c.table_id, c.name, c.data_type, c.nullable, c.position, c.primary_key_position, c.comment, c.seen
 			FROM source_columns c
 			JOIN source_tables t ON t.id = c.table_id
 			WHERE t.connection_id = $1 AND t.removed_at IS NULL AND c.removed_at IS NULL
@@ -183,7 +186,7 @@ func (s *Store) Schema(ctx context.Context, connectionID string) ([]StoredTable,
 				tableID string
 				c       source.Column
 			)
-			if err := rows.Scan(&tableID, &c.Name, &c.Type, &c.Nullable, &c.Position, &c.PrimaryKeyPosition, &c.Comment); err != nil {
+			if err := rows.Scan(&tableID, &c.Name, &c.Type, &c.Nullable, &c.Position, &c.PrimaryKeyPosition, &c.Comment, &c.Seen); err != nil {
 				return err
 			}
 			table := &tables[index[tableID]]

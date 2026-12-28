@@ -24,6 +24,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
+	"github.com/falsaffa/glint/backend/internal/source/mongodb"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -61,6 +62,30 @@ var tableKinds = map[string]glintv1.TableKind{
 	"view":              glintv1.TableKind_TABLE_KIND_VIEW,
 	"materialized_view": glintv1.TableKind_TABLE_KIND_MATERIALIZED_VIEW,
 	"foreign_table":     glintv1.TableKind_TABLE_KIND_FOREIGN_TABLE,
+	"collection":        glintv1.TableKind_TABLE_KIND_COLLECTION,
+	"time_series":       glintv1.TableKind_TABLE_KIND_TIME_SERIES,
+}
+
+var mongoTLS = map[glintv1.MongoTls]mongodb.TLS{
+	glintv1.MongoTls_MONGO_TLS_VERIFY:  mongodb.TLSVerify,
+	glintv1.MongoTls_MONGO_TLS_REQUIRE: mongodb.TLSRequire,
+	glintv1.MongoTls_MONGO_TLS_OFF:     mongodb.TLSOff,
+}
+
+var mongoReadFrom = map[glintv1.MongoReadFrom]mongodb.ReadFrom{
+	glintv1.MongoReadFrom_MONGO_READ_FROM_SECONDARY_PREFERRED: mongodb.ReadSecondary,
+	glintv1.MongoReadFrom_MONGO_READ_FROM_PRIMARY:             mongodb.ReadPrimary,
+}
+
+// keyOf finds the key that a map has a value under.
+func keyOf[K comparable, V comparable](m map[K]V, value V) K {
+	var none K
+	for k, v := range m {
+		if v == value {
+			return k
+		}
+	}
+	return none
 }
 
 func sslModeOf(stored string) glintv1.SslMode {
@@ -88,6 +113,13 @@ func toProto(c Connection) *glintv1.Connection {
 	case bigquery.Config:
 		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_BIGQUERY
 		out.Bigquery = &glintv1.BigQueryDetails{Project: cfg.Project, ServiceAccount: c.ServiceAccount, MaxQueryBytes: cfg.MaxBytes}
+	case mongodb.Config:
+		out.Kind = glintv1.ConnectionKind_CONNECTION_KIND_MONGODB
+		out.QueriesAtOnce = uint32(cfg.MaxQueries)
+		out.Mongodb = &glintv1.MongoDetails{
+			Address: cfg.Address, Username: cfg.Username, Database: cfg.Database, AuthDatabase: cfg.AuthDatabase,
+			Tls: keyOf(mongoTLS, cfg.TLS), ReadFrom: keyOf(mongoReadFrom, cfg.ReadFrom), ReplicaSet: cfg.ReplicaSet,
+		}
 	}
 	if c.SyncedAt != nil {
 		out.SyncedAt = timestamppb.New(*c.SyncedAt)
@@ -180,13 +212,19 @@ func (s *Service) resolve(ctx context.Context, id string, in *glintv1.Connection
 			return d, nil, errKindChanged
 		}
 		src, err = resolveClickHouse(in, old)
+	case glintv1.ConnectionKind_CONNECTION_KIND_MONGODB:
+		old, same := stored.(mongodb.Config)
+		if stored != nil && !same {
+			return d, nil, errKindChanged
+		}
+		src, err = resolveMongo(in.GetMongodb(), int(in.GetQueriesAtOnce()), old)
 	default:
-		err = invalid("Choose Postgres, BigQuery, or ClickHouse.")
+		err = invalid("Choose Postgres, BigQuery, ClickHouse, or MongoDB.")
 	}
 	return d, src, err
 }
 
-var errKindChanged = invalid("A connection's kind can't change, because its charts' SQL is written for it. Add another connection instead.")
+var errKindChanged = invalid("A connection's kind can't change, because its charts' queries are written for it. Add another connection instead.")
 
 const (
 	// defaultMaxQueries is about right for a server with 4 cores.
@@ -274,6 +312,60 @@ func password(in *glintv1.ConnectionInput, stored string, moved bool) (string, e
 		return "", invalid("Enter the password again, because the host, port, or SSL mode changed.")
 	}
 	return stored, nil
+}
+
+// forget closes what's kept open for a database's old settings, now that they
+// changed or were deleted. Only MongoDB keeps a client.
+func forget(src source.Database) {
+	if cfg, ok := src.(mongodb.Config); ok {
+		mongodb.Forget(cfg)
+	}
+}
+
+// resolveMongo reads a MongoDB input. old is what's stored, or empty.
+func resolveMongo(in *glintv1.MongoInput, queriesAtOnce int, old mongodb.Config) (source.Database, error) {
+	cfg := mongodb.Config{
+		Address:      strings.TrimSpace(in.GetAddress()),
+		Username:     in.GetUsername(),
+		Password:     in.GetPassword(),
+		Database:     strings.TrimSpace(in.GetDatabase()),
+		AuthDatabase: cmp.Or(strings.TrimSpace(in.GetAuthDatabase()), "admin"),
+		TLS:          mongoTLS[cmp.Or(in.GetTls(), glintv1.MongoTls_MONGO_TLS_VERIFY)],
+		ReadFrom:     mongoReadFrom[cmp.Or(in.GetReadFrom(), glintv1.MongoReadFrom_MONGO_READ_FROM_SECONDARY_PREFERRED)],
+		ReplicaSet:   strings.TrimSpace(in.GetReplicaSet()),
+		MaxQueries:   cmp.Or(queriesAtOnce, old.MaxQueries, defaultMaxQueries),
+	}
+	if err := mongodb.CheckAddress(cfg.Address); cfg.Address != "" && err != nil {
+		return nil, invalid(err.Error())
+	}
+	switch {
+	case cfg.Address == "":
+		return nil, invalid("Enter the address.")
+	case cfg.Database == "":
+		return nil, invalid("Enter the database to read.")
+	case strings.ContainsAny(cfg.Database, `/\. "$`) || len(cfg.Database) > 63:
+		return nil, invalid("Enter only the database's name, without dots, slashes, or spaces.")
+	case cfg.Username == "":
+		return nil, invalid("Enter a username.")
+	case cfg.TLS == "" || cfg.ReadFrom == "":
+		return nil, invalid("Choose how to use TLS, and which server to read from.")
+	case cfg.IsSRV() && cfg.TLS != mongodb.TLSVerify:
+		return nil, invalid("A mongodb+srv:// address always checks the server's certificate. Choose Verify for TLS.")
+	case cfg.MaxQueries > mostMaxQueries:
+		return nil, invalid("Let between 1 and 100 queries run at once.")
+	}
+	if cfg.Password == "" {
+		// Otherwise someone could capture the password by pointing the
+		// connection at their own server.
+		if old.Password != "" && (cfg.Address != old.Address || cfg.TLS != old.TLS || cfg.ReplicaSet != old.ReplicaSet) {
+			return nil, invalid("Enter the password again, because the address, replica set, or TLS changed.")
+		}
+		cfg.Password = old.Password
+	}
+	if cfg.Password == "" {
+		return nil, invalid("Enter the password.")
+	}
+	return cfg, nil
 }
 
 const (
@@ -384,7 +476,15 @@ func (s *Service) UpdateConnection(ctx context.Context, req *connect.Request[gli
 		return nil, fail("update connection", ErrNotFound)
 	}
 	conn, err := s.save(ctx, id, req.Msg.Input, func(d Details, src source.Database) (string, error) {
-		return id, s.Store.Update(ctx, id, d, src)
+		before, err := s.Store.Get(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		if err := s.Store.Update(ctx, id, d, src); err != nil {
+			return "", err
+		}
+		forget(before.Source)
+		return id, nil
 	})
 	if err != nil {
 		return nil, fail("update connection", err)
@@ -436,9 +536,14 @@ func (s *Service) DeleteConnection(ctx context.Context, req *connect.Request[gli
 	if uuid.Validate(req.Msg.Id) != nil {
 		return nil, fail("delete connection", ErrNotFound)
 	}
+	before, err := s.Store.Get(ctx, req.Msg.Id)
+	if err != nil {
+		return nil, fail("delete connection", err)
+	}
 	if err := s.Store.Delete(ctx, req.Msg.Id); err != nil {
 		return nil, fail("delete connection", err)
 	}
+	forget(before.Source)
 	return connect.NewResponse(&glintv1.DeleteConnectionResponse{}), nil
 }
 
@@ -491,6 +596,7 @@ func (s *Service) GetSchema(ctx context.Context, req *connect.Request[glintv1.Ge
 		for _, c := range t.Columns {
 			out.Columns = append(out.Columns, &glintv1.Column{
 				Name: c.Name, Type: c.Type, Nullable: c.Nullable, PrimaryKey: c.PrimaryKeyPosition != nil, Comment: c.Comment,
+				Seen: c.Seen,
 			})
 		}
 		for _, fk := range t.ForeignKeys {

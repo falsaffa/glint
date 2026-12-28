@@ -3,22 +3,40 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 
 import { connectionClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
-import { ConnectionKind, SyncState, type Connection as ConnectionMessage, type SslMode } from '../../gen/glint/v1/connection_pb';
+import {
+  ConnectionKind,
+  SyncState,
+  type Connection as ConnectionMessage,
+  type MongoReadFrom,
+  type MongoTls,
+  type SslMode,
+} from '../../gen/glint/v1/connection_pb';
 
 export interface Connection {
   id: string;
   name: string;
-  kind: 'postgres' | 'bigquery' | 'clickhouse';
-  /** From here to queriesAtOnce, BigQuery has none of these. */
+  kind: 'postgres' | 'bigquery' | 'clickhouse' | 'mongodb';
+  /** Only Postgres and ClickHouse have a host, port, and SSL mode. */
   host: string;
   port: number;
+  sslMode: SslMode;
+  /** All but BigQuery have a database and a username. */
   database: string;
   username: string;
-  sslMode: SslMode;
   /** The most queries Glint runs at once. Zero for BigQuery, which has no such limit. */
   queriesAtOnce: number;
   /** Set for BigQuery. */
   bigquery: { project: string; serviceAccount: string; /** Zero means no limit. */ maxQueryBytes: number } | null;
+  /** Set for MongoDB. */
+  mongodb: {
+    /** A mongodb+srv:// address, or host:port pairs separated by commas. */
+    address: string;
+    /** Where the user is defined. */
+    authDatabase: string;
+    tls: MongoTls;
+    readFrom: MongoReadFrom;
+    replicaSet: string;
+  } | null;
   /** The IANA time zone the data is in, which filters use for days and months. */
   timeZone: string;
   sync: 'syncing' | 'succeeded' | 'failed';
@@ -33,6 +51,8 @@ function kindOf(kind: ConnectionKind): Connection['kind'] {
       return 'bigquery';
     case ConnectionKind.CLICKHOUSE:
       return 'clickhouse';
+    case ConnectionKind.MONGODB:
+      return 'mongodb';
     default:
       return 'postgres';
   }
@@ -40,15 +60,15 @@ function kindOf(kind: ConnectionKind): Connection['kind'] {
 
 function toConnection(message: ConnectionMessage): Connection {
   const { id, name, host, port, database, username, sslMode, timeZone, syncState, syncError, syncedAt } = message;
-  const { kind, bigquery, queriesAtOnce } = message;
+  const { kind, bigquery, mongodb, queriesAtOnce } = message;
   return {
     id,
     name,
     kind: kindOf(kind),
     host,
     port,
-    database,
-    username,
+    database: mongodb ? mongodb.database : database,
+    username: mongodb ? mongodb.username : username,
     sslMode,
     queriesAtOnce,
     bigquery: bigquery
@@ -56,6 +76,15 @@ function toConnection(message: ConnectionMessage): Connection {
           project: bigquery.project,
           serviceAccount: bigquery.serviceAccount,
           maxQueryBytes: Number(bigquery.maxQueryBytes),
+        }
+      : null,
+    mongodb: mongodb
+      ? {
+          address: mongodb.address,
+          authDatabase: mongodb.authDatabase,
+          tls: mongodb.tls,
+          readFrom: mongodb.readFrom,
+          replicaSet: mongodb.replicaSet,
         }
       : null,
     timeZone,

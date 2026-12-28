@@ -11,6 +11,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
+	"github.com/falsaffa/glint/backend/internal/source/mongodb"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -19,7 +20,7 @@ import (
 // kind then needs only a language of its own.
 func TestOnlyLanguagesKnowDialects(t *testing.T) {
 	dialects := regexp.MustCompile(`\bfilters\.(Postgres|BigQuery|ClickHouse|Find|Apply|Read|ReadCondition|QuoteTable)\b`)
-	kinds := regexp.MustCompile(`\.\((bigquery|postgres|clickhouse)\.Config\)|case (bigquery|postgres|clickhouse)\.Config\b`)
+	kinds := regexp.MustCompile(`\.\((bigquery|postgres|clickhouse|mongodb)\.Config\)|case (bigquery|postgres|clickhouse|mongodb)\.Config\b`)
 	// These are about a connection's settings, or the database's own limits, not its queries.
 	settings := map[string]bool{
 		"service.go": true, // reads and writes settings in the API
@@ -71,6 +72,7 @@ func TestEachKindHasItsLanguage(t *testing.T) {
 		{postgres.Config{}, postgresSQL{}},
 		{cfg, googleSQL{cfg: cfg}},
 		{clickhouse.Config{Database: "shop"}, clickHouseSQL{cfg: clickhouse.Config{Database: "shop"}}},
+		{mongodb.Config{}, mongoPipeline{}},
 	} {
 		if got := (Connection{Source: c.source}).language(); got != c.want {
 			t.Errorf("%T: got %T", c.source, got)

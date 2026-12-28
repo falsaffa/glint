@@ -5,7 +5,7 @@ import { bigquery, clickhouse, formatDialect, postgresql, type DialectOptions } 
 
 import type { Connection } from '../connections/connectionsSlice';
 import { ClickHouseSQL, clickHouseWord } from './clickhouseSql';
-import { countInSql } from './countInSql';
+import { countInSql, type SqlKind } from './countInSql';
 import { GoogleSQL } from './googleSql';
 
 /**
@@ -15,12 +15,12 @@ import { GoogleSQL } from './googleSql';
 export interface Language {
   /** What people call its queries, as in “Count in the SQL”. */
   word: string;
-  /** For highlighting and suggestions. */
-  editor: SQLDialect;
+  /** The SQL it's written in, for highlighting and suggestions. A query without one is JSON, as for MongoDB. */
+  editor?: SQLDialect;
   /** How to suggest a keyword or function, if not in lowercase. */
   completion?: (word: string, type: string) => Completion;
-  /** For formatting. Each is imported on its own, so others stay out of the bundle. */
-  formatter: DialectOptions;
+  /** For formatting SQL. Each is imported on its own, so others stay out of the bundle. */
+  formatter?: DialectOptions;
   /** The schema whose tables a query can name on their own. */
   defaultSchema?: string;
   /** Columns such as "device.category" are fields inside a record, so their names aren't quoted whole. */
@@ -33,7 +33,7 @@ export interface Language {
 }
 
 /** countInSql, for one kind of database. */
-function counter(kind: Connection['kind']): Language['countIn'] {
+function counter(kind: SqlKind): Language['countIn'] {
   return (query, column) => countInSql(query, column, kind);
 }
 
@@ -54,6 +54,8 @@ export const languages = {
     formatter: clickhouse,
     countIn: counter('clickhouse'),
   },
+  // An aggregation pipeline in JSON. Formatting it and Count in the query come with querying MongoDB.
+  mongodb: { word: 'query', countIn: () => null },
 } satisfies Record<Connection['kind'], Language>;
 
 /**
@@ -79,6 +81,9 @@ export function useLanguage(): Language {
  * Returns null for a query it can't read, which is left as it is.
  */
 export function formatQuery(query: string, language: Language): string | null {
+  if (!language.formatter) {
+    return null;
+  }
   try {
     return formatDialect(query, { dialect: language.formatter, tabWidth: 2, keywordCase: 'preserve' });
   } catch {

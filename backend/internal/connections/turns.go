@@ -12,6 +12,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/auth"
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
+	"github.com/falsaffa/glint/backend/internal/source/mongodb"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -114,6 +115,8 @@ func (t *turns) run(ctx context.Context, conn Connection, read func() error) (wa
 	case postgres.Config:
 		most = cfg.MaxQueries
 	case clickhouse.Config:
+		most = cfg.MaxQueries
+	case mongodb.Config:
 		most = cfg.MaxQueries
 	default:
 		// Google lines up BigQuery's queries itself.

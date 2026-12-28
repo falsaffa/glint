@@ -107,6 +107,31 @@ test('pointing at a ClickHouse table shows its engine, and what its primary key 
   expect((await screen.findByText('person')).closest('[title]')).toBeNull();
 });
 
+test('says how many sampled documents have each field of a collection', async () => {
+  const field = (name: string, seen: number) => ({ name, type: 'string', primaryKey: false, comment: '', references: null, seen });
+  render(
+    <MantineProvider env="test">
+      <SchemaBrowser
+        tables={[
+          {
+            id: 't1',
+            schema: 'shop',
+            name: 'orders',
+            kind: 'table',
+            comment: '',
+            columns: [field('_id', 1), field('coupon', 0.4), field('refund', 0.002), field('note', 0.996)],
+          },
+        ]}
+      />
+    </MantineProvider>,
+  );
+  fireEvent.click(await screen.findByText('shop.orders'));
+  expect(await screen.findByText('In 40% of sampled documents')).toBeTruthy();
+  expect(screen.getByText('In under 1% of sampled documents')).toBeTruthy();
+  // A field in every document, or nearly, says nothing.
+  expect(screen.getAllByText(/of sampled documents/)).toHaveLength(2);
+});
+
 test('the Connection tab shows the database’s schema', async () => {
   api.getSchema.mockResolvedValue({
     tables: [

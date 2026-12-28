@@ -22,6 +22,8 @@ export interface SchemaColumn {
   comment: string;
   /** The column this one refers to, such as "public.customers.id". */
   references: string | null;
+  /** For a field of documents, the share of the sampled ones that have it, from 0 to 1. */
+  seen?: number;
 }
 
 interface SchemaState {
@@ -50,12 +52,13 @@ export const fetchSchema = createAsyncThunk('schema/fetch', async (connectionId:
         kind: table.kind === TableKind.VIEW || table.kind === TableKind.MATERIALIZED_VIEW ? 'view' : 'table',
         comment: table.comment,
         engine: table.engine || undefined,
-        columns: table.columns.map(({ name, type, primaryKey, comment }) => ({
+        columns: table.columns.map(({ name, type, primaryKey, comment, seen }) => ({
           name,
           type,
           primaryKey,
           comment,
           references: references.get(name) ?? null,
+          ...(seen !== undefined && { seen }),
         })),
       };
     });

@@ -5,15 +5,17 @@ import { expect, test } from 'vitest';
 
 import { createStore } from '../../store';
 import { FilterButton } from '../filters/FilterBar';
-import { LanguageContext, languageOf, languages, type Language } from './languages';
+import { formatQuery, LanguageContext, languageOf, languages, type Language } from './languages';
 
 test('each kind of connection has its language, and a chart without a connection is SQL', () => {
   expect(languageOf({ kind: 'postgres', database: 'shop' })).toBe(languages.postgres);
   expect(languageOf({ kind: 'bigquery', database: '' })).toBe(languages.bigquery);
   // A ClickHouse query names the connection's own database's tables on their own.
   expect(languageOf({ kind: 'clickhouse', database: 'shop' })).toEqual({ ...languages.clickhouse, defaultSchema: 'shop' });
+  expect(languageOf({ kind: 'mongodb', database: 'shop' })).toBe(languages.mongodb);
   expect(languageOf(null).word).toBe('SQL');
-  expect(Object.values(languages).map((l) => l.word)).toEqual(['SQL', 'SQL', 'SQL']);
+  expect(Object.values(languages).map((l) => l.word)).toEqual(['SQL', 'SQL', 'SQL', 'query']);
+  expect(formatQuery('{"collection": "orders"}', languages.mongodb)).toBeNull();
 });
 
 test('what’s said about a query calls it as its language does', () => {
