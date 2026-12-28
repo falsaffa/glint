@@ -94,14 +94,24 @@ test('the diagram shows how tables connect, and finds a column in them', async (
   await expect(lines(page).locator('title').filter({ hasText: 'refunds.order_id → order_items.order_id' })).toHaveText(
     'refunds.order_id → order_items.order_id\nrefunds.line → order_items.line',
   );
-  // Only what connects it, until it's chosen.
-  await expect(box(page, 'orders')).toContainText('billed_to');
-  await expect(box(page, 'orders')).not.toContainText('ordered_at');
+  // Every column, without choosing anything.
+  for (const [name, columns] of Object.entries({
+    customers: ['id', 'email', 'name', 'referred_by'],
+    orders: ['id', 'customer_id', 'billed_to', 'ordered_at'],
+    refunds: ['id', 'order_id', 'line', 'reason'],
+    'support.canned_replies': ['id', 'body'],
+  })) {
+    const rows = box(page, name).locator('.glint-diagram-row');
+    await expect(rows).toHaveCount(columns.length);
+    for (const [i, column] of columns.entries()) {
+      await expect(rows.nth(i)).toContainText(column);
+      await expect(rows.nth(i)).toBeInViewport({ ratio: 0.999 });
+    }
+  }
 
-  // A click on it chooses it: all its columns, and its connections stand out.
+  // A click on it chooses it, and its connections stand out.
   await box(page, 'orders').click();
   await expect(page).toHaveURL(/table=public\.orders/);
-  await expect(box(page, 'orders')).toContainText('ordered_at');
   await expect(box(page, 'customers')).toHaveAttribute('data-look', 'plain');
   await expect(box(page, 'products')).toHaveAttribute('data-look', 'faded');
   await expect(page.locator('.react-flow__edge:not(.glint-diagram-faded)')).toHaveCount(3);

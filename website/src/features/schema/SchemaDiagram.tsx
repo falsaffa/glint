@@ -17,11 +17,11 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import { memo, useCallback, useEffect, useMemo, useRef, type FocusEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, type CSSProperties, type FocusEvent } from 'react';
 
 import { ExpandIcon, KeyIcon, LinkIcon, MinusIcon, PlusIcon, TableIcon, ViewIcon } from '../../components/icons';
 import type { SchemaColumn, SchemaForeignKey, SchemaTable } from '../query/schemaSlice';
-import { boxHeight, boxWidth, connectingColumns, placeTables } from './places';
+import { boxHeight, boxWidth, lineId, placeTables, type Place, type Route } from './places';
 import { clickHouseKey, fullName, referencesOf, shortName, type Match } from './schema';
 
 interface Props {
@@ -36,13 +36,10 @@ interface Props {
   onChoose: (table: string | null) => void;
 }
 
-/** At this zoom and below, a box's columns are too small to read, so it shows only its name, larger. */
+/** At this zoom and below, a table's columns are too small to read, so its name is larger, and going to it moves closer. */
 const far = 0.45;
 
 const minZoom = 0.05;
-
-/** The most columns a search adds to a box. */
-const mostFound = 3;
 
 /**
  * Tables as boxes, joined by their foreign keys. It's only for looking: where
@@ -65,8 +62,7 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const duration = still ? 0 : 300;
 
-  const columns = useMemo(() => connectingColumns(tables), [tables]);
-  const { at, loose, width, height } = useMemo(() => placeTables(tables, columns), [tables, columns]);
+  const { at, routes, loose, width, height } = useMemo(() => placeTables(tables), [tables]);
   const drawn = useMemo(() => new Map(tables.map((table) => [fullName(table), table])), [tables]);
   const focus = chosen !== null && drawn.has(chosen) ? chosen : null;
 
@@ -85,29 +81,40 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
     return names;
   }, [tables, focus]);
 
-  const matched = useMemo(() => new Map(found?.map(({ table, columns }) => [fullName(table), columns])), [found]);
+  /** The columns that lines join, by table. */
+  const joined = useMemo(() => {
+    const ends = new Map<string, Set<string>>();
+    const add = (table: string, column: string) => ends.set(table, (ends.get(table) ?? new Set()).add(column));
+    for (const table of tables) {
+      for (const { columns, target, targetColumns } of table.foreignKeys) {
+        add(fullName(table), columns[0]!);
+        add(fullName(target), targetColumns[0]!);
+      }
+    }
+    return ends;
+  }, [tables]);
+
+  const matched = useMemo(() => new Set(found?.map(({ table }) => fullName(table))), [found]);
   const nodes = useMemo(() => {
     const boxes = tables.map((table): BoxNode => {
       const name = fullName(table);
       // What's chosen stands out from the rest, or else what's found does.
       const look = name === focus ? 'chosen' : (focus ? near.has(name) : !found || matched.has(name)) ? 'plain' : 'faded';
-      const keys = columns.get(name)!;
-      const extra = (matched.get(name) ?? []).filter((column) => !keys.includes(column)).slice(0, mostFound);
       return {
         id: name,
         type: 'table',
         position: at.get(name)!,
         width: boxWidth,
-        height: boxHeight(keys.length, table.columns.length),
-        // An open box lies over those below it, so nothing has to move.
-        zIndex: look === 'chosen' ? 2 : extra.length > 0 ? 1 : 0,
-        data: { table, keys, extra, look, wanted },
+        height: boxHeight(table.columns.length),
+        // Over the lines, so none is ever in front of a name.
+        zIndex: 2,
+        data: { table, joined: joined.get(name) ?? none, look, wanted },
       };
     });
     return loose
       ? [...boxes, { id: '\u0000loose', type: 'heading' as const, position: { x: loose.x, y: loose.y - 44 }, data: {} }]
       : boxes;
-  }, [tables, columns, at, loose, focus, near, found, matched, wanted]);
+  }, [tables, joined, at, loose, focus, near, found, matched, wanted]);
 
   const edges = useMemo(
     () =>
@@ -126,7 +133,7 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
           const color = strong ? 'var(--glint-diagram-chosen)' : 'var(--glint-diagram-line)';
           return [
             {
-              id: `${from}\u0000${key.name}\u0000${i}`,
+              id: lineId(table, i),
               type: 'line',
               source: from,
               sourceHandle: handleId(key.columns[0]!, sides[0]),
@@ -136,19 +143,19 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
               markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16, markerUnits: 'userSpaceOnUse' },
               style: { stroke: color, strokeWidth: strong ? 2 : 1.25 },
               className: faded ? 'glint-diagram-faded' : undefined,
-              data: { label: pairsOf(table, key) },
+              data: { label: pairsOf(table, key), route: routes.get(lineId(table, i)) },
             },
           ];
         });
       }),
-    [tables, drawn, at, focus, found, matched],
+    [tables, drawn, at, routes, focus, found, matched],
   );
 
   /** Brings everything into view, with room around it, and never larger than it's drawn. */
   const showAll = useCallback(
     (duration: number) => {
       const area = frame.current!.getBoundingClientRect();
-      void flow.setViewport(getViewportForBounds({ x: 0, y: 0, width, height }, area.width, area.height, minZoom, 1, '28px'), {
+      void flow.setViewport(getViewportForBounds({ x: 0, y: 0, width, height }, area.width, area.height, minZoom, 1, '40px'), {
         duration,
       });
     },
@@ -168,7 +175,7 @@ function Diagram({ tables, found, wanted, chosen, onChoose }: Props) {
       return;
     }
     const table = drawn.get(focus!)!;
-    const height = Math.min(boxHeight(table.columns.length, table.columns.length), 420);
+    const height = Math.min(boxHeight(table.columns.length), 420);
     const { x, y, zoom } = flow.getViewport();
     const area = frame.current!.getBoundingClientRect();
     const [left, top] = [place.x * zoom + x, place.y * zoom + y];
@@ -257,10 +264,13 @@ const pairsOf = (table: SchemaTable, key: SchemaForeignKey) =>
     .map((column, i) => `${shortName(table)}.${column} → ${shortName(key.target)}.${key.targetColumns[i]}`)
     .join('\n');
 
-type LineEdge = Edge<{ label: string }, 'line'>;
+type LineEdge = Edge<{ label: string; route: Route | undefined }, 'line'>;
 
 function Line({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, markerEnd, style, data }: EdgeProps<LineEdge>) {
-  const [path] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 10, offset: 24 });
+  const route = data?.route;
+  const path = route
+    ? pathAlong(route, { x: sourceX, y: sourceY }, { x: targetX, y: targetY })
+    : getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 10, offset: 24 })[0];
   return (
     <>
       <title>{data?.label}</title>
@@ -269,34 +279,54 @@ function Line({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPositi
   );
 }
 
+/** Along a route's lanes and levels, with round corners. */
+function pathAlong({ lanes, levels }: Route, start: Place, end: Place): string {
+  const heights = [start.y, ...levels, end.y];
+  const corners = lanes.flatMap((x, i) => [
+    { x, y: heights[i]! },
+    { x, y: heights[i + 1]! },
+  ]);
+  const points = [start, ...corners, end];
+  const steps = corners.map((corner, i) => {
+    const [before, after] = [points[i]!, points[i + 2]!];
+    const length = (to: Place) => Math.abs(to.x - corner.x) + Math.abs(to.y - corner.y);
+    const radius = Math.min(10, length(before) / 2, length(after) / 2);
+    const towards = (to: Place) =>
+      `${corner.x + Math.sign(to.x - corner.x) * radius},${corner.y + Math.sign(to.y - corner.y) * radius}`;
+    return `L ${towards(before)} Q ${corner.x},${corner.y} ${towards(after)}`;
+  });
+  return `M ${start.x},${start.y} ${steps.join(' ')} L ${end.x},${end.y}`;
+}
+
 type BoxNode = Node<
   {
     table: SchemaTable;
-    /** The columns that connect it, which always show. */
-    keys: string[];
-    /** Others that the search found. */
-    extra: string[];
+    /** Its columns that lines join. */
+    joined: Set<string>;
     look: 'plain' | 'chosen' | 'faded';
     wanted: string;
   },
   'table'
 >;
 
-/** A table: its name, the columns that connect it, and, once it's chosen, all the others. */
-const TableBox = memo(function TableBox({ data: { table, keys, extra, look, wanted } }: NodeProps<BoxNode>) {
+const none = new Set<string>();
+
+/** A table: its name, and all its columns, in the database's order. */
+const TableBox = memo(function TableBox({ data: { table, joined, look, wanted } }: NodeProps<BoxNode>) {
   const Icon = table.kind === 'view' ? ViewIcon : TableIcon;
-  const open = look === 'chosen';
-  const others = table.columns.filter(({ name }) => !keys.includes(name) && (open || extra.includes(name)));
-  const left = table.columns.length - keys.length - others.length;
   const name = shortName(table);
   const refersTo = [...new Set(table.foreignKeys.map(({ target }) => shortName(target)))];
-  const row = (column: SchemaColumn) => (
-    <ColumnRow key={column.name} table={table} column={column} wanted={wanted} connecting={keys.includes(column.name)} />
-  );
   return (
     <div className="glint-diagram-table glint-lift" data-look={look} data-table={fullName(table)}>
-      <button type="button" className="glint-diagram-name" aria-pressed={open} title={table.comment || undefined}>
-        <Icon size={15} />
+      {/* From far away, the name takes the size that suits its length. */}
+      <button
+        type="button"
+        className="glint-diagram-name"
+        aria-pressed={look === 'chosen'}
+        title={table.comment || undefined}
+        style={{ '--glint-diagram-far-size': `${Math.max(14, Math.min(34, 440 / name.length))}px` } as CSSProperties}
+      >
+        <Icon size={16} />
         <Highlight component="span" highlight={wanted} size="sm" fw={600} truncate>
           {name}
         </Highlight>
@@ -307,18 +337,9 @@ const TableBox = memo(function TableBox({ data: { table, keys, extra, look, want
         )}
         {refersTo.length > 0 && <VisuallyHidden>, refers to {refersTo.join(', ')}</VisuallyHidden>}
       </button>
-      {/* In place of the rest when it's far away. Its size suits the length of the name. */}
-      <span className="glint-diagram-far" aria-hidden style={{ fontSize: Math.max(18, Math.min(46, 380 / name.length)) }}>
-        {name}
-      </span>
-      {table.columns.filter((column) => keys.includes(column.name)).map(row)}
-      {/* A long table scrolls inside its box, rather than moving the diagram. */}
-      <div className={open ? 'glint-diagram-others nowheel nopan' : undefined}>{others.map(row)}</div>
-      {left > 0 && (
-        <Text size="xs" c="dimmed" className="glint-diagram-row">
-          + {left === 1 ? '1 column' : `${left} columns`}
-        </Text>
-      )}
+      {table.columns.map((column) => (
+        <ColumnRow key={column.name} table={table} column={column} wanted={wanted} joined={joined.has(column.name)} />
+      ))}
     </div>
   );
 });
@@ -327,18 +348,19 @@ function ColumnRow({
   table,
   column,
   wanted,
-  connecting,
+  joined,
 }: {
   table: SchemaTable;
   column: SchemaColumn;
   wanted: string;
-  connecting: boolean;
+  joined: boolean;
 }) {
   const refers = referencesOf(table, column.name).length > 0;
-  const about = [column.comment, column.primaryKey && (table.engine ? clickHouseKey : 'Primary key')].filter(Boolean);
+  // The type too, since a long one is cut short.
+  const about = [`${column.name}: ${column.type}`, column.comment, column.primaryKey && (table.engine ? clickHouseKey : 'Primary key')].filter(Boolean);
   return (
-    <div className="glint-diagram-row" title={about.join('\n') || undefined}>
-      {connecting &&
+    <div className="glint-diagram-row" title={about.join('\n')}>
+      {joined &&
         (['left', 'right'] as const).flatMap((side) =>
           (['source', 'target'] as const).map((type) => (
             <Handle
@@ -353,10 +375,10 @@ function ColumnRow({
       <Box component="span" c="dimmed" display="flex" w={14} flex="none">
         {column.primaryKey ? <KeyIcon size={13} /> : refers ? <LinkIcon size={13} /> : null}
       </Box>
-      <Highlight component="span" highlight={wanted} size="xs" truncate flex={1}>
+      <Highlight component="span" highlight={wanted} size="xs" truncate flex="1 1 auto">
         {column.name}
       </Highlight>
-      <Text component="span" size="xs" c="dimmed" truncate maw="45%">
+      <Text component="span" size="xs" c="dimmed" truncate flex="0 1000 auto" miw={48} ta="right">
         {column.type}
       </Text>
     </div>

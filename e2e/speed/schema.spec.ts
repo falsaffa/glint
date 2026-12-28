@@ -54,7 +54,7 @@ for (const how of ['Moving', 'Zooming'] as const) {
     } else {
       await page.keyboard.down('Control');
       for (let i = 1; i <= steps; i++) {
-        // In and out, past where boxes change between their names and their columns.
+        // In and out, past where the names in the boxes change size.
         await page.mouse.wheel(0, i % 60 < 30 ? -60 : 60);
       }
       await page.keyboard.up('Control');

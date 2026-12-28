@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { SchemaTable } from '../query/schemaSlice';
-import { boxHeight, boxWidth, connectingColumns, placeTables } from './places';
+import { boxHeight, boxWidth, lineId, placeTables } from './places';
 import { fullName } from './schema';
 
 /** Tables from what each refers to, such as { orders: ['customers'] }. */
@@ -29,11 +29,10 @@ function tablesOf(references: Record<string, string[]>): SchemaTable[] {
 }
 
 function expectApart(tables: SchemaTable[]) {
-  const { at } = placeTables(tables);
-  const columns = connectingColumns(tables);
+  const { at, routes } = placeTables(tables);
   const boxes = tables.map((table) => {
     const name = fullName(table);
-    return { name, ...at.get(name)!, height: boxHeight(columns.get(name)!.length, table.columns.length) };
+    return { name, ...at.get(name)!, height: boxHeight(table.columns.length) };
   });
   const overlapping = boxes.flatMap((a, i) =>
     boxes
@@ -42,6 +41,34 @@ function expectApart(tables: SchemaTable[]) {
       .map((b) => `${a.name} and ${b.name}`),
   );
   expect(overlapping).toEqual([]);
+
+  // Lines go up and down only between tables, and pass others where there's nothing.
+  const crossing = tables.flatMap((table) =>
+    table.foreignKeys.flatMap(({ target }, i) => {
+      const [from, to] = [at.get(fullName(table))!, at.get(fullName(target))];
+      if (!to || fullName(table) === fullName(target)) {
+        return [];
+      }
+      const { lanes, levels } = routes.get(lineId(table, i))!;
+      expect(levels).toHaveLength(lanes.length - 1);
+      const [low, high] = [Math.min(from.x, to.x) + boxWidth, Math.max(from.x, to.x)];
+      expect(lanes.every((x) => x > low && x < high)).toBe(true);
+      return boxes
+        .filter(
+          (box) =>
+            lanes.some((x, n) => {
+              const [above, below] = [levels[n - 1] ?? from.y, levels[n] ?? to.y];
+              return x > box.x && x < box.x + boxWidth && Math.max(above, below) > box.y && Math.min(above, below) < box.y + box.height;
+            }) ||
+            levels.some((y, n) => {
+              const [left, right] = [Math.min(lanes[n]!, lanes[n + 1]!), Math.max(lanes[n]!, lanes[n + 1]!)];
+              return left < box.x + boxWidth && box.x < right && y > box.y && y < box.y + box.height;
+            }),
+        )
+        .map((box) => `${lineId(table, i)} over ${box.name}`);
+    }),
+  );
+  expect(crossing).toEqual([]);
   expect(boxes.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
   return at;
 }
@@ -65,6 +92,15 @@ test('nothing overlaps, and what’s referred to is on the left', () => {
   const x = (name: string) => at.get(`public.${name}`)!.x;
   expect(x('customers')).toBeLessThan(x('orders'));
   expect(x('orders')).toBeLessThan(x('order_items'));
+});
+
+test('nothing overlaps when some tables are far longer than others', () => {
+  const tables = tablesOf({ a: ['b'], b: ['c'], c: [], d: ['b'], e: [], f: [], g: [], h: [], i: [], j: [], k: [] });
+  tables.forEach((table, i) => {
+    const [first] = table.columns;
+    table.columns.push(...Array.from({ length: (i % 3) * 40 }, (_, n) => ({ ...first!, name: `more_${n}`, primaryKey: false })));
+  });
+  expectApart(tables);
 });
 
 test('tables that connect to nothing are together, below the others', () => {
@@ -97,12 +133,4 @@ test('a table that many refer to doesn’t make one long column', () => {
 test('a foreign key to a table that isn’t drawn is left out', () => {
   const some = shop.filter(({ name }) => ['orders', 'products'].includes(name));
   expect([...expectApart(some).keys()].sort()).toEqual(['public.orders', 'public.products']);
-});
-
-test('a box has the columns that connect it, in the table’s order', () => {
-  const [parent, child] = tablesOf({ parent: [], child: ['parent'] }) as [SchemaTable, SchemaTable];
-  child.foreignKeys[0]!.targetColumns = ['title'];
-  const columns = connectingColumns([parent, child]);
-  expect(columns.get('public.parent')).toEqual(['id', 'title']);
-  expect(columns.get('public.child')).toEqual(['id', 'parent_id']);
 });

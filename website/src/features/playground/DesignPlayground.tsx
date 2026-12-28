@@ -375,7 +375,7 @@ function Diagrams() {
   return (
     <Section
       title="Diagram"
-      intro="A database’s tables, joined where one refers to another. Click one to see all its columns, and what it connects to."
+      intro="A database’s tables, joined where one refers to another. Click one to see what it connects to."
     >
       <Box h={460}>
         <SchemaDiagram tables={sampleTables} found={null} wanted="" chosen={chosen} onChoose={setChosen} />

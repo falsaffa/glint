@@ -44,7 +44,7 @@
 
 .glint-diagram-table {
   position: relative;
-  width: 240px;
+  width: 300px;
   min-height: 100%;
   border-radius: var(--mantine-radius-md);
   background-color: var(--glint-diagram-surface);
@@ -70,10 +70,10 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  height: 40px;
-  padding-inline: 10px;
+  height: 52px;
+  padding-inline: 16px;
   border-radius: inherit;
 }
 .glint-diagram-name > svg {
@@ -88,36 +88,18 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding-inline: 10px;
-}
-.glint-diagram-others {
-  max-height: 300px;
-  overflow-y: auto;
-  border-top: 1px solid var(--glint-diagram-edge);
-  cursor: default;
+  gap: 8px;
+  height: 32px;
+  padding-inline: 16px;
 }
 
-/* Far away: only names, larger. The rest stays for screen readers, and holds the lines' ends in place. */
-.glint-diagram-far {
-  display: none;
+/* Far away, the names are larger, so they can still be read. */
+.glint-diagram[data-far] .glint-diagram-name > * {
+  font-size: var(--glint-diagram-far-size);
+  line-height: 1.2;
 }
-.glint-diagram[data-far] .glint-diagram-far {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-  overflow: hidden;
-  border-radius: inherit;
-  font-weight: 600;
-  line-height: 1.1;
-  text-align: center;
-  overflow-wrap: anywhere;
-  background-color: var(--glint-diagram-surface);
+.glint-diagram[data-far] .glint-diagram-name > :not(.mantine-Highlight-root) {
+  display: none;
 }
 
 /* It ends where it does up close, so it's never over the boxes under it. */
