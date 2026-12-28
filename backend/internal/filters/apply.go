@@ -153,13 +153,16 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 	if len(values) == 0 {
 		return Applied{SQL: sql}, nil
 	}
+	if dialect == Mongo {
+		return applyMongo(sql, tables, values, now, loc)
+	}
 	found := Find(dialect, sql, tables)
 	if found.Unreadable != "" {
 		return Applied{}, &Error{Message: found.Unreadable}
 	}
-	byKey := map[string]Target{}
-	for _, t := range found.Targets {
-		byKey[t.Key] = t
+	uses, err := matchValues(values, found.Targets, "SQL", now, loc)
+	if err != nil {
+		return Applied{}, err
 	}
 
 	type replacement struct {
@@ -170,128 +173,88 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 		replacements []replacement
 		params       []Param
 		unsure       []Unsure
-		used         = map[string]bool{}
 	)
-	for _, v := range values {
-		kind, hasKind := v.KindOf()
-		var from, to *end
-		if kind == Date && hasKind {
-			var err error
-			if from, to, err = v.Range.resolve(now, loc); err != nil {
-				return Applied{}, err
-			}
-		}
-		if err := v.Check(); err != nil {
-			return Applied{}, err
-		}
-		if len(v.Targets) == 0 {
-			return Applied{}, failf("A filter value doesn't say which conditions it's for.")
-		}
-		for _, key := range v.Targets {
-			t, ok := byKey[key]
+	for _, u := range uses {
+		v, t, kind, from, to := u.value, u.target, u.kind, u.from, u.to
+		if kind == Grain {
+			word, ok := unitWords[dialect][v.Grain]
 			if !ok {
-				return Applied{}, failf("A filter's conditions aren't in the SQL any more. Edit the filter, or put the conditions back.")
+				return Applied{}, failf("%s can't show %s by %s on this kind of database.", v.filterName(), t.Column, v.Grain)
 			}
-			if t.Kind == Grain && kind != Grain {
-				return Applied{}, failf("%s can't change how %s is grouped in the %s. A time grain takes a unit of time, such as day or month.", v.filterName(), t.Column, t.Place)
-			}
-			if hasKind && t.Kind != kind {
-				if kind == Grain {
-					return Applied{}, failf("%s is a time grain, and what it changes on %s in the %s is a condition, which a unit of time can't change.", v.filterName(), t.Column, t.Place)
+			for i, unit := range t.Conditions {
+				text := word
+				if args := t.args[i]; args != "" {
+					text = startOf[v.Grain] + args + ")"
 				}
-				if kind == Date {
-					return Applied{}, failf("The conditions on %s in the %s aren't dates, so a period can't change them.", t.Column, t.Place)
-				}
-				return Applied{}, failf("%s holds %s, and the conditions on %s in the %s hold %s.", v.filterName(), kindWords[kind], t.Column, t.Place, kindWords[t.Kind])
+				replacements = append(replacements, replacement{span: unit, text: text})
 			}
-			if used[key] {
-				return Applied{}, failf("Two filter values are for the conditions on %s in the %s.", t.Column, t.Place)
-			}
-			used[key] = true
+			continue
+		}
 
-			if kind == Grain {
-				if !slices.Contains(t.Units, v.Grain) {
-					return Applied{}, failf("%s can't show %s by %s in the %s, because the SQL has only days there, with no time. Choose day, or longer.", v.filterName(), t.Column, v.Grain, t.Place)
-				}
-				word, ok := unitWords[dialect][v.Grain]
-				if !ok {
-					return Applied{}, failf("%s can't show %s by %s on this kind of database.", v.filterName(), t.Column, v.Grain)
-				}
-				for i, unit := range t.Conditions {
-					text := word
-					if args := t.args[i]; args != "" {
-						text = startOf[v.Grain] + args + ")"
-					}
-					replacements = append(replacements, replacement{span: unit, text: text})
-				}
-				continue
+		// add makes p the next parameter, and gives its placeholder.
+		add := func(p Param) string {
+			p.filter = v.filterName()
+			switch dialect {
+			case BigQuery:
+				p.Type = typeFor(p, t)
+			case ClickHouse:
+				p.Type = clickHouseTypeFor(p, t)
 			}
-
-			// add makes p the next parameter, and gives its placeholder.
-			add := func(p Param) string {
-				p.filter = v.filterName()
-				switch dialect {
-				case BigQuery:
-					p.Type = typeFor(p, t)
-				case ClickHouse:
-					p.Type = clickHouseTypeFor(p, t)
-				}
-				params = append(params, p)
-				return dialect.placeholder(len(params))
+			params = append(params, p)
+			return dialect.placeholder(len(params))
+		}
+		before := len(params)
+		var parts []string
+		column := t.Column
+		if t.wrap != "" {
+			column = t.wrap + "(" + column + ")"
+		}
+		switch {
+		case !u.hasKind:
+			// Any: no condition.
+		case kind == Text && v.Text.Negated:
+			parts = append(parts, fmt.Sprintf(dialect.noneOf(), column, add(Param{kind: textList, list: v.Text.Values})))
+		case kind == Text:
+			parts = append(parts, fmt.Sprintf(dialect.anyOf(), column, add(Param{kind: textList, list: v.Text.Values})))
+		case kind == Number && v.Number.equals():
+			parts = append(parts, fmt.Sprintf("%s = %s", column, add(Param{kind: number, number: v.Number.From.Value})))
+		case kind == Number:
+			if b := v.Number.From; b != nil {
+				parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: ">=", false: ">"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
 			}
-			before := len(params)
-			var parts []string
-			column := t.Column
-			if t.wrap != "" {
-				column = t.wrap + "(" + column + ")"
+			if b := v.Number.To; b != nil {
+				parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: "<=", false: "<"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
 			}
-			switch {
-			case !hasKind:
-				// Any: no condition.
-			case kind == Text && v.Text.Negated:
-				parts = append(parts, fmt.Sprintf(dialect.noneOf(), column, add(Param{kind: textList, list: v.Text.Values})))
-			case kind == Text:
-				parts = append(parts, fmt.Sprintf(dialect.anyOf(), column, add(Param{kind: textList, list: v.Text.Values})))
-			case kind == Number && v.Number.equals():
-				parts = append(parts, fmt.Sprintf("%s = %s", column, add(Param{kind: number, number: v.Number.From.Value})))
-			case kind == Number:
-				if b := v.Number.From; b != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: ">=", false: ">"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
-				}
-				if b := v.Number.To; b != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: "<=", false: "<"}[b.Inclusive], add(Param{kind: number, number: b.Value})))
-				}
-			case kind == Boolean:
-				p := add(Param{kind: boolean, boolean: v.Bool.Value})
-				if v.Bool.OrEmpty {
-					parts = append(parts, fmt.Sprintf("(%s = %s OR %s IS NULL)", column, p, column))
-				} else {
-					parts = append(parts, fmt.Sprintf("%s = %s", column, p))
-				}
-			default:
-				if from != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: ">=", false: ">"}[from.inclusive], add(from.param)))
-				}
-				if to != nil {
-					parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: "<=", false: "<"}[to.inclusive], add(to.param)))
-				}
+		case kind == Boolean:
+			p := add(Param{kind: boolean, boolean: v.Bool.Value})
+			if v.Bool.OrEmpty {
+				parts = append(parts, fmt.Sprintf("(%s = %s OR %s IS NULL)", column, p, column))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s = %s", column, p))
 			}
-			text := "TRUE"
-			if len(parts) > 0 {
-				text = "(" + strings.Join(parts, " AND ") + ")"
+		default:
+			if from != nil {
+				parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: ">=", false: ">"}[from.inclusive], add(from.param)))
 			}
-			if dialect != Postgres {
-				if u, ok := unsureOf(dialect, sql, t, params, before); ok {
-					u.Failure = failf("%s can't be used, because Glint couldn't tell what kind of date or time %s holds in the %s.", v.filterName(), t.Column, t.Place)
-					u.what = [3]string{v.filterName(), t.Column, t.Place}
-					unsure = append(unsure, u)
-				}
+			if to != nil {
+				parts = append(parts, fmt.Sprintf("%s %s %s", column, map[bool]string{true: "<=", false: "<"}[to.inclusive], add(to.param)))
 			}
-			// The first condition gets the new period, and the rest step aside.
-			for _, c := range t.Conditions {
-				replacements = append(replacements, replacement{span: c, text: text})
-				text = "TRUE"
+		}
+		text := "TRUE"
+		if len(parts) > 0 {
+			text = "(" + strings.Join(parts, " AND ") + ")"
+		}
+		if dialect != Postgres {
+			if u, ok := unsureOf(dialect, sql, t, params, before); ok {
+				u.Failure = failf("%s can't be used, because Glint couldn't tell what kind of date or time %s holds in the %s.", v.filterName(), t.Column, t.Place)
+				u.what = [3]string{v.filterName(), t.Column, t.Place}
+				unsure = append(unsure, u)
 			}
+		}
+		// The first condition gets the new period, and the rest step aside.
+		for _, c := range t.Conditions {
+			replacements = append(replacements, replacement{span: c, text: text})
+			text = "TRUE"
 		}
 	}
 
@@ -305,6 +268,72 @@ func Apply(dialect Dialect, sql string, tables Tables, values []Value, now time.
 		return Applied{}, failf("Glint couldn't apply the filters to this SQL.")
 	}
 	return Applied{SQL: out, Params: params, Unsure: unsure}, nil
+}
+
+// use is a value for one target, checked.
+type use struct {
+	value   Value
+	target  Target
+	kind    Kind
+	hasKind bool
+	// from and to are a period's ends, worked out.
+	from, to *end
+}
+
+// matchValues pairs each value with its targets, and refuses those that don't
+// fit them, before anything changes. word is what the query is called.
+func matchValues(values []Value, targets []Target, word string, now time.Time, loc *time.Location) ([]use, error) {
+	byKey := map[string]Target{}
+	for _, t := range targets {
+		byKey[t.Key] = t
+	}
+	var (
+		uses []use
+		used = map[string]bool{}
+	)
+	for _, v := range values {
+		kind, hasKind := v.KindOf()
+		var from, to *end
+		if kind == Date && hasKind {
+			var err error
+			if from, to, err = v.Range.resolve(now, loc); err != nil {
+				return nil, err
+			}
+		}
+		if err := v.Check(); err != nil {
+			return nil, err
+		}
+		if len(v.Targets) == 0 {
+			return nil, failf("A filter value doesn't say which conditions it's for.")
+		}
+		for _, key := range v.Targets {
+			t, ok := byKey[key]
+			if !ok {
+				return nil, failf("A filter's conditions aren't in the %s any more. Edit the filter, or put the conditions back.", word)
+			}
+			if t.Kind == Grain && kind != Grain {
+				return nil, failf("%s can't change how %s is grouped in the %s. A time grain takes a unit of time, such as day or month.", v.filterName(), t.Column, t.Place)
+			}
+			if hasKind && t.Kind != kind {
+				if kind == Grain {
+					return nil, failf("%s is a time grain, and what it changes on %s in the %s is a condition, which a unit of time can't change.", v.filterName(), t.Column, t.Place)
+				}
+				if kind == Date {
+					return nil, failf("The conditions on %s in the %s aren't dates, so a period can't change them.", t.Column, t.Place)
+				}
+				return nil, failf("%s holds %s, and the conditions on %s in the %s hold %s.", v.filterName(), kindWords[kind], t.Column, t.Place, kindWords[t.Kind])
+			}
+			if used[key] {
+				return nil, failf("Two filter values are for the conditions on %s in the %s.", t.Column, t.Place)
+			}
+			used[key] = true
+			if kind == Grain && !slices.Contains(t.Units, v.Grain) {
+				return nil, failf("%s can't show %s by %s in the %s, because the %s has only days there, with no time. Choose day, or longer.", v.filterName(), t.Column, v.Grain, t.Place, word)
+			}
+			uses = append(uses, use{value: v, target: t, kind: kind, hasKind: hasKind, from: from, to: to})
+		}
+	}
+	return uses, nil
 }
 
 // placeholder is how SQL refers to its nth parameter, counted from 1.

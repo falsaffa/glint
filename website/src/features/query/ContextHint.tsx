@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 
 import { useAppSelector } from '../../store';
+import { useLanguage } from './languages';
 import type { TableContext } from './querySlice';
 
 /** How many are named before saying how many more there are. */
@@ -14,6 +15,7 @@ const most = 5;
  */
 export function ContextHint() {
   const outcome = useAppSelector((state) => state.query.outcome);
+  const { word } = useLanguage();
   if (outcome?.kind !== 'result' || outcome.context.length === 0) {
     return null;
   }
@@ -23,7 +25,7 @@ export function ContextHint() {
     <Text size="sm" c="dimmed" role="note" aria-label="Context for these tables">
       {missing.length > 0 && (
         <>
-          Glint didn’t find the {missing.length === 1 ? 'condition' : 'conditions'} for <Names entries={missing} /> in this SQL.{' '}
+          Glint didn’t find the {missing.length === 1 ? 'condition' : 'conditions'} for <Names entries={missing} /> in this {word}.{' '}
         </>
       )}
       {others.length > 0 && (

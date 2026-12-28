@@ -64,10 +64,9 @@ type ConnectionServiceClient interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	// CreateConnection saves a connection, if Glint can connect with it, and
-	// starts a schema sync. For admins. AI apps: the password or service account
-	// key becomes part of the conversation, so first offer that the user adds the
-	// connection in Glint instead. Never look for a password or key the user
-	// didn't give you.
+	// starts a schema sync. For admins. AI apps: a password or key becomes part
+	// of the conversation, so first offer that the user adds the connection in
+	// Glint instead. Never look for a password or key the user didn't give you.
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
 	// GetConnection returns a connection's details, and how its last schema sync
 	// went. For admins.
@@ -76,6 +75,10 @@ type ConnectionServiceClient interface {
 	// of the organization's own definitions. Admins can query them all.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
 	// UpdateConnection replaces a connection's details and starts a schema sync.
+	// Its kind can't change, and 0 queries at once keeps the stored number. An
+	// empty password or service account key keeps the stored one, except for a
+	// password when where it would be sent changes: a Postgres or ClickHouse host,
+	// port, or SSL mode, or a MongoDB address, replica set, or TLS.
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
 	// DeleteConnection deletes a connection and its synced schema for good. The
 	// database itself isn't touched. Charts that used it stay, but can't run.
@@ -208,10 +211,9 @@ type ConnectionServiceHandler interface {
 	// TestConnection fails with a message for the user if Glint can't connect.
 	TestConnection(context.Context, *connect.Request[v1.TestConnectionRequest]) (*connect.Response[v1.TestConnectionResponse], error)
 	// CreateConnection saves a connection, if Glint can connect with it, and
-	// starts a schema sync. For admins. AI apps: the password or service account
-	// key becomes part of the conversation, so first offer that the user adds the
-	// connection in Glint instead. Never look for a password or key the user
-	// didn't give you.
+	// starts a schema sync. For admins. AI apps: a password or key becomes part
+	// of the conversation, so first offer that the user adds the connection in
+	// Glint instead. Never look for a password or key the user didn't give you.
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
 	// GetConnection returns a connection's details, and how its last schema sync
 	// went. For admins.
@@ -220,6 +222,10 @@ type ConnectionServiceHandler interface {
 	// of the organization's own definitions. Admins can query them all.
 	ListConnections(context.Context, *connect.Request[v1.ListConnectionsRequest]) (*connect.Response[v1.ListConnectionsResponse], error)
 	// UpdateConnection replaces a connection's details and starts a schema sync.
+	// Its kind can't change, and 0 queries at once keeps the stored number. An
+	// empty password or service account key keeps the stored one, except for a
+	// password when where it would be sent changes: a Postgres or ClickHouse host,
+	// port, or SSL mode, or a MongoDB address, replica set, or TLS.
 	UpdateConnection(context.Context, *connect.Request[v1.UpdateConnectionRequest]) (*connect.Response[v1.UpdateConnectionResponse], error)
 	// DeleteConnection deletes a connection and its synced schema for good. The
 	// database itself isn't touched. Charts that used it stay, but can't run.

@@ -110,7 +110,7 @@ export function EntryDetails({ event }: { event: AuditEvent }) {
       {query && !full && !error && <Loader size="xs" aria-label="Loading the query" />}
       {detailed && (
         <Code block className="glint-audit-sql" tabIndex={0} aria-label="SQL">
-          {detailed.sql}
+          {detailed.query}
         </Code>
       )}
       {links.map(({ path, name }) => (

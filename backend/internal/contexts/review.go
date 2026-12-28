@@ -236,14 +236,14 @@ func (s *Service) addAffected(ctx context.Context, seg Segment, next Content, re
 		return err
 	}
 	table := filters.Table{Schema: seg.Schema, Name: seg.Name}
-	old, err := filters.ReadCondition(reader.Dialect, table, seg.Condition, reader.Tables)
+	old, err := reader.ReadCondition(table, seg.Condition)
 	if err != nil {
 		// It can't be found in SQL if it can't be read.
 		return nil
 	}
 	for _, n := range next.Segments {
 		if n.Table == seg.Table && next.Type == SegmentOf {
-			if c, err := filters.ReadCondition(reader.Dialect, table, n.Condition, reader.Tables); err == nil && old.Equal(c) {
+			if c, err := reader.ReadCondition(table, n.Condition); err == nil && old.Equal(c) {
 				return nil
 			}
 		}
@@ -253,7 +253,7 @@ func (s *Service) addAffected(ctx context.Context, seg Segment, next Content, re
 		if ctx.Err() != nil || !strings.Contains(strings.ToLower(chart.SQL), strings.ToLower(seg.Name)) {
 			return
 		}
-		if reading, ok := filters.Read(reader.Dialect, chart.SQL, reader.Tables); !ok || !reading.Has(old) {
+		if reading, ok := reader.Read(chart.SQL); !ok || !reading.Has(old) {
 			return
 		}
 		if !visible {

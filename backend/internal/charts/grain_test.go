@@ -24,7 +24,7 @@ func TestATimeGrainIsSavedAndRunLikeAFilter(t *testing.T) {
 	folderID := f.myFolder(t, ctx)
 	conn := f.connection(t, "Shop")
 	in := filtered(conn, groupBy())
-	in.Sql = byMonthSQL
+	in.Query = byMonthSQL
 
 	chart := f.create(t, ctx, folderID, in)
 	if fs := chart.Filters; len(fs) != 1 || fs[0].Kind != glintv1.FilterKind_FILTER_KIND_TIME_GRAIN || fs[0].Targets[0] != "main/grain/created_at" {
@@ -46,7 +46,7 @@ func TestATimeGrainIsSavedAndRunLikeAFilter(t *testing.T) {
 	// A time grain changes only a time grain, and a filter only conditions.
 	save := func(change func(in *glintv1.ChartInput)) error {
 		in := filtered(conn, groupBy())
-		in.Sql = byMonthSQL
+		in.Query = byMonthSQL
 		change(in)
 		_, err := f.UpdateChart(ctx, connect.NewRequest(&glintv1.UpdateChartRequest{Id: chart.Id, Version: chart.Version, Input: in}))
 		return err
@@ -64,12 +64,12 @@ func TestATimeGrainIsSavedAndRunLikeAFilter(t *testing.T) {
 			"The filter “Group by” is for dates, and the conditions on created_at in the main query hold a time grain.",
 		},
 		"SQL that no longer groups by time": {
-			func(in *glintv1.ChartInput) { in.Sql = "SELECT count(*) AS n FROM orders WHERE status = 'paid'" },
+			func(in *glintv1.ChartInput) { in.Query = "SELECT count(*) AS n FROM orders WHERE status = 'paid'" },
 			"The filter “Group by” isn't in the SQL any more.",
 		},
 		"SQL that hides the grain": {
 			func(in *glintv1.ChartInput) {
-				in.Sql = "SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month, count(*) AS n FROM orders GROUP BY 1"
+				in.Query = "SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month, count(*) AS n FROM orders GROUP BY 1"
 			},
 			"The filter “Group by” isn't in the SQL any more.",
 		},

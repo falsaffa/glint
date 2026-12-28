@@ -341,7 +341,7 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 	// Charts.
 	chartAPI := glintv1connect.NewChartServiceClient(m.person, m.url)
 	input := func(name, sql string) *glintv1.ChartInput {
-		return &glintv1.ChartInput{Name: name, ConnectionId: m.connectionID, Sql: sql, Config: `{"version":1,"type":"table"}`}
+		return &glintv1.ChartInput{Name: name, ConnectionId: m.connectionID, Query: sql, Config: `{"version":1,"type":"table"}`}
 	}
 	const orders = "SELECT region, total FROM orders WHERE region IN ('North')"
 	chart := must(t, chartAPI.CreateChart, &glintv1.CreateChartRequest{FolderId: inner, Input: input("Orders", "SELECT 1")}).Chart
@@ -385,14 +385,14 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 	// Queries that fail and that aren't allowed. Neither the database's words
 	// nor the results are kept.
 	bensQueries := glintv1connect.NewQueryServiceClient(benClient, m.url)
-	if _, err := bensQueries.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: m.connectionID, Sql: "SELECT * FROM salaries"})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := bensQueries.RunQuery(t.Context(), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: m.connectionID, Query: "SELECT * FROM salaries"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := bens.ShowNewChart(t.Context(), connect.NewRequest(&glintv1.ShowNewChartRequest{Name: "x", ConnectionId: m.connectionID, Sql: "SELECT 2", Config: `{"version":1,"type":"table"}`})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := bens.ShowNewChart(t.Context(), connect.NewRequest(&glintv1.ShowNewChartRequest{Name: "x", ConnectionId: m.connectionID, Query: "SELECT 2", Config: `{"version":1,"type":"table"}`})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("got %v", err)
 	}
 	queries := glintv1connect.NewQueryServiceClient(m.person, m.url)
-	must(t, queries.RunQuery, &glintv1.RunQueryRequest{ConnectionId: m.connectionID, Sql: "SELECT region::int FROM orders"})
+	must(t, queries.RunQuery, &glintv1.RunQueryRequest{ConnectionId: m.connectionID, Query: "SELECT region::int FROM orders"})
 	log.want(t, "Ben: query_run connection Shop refused: SELECT * FROM salaries", "Ben: query_run connection Shop refused: SELECT 2",
 		"Ada: query_run connection Shop failed: SELECT region::int FROM orders")
 	var code, kept string
@@ -419,15 +419,15 @@ func recordsContent(t *testing.T, seen map[string]bool) {
 	// Dashboards.
 	dashboardAPI := glintv1connect.NewDashboardServiceClient(m.person, m.url)
 	place := func(row int32) *glintv1.GridPlace { return &glintv1.GridPlace{Row: row, Width: 16, Height: 8} }
-	one := &glintv1.DashboardChart{Title: "One", ConnectionId: m.connectionID, Sql: "SELECT 1", Config: `{"version":1,"type":"table"}`, Place: place(0)}
+	one := &glintv1.DashboardChart{Title: "One", ConnectionId: m.connectionID, Query: "SELECT 1", Config: `{"version":1,"type":"table"}`, Place: place(0)}
 	d := must(t, dashboardAPI.CreateDashboard, &glintv1.CreateDashboardRequest{FolderId: folder, Input: &glintv1.DashboardInput{Name: "Shop", Charts: []*glintv1.DashboardChart{one}}}).Dashboard
 	must(t, dashboardAPI.RunDashboardChart, &glintv1.RunDashboardChartRequest{DashboardId: d.Id, ChartId: d.Charts[0].Id})
 	first := d.Charts[0]
 	first.Place = place(8)
-	two := &glintv1.DashboardChart{Title: "Two", ConnectionId: m.connectionID, Sql: "SELECT 2", Config: `{"version":1,"type":"table"}`, Place: place(0)}
+	two := &glintv1.DashboardChart{Title: "Two", ConnectionId: m.connectionID, Query: "SELECT 2", Config: `{"version":1,"type":"table"}`, Place: place(0)}
 	d = must(t, dashboardAPI.UpdateDashboard, &glintv1.UpdateDashboardRequest{Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Shop", Charts: []*glintv1.DashboardChart{first, two}}}).Dashboard
 	d = must(t, dashboardAPI.UpdateDashboard, &glintv1.UpdateDashboardRequest{Id: d.Id, Version: d.Version, Input: &glintv1.DashboardInput{Name: "Shop", Charts: d.Charts}}).Dashboard
-	first.Sql = "SELECT 3"
+	first.Query = "SELECT 3"
 	must(t, dashboardAPI.UpdateDashboardChart, &glintv1.UpdateDashboardChartRequest{DashboardId: d.Id, Chart: first})
 	must(t, dashboardAPI.RenameDashboard, &glintv1.RenameDashboardRequest{Id: d.Id, Name: "Store"})
 	must(t, dashboardAPI.MoveDashboard, &glintv1.MoveDashboardRequest{Id: d.Id, FolderId: inner})
@@ -533,7 +533,7 @@ func recordsContext(t *testing.T, seen map[string]bool) {
 	// A metric's queries say which metric they were for.
 	revenue := must(t, api.CreateContext, &glintv1.CreateContextRequest{Input: &glintv1.ContextInput{
 		Type: glintv1.ContextType_CONTEXT_TYPE_METRIC, Name: "Revenue", Meaning: "What they paid", ConnectionIds: []string{m.connectionID},
-		Charts: []*glintv1.ContextChart{{ConnectionId: m.connectionID, Sql: "SELECT sum(total) AS total FROM orders", Config: `{"version":1,"type":"table"}`}},
+		Charts: []*glintv1.ContextChart{{ConnectionId: m.connectionID, Query: "SELECT sum(total) AS total FROM orders", Config: `{"version":1,"type":"table"}`}},
 	}}).Entry
 	log.more(t)
 	must(t, glintv1connect.NewMetricServiceClient(m.person, m.url).RunMetric, &glintv1.RunMetricRequest{Id: revenue.Id})
@@ -545,7 +545,7 @@ func recordsContext(t *testing.T, seen map[string]bool) {
 // textTargets are the conditions in SQL that a filter can change.
 func textTargets(t *testing.T, m *mcpApp, sql string) []string {
 	t.Helper()
-	found := must(t, glintv1connect.NewFilterServiceClient(m.person, m.url).FindFilters, &glintv1.FindFiltersRequest{ConnectionId: m.connectionID, Sql: sql})
+	found := must(t, glintv1connect.NewFilterServiceClient(m.person, m.url).FindFilters, &glintv1.FindFiltersRequest{ConnectionId: m.connectionID, Query: sql})
 	if len(found.Targets) == 0 {
 		t.Fatalf("no conditions in %s", sql)
 	}
@@ -615,11 +615,11 @@ func TestTheAuditLogHoldsNothingUp(t *testing.T) {
 	const table = `{"version":1,"type":"table"}`
 	charts := glintv1connect.NewChartServiceClient(m.person, m.url)
 	chart := must(t, charts.CreateChart, &glintv1.CreateChartRequest{
-		FolderId: folder, Input: &glintv1.ChartInput{Name: "Orders", ConnectionId: m.connectionID, Sql: "SELECT 1", Config: table},
+		FolderId: folder, Input: &glintv1.ChartInput{Name: "Orders", ConnectionId: m.connectionID, Query: "SELECT 1", Config: table},
 	}).Chart
 	dashboards := glintv1connect.NewDashboardServiceClient(m.person, m.url)
 	d := must(t, dashboards.CreateDashboard, &glintv1.CreateDashboardRequest{FolderId: folder, Input: &glintv1.DashboardInput{Name: "Shop", Charts: []*glintv1.DashboardChart{
-		{Title: "One", ConnectionId: m.connectionID, Sql: "SELECT 2", Config: table, Place: &glintv1.GridPlace{Width: 16, Height: 8}},
+		{Title: "One", ConnectionId: m.connectionID, Query: "SELECT 2", Config: table, Place: &glintv1.GridPlace{Width: 16, Height: 8}},
 	}}}).Dashboard
 	m.exec(t, `UPDATE settings SET audit_queries = true`)
 	m.exec(t, `DELETE FROM audit_events`)
@@ -657,7 +657,7 @@ func TestTheAuditLogHoldsNothingUp(t *testing.T) {
 			return err
 		},
 		"running a query": func() error {
-			_, err := glintv1connect.NewQueryServiceClient(m.person, m.url).RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: m.connectionID, Sql: "SELECT 3"}))
+			_, err := glintv1connect.NewQueryServiceClient(m.person, m.url).RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: m.connectionID, Query: "SELECT 3"}))
 			return err
 		},
 	} {

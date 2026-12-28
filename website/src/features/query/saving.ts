@@ -58,7 +58,7 @@ export function savedFrom(chart: Chart, draft: ChartDraft): SavedChart {
     name: chart.name,
     description: chart.description,
     connectionId: chart.connectionId || null,
-    sql: chart.sql,
+    sql: chart.query,
     draft,
     filters: chart.filters.map(({ id, name, kind, targets }) => ({
       id,
@@ -125,7 +125,7 @@ export function readyToSave(state: RootState, connectionId: string | null): Save
       name,
       description,
       connectionId: connectionId ?? '',
-      sql,
+      query: sql,
       config: JSON.stringify(parsed.value),
       filters: filters.map(({ id, name, kind, targets }) => ({
         id,

@@ -390,7 +390,7 @@ function EntryRow({ entry, names, showOwner }: { entry: ContextSummary; names: C
     }
     void navigate(to);
   };
-  const sqlFor = listed(entry.sqlConnectionIds.map((id) => nameOf(names, id)));
+  const sqlFor = listed(entry.queryConnectionIds.map((id) => nameOf(names, id)));
   return (
     <Table.Tr className="glint-lift-row" onClick={open}>
       <Table.Td>

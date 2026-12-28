@@ -237,7 +237,7 @@ func (s *Service) checkSegment(ctx context.Context, in *glintv1.ContextSegment, 
 
 // checkChart also returns the tables that the chart's SQL reads.
 func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old Content) (Chart, []Table, error) {
-	if err := charts.CheckSQL(in.Sql); err != nil {
+	if err := charts.CheckSQL(in.Query); err != nil {
 		return Chart{}, nil, err
 	}
 	if err := charts.CheckConfig(in.Config); err != nil {
@@ -247,7 +247,7 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 	if err != nil {
 		return Chart{}, nil, err
 	}
-	chart := Chart{ConnectionID: in.ConnectionId, SQL: in.Sql, Config: in.Config, Filters: list, AddsUp: in.AddsUp}
+	chart := Chart{ConnectionID: in.ConnectionId, SQL: in.Query, Config: in.Config, Filters: list, AddsUp: in.AddsUp}
 	if i := slices.IndexFunc(old.Charts, func(o Chart) bool {
 		return o.ConnectionID == chart.ConnectionID && o.SQL == chart.SQL && sameJSON(o.Config, chart.Config) && sameFilters(o.Filters, chart.Filters)
 	}); i >= 0 {
@@ -260,14 +260,14 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 		}
 		return chart, tables, nil
 	}
-	if err := charts.CheckTargets(ctx, s.Connections, in.ConnectionId, in.Sql, list); err != nil {
+	if err := charts.CheckTargets(ctx, s.Connections, in.ConnectionId, in.Query, list); err != nil {
 		if errors.Is(err, charts.ErrNoConnection) {
 			err = ErrNoConnection
 		}
 		return Chart{}, nil, fail("save context", err)
 	}
 	// The rows are only for checking the chart against. They aren't kept.
-	result, queryErr, err := s.Connections.Run(ctx, in.ConnectionId, in.Sql, nil)
+	result, queryErr, err := s.Connections.Run(ctx, in.ConnectionId, in.Query, nil)
 	if err != nil {
 		return Chart{}, nil, fail("save context", err)
 	}
@@ -276,7 +276,7 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 		if queryErr.Hint != "" {
 			message += " " + queryErr.Hint
 		}
-		return Chart{}, nil, invalid("The chart's SQL doesn't run: " + message)
+		return Chart{}, nil, invalid("The chart's query doesn't run: " + message)
 	}
 	if err := charts.CheckColumns(in.Config, result); err != nil {
 		return Chart{}, nil, err
@@ -292,7 +292,7 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 	}
 	var tables []Table
 	// Without them, the metric still answers questions, but isn't a hint.
-	if reading, ok := filters.Read(reader.Dialect, in.Sql, reader.Tables); ok {
+	if reading, ok := reader.Read(in.Query); ok {
 		for _, t := range reading.Tables {
 			tables = append(tables, Table{in.ConnectionId, t.Schema, t.Name})
 		}

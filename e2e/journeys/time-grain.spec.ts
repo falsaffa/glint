@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { call } from '../support/api.ts';
 import { expectDrawn } from '../support/chart.ts';
 import { clickHouseConnection } from '../support/clickhouse.ts';
+import { mongoConnection } from '../support/mongodb.ts';
 import { clickSwitch } from '../support/switches.ts';
 import { barColor, expect, madeUpWord, samples, test } from '../support/test.ts';
 
@@ -161,4 +162,29 @@ test('a dashboard filter changes the time grain of the charts linked to it, and 
   await page.reload();
   await expect(linkedChart).toHaveAccessibleName(/with 5 categories/);
   await expect(otherChart).toHaveAccessibleName(/with 3 categories/);
+});
+
+test('a MongoDB $dateTrunc becomes a time grain above the chart', async ({ page, request }) => {
+  await page.goto(`/query/${await mongoConnection(request)}`);
+  const query = page.getByRole('textbox', { name: 'Query' });
+  // The sample's orders are placed in every month of 2026.
+  await query.fill(`{"collection": "orders", "pipeline": [
+  {"$group": {"_id": {"$dateTrunc": {"date": "$placed_at", "unit": "month"}}, "orders": {"$sum": 1}}},
+  {"$sort": {"_id": 1}},
+  {"$project": {"_id": 0, "month": "$_id", "orders": 1}}
+]}`);
+  await page.getByRole('tab', { name: 'Filters' }).click();
+  await clickSwitch(page, 'Change the time grain of placed_at in the $group of stage 1');
+  const chips = page.getByRole('group', { name: 'Chart filters' });
+  await expect(chips.getByRole('button')).toHaveText(['Group by:Month']);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByText('Table', { exact: true }).click();
+  const periods = page.getByText(/^2026-\d\d-01T00:00:00Z$/);
+  await expect(periods).toHaveCount(12);
+
+  await chips.getByRole('button', { name: /^Group by: / }).click();
+  await page.getByRole('group', { name: 'Group time by' }).getByRole('button', { name: 'Quarter', exact: true }).click();
+  await expect(periods).toHaveText(['2026-01-01T00:00:00Z', '2026-04-01T00:00:00Z', '2026-07-01T00:00:00Z', '2026-10-01T00:00:00Z']);
+  // The query stays as written.
+  await expect(query).toContainText('"unit": "month"');
 });

@@ -136,7 +136,7 @@ func imageToProto(img Image) *glintv1.DocumentImage {
 
 func chartToProto(c Chart) *glintv1.DocumentChart {
 	return &glintv1.DocumentChart{
-		Id: c.ID, Title: c.Title, Description: c.Description, Caption: c.Caption, ConnectionId: c.ConnectionID, Sql: c.SQL,
+		Id: c.ID, Title: c.Title, Description: c.Description, Caption: c.Caption, ConnectionId: c.ConnectionID, Query: c.SQL,
 		Config: c.Config, Filters: charts.FiltersToProto(c.Filters), FixedValues: FixedToProto(c.FixedValues),
 	}
 }
@@ -168,7 +168,7 @@ func (s *Service) present(ctx context.Context, d Document) (*glintv1.Document, e
 				continue
 			}
 			if viewer {
-				c.Sql = ""
+				c.Query = ""
 			}
 			if c.CanQuery, err = s.Store.CanQuery(ctx, c.ConnectionId); err != nil {
 				return nil, err

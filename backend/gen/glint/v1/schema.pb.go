@@ -29,6 +29,9 @@ const (
 	TableKind_TABLE_KIND_VIEW              TableKind = 2
 	TableKind_TABLE_KIND_MATERIALIZED_VIEW TableKind = 3
 	TableKind_TABLE_KIND_FOREIGN_TABLE     TableKind = 4
+	// MongoDB's.
+	TableKind_TABLE_KIND_COLLECTION  TableKind = 5
+	TableKind_TABLE_KIND_TIME_SERIES TableKind = 6
 )
 
 // Enum value maps for TableKind.
@@ -39,6 +42,8 @@ var (
 		2: "TABLE_KIND_VIEW",
 		3: "TABLE_KIND_MATERIALIZED_VIEW",
 		4: "TABLE_KIND_FOREIGN_TABLE",
+		5: "TABLE_KIND_COLLECTION",
+		6: "TABLE_KIND_TIME_SERIES",
 	}
 	TableKind_value = map[string]int32{
 		"TABLE_KIND_UNSPECIFIED":       0,
@@ -46,6 +51,8 @@ var (
 		"TABLE_KIND_VIEW":              2,
 		"TABLE_KIND_MATERIALIZED_VIEW": 3,
 		"TABLE_KIND_FOREIGN_TABLE":     4,
+		"TABLE_KIND_COLLECTION":        5,
+		"TABLE_KIND_TIME_SERIES":       6,
 	}
 )
 
@@ -184,8 +191,11 @@ type Column struct {
 	Type     string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
 	Nullable bool                   `protobuf:"varint,3,opt,name=nullable,proto3" json:"nullable,omitempty"`
 	// In ClickHouse, rows can share one.
-	PrimaryKey    bool   `protobuf:"varint,4,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
-	Comment       string `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	PrimaryKey bool   `protobuf:"varint,4,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
+	Comment    string `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	// For MongoDB, which has no fixed columns: the share of sampled documents
+	// that have the field, from 0 to 1.
+	Seen          *float64 `protobuf:"fixed64,6,opt,name=seen,proto3,oneof" json:"seen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -253,6 +263,13 @@ func (x *Column) GetComment() string {
 		return x.Comment
 	}
 	return ""
+}
+
+func (x *Column) GetSeen() float64 {
+	if x != nil && x.Seen != nil {
+		return *x.Seen
+	}
+	return 0
 }
 
 type ForeignKey struct {
@@ -551,14 +568,16 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\acomment\x18\x05 \x01(\tR\acomment\x12*\n" +
 	"\acolumns\x18\x06 \x03(\v2\x10.glint.v1.ColumnR\acolumns\x127\n" +
 	"\fforeign_keys\x18\a \x03(\v2\x14.glint.v1.ForeignKeyR\vforeignKeys\x12\x16\n" +
-	"\x06engine\x18\b \x01(\tR\x06engine\"\x87\x01\n" +
+	"\x06engine\x18\b \x01(\tR\x06engine\"\xa9\x01\n" +
 	"\x06Column\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1a\n" +
 	"\bnullable\x18\x03 \x01(\bR\bnullable\x12\x1f\n" +
 	"\vprimary_key\x18\x04 \x01(\bR\n" +
 	"primaryKey\x12\x18\n" +
-	"\acomment\x18\x05 \x01(\tR\acomment\"\xa9\x01\n" +
+	"\acomment\x18\x05 \x01(\tR\acomment\x12\x17\n" +
+	"\x04seen\x18\x06 \x01(\x01H\x00R\x04seen\x88\x01\x01B\a\n" +
+	"\x05_seen\"\xa9\x01\n" +
 	"\n" +
 	"ForeignKey\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
@@ -577,13 +596,15 @@ const file_glint_v1_schema_proto_rawDesc = "" +
 	"\tsql_notes\x18\x03 \x01(\tR\bsqlNotes\"8\n" +
 	"\x11SyncSchemaRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\"\x14\n" +
-	"\x12SyncSchemaResponse*\x92\x01\n" +
+	"\x12SyncSchemaResponse*\xc9\x01\n" +
 	"\tTableKind\x12\x1a\n" +
 	"\x16TABLE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10TABLE_KIND_TABLE\x10\x01\x12\x13\n" +
 	"\x0fTABLE_KIND_VIEW\x10\x02\x12 \n" +
 	"\x1cTABLE_KIND_MATERIALIZED_VIEW\x10\x03\x12\x1c\n" +
-	"\x18TABLE_KIND_FOREIGN_TABLE\x10\x042\xae\x01\n" +
+	"\x18TABLE_KIND_FOREIGN_TABLE\x10\x04\x12\x19\n" +
+	"\x15TABLE_KIND_COLLECTION\x10\x05\x12\x1a\n" +
+	"\x16TABLE_KIND_TIME_SERIES\x10\x062\xae\x01\n" +
 	"\rSchemaService\x12L\n" +
 	"\tGetSchema\x12\x1a.glint.v1.GetSchemaRequest\x1a\x1b.glint.v1.GetSchemaResponse\"\x06\x8a\xb5\x18\x02\b\x01\x12O\n" +
 	"\n" +
@@ -638,6 +659,7 @@ func file_glint_v1_schema_proto_init() {
 	}
 	file_glint_v1_context_proto_init()
 	file_glint_v1_mcp_proto_init()
+	file_glint_v1_schema_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

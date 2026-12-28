@@ -141,7 +141,7 @@ func text(markdown string) *glintv1.DocumentBlock {
 
 func chart(title, connectionID string) *glintv1.DocumentChart {
 	return &glintv1.DocumentChart{
-		Title: title, ConnectionId: connectionID, Sql: refundsSQL, Config: config,
+		Title: title, ConnectionId: connectionID, Query: refundsSQL, Config: config,
 		Filters: []*glintv1.ChartFilter{
 			{Id: dateFilter, Name: "Refunded at", Targets: []string{"main/where/refunded_at"}},
 			{Id: textFilter, Name: "Status", Kind: glintv1.FilterKind_FILTER_KIND_TEXT, Targets: []string{"main/where/status"}},
@@ -248,7 +248,7 @@ func TestDocumentsAreSavedWithTheirBlocks(t *testing.T) {
 		saved.FixedValues[1].Value.GetText().Values[0] != "paid" {
 		t.Errorf("fixed values %v", saved.FixedValues)
 	}
-	if !saved.CanQuery || saved.Sql != refundsSQL {
+	if !saved.CanQuery || saved.Query != refundsSQL {
 		t.Errorf("Ada can query, and sees SQL: %+v", saved)
 	}
 
@@ -309,7 +309,7 @@ func TestWhatADocumentCanHold(t *testing.T) {
 	twice := chart("Refunds", shop)
 	twice.FixedValues = []*glintv1.DashboardFilterValue{{FilterId: textFilter, Value: paid()}, {FilterId: textFilter, Value: paid()}}
 	notInSQL := chart("Refunds", shop)
-	notInSQL.Sql = "SELECT city, total FROM refunds"
+	notInSQL.Query = "SELECT city, total FROM refunds"
 	for name, blocks := range map[string][]*glintv1.DocumentBlock{
 		"empty text":                {text("  \n ")},
 		"an empty row":              {row()},
@@ -355,7 +355,7 @@ func TestLinkCardsShowOnlyWhatTheReaderCanOpen(t *testing.T) {
 	ben := f.as(t, "ben", auth.RoleEditor)
 	adaFolder := f.myFolder(t, ada)
 	made, err := f.charts.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: adaFolder, Input: &glintv1.ChartInput{
-		Name: "Secret revenue", Description: "Only for Ada", Sql: "SELECT 1", Config: config,
+		Name: "Secret revenue", Description: "Only for Ada", Query: "SELECT 1", Config: config,
 	}}))
 	if err != nil {
 		t.Fatal(err)
@@ -442,7 +442,7 @@ func TestLinkCardsHaveCaptions(t *testing.T) {
 	ben := f.as(t, "ben", auth.RoleEditor)
 	adaFolder := f.myFolder(t, ada)
 	made, err := f.charts.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: adaFolder, Input: &glintv1.ChartInput{
-		Name: "Secret revenue", Sql: "SELECT 1", Config: config,
+		Name: "Secret revenue", Query: "SELECT 1", Config: config,
 	}}))
 	if err != nil {
 		t.Fatal(err)
@@ -514,7 +514,7 @@ func TestLinkedChartsAreShownWithTheirValues(t *testing.T) {
 	ben := f.as(t, "ben", auth.RoleEditor)
 	adaFolder := f.myFolder(t, ada)
 	made, err := f.charts.CreateChart(ada, connect.NewRequest(&glintv1.CreateChartRequest{FolderId: adaFolder, Input: &glintv1.ChartInput{
-		Name: "Refunds by city", ConnectionId: f.connection(t, "Shop"), Sql: refundsSQL, Config: config,
+		Name: "Refunds by city", ConnectionId: f.connection(t, "Shop"), Query: refundsSQL, Config: config,
 	}}))
 	if err != nil {
 		t.Fatal(err)
@@ -626,7 +626,7 @@ func TestWhoCanDoWhatWithADocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := seen.Blocks[0].GetRow().Figures[0].GetChart(); c.Sql != "" || c.Title != "Refunds" {
+	if c := seen.Blocks[0].GetRow().Figures[0].GetChart(); c.Query != "" || c.Title != "Refunds" {
 		t.Errorf("the Viewer role sees %+v", c)
 	}
 	if _, err := f.update(ben, seen, &glintv1.DocumentInput{Name: "Mine now"}); code(err) != connect.CodePermissionDenied {
@@ -714,7 +714,7 @@ func TestDocumentsElsewhereInGlint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := after.Blocks[1].GetRow().Figures[0].GetChart(); c.ConnectionId != "" || c.Sql != refundsSQL {
+	if c := after.Blocks[1].GetRow().Figures[0].GetChart(); c.ConnectionId != "" || c.Query != refundsSQL {
 		t.Errorf("after its connection went, the chart is %+v", c)
 	}
 

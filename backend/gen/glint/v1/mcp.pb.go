@@ -312,6 +312,14 @@ var file_glint_v1_mcp_proto_extTypes = []protoimpl.ExtensionInfo{
 		Tag:           "varint,50003,opt,name=not_from_apps",
 		Filename:      "glint/v1/mcp.proto",
 	},
+	{
+		ExtendedType:  (*descriptorpb.FieldOptions)(nil),
+		ExtensionType: (*string)(nil),
+		Field:         50004,
+		Name:          "glint.v1.replaced_by",
+		Tag:           "bytes,50004,opt,name=replaced_by",
+		Filename:      "glint/v1/mcp.proto",
+	},
 }
 
 // Extension fields to descriptorpb.MethodOptions.
@@ -339,6 +347,13 @@ var (
 	//
 	// optional bool not_from_apps = 50003;
 	E_NotFromApps = &file_glint_v1_mcp_proto_extTypes[3]
+	// Names the field that takes the place of a deprecated one, for every client
+	// and not only AI apps. In requests, the server reads the old field only when
+	// the new one is empty. In answers, it fills in both. MCP tools leave
+	// deprecated fields out of what they take and what they return.
+	//
+	// optional string replaced_by = 50004;
+	E_ReplacedBy = &file_glint_v1_mcp_proto_extTypes[4]
 )
 
 var File_glint_v1_mcp_proto protoreflect.FileDescriptor
@@ -369,7 +384,9 @@ const file_glint_v1_mcp_proto_rawDesc = "" +
 	"\x03mcp\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\v2\x13.glint.v1.McpAccessR\x03mcp:B\n" +
 	"\fchart_config\x12\x1d.google.protobuf.FieldOptions\x18ц\x03 \x01(\bR\vchartConfig:B\n" +
 	"\fserver_fills\x12\x1d.google.protobuf.FieldOptions\x18҆\x03 \x01(\bR\vserverFills:C\n" +
-	"\rnot_from_apps\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\vnotFromAppsB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
+	"\rnot_from_apps\x12\x1d.google.protobuf.FieldOptions\x18ӆ\x03 \x01(\bR\vnotFromApps:@\n" +
+	"\vreplaced_by\x12\x1d.google.protobuf.FieldOptions\x18Ԇ\x03 \x01(\tR\n" +
+	"replacedByB8Z6github.com/falsaffa/glint/backend/gen/glint/v1;glintv1b\x06proto3"
 
 var (
 	file_glint_v1_mcp_proto_rawDescOnce sync.Once
@@ -401,11 +418,12 @@ var file_glint_v1_mcp_proto_depIdxs = []int32{
 	5, // 4: glint.v1.chart_config:extendee -> google.protobuf.FieldOptions
 	5, // 5: glint.v1.server_fills:extendee -> google.protobuf.FieldOptions
 	5, // 6: glint.v1.not_from_apps:extendee -> google.protobuf.FieldOptions
-	3, // 7: glint.v1.mcp:type_name -> glint.v1.McpAccess
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	7, // [7:8] is the sub-list for extension type_name
-	3, // [3:7] is the sub-list for extension extendee
+	5, // 7: glint.v1.replaced_by:extendee -> google.protobuf.FieldOptions
+	3, // 8: glint.v1.mcp:type_name -> glint.v1.McpAccess
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	8, // [8:9] is the sub-list for extension type_name
+	3, // [3:8] is the sub-list for extension extendee
 	0, // [0:3] is the sub-list for field type_name
 }
 
@@ -425,7 +443,7 @@ func file_glint_v1_mcp_proto_init() {
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_glint_v1_mcp_proto_rawDesc), len(file_glint_v1_mcp_proto_rawDesc)),
 			NumEnums:      3,
 			NumMessages:   1,
-			NumExtensions: 4,
+			NumExtensions: 5,
 			NumServices:   0,
 		},
 		GoTypes:           file_glint_v1_mcp_proto_goTypes,

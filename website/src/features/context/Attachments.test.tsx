@@ -82,8 +82,8 @@ const region = { id: 'f1', name: 'Region', kind: FilterKind.TEXT, targets: ['mai
 /** An entry's copy of a dashboard: one chart with a filter, another on a database that the user can't query, and text. */
 const board = create(AttachedDashboardSchema, {
   charts: [
-    { id: 'b1', title: 'Sales', connectionId: 'c1', sql: 'SELECT sales', config: pie, place: place(0), filters: [region], canQuery: true },
-    { id: 'b2', title: 'Orders', connectionId: 'c1', sql: 'SELECT orders', config: pie, place: place(8), canQuery: true },
+    { id: 'b1', title: 'Sales', connectionId: 'c1', query: 'SELECT sales', config: pie, place: place(0), filters: [region], canQuery: true },
+    { id: 'b2', title: 'Orders', connectionId: 'c1', query: 'SELECT orders', config: pie, place: place(8), canQuery: true },
     { id: 'b3', title: 'Costs', connectionId: 'c2', place: place(16) },
   ],
   filters: [
@@ -185,7 +185,7 @@ beforeEach(() => {
       attachment:
         id === 'a1'
           ? { ...overview, content: { case: 'dashboard', value: board } }
-          : { ...example, content: { case: 'chart', value: create(AttachedChartSchema, { connectionId: 'c1', sql: 'SELECT region', config: pie, canQuery: true }) } },
+          : { ...example, content: { case: 'chart', value: create(AttachedChartSchema, { connectionId: 'c1', query: 'SELECT region', config: pie, canQuery: true }) } },
       connections: names,
     }),
   );
@@ -205,7 +205,7 @@ beforeEach(() => {
   });
 });
 
-const chart = { id: 'k1', name: 'Refunds', description: 'Money back', connectionId: 'c1', sql: 'SELECT refunds', config: pie, filters: [region], canQuery: true };
+const chart = { id: 'k1', name: 'Refunds', description: 'Money back', connectionId: 'c1', query: 'SELECT refunds', config: pie, filters: [region], canQuery: true };
 const pick = async (what: 'chart' | 'dashboard' | 'document', name: string) => {
   fireEvent.click(await screen.findByRole('button', { name: `Attach a ${what}` }));
   const dialog = within(await screen.findByRole('dialog'));
@@ -247,9 +247,9 @@ test('charts and dashboards are attached as copies, to any type of entry', async
     id: '',
     name: 'Refunds',
     description: 'The colors',
-    content: { case: 'chart', value: { connectionId: 'c1', sql: 'SELECT refunds', config: pie, filters: [region] } },
+    content: { case: 'chart', value: { connectionId: 'c1', query: 'SELECT refunds', config: pie, filters: [region] } },
   });
-  expect(second).toMatchObject({ id: '', name: 'Our shop', content: { case: 'dashboard', value: { charts: [{ title: 'Sales', sql: 'SELECT sales' }] } } });
+  expect(second).toMatchObject({ id: '', name: 'Our shop', content: { case: 'dashboard', value: { charts: [{ title: 'Sales', query: 'SELECT sales' }] } } });
 });
 
 test('what someone can’t query can’t be attached', async () => {
@@ -308,7 +308,7 @@ test('a copy is changed inside its entry, and the rest is sent as unchanged', as
   ]);
   expect(attachments[0]!.content).toMatchObject({
     case: 'dashboard',
-    value: { charts: [{ id: 'b1', title: 'Net sales', connectionId: 'c1' }, { id: 'b3', title: 'Costs', connectionId: 'c2', sql: '' }], filters: [{ name: 'Where' }] },
+    value: { charts: [{ id: 'b1', title: 'Net sales', connectionId: 'c1' }, { id: 'b3', title: 'Costs', connectionId: 'c2', query: '' }], filters: [{ name: 'Where' }] },
   });
 });
 
@@ -350,7 +350,7 @@ test('leaving a copy with changes asks first, and an attached chart opens in the
   await waitFor(() => expect(api.updateContext).toHaveBeenCalled());
   const { attachments } = (api.updateContext.mock.calls[0]![0] as Sent).input;
   expect(attachments[0]).not.toHaveProperty('content');
-  expect(attachments[1]!.content).toMatchObject({ case: 'chart', value: { sql: 'SELECT other' } });
+  expect(attachments[1]!.content).toMatchObject({ case: 'chart', value: { query: 'SELECT other' } });
 });
 
 test('an entry lists what’s attached, without running any of it, and each opens on its own', async () => {
@@ -370,13 +370,13 @@ test('an attached dashboard runs its charts, and a filter runs only those it’s
   await render('/context/e1/attached/a1');
   expect(await screen.findAllByRole('img')).toHaveLength(2);
   expect(screen.getByText('You can’t query this chart’s database.')).toBeTruthy();
-  const runs = () => api.runQuery.mock.calls.map(([request]) => request as { sql: string; filters: { targets: string[]; value: { value: unknown } }[] });
-  expect(runs().map(({ sql }) => sql).sort()).toEqual(['SELECT orders', 'SELECT sales']);
+  const runs = () => api.runQuery.mock.calls.map(([request]) => request as { query: string; filters: { targets: string[]; value: { value: unknown } }[] });
+  expect(runs().map(({ query }) => query).sort()).toEqual(['SELECT orders', 'SELECT sales']);
   // It opens with the value it starts as.
-  expect(runs().find(({ sql }) => sql === 'SELECT sales')!.filters).toMatchObject([{ targets: ['main/where/region'], value: { value: { values: ['North'] } } }]);
+  expect(runs().find(({ query }) => query === 'SELECT sales')!.filters).toMatchObject([{ targets: ['main/where/region'], value: { value: { values: ['North'] } } }]);
 
   fireEvent.click(screen.getByRole('button', { name: /^Where: / }));
-  await waitFor(() => expect(api.listFilterValues).toHaveBeenCalledWith({ connectionId: 'c1', sql: 'SELECT sales', target: 'main/where/region' }));
+  await waitFor(() => expect(api.listFilterValues).toHaveBeenCalledWith({ connectionId: 'c1', query: 'SELECT sales', target: 'main/where/region' }));
   const values = screen.getByRole('combobox', { name: 'Values' });
   fireEvent.focus(values);
   fireEvent.click(values);
@@ -384,7 +384,7 @@ test('an attached dashboard runs its charts, and a filter runs only those it’s
   fireEvent.keyDown(values, { key: 'Enter' });
   fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
   await waitFor(() => expect(runs()).toHaveLength(3));
-  expect(runs()[2]).toMatchObject({ sql: 'SELECT sales', filters: [{ value: { value: { values: ['North', 'South'] } } }] });
+  expect(runs()[2]).toMatchObject({ query: 'SELECT sales', filters: [{ value: { value: { values: ['North', 'South'] } } }] });
   // A link shows the same.
   expect(window.location.search).toContain('f.d1=');
 });
@@ -440,7 +440,7 @@ const linkTo = (id: string, kind: LinkKind, state: LinkState, name = '') => ({
   content: { case: 'link' as const, value: { kind, targetId: id, target: { state, name, connectionId: 'c1', config: pie, filters: [region] }, fixedValues: kind === LinkKind.CHART ? north : [] } },
 });
 const words = { id: 't1', content: { case: 'text' as const, value: { markdown: 'Read **this** first.' } } };
-const sales = { id: 'g1', title: 'Sales', caption: 'Up north', connectionId: 'c1', sql: 'SELECT sales', config: pie, filters: [region], fixedValues: north, canQuery: true };
+const sales = { id: 'g1', title: 'Sales', caption: 'Up north', connectionId: 'c1', query: 'SELECT sales', config: pie, filters: [region], fixedValues: north, canQuery: true };
 /** An entry's copy of a document: text, a chart with a value, and one on a database that the user can't query. */
 const guide = create(ContextAttachmentSchema, {
   id: 'a4',
@@ -501,7 +501,7 @@ test('a document is attached with a copy of each chart it links to, and its othe
   expect(blocks[2]!.content.value.figures[0]!.content.value).toMatchObject({
     title: 'Refunds',
     connectionId: 'c1',
-    sql: 'SELECT refunds',
+    query: 'SELECT refunds',
     fixedValues: [{ filterId: 'f1', value: { value: { value: { values: ['North'] } } } }],
   });
 });
@@ -516,7 +516,7 @@ test('an attached document reads as written, with its values, and leaves the doc
   expect(shown.getByText('Region: North')).toBeTruthy();
   expect(shown.getByText('Up north')).toBeTruthy();
   expect(api.runQuery.mock.calls.map(([request]) => request as object)).toMatchObject([
-    { connectionId: 'c1', sql: 'SELECT sales', filters: [{ targets: ['main/where/region'], value: { value: { values: ['North'] } } }] },
+    { connectionId: 'c1', query: 'SELECT sales', filters: [{ targets: ['main/where/region'], value: { value: { values: ['North'] } } }] },
   ]);
   expect(within(screen.getByRole('figure', { name: 'Costs' })).getByText('You can’t query this chart’s database.')).toBeTruthy();
   expect(store.getState().document).toMatchObject({ id: null, saved: null, runs: {} });
@@ -557,7 +557,7 @@ test('a document’s copy is changed inside its entry, its charts too', async ()
       blocks: [
         { id: 't1', content: { value: { markdown: 'Read **this** first.' } } },
         { content: { value: { figures: [{ content: { value: { id: 'g1', title: 'Net sales', caption: 'Up north', fixedValues: [{ filterId: 'f1' }] } } }] } } },
-        { content: { value: { figures: [{ content: { value: { id: 'g2', title: 'Costs', sql: '' } } }] } } },
+        { content: { value: { figures: [{ content: { value: { id: 'g2', title: 'Costs', query: '' } } }] } } },
       ],
     },
   });

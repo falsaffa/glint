@@ -229,7 +229,7 @@ func (f *fixture) schema(t *testing.T, id string) (string, []*glintv1.Table) {
 
 func (f *fixture) query(t *testing.T, id, sql string) (*glintv1.QueryResult, *glintv1.QueryError) {
 	t.Helper()
-	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: sql}))
+	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: sql}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +249,7 @@ func TestSyncFollowsTheSource(t *testing.T) {
 		CREATE TABLE events (at date) PARTITION BY RANGE (at);
 		CREATE TABLE events_2026 PARTITION OF events FOR VALUES FROM ('2026-01-01') TO ('2027-01-01');`)
 	id := f.create(t)
-	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED || conn.SyncedAt == nil {
+	if conn := f.settle(t, id); conn.SyncState != glintv1.SyncState_SYNC_STATE_SUCCEEDED || conn.SyncedAt == nil || conn.QueryFormat != "" {
 		t.Fatalf("got %v", conn)
 	}
 	got, tables := f.schema(t, id)
@@ -590,7 +590,7 @@ func TestCancellingStopsTheQueryOnTheServer(t *testing.T) {
 	ctx, cancel := context.WithCancel(admin(t))
 	failed := make(chan error)
 	go func() {
-		_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: `SELECT pg_sleep(60)`}))
+		_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: `SELECT pg_sleep(60)`}))
 		failed <- err
 	}()
 	for f.running(t) == 0 {
@@ -616,7 +616,7 @@ func TestCancelledQueriesAreRecorded(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: `SELECT pg_sleep(60)`}))
+		_, _ = f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: `SELECT pg_sleep(60)`}))
 	}()
 	for f.running(t) == 0 {
 		time.Sleep(20 * time.Millisecond)
@@ -696,7 +696,7 @@ func TestFindingFiltersUsesTheSyncedSchema(t *testing.T) {
 	sql := `SELECT 'café' AS x FROM orders WHERE created > 'yesterday' AND note >= '2026-01-01'`
 	find := func(connectionID string) *glintv1.FindFiltersResponse {
 		t.Helper()
-		res, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: connectionID, Sql: sql}))
+		res, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: connectionID, Query: sql}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -719,7 +719,7 @@ func TestFindingFiltersUsesTheSyncedSchema(t *testing.T) {
 		t.Errorf("without a schema, got %v", without.Targets)
 	}
 
-	_, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: "00000000-0000-0000-0000-000000000000", Sql: sql}))
+	_, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: "00000000-0000-0000-0000-000000000000", Query: sql}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("an unknown connection gave %v", err)
 	}
@@ -746,12 +746,12 @@ func TestFiltersChangeWhichRowsComeBack(t *testing.T) {
 	// run returns the ids of the rows that come back, or the error.
 	run := func(sql string, value *glintv1.TimeRange) string {
 		t.Helper()
-		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: sql}))
 		if err != nil || len(found.Msg.Targets) != 1 {
 			t.Fatalf("finding filters: %v %v", found, err)
 		}
 		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{
-			ConnectionId: id, Sql: sql,
+			ConnectionId: id, Query: sql,
 			Filters: []*glintv1.FilterValue{{
 				Targets: []string{found.Msg.Targets[0].Target},
 				Value:   &glintv1.FilterValue_Time{Time: value},
@@ -802,7 +802,7 @@ func TestFiltersChangeWhichRowsComeBack(t *testing.T) {
 	}
 
 	res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{
-		ConnectionId: id, Sql: sql,
+		ConnectionId: id, Query: sql,
 		Filters: []*glintv1.FilterValue{{Targets: []string{"main/where/gone"}, Value: &glintv1.FilterValue_Time{Time: theDay}}},
 	}))
 	if err != nil || !strings.HasPrefix(res.Msg.GetError().GetMessage(), "A filter's conditions aren't in the SQL any more.") {
@@ -835,14 +835,14 @@ func TestFiltersOfOtherKinds(t *testing.T) {
 	// rows that come back, or the error.
 	run := func(sql string, value *glintv1.FilterValue) string {
 		t.Helper()
-		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: sql}))
 		if err != nil || len(found.Msg.Targets) != 1 {
 			t.Fatalf("finding filters in %s: %v %v", sql, found, err)
 		}
 		value.Targets = []string{found.Msg.Targets[0].Target}
 		value.Name = "Pick"
 		res, err := f.RunQuery(admin(t), connect.NewRequest(&glintv1.RunQueryRequest{
-			ConnectionId: id, Sql: sql, Filters: []*glintv1.FilterValue{value},
+			ConnectionId: id, Query: sql, Filters: []*glintv1.FilterValue{value},
 		}))
 		if err != nil {
 			t.Fatal(err)
@@ -930,12 +930,12 @@ func TestListingATextFiltersValues(t *testing.T) {
 	}
 	list := func(sql string) (*glintv1.ListFilterValuesResponse, error) {
 		t.Helper()
-		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: sql}))
+		found, err := f.FindFilters(admin(t), connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: sql}))
 		if err != nil || len(found.Msg.Targets) != 1 {
 			t.Fatalf("finding filters in %s: %v %v", sql, found, err)
 		}
 		res, err := f.ListFilterValues(admin(t), connect.NewRequest(&glintv1.ListFilterValuesRequest{
-			ConnectionId: id, Sql: sql, Target: found.Msg.Targets[0].Target,
+			ConnectionId: id, Query: sql, Target: found.Msg.Targets[0].Target,
 		}))
 		if err != nil {
 			return nil, err
@@ -1000,7 +1000,7 @@ func TestViewersCantWriteQueries(t *testing.T) {
 	ctx := auth.WithUser(t.Context(), auth.User{ID: "00000000-0000-0000-0000-000000000002", Role: auth.RoleViewer})
 	calls := map[string]func() error{
 		"run": func() error {
-			_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			_, err := f.RunQuery(ctx, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: "SELECT 1"}))
 			return err
 		},
 		"schema": func() error {
@@ -1008,11 +1008,11 @@ func TestViewersCantWriteQueries(t *testing.T) {
 			return err
 		},
 		"find filters": func() error {
-			_, err := f.FindFilters(ctx, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			_, err := f.FindFilters(ctx, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: "SELECT 1"}))
 			return err
 		},
 		"filter values": func() error {
-			_, err := f.ListFilterValues(ctx, connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Sql: "SELECT 1", Target: "main/where/x"}))
+			_, err := f.ListFilterValues(ctx, connect.NewRequest(&glintv1.ListFilterValuesRequest{ConnectionId: id, Query: "SELECT 1", Target: "main/where/x"}))
 			return err
 		},
 	}
@@ -1039,7 +1039,7 @@ func TestCanQueryIsGranted(t *testing.T) {
 	ben := auth.WithUser(t.Context(), auth.User{ID: benID, Role: auth.RoleEditor})
 	calls := map[string]func() error{
 		"run": func() error {
-			_, err := f.RunQuery(ben, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			_, err := f.RunQuery(ben, connect.NewRequest(&glintv1.RunQueryRequest{ConnectionId: id, Query: "SELECT 1"}))
 			return err
 		},
 		"schema": func() error {
@@ -1047,7 +1047,7 @@ func TestCanQueryIsGranted(t *testing.T) {
 			return err
 		},
 		"find filters": func() error {
-			_, err := f.FindFilters(ben, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Sql: "SELECT 1"}))
+			_, err := f.FindFilters(ben, connect.NewRequest(&glintv1.FindFiltersRequest{ConnectionId: id, Query: "SELECT 1"}))
 			return err
 		},
 	}

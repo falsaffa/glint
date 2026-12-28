@@ -787,7 +787,9 @@ type DocumentChart struct {
 	Caption string `protobuf:"bytes,4,opt,name=caption,proto3" json:"caption,omitempty"`
 	// Empty if its connection was deleted.
 	ConnectionId string `protobuf:"bytes,5,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
-	// Empty for Viewers, who never get a chart's SQL.
+	// Empty for Viewers.
+	Query string `protobuf:"bytes,11,opt,name=query,proto3" json:"query,omitempty"`
+	// Deprecated: Marked as deprecated in glint/v1/document_content.proto.
 	Sql string `protobuf:"bytes,6,opt,name=sql,proto3" json:"sql,omitempty"`
 	// The chart config as JSON, in any version from 1 to the latest.
 	Config string `protobuf:"bytes,7,opt,name=config,proto3" json:"config,omitempty"`
@@ -870,6 +872,14 @@ func (x *DocumentChart) GetConnectionId() string {
 	return ""
 }
 
+func (x *DocumentChart) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// Deprecated: Marked as deprecated in glint/v1/document_content.proto.
 func (x *DocumentChart) GetSql() string {
 	if x != nil {
 		return x.Sql
@@ -1198,14 +1208,15 @@ const file_glint_v1_document_content_proto_rawDesc = "" +
 	"\x05width\x18\x04 \x01(\x05B\x04\x90\xb5\x18\x01R\x05width\x12\x1c\n" +
 	"\x06height\x18\x05 \x01(\x05B\x04\x90\xb5\x18\x01R\x06height\x12\x18\n" +
 	"\x04size\x18\x06 \x01(\x03B\x04\x90\xb5\x18\x01R\x04size\x12(\n" +
-	"\rnamed_by_file\x18\a \x01(\bB\x04\x90\xb5\x18\x01R\vnamedByFile\"\xdd\x02\n" +
+	"\rnamed_by_file\x18\a \x01(\bB\x04\x90\xb5\x18\x01R\vnamedByFile\"\x80\x03\n" +
 	"\rDocumentChart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x18\n" +
 	"\acaption\x18\x04 \x01(\tR\acaption\x12#\n" +
-	"\rconnection_id\x18\x05 \x01(\tR\fconnectionId\x12\x10\n" +
-	"\x03sql\x18\x06 \x01(\tR\x03sql\x12\x1c\n" +
+	"\rconnection_id\x18\x05 \x01(\tR\fconnectionId\x12\x14\n" +
+	"\x05query\x18\v \x01(\tR\x05query\x12\x1d\n" +
+	"\x03sql\x18\x06 \x01(\tB\v\xa2\xb5\x18\x05query\x18\x01R\x03sql\x12\x1c\n" +
 	"\x06config\x18\a \x01(\tB\x04\x88\xb5\x18\x01R\x06config\x12/\n" +
 	"\afilters\x18\b \x03(\v2\x15.glint.v1.ChartFilterR\afilters\x12A\n" +
 	"\ffixed_values\x18\t \x03(\v2\x1e.glint.v1.DashboardFilterValueR\vfixedValues\x12!\n" +

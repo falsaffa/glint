@@ -235,7 +235,7 @@ export function decodeTime(text: string): TimeValue | null {
 export function columnLabel(column: string): string {
   const words = column
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_\s]+/g, ' ')
+    .replace(/[_.\s]+/g, ' ')
     .trim()
     .toLowerCase();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Time';

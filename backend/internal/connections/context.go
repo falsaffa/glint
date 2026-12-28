@@ -14,8 +14,6 @@ import (
 	"github.com/falsaffa/glint/backend/internal/audit"
 	"github.com/falsaffa/glint/backend/internal/filters"
 	"github.com/falsaffa/glint/backend/internal/source"
-	"github.com/falsaffa/glint/backend/internal/source/bigquery"
-	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
 )
 
 // Context is what the organization's words mean, which AI apps get along with
@@ -44,11 +42,20 @@ func ContextForSQL(ctx context.Context, c Context, connectionID, sql string) []*
 	return out
 }
 
-// Reader reads SQL with a connection's synced schema.
+// Reader reads a connection's queries with its synced schema.
 type Reader struct {
-	Dialect filters.Dialect
-	Tables  filters.Tables
-	name    string
+	// Tables has each table under every name a query can give it.
+	Tables filters.Tables
+	lang   language
+	name   string
+}
+
+// Read reads which tables a query reads, and its conditions.
+func (r Reader) Read(query string) (filters.Reading, bool) { return r.lang.read(query, r.Tables) }
+
+// ReadCondition reads a segment's condition on one of the tables.
+func (r Reader) ReadCondition(table filters.Table, condition string) (filters.Condition, error) {
+	return r.lang.readCondition(table, condition, r.Tables)
 }
 
 // Reader is for the SQL of a connection, whoever asks.
@@ -58,7 +65,7 @@ func (s *Service) Reader(ctx context.Context, connectionID string) (Reader, erro
 		return Reader{}, err
 	}
 	tables, err := s.tables(ctx, conn)
-	return Reader{Dialect: conn.dialect(), Tables: tables, name: conn.Name}, err
+	return Reader{Tables: tables, lang: conn.language(), name: conn.Name}, err
 }
 
 // Table finds a table by its name, such as "public.orders", or "orders" if only
@@ -66,13 +73,15 @@ func (s *Service) Reader(ctx context.Context, connectionID string) (Reader, erro
 func (r Reader) Table(name string) (filters.Table, error) {
 	name = strings.TrimSpace(name)
 	var found []filters.Table
+	others := map[filters.Table]bool{}
 	for t := range r.Tables {
-		// ClickHouse's own database is there without a table.
-		if t.Name == "" {
-			continue
+		for _, other := range r.lang.alsoNamed(t) {
+			others[other] = true
 		}
-		// BigQuery's are there a second time, with their project.
-		if r.Dialect == filters.BigQuery && strings.Contains(t.Schema, ".") {
+	}
+	for t := range r.Tables {
+		// An entry without a name is a database, not a table.
+		if others[t] || t.Name == "" {
 			continue
 		}
 		if t.Schema+"."+t.Name == name {
@@ -101,15 +110,10 @@ func (s *Service) CheckCondition(ctx context.Context, connectionID string, table
 	if err := s.isCondition(ctx, conn, table, condition); err != nil {
 		return err
 	}
-	sql := "SELECT 1 FROM " + filters.QuoteTable(conn.dialect(), table) + " WHERE " + filters.ConditionSQL(condition)
-	switch cfg := conn.Source.(type) {
-	case bigquery.Config:
-		err = cfg.Check(ctx, sql)
-	case clickhouse.Config:
-		_, _, err = s.Store.query(ctx, conn, "EXPLAIN "+sql, nil, s.Limits)
-	default:
-		_, _, err = s.Store.query(ctx, conn, sql+" LIMIT 0", nil, s.Limits)
-	}
+	err = conn.language().checkCondition(ctx, table, condition, func(query string) error {
+		_, _, err := s.Store.query(ctx, conn, query, nil, s.Limits)
+		return err
+	})
 	return conditionError(conn, err)
 }
 
@@ -123,12 +127,11 @@ func (s *Service) CountRows(ctx context.Context, connectionID string, table filt
 	if err := s.isCondition(ctx, conn, table, condition); err != nil {
 		return 0, 0, err
 	}
-	sql := "SELECT count(CASE WHEN " + filters.ConditionSQL(condition) + " THEN 1 END), count(*) FROM " + filters.QuoteTable(conn.dialect(), table)
-	if engine, err := s.Store.engine(ctx, conn.ID, table); err != nil {
+	engine, err := s.Store.engine(ctx, conn.ID, table)
+	if err != nil {
 		return 0, 0, fail("count rows", err)
-	} else if clickhouse.RepeatsRows(engine) {
-		sql += " FINAL"
 	}
+	sql := conn.language().countQuery(table, engine, condition)
 	running := s.startQuery(ctx, conn, audit.Query{Action: glintv1.AuditAction_AUDIT_ACTION_QUERY_RUN, SQL: sql})
 	result, waited, err := s.Store.query(ctx, conn, sql, nil, s.Limits)
 	running.Waited(waited)
@@ -155,9 +158,9 @@ func (s *Service) isCondition(ctx context.Context, conn Connection, table filter
 	if err != nil {
 		return fail("read condition", err)
 	}
-	_, err = filters.ReadCondition(conn.dialect(), table, condition, tables)
+	_, err = conn.language().readCondition(table, condition, tables)
 	if errors.Is(err, filters.ErrNotCondition) {
-		return invalid("Write only a condition, as it goes after WHERE, such as status = 'active'.")
+		return invalid(conn.language().conditionHelp())
 	}
 	if err != nil {
 		return invalid("Glint couldn't read the condition: " + strings.TrimSuffix(err.Error(), ".") + ".")

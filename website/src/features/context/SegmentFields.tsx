@@ -1,6 +1,7 @@
 import { Button, Card, Group, Select, Stack, Text, Textarea } from '@mantine/core';
 
 import type { Connection } from '../connections/connectionsSlice';
+import { languageOf } from '../query/languages';
 import { CountRows } from './CountRows';
 import { newKey, nextConnection, withConnection, type EntryDraft, type SegmentDraft } from './draft';
 import { useTableNames } from './useTableNames';
@@ -41,6 +42,7 @@ export function SegmentFields({ draft, onChange, connections }: Props) {
       {segments.map((segment) => {
         const loaded = names[segment.connectionId];
         const tables = loaded && 'tables' in loaded ? loaded.tables : [];
+        const words = languageOf(connections.find((c) => c.id === segment.connectionId)).segment;
         return (
           <Card key={segment.key} withBorder component="fieldset" aria-label="Condition" m={0}>
             <Stack gap="sm">
@@ -55,8 +57,8 @@ export function SegmentFields({ draft, onChange, connections }: Props) {
                   allowDeselect={false}
                 />
                 <Select
-                  label="Table"
-                  placeholder={segment.connectionId && !loaded ? 'Loading…' : 'Choose a table'}
+                  label={words.table}
+                  placeholder={segment.connectionId && !loaded ? 'Loading…' : `Choose a ${words.table.toLowerCase()}`}
                   // One that's gone stays, to show what it was.
                   data={segment.table && !tables.includes(segment.table) ? [segment.table, ...tables] : tables}
                   value={segment.table || null}
@@ -64,14 +66,14 @@ export function SegmentFields({ draft, onChange, connections }: Props) {
                   error={loaded && 'failure' in loaded ? loaded.failure : undefined}
                   searchable
                   limit={100}
-                  nothingFoundMessage="No table has this name"
+                  nothingFoundMessage={`No ${words.table.toLowerCase()} has this name`}
                   allowDeselect={false}
                 />
               </Group>
               <Textarea
                 label="Condition"
-                description="What goes after WHERE"
-                placeholder="canceled_at IS NULL AND plan <> 'trial'"
+                description={words.condition}
+                placeholder={words.example}
                 value={segment.condition}
                 onChange={(event) => change(segment.key, { condition: event.currentTarget.value })}
                 styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
@@ -80,7 +82,12 @@ export function SegmentFields({ draft, onChange, connections }: Props) {
                 minRows={2}
               />
               <Group justify="space-between" align="flex-start" wrap="nowrap">
-                <CountRows connectionId={segment.connectionId} table={segment.table} condition={segment.condition} />
+                <CountRows
+                  connectionId={segment.connectionId}
+                  table={segment.table}
+                  condition={segment.condition}
+                  rows={words.rows}
+                />
                 <Button
                   size="xs"
                   variant="subtle"

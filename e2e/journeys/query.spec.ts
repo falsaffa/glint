@@ -1,6 +1,7 @@
 import { bigQueryConnection } from '../support/bigquery.ts';
 import { clickHouseConnection } from '../support/clickhouse.ts';
 import { expectDrawn } from '../support/chart.ts';
+import { mongoConnection } from '../support/mongodb.ts';
 import { expect, madeUpWord, samples, test } from '../support/test.ts';
 
 /** The first of Glint's chart colors, which a chart has until someone chooses another. */
@@ -112,4 +113,45 @@ test('a large ClickHouse result is counted in the SQL, with its settings still a
   await expectDrawn(page.getByRole('img', { name: /^A distribution of 20,000 values of items/ }), firstColor);
   await page.getByText('Table', { exact: true }).click();
   await expect(page.getByRole('cell', { name: '4000', exact: true })).toHaveCount(5);
+});
+
+test('a MongoDB pipeline is run, charted, saved, and explained when Glint won’t run it', async ({ page, request }) => {
+  const name = `Orders by status ${madeUpWord()}`;
+  await page.goto(`/query/${await mongoConnection(request)}`);
+  const query = page.getByRole('textbox', { name: 'Query' });
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+
+  // A query from MongoDB's shell is shown as JSON.
+  await query.fill(`db.orders.aggregate([{ $match: { status: 'paid' } }])`);
+  await run.click();
+  await expect(page.getByText("Write the query as JSON, rather than as in MongoDB's shell.")).toBeVisible();
+  await expect(page.getByText(/"collection": "orders"/)).toBeVisible();
+
+  // Glint never writes, and says where.
+  await query.fill('{"collection": "orders", "pipeline": [{"$out": "copy"}]}');
+  await run.click();
+  await expect(page.getByText('Glint doesn\'t run $out, which writes to a collection.')).toBeVisible();
+  await expect(page.getByText('Line 1, column 40')).toBeVisible();
+
+  await query.fill(`{"collection": "orders", "pipeline": [
+  {"$group": {"_id": "$status", "total": {"$sum": "$total"}}},
+  {"$sort": {"_id": 1}},
+  {"$project": {"_id": 0, "status": "$_id", "total": 1}}
+]}`);
+  await run.click();
+  await page.getByText('Table', { exact: true }).click();
+  await expect(page.getByRole('cell', { name: 'refunded' })).toBeVisible();
+  // Decimals keep every digit.
+  await expect(page.getByRole('cell', { name: '552' })).toBeVisible();
+  await page.getByText('Visualize', { exact: true }).click();
+  const chart = page.getByRole('img', { name: /bar chart of total by status, with 3 categories/ });
+  await expectDrawn(chart, firstColor);
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save chart' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/charts\/[0-9a-f-]+$/);
+  await page.reload();
+  await expectDrawn(chart, firstColor);
 });

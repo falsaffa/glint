@@ -186,7 +186,7 @@ func (s *Service) opened(ctx context.Context, v viewer, a Attachment) (*glintv1.
 		p := dashboards.ChartToProto(c)
 		p.CanQuery = !v.gone(c.ConnectionID) && v.canQuery(c.ConnectionID)
 		if !v.seesSQL(c.ConnectionID) {
-			p.Sql, p.Config, p.Filters = "", "", nil
+			p.Query, p.Config, p.Filters = "", "", nil
 		}
 		if v.gone(c.ConnectionID) {
 			p.ConnectionId = ""
@@ -209,7 +209,7 @@ func (s *Service) opened(ctx context.Context, v viewer, a Attachment) (*glintv1.
 	}
 	c := list[0]
 	out.Content = &glintv1.ContextAttachment_Chart{Chart: &glintv1.AttachedChart{
-		ConnectionId: c.ConnectionId, Sql: c.Sql, Config: c.Config, Filters: c.Filters, CanQuery: c.CanQuery,
+		ConnectionId: c.ConnectionId, Query: c.Query, Config: c.Config, Filters: c.Filters, CanQuery: c.CanQuery,
 	}}
 	return out, nil
 }
@@ -368,7 +368,7 @@ func (s *Service) changeChart(ctx context.Context, v viewer, in *glintv1.Attache
 	}
 	list, err := s.changedCharts(ctx, v, []*glintv1.DashboardChart{{
 		// It goes by the attachment's name.
-		Id: id, Title: a.Name, ConnectionId: in.GetConnectionId(), Sql: in.GetSql(), Config: in.GetConfig(), Filters: in.GetFilters(),
+		Id: id, Title: a.Name, ConnectionId: in.GetConnectionId(), Query: in.GetQuery(), Config: in.GetConfig(), Filters: in.GetFilters(),
 	}}, was.Holds, func(all []*glintv1.DashboardChart) ([]dashboards.Chart, error) {
 		c, err := dashboards.CheckChartContent(all[0])
 		return []dashboards.Chart{c}, err
@@ -412,7 +412,7 @@ func (s *Service) changedCharts(ctx context.Context, v viewer, in []*glintv1.Das
 	for _, c := range in {
 		c := &glintv1.DashboardChart{
 			Id: c.GetId(), Title: c.GetTitle(), Description: c.GetDescription(), ConnectionId: c.GetConnectionId(),
-			Sql: c.GetSql(), Config: c.GetConfig(), Place: c.GetPlace(), Filters: c.GetFilters(),
+			Query: c.GetQuery(), Config: c.GetConfig(), Place: c.GetPlace(), Filters: c.GetFilters(),
 		}
 		if c.Id == "" {
 			c.Id = uuid.NewString()
@@ -421,7 +421,7 @@ func (s *Service) changedCharts(ctx context.Context, v viewer, in []*glintv1.Das
 			switch {
 			case !v.seesSQL(old.ConnectionID):
 				kept := dashboards.ChartToProto(old)
-				c.ConnectionId, c.Sql, c.Config, c.Filters = kept.ConnectionId, kept.Sql, kept.Config, kept.Filters
+				c.ConnectionId, c.Query, c.Config, c.Filters = kept.ConnectionId, kept.Query, kept.Config, kept.Filters
 			case c.ConnectionId == "" && v.gone(old.ConnectionID):
 				c.ConnectionId = old.ConnectionID
 			}

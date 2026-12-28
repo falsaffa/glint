@@ -423,7 +423,7 @@ export const maxTiles = 200;
 const tinyShare = 0.0001;
 /** How many chart colors there are, unless an organization adds more. */
 export const paletteSize = 8;
-/** Types that hold dates, and those that hold numbers, by Postgres's names, BigQuery's, and ClickHouse's. */
+/** Types that hold dates, and those that hold numbers, by Postgres's names, BigQuery's, ClickHouse's, and MongoDB's. */
 export const timeTypes = new Set(['date', 'timestamp', 'timestamptz', 'datetime', 'date32', 'datetime64']);
 export const numericTypes = new Set([
   ...['int2', 'int4', 'int8', 'float4', 'float8', 'numeric'],
@@ -431,6 +431,8 @@ export const numericTypes = new Set([
   // Except for int8 and int64, which are above. ClickHouse's int8 is smaller than Postgres's.
   ...['int16', 'int32', 'int128', 'int256', 'uint8', 'uint16', 'uint32', 'uint64', 'uint128', 'uint256'],
   ...['float32', 'bfloat16', 'decimal'],
+  // MongoDB's, except for decimal, which is above.
+  ...['int', 'long', 'double'],
 ]);
 
 /** Collects problems, so that someone sees all of them at once. */

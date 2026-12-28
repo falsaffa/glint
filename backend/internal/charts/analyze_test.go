@@ -53,7 +53,7 @@ func TestAnalyzingAChartGivesTheWebsitesAnswers(t *testing.T) {
 		t.Run(e.Name, func(t *testing.T) {
 			f.runner.result = result(e.Request.Columns, e.Request.Rows)
 			chart := f.create(t, ada, folder, &glintv1.ChartInput{
-				Name: e.Name, ConnectionId: conn, Sql: "SELECT 1", Config: string(e.Request.Config),
+				Name: e.Name, ConnectionId: conn, Query: "SELECT 1", Config: string(e.Request.Config),
 			})
 			req := &glintv1.AnalyzeChartRequest{
 				ChartId: chart.Id, ConfidencePercent: int32(e.Request.Choices.Confidence), Group: e.Request.Choices.Group,

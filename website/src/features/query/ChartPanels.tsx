@@ -11,8 +11,7 @@ import type { ChartConfig, DistributionChartConfig } from '../../charts/config';
 import { suggestOrTable } from '../../charts/suggest';
 import { Callout } from '../../components/Callout';
 import { useAppDispatch, useAppSelector, type RootState } from '../../store';
-import type { Connection } from '../connections/connectionsSlice';
-import { countInSql } from './countInSql';
+import { useLanguage } from './languages';
 import { analyzeChanged, chartEdited, sqlCounted } from './querySlice';
 
 /*
@@ -63,8 +62,6 @@ export function QueryChartEditor() {
 
 /** SQL that can change here, and run. */
 export interface EditableSql {
-  /** The kind of database it's for. */
-  kind: Connection['kind'];
   onRun: () => void;
 }
 
@@ -150,13 +147,14 @@ interface CountInSqlProps extends EditableSql {
  * them in the SQL. That changes the SQL in the editor, where it can be read and
  * undone, so what runs is always what the editor shows.
  */
-function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
+function CountInSql({ config, rows, onRun }: CountInSqlProps) {
   const dispatch = useAppDispatch();
   const sql = useAppSelector((state) => state.query.sql);
   const ranSql = useAppSelector((state) => (state.query.outcome?.kind === 'result' ? state.query.outcome.sql : null));
   const running = useAppSelector((state) => state.query.running !== null);
   const { column } = config.values;
-  const counted = config.counts ? null : countInSql(sql, column, kind);
+  const { word, countIn } = useLanguage();
+  const counted = config.counts ? null : countIn(sql, column);
   const changed = sql !== ranSql;
   const first = rows.toLocaleString();
 
@@ -164,7 +162,7 @@ function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
     return (
       <Callout kind="warning" title={`This shows only the first ${first} values`}>
         The query returns more different values than Glint loads, so the shape and any percentiles may be wrong. Round
-        them in the SQL so that there are fewer, such as with round({column}).
+        them in the {word} so that there are fewer, such as with round({column}).
       </Callout>
     );
   }
@@ -173,10 +171,10 @@ function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
       <Stack gap="xs" align="flex-start">
         <Text size="sm">
           The query returns more, so the shape and any percentiles may be wrong.{' '}
-          {counted ? 'Counting each value in the SQL covers every row.' : 'To cover every row, count each value in the SQL.'}
+          {counted ? `Counting each value in the ${word} covers every row.` : `To cover every row, count each value in the ${word}.`}
         </Text>
         {counted && (
-          <Tooltip label="The SQL has changed since it ran. Run it again first." disabled={!changed}>
+          <Tooltip label={`The ${word} has changed since it ran. Run it again first.`} disabled={!changed}>
             <Button
               size="compact-sm"
               // Not the disabled attribute, which would keep the reason from showing.
@@ -192,7 +190,7 @@ function CountInSql({ config, rows, kind, onRun }: CountInSqlProps) {
                 onRun();
               }}
             >
-              Count in the SQL
+              Count in the {word}
             </Button>
           </Tooltip>
         )}

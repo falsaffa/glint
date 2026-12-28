@@ -16,6 +16,7 @@ import (
 	"github.com/falsaffa/glint/backend/internal/source"
 	"github.com/falsaffa/glint/backend/internal/source/bigquery"
 	"github.com/falsaffa/glint/backend/internal/source/clickhouse"
+	"github.com/falsaffa/glint/backend/internal/source/mongodb"
 	"github.com/falsaffa/glint/backend/internal/source/postgres"
 )
 
@@ -63,6 +64,7 @@ const (
 	KindPostgres   Kind = "postgres"
 	KindBigQuery   Kind = "bigquery"
 	KindClickHouse Kind = "clickhouse"
+	KindMongoDB    Kind = "mongodb"
 )
 
 // Store keeps connections and synced schemas in the Glint database.
@@ -83,7 +85,8 @@ func NewStore(pool *pgxpool.Pool, box *secret.Box, log *audit.Writer) *Store {
 }
 
 const connectionColumns = `id, name, host, port, database_name, username, secret_encrypted, ssl_mode,
-	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes, max_queries, updated_at`
+	sync_state, sync_error, synced_at, time_zone, kind, project, service_account, max_query_bytes, max_queries, updated_at,
+	auth_database, tls_mode, read_from, replica_set`
 
 func (s *Store) scan(row pgx.Row) (Connection, error) {
 	var (
@@ -92,12 +95,14 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 		sealed []byte
 		// Null for the kinds that don't have them.
 		host, database, username, sslMode, project, serviceAccount *string
+		authDatabase, tlsMode, readFrom, replicaSet                *string
 		port                                                       *uint16
 		maxBytes                                                   *int64
 		maxQueries                                                 *int
 	)
 	err := row.Scan(&c.ID, &c.Name, &host, &port, &database, &username, &sealed, &sslMode,
-		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes, &maxQueries, &c.ChangedAt)
+		&c.SyncState, &c.SyncError, &c.SyncedAt, &c.TimeZone, &kind, &project, &serviceAccount, &maxBytes, &maxQueries, &c.ChangedAt,
+		&authDatabase, &tlsMode, &readFrom, &replicaSet)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Connection{}, ErrNotFound
 	}
@@ -120,6 +125,15 @@ func (s *Store) scan(row pgx.Row) (Connection, error) {
 		}
 		c.Source = cfg
 		c.ServiceAccount = *serviceAccount
+	case KindMongoDB:
+		cfg := mongodb.Config{
+			Address: *host, Username: *username, Password: opened, Database: *database, AuthDatabase: *authDatabase,
+			TLS: mongodb.TLS(*tlsMode), ReadFrom: mongodb.ReadFrom(*readFrom), MaxQueries: *maxQueries,
+		}
+		if replicaSet != nil {
+			cfg.ReplicaSet = *replicaSet
+		}
+		c.Source = cfg
 	default:
 		return Connection{}, fmt.Errorf("connection %s is of an unknown kind, %q", c.ID, kind)
 	}
@@ -148,6 +162,7 @@ type row struct {
 	kind                                                       Kind
 	secret                                                     string
 	host, database, username, sslMode, project, serviceAccount *string
+	authDatabase, tlsMode, readFrom, replicaSet                *string
 	port                                                       *uint16
 	maxBytes                                                   *int64
 	maxQueries                                                 *int
@@ -177,6 +192,17 @@ func toRow(src source.Database) (row, error) {
 			out.maxBytes = &cfg.MaxBytes
 		}
 		return out, nil
+	case mongodb.Config:
+		tlsMode, readFrom := string(cfg.TLS), string(cfg.ReadFrom)
+		out := row{
+			kind: KindMongoDB, secret: cfg.Password,
+			host: &cfg.Address, database: &cfg.Database, username: &cfg.Username,
+			authDatabase: &cfg.AuthDatabase, tlsMode: &tlsMode, readFrom: &readFrom, maxQueries: &cfg.MaxQueries,
+		}
+		if cfg.ReplicaSet != "" {
+			out.replicaSet = &cfg.ReplicaSet
+		}
+		return out, nil
 	}
 	return row{}, fmt.Errorf("a source of type %T can't be stored", src)
 }
@@ -190,10 +216,10 @@ func (s *Store) Create(ctx context.Context, id string, d Details, src source.Dat
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 		INSERT INTO connections (id, name, time_zone, kind, secret_encrypted, host, port, database_name, username, ssl_mode,
-			project, service_account, max_query_bytes, max_queries)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			project, service_account, max_query_bytes, max_queries, auth_database, tls_mode, read_from, replica_set)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
 			id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
-			r.project, r.serviceAccount, r.maxBytes, r.maxQueries)
+			r.project, r.serviceAccount, r.maxBytes, r.maxQueries, r.authDatabase, r.tlsMode, r.readFrom, r.replicaSet)
 		if err != nil {
 			return err
 		}
@@ -226,10 +252,11 @@ func (s *Store) Update(ctx context.Context, id string, d Details, src source.Dat
 		UPDATE connections
 		SET name = $2, time_zone = $3, secret_encrypted = $5, host = $6, port = $7, database_name = $8, username = $9,
 			ssl_mode = $10, project = $11, service_account = $12, max_query_bytes = $13, max_queries = $14,
+			auth_database = $15, tls_mode = $16, read_from = $17, replica_set = $18,
 			sync_state = 'pending', sync_error = '', updated_at = now()
 		WHERE id = $1 AND kind = $4`,
 			id, d.Name, d.TimeZone, r.kind, s.box.Seal(r.secret, id), r.host, r.port, r.database, r.username, r.sslMode,
-			r.project, r.serviceAccount, r.maxBytes, r.maxQueries)
+			r.project, r.serviceAccount, r.maxBytes, r.maxQueries, r.authDatabase, r.tlsMode, r.readFrom, r.replicaSet)
 		if err != nil {
 			return err
 		}
@@ -239,7 +266,7 @@ func (s *Store) Update(ctx context.Context, id string, d Details, src source.Dat
 		changes := changed(settingsOf(Details{before.Name, before.TimeZone}, old), settingsOf(d, r))
 		if old.secret != r.secret {
 			// What it was, or is, is never kept.
-			changes = append(changes, audit.Change{What: map[Kind]string{KindPostgres: "Password", KindClickHouse: "Password", KindBigQuery: "Service account key"}[r.kind], After: "New"})
+			changes = append(changes, audit.Change{What: map[Kind]string{KindPostgres: "Password", KindClickHouse: "Password", KindBigQuery: "Service account key", KindMongoDB: "Password"}[r.kind], After: "New"})
 		}
 		if len(changes) == 0 {
 			return nil

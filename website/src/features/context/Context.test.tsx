@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { ContextEvent, ContextInputSchema, ContextStatus, ContextType } from '../../gen/glint/v1/context_pb';
-import { SyncState } from '../../gen/glint/v1/connection_pb';
+import { ConnectionKind, SyncState } from '../../gen/glint/v1/connection_pb';
 import { FilterKind, RelativeKind, TimeUnit } from '../../gen/glint/v1/filter_pb';
 import { SuggestionKind, SuggestionStatus } from '../../gen/glint/v1/suggestion_pb';
 import { Role } from '../../gen/glint/v1/session_pb';
@@ -103,7 +103,7 @@ const summary = (id: string, entry: object) => ({
   meaning: '',
   everywhere: false,
   connectionIds: [],
-  sqlConnectionIds: [],
+  queryConnectionIds: [],
   needsAttention: [],
   ...entry,
 });
@@ -153,7 +153,7 @@ beforeEach(() => {
         otherNames: ['client'],
         meaning: 'A company that pays us now.',
         connectionIds: ['c2', 'c1'],
-        sqlConnectionIds: ['c1', 'c2'],
+        queryConnectionIds: ['c1', 'c2'],
         needsAttention: ['Its table is gone.'],
       }),
       summary('e3', { type: ContextType.NOTE, name: 'Cents', meaning: 'Amounts are in cents.', connectionIds: ['c1'] }),
@@ -374,18 +374,45 @@ test('an entry shows its SQL one connection at a time, and counts its rows when 
   expect(screen.queryByText('812 of 1,204 rows match')).toBeNull();
 });
 
+test('a segment on MongoDB is a $match on a collection, and counts its documents', async () => {
+  const orders = { ...connection('c3', 'Orders'), kind: ConnectionKind.MONGODB, mongodb: { address: 'db:27017', database: 'shop' } };
+  api.listConnections.mockResolvedValue({ connections: [connection('c1', 'Production'), orders] });
+  api.getSchema.mockResolvedValue({ tables: [{ schema: 'shop', name: 'orders' }] });
+  const paying = create(ContextInputSchema, {
+    type: ContextType.SEGMENT,
+    name: 'Paying',
+    meaning: 'An order that was paid.',
+    connectionIds: ['c3'],
+    segments: [{ connectionId: 'c3', table: 'shop.orders', condition: '{"status": "paid"}' }],
+  });
+  api.getContext.mockResolvedValue({ ...opened(paying), connections: [{ id: 'c3', name: 'Orders' }] });
+  api.countSegment.mockResolvedValue({ matching: 3n, total: 5n });
+  await render('/context/e1');
+  expect(await screen.findByText('that match', { exact: false })).toBeTruthy();
+  expect(screen.getByText('Documents of', { exact: false })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Count documents' }));
+  expect(await screen.findByText('3 of 5 documents match')).toBeTruthy();
+
+  // Its form asks for a collection, and what goes in $match.
+  fireEvent.click(screen.getByRole('link', { name: 'Edit' }));
+  const card = within(await screen.findByRole('group', { name: 'Condition' }));
+  expect(card.getByRole('combobox', { name: 'Collection' })).toBeTruthy();
+  expect(card.getByText('What goes in $match')).toBeTruthy();
+  expect(card.getByRole('button', { name: 'Count documents' })).toBeTruthy();
+});
+
 test('a metric draws its chart', async () => {
   const metric = create(ContextInputSchema, {
     type: ContextType.METRIC,
     name: 'Sales',
     meaning: 'What we sold.',
     everywhere: true,
-    charts: [{ connectionId: 'c1', sql: 'SELECT region, total FROM sales', config: pie, addsUp: true }],
+    charts: [{ connectionId: 'c1', query: 'SELECT region, total FROM sales', config: pie, addsUp: true }],
   });
   api.getContext.mockResolvedValue(opened(metric));
   await render('/context/e1');
   expect(await screen.findByRole('img', { name: /A pie chart of total by region/ })).toBeTruthy();
-  expect(api.runQuery.mock.calls[0]![0]).toMatchObject({ connectionId: 'c1', sql: 'SELECT region, total FROM sales' });
+  expect(api.runQuery.mock.calls[0]![0]).toMatchObject({ connectionId: 'c1', query: 'SELECT region, total FROM sales' });
   expect(screen.getByText('Its periods add up into longer ones.')).toBeTruthy();
 });
 
@@ -452,7 +479,7 @@ test('a metric’s chart is made in the chart editor, which goes back to the for
   expect(input).toMatchObject({
     everywhere: true,
     connectionIds: [],
-    charts: [{ connectionId: 'c1', sql: 'SELECT region, total FROM sales', addsUp: true, filters: [] }],
+    charts: [{ connectionId: 'c1', query: 'SELECT region, total FROM sales', addsUp: true, filters: [] }],
   });
   expect(JSON.parse(input.charts[0]!.config)).toMatchObject({ version: 1 });
 });
@@ -465,7 +492,7 @@ const paidOn = {
   columnName: 'paid_on',
   kind: FilterKind.DATE,
   written: { range: { case: 'relative', value: { kind: RelativeKind.THIS, count: 0, unit: TimeUnit.YEAR } } },
-  writtenSql: "paid_on >= '2026-01-01'",
+  writtenQuery: "paid_on >= '2026-01-01'",
   ranges: [],
 };
 const sales = create(ContextInputSchema, {
@@ -476,11 +503,11 @@ const sales = create(ContextInputSchema, {
   charts: [
     {
       connectionId: 'c1',
-      sql: 'SELECT 1',
+      query: 'SELECT 1',
       config: pie,
       filters: [{ id: 'f1', name: 'Paid on', kind: FilterKind.DATE, targets: [paidOn.target] }],
     },
-    { connectionId: 'c2', sql: 'SELECT 2', config: pie },
+    { connectionId: 'c2', query: 'SELECT 2', config: pie },
   ],
 });
 const lastRun = () =>
@@ -513,7 +540,7 @@ test('a metric’s page has its filters, from the link that an AI app gave and i
 
 test('a saved chart becomes a metric with a copy of it, once someone says where it applies', async () => {
   api.getChart.mockResolvedValue({
-    chart: { name: 'Sales by region', description: 'What we sold.', connectionId: 'c1', sql: 'SELECT 1', config: pie, filters: [] },
+    chart: { name: 'Sales by region', description: 'What we sold.', connectionId: 'c1', query: 'SELECT 1', config: pie, filters: [] },
   });
   api.createContext.mockResolvedValue({ entry: { id: 'e1' } });
   api.getContext.mockResolvedValue(opened(sales));
@@ -530,13 +557,13 @@ test('a saved chart becomes a metric with a copy of it, once someone says where 
       name: 'Sales by region',
       meaning: 'What we sold.',
       connectionIds: ['c1'],
-      charts: [{ connectionId: 'c1', sql: 'SELECT 1', config: pie, addsUp: false }],
+      charts: [{ connectionId: 'c1', query: 'SELECT 1', config: pie, addsUp: false }],
     },
   });
 });
 
 test('a chart without a database can’t become a metric', async () => {
-  api.getChart.mockResolvedValue({ chart: { name: 'Old', description: '', connectionId: '', sql: '', config: pie, filters: [] } });
+  api.getChart.mockResolvedValue({ chart: { name: 'Old', description: '', connectionId: '', query: '', config: pie, filters: [] } });
   await render('/context/new?chart=s1');
   expect(await screen.findByText(/database was deleted/)).toBeTruthy();
 });

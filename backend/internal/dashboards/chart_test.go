@@ -34,7 +34,7 @@ func TestSavingOneChart(t *testing.T) {
 	changed := proto.Clone(a).(*glintv1.DashboardChart)
 	changed.Title = "Paid orders"
 	// Without the status condition, so its filter goes, and the Status dashboard filter loses its link.
-	changed.Sql = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01'"
+	changed.Query = "SELECT count(*) FROM orders WHERE created_at >= '2026-01-01'"
 	changed.Filters = changed.Filters[:1]
 	// Its place isn't changed this way.
 	changed.Place = &glintv1.GridPlace{Column: 24, Row: 30, Width: 4, Height: 4}
@@ -46,7 +46,7 @@ func TestSavingOneChart(t *testing.T) {
 	if got.Name != "Sales by month" || got.Version != d.Version+2 || len(got.Charts) != 2 {
 		t.Fatalf("got %v", got)
 	}
-	if c := got.Charts[0]; c.Id != a.Id || c.Title != "Paid orders" || c.Sql != changed.Sql || len(c.Filters) != 1 ||
+	if c := got.Charts[0]; c.Id != a.Id || c.Title != "Paid orders" || c.Query != changed.Query || len(c.Filters) != 1 ||
 		!proto.Equal(c.Place, a.Place) {
 		t.Errorf("the chart is %v", c)
 	}
@@ -93,7 +93,7 @@ func TestSavingOneChart(t *testing.T) {
 	if _, err := f.UpdateDashboardChart(ben, connect.NewRequest(&glintv1.UpdateDashboardChartRequest{DashboardId: d.Id, Chart: changed})); err != nil {
 		t.Errorf("a new title gave %v", err)
 	}
-	changed.Sql = "SELECT 1"
+	changed.Query = "SELECT 1"
 	if _, err := f.UpdateDashboardChart(ben, connect.NewRequest(&glintv1.UpdateDashboardChartRequest{DashboardId: d.Id, Chart: changed})); code(err) != connect.CodePermissionDenied {
 		t.Errorf("new SQL gave %v", err)
 	}

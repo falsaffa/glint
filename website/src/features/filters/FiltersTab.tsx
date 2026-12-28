@@ -28,6 +28,7 @@ import {
   type ChartFilter,
   type FoundTarget,
 } from '../query/querySlice';
+import { useLanguage } from '../query/languages';
 import { missingTargets } from './request';
 import { columnLabel } from './time';
 import { describeChoice, grainName, kindNames } from './value';
@@ -47,6 +48,7 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
   const { list, off, found, finding } = useAppSelector((state) => state.query.filters);
   const sql = useAppSelector((state) => state.query.sql);
   const empty = !sql.trim();
+  const { word, conditionExample, grainExample } = useLanguage();
   // While the server reads new SQL, what it found in the last stays.
   const targets = empty ? [] : (found?.targets ?? []);
   const current = found?.sql === sql;
@@ -94,11 +96,29 @@ export function FiltersTab({ onHighlight, onRun }: Props) {
             onHighlight={current ? onHighlight : () => onHighlight(null)}
           />
         ))}
+        {current && found.skipped && found.skipped.length > 0 && (
+          <Stack gap={4} role="list" aria-label="Conditions that can’t be filters">
+            {found.skipped.map((skipped) => (
+              <Text
+                key={`${skipped.place}/${skipped.column}/${skipped.range?.from}`}
+                role="listitem"
+                size="sm"
+                c="dimmed"
+                onMouseEnter={() => onHighlight(skipped.range ? [skipped.range] : null)}
+                onMouseLeave={() => onHighlight(null)}
+              >
+                {skipped.reason} It’s in the {skipped.place}.
+              </Text>
+            ))}
+          </Stack>
+        )}
         {(empty || (current && !found.unreadable && targets.length === 0)) && (
           <Text size="sm" c="dimmed">
-            {empty ? 'There’s no SQL yet. Give it a condition' : 'Glint didn’t find any conditions to filter. Add one to the SQL'}
-            , such as <Code>WHERE created_at &gt;= &apos;2026-01-01&apos;</Code>, and it shows here. So does a time
-            grain, such as <Code>date_trunc(&apos;month&apos;, created_at)</Code>.
+            {empty
+              ? `There’s no ${word} yet. Give it a condition`
+              : `Glint didn’t find any conditions to filter. Add one to the ${word}`}
+            , such as <Code>{conditionExample}</Code>, and it shows here. So does a time grain, such as{' '}
+            <Code>{grainExample}</Code>.
           </Text>
         )}
       </Stack>
@@ -114,11 +134,12 @@ function given({ query: { filters } }: RootState): string {
 /** What filters are, and how they work for those who ask. */
 function About({ looking }: { looking: boolean }) {
   const [opened, setOpened] = useState(false);
+  const { word, grainExample, conditionsFound } = useLanguage();
   return (
     <Stack gap="xs">
       <Text size="sm">
-        Filters let anyone looking at this chart change a condition in its SQL, such as its dates. Only what they see
-        changes, never the chart or its SQL.
+        Filters let anyone looking at this chart change a condition in its {word}, such as its dates. Only what they
+        see changes, never the chart or its {word}.
       </Text>
       <Group justify="space-between" mih={26}>
         <Button
@@ -148,15 +169,14 @@ function About({ looking }: { looking: boolean }) {
       <Collapse expanded={opened}>
         <List size="sm" c="dimmed" spacing={4} pr="xs">
           <List.Item>
-            Glint finds conditions in a <Code>WHERE</Code>, <Code>JOIN … ON</Code>, or <Code>HAVING</Code> that compare
-            a column with a date, text, a number, or true/false. For another filter, add its condition to the SQL.
+            {conditionsFound.split('`').map((part, i) => (i % 2 ? <Code key={i}>{part}</Code> : part))}
           </List.Item>
           <List.Item>
-            Glint also finds the SQL’s time grain: the unit it groups time by, as in{' '}
-            <Code>date_trunc(&apos;month&apos;, created_at)</Code>. It isn’t a condition, but it works the same way,
-            and lets people see the chart by another unit, from second to year.
+            Glint also finds the {word}’s time grain: the unit it groups time by, as in <Code>{grainExample}</Code>. It
+            isn’t a condition, but it works the same way, and lets people see the chart by another unit, from second to
+            year.
           </List.Item>
-          <List.Item>Switch one on, and it shows above the chart, starting with the value in the SQL.</List.Item>
+          <List.Item>Switch one on, and it shows above the chart, starting with the value in the {word}.</List.Item>
           <List.Item>On a dashboard, one dashboard filter can change the filters of several charts.</List.Item>
         </List>
       </Collapse>
@@ -179,6 +199,7 @@ interface FilterCardProps {
 function FilterCard({ target, targets, filter, on, change, onHighlight }: FilterCardProps) {
   const dispatch = useAppDispatch();
   const missing = useAppSelector((state) => missingTargets(state, filter?.targets ?? []), shallowEqual);
+  const { word } = useLanguage();
   const point = () =>
     onHighlight(targets.filter((t) => t === target || filter?.targets.includes(t.target)).flatMap((t) => t.ranges));
   const grain = target.kind === 'grain';
@@ -257,8 +278,8 @@ function FilterCard({ target, targets, filter, on, change, onHighlight }: Filter
             <Group gap="xs" wrap="nowrap">
               <Text size="xs" c="red" flex={1}>
                 {missing.length === 1
-                  ? '1 of its conditions isn’t in the SQL any more.'
-                  : `${missing.length} of its conditions aren’t in the SQL any more.`}
+                  ? `1 of its conditions isn’t in the ${word} any more.`
+                  : `${missing.length} of its conditions aren’t in the ${word} any more.`}
               </Text>
               <Button
                 size="compact-xs"
@@ -280,6 +301,7 @@ function LostCard({ filter, change }: { filter: ChartFilter; change: FilterCardP
   const dispatch = useAppDispatch();
   // Not when the SQL couldn't be read, or hasn't been yet.
   const missing = useAppSelector((state) => missingTargets(state, filter.targets).length > 0);
+  const { word } = useLanguage();
   const name = filter.name.trim() || 'Untitled filter';
   return (
     <Card withBorder padding="sm" role="group" aria-label={name}>
@@ -290,7 +312,7 @@ function LostCard({ filter, change }: { filter: ChartFilter; change: FilterCardP
           </Text>
           {missing && (
             <Text size="xs" c="red">
-              Not found in the SQL. Put its conditions back, or switch it off.
+              Not found in the {word}. Put its conditions back, or switch it off.
             </Text>
           )}
         </Stack>

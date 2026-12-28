@@ -90,7 +90,9 @@ export function ConnectionsPage() {
                     <Text size="xs" c="dimmed">
                       {connection.bigquery
                         ? `BigQuery, as ${connection.bigquery.serviceAccount}`
-                        : `${connection.username} on ${connection.host}:${connection.port}`}
+                        : connection.mongodb
+                          ? `MongoDB, as ${connection.username} on ${connection.mongodb.address}`
+                          : `${connection.username} on ${connection.host}:${connection.port}`}
                     </Text>
                   </Table.Td>
                   <Table.Td>

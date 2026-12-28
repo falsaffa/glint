@@ -76,7 +76,7 @@ func TestAdminsReachEverything(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := c.CreateChart(ben, req(&glintv1.CreateChartRequest{FolderId: plans.Msg.Folder.Id, Input: &glintv1.ChartInput{
-		Name: "Ideas", Sql: "SELECT 1 AS x, 2 AS y",
+		Name: "Ideas", Query: "SELECT 1 AS x, 2 AS y",
 		Config: `{"version": 1, "type": "series", "x": {"column": "x"}, "series": [{"column": "y"}]}`,
 	}})); err != nil {
 		t.Fatal(err)

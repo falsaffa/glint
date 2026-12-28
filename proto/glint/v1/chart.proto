@@ -136,8 +136,9 @@ message Chart {
   string description = 4;
   // Empty if its connection was deleted.
   string connection_id = 5;
-  // Empty for Viewers, who never get a chart's SQL.
-  string sql = 6;
+  // Empty for Viewers.
+  string query = 17;
+  string sql = 6 [deprecated = true, (replaced_by) = "query"];
   // The chart config as JSON, in any version from 1 to the latest.
   string config = 7 [(chart_config) = true];
   // Goes up by one with each save.
@@ -150,7 +151,7 @@ message Chart {
   // The caller's access to the chart, after their role caps it: the higher of
   // their access to its folder and what the chart is shared with them as.
   FolderAccess access = 14;
-  // Whether the caller can query its connection, and so change its SQL.
+  // Whether the caller can query its connection, and so change its query.
   // Viewing and running it don't need that.
   bool can_query = 15;
   // The caller's access to the chart's folder. When it's unspecified, the
@@ -177,9 +178,10 @@ message ChartInput {
   string description = 2;
   // May be empty, for a chart that has no database yet.
   string connection_id = 3;
-  string sql = 4;
+  string query = 7;
+  string sql = 4 [deprecated = true, (replaced_by) = "query"];
   string config = 5 [(chart_config) = true];
-  // Each filter's targets must be in the SQL.
+  // Each filter's targets must be in the query.
   repeated ChartFilter filters = 6;
 }
 
@@ -322,10 +324,11 @@ message ShowNewChartRequest {
   // A short title that says what the chart shows.
   string name = 1;
   string connection_id = 2;
-  // One read-only statement. Aggregate in it, so that it returns only what the
-  // chart draws.
-  string sql = 3;
-  // Its columns must be ones the SQL returns.
+  // One read-only statement or MongoDB pipeline. Aggregate in it, so that it
+  // returns only what the chart draws.
+  string query = 5;
+  string sql = 3 [deprecated = true, (replaced_by) = "query"];
+  // Its columns must be ones the query returns.
   string config = 4 [(chart_config) = true];
 }
 

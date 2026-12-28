@@ -27,6 +27,9 @@ enum TableKind {
   TABLE_KIND_VIEW = 2;
   TABLE_KIND_MATERIALIZED_VIEW = 3;
   TABLE_KIND_FOREIGN_TABLE = 4;
+  // MongoDB's.
+  TABLE_KIND_COLLECTION = 5;
+  TABLE_KIND_TIME_SERIES = 6;
 }
 
 message Table {
@@ -49,6 +52,9 @@ message Column {
   // In ClickHouse, rows can share one.
   bool primary_key = 4;
   string comment = 5;
+  // For MongoDB, which has no fixed columns: the share of sampled documents
+  // that have the field, from 0 to 1.
+  optional double seen = 6;
 }
 
 message ForeignKey {

@@ -5,16 +5,16 @@ import { MantineProvider } from '@mantine/core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
-import { dialectOf, dialects, formatSql } from './dialects';
+import { formatQuery, languageOf, languages } from './languages';
 import type { SchemaTable } from './schemaSlice';
 import { SqlEditor, suggestions } from './SqlEditor';
 
-const postgres = dialects.postgres;
+const postgres = languages.postgres;
 
 test('formats Postgres SQL, keeping comments, casts, and the case of keywords', () => {
   const sql = `-- Paid orders by city
 select city, sum(total)::numeric(12,2) as revenue from orders where status = 'paid' and created_at >= $$2026-01-01$$ group by 1`;
-  expect(formatSql(sql, postgres)).toBe(`-- Paid orders by city
+  expect(formatQuery(sql, postgres)).toBe(`-- Paid orders by city
 select
   city,
   sum(total)::numeric(12, 2) as revenue
@@ -28,14 +28,14 @@ group by
 });
 
 test('leaves SQL it can’t read alone', () => {
-  expect(formatSql("SELECT 'unfinished", postgres)).toBeNull();
+  expect(formatQuery("SELECT 'unfinished", postgres)).toBeNull();
 });
 
 function renderEditor(value: string) {
   const onChange = vi.fn();
   render(
     <MantineProvider env="test">
-      <SqlEditor value={value} tables={[]} dialect={postgres} onChange={onChange} onRun={() => {}} />
+      <SqlEditor value={value} tables={[]} language={postgres} onChange={onChange} onRun={() => {}} />
     </MantineProvider>,
   );
   // jsdom has no Mac keyboard, so the editor's ⌘ is Ctrl here.
@@ -67,7 +67,7 @@ test('SQL that can’t be formatted stays as it is', () => {
 
 test('formats GoogleSQL, keeping backticks and its own comments', () => {
   const sql = "# Visits\nselect device.category, count(*) as n from `my-shop.web.events_*` where day >= date_sub(current_date(), interval 7 day) group by 1";
-  expect(formatSql(sql, dialects.bigquery)).toBe(`# Visits
+  expect(formatQuery(sql, languages.bigquery)).toBe(`# Visits
 select
   device.category,
   count(*) as n
@@ -85,10 +85,10 @@ test('suggests BigQuery names in backticks where they’re needed, but not field
     { id: '1', schema: 'web', name: 'events_*', kind: 'table', comment: '', columns: [column('device.category')] },
     { id: '2', schema: 'web', name: 'Visits', kind: 'table', comment: '', columns: [column('device.category'), column('odd name')] },
   ];
-  const { editor } = dialects.bigquery;
+  const { editor } = languages.bigquery;
   const inserted = async (doc: string) => {
     const state = EditorState.create({ doc, extensions: editor.extension });
-    const source = schemaCompletionSource({ dialect: editor, schema: suggestions(tables, dialects.bigquery) });
+    const source = schemaCompletionSource({ dialect: editor, schema: suggestions(tables, languages.bigquery) });
     const result = (await source(new CompletionContext(state, doc.length, true))) as CompletionResult | null;
     return result?.options.map((option) => option.apply ?? option.label);
   };
@@ -98,7 +98,7 @@ test('suggests BigQuery names in backticks where they’re needed, but not field
 
 test('formats ClickHouse’s SQL', () => {
   const sql = "select toStartOfMonth(at) as month, sumIf(total, status = 'paid') from orders final prewhere at >= today() - 30 group by month with totals settings max_threads = 1";
-  const formatted = formatSql(sql, dialects.clickhouse)!;
+  const formatted = formatQuery(sql, languages.clickhouse)!;
   expect(formatted.split('\n').length).toBeGreaterThan(8);
   // ClickHouse allows a space before a function's parentheses.
   expect(formatted.replace(/\s+/g, '')).toBe(sql.replace(/\s+/g, ''));
@@ -110,18 +110,18 @@ test('suggests ClickHouse’s tables and functions as it needs them written', as
     { id: '1', schema: 'shop', name: 'orders', kind: 'table', comment: '', columns: [column('eventDate'), column('items.price')] },
     { id: '2', schema: 'web', name: 'visits', kind: 'table', comment: '', columns: [] },
   ];
-  const dialect = dialectOf('clickhouse', 'shop');
-  const { editor } = dialect;
+  const language = languageOf({ kind: 'clickhouse', database: 'shop' });
+  const { editor } = languages.clickhouse;
   const offered = async (source: CompletionSource, doc: string) => {
     const context = new CompletionContext(EditorState.create({ doc, extensions: editor.extension }), doc.length, true);
     const result = (await source(context)) as CompletionResult | null;
     return result?.options.map((option) => option.apply ?? option.label) ?? [];
   };
-  const fromSchema = schemaCompletionSource({ dialect: editor, schema: suggestions(tables, dialect), defaultSchema: dialect.defaultSchema });
+  const fromSchema = schemaCompletionSource({ dialect: editor, schema: suggestions(tables, language), defaultSchema: language.defaultSchema });
   // The connection's own database needs no name, and another does.
   expect(await offered(fromSchema, 'SELECT 1 FROM ')).toEqual(expect.arrayContaining(['orders', 'web']));
   expect(await offered(fromSchema, 'SELECT 1 FROM orders WHERE orders.')).toEqual(['eventDate', '`items.price`']);
-  const words = await offered(keywordCompletionSource(editor, false, dialect.word), 'SELECT toS');
+  const words = await offered(keywordCompletionSource(editor, false, language.completion), 'SELECT toS');
   expect(words).toEqual(expect.arrayContaining(['toStartOfMonth', 'LowCardinality', 'prewhere', 'sumIf']));
   expect(words).not.toContain('tostartofmonth');
 });

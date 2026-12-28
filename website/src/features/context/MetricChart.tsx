@@ -32,7 +32,7 @@ export function MetricChart({ connectionId, sql, config, filters = noFilters, he
 
   useEffect(() => {
     const running = new AbortController();
-    queryClient.runQuery({ connectionId, sql, filters }, { signal: running.signal }).then(
+    queryClient.runQuery({ connectionId, query: sql, filters }, { signal: running.signal }).then(
       ({ outcome }) => {
         if (outcome.case !== 'result') {
           setRun({ of: key, failure: outcome.value?.message ?? 'Glint sent an empty answer. Try again.' });

@@ -43,7 +43,7 @@ test('a result with too many rows is counted in the SQL, where it shows, and its
   const ran: string[] = [];
   page.on('request', (sent) => {
     if (sent.url().endsWith('/RunQuery')) {
-      ran.push((sent.postDataJSON() as { sql: string }).sql);
+      ran.push((sent.postDataJSON() as { query: string }).query);
     }
   });
   await page.goto(`/query/${data.connectionId}`);

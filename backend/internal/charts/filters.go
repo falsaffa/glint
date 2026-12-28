@@ -242,7 +242,7 @@ func (s *Service) filterValues(ctx context.Context, c Chart, in []*glintv1.Chart
 		}
 		// Unreadable SQL is explained when the values are applied.
 		if f, ok := missing(used, found); ok && found.Unreadable == "" {
-			return nil, fmt.Sprintf("The filter “%s” isn't in the chart's SQL any more, so the chart can't run with a period for it.", f.Name), nil
+			return nil, fmt.Sprintf("The filter “%s” isn't in the chart's query any more, so the chart can't run with a period for it.", f.Name), nil
 		}
 	}
 	return values, "", nil

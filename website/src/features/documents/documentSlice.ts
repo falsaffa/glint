@@ -368,7 +368,7 @@ function chartFromMessage(c: ChartMessage): DocumentChart {
     description: c.description,
     caption: c.caption,
     connectionId: c.connectionId || null,
-    sql: c.sql,
+    sql: c.query,
     config: c.config,
     filters: filtersFromMessage(c.filters),
     fixedValues: fixedFromMessage(c.fixedValues),
@@ -553,7 +553,7 @@ function chartToInput(c: DocumentChart) {
     description: c.description,
     caption: c.caption,
     connectionId: c.connectionId ?? '',
-    sql: c.sql,
+    query: c.sql,
     config: c.config,
     filters: c.filters.map((f) => ({ id: f.id, name: f.name, kind: kindToProto(f.kind), targets: f.targets })),
     fixedValues: fixedToInput(c.fixedValues),
@@ -689,13 +689,13 @@ export async function copyOfSavedChart(chartId: string): Promise<DocumentChart> 
 
 /** A copy of a chart that the server gave, for a document. */
 export const copyOfChart = (
-  chart: Pick<DashboardChart, 'title' | 'description' | 'connectionId' | 'sql' | 'config' | 'filters' | 'canQuery'>,
+  chart: Pick<DashboardChart, 'title' | 'description' | 'connectionId' | 'query' | 'config' | 'filters' | 'canQuery'>,
 ): DocumentChart =>
   newChart({
     title: chart.title,
     description: chart.description,
     connectionId: chart.connectionId || null,
-    sql: chart.sql,
+    sql: chart.query,
     config: chart.config,
     filters: filtersFromMessage(chart.filters),
     canQuery: chart.canQuery,
@@ -910,7 +910,7 @@ export const runUnsavedChart = createAsyncThunk<void, string, { state: { documen
         return filter ? [{ targets: filter.targets, name: filter.name, value: choiceToProto(value) }] : [];
       });
       const { outcome } = await queryClient.runQuery(
-        { connectionId: chart.connectionId, sql: chart.sql, filters },
+        { connectionId: chart.connectionId, query: chart.sql, filters },
         { signal },
       );
       run = toRun(outcome);

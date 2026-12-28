@@ -60,6 +60,8 @@ test('keeps periods in the address and reads them back', () => {
 test('names filters after their column', () => {
   expect(columnLabel('created_at')).toBe('Created at');
   expect(columnLabel('orderedOn')).toBe('Ordered on');
+  // A MongoDB field's path.
+  expect(columnLabel('customer.region')).toBe('Customer region');
   expect(columnLabel('')).toBe('Time');
 });
 

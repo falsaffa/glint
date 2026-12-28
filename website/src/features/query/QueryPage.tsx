@@ -25,6 +25,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { chartClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Callout } from '../../components/Callout';
+import type { Selection } from '../../components/CodeEditor';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
 import type { Connection } from '../connections/connectionsSlice';
 import { BackLink, BackToFolder } from '../../components/BackLink';
@@ -37,7 +38,7 @@ import { useConnections } from '../connections/useConnections';
 import { valuesFromSearch, writeValuesToAddress } from '../filters/address';
 import { FilterBar } from '../filters/FilterBar';
 import { FiltersTab, type Highlight } from '../filters/FiltersTab';
-import { runRequest } from '../filters/request';
+import { filterRequest, runRequest } from '../filters/request';
 import { SearchKind } from '../../gen/glint/v1/search_pb';
 import { useRecordOpened } from '../search/useRecordOpened';
 import { ChartDescription, ChartHeading } from './ChartHeading';
@@ -60,10 +61,13 @@ import {
   type QueryFailure,
   type ResultView,
 } from './querySlice';
-import { dialectOf } from './dialects';
+import { LanguageContext, languageOf } from './languages';
 import { ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
+import { stageSpans } from './pipeline';
 import { SqlEditor } from './SqlEditor';
+import { StepStrip } from './StepStrip';
+import { useMultiStep, useSteps } from './useSteps';
 
 const QueryChart = lazy(() => import('./ChartPanels').then((module) => ({ default: module.QueryChart })));
 const QueryChartEditor = lazy(() =>
@@ -237,7 +241,7 @@ export function ShownChartPage() {
         if (opening.signal.aborted) {
           return;
         }
-        const { name, connectionId, sql, config } = chart!;
+        const { name, connectionId, query: sql, config } = chart!;
         const opened = draftFromStored(config);
         if (opened.ok) {
           dispatch(shownChartOpened({ id: shownId, name, connectionId, sql, draft: opened.draft }));
@@ -305,6 +309,12 @@ interface WorkspaceProps {
   locked?: boolean;
 }
 
+/** The step a run stops after, if the query, shown as steps, still has it. */
+function stoppingAt(step: number | null, query: string | null): number | null {
+  const spans = query === null ? null : stageSpans(query);
+  return step !== null && spans && spans.length >= step ? step : null;
+}
+
 /** The chart editor on the left, and the SQL above its results on the right. Together they fill the window. */
 export function Workspace({
   connection,
@@ -341,7 +351,7 @@ export function Workspace({
   const tables = connection && schema.connectionId === connection.id ? schema.tables : null;
   const { kind, database } = connection ?? { kind: 'postgres', database: '' };
   // The same one each time, since the editor starts over with another.
-  const dialect = useMemo(() => dialectOf(kind, database), [kind, database]);
+  const language = useMemo(() => languageOf({ kind, database }), [kind, database]);
   // A locked chart's database isn't among those the user can query, but it still runs there as saved.
   const lockedConnection = useAppSelector((state) => (locked ? state.query.connectionId : null));
   const connectionId = connection?.id ?? lockedConnection;
@@ -349,6 +359,23 @@ export function Workspace({
   const queryableId = connection?.id ?? null;
 
   const syncedAt = connection?.syncedAt;
+  // A MongoDB pipeline's steps, for those who show them.
+  const [multiStep] = useMultiStep();
+  const stepsOn = language.hasSteps === true && multiStep;
+  const steps = useSteps(queryableId, sql, stepsOn);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  // The step that runs stop after, for this viewing only. A ref too, for runs started from effects.
+  const [chosenStop, setChosenStop] = useState<number | null>(null);
+  const stopAfterRef = useRef<number | null>(null);
+  const setStopAfter = (step: number | null) => {
+    stopAfterRef.current = step;
+    setChosenStop(step);
+  };
+  const spans = stepsOn ? stageSpans(sql) : null;
+  // It holds only while the steps are shown and the query still has that step.
+  const stopAfter = stoppingAt(chosenStop, stepsOn ? sql : null);
+  const later = stopAfter !== null && spans && stopAfter < spans.length ? spans.slice(stopAfter) : null;
+  const dimmed = later ? [{ from: later[0]!.from, to: later.at(-1)!.to }] : null;
   useEffect(() => {
     if (queryableId) {
       void dispatch(fetchSchema(queryableId));
@@ -399,7 +426,10 @@ export function Workspace({
     if (!current.trim() || !connectionId) {
       return;
     }
-    const request = dispatch(runQuery({ connectionId, sql: current, ...runRequest(state) }));
+    // Stopping after a step runs the query as it's written, never a saved chart's run.
+    const stop = stoppingAt(stopAfterRef.current, stepsOn ? current : null);
+    const how = stop ? { ...filterRequest(state), stopAfterStep: stop } : runRequest(state);
+    const request = dispatch(runQuery({ connectionId, sql: current, ...how }));
     abort.current = () => request.abort();
   }
 
@@ -441,6 +471,14 @@ export function Workspace({
       return () => abort.current?.();
     }
   }, [runOnOpen, connectionId]);
+
+  /** Selects part of the query, opening it if it's hidden. */
+  function showSelected(select: Selection) {
+    setSelection(select);
+    if (sqlHidden) {
+      splitter.current?.toggleCollapse(0);
+    }
+  }
 
   // The SQL slides away, except while someone drags it or prefers less motion.
   const slide = resizing || reduceMotion ? undefined : 'flex-basis 250ms ease';
@@ -511,11 +549,11 @@ export function Workspace({
         borderRadius: sqlHidden ? 'var(--mantine-radius-sm)' : 'var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0',
       }}
     >
-      <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
+      <Tooltip label={sqlHidden ? `Show the ${language.word}` : `Hide the ${language.word}`}>
         <ActionIcon
           variant="subtle"
           color="gray"
-          aria-label="SQL editor"
+          aria-label={`${language.word} editor`}
           aria-expanded={!sqlHidden}
           aria-controls="sql"
           onClick={() => splitter.current?.toggleCollapse(0)}
@@ -529,6 +567,29 @@ export function Workspace({
           />
         </ActionIcon>
       </Tooltip>
+      {stepsOn && (
+        <StepStrip
+          query={sql}
+          reading={steps}
+          canEdit={!locked}
+          zone={connection?.timeZone || 'UTC'}
+          stopAfter={stopAfter}
+          onQuery={(query, select) => {
+            dispatch(sqlChanged(query));
+            // A form's change leaves the query hidden. A stage to type into opens it.
+            if (select.focus) {
+              showSelected(select);
+            } else {
+              setSelection(select);
+            }
+          }}
+          onSelect={showSelected}
+          onStopAfter={(step) => {
+            setStopAfter(step);
+            rerun();
+          }}
+        />
+      )}
       <Group gap="xs" wrap="nowrap">
         {running !== null && (
           <Button size="compact-sm" variant="default" onClick={() => abort.current?.()}>
@@ -566,7 +627,7 @@ export function Workspace({
         onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
         onResizeStart={() => setResizing(true)}
         onResizeEnd={() => setResizing(false)}
-        getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
+        getHandleProps={() => ({ 'aria-label': `Resize the ${language.word}` })}
         styles={handleStyles}
       >
         {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
@@ -581,10 +642,12 @@ export function Workspace({
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
-            dialect={dialect}
+            language={language}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
+            dimmed={dimmed}
+            selection={selection}
             readOnly={locked}
           />
         </Splitter.Pane>
@@ -611,7 +674,7 @@ export function Workspace({
                 <Results
                   analyzing={tab === 'analyze'}
                   canKeep
-                  editable={locked || !connection ? undefined : { kind: connection.kind, onRun: rerun }}
+                  editable={locked || !connection ? undefined : { onRun: rerun }}
                 />
               )}
             </Box>
@@ -623,76 +686,78 @@ export function Workspace({
   );
 
   return (
-    <Stack
-      gap="sm"
-      mih={480}
-      h={{
-        md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
-      }}
-    >
-      {!dashboardControls && <LeaveGuard />}
-      {above}
-      <Group gap="md" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
-          {/* A dashboard's or document's chart lives there; a saved chart, in its folder. A new chart is in neither yet. */}
-          {editing ? (
-            <BackLink
-              to={`/${editing.owner.kind}s/${editing.owner.id}`}
-              label={`Back to the ${editing.owner.kind}`}
-            />
-          ) : (
-            saved && <BackToFolder folderId={saved.folderId} />
-          )}
-          {title ?? <ChartHeading />}
+    <LanguageContext.Provider value={language}>
+      <Stack
+        gap="sm"
+        mih={480}
+        h={{
+          md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
+        }}
+      >
+        {!dashboardControls && <LeaveGuard />}
+        {above}
+        <Group gap="md" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
+            {/* A dashboard's or document's chart lives there; a saved chart, in its folder. A new chart is in neither yet. */}
+            {editing ? (
+              <BackLink
+                to={`/${editing.owner.kind}s/${editing.owner.id}`}
+                label={`Back to the ${editing.owner.kind}`}
+              />
+            ) : (
+              saved && <BackToFolder folderId={saved.folderId} />
+            )}
+            {title ?? <ChartHeading />}
+          </Group>
+          <Group gap="xs" wrap="nowrap">
+            {dashboardControls ?? (
+              <>
+                {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+                {saved && <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+                <Suspense fallback={<Button disabled>Save</Button>}>
+                  <SaveControls connectionId={connectionId} />
+                </Suspense>
+              </>
+            )}
+          </Group>
         </Group>
-        <Group gap="xs" wrap="nowrap">
-          {dashboardControls ?? (
-            <>
-              {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
-              {saved && <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />}
-              <Suspense fallback={<Button disabled>Save</Button>}>
-                <SaveControls connectionId={connectionId} />
-              </Suspense>
-            </>
-          )}
-        </Group>
-      </Group>
-      {locked ? (
-        <Callout kind="info" py="xs">
-          You can’t query this chart’s database, so its SQL is read-only. You can still change how it’s drawn, its name,
-          and its description.
-        </Callout>
-      ) : (
-        (saved || dashboardControls) &&
-        !connection && (
-          <Callout kind="error" py="xs">
-            This chart’s database connection was deleted. Choose a database under Connection to run it.
+        {locked ? (
+          <Callout kind="info" py="xs">
+            You can’t query this chart’s database, so its {language.word} is read-only. You can still change how it’s drawn, its name,
+            and its description.
           </Callout>
-        )
-      )}
-      {wide ? (
-        <Splitter
-          flex={1}
-          mih={0}
-          lineSize={24}
-          getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}
-          styles={handleStyles}
-        >
-          <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
-            {leftPane}
-          </Splitter.Pane>
-          <Splitter.Pane defaultSize={66.667} min={40} style={{ overflow: 'hidden' }}>
+        ) : (
+          (saved || dashboardControls) &&
+          !connection && (
+            <Callout kind="error" py="xs">
+              This chart’s database connection was deleted. Choose a database under Connection to run it.
+            </Callout>
+          )
+        )}
+        {wide ? (
+          <Splitter
+            flex={1}
+            mih={0}
+            lineSize={24}
+            getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}
+            styles={handleStyles}
+          >
+            <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
+              {leftPane}
+            </Splitter.Pane>
+            <Splitter.Pane defaultSize={66.667} min={40} style={{ overflow: 'hidden' }}>
+              {sqlAndResults}
+            </Splitter.Pane>
+          </Splitter>
+        ) : (
+          // On narrow screens, the left pane goes below the rest.
+          <Stack gap="md">
             {sqlAndResults}
-          </Splitter.Pane>
-        </Splitter>
-      ) : (
-        // On narrow screens, the left pane goes below the rest.
-        <Stack gap="md">
-          {sqlAndResults}
-          {leftPane}
-        </Stack>
-      )}
-    </Stack>
+            {leftPane}
+          </Stack>
+        )}
+      </Stack>
+    </LanguageContext.Provider>
   );
 }
 
