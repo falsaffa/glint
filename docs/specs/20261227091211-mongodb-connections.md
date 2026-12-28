@@ -421,8 +421,8 @@ MongoDB runs locally, so unlike BigQuery, no stand-in is needed.
 Each step is its own branch.
 
 1. (Done) **Test first.** See "What the tests found". Atlas is still to check by hand.
-2. **Query, not SQL.** `query` beside every `sql` field, the server preferring it, the website moved to it, and MCP tools leaving deprecated fields out. Postgres and BigQuery work exactly as before, and existing AI apps get `query`.
-3. **Room for three.** The language for each kind, in the server and the website, with Postgres and BigQuery working exactly as before. No MongoDB yet.
+2. (Done) **Query, not SQL.** `query` beside every `sql` field, the server preferring it, the website moved to it, and MCP tools leaving deprecated fields out. Postgres and BigQuery work exactly as before, and existing AI apps get `query`.
+3. (Done) **Room for three.** The language for each kind, in the server and the website, with Postgres and BigQuery working exactly as before. No MongoDB yet.
 4. **Connecting.** The migration, the form and the connection string, the options it accepts, Test connection, the client, and schema sampling.
 5. **Querying.** Reading and checking pipelines, running, limits, cancelling, errors, results, the editor, every chart type, and Analyze. MongoDB is usable from here, without filters.
 6. **Filters.** Finding and reading `$match` conditions, placeholders, rewriting, text value lists, and dashboards.

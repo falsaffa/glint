@@ -1,0 +1,87 @@
+import type { Completion } from '@codemirror/autocomplete';
+import { PostgreSQL, type SQLDialect } from '@codemirror/lang-sql';
+import { createContext, useContext } from 'react';
+import { bigquery, clickhouse, formatDialect, postgresql, type DialectOptions } from 'sql-formatter';
+
+import type { Connection } from '../connections/connectionsSlice';
+import { ClickHouseSQL, clickHouseWord } from './clickhouseSql';
+import { countInSql } from './countInSql';
+import { GoogleSQL } from './googleSql';
+
+/**
+ * How a kind of connection is queried: what the editor and the words around it
+ * need to know. What differs between kinds asks the language, never the kind.
+ */
+export interface Language {
+  /** What people call its queries, as in “Count in the SQL”. */
+  word: string;
+  /** For highlighting and suggestions. */
+  editor: SQLDialect;
+  /** How to suggest a keyword or function, if not in lowercase. */
+  completion?: (word: string, type: string) => Completion;
+  /** For formatting. Each is imported on its own, so others stay out of the bundle. */
+  formatter: DialectOptions;
+  /** The schema whose tables a query can name on their own. */
+  defaultSchema?: string;
+  /** Columns such as "device.category" are fields inside a record, so their names aren't quoted whole. */
+  hasRecords?: boolean;
+  /**
+   * Rewrites a query so that the database counts each value of a column, for
+   * Count in the SQL. Null for a query it can't rewrite.
+   */
+  countIn: (query: string, column: string) => { sql: string; counts: string } | null;
+}
+
+/** countInSql, for one kind of database. */
+function counter(kind: Connection['kind']): Language['countIn'] {
+  return (query, column) => countInSql(query, column, kind);
+}
+
+/** The languages of the databases Glint can connect to, by their connections' kind. */
+export const languages = {
+  postgres: {
+    word: 'SQL',
+    editor: PostgreSQL,
+    formatter: postgresql,
+    defaultSchema: 'public',
+    countIn: counter('postgres'),
+  },
+  bigquery: { word: 'SQL', editor: GoogleSQL, formatter: bigquery, hasRecords: true, countIn: counter('bigquery') },
+  clickhouse: {
+    word: 'SQL',
+    editor: ClickHouseSQL,
+    completion: clickHouseWord,
+    formatter: clickhouse,
+    countIn: counter('clickhouse'),
+  },
+} satisfies Record<Connection['kind'], Language>;
+
+/**
+ * A connection's language, or Postgres's without one, as for a chart whose connection was deleted.
+ * In ClickHouse, the connection says which database's tables need no more than their name.
+ */
+export function languageOf(connection: Pick<Connection, 'kind' | 'database'> | null | undefined): Language {
+  if (connection?.kind === 'clickhouse') {
+    return { ...languages.clickhouse, defaultSchema: connection.database };
+  }
+  return languages[connection?.kind ?? 'postgres'];
+}
+
+/** The language of the chart being edited, for what's inside the chart editor. Outside one, it's SQL. */
+export const LanguageContext = createContext<Language>(languages.postgres);
+
+export function useLanguage(): Language {
+  return useContext(LanguageContext);
+}
+
+/**
+ * Lays a query out in its language's style, keeping comments and the case of keywords.
+ * Returns null for a query it can't read, which is left as it is.
+ */
+export function formatQuery(query: string, language: Language): string | null {
+  try {
+    return formatDialect(query, { dialect: language.formatter, tabWidth: 2, keywordCase: 'preserve' });
+  } catch {
+    return null;
+  }
+}

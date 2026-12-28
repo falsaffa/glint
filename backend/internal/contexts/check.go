@@ -292,7 +292,7 @@ func (s *Service) checkChart(ctx context.Context, in *glintv1.ContextChart, old 
 	}
 	var tables []Table
 	// Without them, the metric still answers questions, but isn't a hint.
-	if reading, ok := filters.Read(reader.Dialect, in.Query, reader.Tables); ok {
+	if reading, ok := reader.Read(in.Query); ok {
 		for _, t := range reading.Tables {
 			tables = append(tables, Table{in.ConnectionId, t.Schema, t.Name})
 		}

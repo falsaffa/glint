@@ -60,7 +60,7 @@ import {
   type QueryFailure,
   type ResultView,
 } from './querySlice';
-import { dialectOf } from './dialects';
+import { LanguageContext, languageOf } from './languages';
 import { ResultsTable } from './ResultsTable';
 import { fetchSchema, type SchemaTable } from './schemaSlice';
 import { SqlEditor } from './SqlEditor';
@@ -341,7 +341,7 @@ export function Workspace({
   const tables = connection && schema.connectionId === connection.id ? schema.tables : null;
   const { kind, database } = connection ?? { kind: 'postgres', database: '' };
   // The same one each time, since the editor starts over with another.
-  const dialect = useMemo(() => dialectOf(kind, database), [kind, database]);
+  const language = useMemo(() => languageOf({ kind, database }), [kind, database]);
   // A locked chart's database isn't among those the user can query, but it still runs there as saved.
   const lockedConnection = useAppSelector((state) => (locked ? state.query.connectionId : null));
   const connectionId = connection?.id ?? lockedConnection;
@@ -511,11 +511,11 @@ export function Workspace({
         borderRadius: sqlHidden ? 'var(--mantine-radius-sm)' : 'var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0',
       }}
     >
-      <Tooltip label={sqlHidden ? 'Show the SQL' : 'Hide the SQL'}>
+      <Tooltip label={sqlHidden ? `Show the ${language.word}` : `Hide the ${language.word}`}>
         <ActionIcon
           variant="subtle"
           color="gray"
-          aria-label="SQL editor"
+          aria-label={`${language.word} editor`}
           aria-expanded={!sqlHidden}
           aria-controls="sql"
           onClick={() => splitter.current?.toggleCollapse(0)}
@@ -566,7 +566,7 @@ export function Workspace({
         onCollapseChange={(_, collapsed) => setSqlHidden(collapsed)}
         onResizeStart={() => setResizing(true)}
         onResizeEnd={() => setResizing(false)}
-        getHandleProps={() => ({ 'aria-label': 'Resize the SQL' })}
+        getHandleProps={() => ({ 'aria-label': `Resize the ${language.word}` })}
         styles={handleStyles}
       >
         {/* Hidden rather than removed, so the editor keeps its cursor and undo history. */}
@@ -581,7 +581,7 @@ export function Workspace({
           <SqlEditor
             value={sql}
             tables={tables ?? noTables}
-            dialect={dialect}
+            language={language}
             onChange={(value) => dispatch(sqlChanged(value))}
             onRun={run}
             highlighted={highlight}
@@ -611,7 +611,7 @@ export function Workspace({
                 <Results
                   analyzing={tab === 'analyze'}
                   canKeep
-                  editable={locked || !connection ? undefined : { kind: connection.kind, onRun: rerun }}
+                  editable={locked || !connection ? undefined : { onRun: rerun }}
                 />
               )}
             </Box>
@@ -623,76 +623,78 @@ export function Workspace({
   );
 
   return (
-    <Stack
-      gap="sm"
-      mih={480}
-      h={{
-        md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
-      }}
-    >
-      {!dashboardControls && <LeaveGuard />}
-      {above}
-      <Group gap="md" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
-          {/* A dashboard's or document's chart lives there; a saved chart, in its folder. A new chart is in neither yet. */}
-          {editing ? (
-            <BackLink
-              to={`/${editing.owner.kind}s/${editing.owner.id}`}
-              label={`Back to the ${editing.owner.kind}`}
-            />
-          ) : (
-            saved && <BackToFolder folderId={saved.folderId} />
-          )}
-          {title ?? <ChartHeading />}
+    <LanguageContext.Provider value={language}>
+      <Stack
+        gap="sm"
+        mih={480}
+        h={{
+          md: 'calc(100dvh - var(--app-shell-header-offset, 0rem) - 2 * var(--mantine-spacing-md))',
+        }}
+      >
+        {!dashboardControls && <LeaveGuard />}
+        {above}
+        <Group gap="md" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
+            {/* A dashboard's or document's chart lives there; a saved chart, in its folder. A new chart is in neither yet. */}
+            {editing ? (
+              <BackLink
+                to={`/${editing.owner.kind}s/${editing.owner.id}`}
+                label={`Back to the ${editing.owner.kind}`}
+              />
+            ) : (
+              saved && <BackToFolder folderId={saved.folderId} />
+            )}
+            {title ?? <ChartHeading />}
+          </Group>
+          <Group gap="xs" wrap="nowrap">
+            {dashboardControls ?? (
+              <>
+                {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+                {saved && <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />}
+                <Suspense fallback={<Button disabled>Save</Button>}>
+                  <SaveControls connectionId={connectionId} />
+                </Suspense>
+              </>
+            )}
+          </Group>
         </Group>
-        <Group gap="xs" wrap="nowrap">
-          {dashboardControls ?? (
-            <>
-              {saved && <BookmarkButton target={{ kind: 'chart', id: saved.id, name: saved.name }} />}
-              {saved && <ShareButton item={{ kind: 'chart', id: saved.id, name: saved.name }} />}
-              <Suspense fallback={<Button disabled>Save</Button>}>
-                <SaveControls connectionId={connectionId} />
-              </Suspense>
-            </>
-          )}
-        </Group>
-      </Group>
-      {locked ? (
-        <Callout kind="info" py="xs">
-          You can’t query this chart’s database, so its SQL is read-only. You can still change how it’s drawn, its name,
-          and its description.
-        </Callout>
-      ) : (
-        (saved || dashboardControls) &&
-        !connection && (
-          <Callout kind="error" py="xs">
-            This chart’s database connection was deleted. Choose a database under Connection to run it.
+        {locked ? (
+          <Callout kind="info" py="xs">
+            You can’t query this chart’s database, so its {language.word} is read-only. You can still change how it’s drawn, its name,
+            and its description.
           </Callout>
-        )
-      )}
-      {wide ? (
-        <Splitter
-          flex={1}
-          mih={0}
-          lineSize={24}
-          getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}
-          styles={handleStyles}
-        >
-          <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
-            {leftPane}
-          </Splitter.Pane>
-          <Splitter.Pane defaultSize={66.667} min={40} style={{ overflow: 'hidden' }}>
+        ) : (
+          (saved || dashboardControls) &&
+          !connection && (
+            <Callout kind="error" py="xs">
+              This chart’s database connection was deleted. Choose a database under Connection to run it.
+            </Callout>
+          )
+        )}
+        {wide ? (
+          <Splitter
+            flex={1}
+            mih={0}
+            lineSize={24}
+            getHandleProps={() => ({ 'aria-label': 'Resize the chart editor' })}
+            styles={handleStyles}
+          >
+            <Splitter.Pane defaultSize={33.333} min={20} max={60} style={{ overflow: 'hidden' }}>
+              {leftPane}
+            </Splitter.Pane>
+            <Splitter.Pane defaultSize={66.667} min={40} style={{ overflow: 'hidden' }}>
+              {sqlAndResults}
+            </Splitter.Pane>
+          </Splitter>
+        ) : (
+          // On narrow screens, the left pane goes below the rest.
+          <Stack gap="md">
             {sqlAndResults}
-          </Splitter.Pane>
-        </Splitter>
-      ) : (
-        // On narrow screens, the left pane goes below the rest.
-        <Stack gap="md">
-          {sqlAndResults}
-          {leftPane}
-        </Stack>
-      )}
-    </Stack>
+            {leftPane}
+          </Stack>
+        )}
+      </Stack>
+    </LanguageContext.Provider>
   );
 }
 

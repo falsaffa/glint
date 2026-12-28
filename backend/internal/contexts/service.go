@@ -668,7 +668,7 @@ func (s *Service) ForSQL(ctx context.Context, connectionID, sql string) ([]*glin
 	if err != nil {
 		return nil, err
 	}
-	reading, ok := filters.Read(reader.Dialect, sql, reader.Tables)
+	reading, ok := reader.Read(sql)
 	if !ok {
 		return nil, nil
 	}
@@ -682,7 +682,7 @@ func (s *Service) ForSQL(ctx context.Context, connectionID, sql string) ([]*glin
 		if err != nil {
 			continue
 		}
-		condition, err := filters.ReadCondition(reader.Dialect, table, c.Condition, reader.Tables)
+		condition, err := reader.ReadCondition(table, c.Condition)
 		c.ConditionNotFound = err == nil && !reading.Has(condition)
 	}
 	return out, nil

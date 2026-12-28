@@ -3,6 +3,7 @@ package connections
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -41,7 +42,11 @@ func (s *Store) query(ctx context.Context, conn Connection, sql string, params [
 
 // typesAsked asks ClickHouse what types columns hold, when it's its turn. Each
 // SQL is as clickhouse.Config.TypeAsked wants it.
-func (s *Store) typesAsked(ctx context.Context, conn Connection, cfg clickhouse.Config, asks []string, limits source.Limits) (types []string, err error) {
+func (s *Store) typesAsked(ctx context.Context, conn Connection, asks []string, limits source.Limits) (types []string, err error) {
+	cfg, ok := conn.Source.(clickhouse.Config)
+	if !ok {
+		return nil, fmt.Errorf("connection %s isn't to ClickHouse", conn.ID)
+	}
 	asked := time.Now()
 	_, err = s.turns.run(ctx, conn, func() error {
 		types = nil
