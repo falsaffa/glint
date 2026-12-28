@@ -120,6 +120,14 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+export function MinusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14" />
+    </Icon>
+  );
+}
+
 /** Bars with a line across them, for a bar and line chart. */
 export function BarLineChartIcon(props: IconProps) {
   return (

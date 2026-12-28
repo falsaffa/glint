@@ -1,13 +1,26 @@
-import { Button, Card, Group, Loader, MultiSelect, ScrollArea, Select, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core';
-import { useHotkeys } from '@mantine/hooks';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Box,
+  Button,
+  Card,
+  Center,
+  Group,
+  Loader,
+  MultiSelect,
+  ScrollArea,
+  SegmentedControl,
+  Select,
+  Stack,
+  Text,
+  VisuallyHidden,
+} from '@mantine/core';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { schemaClient } from '../../api/clients';
 import { errorMessage } from '../../api/errors';
 import { Callout } from '../../components/Callout';
 import { HeaderIconButton } from '../../components/HeaderIconButton';
-import { RefreshIcon, SearchIcon } from '../../components/icons';
+import { RefreshIcon } from '../../components/icons';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { AddConnection } from '../connections/AddConnection';
 import { fetchConnections, type Connection } from '../connections/connectionsSlice';
@@ -16,8 +29,11 @@ import { timeAgo } from '../notifications/look';
 import { fetchSchema, type SchemaTable, type TableName } from '../query/schemaSlice';
 import { useIsAdmin } from '../session/useIsAdmin';
 import { useRole } from '../session/useRole';
-import { findTables, fullName, referrers, toWanted } from './schema';
+import { findTables, fullName, leadingOut, listResults, mostDrawn, referrers, shortName, toDraw, toWanted, type Match } from './schema';
+import { SchemaSearch } from './SchemaSearch';
 import { SchemaTables } from './SchemaTables';
+
+const SchemaDiagram = lazy(() => import('./SchemaDiagram'));
 
 /** What a connection has in it, at /schema/{connection}: its tables, their columns, and how they refer to each other. */
 export function SchemaPage() {
@@ -77,6 +93,8 @@ export function SchemaPage() {
   );
 }
 
+type View = 'diagram' | 'tables';
+
 /** What each kind of database calls its groups of tables. */
 const schemaWords: Record<Connection['kind'], string> = {
   postgres: 'schemas',
@@ -92,8 +110,6 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
   const [search, setSearch] = useSearchParams();
   const [text, setText] = useState('');
   const [schemas, setSchemas] = useState<string[]>([]);
-  const box = useRef<HTMLInputElement>(null);
-  useHotkeys([['/', () => box.current?.focus()]]);
 
   const { id, syncedAt, sync, syncError, kind } = connection;
   useEffect(() => {
@@ -105,11 +121,20 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
   // The box shows each key at once, and the list catches up when there's time.
   const wanted = useDeferredValue(toWanted(text));
   const names = useMemo(() => [...new Set(tables.map((table) => table.schema))].sort(), [tables]);
-  const matches = useMemo(
-    () => findTables(schemas.length > 0 ? tables.filter((table) => schemas.includes(table.schema)) : tables, wanted),
-    [tables, schemas, wanted],
+  // Those in the chosen schemas.
+  const within = useMemo(
+    () => (schemas.length > 0 ? tables.filter((table) => schemas.includes(table.schema)) : tables),
+    [tables, schemas],
   );
+  const matches = useMemo(() => findTables(within, wanted), [within, wanted]);
   const referredBy = useMemo(() => referrers(tables), [tables]);
+
+  // Without foreign keys there's no picture to see, so it opens on the list.
+  const asked = search.get('view');
+  const view: View =
+    asked === 'diagram' || asked === 'tables' ? asked : tables.some((table) => table.foreignKeys.length > 0) ? 'diagram' : 'tables';
+  const chosen = search.get('table');
+  const results = useMemo(() => (view === 'diagram' ? listResults(tables, wanted) : null), [view, tables, wanted]);
 
   const withTable = (table: string | null) => {
     const next = new URLSearchParams(search);
@@ -119,6 +144,16 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
       next.delete('table');
     }
     return next;
+  };
+  const choose = (table: string | null) => {
+    if (table !== chosen) {
+      setSearch(withTable(table), { replace: true });
+    }
+  };
+  const show = (next: View) => {
+    const params = new URLSearchParams(search);
+    params.set('view', next);
+    return params;
   };
   const onFollow = (table: TableName) => {
     if (!matches.some((match) => fullName(match.table) === fullName(table))) {
@@ -139,15 +174,21 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
       </VisuallyHidden>
       <Group gap="sm">
         {picker}
-        <TextInput
-          ref={box}
-          w={{ base: '100%', xs: 300 }}
-          aria-label="Find a table or column"
-          aria-keyshortcuts="/"
-          placeholder="Find a table or column"
-          leftSection={<SearchIcon size={16} />}
-          value={text}
-          onChange={(event) => setText(event.currentTarget.value)}
+        <SchemaSearch
+          text={text}
+          wanted={wanted}
+          results={results}
+          onChange={(value) => {
+            setText(value);
+            // What's found stands out next, rather than what was chosen before.
+            choose(null);
+          }}
+          onPick={(table) => {
+            if (!within.some((other) => fullName(other) === fullName(table))) {
+              setSchemas([]);
+            }
+            choose(fullName(table));
+          }}
         />
         {names.length > 1 && (
           <MultiSelect
@@ -167,7 +208,20 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
             {counted(matches.length, tables.length)}
           </Text>
         )}
-        <Freshness connection={connection} />
+        <Group gap="sm" ml="auto" wrap="nowrap">
+          <Freshness connection={connection} />
+          {loaded && loaded.length > 0 && (
+            <SegmentedControl
+              aria-label="View the schema as"
+              data={[
+                { value: 'diagram', label: 'Diagram' },
+                { value: 'tables', label: 'Tables' },
+              ]}
+              value={view}
+              onChange={(next) => setSearch(show(next as View), { replace: true })}
+            />
+          )}
+        </Group>
       </Group>
       {readError && <Callout kind="error">{readError}</Callout>}
       {sync === 'failed' && (
@@ -182,7 +236,18 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
           {syncedAt === null && <Text size="sm">Reading what’s in this database for the first time</Text>}
         </Group>
       )}
-      {loaded && (
+      {loaded && loaded.length > 0 && view === 'diagram' && (
+        <DiagramView
+          kind={kind}
+          all={tables}
+          tables={within}
+          found={wanted ? matches : null}
+          wanted={wanted}
+          chosen={chosen}
+          onChoose={choose}
+        />
+      )}
+      {loaded && (loaded.length === 0 || view === 'tables') && (
         <ScrollArea flex={1} mih={0} type="auto" offsetScrollbars>
           {matches.length === 0 ? (
             <Text size="sm" c="dimmed">
@@ -193,15 +258,86 @@ function SchemaView({ connection, picker }: { connection: Connection; picker: Re
               matches={matches}
               wanted={wanted}
               referredBy={referredBy}
-              chosen={search.get('table')}
-              onChoose={(table) => setSearch(withTable(table), { replace: true })}
+              chosen={chosen}
+              onChoose={choose}
               linkTo={(table) => ({ search: withTable(fullName(table)).toString() })}
+              diagramOf={(table) => {
+                const params = withTable(fullName(table));
+                params.set('view', 'diagram');
+                return { search: params.toString() };
+              }}
               onFollow={onFollow}
             />
           )}
         </ScrollArea>
       )}
     </Stack>
+  );
+}
+
+/** The diagram, with what to know about it: why it has no lines, or which tables it leaves out. */
+function DiagramView({
+  kind,
+  all,
+  tables,
+  found,
+  wanted,
+  chosen,
+  onChoose,
+}: {
+  kind: Connection['kind'];
+  /** Every table in the database. */
+  all: SchemaTable[];
+  /** Those in the chosen schemas. */
+  tables: SchemaTable[];
+  found: Match[] | null;
+  wanted: string;
+  chosen: string | null;
+  onChoose: (table: string | null) => void;
+}) {
+  // The same picture until there's another to draw, since choosing a table in it changes only how it looks.
+  const drawing = useMemo(() => toDraw(tables, tables.length > mostDrawn ? chosen : null), [tables, chosen]);
+  const out = useMemo(() => (drawing ? leadingOut(all, drawing.tables) : 0), [all, drawing]);
+  if (!drawing) {
+    return (
+      <Center flex={1} mih={0}>
+        <Stack align="center" gap={6} maw={440} ta="center">
+          <Text fw={600}>{tables.length.toLocaleString()} tables are too many for one picture</Text>
+          <Text size="sm" c="dimmed">
+            Find a table above to see it with those it connects to
+            {new Set(all.map((table) => table.schema)).size > 1 && `, or choose some of the ${schemaWords[kind]}`}. The
+            list of tables has them all.
+          </Text>
+        </Stack>
+      </Center>
+    );
+  }
+  const { around } = drawing;
+  const notes = [
+    around &&
+      `${shortName(around.table)} and what it connects to, of ${tables.length.toLocaleString()} tables. Choose another to go on to it.`,
+    around && around.left > 0 && `${around.left.toLocaleString()} more connect to it than can be shown.`,
+    out > 0 && (out === 1 ? '1 foreign key leads to a table that isn’t shown.' : `${out.toLocaleString()} foreign keys lead to tables that aren’t shown.`),
+  ].filter(Boolean);
+  return (
+    <>
+      {all.every((table) => table.foreignKeys.length === 0) && (
+        <Callout kind="info">
+          {kind === 'clickhouse' ? 'ClickHouse has no foreign keys' : 'This database doesn’t declare any foreign keys'}, so
+          Glint can’t tell how its tables connect.
+        </Callout>
+      )}
+      {notes.length > 0 && (
+        <Text size="sm" c="dimmed">
+          {notes.join(' ')}
+        </Text>
+      )}
+      <Box flex={1} mih={0}>
+        <Suspense fallback={<Loader size="sm" aria-label="Loading the diagram" />}>
+          <SchemaDiagram tables={drawing.tables} found={found} wanted={wanted} chosen={chosen} onChoose={onChoose} />
+        </Suspense>
+      </Box>
+    </>
   );
 }
 
@@ -239,7 +375,7 @@ function Freshness({ connection }: { connection: Connection }) {
   const syncing = sync === 'syncing';
   const ago = syncedAt === null ? null : timeAgo(syncedAt, now);
   return (
-    <Group gap={4} ml="auto" wrap="nowrap">
+    <Group gap={4} wrap="nowrap">
       {error && (
         <Text size="sm" c="red" role="alert">
           {error}

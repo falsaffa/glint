@@ -64,3 +64,67 @@ export const openedBy = (matches: Match[]) =>
     .filter(({ columns }) => columns.length > 0)
     .slice(0, maxOpened)
     .map(({ table }) => table.id);
+
+export interface Results {
+  items: { table: SchemaTable; column?: string }[];
+  /** How many others there are. */
+  more: number;
+}
+
+/** What the search lists on the diagram: tables first, the closest names before others, and then columns. */
+export function listResults(tables: SchemaTable[], wanted: string, most = 20): Results {
+  const matches = findTables(tables, wanted);
+  const closeness = (name: string) => (name === wanted ? 0 : name.startsWith(wanted) ? 1 : 2);
+  const close = ({ table }: Match) => closeness(table.name.toLowerCase());
+  const items = [
+    ...matches
+      .filter(({ table }) => fullName(table).toLowerCase().includes(wanted))
+      .sort((a, b) => close(a) - close(b))
+      .map(({ table }) => ({ table })),
+    ...matches
+      .flatMap(({ table, columns }) => columns.map((column) => ({ table, column })))
+      .sort((a, b) => closeness(a.column.toLowerCase()) - closeness(b.column.toLowerCase())),
+  ];
+  return { items: items.slice(0, most), more: Math.max(0, items.length - most) };
+}
+
+/** The most tables the diagram draws at once. More is a picture nobody can read, and slow to move. */
+export const mostDrawn = 150;
+
+export interface Drawing {
+  tables: SchemaTable[];
+  /** Set when there are too many to draw, and these are one table and those connected to it. */
+  around: { table: SchemaTable; /** Connected to it, but one too many to draw. */ left: number } | null;
+}
+
+/**
+ * What the diagram draws: all the tables, or, with too many, the chosen one and
+ * those directly connected to it. Null when there are too many and none is chosen.
+ */
+export function toDraw(tables: SchemaTable[], chosen: string | null): Drawing | null {
+  if (tables.length <= mostDrawn) {
+    return { tables, around: null };
+  }
+  const center = tables.find((table) => fullName(table) === chosen);
+  if (!center) {
+    return null;
+  }
+  const targets = new Set(center.foreignKeys.map(({ target }) => fullName(target)));
+  const connected = tables.filter(
+    (table) =>
+      table !== center &&
+      (targets.has(fullName(table)) || table.foreignKeys.some(({ target }) => fullName(target) === chosen)),
+  );
+  const shown = connected.slice(0, mostDrawn - 1);
+  return { tables: [center, ...shown], around: { table: center, left: connected.length - shown.length } };
+}
+
+/** How many foreign keys join a table that's drawn to one that isn't. */
+export function leadingOut(all: SchemaTable[], drawn: SchemaTable[]): number {
+  const names = new Set(drawn.map(fullName));
+  return all.reduce(
+    (count, table) =>
+      count + table.foreignKeys.filter(({ target }) => names.has(fullName(table)) !== names.has(fullName(target))).length,
+    0,
+  );
+}

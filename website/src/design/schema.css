@@ -1,0 +1,132 @@
+/*
+ * The diagram of a database's tables: see docs/design-system/diagram.md. React
+ * Flow draws it, and these make it Glint's. The sizes of a box and its rows are
+ * also in features/schema/places.ts, which leaves room for them.
+ */
+
+:root,
+[data-mantine-color-scheme='light'] {
+  --glint-diagram-line: var(--mantine-color-gray-5);
+  --glint-diagram-chosen: var(--mantine-color-glint-6);
+  --glint-diagram-edge: var(--mantine-color-gray-3);
+  --glint-diagram-surface: var(--mantine-color-white);
+}
+[data-mantine-color-scheme='dark'] {
+  --glint-diagram-line: var(--mantine-color-dark-2);
+  --glint-diagram-chosen: var(--mantine-color-glint-4);
+  --glint-diagram-edge: var(--mantine-color-dark-4);
+  --glint-diagram-surface: var(--mantine-color-dark-6);
+}
+
+.glint-diagram {
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-md);
+}
+.glint-diagram .react-flow {
+  --xy-background-color: transparent;
+  --xy-attribution-background-color: transparent;
+}
+/* Where lines join a row. Nobody drags one from here, so there's nothing to see. */
+.glint-diagram .react-flow__handle {
+  min-width: 0;
+  min-height: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+  opacity: 0;
+}
+.glint-diagram-zoom {
+  display: flex;
+  gap: 2px;
+}
+
+.glint-diagram-table {
+  position: relative;
+  width: 240px;
+  min-height: 100%;
+  border-radius: var(--mantine-radius-md);
+  background-color: var(--glint-diagram-surface);
+  /* A line drawn over the box rather than around it, so its rows are where places.ts has them. */
+  outline: 1px solid var(--glint-diagram-edge);
+  outline-offset: -1px;
+  cursor: pointer;
+}
+.glint-diagram-table[data-look='chosen'] {
+  outline: 2px solid var(--glint-diagram-chosen);
+  box-shadow: var(--glint-shadow-lifted-card);
+}
+.glint-diagram-table[data-look='faded'],
+.glint-diagram .glint-diagram-faded {
+  opacity: 0.25;
+}
+.glint-diagram-table[data-look='faded']:hover {
+  opacity: 0.7;
+}
+
+.glint-diagram-name {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding-inline: 10px;
+  border-radius: inherit;
+}
+.glint-diagram-name > svg {
+  flex: none;
+  color: var(--mantine-color-dimmed);
+}
+.glint-diagram-name:focus-visible {
+  outline: 2px solid var(--glint-diagram-chosen);
+  outline-offset: 2px;
+}
+.glint-diagram-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding-inline: 10px;
+}
+.glint-diagram-others {
+  max-height: 300px;
+  overflow-y: auto;
+  border-top: 1px solid var(--glint-diagram-edge);
+  cursor: default;
+}
+
+/* Far away: only names, larger. The rest stays for screen readers, and holds the lines' ends in place. */
+.glint-diagram-far {
+  display: none;
+}
+.glint-diagram[data-far] .glint-diagram-far {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: inherit;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background-color: var(--glint-diagram-surface);
+}
+
+/* It ends where it does up close, so it's never over the boxes under it. */
+.glint-diagram-heading {
+  position: absolute;
+  bottom: -24px;
+  white-space: nowrap;
+}
+.glint-diagram[data-far] .glint-diagram-heading {
+  font-size: 40px;
+  line-height: 1;
+}

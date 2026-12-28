@@ -39,6 +39,8 @@ import type { Block } from '../documents/documentSlice';
 import { ClearHalf } from '../filters/ClearHalf';
 import { Backdrop } from '../home/Backdrop';
 import { greeting, sayings, type TimeOfDay } from '../home/greetings';
+import { sampleTables } from '../schema/samples';
+import SchemaDiagram from '../schema/SchemaDiagram';
 import { ColorSchemeSwitch } from './ColorSchemeSwitch';
 
 /**
@@ -70,6 +72,7 @@ export default function DesignPlayground() {
         <Lift />
         <Backdrops />
         <Glows />
+        <Diagrams />
       </Stack>
     </Container>
   );
@@ -365,6 +368,21 @@ function Section({ title, children, intro }: { title: string; intro: ReactNode; 
 }
 
 const times = Object.keys(sayings) as TimeOfDay[];
+
+/** A database's tables, as in Schema, on a made-up shop. */
+function Diagrams() {
+  const [chosen, setChosen] = useState<string | null>(null);
+  return (
+    <Section
+      title="Diagram"
+      intro="A database’s tables, joined where one refers to another. Click one to see all its columns, and what it connects to."
+    >
+      <Box h={460}>
+        <SchemaDiagram tables={sampleTables} found={null} wanted="" chosen={chosen} onChoose={setChosen} />
+      </Box>
+    </Section>
+  );
+}
 
 /** The home page's backdrop at every time of day, and all it can say. */
 function Backdrops() {

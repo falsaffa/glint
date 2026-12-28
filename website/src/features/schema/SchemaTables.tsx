@@ -20,12 +20,14 @@ interface Props {
   onChoose: (table: string | null) => void;
   /** The address of this page with a table chosen. */
   linkTo: (table: TableName) => To;
+  /** The address of the diagram with a table chosen. */
+  diagramOf: (table: TableName) => To;
   /** Someone is going to a table through a reference, so it has to be in the list. */
   onFollow: (table: TableName) => void;
 }
 
 /** The schema's tables, as wide as the page, each opening to its columns and what refers to it. */
-export function SchemaTables({ matches, wanted, referredBy, chosen, onChoose, linkTo, onFollow }: Props) {
+export function SchemaTables({ matches, wanted, referredBy, chosen, onChoose, linkTo, diagramOf, onFollow }: Props) {
   const chosenAt = chosen === null ? -1 : matches.findIndex(({ table }) => fullName(table) === chosen);
   const chosenId = matches[chosenAt]?.table.id;
   const [limit, setLimit] = useState(step);
@@ -98,7 +100,12 @@ export function SchemaTables({ matches, wanted, referredBy, chosen, onChoose, li
             <Accordion.Panel>
               <Stack gap="sm">
                 <Columns table={table} wanted={wanted} reference={reference} />
-                <ReferredBy references={referredBy.get(fullName(table))} reference={reference} />
+                <Group justify="space-between" align="flex-end">
+                  <ReferredBy references={referredBy.get(fullName(table))} reference={reference} />
+                  <Button size="compact-sm" variant="subtle" ml="auto" component={Link} to={diagramOf(table)}>
+                    Show in diagram
+                  </Button>
+                </Group>
               </Stack>
             </Accordion.Panel>
           </Accordion.Item>
@@ -222,7 +229,7 @@ function PrimaryKey({ table }: { table: SchemaTable }) {
 function ReferredBy({ references, reference }: { references: Reference[] | undefined; reference: ShowReference }) {
   return (
     references && (
-      <Group gap="xs" px="xs">
+      <Group gap="xs" px="xs" flex={1}>
         <Text size="sm" c="dimmed">
           Referred to by
         </Text>
