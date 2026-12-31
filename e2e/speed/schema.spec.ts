@@ -1,12 +1,7 @@
 import { relatedConnection } from '../support/schema.ts';
 import { largeDatabase } from '../support/settings.ts';
+import { limits } from '../support/speed.ts';
 import { expect, madeUpWord, test } from '../support/test.ts';
-
-/**
- * The longest the screen may take to catch up with the mouse, in milliseconds,
- * as for a dashboard: up to 100 feels instant.
- */
-const limits = { typical: 50, slow: 100, slowest: 300 };
 
 /** The most tables a diagram draws, which are those of the large database's shop. */
 const most = 150;
