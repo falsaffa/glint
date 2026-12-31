@@ -8,9 +8,10 @@ const most = 50;
 /**
  * The longest the screen may take to catch up with the mouse, in milliseconds.
  * Up to 100 feels instant. When these were set, in December 2026, moving took
- * about 25, resizing up to 40, and picking a chart up 150.
+ * about 25, resizing up to 40, and picking a chart up 150. Typical was 50 until
+ * GitHub ran these too, on a slower computer, where resizing took about 70.
  */
-const limits = { typical: 50, slow: 100, slowest: 300 };
+const limits = { typical: 100, slow: 100, slowest: 300 };
 
 /** Times how long after each movement of the mouse the dragged item has followed it on the screen. */
 async function watchDrag(page: Page, label: string) {
