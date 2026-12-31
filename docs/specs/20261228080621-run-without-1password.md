@@ -154,7 +154,6 @@ It takes a lot of memory. Compiling the BigQuery SQL parser takes 6.3 GB, and Do
 | `backend/internal/database` | Checks Postgres's version before migrating |
 | `README.md` | What each needs, and a link to `self-host/README.md` |
 | `CLAUDE.md` | The commands, and the rule below |
-| `docs/technical-requirements.md` | The line that says secrets come from 1Password and are never written to disk |
 | `.gitignore` | Its comment, and `glint.env`, which holds secrets |
 | Specs for [documents](20261225120216-documents.md) and [BigQuery](20261223090126-bigquery-connections.md) | What they say about 1Password |
 

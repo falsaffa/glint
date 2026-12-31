@@ -4,8 +4,6 @@ AI-first analytics for small and medium businesses. Single-tenant: one instance 
 
 Read before starting work:
 - `docs/principles.md`: the principles that guide Glint, and what it will and won't be
-- `docs/project-overview.md` and `docs/business-case.md`: what we're building and for whom
-- `docs/technical-requirements.md`: stack choices, which are firm
 - `docs/specs/`: one file per feature, with acceptance criteria and build order
   - Name new specs by the time they were made, in UTC, never with the next serial number: `20261223153000-saved-views.md`, made with `make spec`. Several branches can then add specs at once without clashing. `001` to `013` keep their names, and `make lint` enforces the rest.
   - Refer to a spec by its title, linked to its file. Don't put a number in its heading.

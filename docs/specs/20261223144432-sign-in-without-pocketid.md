@@ -182,7 +182,7 @@ Each step is a branch of its own, and `make check` passes after each. PocketID k
 1. **Passkeys.** The new tables for passkeys, identities, and links. The setup link and `glint setup-link`, signing in with a passkey, the Account page's passkeys, and sign-in links. PocketID still works beside them.
 2. **Invitations without PocketID's admin API.** Joining with a passkey or with the provider, the invitation page, and removing `internal/pocketid`.
 3. **Glint authorizes AI apps.** `internal/appauth`, the approval page, Connected apps, and MCP checking Glint's own tokens.
-4. **Any identity provider.** `GLINT_OIDC_*` replaces `GLINT_POCKETID_*`, PocketID leaves `compose.yaml`, the scripts, and the tests, and the old columns are dropped. The docs that mention PocketID are updated: `CLAUDE.md`, the README, [Technical requirements](../technical-requirements.md), [Access control](009-access-control.md), and [MCP](010-mcp.md).
+4. **Any identity provider.** `GLINT_OIDC_*` replaces `GLINT_POCKETID_*`, PocketID leaves `compose.yaml`, the scripts, and the tests, and the old columns are dropped. The docs that mention PocketID are updated: `CLAUDE.md`, the README, [Access control](009-access-control.md), and [MCP](010-mcp.md).
 
 ## Not in this pass
 
