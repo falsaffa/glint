@@ -315,7 +315,12 @@ test('the diagram works by touch', async ({ browser, problems, request }) => {
   await touch.send('Input.synthesizePinchGesture', { ...middle, scaleFactor: 3, gestureSourceType: 'touch' });
   expect(await width()).toBeGreaterThan(before * 2);
   const left = (await box(page, 'orders').boundingBox())!.x;
-  await touch.send('Input.synthesizeScrollGesture', { ...middle, xDistance: 80, gestureSourceType: 'touch' });
+  // A finger's own touches, since on Linux the browser's scroll gesture touches down and lifts without moving.
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [middle] });
+  for (let moved = 5; moved <= 80; moved += 5) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...middle, x: middle.x + moved }] });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   expect((await box(page, 'orders').boundingBox())!.x).toBeGreaterThan(left + 40);
 
   await page.getByRole('button', { name: 'Show everything' }).tap();

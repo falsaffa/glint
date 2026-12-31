@@ -1,16 +1,10 @@
 import type { Page, TestInfo } from '@playwright/test';
 
+import { limits } from '../support/speed.ts';
 import { expect, samples, test } from '../support/test.ts';
 
 /** The most a dashboard holds. */
 const most = 50;
-
-/**
- * The longest the screen may take to catch up with the mouse, in milliseconds.
- * Up to 100 feels instant. When these were set, in December 2026, moving took
- * about 25, resizing up to 40, and picking a chart up 150.
- */
-const limits = { typical: 50, slow: 100, slowest: 300 };
 
 /** Times how long after each movement of the mouse the dragged item has followed it on the screen. */
 async function watchDrag(page: Page, label: string) {
