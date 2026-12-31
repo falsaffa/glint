@@ -312,7 +312,7 @@ BigQuery made room for a second kind of database. Several places still ask "is i
 | `website`: `dialects.ts`, `clickhouseSql.ts`, `countInSql.ts` | The editor. `sql-formatter` already has ClickHouse, and CodeMirror doesn't. The default schema comes from the connection |
 | `website`: `resolve.ts`, `format.ts`, `suggest.ts`, the results table, and table charts | Types, 9 decimals of a second, the message for `nan`, and totals |
 | `website`: `SchemaBrowser.tsx` | What a primary key means here, and the engine |
-| `CLAUDE.md`, `docs/technical-requirements.md` | The new test servers and ports |
+| `CLAUDE.md` | The new test servers and ports |
 
 Result columns have short names in lowercase, without `Nullable`, `LowCardinality`, or what's in parentheses, such as `datetime64` and `uint64`. The schema keeps the full type.
 

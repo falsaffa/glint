@@ -414,7 +414,7 @@ MongoDB runs locally, so unlike BigQuery, no stand-in is needed.
 ### Docs to update with the build
 
 - `CLAUDE.md`'s rules say "SQL" where they mean any query. The rule on filter values also gets MongoDB's placeholders, and the rule on logging also covers pipelines.
-- `docs/technical-requirements.md`, and the MCP server's instructions, which still say only PostgreSQL.
+- The MCP server's instructions, which still say only PostgreSQL.
 
 ## Build Order
 

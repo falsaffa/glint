@@ -195,8 +195,6 @@ The rule goes in `CLAUDE.md`, which is read before any work starts, as part of s
 
 > - Everything people can make and open is searchable. A new table must be added to `backend/internal/search/kinds.go`, as a kind or as not searched with a reason; a test fails until it is. See `docs/specs/013-search.md`.
 
-`docs/technical-requirements.md` has it as a requirement too.
-
 Today everything takes its access from a folder. The first kind that doesn't will need its own access check in the registry.
 
 ## Build Order
