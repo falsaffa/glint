@@ -1,0 +1,64 @@
+# Runs make check on every pull request, as it runs locally. A pull request
+# can't be merged until this passes. See
+# docs/specs/20261231092634-pull-requests-and-releases.md.
+name: Check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request stops the run before it.
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: make check
+    # The screenshots were made in Playwright's Docker image on arm64, and the
+    # same image on amd64 may draw text a pixel differently.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      # The whole history, since the checks compare the branch with main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Make main a local branch
+        run: git branch --force main origin/main
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            website/package-lock.json
+            e2e/package-lock.json
+
+      - run: make install
+
+      - name: Install what Chromium needs on Linux
+        run: cd e2e && npx playwright install-deps chromium
+
+      - run: make check
+
+      - name: Keep the reports of what failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            e2e/report/
+            e2e/results/
+            e2e/visual/report/
+            e2e/visual/results/
+          if-no-files-found: ignore
+          retention-days: 14
