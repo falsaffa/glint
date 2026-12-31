@@ -1,0 +1,151 @@
+# Pull requests and releases
+
+Status: Approved. Step 1 is built
+
+## Goal
+
+- **Every change reaches `main` through a pull request** on GitHub, never by a commit or merge on someone's computer.
+- **GitHub runs `make check` on every pull request,** and one can't be merged until it passes.
+- **A release is one deliberate act:** pushing a version's tag, such as `v0.2.0`. That builds Glint's Docker image, publishes it to GitHub's container registry, and makes a GitHub release with the version's notes.
+- **Nothing else releases anything.** Pushing a branch, opening a pull request, or merging one builds and publishes nothing.
+
+## Today
+
+- Branches are merged into `main` locally, and `main` is pushed.
+- `make release version=0.1.0` writes `docs/releases/0.1.0.md`, and the commit with it is the version. Nothing marks that commit, and nothing is published.
+- Whoever hosts Glint builds the image themselves, with about 5 GB of free memory. The [run without 1Password](20261228080621-run-without-1password.md) spec leaves publishing an image to be decided before open sourcing.
+- There's no CI, and `make check` runs only on the computer of whoever made the branch. A branch merged without it passing looks the same as one that passed.
+
+## Requirements
+
+### Pull requests
+
+- Each build step is a branch, pushed to GitHub, with a pull request. Its base is `main`, or the branch it builds on, which GitHub changes to `main` once that's merged.
+- `make check` passes before the pull request is opened, and its description says so. It also says what changed and why, and lists any end-to-end test the branch changed or removed, and why, as `CLAUDE.md` asks.
+- Only collaborators can open a pull request, and anyone can open an issue.
+- A pull request needs the owner's approval before it's merged. Since nobody can approve their own, the owner merges the ones they open, Claude's included, without one.
+- The owner reviews and merges it on GitHub, with a merge commit, so `main`'s history keeps a merge for each branch, as it has now. Claude opens pull requests, and never merges one.
+- GitHub refuses pushes to `main`, and deleting it or rewriting its history. A merged branch is deleted on GitHub.
+
+### Checks on pull requests
+
+- Opening a pull request, or pushing to its branch, runs `make check` on GitHub, as it runs locally: the release note, lint, the Go and website tests, the browser tests, and the screenshots.
+- A pull request can't be merged until it passes. A newer push to the same pull request stops the run before it.
+- When it fails, the browser tests' report and the screenshots that differ can be downloaded from the run.
+- It needs no secrets, so a pull request from someone else's copy of the repository runs it too, and can read nothing.
+- `make check` still passes locally before a pull request is opened. CI confirms it, on a clean computer.
+
+### Releases
+
+- A release goes through a pull request too, from a branch such as `release-0.2.0` that holds only `make release`'s file and the notes it removed.
+- Once that's merged, the owner tags the merge commit on `main` and pushes the tag:
+
+  ```sh
+  git switch main && git pull
+  git tag v0.2.0
+  git push origin v0.2.0
+  ```
+
+- A tag of three numbers after `v` starts the release. Only the owner can push one, and nobody can move or delete one, so a version always means the same code.
+- The release stops, and publishes nothing, if the tag isn't on `main`, or `docs/releases/0.2.0.md` isn't in it.
+- **The image** is `ghcr.io/falsaffa/glint`, for both `linux/amd64` and `linux/arm64`, tagged `0.2.0`, `0.2`, and `latest`. From 1.0.0, it's also tagged with the first number, such as `1`. It's public: anyone can pull it, without signing in.
+- **The GitHub release** is named `Glint 0.2.0`, and its text is `docs/releases/0.2.0.md`. It's made only once the image is published, so it never points to an image that isn't there.
+
+## Design
+
+### Pull requests
+
+- **A ruleset on `main`** requires a pull request, approved by a code owner, and dismisses an approval when new commits are pushed. It also blocks force pushes and deletion, and requires the `make check` job to pass.
+- **`.github/CODEOWNERS`** names the owner for every file, so only their approval counts, not any collaborator's.
+- **The owner is on the ruleset's bypass list, for pull requests only.** They can merge their own pull requests, which they can't approve, and still can't push to `main`.
+- **In Settings › General › Features,** pull requests are for collaborators only, and issues for everyone. The repository is public, so anyone can fork it.
+- **The repository allows only merge commits,** and deletes branches once they're merged.
+- **Claude opens pull requests through GitHub's API,** with the sign-in that `git push` already uses, from git's credential helper. It never prints the token. There's no `gh`.
+
+### The check workflow
+
+`.github/workflows/check.yml` runs on `pull_request`, for any base branch, so a pull request that builds on another is checked too. Its one job, `make check`:
+
+1. Checks out the pull request with its whole history, and makes `main` a local branch, since the release note and browser test checks compare with it.
+2. Sets up Go from `backend/go.mod`, and Node 26, with their downloads cached between runs.
+3. Runs `make install`, then installs the system libraries Chromium needs on Linux.
+4. Runs `make check`.
+
+- **It runs on `ubuntu-24.04-arm`.** The screenshots were made in Playwright's Docker image on arm64, and the same image on amd64 may draw text a pixel differently. GitHub's arm64 runners have 4 processors and 16 GB of memory, which holds the tests' databases, about 3 GB, beside the tests.
+- **It may take up to an hour,** and is stopped after that. Locally, with 15 processors, `make check` takes about 6 minutes.
+- **Its token can only read** the repository.
+
+### The release workflow
+
+`.github/workflows/release.yml` runs on `push` of tags matching `v[0-9]+.[0-9]+.[0-9]+`, and on nothing else. Its jobs:
+
+| Job | Does |
+|---|---|
+| `check` | Reads the version from the tag. Fails unless the tagged commit is on `main` and has `docs/releases/<version>.md` |
+| `image` | Builds the `Dockerfile` for each platform on its own kind of runner, `ubuntu-24.04` and `ubuntu-24.04-arm`, and pushes each by digest |
+| `publish` | Joins the two into one image with its tags, with `docker buildx imagetools create` |
+| `release` | `gh release create v0.2.0 --title "Glint 0.2.0" --notes-file docs/releases/0.2.0.md` |
+
+- **Each platform builds on its own runner,** rather than arm64 under emulation, which is many times slower, and the BigQuery parser is already the slowest part of the build. GitHub's standard runners have 16 GB of memory, and the build needs about 5.
+- **It needs no secrets.** The workflow's own token, with `contents: write` and `packages: write`, pushes the image and makes the release.
+- **Actions are pinned to a commit,** not a tag that can move, since this workflow can publish.
+- **The image is labelled** with `org.opencontainers.image.source`, which links the package to this repository on GitHub, and with its version and commit.
+- **The workflow runs no tests.** `make check` and `make scan` pass on the release branch before its pull request is opened, as for any branch.
+
+### After the first release
+
+- `self-host/compose.yaml` names `ghcr.io/falsaffa/glint:latest`, and keeps `build: ..` for those who build it themselves.
+- `self-host/README.md` pulls the image rather than building it, and loses its paragraph on memory. Upgrading becomes `docker compose pull`, then `up`.
+
+## Not in This
+
+- **Signing images,** or publishing a list of what's in them.
+- **Releasing from a branch other than `main`,** such as a fix for an older version.
+
+## Acceptance Criteria
+
+Pull requests:
+
+- [ ] A push to `main` is refused, and so is a force push.
+- [ ] A branch merged through a pull request leaves a merge commit on `main`, and is deleted on GitHub.
+- [ ] A collaborator's pull request can't be merged until the owner approves it, and an approval is dismissed by a newer push.
+- [ ] Someone who isn't a collaborator can open an issue and fork the repository, but not open a pull request.
+- [ ] `CLAUDE.md` says that branches reach `main` only through pull requests, which Claude opens and never merges.
+
+Checks on pull requests:
+
+- [ ] A pull request runs `make check`, and can't be merged while it fails or runs.
+- [ ] A pull request without a release note fails, and so does one with a skipped browser test.
+- [ ] A failed run has the browser tests' report, and any screenshots that differ.
+- [ ] A push to a pull request's branch stops the run that was going.
+
+Releases:
+
+- [ ] Pushing a branch, opening a pull request, or merging one runs no workflow.
+- [ ] Pushing a tag that isn't on `main`, or whose version has no notes, publishes nothing, and says why.
+- [ ] Pushing `v0.1.0` publishes `ghcr.io/falsaffa/glint` as `0.1.0`, `0.1`, and `latest`. `docker run` of it works on an amd64 and an arm64 computer, without signing in.
+- [ ] The GitHub release has the version's notes, and is made after the image.
+- [ ] Someone other than the owner can't push a `v` tag, and the owner can't move or delete one.
+- [ ] Following `self-host/README.md` with the published image leads to a working Admin, without building anything.
+
+## Build Order
+
+1. **Pull requests,** on the branch `pull-requests-and-releases`, with an `internal` release note: this spec, the rule in `CLAUDE.md`, `.github/CODEOWNERS`, and releases made through a pull request in `docs/releases/README.md`. The owner adds the ruleset and the settings.
+2. **Checks on pull requests,** on the branch `ci`, with an `internal` release note: the check workflow, and `CLAUDE.md` saying so. The owner then makes the ruleset require it.
+3. **The release workflow,** on the branch `release-workflow`, with an `added` release note: the workflow, the tag ruleset, `make release` printing what to do next, and `docs/releases/README.md`.
+4. **Self-hosting from the published image,** on the branch `self-host-image`, once 0.1.0 is released.
+
+## Decisions
+
+Made on December 31, 2026:
+
+- **A tag starts a release,** rather than a commit with a particular message. A tag marks one commit for good, and a mistyped message can't publish anything by accident.
+- **Branches reach `main` only through pull requests,** which need the owner's approval.
+- **Only collaborators open pull requests.** Anyone can open an issue, or fork Glint.
+- **GitHub runs `make check` on every pull request,** and it has to pass.
+
+## Decisions to Confirm
+
+1. **Merge commits only,** rather than squashing, so `main` keeps each branch's own commits, as it does now.
+2. **Both amd64 and arm64,** for Apple Silicon and ARM servers.
+3. **`latest` moves with every release,** before 1.0.0 too.
