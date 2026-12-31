@@ -30,7 +30,7 @@ while IFS= read -r file; do
     # A release gets every check, since what it holds came in on many branches.
     docs/releases/[0-9]*) all ;;
     # Checked by `make lint-repo`, which always runs, or by nothing.
-    docs/* | self-host/* | README.md | CLAUDE.md | LICENSE | NOTICE | Dockerfile | dev.env | .github/CODEOWNERS) ;;
+    docs/* | self-host/* | README.md | CLAUDE.md | LICENSE | NOTICE | Dockerfile | dev.env | .github/CODEOWNERS | .github/workflows/release.yml) ;;
 
     # The website runs the same compiled analysis, on the same examples.
     backend/internal/analysis/*) backend=true website=true browser=true ;;

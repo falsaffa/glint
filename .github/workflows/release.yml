@@ -1,0 +1,249 @@
+# Releases a version when its tag, such as v0.2.0, is pushed or made on GitHub:
+# builds Glint's image for amd64 and arm64, publishes it to GitHub's container
+# registry, and then makes the GitHub release with the version's notes. It can
+# also be run by hand, from the Actions tab, for a tag that already exists. See
+# docs/release-process.md and docs/specs/20261231092634-pull-requests-and-releases.md.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version's tag, such as v0.2.0. It has to exist already.
+        required: true
+        type: string
+
+# Each job asks for only what it needs.
+permissions: {}
+
+# The same version is never released twice at once, and a run that's going is
+# never stopped halfway through publishing.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
+      commit: ${{ steps.check.outputs.commit }}
+      image: ${{ steps.check.outputs.image }}
+      image-tags: ${{ steps.check.outputs.image-tags }}
+      latest: ${{ steps.check.outputs.latest }}
+    steps:
+      # The whole history and every tag, to find the tag's commit on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that the tag is a version on main, with its notes
+        id: check
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          fail() {
+            echo "::error::$1"
+            echo "$1 Nothing was published." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          version_tag='^v((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$'
+
+          [[ "$ACTOR" == "$OWNER" ]] || fail "Only $OWNER releases a version, and this was started by $ACTOR."
+          [[ "$TAG" =~ $version_tag ]] || fail "\"$TAG\" isn't a version's tag, such as v0.2.0."
+          version="${BASH_REMATCH[1]}" major="${BASH_REMATCH[2]}" minor="${BASH_REMATCH[3]}"
+          commit="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}")" || fail "There's no tag $TAG."
+          git merge-base --is-ancestor "$commit" origin/main || fail "$TAG isn't on main, so it isn't released."
+          git cat-file -e "$commit:docs/releases/$version.md" 2>/dev/null ||
+            fail "$TAG has no docs/releases/$version.md, so it isn't released. Tag the merge of its release branch."
+
+          # The newest version whose tag starts with this, such as v0.2., of those
+          # that this would release: on main, and with their notes.
+          newest() {
+            git tag --list "$1*" --merged origin/main | grep -E "$version_tag" | sort -V | while read -r tag; do
+              if git cat-file -e "$tag:docs/releases/${tag#v}.md" 2>/dev/null; then echo "$tag"; fi
+            done | tail -n 1
+          }
+          # 0.2 and latest move only to a newer version, so releasing an older
+          # one again, such as by hand, never takes them back.
+          tags="$version"
+          [[ "$(newest "v$major.$minor.")" != "$TAG" ]] || tags="$tags $major.$minor"
+          ((major == 0)) || [[ "$(newest "v$major.")" != "$TAG" ]] || tags="$tags $major"
+          latest=false
+          if [[ "$(newest v)" == "$TAG" ]]; then
+            latest=true
+            tags="$tags latest"
+          fi
+
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "commit=$commit"
+            echo "image=$image"
+            echo "image-tags=$tags"
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Releasing $version from $commit."
+            echo
+            echo "The image will be \`$image\`, tagged:"
+            for tag in $tags; do echo "- \`$tag\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Each platform builds on its own kind of computer, since building arm64 under
+  # emulation takes many times longer.
+  image:
+    name: Build for ${{ matrix.platform }}
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            name: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            name: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Pushed by its digest alone. The publish job gives both platforms' images
+      # their tags at once, so no tag ever has only one of them.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          # The files checked out above, which are the tag's, rather than the
+          # branch that the run started from.
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.title=Glint
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.check.outputs.commit }}
+          outputs: type=image,name=${{ needs.check.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          # Nothing beside the image itself, so that its list has only the two
+          # platforms. Signing or listing what's in it isn't part of a release.
+          provenance: false
+          sbom: false
+
+      - name: Keep the digest for the publish job
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.name }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the image
+    needs: [check, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Tag both platforms' images as one
+        env:
+          IMAGE: ${{ needs.check.outputs.image }}
+          TAGS: ${{ needs.check.outputs.image-tags }}
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/digests"
+          args=()
+          for tag in $TAGS; do args+=(--tag "$IMAGE:$tag"); done
+          # GitHub links the package to this repository by its source.
+          for annotation in "source=$SOURCE" "version=$VERSION" "revision=$COMMIT" "title=Glint"; do
+            args+=(--annotation "index:org.opencontainers.image.$annotation")
+          done
+          for digest in *; do args+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+
+  # Only once the image is there, so the release never names one that isn't.
+  release:
+    name: Make the GitHub release
+    needs: [check, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          sparse-checkout: docs/releases
+          persist-credentials: false
+
+      # A release made by hand on GitHub, such as with the tag, gets the
+      # version's name and notes instead of a second release.
+      - name: Make the release, or give one made by hand its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          LATEST: ${{ needs.check.outputs.latest }}
+        run: |
+          set -euo pipefail
+          # Without its first heading, which the release's name already says.
+          notes="$RUNNER_TEMP/notes.md"
+          tail -n +2 "docs/releases/$VERSION.md" | sed '1{/^$/d;}' > "$notes"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "Glint $VERSION" --notes-file "$notes" --latest="$LATEST"
+          else
+            gh release create "$TAG" --verify-tag --title "Glint $VERSION" --notes-file "$notes" --latest="$LATEST"
+          fi
+          gh release view "$TAG" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
