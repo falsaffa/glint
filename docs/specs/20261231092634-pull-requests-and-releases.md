@@ -22,6 +22,8 @@ Status: Approved. Step 1 is built
 
 - Each build step is a branch, pushed to GitHub, with a pull request. Its base is `main`, or the branch it builds on, which GitHub changes to `main` once that's merged.
 - `make check` passes before the pull request is opened, and its description says so. It also says what changed and why, and lists any end-to-end test the branch changed or removed, and why, as `CLAUDE.md` asks.
+- Only collaborators can open a pull request, and anyone can open an issue.
+- A pull request needs the owner's approval before it's merged. Since nobody can approve their own, the owner merges the ones they open, Claude's included, without one.
 - The owner reviews and merges it on GitHub, with a merge commit, so `main`'s history keeps a merge for each branch, as it has now. Claude opens pull requests, and never merges one.
 - GitHub refuses pushes to `main`, and deleting it or rewriting its history. A merged branch is deleted on GitHub.
 
@@ -53,9 +55,12 @@ Status: Approved. Step 1 is built
 
 ### Pull requests
 
-- **A ruleset on `main`** requires a pull request, with no approvals, since the owner can't approve their own. It also blocks force pushes and deletion, and requires the `make check` job to pass.
+- **A ruleset on `main`** requires a pull request, approved by a code owner, and dismisses an approval when new commits are pushed. It also blocks force pushes and deletion, and requires the `make check` job to pass.
+- **`.github/CODEOWNERS`** names the owner for every file, so only their approval counts, not any collaborator's.
+- **The owner is on the ruleset's bypass list, for pull requests only.** They can merge their own pull requests, which they can't approve, and still can't push to `main`.
+- **In Settings › General › Features,** pull requests are for collaborators only, and issues for everyone. The repository is public, so anyone can fork it.
 - **The repository allows only merge commits,** and deletes branches once they're merged.
-- **`gh`, GitHub's CLI,** opens pull requests from the terminal. It's signed in once, by the owner.
+- **Claude opens pull requests through GitHub's API,** with the sign-in that `git push` already uses, from git's credential helper. It never prints the token. There's no `gh`.
 
 ### The check workflow
 
@@ -103,6 +108,8 @@ Pull requests:
 
 - [ ] A push to `main` is refused, and so is a force push.
 - [ ] A branch merged through a pull request leaves a merge commit on `main`, and is deleted on GitHub.
+- [ ] A collaborator's pull request can't be merged until the owner approves it, and an approval is dismissed by a newer push.
+- [ ] Someone who isn't a collaborator can open an issue and fork the repository, but not open a pull request.
 - [ ] `CLAUDE.md` says that branches reach `main` only through pull requests, which Claude opens and never merges.
 
 Checks on pull requests:
@@ -123,7 +130,7 @@ Releases:
 
 ## Build Order
 
-1. **Pull requests,** on the branch `pull-requests-and-releases`, with an `internal` release note: this spec, the rule in `CLAUDE.md`, and releases made through a pull request in `docs/releases/README.md`. The owner adds the ruleset and installs `gh`.
+1. **Pull requests,** on the branch `pull-requests-and-releases`, with an `internal` release note: this spec, the rule in `CLAUDE.md`, `.github/CODEOWNERS`, and releases made through a pull request in `docs/releases/README.md`. The owner adds the ruleset and the settings.
 2. **Checks on pull requests,** on the branch `ci`, with an `internal` release note: the check workflow, and `CLAUDE.md` saying so. The owner then makes the ruleset require it.
 3. **The release workflow,** on the branch `release-workflow`, with an `added` release note: the workflow, the tag ruleset, `make release` printing what to do next, and `docs/releases/README.md`.
 4. **Self-hosting from the published image,** on the branch `self-host-image`, once 0.1.0 is released.
@@ -133,7 +140,8 @@ Releases:
 Made on December 31, 2026:
 
 - **A tag starts a release,** rather than a commit with a particular message. A tag marks one commit for good, and a mistyped message can't publish anything by accident.
-- **Branches reach `main` only through pull requests.**
+- **Branches reach `main` only through pull requests,** which need the owner's approval.
+- **Only collaborators open pull requests.** Anyone can open an issue, or fork Glint.
 - **GitHub runs `make check` on every pull request,** and it has to pass.
 
 ## Decisions to Confirm
