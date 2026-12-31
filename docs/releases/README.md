@@ -46,13 +46,4 @@ A file for each change means that branches don't clash. `make lint` checks each 
 
 ## Making a release
 
-1. On a branch from an up-to-date `main`, such as `release-0.1.0`, with nothing uncommitted, run `make release version=0.1.0`. It writes `0.1.0.md` from the pending notes, puts anything to do before upgrading first, and removes them. It also lists the internal notes it left out, and any work that came without a note.
-2. Read and edit `0.1.0.md`. For a large release, start it with a few sentences on what matters most.
-3. Run `make check` and `make scan`, commit, and open a pull request. Once it's merged, its merge commit on `main` is the version. Work merged later goes in the next one.
-
-A released file doesn't change. A fix goes in a new version, with a note of its own.
-
-Versions have three numbers. Until 1.0.0:
-
-- **The last goes up** for fixes only, such as 0.1.1.
-- **The middle goes up** for anything else, such as 0.2.0, above all when there's something to do before upgrading.
+See the [release process](../release-process.md), which has the steps from choosing the version to tagging it.
